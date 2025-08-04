@@ -51,6 +51,15 @@ fundamental_data as ({{ get_fundamental_data_for_chain("mantle", "v2") }})
         amount_staked_usd_net_change
     from {{ ref('fact_meth_staked_eth_count_with_USD_and_change') }}
 )
+, supply_data as (
+    select
+        date
+        , max_supply_native
+        , total_supply_native
+        , issued_supply_native
+        , circulating_supply_native
+    from {{ ref('fact_mantle_supply_data') }}
+)
 
 select
     f.date
@@ -81,7 +90,6 @@ select
     , staking.num_staked_eth as lst_tvl_native
     , staking.amount_staked_usd as lst_tvl
     , staking.amount_staked_usd as tvl
-
     
     -- Fee Metrics
     , f.fees as chain_fees
@@ -123,9 +131,16 @@ select
     , stablecoin_data.p2p_stablecoin_transfer_volume
     , p2p_stablecoin_tokenholder_count
 
+    -- Supply Data
+    , supply_data.max_supply_native
+    , supply_data.total_supply_native
+    , supply_data.issued_supply_native
+    , supply_data.circulating_supply_native
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
+    
 from fundamental_data f
 left join github_data using (date)
 left join defillama_data using (date)
@@ -136,6 +151,7 @@ left join rolling_metrics rolling using (date)
 left join treasury_data using (date)
 left join mantle_dex_volumes as dune_dex_volumes_mantle using (date)
 left join staked_eth_metrics as staking using (date)
+left join supply_data using (date)
 where true
 {{ ez_metrics_incremental('f.date', backfill_date) }}
 and f.date < to_date(sysdate())
