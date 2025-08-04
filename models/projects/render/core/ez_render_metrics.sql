@@ -35,7 +35,7 @@ with
         from {{ ref("fact_render_supply") }}
     )
     , market_data as (
-        {{ get_coingecko_metrics("render") }}
+        {{ get_coingecko_metrics("render-token") }}
     )
     , date_spine as (
         SELECT date

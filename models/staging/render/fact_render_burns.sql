@@ -17,7 +17,7 @@ SELECT
 FROM 
     solana_flipside.defi.fact_token_burn_actions tr
 LEFT JOIN 
-solana_flipside.price.ez_prices_hourly p ON tr.mint = p.token_address and p.hour = DATE_TRUNC('hour',block_timestamp)
+    solana_flipside.price.ez_prices_hourly p ON tr.mint = p.token_address and p.hour = DATE_TRUNC('hour',block_timestamp)
 WHERE 
     tr.mint = 'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof'
     AND tr.block_timestamp >=  '2023-10-01' --YYYY-MM-DD 
