@@ -14,6 +14,6 @@ SELECT
 FROM {{ source("MOVEMENT_FLIPSIDE", "fact_transactions") }}
 LEFT JOIN {{ source("MOVEMENT_FLIPSIDE_PRICE", "ez_prices_hourly") }} p ON is_native AND p.hour = date_trunc('hour', block_timestamp)
 {% if is_incremental() %}
-    WHERE block_timestamp >= (SELECT DATE_ADD('day', -3, MAX(date)) FROM {{ this }})
+    WHERE block_timestamp >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
 {% endif %}
 GROUP BY 1
