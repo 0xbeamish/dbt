@@ -5,6 +5,7 @@
         database="stargate",
         schema="core",
         alias="ez_metrics_top100veSTGholders",
+        tags=["ez_metrics"],
     )
 }}
 

@@ -4,6 +4,7 @@
         database = 'paxos',
         schema = 'core',
         snowflake_warehouse = 'PAXOS',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_chain'
     )
 }}

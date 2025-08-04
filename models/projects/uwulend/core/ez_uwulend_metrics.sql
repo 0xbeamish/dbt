@@ -5,6 +5,7 @@
         database="uwulend",
         schema="core",
         alias="ez_metrics",
+        tags=["ez_metrics"],
     )
 }}
 

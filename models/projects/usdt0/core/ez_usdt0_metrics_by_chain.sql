@@ -4,6 +4,7 @@
     warehouse="USDT0",
     database="USDT0",
     schema="core",
+        tags=["ez_metrics"],
     alias="ez_metrics_by_chain"
 ) }}
 

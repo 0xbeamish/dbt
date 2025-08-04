@@ -4,6 +4,7 @@
         snowflake_warehouse = 'SYRUP',
         database = 'SYRUP',
         schema = 'core',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_chain'
     )
 }}

@@ -5,6 +5,7 @@
         database="defillama",
         schema="core",
         alias="ez_defillama_metrics_by_chains",
+        tags=["ez_metrics"],
     )
 }}
 

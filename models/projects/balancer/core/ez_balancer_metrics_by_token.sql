@@ -4,6 +4,7 @@
         snowflake_warehouse='BALANCER',
         database='BALANCER',
         schema='core',
+        tags=["ez_metrics"],
         alias='ez_metrics_by_token'
     )
 }}

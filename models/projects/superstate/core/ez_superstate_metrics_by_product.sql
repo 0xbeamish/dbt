@@ -4,6 +4,7 @@
         database = 'superstate',
         schema = 'core',
         snowflake_warehouse = 'SUPERSTATE',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_product'
     )
 }}

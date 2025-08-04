@@ -5,6 +5,7 @@
         database="renzo_protocol",
         schema="core",
         alias="ez_metrics_by_chain",
+        tags=["ez_metrics"],
     )
 }}
 

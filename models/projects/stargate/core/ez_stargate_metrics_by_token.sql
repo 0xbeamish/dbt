@@ -6,6 +6,7 @@
         database="stargate",
         schema="core",
         alias="ez_metrics_by_token",
+        tags=["ez_metrics"],
     )
 }}
 

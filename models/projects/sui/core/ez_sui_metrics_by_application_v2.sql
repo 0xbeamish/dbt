@@ -5,6 +5,7 @@
         database="sui",
         schema="core",
         alias="ez_metrics_by_application_v2",
+        tags=["ez_metrics"],
     )
 }}
 SELECT

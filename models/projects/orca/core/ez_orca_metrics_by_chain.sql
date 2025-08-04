@@ -4,6 +4,7 @@
         database = 'orca',
         schema = 'core',
         snowflake_warehouse = 'ORCA',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_chain'
     )
 }}

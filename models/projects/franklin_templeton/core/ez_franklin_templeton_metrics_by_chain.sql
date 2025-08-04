@@ -4,6 +4,7 @@
         database = 'franklin_templeton',
         schema = 'core',
         snowflake_warehouse = 'FRANKLIN_TEMPLETON',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_chain'
     )
 }}

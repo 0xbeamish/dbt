@@ -5,6 +5,7 @@
         snowflake_warehouse='MAPLE',
         database='MAPLE',
         schema='core',
+        tags=["ez_metrics"],
         alias='ez_metrics_by_token'
     )
 }}

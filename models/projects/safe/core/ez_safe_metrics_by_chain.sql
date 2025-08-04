@@ -4,6 +4,7 @@
         database = 'SAFE',
         schema = 'core',
         snowflake_warehouse = 'SAFE',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_chain'
     )
 }}

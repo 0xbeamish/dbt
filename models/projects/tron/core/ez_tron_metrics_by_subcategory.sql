@@ -6,6 +6,7 @@
         database="tron",
         schema="core",
         alias="ez_metrics_by_subcategory",
+        tags=["ez_metrics"],
     )
 }}
 

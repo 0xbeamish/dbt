@@ -4,6 +4,7 @@
         materialized="table",
         database="EULER",
         schema="core",
+        tags=["ez_metrics"],
         alias="ez_metrics_by_chain"
     )
 }}

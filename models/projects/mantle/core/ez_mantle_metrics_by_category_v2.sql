@@ -6,6 +6,7 @@
         database="mantle",
         schema="core",
         alias="ez_metrics_by_category_v2",
+        tags=["ez_metrics"],
     )
 }}
 

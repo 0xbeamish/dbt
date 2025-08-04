@@ -5,6 +5,7 @@
         database="arbitrum",
         schema="core",
         alias="ez_circulating_supply_metrics",
+        tags=["ez_metrics"],
     )
 }}
 

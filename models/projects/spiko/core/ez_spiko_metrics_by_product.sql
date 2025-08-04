@@ -4,6 +4,7 @@
         database = 'spiko',
         schema = 'core',
         snowflake_warehouse = 'SPIKO',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_product'
     )
 }}

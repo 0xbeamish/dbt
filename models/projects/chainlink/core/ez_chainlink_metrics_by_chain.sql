@@ -4,6 +4,7 @@
         snowflake_warehouse="CHAINLINK",
         database="chainlink",
         schema="core",
+        tags=["ez_metrics"],
         alias="ez_metrics_by_chain"
     )
 }}

@@ -5,6 +5,7 @@
         database="metaplex",
         schema="core",
         alias="ez_metrics_by_chain",
+        tags=["ez_metrics"],
     )
 }}
 -- 2020-10-25

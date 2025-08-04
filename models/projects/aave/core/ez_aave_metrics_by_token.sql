@@ -5,6 +5,7 @@
         database="aave",
         schema="core",
         alias="ez_metrics_by_token",
+        tags=["ez_metrics"],
     )
 }}
 -- Liquidation Revenue can not be calculated by token. This is becuase the revenue is based on

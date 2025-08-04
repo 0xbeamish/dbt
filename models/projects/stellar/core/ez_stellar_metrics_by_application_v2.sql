@@ -5,6 +5,7 @@
         database="stellar",
         schema="core",
         alias="ez_metrics_by_application_v2",
+        tags=["ez_metrics"],
     )
 }}
 WITH fundamental_data AS (

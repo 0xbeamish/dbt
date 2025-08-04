@@ -5,6 +5,7 @@
         unique_key = ['date'],
         alias = 'ez_metrics_by_chain',
         schema = 'core',
+        tags=["ez_metrics"],
         database = 'REF_FINANCE'
     )
 }}

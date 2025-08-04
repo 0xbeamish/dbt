@@ -4,6 +4,7 @@
         snowflake_warehouse='BITGET',
         database='BITGET',
         schema='core',
+        tags=["ez_metrics"],
         alias='ez_metrics_by_chain'
     )
 }}

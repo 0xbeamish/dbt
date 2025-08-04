@@ -4,6 +4,7 @@
         database = 'ondo',
         schema = 'core',
         snowflake_warehouse = 'ONDO',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_chain'
     )
 }}

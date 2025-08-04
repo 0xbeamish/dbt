@@ -5,6 +5,7 @@
         database="cetus",
         schema="core",
         alias="ez_metrics_by_pool",
+        tags=["ez_metrics"],
     )
 }}
 

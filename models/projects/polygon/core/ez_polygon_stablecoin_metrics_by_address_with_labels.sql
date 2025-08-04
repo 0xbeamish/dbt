@@ -6,6 +6,7 @@
         schema="core",
         alias="ez_stablecoin_metrics_by_address_with_labels",
         snowflake_warehouse="STABLECOIN_V2_LG_2",
+        tags=["ez_metrics"],
         cluster_by=["date", "artemis_application_id"]
     )
 }}

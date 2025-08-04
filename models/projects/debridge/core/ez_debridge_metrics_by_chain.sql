@@ -3,6 +3,7 @@
     warehouse="DEBRIDGE",
     database="DEBRIDGE",
     schema="core",
+        tags=["ez_metrics"],
     alias="ez_metrics_by_chain"
 ) }}
 with

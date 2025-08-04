@@ -5,6 +5,7 @@
         database="bitcoin",
         schema="core",
         alias="ez_etf_metrics",
+        tags=["ez_metrics"],
     )
 }}
 

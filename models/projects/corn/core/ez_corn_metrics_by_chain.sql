@@ -5,6 +5,7 @@
         database="corn",
         schema="core",
         alias="ez_metrics_by_chain",
+        tags=["ez_metrics"],
     )
 }}
 with corn_dex_volumes as (

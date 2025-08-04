@@ -4,6 +4,7 @@
         database = 'RESERVE',
         schema = 'core',
         snowflake_warehouse = 'RESERVE',
+        tags=["ez_metrics"],
         alias = 'ez_metrics_by_chain'
     )
 }}

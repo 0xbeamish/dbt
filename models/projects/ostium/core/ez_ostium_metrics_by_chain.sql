@@ -4,6 +4,7 @@
         database="ostium",
         snowflake_warehouse="OSTIUM",
         schema="core",
+        tags=["ez_metrics"],
         alias="ez_metrics_by_chain"
     )
 }}
