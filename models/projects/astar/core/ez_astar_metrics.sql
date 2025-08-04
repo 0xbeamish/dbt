@@ -30,24 +30,28 @@ with
     price_data as ({{ get_coingecko_metrics("astar") }})
 select
     f.date
-    , txns
-    , daa as dau
-    , coalesce(fees_native, 0) as fees_native
-    , coalesce(fees_usd, 0) as fees
-    -- Standardized Metrics
+    , 'astar' as artemis_id
+
     -- Market Data
     , price_data.price
-    , price_data.market_cap
+    , price_data.market_cap as market_cap
     , price_data.fdmc
     , price_data.token_volume
-    -- Chain Metrics
+
+    --Chain Data
+    , daa as chain_dau
+    , daa as dau
     , txns as chain_txns
-    , dau as chain_dau
-    -- Cash Flow Metrics
-    , fees_native as ecosystem_revenue_native
-    , fees as ecosystem_revenue
+    , txns
+
+    --Fee Data
+    , fees_native as fees_native
+    , fees_usd as fees
+    
+    --Token Turnover/Other Data
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

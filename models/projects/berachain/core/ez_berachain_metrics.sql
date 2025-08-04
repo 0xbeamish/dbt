@@ -38,35 +38,39 @@ with
      )
 select
     f.date
-    , txns
-    , daa as dau
-    , fees_native
-    , fees
-    , dex_volumes
-    , adjusted_dex_volumes
-    , emission_native
-    , burns_native
-    -- Standardized Metrics
-    -- Market Data
-    , price
-    , market_cap
-    , fdmc
-    , token_volume
-    -- Chain Metrics
-    , txns as chain_txns
-    , daa as chain_dau
-    -- Cash Flow Metrics
-    , fees as chain_fees
-    , fees as ecosystem_revenue
-    , fees_native as ecosystem_revenue_native
-    , burns_native as burned_fee_allocation_native
-    -- Supply Metrics
-    , premine_unlocks_native
-    , emission_native as emissions_native
-    , net_supply_change_native
-    , circulating_supply_native
-    , token_turnover_circulating
-    , token_turnover_fdv
+    , 'berachain' as artemis_id
+
+    --Market Data
+    , price_data.price
+    , price_data.market_cap as market_cap
+    , price_data.fdmc
+    , price_data.token_volume
+
+    --Usage Data
+    , f.daa as dau
+    , f.txns
+    , dex_volumes.dex_volumes as chain_spot_volume
+    , dex_volumes.adjusted_dex_volumes as adjusted_chain_spot_volume
+
+    --Fee Data
+    , f.fees_native
+    , f.fees
+
+    --Fee Allocation
+    , supply_data.burns_native as burned_fee_allocation_native
+
+    --Financial Statements
+    , supply_data.burns_native as revenue_native
+    , supply_data.burns_native * price_data.price as revenue
+
+    --Supply Data
+    , supply_data.premine_unlocks_native
+    , supply_data.emission_native as gross_emissions_native
+    , supply_data.circulating_supply_native
+
+    --TOKEN TURNOVER/OTHER DATA
+    , price_data.token_turnover_circulating
+    , price_data.token_turnover_fdv
 
     -- timestamp columns
     , sysdate() as created_on

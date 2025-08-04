@@ -10,16 +10,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
-    description: "The amount of native tokens burned"
-    tags:
-      - artemis_gaap
-
-  chain_avg_txn_fee: &chain_avg_txn_fee
-    name: chain_avg_txn_fee
-    description: "The average transaction fee on a chain"
-
   chain_dau: &chain_dau
     name: chain_dau
     description: "Daily unique users on a chain"
@@ -73,8 +63,6 @@ models:
     description: "This table stores metrics for the ACALA protocol"
     columns:
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
-      - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
       - *chain_mau
@@ -85,4 +73,3 @@ models:
       - *market_cap
       - *price
       - *revenue
-

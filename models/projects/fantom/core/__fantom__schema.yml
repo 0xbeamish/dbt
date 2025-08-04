@@ -12,10 +12,6 @@ column_definitions:
     name: chain_dau
     description: "Daily unique users on a chain"
 
-  chain_fees: &chain_fees
-    name: chain_fees
-    description: "The total transaction fees paid on a chain"
-
   chain_mau: &chain_mau
     name: chain_mau
     description: "Monthly unique users on a chain"
@@ -102,7 +98,6 @@ models:
     columns:
       - *chain_avg_txn_fee
       - *chain_dau
-      - *chain_fees
       - *chain_mau
       - *chain_spot_volume
       - *chain_txns
@@ -118,4 +113,3 @@ models:
       - *token_volume
       - *weekly_contract_deployers
       - *weekly_contracts_deployed
-

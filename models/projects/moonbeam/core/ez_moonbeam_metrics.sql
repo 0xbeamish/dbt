@@ -30,24 +30,28 @@ with
     price_data as ({{ get_coingecko_metrics('moonbeam') }})
 select
     f.date
-    , txns
-    , daa as dau
-    , coalesce(fees_native, 0) as fees_native
-    , coalesce(fees_usd, 0) as fees
-    -- Standardized Metrics
+    , 'moonbeam' as artemis_id
+
     -- Market Data
     , price
-    , market_cap
+    , market_cap as market_cap
     , fdmc
     , token_volume
-    -- Chain Metrics
+
+    --Usage Data
+    , daa as chain_dau
+    , daa as dau
     , txns as chain_txns
-    , dau as chain_dau
-    -- Cash Flow Metrics
-    , fees as ecosystem_revenue
-    , fees_native as ecosystem_revenue_native
+    , txns
+    
+    --Fee Data
+    , fees_native as fees_native
+    , fees_usd as fees
+    
+    --Token Turnover/Other Data
     , token_turnover_circulating
     , token_turnover_fdv
+    
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

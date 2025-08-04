@@ -36,7 +36,6 @@ models:
     columns:
       - *lending_deposits
       - *lending_loans
-
   - name: ez_uwulend_metrics
     description: "This table stores metrics for the UWULEND protocol"
     columns:
@@ -45,4 +44,3 @@ models:
       - *lending_loans
       - *market_cap
       - *price
-

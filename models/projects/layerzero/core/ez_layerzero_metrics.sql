@@ -52,37 +52,36 @@ with bridge_volume as (
 
 select
     date_spine.date
+    , 'layerzero' as artemis_id
 
-    , coalesce(bridge_metrics.fees, 0) as fees
-    , coalesce(bridge_metrics.bridge_dau, 0) as bridge_daa
+    --Market Data
+    , market_metrics.price as price
+    , market_metrics.market_cap as market_cap
+    , market_metrics.fdmc as fdmc
+    , market_metrics.token_volume as token_volume
 
-    -- Standardized Metrics
+    --Usage Data
+    , bridge_metrics.bridge_dau as bridge_dau
+    , bridge_metrics.bridge_dau as dau
+    , bridge_metrics.bridge_txns as bridge_txns
+    , bridge_metrics.bridge_txns as txns
+    , bridge_volume.bridge_volume as bridge_volume
+    , bridge_volume.bridge_volume as volume
 
-    -- Token Metrics
-    , coalesce(market_metrics.price, 0) as price
-    , coalesce(market_metrics.market_cap, 0) as market_cap
-    , coalesce(market_metrics.fdmc, 0) as fdmc
-    , coalesce(market_metrics.token_volume, 0) as token_volume
+    --Fee Data
+    , bridge_metrics.fees / price as fees_native
+    , bridge_metrics.fees as bridge_fees
+    , bridge_metrics.fees as fees
 
-    -- Usage Metrics
-    , coalesce(bridge_metrics.bridge_dau, 0) as bridge_dau
-    , coalesce(bridge_metrics.bridge_txns, 0) as bridge_txns
-    , coalesce(bridge_volume.bridge_volume, 0) as bridge_volume
-
-    -- Cash Flow Metrics
-    , coalesce(bridge_metrics.fees, 0) as bridge_fees
-    , coalesce(bridge_metrics.fees, 0) as ecosystem_revenue
+     --Supply Data
+    , daily_supply_data.premine_unlocks_native as premine_unlocks_native
+    , daily_supply_data.emissions_native as gross_emissions_native
+    , daily_supply_data.burns_native as burns_native
+    , sum(coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0)) over (order by date rows between unbounded preceding and current row) as circulating_supply_native
 
     -- Turnover Metrics
-    , coalesce(market_metrics.token_turnover_circulating, 0) as token_turnover_circulating
-    , coalesce(market_metrics.token_turnover_fdv, 0) as token_turnover_fdv
-
-    -- ZRO Token Supply Data
-    , coalesce(daily_supply_data.emissions_native, 0) as emissions_native
-    , coalesce(daily_supply_data.premine_unlocks_native, 0) as premine_unlocks_native
-    , coalesce(daily_supply_data.burns_native, 0) as burns_native
-    , coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0) as net_supply_change_native
-    , sum(net_supply_change_native) over (order by date rows between unbounded preceding and current row) as circulating_supply_native
+    , market_metrics.token_turnover_circulating as token_turnover_circulating
+    , market_metrics.token_turnover_fdv as token_turnover_fdv
 
     -- timestamp columns
     , sysdate() as created_on

@@ -27,18 +27,19 @@ with fees as (
 
 SELECT
     coalesce(f.date, d.date) as date
+    , 'layerzero' as artemis_id
     , d.chain
-    , coalesce(d.dau, 0) as bridge_daa
 
-    -- Standardized Metrics
+    --Usage Data
+    , d.dau as bridge_dau
+    , d.dau as dau
+    , d.txns as bridge_txns
+    , d.txns as txns
 
-    -- Cash Flow Metrics
-    , coalesce(f.fees, 0) as fees
+    --Fee Data
+    , f.fees as bridge_fees
+    , f.fees as fees
     
-    -- Bridge Metrics
-    , coalesce(d.dau, 0) as bridge_dau
-    , coalesce(f.fees, 0) as bridge_fees
-    , coalesce(d.txns, 0) as bridge_txns
 FROM dau_txns d
 LEFT JOIN  fees f using (date, chain)
 WHERE coalesce(f.date, d.date) < to_date(sysdate())

@@ -34,4 +34,3 @@ models:
       - *fdmc
       - *market_cap
       - *price
-
