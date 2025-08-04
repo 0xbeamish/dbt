@@ -26,20 +26,48 @@ with
         from {{ ref("fact_render_burns") }}
         group by 1
     )
-    , price_data as (
+    , supply_data as (
+        select
+            date,
+            total_supply_native,
+            issued_supply_native,
+            circulating_supply_native
+        from {{ ref("fact_render_supply") }}
+    )
+    , market_data as (
         {{ get_coingecko_metrics("render") }}
+    )
+    , date_spine as (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date between '2019-02-12' and to_date(sysdate())
     )
 
 select
-    burn_data.date,
-    price_data.price,
-    burn_data.total_burns as burns_native,
-    burn_data.revenue,
-    -- timestamp columns
-    sysdate() as created_on,
-    sysdate() as modified_on
-from burn_data
-left join price_data using(date)
+    date_spine.date
+
+    -- Standardized Metrics
+    -- Market Data
+    , market_data.price
+    , market_data.market_cap
+    , market_data.fdmc
+    , market_data.token_volume
+
+    -- Financial Data
+    , burn_data.revenue
+
+    -- Supply Data
+    , supply_data.total_supply_native
+    , supply_data.issued_supply_native
+    , supply_data.circulating_supply_native
+
+    -- Timestamp Columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
+from date_spine
+left join burn_data using(date)
+left join market_data using(date)
+left join supply_data using(date)
 where true
-{{ ez_metrics_incremental('burn_data.date', backfill_date) }}
-and burn_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
