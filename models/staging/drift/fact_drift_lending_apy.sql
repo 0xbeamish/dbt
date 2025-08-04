@@ -18,7 +18,7 @@ flattened as (
 
 extracted as (
   select
-    pool:market_name::string as market,
+    pool:market_name::string as id,
     pool:supply_apy::float as apy,
     pool:tvl::float as tvl,
     p.symbol,
@@ -30,7 +30,8 @@ extracted as (
 )
 
 select
-  market
+  id
+  , concat(id, ' Main Pool') as name
   , apy / 100 as apy
   , tvl
   , array_construct(symbol) as symbol

@@ -18,7 +18,7 @@ flattened_if as (
 
 extracted_if as (
   select
-    pool:market_name::string as market,
+    pool:market_name::string as id,
     pool:staking_apr::float as apy,
     pool:protocol_balance::float as protocol_balance,
     pool:user_balance::float as user_balance,
@@ -31,7 +31,8 @@ extracted_if as (
 )
 
 select
-  market
+  id
+  , concat(id, ' Insurance Vault') as name
   , apy
   , user_balance + protocol_balance as tvl
   , array_construct(symbol) as symbol

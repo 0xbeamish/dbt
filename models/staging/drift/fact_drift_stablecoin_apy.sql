@@ -2,24 +2,24 @@
 
 with latest_stableconin_lending as (
   select
-    market
+    id
     , extraction_timestamp
   from {{ ref("fact_drift_lending_apy") }}
-  qualify row_number() over (partition by market order by extraction_timestamp desc) = 1
+  qualify row_number() over (partition by id order by extraction_timestamp desc) = 1
 ),
 
 latest_stablecoin_iv as (
   select
-    market
+    id
     , extraction_timestamp
   from {{ ref("fact_drift_insurance_vault_apy") }}
-  qualify row_number() over (partition by market order by extraction_timestamp desc) = 1
+  qualify row_number() over (partition by id order by extraction_timestamp desc) = 1
 )
 
 select
   l.extraction_timestamp as timestamp
-  , l.market as id
-  , concat(l.market, ' Main Pool') as name
+  , l.id as id
+  , concat(l.id, ' Main Pool') as name
   , l.apy
   , l.tvl
   , l.symbol
@@ -31,16 +31,16 @@ select
   , a.daily_avg_apy_l7d
 from {{ ref("fact_drift_lending_apy") }} l
 join latest_stableconin_lending ll
-  on l.market = ll.market
+  on l.id = ll.id
   and l.extraction_timestamp = ll.extraction_timestamp
 join {{ ref("agg_drift_stablecoin_apy") }} a
-  on l.market = a.market
+  on l.id = a.id
   and l.type = a.type
 union all
 select
   i.extraction_timestamp as timestamp
-  , i.market as id
-  , concat(i.market, ' Insurance Vault') as name
+  , i.id as id
+  , concat(i.id, ' Insurance Vault') as name
   , i.apy
   , i.tvl
   , i.symbol
@@ -52,8 +52,8 @@ select
   , a.daily_avg_apy_l7d
 from {{ ref("fact_drift_insurance_vault_apy") }} i
 join latest_stablecoin_iv li
-  on i.market = li.market
+  on i.id = li.id
   and i.extraction_timestamp = li.extraction_timestamp
 join {{ ref("agg_drift_stablecoin_apy") }} a
-  on i.market = a.market
+  on i.id = a.id
   and i.type = a.type
