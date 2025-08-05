@@ -93,9 +93,6 @@ select
     , coalesce(spot_data.spot_stakers_fee_allocation, 0) + coalesce(perp_data.perp_stakers_fee_allocation, 0) as staking_fee_allocation
     , coalesce(spot_data.spot_oracle_fee_allocation, 0) + coalesce(perp_data.perp_oracle_fee_allocation, 0) as other_fee_allocation
     , coalesce(spot_data.spot_treasury_fee_allocation, 0) + coalesce(perp_data.perp_treasury_fee_allocation, 0) as treasury_fee_allocation
-
-    -- Financial Metrics
-    , coalesce(token_incentives.token_incentives, 0) as token_incentives
 from date_spine
 left join tvl_metrics_grouped using(date, version)
 left join spot_data using(date, version)

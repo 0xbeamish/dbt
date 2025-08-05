@@ -79,11 +79,20 @@ with fees_and_revs as (
                 select distinct chain from fees_and_revs)
     where date between '2021-04-05' and to_date(sysdate())
 )
-
+, market_data as (
+    {{ get_coingecko_metrics('liquity') }}
+)
 select
     dcs.date
     , 'liquity' as artemis_id
     , dcs.chain
+
+    -- Standardized Metrics
+    -- Market Data
+    , md.price
+    , md.market_cap as market_cap
+    , md.fdmc
+    , md.token_volume
 
     --Usage Data
     , tvl.tvl as tvl
@@ -97,6 +106,9 @@ select
     --Fee Allocation
     , coalesce(ti.token_incentives, 0) as staking_fee_allocation
 
+    -- Financial Metrics
+    , fr.revenue_usd as revenue
+
     --Treasury Data
     , treasury.treasury as treasury
     , net_treasury.net_treasury as net_treasury
@@ -109,3 +121,5 @@ left join treasury using (date, chain)
 left join net_treasury using (date, chain)
 left join treasury_native using (date, chain)
 left join token_incentives ti using (date, chain)
+left join market_data md using (date)
+where dcs.date < to_date(sysdate())

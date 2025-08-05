@@ -53,6 +53,9 @@ WITH chain_aggregates AS (
     WHERE event_name not ilike '%AVS%'
     GROUP BY date
 )
+, market_metrics as (
+    {{get_coingecko_metrics('eigenlayer')}}
+)
 
 SELECT 
     date
@@ -60,6 +63,11 @@ SELECT
     , chain
 
     -- Standardized Metrics
+    -- Market Metrics
+    , market_metrics.price as price
+    , market_metrics.token_volume as token_volume
+    , market_metrics.market_cap as market_cap
+    , market_metrics.fdmc as fdmc
 
     -- Usage Metrics
     , avs_rewards_submitted.avs_rewards_submitted as avs_rewards_submitted
@@ -77,5 +85,6 @@ LEFT JOIN avs_rewards_submitted using (date)
 LEFT JOIN avs_rewards_claimed using (date)
 LEFT JOIN avs_and_operator_counts using (date)
 LEFT JOIN token_incentives using (date)
-WHERE date < CURRENT_DATE()
+LEFT JOIN market_metrics using (date)
+WHERE date < to_date(sysdate())
 ORDER BY date

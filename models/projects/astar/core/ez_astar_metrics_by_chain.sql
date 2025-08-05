@@ -22,7 +22,8 @@ with
 select
     f.date
     , 'astar' as artemis_id
-
+    , 'astar' as chain
+    -- Standardized Metrics
     -- Market Data
     , price_data.price
     , price_data.market_cap as market_cap
