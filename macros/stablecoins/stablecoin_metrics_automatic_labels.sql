@@ -279,6 +279,7 @@
                 , p2p_stablecoin_daily_txns
                 , stablecoin_supply
                 , unique_id
+                , created_on
             from {{this}} t1
             inner join updated_labels
                 on lower(t1.address) = lower(updated_labels.address)
@@ -311,6 +312,8 @@
         , round(stablecoin_supply, 2) as stablecoin_supply
         , '{{ chain }}' as chain
         , unique_id || '-' || chain as unique_id
+        , sysdate() as modified_on
+        , sysdate() as created_on
     from tagged_chain_stablecoin_metrics
     {% if is_incremental() and backfill_date == '' %}
         union all
@@ -337,6 +340,8 @@
             , stablecoin_supply
             , '{{ chain }}' as chain
             , unique_id
+            , sysdate() as modified_on
+            , created_on
         from updated_rows
     {% endif %}
 {% endmacro %}
