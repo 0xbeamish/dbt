@@ -1,0 +1,35 @@
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="MICROSTRATEGY",
+        database="microstrategy",
+        schema="core",
+        alias="ez_metrics",
+        incremental_strategy="merge",
+        unique_key="date",
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=false,
+        tags=["ez_metrics"],
+    )
+}}
+
+with 
+mstr_price as ({{get_equity_data_with_latest('MSTR')}})
+select 
+    date
+    , mstr_price.price
+    , num_of_tokens
+    , btc_nav as nav
+    , trading_volume as share_volume
+    , debt
+    , enterprise_value as ev
+    , market_cap as mc
+    , debt_by_nav
+    , m_nav
+    -- timestamp columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
+from {{ ref('fact_microstrategy_fundamental_metrics') }}
+left join mstr_price using(date)

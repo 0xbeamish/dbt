@@ -1,0 +1,81 @@
+{{ config(materialized="table") }}
+
+with realtime_bitcoin_kpi as (
+    select 
+       btc_holdings
+       , date_trunc('day', data_timestamp) as date
+    from {{ ref('fact_microstrategy_bitcoin_kpi_realtime') }}
+)
+, bitcoin_price as (    
+    select date as date, shifted_token_price_usd as price
+    from PC_DBT_DB.PROD.fact_coingecko_token_date_adjusted_gold
+    where
+        coingecko_id = 'bitcoin'
+        and date < dateadd(day, -1, to_date(sysdate()))
+    union
+    select dateadd('day', -1, to_date(sysdate())) as date, token_current_price as price
+    from PC_DBT_DB.PROD.fact_coingecko_token_realtime_data
+    where token_id = 'bitcoin'
+    union
+    select to_date(sysdate()) as date, token_current_price as price
+    from PC_DBT_DB.PROD.fact_coingecko_token_realtime_data
+    where token_id = 'bitcoin'
+)
+, realtime_bitcoin_kpi_with_price as (
+    select 
+        date_trunc('day', realtime_bitcoin_kpi.date) as date
+        , btc_holdings
+        , price as bitcoin_price
+        , btc_holdings * price as btc_nav
+    from realtime_bitcoin_kpi
+    left join bitcoin_price using (date)
+)
+, realtime_mstr_kpis as (
+    select
+        date_trunc('day', data_timestamp) as date
+        , daily_volume * 1000000 as trading_volume
+        , debt * 1000000 as debt
+        , enterprise_value * 1000000 as enterprise_value
+        , market_cap * 1000000 as market_cap
+    from {{ ref('fact_microstrategy_kpi_realtime') }}
+)
+, current_kpis as (
+    select
+        date_trunc('day', realtime_bitcoin_kpi_with_price.date) as date
+        , btc_holdings
+        , btc_nav
+        , trading_volume
+        , debt
+        , enterprise_value
+        , market_cap
+        , debt / btc_nav as debt_by_btc_nav
+        , market_cap / btc_nav  as m_nav
+    from realtime_bitcoin_kpi_with_price
+    left join realtime_mstr_kpis using(date)
+
+)
+, historical_kpis as (
+    select
+        date_trunc('day', timestamp) as date
+        , btc_holdings
+        , btc_nav
+        , trading_volume
+        , debt
+        , enterprise_value
+        , market_cap
+        , debt_by_btc_nav
+        , m_nav
+    from {{ source('PC_DBT_DB_PROD', 'FACT_MICROSTRATEGY_BACKFILL_DATA') }}
+)
+select 
+    coalesce(current_kpis.date, historical_kpis.date) as date
+    , coalesce(current_kpis.btc_holdings, historical_kpis.btc_holdings) as num_of_tokens
+    , coalesce(current_kpis.btc_nav, historical_kpis.btc_nav) as btc_nav
+    , coalesce(current_kpis.trading_volume, historical_kpis.trading_volume) as trading_volume
+    , coalesce(current_kpis.debt, historical_kpis.debt) as debt
+    , coalesce(current_kpis.enterprise_value, historical_kpis.enterprise_value) as enterprise_value
+    , coalesce(current_kpis.market_cap, historical_kpis.market_cap) as market_cap
+    , coalesce(current_kpis.debt_by_btc_nav, historical_kpis.debt_by_btc_nav) as debt_by_nav
+    , coalesce(current_kpis.m_nav, historical_kpis.m_nav) as m_nav
+from current_kpis 
+full outer join historical_kpis using(date)
