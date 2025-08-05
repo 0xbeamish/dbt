@@ -25,7 +25,7 @@ WITH
         WHERE date >= '2020-10-07' AND date < TO_DATE(SYSDATE())
     )
     , contract_data AS ({{ get_contract_metrics("solana") }})
-    , stablecoin_data AS ({{ get_stablecoin_metrics("solana") }})
+    , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("solana", backfill_date) }})
     , defillama_data AS ({{ get_defillama_metrics("solana") }})
     , github_data AS ({{ get_github_metrics("solana") }})
     , market_data AS ({{ get_coingecko_metrics("solana") }})
@@ -147,17 +147,14 @@ SELECT
     , stablecoin_data.stablecoin_total_supply
     , stablecoin_data.stablecoin_txns
     , stablecoin_data.stablecoin_dau
-    , stablecoin_data.stablecoin_mau
     , stablecoin_data.stablecoin_transfer_volume
     , stablecoin_data.stablecoin_tokenholder_count
     , stablecoin_data.artemis_stablecoin_txns
     , stablecoin_data.artemis_stablecoin_dau
-    , stablecoin_data.artemis_stablecoin_mau
     , stablecoin_data.artemis_stablecoin_transfer_volume
     , stablecoin_data.p2p_stablecoin_tokenholder_count
     , stablecoin_data.p2p_stablecoin_txns
     , stablecoin_data.p2p_stablecoin_dau
-    , stablecoin_data.p2p_stablecoin_mau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Supply Data

@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
@@ -35,7 +35,7 @@ with
     ),
     price_data as ({{ get_coingecko_metrics("the-open-network") }}),
     defillama_data as ({{ get_defillama_metrics("ton") }}),
-    stablecoin_data as ({{ get_stablecoin_metrics("ton", backfill_date="2019-11-15") }}),
+    stablecoin_data as ({{ get_stablecoin_metrics_by_chain("ton", backfill_date) }}),
     github_data as ({{ get_github_metrics("ton") }}),
     rolling_metrics as ({{ get_rolling_active_address_metrics("ton") }})
     , block_rewards_data as (
@@ -112,16 +112,13 @@ select
     , stablecoin_total_supply
     , stablecoin_txns
     , stablecoin_dau
-    , stablecoin_mau
     , stablecoin_transfer_volume
     , stablecoin_tokenholder_count
     , artemis_stablecoin_txns
     , artemis_stablecoin_dau
-    , artemis_stablecoin_mau
     , artemis_stablecoin_transfer_volume
     , p2p_stablecoin_txns
     , p2p_stablecoin_dau
-    , p2p_stablecoin_mau
     , p2p_stablecoin_transfer_volume
     , p2p_stablecoin_tokenholder_count
     -- timestamp columns

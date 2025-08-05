@@ -27,7 +27,7 @@ WITH
     , fundamental_data AS ({{ get_fundamental_data_for_chain("base", "v2") }})
     , defillama_data AS ({{ get_defillama_metrics("base") }})
     , eth_price AS ({{ get_coingecko_metrics("ethereum") }})
-    , stablecoin_data AS ({{ get_stablecoin_metrics("base") }})
+    , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("base", backfill_date) }})
     , contract_data AS ({{ get_contract_metrics("base") }})
     , expenses_data AS (
         SELECT date, chain, l1_data_cost_native, l1_data_cost
@@ -106,17 +106,14 @@ SELECT
     , stablecoin_data.stablecoin_total_supply
     , stablecoin_data.stablecoin_txns
     , stablecoin_data.stablecoin_dau
-    , stablecoin_data.stablecoin_mau
     , stablecoin_data.stablecoin_transfer_volume
     , stablecoin_data.stablecoin_tokenholder_count
     , stablecoin_data.artemis_stablecoin_txns
     , stablecoin_data.artemis_stablecoin_dau
-    , stablecoin_data.artemis_stablecoin_mau
     , stablecoin_data.artemis_stablecoin_transfer_volume
     , stablecoin_data.p2p_stablecoin_tokenholder_count
     , stablecoin_data.p2p_stablecoin_txns
     , stablecoin_data.p2p_stablecoin_dau
-    , stablecoin_data.p2p_stablecoin_mau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Bridge Metrics

@@ -10,12 +10,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  artemis_stablecoin_mau: &artemis_stablecoin_mau
-    name: artemis_stablecoin_mau
-    description: "The number of monthly active users on a chain"
-    tags:
-      - artemis_gaap
-
   artemis_stablecoin_transfer_volume: &artemis_stablecoin_transfer_volume
     name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"
@@ -128,12 +122,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  p2p_stablecoin_mau: &p2p_stablecoin_mau
-    name: p2p_stablecoin_mau
-    description: "The number of monthly active users on a chain"
-    tags:
-      - artemis_gaap
-
   p2p_stablecoin_tokenholder_count: &p2p_stablecoin_tokenholder_count
     name: p2p_stablecoin_tokenholder_count
     description: "The number of unique tokenholders on a chain"
@@ -171,12 +159,6 @@ column_definitions:
   stablecoin_dau: &stablecoin_dau
     name: stablecoin_dau
     description: "The number of daily active users on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_mau: &stablecoin_mau
-    name: stablecoin_mau
-    description: "The number of monthly active users on a chain"
     tags:
       - artemis_gaap
 
@@ -277,7 +259,6 @@ models:
     description: "This table stores metrics for the MANTLE protocol"
     columns:
       - *artemis_stablecoin_dau
-      - *artemis_stablecoin_mau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
       - *chain_avg_txn_fee
@@ -298,7 +279,6 @@ models:
       - *max_supply_native
       - *new_users
       - *p2p_stablecoin_dau
-      - *p2p_stablecoin_mau
       - *p2p_stablecoin_tokenholder_count
       - *p2p_stablecoin_transfer_volume
       - *p2p_stablecoin_txns
@@ -306,7 +286,6 @@ models:
       - *returning_users
       - *revenue
       - *stablecoin_dau
-      - *stablecoin_mau
       - *stablecoin_tokenholder_count
       - *stablecoin_total_supply
       - *stablecoin_transfer_volume

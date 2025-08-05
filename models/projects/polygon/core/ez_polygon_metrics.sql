@@ -27,7 +27,7 @@ with
     , fundamental_data AS ({{ get_fundamental_data_for_chain("polygon", "v2") }})
     , market_data AS ({{ get_coingecko_metrics("matic-network") }})
     , defillama_data AS ({{ get_defillama_metrics("polygon") }})
-    , stablecoin_data AS ({{ get_stablecoin_metrics("polygon") }})
+    , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("polygon", backfill_date) }})
     , github_data AS ({{ get_github_metrics("polygon") }})
     , contract_data AS ({{ get_contract_metrics("polygon") }})
     , revenue_data AS (
@@ -140,17 +140,14 @@ SELECT
     , stablecoin_data.stablecoin_total_supply
     , stablecoin_data.stablecoin_txns
     , stablecoin_data.stablecoin_dau
-    , stablecoin_data.stablecoin_mau
     , stablecoin_data.stablecoin_transfer_volume
     , stablecoin_data.stablecoin_tokenholder_count
     , stablecoin_data.artemis_stablecoin_txns
     , stablecoin_data.artemis_stablecoin_dau
-    , stablecoin_data.artemis_stablecoin_mau
     , stablecoin_data.artemis_stablecoin_transfer_volume
     , stablecoin_data.p2p_stablecoin_tokenholder_count
     , stablecoin_data.p2p_stablecoin_txns
     , stablecoin_data.p2p_stablecoin_dau
-    , stablecoin_data.p2p_stablecoin_mau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Bridge Metrics

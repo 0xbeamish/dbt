@@ -10,12 +10,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  artemis_stablecoin_mau: &artemis_stablecoin_mau
-    name: artemis_stablecoin_mau
-    description: "The number of monthly active users on a chain"
-    tags:
-      - artemis_gaap
-
   artemis_stablecoin_transfer_volume: &artemis_stablecoin_transfer_volume
     name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"
@@ -136,12 +130,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  p2p_stablecoin_mau: &p2p_stablecoin_mau
-    name: p2p_stablecoin_mau
-    description: "The number of monthly active users on a chain"
-    tags:
-      - artemis_gaap
-
   p2p_stablecoin_tokenholder_count: &p2p_stablecoin_tokenholder_count
     name: p2p_stablecoin_tokenholder_count
     description: "The number of unique tokenholders on a chain"
@@ -191,12 +179,6 @@ column_definitions:
   stablecoin_dau: &stablecoin_dau
     name: stablecoin_dau
     description: "The number of daily active users on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_mau: &stablecoin_mau
-    name: stablecoin_mau
-    description: "The number of monthly active users on a chain"
     tags:
       - artemis_gaap
 
@@ -279,6 +261,21 @@ models:
       - *artemis_stablecoin_transfer_volume
       - *p2p_stablecoin_transfer_volume
       - *stablecoin_transfer_volume
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_tron_metrics_by_category_v2
     description: "This table stores metrics for the TRON protocol"
     columns:
@@ -288,11 +285,25 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_tron_metrics
     description: "This table stores metrics for the TRON protocol"
     columns:
       - *artemis_stablecoin_dau
-      - *artemis_stablecoin_mau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
       - *burned_fee_allocation
@@ -315,7 +326,6 @@ models:
       - *non_p2p_stablecoin_transfer_volume
       - *p2p_native_transfer_volume
       - *p2p_stablecoin_dau
-      - *p2p_stablecoin_mau
       - *p2p_stablecoin_tokenholder_count
       - *p2p_stablecoin_transfer_volume
       - *p2p_stablecoin_txns
@@ -326,7 +336,6 @@ models:
       - *revenue
       - *settlement_volume
       - *stablecoin_dau
-      - *stablecoin_mau
       - *stablecoin_tokenholder_count
       - *stablecoin_total_supply
       - *stablecoin_transfer_volume
@@ -339,6 +348,21 @@ models:
       - *weekly_commits_sub_ecosystem
       - *weekly_developers_core_ecosystem
       - *weekly_developers_sub_ecosystem
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_tron_metrics_by_subcategory
     description: "This table stores metrics for the TRON protocol"
     columns:
@@ -348,6 +372,21 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_tron_metrics_by_application_v2
     description: "This table stores metrics for the TRON protocol"
     columns:
@@ -357,3 +396,34 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+  - name: ez_tron_metrics_by_contract_v2
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

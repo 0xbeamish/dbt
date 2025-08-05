@@ -11,7 +11,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
@@ -23,7 +23,7 @@ with fundamental_data as (
 )
 , market_metrics as ({{ get_coingecko_metrics("tron") }})
 , defillama_data as ({{ get_defillama_metrics("tron") }})
-, stablecoin_data as ({{ get_stablecoin_metrics("tron", backfill_date="2018-06-25") }})
+, stablecoin_data as ({{ get_stablecoin_metrics_by_chain("tron", backfill_date) }})
 , github_data as ({{ get_github_metrics("tron") }})
 , p2p_metrics as ({{ get_p2p_metrics("tron") }})
 , rolling_metrics as ({{ get_rolling_active_address_metrics("tron") }})
@@ -120,17 +120,14 @@ select
     , stablecoin_total_supply
     , stablecoin_txns
     , stablecoin_dau
-    , stablecoin_mau
     , stablecoin_transfer_volume
     , stablecoin_tokenholder_count
     , artemis_stablecoin_txns
     , artemis_stablecoin_dau
-    , artemis_stablecoin_mau
     , artemis_stablecoin_transfer_volume
     , p2p_stablecoin_tokenholder_count
     , p2p_stablecoin_txns
     , p2p_stablecoin_dau
-    , p2p_stablecoin_mau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- timestamp columns

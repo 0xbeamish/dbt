@@ -26,7 +26,7 @@ with
     price_data as ({{ get_coingecko_metrics("celo") }}),
     defillama_data as ({{ get_defillama_metrics("celo") }}),
     github_data as ({{ get_github_metrics("celo") }}),
-    stablecoin_data as ({{ get_stablecoin_metrics("celo", backfill_date="2020-05-22") }}),
+    stablecoin_data as ({{ get_stablecoin_metrics_by_chain("celo", backfill_date) }}),
     rolling_metrics as ({{ get_rolling_active_address_metrics("celo") }}),
     celo_dex_volumes as (
         select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
@@ -70,17 +70,14 @@ select
     , stablecoin_total_supply as stablecoin_supply
     , stablecoin_txns
     , stablecoin_dau
-    , stablecoin_mau
     , stablecoin_transfer_volume
     , stablecoin_tokenholder_count
     , artemis_stablecoin_txns
     , artemis_stablecoin_dau
-    , artemis_stablecoin_mau
     , artemis_stablecoin_transfer_volume
     , p2p_stablecoin_tokenholder_count
     , p2p_stablecoin_txns
     , p2p_stablecoin_dau
-    , p2p_stablecoin_mau
     , p2p_stablecoin_transfer_volume
 
     -- Legacy Metrics

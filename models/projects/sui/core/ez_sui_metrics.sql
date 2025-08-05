@@ -32,7 +32,7 @@ WITH
     )
     , market_data AS ({{ get_coingecko_metrics("sui") }})
     , defillama_data AS ({{ get_defillama_metrics("sui") }})
-    , stablecoin_data AS ({{ get_stablecoin_metrics("sui") }})
+    , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("sui", backfill_date) }})
     , github_data AS ({{ get_github_metrics("sui") }})
     , supply_data AS (
         SELECT 
@@ -82,17 +82,14 @@ SELECT
     , stablecoin_data.stablecoin_total_supply
     , stablecoin_data.stablecoin_txns
     , stablecoin_data.stablecoin_dau
-    , stablecoin_data.stablecoin_mau
     , stablecoin_data.stablecoin_transfer_volume
     , stablecoin_data.stablecoin_tokenholder_count
     , stablecoin_data.artemis_stablecoin_txns
     , stablecoin_data.artemis_stablecoin_dau
-    , stablecoin_data.artemis_stablecoin_mau
     , stablecoin_data.artemis_stablecoin_transfer_volume
     , stablecoin_data.p2p_stablecoin_tokenholder_count
     , stablecoin_data.p2p_stablecoin_txns
     , stablecoin_data.p2p_stablecoin_dau
-    , stablecoin_data.p2p_stablecoin_mau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Developer Data

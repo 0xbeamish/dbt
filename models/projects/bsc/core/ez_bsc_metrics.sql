@@ -27,7 +27,7 @@ WITH
     , fundamental_data AS ({{ get_fundamental_data_for_chain("bsc", "v2") }})
     , market_data AS ({{ get_coingecko_metrics("binancecoin") }})
     , defillama_data AS ({{ get_defillama_metrics("bsc") }})
-    , stablecoin_data AS ({{ get_stablecoin_metrics("bsc") }})
+    , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("bsc", backfill_date) }})
     , github_data AS ({{ get_github_metrics("Binance Smart Chain") }})
     , contract_data AS ({{ get_contract_metrics("bsc") }})
     , nft_metrics AS ({{ get_nft_metrics("bsc") }})
@@ -99,17 +99,14 @@ SELECT
     , stablecoin_data.stablecoin_total_supply
     , stablecoin_data.stablecoin_txns
     , stablecoin_data.stablecoin_dau
-    , stablecoin_data.stablecoin_mau
     , stablecoin_data.stablecoin_transfer_volume
     , stablecoin_data.stablecoin_tokenholder_count
     , stablecoin_data.artemis_stablecoin_txns
     , stablecoin_data.artemis_stablecoin_dau
-    , stablecoin_data.artemis_stablecoin_mau
     , stablecoin_data.artemis_stablecoin_transfer_volume
     , stablecoin_data.p2p_stablecoin_tokenholder_count
     , stablecoin_data.p2p_stablecoin_txns
     , stablecoin_data.p2p_stablecoin_dau
-    , stablecoin_data.p2p_stablecoin_mau        
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Supply Data

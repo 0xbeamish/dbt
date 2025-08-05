@@ -12,7 +12,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
@@ -24,7 +24,7 @@ with fundamental_data as (
 )
 , price_data as ({{ get_coingecko_metrics("avalanche-2") }})
 , defillama_data as ({{ get_defillama_metrics("avalanche") }})
-, stablecoin_data as ({{ get_stablecoin_metrics("avalanche", backfill_date="2020-09-10") }})
+, stablecoin_data as ({{ get_stablecoin_metrics_by_chain("avalanche", backfill_date) }})
 , staking_data as ({{ get_staking_metrics("avalanche") }})
 , github_data as ({{ get_github_metrics("avalanche") }})
 , contract_data as ({{ get_contract_metrics("avalanche") }})
@@ -133,17 +133,14 @@ select
     , stablecoin_total_supply
     , stablecoin_txns
     , stablecoin_dau
-    , stablecoin_mau
     , stablecoin_transfer_volume
     , stablecoin_tokenholder_count
     , artemis_stablecoin_txns
     , artemis_stablecoin_dau
-    , artemis_stablecoin_mau
     , artemis_stablecoin_transfer_volume
     , p2p_stablecoin_tokenholder_count
     , p2p_stablecoin_txns
     , p2p_stablecoin_dau
-    , p2p_stablecoin_mau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     --Developer Data
