@@ -61,6 +61,13 @@ column_definitions:
     description: "The total amount of native tokens staked on a chain"
 
 models:
+  - name: ez_walrus_metrics_by_chain
+    description: "This table stores metrics for the WALRUS protocol"
+    columns:
+      - *da_dau
+      - *da_txns
+      - *fees
+      - *total_staked_native
   - name: ez_walrus_metrics
     description: "This table stores metrics for the WALRUS protocol"
     columns:

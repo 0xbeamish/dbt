@@ -4,6 +4,10 @@
 version: 2
 
 column_definitions:
+  chain_avg_txn_fee: &chain_avg_txn_fee
+    name: chain_avg_txn_fee
+    description: "The average transaction fee on a chain"
+
   chain_dau: &chain_dau
     name: chain_dau
     description: "Daily unique users on a chain"
@@ -20,7 +24,22 @@ models:
   - name: ez_soneium_metrics
     description: "This table stores metrics for the SONEIUM protocol"
     columns:
+      - *chain_avg_txn_fee
       - *chain_dau
       - *chain_txns
       - *fees
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

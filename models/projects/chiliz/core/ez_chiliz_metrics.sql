@@ -10,107 +10,116 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with date_spine as(
-    SELECT
-        date
-    FROM {{ ref('dim_date_spine') }}
-    WHERE date between '2018-10-26' and to_date(sysdate())
-)
-, fees as (
-    select
-        date,
-        fees_usd
-    from {{ref("fact_chiliz_fees")}}
-),
-txns as (
-    select
-        date,
-        txns
-    from {{ref("fact_chiliz_txns")}}
-),
-daus as (
-    select
-        date,
-        dau
-    from {{ref("fact_chiliz_dau")}}
-    where dau < 170000 -- There is a DQ issue with the Chiliz dau data: 2 days with > 170k DAU while the rest of the data around those days is < 1k
-),
-burns as (
-    select
-        date,
-        burns_native,
-        revenue
-    from {{ref("fact_chiliz_burns")}}
-),
-treasury as (
-    select
-        date,
-        native_balance,
-        native_balance_change,
-        usd_balance,
-        usd_balance_change
-    from {{ref("fact_chiliz_treasury")}}
-),
-price_data as ({{ get_coingecko_metrics("chiliz") }}),
-supply_data as (
-    select
-        date,
-        gross_emissions_native,
-        circulating_supply_native
-    from {{ref("fact_chiliz_supply")}}
-)
-select
-    ds.date
-    , dau
-    , txns
-    , fees_usd as fees
-    , coalesce(revenue, 0) as revenue
-    , coalesce(burns_native, 0) as burns_native
-    , usd_balance as treasury_value
-    , usd_balance_change as treasury_value_native_change
+WITH 
+    date_spine AS (
+        SELECT
+            date
+        FROM {{ ref('dim_date_spine') }}
+        WHERE date between '2018-10-26' and to_date(sysdate())
+    )
+    , fees AS (
+        SELECT
+            date
+            , fees_native
+            , fees
+        FROM {{ ref("fact_chiliz_fees") }}
+    )
+    , txns AS (
+        SELECT
+            date
+            , txns
+        FROM {{ ref("fact_chiliz_txns") }}
+    )
+    , daus AS (
+        SELECT
+            date
+            , dau
+        FROM {{ ref("fact_chiliz_dau") }}
+        WHERE dau < 170000 -- There is a DQ issue with the Chiliz dau data: 2 days with > 170k DAU while the rest of the data around those days is < 1k
+    )
+    , burns AS (
+        SELECT
+            date
+            , burns_native
+            , revenue
+        FROM {{ ref("fact_chiliz_burns") }}
+    )
+    , treasury AS (
+        SELECT
+            date
+            , native_balance
+            , native_balance_change
+            , usd_balance
+            , usd_balance_change
+        FROM {{ ref("fact_chiliz_treasury") }}
+    )
+    , market_data AS ({{ get_coingecko_metrics("chiliz") }})
+    , supply_data AS (
+        SELECT
+            date
+            , gross_emissions_native
+            , circulating_supply_native
+        FROM {{ ref("fact_chiliz_supply") }}
+    )
+
+SELECT
+    date_spine.date
+    , 'chiliz' AS artemis_id
     
     -- Standardized Metrics
     
-    -- Market Data Metrics
-    , price
-    , market_cap
-    , fdmc
+    -- Market Data 
+    , market_data.price
+    , market_data.market_cap
+    , market_data.fdmc
+    , market_data.token_volume
     
-    -- Chain Usage Metrics
-    , txns AS chain_txns
-    , dau AS chain_dau
+    -- Usage Data
+    , daus.dau AS chain_dau
+    , daus.dau
+    , txns.txns AS chain_txns
+    , txns.txns 
     
-    -- Cashflow metrics
-    , fees AS chain_fees
-    , fees_usd AS ecosystem_revenue
-    , revenue AS burned_fee_allocation
-    , burns_native AS burned_fee_allocation_native
+    -- Fee Data
+    , fees.fees_native
+    , fees.fees
+    , fees.fees AS chain_fees
+    , burns.revenue AS burned_fee_allocation
+
+    -- Financial Statements
+    , burns.revenue 
     
-    -- Protocol Metrics
-    , usd_balance AS treasury
-    , usd_balance_change AS treasury_native_change
+    -- Treasury Data
+    , treasury.usd_balance AS treasury
 
     -- Supply metrics
-    , gross_emissions_native
-    , circulating_supply_native
-    -- timestamp columns
+    , supply_data.gross_emissions_native
+    , supply_data.gross_emissions_native * market_data.price AS gross_emissions 
+    , supply_data.circulating_supply_native
+    , burns.burns_native 
+
+    -- Turnover Data
+    , market_data.token_turnover_circulating
+    , market_data.token_turnover_fdv
+
+    -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from date_spine ds
-left join fees using (date)
-left join txns using (date)
-left join daus using (date)
-left join burns using (date)
-left join treasury using (date)
-left join price_data using (date)
-left join supply_data using (date)
-where true
-{{ ez_metrics_incremental('ds.date', backfill_date) }}
-and ds.date < to_date(sysdate())
+FROM date_spine
+LEFT JOIN fees USING (date)
+LEFT JOIN txns USING (date)
+LEFT JOIN daus USING (date)
+LEFT JOIN burns USING (date)
+LEFT JOIN treasury USING (date)
+LEFT JOIN market_data USING (date)
+LEFT JOIN supply_data USING (date)
+WHERE true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+AND date_spine.date < to_date(sysdate())

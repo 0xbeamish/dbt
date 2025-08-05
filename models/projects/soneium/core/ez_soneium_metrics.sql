@@ -10,30 +10,44 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-select
-    date
-    , txns
-    , daa as dau
-    , fees_native
-    , fees
-    -- Standardized metrics
-    -- Chain Usage Metrics
-    , dau as chain_dau
-    , txns as chain_txns
-    -- Cashflow metrics
-    , fees_native AS ecosystem_revenue_native
-    , fees AS ecosystem_revenue
+WITH 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= '2024-12-02'
+        AND date < to_date(sysdate())
+    )
+    , fundamental_metrics AS (SELECT * FROM {{ ref("fact_soneium_fundamental_metrics") }})
+
+SELECT
+    date_spine.date
+    , 'soneium' AS artemis_id
+
+    -- Standardized Metrics
+
+    -- Usage Data
+    , fundamental_metrics.daa as chain_dau
+    , fundamental_metrics.daa as dau
+    , fundamental_metrics.txns as chain_txns
+    , fundamental_metrics.txns as txns
+
+    -- Fee Data
+    , fundamental_metrics.fees_native
+    , fundamental_metrics.fees
+    , fundamental_metrics.fees / fundamental_metrics.txns as chain_avg_txn_fee
+
     -- timestamp columns    
     , sysdate() as created_on
     , sysdate() as modified_on
-from {{ ref("fact_soneium_fundamental_metrics") }}
-where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+FROM date_spine
+LEFT JOIN fundamental_metrics USING (date)
+WHERE true
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+AND date_spine.date < to_date(sysdate())

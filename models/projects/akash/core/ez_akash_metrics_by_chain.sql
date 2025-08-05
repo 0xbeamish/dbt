@@ -12,22 +12,28 @@
 SELECT
     date
     , 'akash' AS chain
-    , active_leases
-    , active_providers
-    , new_leases
+
+    -- Fee Data
     , compute_fees
-    , gas_fees
+    , chain_fees
     , fees
     , validator_fee_allocation
     , treasury_fee_allocation
-    , service_fee_allocation
+    , other_fee_allocation
+
+    -- Financial Statements
     , revenue
-    , burns_native
+    , earnings
+
+    -- Supply Data
     , gross_emissions_native
-    , price
-    , market_cap
-    , fdmc
-    , token_turnover_fdv
-    , token_volume
+    , premine_unlocks_native
+    , burns_native
+    , circulating_supply_native
+
+    -- Bespoke Metrics
+    , active_leases
+    , active_providers
+    , new_leases
 FROM
     {{ ref("ez_akash_metrics") }}

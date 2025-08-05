@@ -10,19 +10,24 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with 
-    sonic_dex_volumes as (
-        select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
-        from {{ ref("fact_sonic_daily_dex_volumes") }}
+WITH 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= '2024-12-01' AND date < to_date(sysdate())
     )
-    , fundamentals as (
+    , sonic_dex_volumes AS (
+        SELECT date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
+        FROM {{ ref("fact_sonic_daily_dex_volumes") }}
+    )
+    , fundamentals AS (
         SELECT
             date,
             fees,
@@ -30,50 +35,57 @@ with
             dau
         FROM {{ ref("fact_sonic_fundamental_metrics") }}
     )
-    , supply_data as (
-        select
+    , supply_data AS (
+        SELECT
             date,
             emissions_native,
             premine_unlocks_native,
             net_supply_change_native,
             circulating_supply_native
-        from {{ ref("fact_sonic_supply_data") }}
+        FROM {{ ref("fact_sonic_supply_data") }}
     )
-    , price_data as ({{ get_coingecko_metrics("sonic-3") }})
-select
+    , price_data AS ({{ get_coingecko_metrics("sonic-3") }})
+
+SELECT
     fundamentals.date
-    , fundamentals.fees
-    , fundamentals.txns
-    , fundamentals.dau
-    , sonic_dex_volumes.dex_volumes
-    , sonic_dex_volumes.adjusted_dex_volumes
+    , 'sonic' AS artemis_id
+
     -- Standardized Metrics
-    -- Market Data Metrics
+
+    -- Market Data
     , price_data.price
     , price_data.market_cap
     , price_data.fdmc
-    -- Chain Usage Metrics
+    , price_data.token_volume
+
+    -- Usage Data
     , fundamentals.dau AS chain_dau
+    , fundamentals.dau
     , fundamentals.txns AS chain_txns
+    , fundamentals.txns
     , sonic_dex_volumes.dex_volumes AS chain_spot_volume
-    -- Cashflow metrics
-    , fundamentals.fees AS ecosystem_revenue
-    -- Supply Metrics
+    , sonic_dex_volumes.adjusted_dex_volumes AS chain_spot_volume_adjusted
+
+    -- Fee Data
+    , fundamentals.fees
+
+    -- Supply Data
     , supply_data.emissions_native
     , supply_data.premine_unlocks_native
-    , supply_data.net_supply_change_native
     , supply_data.circulating_supply_native
-    -- Token Metrics
+
+    -- Turnover Data
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv
-    , price_data.token_volume
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamentals
-left join sonic_dex_volumes on fundamentals.date = sonic_dex_volumes.date
-left join price_data on fundamentals.date = price_data.date
-left join supply_data on fundamentals.date = supply_data.date
-where true
-{{ ez_metrics_incremental('fundamentals.date', backfill_date) }}
-and fundamentals.date < to_date(sysdate())
+FROM date_spine
+LEFT JOIN fundamentals USING (date)
+LEFT JOIN sonic_dex_volumes USING (date)
+LEFT JOIN price_data USING (date)
+LEFT JOIN supply_data USING (date)
+WHERE true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+AND date_spine.date < to_date(sysdate())

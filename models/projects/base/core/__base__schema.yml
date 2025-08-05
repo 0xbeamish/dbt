@@ -4,10 +4,6 @@
 version: 2
 
 column_definitions:
-  adjusted_dau: &adjusted_dau
-    name: adjusted_dau
-    description: "The number of adjusted daily active users on a chain"
-
   artemis_stablecoin_dau: &artemis_stablecoin_dau
     name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"
@@ -44,6 +40,10 @@ column_definitions:
     name: chain_dau
     description: "Daily unique users on a chain"
 
+  chain_mau: &chain_mau
+    name: chain_mau
+    description: "Monthly unique users on a chain"
+
   chain_median_txn_fee: &chain_median_txn_fee
     name: chain_median_txn_fee
     description: "The median transaction fee on a chain"
@@ -56,9 +56,23 @@ column_definitions:
     name: chain_spot_volume
     description: "Total spot dex volume on a chain"
 
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
+
   chain_txns: &chain_txns
     name: chain_txns
     description: "Daily transactions on a chain"
+
+  chain_wau: &chain_wau
+    name: chain_wau
+    description: "Weekly unique users on a chain"
+
+  earnings: &earnings
+    name: earnings
+    description: "The total earnings generated to tokenholders defined as revenue less expenses"
+    tags:
+      - artemis_gaap
 
   fees: &fees
     name: fees
@@ -75,12 +89,6 @@ column_definitions:
   l1_fee_allocation: &l1_fee_allocation
     name: l1_fee_allocation
     description: "The total USD value of L1 cash flow on a chain"
-    tags:
-      - artemis_gaap
-
-  l1_fee_allocation_native: &l1_fee_allocation_native
-    name: l1_fee_allocation_native
-    description: "The total native value of L1 cash flow on a chain"
     tags:
       - artemis_gaap
 
@@ -228,11 +236,28 @@ models:
     columns:
       - *inflow
       - *outflow
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
   - name: ez_base_metrics
     description: "This table stores metrics for the BASE protocol"
     columns:
-      - *adjusted_dau
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_mau
       - *artemis_stablecoin_transfer_volume
@@ -240,14 +265,17 @@ models:
       - *bridge_volume
       - *chain_avg_txn_fee
       - *chain_dau
+      - *chain_mau
       - *chain_median_txn_fee
       - *chain_nft_trading_volume
       - *chain_spot_volume
+      - *chain_tvl
       - *chain_txns
+      - *chain_wau
+      - *earnings
       - *fees
       - *high_sleep_users
       - *l1_fee_allocation
-      - *l1_fee_allocation_native
       - *low_sleep_users
       - *new_users
       - *non_p2p_stablecoin_transfer_volume
@@ -274,14 +302,42 @@ models:
       - *tvl
       - *weekly_contract_deployers
       - *weekly_contracts_deployed
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_base_stablecoin_metrics_by_address_with_labels
     description: "This table stores metrics for the BASE protocol"
     columns:
       - *artemis_stablecoin_transfer_volume
       - *p2p_stablecoin_transfer_volume
       - *stablecoin_transfer_volume
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_base_metrics_by_category_v2
     description: "This table stores metrics for the BASE protocol"
     columns:
@@ -291,7 +347,21 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_base_metrics_by_application_v2
     description: "This table stores metrics for the BASE protocol"
     columns:
@@ -301,7 +371,21 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_base_metrics_by_subcategory
     description: "This table stores metrics for the BASE protocol"
     columns:
@@ -311,4 +395,34 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+  - name: ez_base_metrics_by_contract_v2
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

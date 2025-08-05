@@ -54,7 +54,6 @@ models:
     columns:
       - *perp_dau
       - *perp_volume
-
     tests:
       - not_null:
           column_name: date
@@ -85,7 +84,6 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
-
     tests:
       - not_null:
           column_name: date

@@ -33,6 +33,16 @@ column_definitions:
     tags:
       - override
 
+  lending_loans: &lending_loans
+    name: lending_loans
+    description: "The total outstanding loans (in USD) on a lending protocol"
+
+  lp_fee_allocation: &lp_fee_allocation
+    name: lp_fee_allocation
+    description: "Revenue distributed to liquidity providers of the protocol."
+    tags:
+      - artemis_gaap
+
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of $GFI in USD"
@@ -122,6 +132,12 @@ column_definitions:
     name: treasury
     description: "The USD value in the protocol treasury"
 
+  treasury_fee_allocation: &treasury_fee_allocation
+    name: treasury_fee_allocation
+    description: "Revenue allocated to the protocol's treasury for future use, including development, growth, or governance."
+    tags:
+      - artemis_gaap
+
   treasury_native: &treasury_native
     name: treasury_native
     description: "The native value of tokens in the protocol treasury"
@@ -146,19 +162,34 @@ models:
       - *fees
       - *lending_deposits
       - *lending_loan_capacity
+      - *lending_loans
+      - *lp_fee_allocation
       - *net_treasury
-      - *net_treasury_native
       - *own_token_treasury
-      - *own_token_treasury_native
       - *revenue
-      - *service_fee_allocation
-      - *token_fee_allocation
       - *token_incentives
       - *treasury
-      - *treasury_native
+      - *treasury_fee_allocation
       - *tvl
-      - *tvl_net_change
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
   - name: ez_goldfinch_metrics
     description: "This table stores metrics for the GOLDFINCH protocol"
     columns:
@@ -167,24 +198,35 @@ models:
       - *fees
       - *lending_deposits
       - *lending_loan_capacity
+      - *lending_loans
+      - *lp_fee_allocation
       - *market_cap
       - *net_treasury
-      - *net_treasury_native
       - *own_token_treasury
-      - *own_token_treasury_native
       - *price
       - *revenue
-      - *service_fee_allocation
-      - *token_fee_allocation
       - *token_incentives
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
       - *treasury
-      - *treasury_native
+      - *treasury_fee_allocation
       - *tvl
-      - *tvl_net_change
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_goldfinch_metrics_by_token
     description: "This table stores metrics for the GOLDFINCH protocol"
     columns:
@@ -204,4 +246,22 @@ models:
       - *treasury_native
       - *tvl
       - *tvl_net_change
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error

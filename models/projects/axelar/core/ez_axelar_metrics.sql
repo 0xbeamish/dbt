@@ -10,104 +10,112 @@
         , on_schema_change="append_new_columns"
         , merge_update_columns=var("backfill_columns", [])
         , merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none
-        , full_refresh=false
+        , full_refresh=var("full_refresh", false)
         , tags=["ez_metrics"]
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with
-    crosschain_data as (
-        select
+WITH 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= '2021-12-30'
+        AND date < to_date(sysdate())
+    )
+    , crosschain_data AS (
+        SELECT
             date
             , bridge_txns
             , bridge_daa
-            , volume as bridge_volume
+            , volume AS bridge_volume
             , fees
-        from {{ ref("fact_axelar_crosschain_dau_txns_fees_volume") }}
+        FROM {{ ref("fact_axelar_crosschain_dau_txns_fees_volume") }}
     )
-    , axelar_chain_data as (
-        select
+    , axelar_chain_data AS (
+        SELECT
             date
             , txns
             , daa as dau
-        from {{ ref("fact_axelar_daa_txns") }}
+        FROM {{ ref("fact_axelar_daa_txns") }}
     )
-    , mints_data as (
-        select
+    , mints_data AS (
+        SELECT
             date
             , mints
-        from {{ ref("fact_axelar_mints") }}
+        FROM {{ ref("fact_axelar_mints") }}
     )
-    , validator_fees_data as (
-        select
+    , validator_fees_data AS (
+        SELECT
             date
             , validator_fees
-        from {{ ref("fact_axelar_validator_fees") }}
+        FROM {{ ref("fact_axelar_validator_fees") }}
     )
-    , github_data as ({{ get_github_metrics("Axelar Network") }})
-    , price_data as ({{ get_coingecko_metrics("axelar") }})
-    , supply_data as (
-        select * 
-        from {{ ref("fact_axelar_supply") }}
+    , github_data AS ({{ get_github_metrics("Axelar Network") }})
+    , market_data AS ({{ get_coingecko_metrics("axelar") }})
+    , supply_data AS (
+        SELECT *
+        FROM {{ ref("fact_axelar_supply") }}
     )
-select 
-    crosschain_data.date
-    , 'axelar' as chain
-    
-    , axelar_chain_data.dau
-    , axelar_chain_data.txns
-    , crosschain_data.bridge_daa
-
-    , crosschain_data.fees
-    , crosschain_data.fees / crosschain_data.bridge_txns as avg_txn_fee
-    , validator_fees_data.validator_fees
-    
+SELECT 
+    date_spine.date
+    , 'axelar' AS artemis_id
 
     -- Standardized Metrics
-    , crosschain_data.bridge_daa as bridge_dau
-    , crosschain_data.bridge_volume as bridge_volume
+
+    -- Market Data
+    , market_data.price AS price
+    , market_data.market_cap AS market_cap
+    , market_data.fdmc AS fdmc
+    , market_data.token_volume AS token_volume
+
+    -- Usage Data 
+    , crosschain_data.bridge_daa AS bridge_dau
+    , axelar_chain_data.dau AS chain_dau
+    , COALESCE(crosschain_data.bridge_daa, 0) + COALESCE(axelar_chain_data.dau, 0) AS dau
     , crosschain_data.bridge_txns
+    , axelar_chain_data.txns AS chain_txns
+    , COALESCE(crosschain_data.bridge_txns, 0) + COALESCE(axelar_chain_data.txns, 0) AS txns
+    , crosschain_data.bridge_volume AS bridge_volume
 
-    , axelar_chain_data.dau as chain_dau
-    , axelar_chain_data.txns as chain_txns
+    -- Fee Data
+    , COALESCE(crosschain_data.fees / market_data.price, 0) + COALESCE(validator_fees_data.validator_fees / market_data.price, 0) AS fees_native
+    , crosschain_data.fees AS bridge_fees
+    , validator_fees_data.validator_fees AS chain_fees
+    , COALESCE(crosschain_data.fees, 0) + COALESCE(validator_fees_data.validator_fees, 0) AS fees
+    , crosschain_data.fees / crosschain_data.bridge_txns AS chain_avg_txn_fee
+    , COALESCE(supply_data.totalBurned, 0) * market_data.price AS burned_fee_allocation
 
-    , crosschain_data.fees as bridge_fees
-    , validator_fees_data.validator_fees as chain_fees
-    , crosschain_data.fees as ecosystem_revenue
-    , crosschain_data.fees / crosschain_data.bridge_txns as chain_avg_txn_fee
-    , validator_fees_data.validator_fees as validator_fee_allocation
-    , mints_data.mints as gross_emissions_native
-    , coalesce(supply_data.totalBurned, 0) as burned_fee_allocation_native
-    , coalesce(supply_data.totalBurned, 0) * price_data.price as burned_fee_allocation
+    -- Financial Statements
+    , COALESCE(supply_data.totalBurned, 0) * market_data.price AS revenue
 
+    -- Supply Data
+    , mints_data.mints AS gross_emissions_native
+    , COALESCE(supply_data.circulatingSupply, 0) AS circulating_supply_native
 
-    , price_data.price as price
-    , price_data.market_cap as market_cap
-    , price_data.fdmc as fdmc
-    , price_data.token_turnover_circulating as token_turnover_circulating
-    , price_data.token_turnover_fdv as token_turnover_fdv
-    , price_data.token_volume as token_volume
-
-    , coalesce(supply_data.circulatingSupply, 0) - lag(coalesce(supply_data.circulatingSupply, 0)) over (order by crosschain_data.date) as net_supply_change_native
-    , coalesce(supply_data.circulatingSupply, 0) as circulating_supply_native
-
+    -- Developer Data
     , github_data.weekly_commits_core_ecosystem
     , github_data.weekly_commits_sub_ecosystem
     , github_data.weekly_developers_core_ecosystem
     , github_data.weekly_developers_sub_ecosystem
 
+    -- Token Turnover Data
+    , market_data.token_turnover_circulating AS token_turnover_circulating
+    , market_data.token_turnover_fdv AS token_turnover_fdv
+
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from crosschain_data
-left join axelar_chain_data using (date)
-left join github_data using (date)
-left join price_data using (date)
-left join validator_fees_data using (date)
-left join mints_data using (date)
-left join supply_data using (date)
-where true
-{{ ez_metrics_incremental("crosschain_data.date", backfill_date) }}
-and crosschain_data.date < to_date(sysdate())
+FROM date_spine
+LEFT JOIN crosschain_data USING (date)
+LEFT JOIN axelar_chain_data USING (date)
+LEFT JOIN github_data USING (date)
+LEFT JOIN market_data USING (date)
+LEFT JOIN validator_fees_data USING (date)
+LEFT JOIN mints_data USING (date)
+LEFT JOIN supply_data USING (date)
+WHERE true
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+AND date_spine.date < to_date(sysdate())

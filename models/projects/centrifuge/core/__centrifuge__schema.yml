@@ -40,13 +40,6 @@ column_definitions:
       - artemis_gaap
       - override
 
-  l1_fee_allocation_native: &l1_fee_allocation_native
-    name: l1_fee_allocation_native
-    description: "The total native value denominated in $CFG of L1 cash flow on Centrifuge"
-    tags:
-      - artemis_gaap
-      - override
-
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of $CFG token in USD"
@@ -92,10 +85,50 @@ models:
       - *fdmc
       - *fees
       - *l1_fee_allocation
-      - *l1_fee_allocation_native
       - *market_cap
       - *price
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+  - name: ez_centrifuge_metrics_by_chain
+    description: "This table stores metrics for the CENTRIFUGE protocol"
+    columns:
+      - *chain_avg_txn_fee
+      - *chain_dau
+      - *chain_txns
+      - *fees
+      - *l1_fee_allocation
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error

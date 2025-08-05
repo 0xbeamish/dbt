@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
@@ -18,45 +18,75 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with 
-    kamino_tvl as (
-        select date, sum(usd_balance) as tvl
-        from {{ ref("fact_kamino_tvl") }}
-        group by date
-    ),
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine")}}
+        WHERE date >= '2023-11-01' AND date < to_date(sysdate())
+    )
+    
+    , kamino_tvl AS (
+        SELECT 
+            date, 
+            sum(usd_balance) AS tvl
+        FROM {{ ref("fact_kamino_tvl") }}
+        GROUP BY date
+    )
+    , klend_fees_and_revenue AS (
+       SELECT 
+            date, 
+            klend_fees_usd AS fees, 
+            klend_revenue_usd AS revenue
+        FROM {{ ref("fact_kamino_fees_and_revenues") }}
+    )
+    , kamino_transactions AS (    
+        SELECT 
+            date, 
+            tx_count AS txn, 
+            dau
+        FROM {{ ref("dim_kamino_transactions") }}
+    )
 
-    klend_fees_and_revenue as (
-        select date, klend_fees_usd as fees, klend_revenue_usd as revenue
-        from {{ ref("fact_kamino_fees_and_revenues") }}
-    ),
-
-    kamino_transactions as (    
-        select date, tx_count as txn, dau
-        from {{ ref("dim_kamino_transactions") }}
-    ),
-
-    market_data as (
+    , market_data AS (
         {{ get_coingecko_metrics('kamino') }}
     )
-    select
-        date,
-        tvl,
-        fees,
-        revenue,
-        txn as txns,
-        dau,
-        coalesce(market_data.price, 0) as price,
-        coalesce(market_data.market_cap, 0) as market_cap,
-        coalesce(market_data.fdmc, 0) as fdmc,
-        coalesce(market_data.token_turnover_circulating, 0) as token_turnover_circulating,
-        coalesce(market_data.token_turnover_fdv, 0) as token_turnover_fdv,
-        coalesce(market_data.token_volume, 0) as token_volume,
-        -- timestamp columns
-        sysdate() as created_on,
-        sysdate() as modified_on
-    from kamino_tvl
-    left join klend_fees_and_revenue using (date)
-    left join market_data using (date)
-    left join kamino_transactions using (date)
-    where true
-    {{ ez_metrics_incremental('date', backfill_date) }}
-    and date < to_date(sysdate())
+
+    SELECT
+        date_spine.date
+        , 'kamino' AS artemis_id
+
+        -- Market Data
+        , market_data.price
+        , market_data.market_cap
+        , market_data.fdmc
+        , market_data.token_volume
+
+        -- Usage Data
+        , kamino_transactions.dau AS lending_dau
+        , kamino_transactions.dau
+        , kamino_transactions.txn AS lending_txns
+        , kamino_transactions.txn AS txns
+        , kamino_tvl.tvl AS lending_deposits
+        , kamino_tvl.tvl 
+
+        -- Fee Data
+        , klend_fees_and_revenue.fees AS lending_fees
+        , klend_fees_and_revenue.fees
+
+        -- Financial Statements
+        , klend_fees_and_revenue.revenue
+
+        -- Turnover Data
+        , market_data.token_turnover_circulating
+        , market_data.token_turnover_fdv
+
+        -- Timestamp Columns
+        , sysdate() as created_on
+        , sysdate() as modified_on
+    FROM date_spine
+    LEFT JOIN kamino_tvl USING (date)
+    LEFT JOIN klend_fees_and_revenue USING (date)
+    LEFT JOIN market_data USING (date)
+    LEFT JOIN kamino_transactions USING (date)
+    WHERE true
+    {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+    AND date_spine.date < to_date(sysdate())

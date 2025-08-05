@@ -10,27 +10,43 @@
 }}
 
 SELECT
-    date,
-    'ethereum' as chain,
-    interest_fees,
-    primary_supply_side_revenue,
-    total_supply_side_revenue,
-    revenue,
-    token_incentives,
-    token_incentives_native,
-    total_expenses,
-    earnings,
-    treasury_value,
-    treasury_value_native,
-    net_treasury_value,
-    tvl,
-    net_deposits,
-    outstanding_supply,
-    price,
-    market_cap,
-    fdmc,
-    token_turnover_circulating,
-    token_turnover_fdv,
-    token_volume,
-    token_holder_count
+    date
+    , 'ethereum' as chain
+
+    -- Usage Data
+    , token_holder_count
+    , lending_tvl
+    , tvl 
+    , lending_deposits
+    , lending_loans
+    , lending_loan_capacity
+
+    -- Fee Data
+    , interest_fees
+    , platform_fees
+    , delegate_fees
+    , fees
+    , staking_fee_allocation
+    , treasury_fee_allocation
+    , other_fee_allocation
+    , dao_fee_allocation
+    , buybacks
+    , buybacks_native
+    
+    -- Fees
+    , revenue
+    , token_incentives
+    , total_expenses
+    , earnings
+
+    -- Treasury Data
+    , treasury
+    , net_treasury
+    , own_token_treasury
+
+    --Supply Data
+    , premine_unlocks_native
+    , gross_emissions_native
+    , gross_emissions
+    , circulating_supply_native
 FROM {{ ref('ez_maple_metrics') }}

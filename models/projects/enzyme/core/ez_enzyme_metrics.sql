@@ -10,38 +10,43 @@
         on_schema_change='append_new_columns',
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with dim_date_spine as (
-    select 
-        date,
-    from {{ ref('dim_date_spine') }}
-    where date between '2017-02-21' and to_date(sysdate())
-)
-, token_holders as (
-    select
-        date,
-        token_holder_count
-    from {{ ref('fact_enzyme_token_holders') }}
-)
-, market_data as (
-    {{ get_coingecko_metrics('melon') }}
-)
+WITH 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date between '2017-02-21' and to_date(sysdate())
+    )
+    , token_holders AS (
+        SELECT
+            date
+            , token_holder_count
+        FROM {{ ref("fact_enzyme_token_holders") }}
+    )
+    , market_data AS (
+        {{ get_coingecko_metrics("melon") }}
+    )
 
-select
+SELECT
     ds.date
-    , th.token_holder_count
+    , 'enzyme' AS artemis_id
 
-    -- Token Metrics
+    -- Standardized Metrics
+
+    -- Token Data
     , md.price
     , md.market_cap
     , md.fdmc
     , md.token_volume
+
+    -- Usage Data
+    , th.token_holder_count
 
     -- Turnover Metrics
     , md.token_turnover_circulating
@@ -50,9 +55,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from dim_date_spine ds
-left join token_holders th using (date)
-left join market_data md using (date)
-where true
+FROM date_spine ds
+LEFT JOIN token_holders th USING (date)
+LEFT JOIN market_data md USING (date)
+WHERE true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
-and ds.date < to_date(sysdate())
+AND ds.date < to_date(sysdate())
+

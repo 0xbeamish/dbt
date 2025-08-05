@@ -35,13 +35,6 @@ column_definitions:
       - artemis_gaap
       - override
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
-    description: "On Solana, prior to the implementation of SIMD 0096 (02-12-2025), half of both base fees and priority fees were burned. After its implementation, only half of base fees are burned, while priority fees are fully distributed to validators."
-    tags:
-      - artemis_gaap
-      - override
-
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"
@@ -71,6 +64,10 @@ column_definitions:
   chain_spot_volume: &chain_spot_volume
     name: chain_spot_volume
     description: "Total spot dex volume on a chain"
+
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
 
   chain_txns: &chain_txns
     name: chain_txns
@@ -264,6 +261,24 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  token_turnover_circulating: &token_turnover_circulating
+    name: token_turnover_circulating
+    description: "The turnover of a token in USD, based on the token's circulating supply."
+    tags:
+      - artemis_gaap
+
+  token_turnover_fdv: &token_turnover_fdv
+    name: token_turnover_fdv
+    description: "The turnover of a token in USD, based on the token's fully diluted supply."
+    tags:
+      - artemis_gaap
+
+  token_volume: &token_volume
+    name: token_volume
+    description: "The volume of a token in USD"
+    tags:
+      - artemis_gaap
+
   total_economic_activity: &total_economic_activity
     name: total_economic_activity
     description: "The total value of all economic activity on a chain"
@@ -283,12 +298,6 @@ column_definitions:
   validator_fee_allocation: &validator_fee_allocation
     name: validator_fee_allocation
     description: "Portion of revenue allocated to validators who secure or operate the protocol."
-    tags:
-      - artemis_gaap
-
-  validator_fee_allocation_native: &validator_fee_allocation_native
-    name: validator_fee_allocation_native
-    description: "Portion of revenue allocated to validators, sequencers, or provers who secure or operate the protocol in native tokens."
     tags:
       - artemis_gaap
 
@@ -382,7 +391,6 @@ models:
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
@@ -390,6 +398,7 @@ models:
       - *chain_median_txn_fee
       - *chain_nft_trading_volume
       - *chain_spot_volume
+      - *chain_tvl
       - *chain_txns
       - *chain_wau
       - *circulating_supply_native
@@ -422,12 +431,14 @@ models:
       - *stablecoin_transfer_volume
       - *stablecoin_txns
       - *token_incentives
+      - *token_turnover_circulating
+      - *token_turnover_fdv
+      - *token_volume
       - *total_economic_activity
       - *total_staked
       - *total_staked_native
       - *tvl
       - *validator_fee_allocation
-      - *validator_fee_allocation_native
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
       - *weekly_contract_deployers
@@ -482,6 +493,7 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
+      - *tvl
     tests:
       - not_null:
           column_name: date

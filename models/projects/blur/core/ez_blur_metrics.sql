@@ -10,67 +10,80 @@
         on_schema_change='append_new_columns',
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with
-    blur_fees as (
-        select *
-        from {{ ref("fact_blur_fees") }}
+WITH
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date BETWEEN '2022-10-17' AND to_date(sysdate())
     )
-    , blur_daus as (
-        select *
-        from {{ ref("fact_blur_daus") }}
+    , blur_fees AS (
+        SELECT *
+        FROM {{ ref("fact_blur_fees") }}
     )
-    , blur_daily_txns as (
-        select *
-        from {{ ref("fact_blur_daily_txns") }}
+    , blur_daus AS (
+        SELECT *
+        FROM {{ ref("fact_blur_daus") }}
     )
-    , blur_daily_supply as (
-        select *
-        from {{ ref("fact_blur_daily_supply") }}
+    , blur_daily_txns AS (
+        SELECT *
+        FROM {{ ref("fact_blur_daily_txns") }}
     )
-    , market_data as (
+    , blur_daily_supply AS (
+        SELECT *
+        FROM {{ ref("fact_blur_daily_supply") }}
+    )
+    , market_data AS (
         {{ get_coingecko_metrics("blur") }}
     )
 
-select
+SELECT
     blur_daus.date
-    , coalesce(blur_daus.dau, 0) as dau
-    , coalesce(blur_daily_txns.daily_txns, 0) as txns
-    , coalesce(blur_fees.fees, 0) as fees
-    -- Token Metrics
-    , coalesce(market_data.price, 0) as price
-    , coalesce(market_data.market_cap, 0) as market_cap
-    , coalesce(market_data.fdmc, 0) as fdmc
-    , coalesce(market_data.token_volume, 0) as token_volume 
-    -- NFT Metrics
-    , coalesce(blur_daus.dau, 0) as nft_dau
-    , coalesce(blur_daily_txns.daily_txns, 0) as nft_txns
-    , coalesce(blur_fees.fees, 0) as nft_fees
-    -- Cash Flow Metrics
-    , coalesce(blur_fees.fees, 0) as ecosystem_revenue
-    , coalesce(blur_fees.fees, 0) as service_fee_allocation
-    -- Supply Metrics
-    , coalesce(blur_daily_supply.premine_unlocks_native, 0) as premine_unlocks_native
-    , coalesce(blur_daily_supply.circulating_supply_native, 0) as circulating_supply_native
-    , coalesce(blur_daily_supply.net_supply_change_native, 0) as net_supply_change_native
+    , 'blur' AS artemis_id
+
+    -- Standardized Metrics
+
+    -- Market Data
+    , market_data.price
+    , market_data.market_cap
+    , market_data.fdmc
+    , market_data.token_volume 
+
+    -- Usage Data
+    , blur_daus.dau AS nft_dau
+    , blur_daus.dau
+    , blur_daily_txns.daily_txns AS nft_txns
+    , blur_daily_txns.daily_txns AS txns
+
+    -- Fee Data
+    , blur_fees.fees AS nft_fees
+    , blur_fees.fees AS fees
+    , blur_fees.fees AS other_fee_allocation
+
+    -- Supply Data
+    , COALESCE(blur_daily_supply.premine_unlocks_native, 0) AS premine_unlocks_native
+    , blur_daily_supply.circulating_supply_native
+
     -- Turnover Metrics
-    , coalesce(market_data.token_turnover_circulating, 0) as token_turnover_circulating
-    , coalesce(market_data.token_turnover_fdv, 0) as token_turnover_fdv
-    -- timestamp columns
+    , market_data.token_turnover_circulating
+    , market_data.token_turnover_fdv
+
+    -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from blur_daus
-left join blur_daily_txns using (date)
-left join blur_fees using (date)
-left join blur_daily_supply using (date)
-left join market_data using (date)
-where true
-{{ ez_metrics_incremental('blur_daus.date', backfill_date) }}
-and blur_daus.date < to_date(sysdate())
-order by blur_daus.date desc
+FROM date_spine
+LEFT JOIN blur_daus USING (date)
+LEFT JOIN blur_daily_txns USING (date)
+LEFT JOIN blur_fees USING (date)
+LEFT JOIN blur_daily_supply USING (date)
+LEFT JOIN market_data USING (date)
+WHERE true
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+AND date_spine.date < to_date(sysdate())
+ORDER BY date_spine.date DESC

@@ -10,79 +10,91 @@
         on_schema_change='append_new_columns',
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-WITH metrics AS (
-    SELECT
-        date
-        , SUM(trading_volume) AS trading_volume
-        , SUM(dau) AS dau
-        , SUM(daily_txns) AS daily_txns
-        , SUM(fees_usd) AS fees_usd
-    FROM {{ ref('fact_bananagun_all_metrics') }}
-    GROUP BY date
-)
-, coin_metrics AS (
-    SELECT
-        date
-        , net_supply_change
-        , circulating_supply
-        , burns
-        , gross_emissions
-        , pre_mine_unlocks
-        , burns_usd
-    FROM {{ ref('fact_bananagun_coin_metrics') }}
-)
-, market_data as (
-    {{ get_coingecko_metrics('banana-gun') }}
-)
+WITH 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= '2023-06-02'
+    )
+
+    , metrics AS (
+        SELECT
+            date
+            , SUM(trading_volume) AS trading_volume
+            , SUM(dau) AS dau
+            , SUM(daily_txns) AS daily_txns
+            , SUM(fees_usd) AS fees_usd
+        FROM {{ ref('fact_bananagun_all_metrics') }}
+        GROUP BY date
+    )
+    , coin_metrics AS (
+        SELECT
+            date
+            , net_supply_change
+            , circulating_supply
+            , burns
+            , gross_emissions
+            , pre_mine_unlocks
+            , burns_usd
+        FROM {{ ref('fact_bananagun_coin_metrics') }}
+    )
+    , market_data as (
+        {{ get_coingecko_metrics('banana-gun') }}
+    )
 
 SELECT
-    metrics.date
-    , coalesce(metrics.trading_volume, 0) as trading_volume
-    , coalesce(metrics.dau, 0) as dau
-    , coalesce(metrics.daily_txns, 0) as daily_txns
-    , coalesce(metrics.fees_usd, 0) as fees
-    , coalesce(metrics.fees_usd, 0) * 0.4 AS supply_side_fees
-    , coalesce(metrics.fees_usd, 0) * 0.6 + coalesce(coin_metrics.burns_usd, 0) AS revenue
-    , coalesce(coin_metrics.burns, 0) AS burns_native
+    date_spine.date
+    , 'bananagun' AS artemis_id
+    
     --Standardized Metrics
-    -- Token Metrics
-    , coalesce(market_data.price, 0) AS price
-    , coalesce(market_data.market_cap, 0) AS market_cap
-    , coalesce(market_data.fdmc, 0) AS fdmc
-    , coalesce(market_data.token_volume, 0) AS token_volume
-    -- Aggregator Metrics
-    , coalesce(metrics.dau, 0) AS aggregator_dau
-    , coalesce(metrics.daily_txns, 0) AS aggregator_txns
-    , coalesce(metrics.fees_usd, 0) AS aggregator_revenue
-    , coalesce(metrics.trading_volume, 0) AS aggregator_volume
-    -- Cash Flow Metrics
-    , coalesce(metrics.fees_usd, 0) AS ecosystem_revenue
-    , coalesce(metrics.fees_usd, 0) * 0.6 AS treasury_fee_allocation
-    , coalesce(metrics.fees_usd, 0) * 0.4 AS token_fee_allocation
-    , coalesce(coin_metrics.burns, 0) AS burned_fee_allocation_native
-    , coalesce(coin_metrics.burns_usd, 0) AS burned_fee_allocation
+
+    -- Market Data
+    , market_data.price AS price
+    , market_data.market_cap AS market_cap
+    , market_data.fdmc AS fdmc
+    , market_data.token_volume AS token_volume
+
+    -- Usage Data
+    , metrics.dau AS aggregator_dau
+    , metrics.dau AS dau
+    , metrics.daily_txns AS aggregator_txns
+    , metrics.daily_txns AS txns
+
+    -- Fee Data 
+    , metrics.fees_usd AS fees
+    , metrics.fees_usd * 0.6 AS treasury_fee_allocation
+    , metrics.fees_usd * 0.4 AS tokenholder_fee_allocation
+    , coin_metrics.burns_usd AS burned_fee_allocation
+
+    -- Financial Statements
+    , COALESCE(metrics.fees_usd, 0) + COALESCE(coin_metrics.burns_usd, 0) AS revenue
+
     -- Supply Metrics
-    , coalesce(coin_metrics.circulating_supply, 0) AS circulating_supply_native
-    , coalesce(coin_metrics.gross_emissions, 0) AS gross_emissions_native
-    , coalesce(coin_metrics.net_supply_change, 0) AS net_supply_change_native
-    , coalesce(coin_metrics.pre_mine_unlocks, 0) AS premine_unlocks_native
+    , coin_metrics.circulating_supply AS circulating_supply_native
+    , coin_metrics.gross_emissions AS gross_emissions_native
+    , coin_metrics.net_supply_change AS net_supply_change_native
+    , coin_metrics.pre_mine_unlocks AS premine_unlocks_native
+    , coin_metrics.burns AS burns_native
+
     -- Turnover Metrics
-    , coalesce(market_data.token_turnover_circulating, 0) AS token_turnover_circulating
-    , coalesce(market_data.token_turnover_fdv, 0) AS token_turnover_fdv
+    , market_data.token_turnover_circulating AS token_turnover_circulating
+    , market_data.token_turnover_fdv AS token_turnover_fdv
+    
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM metrics
-LEFT JOIN coin_metrics using (date)
-LEFT JOIN market_data using (date)
+FROM date_spine
+LEFT JOIN metrics USING (date)
+LEFT JOIN coin_metrics USING (date)
+LEFT JOIN market_data USING (date)
 WHERE true
-{{ ez_metrics_incremental('metrics.date', backfill_date) }}
-and metrics.date < to_date(sysdate())
-ORDER BY metrics.date DESC
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+AND date_spine.date < to_date(sysdate())
+ORDER BY date_spine.date DESC

@@ -10,182 +10,172 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with
-    trading_volume_data as (
-        select date, trading_volume
-        from {{ ref("fact_synthetix_trading_volume") }}
+WITH 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= '2022-03-18'
+        AND date < to_date(sysdate())
     )
-    , unique_traders_data as (
-        select date, unique_traders
-        from {{ ref("fact_synthetix_unique_traders") }}
+    , trading_volume_data AS (
+        SELECT date, trading_volume
+        FROM {{ ref("fact_synthetix_trading_volume") }}
     )
-    , tvl as (
-        select 
+    , unique_traders_data AS (
+        SELECT date, unique_traders
+        FROM {{ ref("fact_synthetix_unique_traders") }}
+    )
+    , tvl AS (
+        SELECT 
             date
-            , sum(balance_raw) as tvl_raw
-            , sum(balance_native) as tvl_native
-            , sum(balance) as tvl
-        from {{ ref("fact_synthetix_tvl_by_token_and_chain") }}
-        group by 1 
+            , SUM(balance_raw) AS tvl_raw
+            , SUM(balance_native) AS tvl_native
+            , SUM(balance) AS tvl
+        FROM {{ ref("fact_synthetix_tvl_by_token_and_chain") }}
+        GROUP BY 1 
     )
-    , token_holders as (
-        select
+    , token_holders AS (
+        SELECT
             date,
-            sum(token_holder_count) as token_holder_count
-        from {{ ref('fact_synthetix_tokenholders_by_chain') }}
-        group by 1
+            SUM(token_holder_count) AS token_holder_count
+        FROM {{ ref('fact_synthetix_tokenholders_by_chain') }}
+        GROUP BY 1
     )
-    , fees as (
-        select
+    , fees AS (
+        SELECT
             date,
-            sum(fees_usd) as fees,
-            sum(fees_native) as fees_native
-        from {{ ref('fact_synthetix_fees_by_token_and_chain') }}
-        group by 1
+            SUM(fees_usd) AS fees,
+            SUM(fees_native) AS fees_native
+        FROM {{ ref('fact_synthetix_fees_by_token_and_chain') }}
+        GROUP BY 1
     )
     , token_incentives as (
-        select
+        SELECT
             date,
-            sum(token_incentives) as token_incentives
-        from {{ ref("fact_synthetix_token_incentives_by_chain") }}
-        group by 1
+            SUM(token_incentives) AS token_incentives
+        FROM {{ ref("fact_synthetix_token_incentives_by_chain") }}
+        GROUP BY 1
     )
-    , treasury as (
-        select 
+    , treasury AS (
+        SELECT 
             date
-            , sum(treasury) as treasury
-            , sum(treasury_native) as treasury_native
-            , sum(net_treasury) as net_treasury
-            , sum(net_treasury_native) as net_treasury_native
-            , sum(own_token_treasury) as own_token_treasury
-            , sum(own_token_treasury_native) as own_token_treasury_native
-        from {{ ref('ez_synthetix_metrics_by_token') }}
-        group by 1
+            , SUM(treasury) AS treasury
+            , SUM(treasury_native) AS treasury_native
+            , SUM(net_treasury) AS net_treasury
+            , SUM(net_treasury_native) AS net_treasury_native
+            , SUM(own_token_treasury) AS own_token_treasury
+            , SUM(own_token_treasury_native) AS own_token_treasury_native
+        FROM {{ ref('ez_synthetix_metrics_by_token') }}
+        GROUP BY 1
     )
-    , token_cashflow as (
-        select
+    , token_cashflow AS (
+        SELECT
             date,
-            sum(fee_allocation) as token_cashflow
-        from {{ ref("fact_synthetix_token_cashflow_by_token_and_chain") }}
-        group by 1
+            SUM(fee_allocation) AS token_cashflow
+        FROM {{ ref("fact_synthetix_token_cashflow_by_token_and_chain") }}
+        GROUP BY 1
     )
     , service_cashflow as (
-        select
+        SELECT
             date,
-            sum(service_cashflow) as service_cashflow
-        from {{ ref("fact_synthetix_service_cashflow_by_token_and_chain") }}
-        group by 1
+            SUM(service_cashflow) AS service_cashflow
+        FROM {{ ref("fact_synthetix_service_cashflow_by_token_and_chain") }}
+        GROUP BY 1
     )
     , treasury_cashflow as (
-        select
+        SELECT
             date,
-            sum(treasury_cashflow) as treasury_cashflow
-        from {{ ref("fact_synthetix_treasury_cashflow_by_token_and_chain") }}
-        group by 1
+            SUM(treasury_cashflow) AS treasury_cashflow
+        FROM {{ ref("fact_synthetix_treasury_cashflow_by_token_and_chain") }}
+        GROUP BY 1
     )
-    , fee_sharing_cashflow as (
-        select
+    , fee_sharing_cashflow AS (
+        SELECT
             date,
-            sum(fee_sharing_fee_allocation) as fee_sharing_fee_allocation
-        from {{ ref("fact_synthetix_fee_sharing_cashflow_by_token_and_chain") }}
-        group by 1
+            SUM(fee_sharing_fee_allocation) AS fee_sharing_fee_allocation
+        FROM {{ ref("fact_synthetix_fee_sharing_cashflow_by_token_and_chain") }}
+        GROUP BY 1
     )
-    , mints as (
-        select 
+    , mints AS (
+        SELECT 
             date, 
-            sum(mints) as mints, 
-            sum(mints_native) as mints_native
-        from {{ ref("fact_synthetix_snx_mints") }}
-        group by 1
+            SUM(mints) AS mints, 
+            SUM(mints_native) AS mints_native
+        FROM {{ ref("fact_synthetix_snx_mints") }}
+        GROUP BY 1
     )
-    , market_data as (
+    , market_data AS (
         {{ get_coingecko_metrics('havven') }}
     )
-select
-    date
-    , 'synthetix' as app
-    , 'DeFi' as category
-    , coalesce(trading_volume, 0) as trading_volume
-    , coalesce(unique_traders, 0) as dau
-    , coalesce(unique_traders, 0) as unique_traders
-    , coalesce(tvl, 0) as net_deposits
-    , coalesce(fees.fees, 0) as fees
-    , coalesce(fees.fees_native, 0) as fees_native
-    , coalesce(fees.fees, 0) as revenue
-    , coalesce(token_incentives, 0) as expenses
-    , coalesce(revenue, 0) - coalesce(expenses,0) as earnings
-    , coalesce(token_incentives, 0) as token_incentives
-    , coalesce(treasury.treasury, 0) as treasury_value
-    , coalesce(treasury.own_token_treasury, 0) as treasury_value_native
-    , coalesce(treasury.net_treasury, 0) as net_treasury_value
-    , coalesce(token_holders.token_holder_count, 0) as tokenholder_count
+
+SELECT
+    date_spine.date
+    , 'synthetix' AS artemis_id
 
     -- Standardized Metrics
 
-    -- Token Metrics
-    , coalesce(market_data.price, 0) as price
-    , coalesce(market_data.market_cap, 0) as market_cap
-    , coalesce(market_data.fdmc, 0) as fdmc
-    , coalesce(market_data.token_volume, 0) as token_volume
+    -- Market Data
+    , market_data.price AS price
+    , market_data.market_cap AS market_cap
+    , market_data.fdmc AS fdmc
+    , market_data.token_volume AS token_volume
 
-    -- Perpetuals Metrics
-    , coalesce(unique_traders, 0) as perp_dau
-    , coalesce(trading_volume, 0) as perp_volume
-    , coalesce(fees.fees, 0) as perp_revenue
+    -- Usage Data
+    , unique_traders AS perp_dau
+    , unique_traders AS dau
+    , tvl AS perp_tvl
+    , tvl AS tvl
 
-    -- Crypto Metrics
-    , coalesce(tvl, 0) as tvl
-    , coalesce(tvl - lag(tvl) over (order by date), 0) as tvl_net_change
-    , coalesce(tvl_native, 0) as tvl_native
-    , coalesce(tvl_native - lag(tvl_native) over (order by date), 0) as tvl_native_net_change
+    -- Fee Data
+    , fees.fees_native AS fees_native
+    , fees.fees AS perp_fees
+    , fees.fees AS fees
+    , token_cashflow AS tokenholder_fee_allocation
+    , service_cashflow AS lp_fee_allocation
+    , treasury_cashflow AS dao_fee_allocation
+    , fee_sharing_fee_allocation AS staking_fee_allocation
 
-    -- Cash Flow Metrics
-    , coalesce(fees.fees, 0) as ecosystem_revenue
-    , coalesce(fees.fees_native, 0) as ecosystem_revenue_native
-    , coalesce(token_cashflow, 0) as token_fee_allocation
-    , coalesce(service_cashflow, 0) as service_fee_allocation
-    , coalesce(treasury_cashflow, 0) as treasury_fee_allocation
-    , coalesce(fee_sharing_fee_allocation, 0) as staking_fee_allocation
+    -- Financial Statements
+    , COALESCE(token_cashflow, 0) + COALESCE(treasury_cashflow, 0) + COALESCE(fee_sharing_fee_allocation, 0) AS revenue
+    , token_incentives AS token_incentives
+    , COALESCE(revenue, 0) - COALESCE(token_incentives,0) AS earnings
 
-    -- Protocol Metrics
-    , coalesce(treasury.treasury, 0) as treasury
-    , coalesce(treasury.treasury_native, 0) as treasury_native
-    , coalesce(treasury.net_treasury, 0) as net_treasury
-    , coalesce(treasury.net_treasury_native, 0) as net_treasury_native
-    , coalesce(treasury.own_token_treasury, 0) as own_token_treasury
-    , coalesce(treasury.own_token_treasury_native, 0) as own_token_treasury_native
+    -- Treasury Data
+    , treasury.treasury AS treasury
+    , treasury.net_treasury AS net_treasury
+    , treasury.own_token_treasury AS own_token_treasury
 
     -- Supply Metrics
-    , coalesce(mints, 0) as gross_emissions
-    , coalesce(mints_native, 0) as gross_emissions_native
+    , mints_native AS gross_emissions_native
 
     -- Turnover Metrics
-    , coalesce(market_data.token_turnover_circulating, 0) as token_turnover_circulating
-    , coalesce(market_data.token_turnover_fdv, 0) as token_turnover_fdv
+    , market_data.token_turnover_circulating AS token_turnover_circulating
+    , market_data.token_turnover_fdv AS token_turnover_fdv
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from unique_traders_data
-left join trading_volume_data using(date)
-left join tvl using(date)
-left join fees using(date)
-left join token_incentives using(date)
-left join treasury using(date)
-left join market_data using(date)
-left join token_holders using(date)
-left join token_cashflow using(date)
-left join service_cashflow using(date)
-left join treasury_cashflow using(date)
-left join fee_sharing_cashflow using(date)
-left join mints using(date)
-where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+FROM date_spine
+LEFT JOIN unique_traders_data USING (date)
+LEFT JOIN trading_volume_data USING (date)
+LEFT JOIN tvl USING (date)
+LEFT JOIN fees USING (date)
+LEFT JOIN token_incentives USING (date)
+LEFT JOIN treasury USING (date)
+LEFT JOIN market_data USING (date)
+LEFT JOIN token_holders USING (date)
+LEFT JOIN token_cashflow USING (date)
+LEFT JOIN service_cashflow USING (date)
+LEFT JOIN treasury_cashflow USING (date)
+LEFT JOIN fee_sharing_cashflow USING (date)
+LEFT JOIN mints USING (date)
+WHERE true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+AND date_spine.date < to_date(sysdate())

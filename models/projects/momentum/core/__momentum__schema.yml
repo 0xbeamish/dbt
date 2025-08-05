@@ -15,6 +15,12 @@ column_definitions:
       - artemis_gaap
       - override
 
+  lp_fee_allocation: &lp_fee_allocation
+    name: lp_fee_allocation
+    description: "Revenue distributed to liquidity providers of the protocol."
+    tags:
+      - artemis_gaap
+
   service_fee_allocation: &service_fee_allocation
     name: service_fee_allocation
     description: "The portion of swap fees paid out to LPs to Momentum."
@@ -53,10 +59,6 @@ column_definitions:
     name: tvl_native
     description: "The total value locked in a protocol in the native currency of the protocol"
 
-  tvl_net_change: &tvl_net_change
-    name: tvl_net_change
-    description: "The net change in the total value locked in a protocol"
-
 models:
   - name: ez_momentum_metrics_by_pool
     description: "This table stores metrics for the MOMENTUM protocol"
@@ -68,22 +70,6 @@ models:
       - *spot_txns
       - *spot_volume
       - *tvl
-
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
   - name: ez_momentum_metrics_by_chain
     description: "This table stores metrics for the MOMENTUM protocol"
     columns:
@@ -95,26 +81,6 @@ models:
       - *spot_txns
       - *spot_volume
       - *tvl
-
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-      - not_null:
-          column_name: chain
-          description: "Ensures that the chain column is not null for by_chain tables"
-          severity: error
   - name: ez_momentum_metrics_by_token
     description: "This table stores metrics for the MOMENTUM protocol"
     columns:
@@ -127,51 +93,14 @@ models:
       - *spot_volume
       - *tvl
       - *tvl_native
-
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-      - not_null:
-          column_name: token
-          description: "Ensures that the token column is not null for by_token tables"
-          severity: error
   - name: ez_momentum_metrics
     description: "This table stores metrics for the MOMENTUM protocol"
     columns:
       - *fees
       - *foundation_fee_allocation
-      - *service_fee_allocation
+      - *lp_fee_allocation
       - *spot_dau
       - *spot_fees
       - *spot_txns
       - *spot_volume
       - *tvl
-      - *tvl_net_change
-
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error

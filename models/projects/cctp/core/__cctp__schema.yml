@@ -26,7 +26,6 @@ models:
     columns:
       - *bridge_dau
       - *bridge_volume
-
     tests:
       - not_null:
           column_name: date
@@ -47,7 +46,6 @@ models:
     columns:
       - *inflow
       - *outflow
-
     tests:
       - not_null:
           column_name: date

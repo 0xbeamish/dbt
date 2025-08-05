@@ -29,13 +29,6 @@ column_definitions:
       - artemis_gaap
       - override
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
-    description: "The amount of native tokens of $BANANA burned"
-    tags:
-      - artemis_gaap
-      - override
-
   burns_native: &burns_native
     name: burns_native
     description: "The amount of native tokens burned"
@@ -134,9 +127,7 @@ models:
     columns:
       - *aggregator_dau
       - *aggregator_txns
-      - *aggregator_volume
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
       - *burns_native
       - *circulating_supply_native
       - *fdmc
@@ -147,12 +138,25 @@ models:
       - *premine_unlocks_native
       - *price
       - *revenue
-      - *token_fee_allocation
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
       - *treasury_fee_allocation
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_bananagun_metrics_by_chain
     description: "This table stores metrics for the BANANAGUN protocol"
     columns:
@@ -162,4 +166,22 @@ models:
       - *fees
       - *token_fee_allocation
       - *treasury_fee_allocation
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error

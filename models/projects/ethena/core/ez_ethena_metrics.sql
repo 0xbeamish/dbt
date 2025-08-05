@@ -1,7 +1,7 @@
 {{
     config(
         materialized='incremental',
-        snowflake_warehouse='ETHENA',
+        snowflake_warehouse='ANALYTICS_XL',
         database='ethena',
         schema='core',
         alias='ez_metrics',
@@ -10,69 +10,107 @@
         on_schema_change='append_new_columns',
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with usde_metrics as (
-    select
-        date,
-        stablecoin_txns,
-        stablecoin_dau
-    from {{ ref('ez_usde_metrics') }}
-)
-, ena_metrics as (
-    SELECT
-        date,
-        sum(coalesce(collateral_fees.collateral_fee, 0) + coalesce(yield_fees.fees, 0)) as fees
-    FROM  {{ ref('fact_ethena_yield_fees') }} yield_fees
-    left join  {{ ref('fact_ethena_collateral_fees') }} collateral_fees using(date)
-    group by 1
-)
-, ena_cashflow as (
-    SELECT
-        date,
-        service_fee_allocation,
-        foundation_fee_allocation
-    FROM {{ ref('fact_ethena_yield_fees') }}
-)
-, tvl as (
-    SELECT
-        date,
-        stablecoin_total_supply
-    FROM {{ ref('ez_usde_metrics') }}
-)
-, supply_data as (
-    select *
-    from {{ ref('fact_ethena_supply') }}
-)
-select
-    usde_metrics.date,
-    usde_metrics.stablecoin_dau as stablecoin_dau,
-    usde_metrics.stablecoin_txns as stablecoin_txns,
-    coalesce(ena_metrics.fees, 0) as fees,
-    coalesce(ena_cashflow.foundation_fee_allocation, 0) as foundation_fee_allocation, --20% of fees supports Ethena's reserve fund
-    coalesce(ena_cashflow.service_fee_allocation, 0) as service_fee_allocation, --80% of fees supports Ethena's ecosystem fund
-    coalesce(ena_cashflow.service_fee_allocation, 0) as susde_fees, 
-    0 as revenue, 
-    tvl.stablecoin_total_supply as tvl,
-    tvl.stablecoin_total_supply as usde_supply,
-    tvl.stablecoin_total_supply - lag(tvl.stablecoin_total_supply) over (order by date) as net_usde_supply_change,
-    {{ daily_pct_change('tvl.stablecoin_total_supply') }} as tvl_growth, 
-    supply_data.circulating_supply_native as circulating_supply_native,
-    supply_data.circulating_supply_native - lag(supply_data.circulating_supply_native) over (order by date) as net_supply_change_native,
-    -- timestamp columns
-    sysdate() as created_on,
-    sysdate() as modified_on
-from usde_metrics
-left join ena_metrics using(date)
-left join ena_cashflow using(date)
-left join tvl using(date)
-left join supply_data using(date)
-where true 
-{{ ez_metrics_incremental('usde_metrics.date', backfill_date) }}
-and usde_metrics.date < to_date(sysdate())
-order by 1 desc
+WITH 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date between '2023-11-20' and to_date(sysdate())
+    )
+    , usde_metrics AS (
+        SELECT
+            date
+            , stablecoin_txns
+            , stablecoin_dau
+        FROM {{ ref("ez_usde_metrics") }}
+    )
+    , ena_metrics AS (
+        SELECT
+            date
+            , SUM(collateral_fees.collateral_fee) AS collateral_fee
+            , SUM(yield_fees.fees) AS yield_fees
+        FROM  {{ ref("fact_ethena_yield_fees") }} yield_fees
+        LEFT JOIN  {{ ref("fact_ethena_collateral_fees") }} collateral_fees USING(date)
+        GROUP BY 1
+    )
+    , ena_cashflow AS (
+        SELECT
+            date
+            , service_fee_allocation
+            , foundation_fee_allocation
+        FROM {{ ref("fact_ethena_yield_fees") }}
+    )
+    , tvl AS (
+        SELECT
+            date
+            , stablecoin_total_supply
+        FROM {{ ref("ez_usde_metrics") }}
+    )
+    , supply_data AS (
+        SELECT *
+        FROM {{ ref("fact_ethena_supply") }}
+    )
+    , market_data AS (
+        {{ get_coingecko_metrics("ethena") }}
+    )
+
+SELECT
+    usde_metrics.date
+    , 'ethena' AS artemis_id
+
+    -- Standardized Metrics
+
+    -- Market Data
+    , market_data.price AS price
+    , market_data.market_cap AS market_cap
+    , market_data.fdmc AS fdmc
+    , market_data.token_volume AS token_volume
+
+    -- Usage Data
+    , usde_metrics.stablecoin_dau AS stablecoin_dau
+    , usde_metrics.stablecoin_dau AS dau
+    , usde_metrics.stablecoin_txns AS stablecoin_txns
+    , usde_metrics.stablecoin_txns AS txns
+    , tvl.stablecoin_total_supply AS stablecoin_tvl 
+    , tvl.stablecoin_total_supply AS tvl
+
+    -- Fee Data
+    , ena_metrics.collateral_fee AS collateral_fee
+    , ena_metrics.yield_fees AS yield_fees
+    , COALESCE(ena_metrics.collateral_fee, 0) + COALESCE(ena_metrics.yield_fees, 0) AS fees
+    , ena_cashflow.foundation_fee_allocation AS foundation_fee_allocation
+    , ena_cashflow.service_fee_allocation AS other_fee_allocation
+
+    -- Financial Statements
+    , 0 as revenue
+
+    -- Stablecoin Data 
+    , tvl.stablecoin_total_supply AS stablecoin_total_supply
+
+    -- Supply Data
+    , supply_data.circulating_supply_native AS circulating_supply_native
+
+    -- Turnover Data
+    , market_data.token_turnover_circulating AS token_turnover_circulating
+    , market_data.token_turnover_fdv AS token_turnover_fdv
+
+    -- Timestamp Columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
+FROM date_spine
+LEFT JOIN usde_metrics USING (date)
+LEFT JOIN ena_metrics USING (date)
+LEFT JOIN ena_cashflow USING (date)
+LEFT JOIN tvl USING (date)
+LEFT JOIN market_data USING (date)
+LEFT JOIN supply_data USING (date)
+WHERE true 
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+AND date_spine.date < to_date(sysdate())
+ORDER BY 1 DESC

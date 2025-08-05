@@ -10,75 +10,83 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with
-    fundamental_data as (
-        select
-            date, chain, dau, txns, fees_native
-        from {{ ref("fact_beam_fundamental_metrics") }}
+WITH
+    fundamental_data AS (
+        SELECT
+            date
+            , chain
+            , dau
+            , txns
+            , fees_native
+        FROM {{ ref("fact_beam_fundamental_metrics") }}
     )
-    , price_data as ({{ get_coingecko_metrics("beam-2") }})
-    , defillama_data as ({{ get_defillama_metrics("beam") }})
-    , premine_unlocks as (
-        select *
-        from {{ ref("fact_beam_premine_unlocks") }}
+    , market_data AS ({{ get_coingecko_metrics("beam-2") }})
+    , defillama_data AS ({{ get_defillama_metrics("beam") }})
+    , premine_unlocks AS (
+        SELECT *
+        FROM {{ ref("fact_beam_premine_unlocks") }}
     )
-    , burns as (
-        select *
-        from {{ ref("fact_beam_burns") }}
+    , burns AS (
+        SELECT *
+        FROM {{ ref("fact_beam_burns") }}
     )
-    , date_spine as (
-        select date
-        from {{ ref("dim_date_spine") }}
-        where date < to_date(sysdate()) and date >= '2021-10-31'
+    , date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date < to_date(sysdate()) AND date >= '2021-10-31'
     )
 select
     date_spine.date as date
-    , coalesce(chain, 'beam') as chain
-    , coalesce(dau, 0) as dau
-    , coalesce(txns, 0) as txns
-    , coalesce(fees_native, 0) as fees_native
-    , coalesce(fees_native, 0) * coalesce(price, 0) as fees
-    , coalesce(fees, 0) / coalesce(txns, 1) as avg_txn_fee
+    , 'beam' as artemis_id
+
     -- Standardized Metrics
-    -- Market Metrics
-    , coalesce(price, 0) as price
-    , coalesce(market_cap, 0) as market_cap
-    , coalesce(fdmc, 0) as fdmc
-    , coalesce(token_volume, 0) as token_volume
-    -- Chain Metrics
-    , coalesce(dau, 0) as chain_dau
-    , coalesce(txns, 0) as chain_txns
-    -- Cash Flow Metrics
-    , coalesce(fees, 0) as chain_fees
-    , coalesce(fees, 0) as ecosystem_revenue
-    , coalesce(fees_native, 0) as ecosystem_revenue_native
-    , coalesce(avg_txn_fee, 0) as chain_avg_txn_fee
-    , coalesce(burns.burns_native, 0) as burned_fee_allocation_native
-    , coalesce(burns.burns_native, 0) * price as burned_fee_allocation
-    -- Crypto Metrics
-    , tvl
-    , token_turnover_circulating
-    , token_turnover_fdv
+    
+    -- Market Data
+    , market_data.price
+    , market_data.market_cap
+    , market_data.fdmc
+    , market_data.token_volume
+
+    -- Usage Data
+    , fundamental_data.dau
+    , fundamental_data.dau AS chain_dau
+    , fundamental_data.txns
+    , fundamental_data.txns AS chain_txns
+    , defillama_data.tvl
+    , defillama_data.tvl AS chain_tvl
+
+    -- Fee Data
+    , fundamental_data.fees_native
+    , fundamental_data.fees_native * market_data.price AS fees
+    , fundamental_data.fees_native AS chain_fees
+    , fundamental_data.fees_native / fundamental_data.txns AS chain_avg_txn_fee
+    , COALESCE(burns.burns_native, 0) * market_data.price AS burned_fee_allocation
+
     -- Supply Metrics
-    , coalesce(premine_unlocks_native, 0) as premine_unlocks_native
-    , coalesce(premine_unlocks_native, 0) - coalesce(burns.burns_native, 0) as net_supply_change_native
-    , sum(net_supply_change_native) over (order by date) as circulating_supply_native
+    , premine_unlocks.premine_unlocks_native
+    , premine_unlocks.premine_unlocks_native - COALESCE(burns.burns_native, 0) AS net_supply_change_native
+    , SUM(net_supply_change_native) OVER (ORDER BY date_spine.date) AS circulating_supply_native
+
+    -- Turnover Data
+    , market_data.token_turnover_circulating
+    , market_data.token_turnover_fdv
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from date_spine
-left join fundamental_data using (date)
-left join price_data using (date)
-left join defillama_data using (date)
-left join premine_unlocks using (date)
-left join burns using (date)
-where true
+FROM date_spine
+LEFT JOIN fundamental_data USING (date)
+LEFT JOIN market_data USING (date)
+LEFT JOIN defillama_data USING (date)
+LEFT JOIN premine_unlocks USING (date)
+LEFT JOIN burns USING (date)
+WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
-and date_spine.date < to_date(sysdate())
+AND date_spine.date < to_date(sysdate())

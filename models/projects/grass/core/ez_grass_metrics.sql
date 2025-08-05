@@ -10,40 +10,55 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with
-    data_collected as (
-        select
-            date,
-            data_collected_tb
-        from {{ ref("fact_grass_data_scraped") }}
+WITH
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date between '2024-10-28' and to_date(sysdate())
     )
-, market_data as (
-    {{ get_coingecko_metrics('grass')}}
-)
+    , data_collected AS (
+        SELECT
+            date
+            , data_collected_tb
+        FROM {{ ref("fact_grass_data_scraped") }}
+    )
+    , market_data AS (
+        {{ get_coingecko_metrics("grass") }}
+    )
 
-select
-    market_data.date
-    , data_collected.data_collected_tb
-    -- Token Metrics
+SELECT
+    date_spine.date
+    , 'grass' AS artemis_id
+
+    -- Standardized Metrics
+
+    -- Market Data
     , market_data.price
     , market_data.market_cap
     , market_data.fdmc
     , market_data.token_volume
-    -- Turnover Metrics
+
+    -- Turnover Data
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
+
+    -- Bespoke Data
+    , data_collected.data_collected_tb
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from market_data
-left join data_collected on market_data.date = data_collected.date
-where true
-{{ ez_metrics_incremental('market_data.date', backfill_date) }}
-and market_data.date < to_date(sysdate())
+FROM date_spine
+LEFT JOIN data_collected USING (date)
+LEFT JOIN market_data USING (date)
+WHERE true
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+AND date_spine.date < to_date(sysdate())
+

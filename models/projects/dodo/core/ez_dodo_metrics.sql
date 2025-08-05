@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
@@ -44,18 +44,30 @@ with swap_metrics as (
 
 select
     date_spine.date
+    , 'dodo' as artemis_id
+
     -- Standardized Metrics
-    -- Market Metrics
+
+    -- Market Data
     , market_metrics.price
     , market_metrics.market_cap
     , market_metrics.fdmc
     , market_metrics.token_volume
-    -- Usage Metrics
+
+    -- Usage Data
     , swap_metrics.txns as spot_txns
+    , swap_metrics.txns
     , swap_metrics.dau as spot_dau
-    -- , swap_metrics.volume_usd as spot_volume
-    -- Cashflow Metrics
+    , swap_metrics.dau
+    , swap_metrics.volume_usd as spot_volume
+
+    -- Financial Statements
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
+
+    -- Turnover Data
+    , market_metrics.token_turnover_circulating
+    , market_metrics.token_turnover_fdv
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

@@ -6,7 +6,9 @@ version: 2
 column_definitions:
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token in native tokens"
+    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    tags:
+      - artemis_gaap
 
   fdmc: &fdmc
     name: fdmc
@@ -26,10 +28,6 @@ column_definitions:
       - artemis_gaap
       - override
 
-  net_supply_change_native: &net_supply_change_native
-    name: net_supply_change_native
-    description: "The net change in the circulating supply of a token in native tokens"
-
   nft_dau: &nft_dau
     name: nft_dau
     description: "The number of daily active NFT traders on Blur"
@@ -47,6 +45,12 @@ column_definitions:
     description: "The number of NFT transactions on Blur"
     tags:
       - override
+
+  other_fee_allocation: &other_fee_allocation
+    name: other_fee_allocation
+    description: "Revenue distributed to other parties of the protocol."
+    tags:
+      - artemis_gaap
 
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
@@ -95,17 +99,15 @@ models:
       - *fdmc
       - *fees
       - *market_cap
-      - *net_supply_change_native
       - *nft_dau
       - *nft_fees
       - *nft_txns
+      - *other_fee_allocation
       - *premine_unlocks_native
       - *price
-      - *service_fee_allocation
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
-
     tests:
       - not_null:
           column_name: date
@@ -129,7 +131,6 @@ models:
       - *nft_fees
       - *nft_txns
       - *service_fee_allocation
-
     tests:
       - not_null:
           column_name: date

@@ -4,10 +4,6 @@
 version: 2
 
 column_definitions:
-  adjusted_dau: &adjusted_dau
-    name: adjusted_dau
-    description: "The number of adjusted daily active users on a chain"
-
   artemis_stablecoin_dau: &artemis_stablecoin_dau
     name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"
@@ -48,10 +44,6 @@ column_definitions:
     name: blob_fees
     description: "The total amount of USD value of blob fees on a chain"
 
-  blob_fees_native: &blob_fees_native
-    name: blob_fees_native
-    description: "The total amount of native blob fees on a chain"
-
   blob_size_mib: &blob_size_mib
     name: blob_size_mib
     description: "The total amount of data stored in blobs on a chain"
@@ -62,11 +54,9 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
+  burns_native: &burns_native
+    name: burns_native
     description: "The amount of native tokens burned"
-    tags:
-      - artemis_gaap
 
   censored_blocks: &censored_blocks
     name: censored_blocks
@@ -99,6 +89,10 @@ column_definitions:
   chain_spot_volume: &chain_spot_volume
     name: chain_spot_volume
     description: "Total spot dex volume on a chain"
+
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
 
   chain_txns: &chain_txns
     name: chain_txns
@@ -268,12 +262,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  priority_fees_native: &priority_fees_native
-    name: priority_fees_native
-    description: "The total native value of priority fees on a chain"
-    tags:
-      - artemis_gaap
-
   queue_active_amount: &queue_active_amount
     name: queue_active_amount
     description: "The amount of tokens in the queue on a chain"
@@ -340,10 +328,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  submitters: &submitters
-    name: submitters
-    description: "The number of submitters on a chain"
-
   sybil_users: &sybil_users
     name: sybil_users
     description: "The number of sybil users on a chain"
@@ -351,6 +335,24 @@ column_definitions:
   token_incentives: &token_incentives
     name: token_incentives
     description: "The total token incentives paid by a protocol in its native token"
+    tags:
+      - artemis_gaap
+
+  token_turnover_circulating: &token_turnover_circulating
+    name: token_turnover_circulating
+    description: "The turnover of a token in USD, based on the token's circulating supply."
+    tags:
+      - artemis_gaap
+
+  token_turnover_fdv: &token_turnover_fdv
+    name: token_turnover_fdv
+    description: "The turnover of a token in USD, based on the token's fully diluted supply."
+    tags:
+      - artemis_gaap
+
+  token_volume: &token_volume
+    name: token_volume
+    description: "The volume of a token in USD"
     tags:
       - artemis_gaap
 
@@ -507,7 +509,6 @@ models:
   - name: ez_ethereum_metrics
     description: "This table stores metrics for the ETHEREUM protocol"
     columns:
-      - *adjusted_dau
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_mau
       - *artemis_stablecoin_transfer_volume
@@ -516,10 +517,9 @@ models:
       - *avg_cost_per_mib_gwei
       - *avg_mib_per_second
       - *blob_fees
-      - *blob_fees_native
       - *blob_size_mib
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
+      - *burns_native
       - *censored_blocks
       - *chain_avg_txn_fee
       - *chain_dau
@@ -528,6 +528,7 @@ models:
       - *chain_median_txn_fee
       - *chain_nft_trading_volume
       - *chain_spot_volume
+      - *chain_tvl
       - *chain_txns
       - *chain_wau
       - *circulating_supply_native
@@ -563,7 +564,6 @@ models:
       - *percent_semi_censored_blocks
       - *price
       - *priority_fees
-      - *priority_fees_native
       - *queue_active_amount
       - *queue_entry_amount
       - *queue_exit_amount
@@ -577,9 +577,11 @@ models:
       - *stablecoin_total_supply
       - *stablecoin_transfer_volume
       - *stablecoin_txns
-      - *submitters
       - *sybil_users
       - *token_incentives
+      - *token_turnover_circulating
+      - *token_turnover_fdv
+      - *token_volume
       - *total_blocks_produced
       - *total_economic_activity
       - *total_staked
