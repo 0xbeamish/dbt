@@ -26,5 +26,5 @@ join latest_per_group l
   on f.name = l.name
   and f.extraction_timestamp = l.extraction_timestamp
 join {{ ref("agg_susdf_apy") }} a
-    on f.name = a.name
+    on f.name = a.id
     and f.extraction_timestamp = a.extraction_timestamp
