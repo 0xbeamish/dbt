@@ -11,6 +11,6 @@ models:
       - name: launchpad_dau
         tests:
           - not_null
-      - name: coins_minted
+      - name: unique_tokens_created_per_day
         tests:
           - not_null
