@@ -2,13 +2,13 @@ name: Show Changed Models
 on:
   push:
     branches: main
-  pull_request_target:
+  pull_request:
     branches: main
+  workflow_dispatch:
 env:
   SYSTEM_SNOWFLAKE_USER: ${{ secrets.SYSTEM_SNOWFLAKE_USER }}
   SYSTEM_SNOWFLAKE_PASSWORD: ${{ secrets.SYSTEM_SNOWFLAKE_PASSWORD }}
   SYSTEM_SNOWFLAKE_ROLE: ${{ secrets.SYSTEM_SNOWFLAKE_ROLE }}
-permissions: {}
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -19,9 +19,8 @@ jobs:
       skip_workflow: ${{ steps.check_user.outputs.skip_workflow }}
     steps:
       - name: Check out PR
-        uses: actions/checkout@v3
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
       - uses: actions/github-script@v7
         id: check_user
         with:
@@ -48,9 +47,7 @@ jobs:
           python-version: "3.11"
 
       - name: Check out PR
-        uses: actions/checkout@v3
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Init dbt
         uses: ./.github/actions/init-dbt
