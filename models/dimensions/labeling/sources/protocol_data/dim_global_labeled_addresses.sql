@@ -17,7 +17,12 @@ with unioned_labels as (
                 ref("fact_jupitersol_stake_accounts"),
                 ref("fact_meteora_lbpair_pools"),
                 ref("fact_meteora_lbpair_vaults"),
-                ref("fact_maker_tvl_addresses")
+                ref("fact_maker_tvl_addresses"), 
+                ref("fact_pancakeswap_masterchef_v3_arbitrum"),
+                ref("fact_pancakeswap_masterchef_v3_base"),
+                ref("fact_pancakeswap_masterchef_v3_bsc"),
+                ref("fact_pancakeswap_masterchef_v3_ethereum"),
+                ref("fact_pancakeswap_ve_address")
             ]
         )
     }}

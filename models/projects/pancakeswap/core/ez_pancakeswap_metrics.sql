@@ -17,126 +17,150 @@
 
 {% set backfill_date = var("backfill_date", none) %}
 
-with trading_volume_pool as (
-    {{
-        dbt_utils.union_relations(
-            relations=[
-                ref("fact_pancakeswap_v2_arbitrum_trading_vol_fees_traders_by_pool"),
-                ref("fact_pancakeswap_v2_base_trading_vol_fees_traders_by_pool"),
-                ref("fact_pancakeswap_v2_bsc_trading_vol_fees_traders_by_pool"),
-                ref("fact_pancakeswap_v2_ethereum_trading_vol_fees_traders_by_pool"),
-                ref("fact_pancakeswap_v3_arbitrum_trading_vol_fees_traders_by_pool"),
-                ref("fact_pancakeswap_v3_base_trading_vol_fees_traders_by_pool"),
-                ref("fact_pancakeswap_v3_bsc_trading_vol_fees_traders_by_pool"),
-                ref("fact_pancakeswap_v3_ethereum_trading_vol_fees_traders_by_pool"),
-            ],
-        )
-    }}
-)
-, trading_volume as (
-    select
-        trading_volume_pool.date
-        , sum(trading_volume_pool.trading_volume) as trading_volume
-        , sum(trading_volume_pool.trading_fees) as trading_fees
-        , sum(trading_volume_pool.unique_traders) as unique_traders
-        , sum(trading_volume_pool.gas_cost_native) as gas_cost_native
-        , sum(trading_volume_pool.gas_cost_usd) as gas_cost_usd
-    from trading_volume_pool
-    group by trading_volume_pool.date
-)
-, tvl_by_pool as (
-    {{
-        dbt_utils.union_relations(
-            relations=[
-                ref("fact_pancakeswap_v2_arbitrum_tvl_by_pool"),
-                ref("fact_pancakeswap_v2_base_tvl_by_pool"),
-                ref("fact_pancakeswap_v2_bsc_tvl_by_pool"),
-                ref("fact_pancakeswap_v2_ethereum_tvl_by_pool"),
-                ref("fact_pancakeswap_v3_arbitrum_tvl_by_pool"),
-                ref("fact_pancakeswap_v3_base_tvl_by_pool"),
-                ref("fact_pancakeswap_v3_bsc_tvl_by_pool"),
-                ref("fact_pancakeswap_v3_ethereum_tvl_by_pool"),
-            ],
-        )
-    }}
-)
-, tvl as (
-    select
-        tvl_by_pool.date
-        , sum(tvl_by_pool.tvl) as tvl
-    from tvl_by_pool
-    group by tvl_by_pool.date
-)
-, token_incentives as (
-    select
-        date
-        , sum(amount_usd) as token_incentives_usd
-    from {{ ref('fact_pancakeswap_token_incentives') }}
-    group by date
-)
-, fees_revenue as (
-    select
-        block_timestamp::date as date
-        , sum(trading_fees) as fees
-    -- This distribution is outlined here https://docs.pancakeswap.finance/products/pancakeswap-exchange/pancakeswap-pools
-        , sum(
-            case
-                when fee_percent = 0.0001 then trading_fees * 0.67
-                when fee_percent = 0.0005 then trading_fees * 0.66
-                when fee_percent = 0.0025 then trading_fees * 0.68
-                when fee_percent = 0.01 then trading_fees * 0.68
-            end
-        ) as service_fee_allocation 
-        , sum(
-            case
-                when fee_percent = 0.0001 then trading_fees * 0.15
-                when fee_percent = 0.0005 then trading_fees * 0.15
-                when fee_percent = 0.0025 then trading_fees * 0.23
-                when fee_percent = 0.01 then trading_fees * 0.23 
-            end
-        ) as burned_fee_allocation 
-        , sum(
-            case
-                when fee_percent = 0.0001 then trading_fees * 0.18
-                when fee_percent = 0.0005 then trading_fees * 0.19
-                when fee_percent = 0.0025 then trading_fees * 0.09
-                when fee_percent = 0.01 then trading_fees * 0.09
-            end
-        ) as treasury_fee_allocation
-    from {{ ref('ez_pancakeswap_dex_swaps') }}
-    group by date
-)
+with 
+    date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= '2021-04-23' AND date < TO_DATE(SYSDATE())
+    )
+
+    , trading_volume_pool AS (
+        {{
+            dbt_utils.union_relations(
+                relations=[
+                    ref("fact_pancakeswap_v2_arbitrum_trading_vol_fees_traders_by_pool"),
+                    ref("fact_pancakeswap_v2_base_trading_vol_fees_traders_by_pool"),
+                    ref("fact_pancakeswap_v2_bsc_trading_vol_fees_traders_by_pool"),
+                    ref("fact_pancakeswap_v2_ethereum_trading_vol_fees_traders_by_pool"),
+                    ref("fact_pancakeswap_v3_arbitrum_trading_vol_fees_traders_by_pool"),
+                    ref("fact_pancakeswap_v3_base_trading_vol_fees_traders_by_pool"),
+                    ref("fact_pancakeswap_v3_bsc_trading_vol_fees_traders_by_pool"),
+                    ref("fact_pancakeswap_v3_ethereum_trading_vol_fees_traders_by_pool"),
+                ],
+            )
+        }}
+    )
+    , trading_volume AS (
+        SELECT
+            trading_volume_pool.date
+            , SUM(trading_volume_pool.trading_volume) AS trading_volume
+            , SUM(trading_volume_pool.trading_fees) AS trading_fees
+            , SUM(trading_volume_pool.unique_traders) AS unique_traders
+            , SUM(trading_volume_pool.gas_cost_native) AS gas_cost_native
+            , SUM(trading_volume_pool.gas_cost_usd) AS gas_cost_usd
+        FROM trading_volume_pool
+        GROUP BY trading_volume_pool.date
+    )
+    , tvl_by_pool AS (
+        {{
+            dbt_utils.union_relations(
+                relations=[
+                    ref("fact_pancakeswap_v2_arbitrum_tvl_by_pool"),
+                    ref("fact_pancakeswap_v2_base_tvl_by_pool"),
+                    ref("fact_pancakeswap_v2_bsc_tvl_by_pool"),
+                    ref("fact_pancakeswap_v2_ethereum_tvl_by_pool"),
+                    ref("fact_pancakeswap_v3_arbitrum_tvl_by_pool"),
+                    ref("fact_pancakeswap_v3_base_tvl_by_pool"),
+                    ref("fact_pancakeswap_v3_bsc_tvl_by_pool"),
+                    ref("fact_pancakeswap_v3_ethereum_tvl_by_pool"),
+                ],
+            )
+        }}
+    )
+    , tvl AS (
+        SELECT
+            tvl_by_pool.date
+            , SUM(tvl_by_pool.tvl) AS tvl
+        FROM tvl_by_pool
+        GROUP BY tvl_by_pool.date
+    )
+    , token_incentives AS (
+        SELECT
+            date
+            , SUM(amount_usd) AS token_incentives_usd
+        FROM {{ ref('fact_pancakeswap_token_incentives') }}
+        GROUP BY date
+    )
+    , fees_revenue AS (
+        SELECT
+            block_timestamp::date AS date
+            , SUM(trading_fees) AS fees
+        -- This distribution is outlined here https://docs.pancakeswap.finance/products/pancakeswap-exchange/pancakeswap-pools
+            , SUM(
+                CASE
+                    WHEN fee_percent = 0.0001 THEN trading_fees * 0.67
+                    WHEN fee_percent = 0.0005 THEN trading_fees * 0.66
+                    WHEN fee_percent = 0.0025 THEN trading_fees * 0.68
+                    WHEN fee_percent = 0.01 THEN trading_fees * 0.68
+                END
+            ) AS service_fee_allocation 
+            , SUM(
+                CASE
+                    WHEN fee_percent = 0.0001 THEN trading_fees * 0.15
+                    WHEN fee_percent = 0.0005 THEN trading_fees * 0.15
+                    WHEN fee_percent = 0.0025 THEN trading_fees * 0.23
+                    WHEN fee_percent = 0.01 THEN trading_fees * 0.23 
+                END
+            ) AS burned_fee_allocation 
+            , SUM(
+                CASE
+                    WHEN fee_percent = 0.0001 THEN trading_fees * 0.18
+                    WHEN fee_percent = 0.0005 THEN trading_fees * 0.19
+                    WHEN fee_percent = 0.0025 THEN trading_fees * 0.09
+                    WHEN fee_percent = 0.01 THEN trading_fees * 0.09
+                END
+            ) AS treasury_fee_allocation
+        FROM {{ ref('ez_pancakeswap_dex_swaps') }}
+        GROUP BY date
+    )
+    , supply_data AS (
+        SELECT
+            date
+            , total_supply AS total_supply_native
+            , issued_supply AS issued_supply_native
+            , circulating_supply AS circulating_supply_native
+        FROM {{ ref('fact_pancakeswap_supply_data') }}
+    )
+
 select
-    tvl.date
-    , 'pancakeswap' as artemis_id
+    date_spine.date
+    , 'pancakeswap' AS artemis_id
 
     --Usage Data
-    , trading_volume.unique_traders as spot_dau
-    , trading_volume.unique_traders as dau
+    , trading_volume.unique_traders AS spot_dau
+    , trading_volume.unique_traders AS dau
     , tvl.tvl
-    , trading_volume.trading_volume as spot_volume
-    , trading_volume.gas_cost_native as gas_cost_native
-    , trading_volume.gas_cost_usd as gas_cost
+    , trading_volume.trading_volume AS spot_volume
+    , trading_volume.gas_cost_native AS gas_cost_native
+    , trading_volume.gas_cost_usd AS gas_cost
 
     --Fee Data
-    , fees_revenue.fees as spot_fees
-    , fees_revenue.fees as fees
+    , fees_revenue.fees AS spot_fees
+    , fees_revenue.fees AS fees
 
     --Fee Allocation
-    , fees_revenue.service_fee_allocation as lp_fee_allocation
+    , fees_revenue.service_fee_allocation AS lp_fee_allocation
     , fees_revenue.burned_fee_allocation
-    , fees_revenue.treasury_fee_allocation as foundation_fee_allocation
+    , fees_revenue.treasury_fee_allocation AS foundation_fee_allocation
 
     --Financial Statements
-    , fees_revenue.burned_fee_allocation + fees_revenue.treasury_fee_allocation as revenue
-    , coalesce(token_incentives.token_incentives_usd, 0) as token_incentives
+    , COALESCE(fees_revenue.burned_fee_allocation, 0) + COALESCE(fees_revenue.treasury_fee_allocation, 0) AS revenue
+    , COALESCE(token_incentives.token_incentives_usd, 0) AS token_incentives
+    , COALESCE(revenue, 0) - COALESCE(token_incentives, 0) AS earnings
 
-    , to_timestamp_ntz(current_timestamp()) as created_on
-    , to_timestamp_ntz(current_timestamp()) as modified_on
-from tvl
-left join trading_volume using(date)
-left join token_incentives using(date)
-left join fees_revenue using(date)
-where true
-{{ ez_metrics_incremental('tvl.date', backfill_date) }}
-and tvl.date < to_date(sysdate())
+    -- Supply Data
+    , supply_data.total_supply_native
+    , supply_data.issued_supply_native
+    , supply_data.circulating_supply_native
+
+    , to_timestamp_ntz(current_timestamp()) AS created_on
+    , to_timestamp_ntz(current_timestamp()) AS modified_on
+FROM date_spine
+LEFT JOIN tvl USING (date)
+LEFT JOIN trading_volume USING (date)
+LEFT JOIN token_incentives USING (date)
+LEFT JOIN fees_revenue USING (date) 
+LEFT JOIN supply_data USING (date)
+WHERE true
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+AND date_spine.date < TO_DATE(SYSDATE())
