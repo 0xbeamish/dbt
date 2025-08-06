@@ -32,18 +32,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  service_fee_allocation: &service_fee_allocation
-    name: service_fee_allocation
-    description: "The share of protocol revenue accrued to service providers of the protocol."
-    tags:
-      - artemis_gaap
-
-  service_fee_allocation_native: &service_fee_allocation_native
-    name: service_fee_allocation_native
-    description: "The share of protocol revenue accrued to service providers of the protocol in native tokens."
-    tags:
-      - artemis_gaap
-
   spot_dau: &spot_dau
     name: spot_dau
     description: "The number of daily active traders on a spot dex"
@@ -91,40 +79,81 @@ models:
     description: "This table stores metrics for the CETUS protocol"
     columns:
       - *foundation_fee_allocation
-      - *service_fee_allocation
-      - *service_fee_allocation_native
       - *spot_dau
       - *spot_fees
       - *spot_txns
       - *spot_volume
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error
   - name: ez_cetus_metrics_by_pool
     description: "This table stores metrics for the CETUS protocol"
     columns:
       - *foundation_fee_allocation
-      - *service_fee_allocation
       - *spot_dau
       - *spot_fees
       - *spot_txns
       - *spot_volume
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_cetus_metrics_by_chain
     description: "This table stores metrics for the CETUS protocol"
     columns:
-      - *fdmc
       - *fees
       - *foundation_fee_allocation
-      - *market_cap
-      - *price
-      - *service_fee_allocation
       - *spot_dau
-      - *spot_fees
       - *spot_txns
       - *spot_volume
-      - *token_volume
       - *tvl
       - *tvl_net_change
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
   - name: ez_cetus_metrics
     description: "This table stores metrics for the CETUS protocol"
     columns:
@@ -133,7 +162,6 @@ models:
       - *foundation_fee_allocation
       - *market_cap
       - *price
-      - *service_fee_allocation
       - *spot_dau
       - *spot_fees
       - *spot_txns
@@ -142,5 +170,18 @@ models:
       - *token_turnover_fdv
       - *token_volume
       - *tvl
-      - *tvl_net_change
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

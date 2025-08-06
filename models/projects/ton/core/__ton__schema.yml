@@ -28,12 +28,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
-    description: "The amount of native tokens burned"
-    tags:
-      - artemis_gaap
-
   burns_native: &burns_native
     name: burns_native
     description: "The amount of native tokens burned"
@@ -50,17 +44,13 @@ column_definitions:
     name: chain_fees
     description: "The total transaction fees paid on a chain"
 
-  chain_mau: &chain_mau
-    name: chain_mau
-    description: "Monthly unique users on a chain"
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
 
   chain_txns: &chain_txns
     name: chain_txns
     description: "Daily transactions on a chain"
-
-  chain_wau: &chain_wau
-    name: chain_wau
-    description: "Weekly unique users on a chain"
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
@@ -107,10 +97,6 @@ column_definitions:
     description: "The maximum supply of a token, including any uncreated tokens, unvested tokens, foundation or DAO held tokens, and burned tokens."
     tags:
       - artemis_gaap
-
-  net_supply_change_native: &net_supply_change_native
-    name: net_supply_change_native
-    description: "The net change in the circulating supply of a token in native tokens"
 
   p2p_stablecoin_dau: &p2p_stablecoin_dau
     name: p2p_stablecoin_dau
@@ -182,6 +168,24 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  token_turnover_circulating: &token_turnover_circulating
+    name: token_turnover_circulating
+    description: "The turnover of a token in USD, based on the token's circulating supply."
+    tags:
+      - artemis_gaap
+
+  token_turnover_fdv: &token_turnover_fdv
+    name: token_turnover_fdv
+    description: "The turnover of a token in USD, based on the token's fully diluted supply."
+    tags:
+      - artemis_gaap
+
+  token_volume: &token_volume
+    name: token_volume
+    description: "The volume of a token in USD"
+    tags:
+      - artemis_gaap
+      
   total_supply_native: &total_supply_native
     name: total_supply_native
     description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
@@ -195,12 +199,6 @@ column_definitions:
   validator_fee_allocation: &validator_fee_allocation
     name: validator_fee_allocation
     description: "Portion of revenue allocated to validators who secure or operate the protocol."
-    tags:
-      - artemis_gaap
-
-  validator_fee_allocation_native: &validator_fee_allocation_native
-    name: validator_fee_allocation_native
-    description: "Portion of revenue allocated to validators, sequencers, or provers who secure or operate the protocol in native tokens."
     tags:
       - artemis_gaap
 
@@ -257,14 +255,12 @@ models:
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
       - *burns_native
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
-      - *chain_mau
+      - *chain_tvl
       - *chain_txns
-      - *chain_wau
       - *circulating_supply_native
       - *fdmc
       - *fees
@@ -273,7 +269,6 @@ models:
       - *issued_supply_native
       - *market_cap
       - *max_supply_native
-      - *net_supply_change_native
       - *p2p_stablecoin_dau
       - *p2p_stablecoin_tokenholder_count
       - *p2p_stablecoin_transfer_volume
@@ -286,10 +281,12 @@ models:
       - *stablecoin_total_supply
       - *stablecoin_transfer_volume
       - *stablecoin_txns
+      - *token_turnover_circulating
+      - *token_turnover_fdv
+      - *token_volume
       - *total_supply_native
       - *tvl
       - *validator_fee_allocation
-      - *validator_fee_allocation_native
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
       - *weekly_developers_core_ecosystem

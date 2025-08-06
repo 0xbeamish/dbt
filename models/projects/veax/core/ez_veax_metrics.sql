@@ -10,7 +10,7 @@
         on_schema_change='append_new_columns',
         merge_update_columns=var('backfill_columns', []),
         merge_exclude_columns=['created_on'] if not var('backfill_columns', []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=['ez_metrics']
     )
 }}
@@ -23,10 +23,13 @@ with veax_tvl as (
 
 select
     veax_tvl.date
-    , 'Defillama' as source
+    , 'veax' as artemis_id
 
     -- Standardized Metrics
-    , veax_tvl.tvl    
+
+    -- Usage Data
+    , veax_tvl.tvl as tvl
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

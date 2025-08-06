@@ -61,39 +61,33 @@ with trading_volume_by_pool as (
     select
         date
         , 'avalanche' as chain
-        , sum(amount_usd) as token_incentives
+        , sum(coalesce(amount_usd, 0)) as token_incentives
     from {{ ref("fact_trader_joe_token_incentives") }}
     group by date
 )
 
 select
     tvl_by_chain.date
-    , 'trader_joe' as app
-    , 'DeFi' as category
+    , 'trader_joe' as artemis_id
     , tvl_by_chain.chain
-
-    --Old metrics needed for compatibility
-    , trading_volume_by_chain.trading_volume
-    , trading_volume_by_chain.trading_fees
-    , trading_volume_by_chain.unique_traders
-    , trading_volume_by_chain.gas_cost_usd
-    , daily_txns_data.daily_txns as number_of_swaps
     
-
     -- Standardized Metrics
 
-    -- Usage Metrics
+    -- Usage Data
     , trading_volume_by_chain.unique_traders as spot_dau
     , daily_txns_data.daily_txns as spot_txns
     , trading_volume_by_chain.trading_volume as spot_volume
     , tvl_by_chain.tvl as tvl
 
-    -- Cashflow Metrics
+    -- Fee Data
     , trading_volume_by_chain.trading_fees as spot_fees
     , trading_volume_by_chain.trading_fees as fees
     , token_incentives.token_incentives as token_incentives
     , trading_volume_by_chain.gas_cost_native
     , trading_volume_by_chain.gas_cost_usd as gas_cost
+
+    -- Bespoke Metrics
+    , daily_txns_data.daily_txns as number_of_swaps
     
 from tvl_by_chain
 left join trading_volume_by_chain using(date, chain)

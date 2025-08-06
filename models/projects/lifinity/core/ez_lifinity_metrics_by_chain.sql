@@ -16,10 +16,13 @@ with
     )
 select
     date
+    , 'lifinity' as artemis_id
     , 'solana' as chain
-    , dex_volumes
 
     -- Standardized Metrics
+
+    -- Usage Data
     , dex_volumes as spot_volume
+
 from lifinity_dex_volumes   
 where date < to_date(sysdate())

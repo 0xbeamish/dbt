@@ -30,12 +30,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
-    description: "The amount of native tokens burned"
-    tags:
-      - artemis_gaap
-
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"
@@ -48,10 +42,6 @@ column_definitions:
     name: chain_fees
     description: "The total transaction fees paid on a chain"
 
-  chain_mau: &chain_mau
-    name: chain_mau
-    description: "Monthly unique users on a chain"
-
   chain_median_txn_fee: &chain_median_txn_fee
     name: chain_median_txn_fee
     description: "The median transaction fee on a chain"
@@ -60,13 +50,13 @@ column_definitions:
     name: chain_spot_volume
     description: "Total spot dex volume on a chain"
 
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
+
   chain_txns: &chain_txns
     name: chain_txns
     description: "Daily transactions on a chain"
-
-  chain_wau: &chain_wau
-    name: chain_wau
-    description: "Weekly unique users on a chain"
 
   fdmc: &fdmc
     name: fdmc
@@ -142,6 +132,24 @@ column_definitions:
     name: sybil_users
     description: "The number of sybil users on a chain"
 
+  token_turnover_circulating: &token_turnover_circulating
+    name: token_turnover_circulating
+    description: "The turnover of a token in USD, based on the token's circulating supply."
+    tags:
+      - artemis_gaap
+
+  token_turnover_fdv: &token_turnover_fdv
+    name: token_turnover_fdv
+    description: "The turnover of a token in USD, based on the token's fully diluted supply."
+    tags:
+      - artemis_gaap
+
+  token_volume: &token_volume
+    name: token_volume
+    description: "The volume of a token in USD"
+    tags:
+      - artemis_gaap
+
   total_economic_activity: &total_economic_activity
     name: total_economic_activity
     description: "The total value of all economic activity on a chain"
@@ -196,15 +204,13 @@ models:
       - *blob_fees_native
       - *blob_size_mib
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
-      - *chain_mau
       - *chain_median_txn_fee
       - *chain_spot_volume
+      - *chain_tvl
       - *chain_txns
-      - *chain_wau
       - *fdmc
       - *fees
       - *high_sleep_users
@@ -219,6 +225,9 @@ models:
       - *returning_users
       - *revenue
       - *submitters
+      - *token_turnover_circulating
+      - *token_turnover_fdv
+      - *token_volume
       - *total_economic_activity
       - *tvl
       - *weekly_commits_core_ecosystem
@@ -227,6 +236,21 @@ models:
       - *weekly_contracts_deployed
       - *weekly_developers_core_ecosystem
       - *weekly_developers_sub_ecosystem
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_near_metrics_by_application_v2
     description: "This table stores metrics for the NEAR protocol"
     columns:
@@ -236,6 +260,21 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_near_metrics_by_subcategory
     description: "This table stores metrics for the NEAR protocol"
     columns:
@@ -245,6 +284,21 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_near_metrics_by_category_v2
     description: "This table stores metrics for the NEAR protocol"
     columns:
@@ -254,3 +308,34 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+  - name: ez_near_metrics_by_contract_v2
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

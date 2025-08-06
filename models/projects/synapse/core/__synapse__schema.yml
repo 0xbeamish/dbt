@@ -62,7 +62,6 @@ models:
     columns:
       - *inflow
       - *outflow
-
   - name: ez_synapse_metrics
     description: "This table stores metrics for the SYNAPSE protocol"
     columns:
@@ -74,4 +73,3 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
-

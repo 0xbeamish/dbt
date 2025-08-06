@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
@@ -20,41 +20,34 @@
 with protocol_data as (
     select
         date
-        , app
-        , category
-        , sum(trading_volume) as trading_volume
-        , sum(unique_traders) as unique_traders
-        , sum(number_of_swaps) as number_of_swaps
-        , sum(gas_cost_usd) as gas_cost_usd
-
         -- Standardized Metrics
         , sum(spot_dau) as spot_dau
         , sum(spot_fees) as spot_fees
         , sum(spot_txns) as spot_txns
         , sum(spot_volume) as spot_volume
         , sum(tvl) as tvl
-        , sum(trading_fees) as trading_fees
         , sum(fees) as fees
         , sum(gas_cost_native) as gas_cost_native
         , sum(gas_cost) as gas_cost
+        , sum(number_of_swaps) as number_of_swaps
 
     from {{ ref("ez_trader_joe_metrics_by_chain") }}
-    group by 1, 2, 3
+    group by 1
 )
 , supply_data as (
     select
         date
-        , premine_unlocks_native
-        , gross_emissions_native
-        , burns_native
-        , net_supply_change_native
-        , circulating_supply_native
+        , coalesce(premine_unlocks_native, 0) as premine_unlocks_native
+        , coalesce(gross_emissions_native, 0) as gross_emissions_native
+        , coalesce(burns_native, 0) as burns_native
+        , coalesce(net_supply_change_native, 0) as net_supply_change_native
+        , coalesce(circulating_supply_native, 0) as circulating_supply_native
     from {{ ref("fact_trader_joe_supply_data") }}
 )
 , token_incentives as (
     select
         date
-        , sum(amount_usd) as token_incentives
+        , sum(coalesce(amount_usd, 0)) as token_incentives
     from {{ ref("fact_trader_joe_token_incentives") }}
     group by date
 )
@@ -70,49 +63,47 @@ with protocol_data as (
 
 select
     date_spine.date
-    , protocol_data.app
-    , protocol_data.category
-
-    -- Old Metrics needed for compatibility
-    , protocol_data.trading_volume
-    , protocol_data.trading_fees
-    , protocol_data.unique_traders
-    , protocol_data.number_of_swaps
-    , protocol_data.gas_cost_usd
+    , 'trader_joe' as artemis_id
 
     -- Standardized Metrics
 
-    -- Market Metrics
+    -- Market Data
     , market_metrics.price
     , market_metrics.market_cap
     , market_metrics.fdmc
     , market_metrics.token_volume
 
-    -- Usage Metrics
+    -- Usage Data
     , protocol_data.spot_dau
+    , protocol_data.spot_dau as dau
     , protocol_data.spot_txns
+    , protocol_data.spot_txns as txns
     , protocol_data.spot_volume
     , protocol_data.tvl
 
-    -- Cashflow Metrics
-    , protocol_data.spot_fees
-    , protocol_data.spot_fees as fees 
+    -- Fee Data
+    , protocol_data.spot_fees as spot_fees
+    , protocol_data.fees as fees
+
+    -- Financial Statement
     , supply_data.burns_native as revenue
-    , revenue - token_incentives.token_incentives as earnings
     , token_incentives.token_incentives
-    , protocol_data.gas_cost_native
-    , protocol_data.gas_cost
+    , revenue - token_incentives.token_incentives as earnings
 
     -- LFJ Token Supply Data
     , supply_data.premine_unlocks_native
     , supply_data.gross_emissions_native
     , supply_data.burns_native
-    , supply_data.net_supply_change_native
     , supply_data.circulating_supply_native
 
-    -- Other Metrics
+    -- Token Turnover/Other Metrics
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
+
+    -- Bespoke Metrics
+    , protocol_data.gas_cost_native
+    , protocol_data.gas_cost
+    , protocol_data.number_of_swaps
 
     -- timestamp columns
     , sysdate() as created_on

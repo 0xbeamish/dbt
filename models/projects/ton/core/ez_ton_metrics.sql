@@ -20,8 +20,8 @@
 with
     fundamental_data as (
         select 
-            date,
-            txns as transaction_nodes
+            date
+            , coalesce(txns, 0) as transaction_nodes
         from {{ ref("fact_ton_daa_txns_gas_gas_usd_revenue_revenue_native") }}
     ), 
     ton_apps_fundamental_data as (
@@ -32,107 +32,117 @@ with
             , txns
             , avg_txn_fee_native
         from {{ ref("fact_ton_fundamental_metrics") }}
-    ),
-    price_data as ({{ get_coingecko_metrics("the-open-network") }}),
-    defillama_data as ({{ get_defillama_metrics("ton") }}),
-    stablecoin_data as ({{ get_stablecoin_metrics_by_chain("ton", backfill_date) }}),
-    github_data as ({{ get_github_metrics("ton") }}),
-    rolling_metrics as ({{ get_rolling_active_address_metrics("ton") }})
+    )
+    , market_metrics as ({{ get_coingecko_metrics("the-open-network") }})
+    , defillama_data as ({{ get_defillama_metrics("ton") }})
+    , stablecoin_data as ({{ get_stablecoin_metrics("ton", backfill_date="2019-11-15") }})
+    , github_data as ({{ get_github_metrics("ton") }})
+    , rolling_metrics as ({{ get_rolling_active_address_metrics("ton") }})
     , block_rewards_data as (
-        select date, block_rewards_native
+        select date, coalesce(block_rewards_native, 0) as block_rewards_native
         from {{ ref("fact_ton_minted") }}
     )
     , supply_data as (
         select 
             date
-            , premine_unlocks_native
-            , gross_emissions_native
-            , burns_native
-            , net_supply_change_native
-            , max_supply_native
-            , total_supply_native
-            , foundation_owned
-            , issued_supply_native
-            , unvested_tokens
-            , circulating_supply_native
+            , coalesce(premine_unlocks_native, 0) as premine_unlocks_native
+            , coalesce(gross_emissions_native, 0) as gross_emissions_native
+            , coalesce(burns_native, 0) as burns_native
+            , coalesce(net_supply_change_native, 0) as net_supply_change_native
+            , coalesce(max_supply_native, 0) as max_supply_native
+            , coalesce(total_supply_native, 0) as total_supply_native
+            , coalesce(foundation_owned, 0) as foundation_owned
+            , coalesce(issued_supply_native, 0) as issued_supply_native
+            , coalesce(unvested_tokens, 0) as unvested_tokens
+            , coalesce(circulating_supply_native, 0) as circulating_supply_native
         from {{ ref("fact_ton_supply_data") }}
     )
 select
-    supply.date
+    supply_data.date
+    , 'ton' as artemis_id
     , 'ton' as chain
-    , coalesce(dau, 0) as dau
-    , coalesce(wau, 0) as wau
-    , coalesce(mau, 0) as mau
-    , coalesce(txns, 0) as txns
-    , coalesce(fees_native, 0) as fees_native
-    , coalesce(fees_native, 0) * price AS fees
-    , coalesce(fees_native, 0) / 2 AS revenue_native
-    , (coalesce(fees_native, 0) / 2) * price AS revenue
-    , coalesce(avg_txn_fee_native, 0) * price AS avg_txn_fee
-    -- Bespoke Metrics
-    , coalesce(transaction_nodes, 0) as transaction_nodes
+    
     -- Standardized Metrics
-    -- Market Data Metrics
-    , price
-    , market_cap
-    , fdmc
-    , tvl
-    -- Chain Usage Metrics
-    , coalesce(dau, 0) AS chain_dau
-    , coalesce(wau, 0) AS chain_wau
-    , coalesce(mau, 0) AS chain_mau
-    , coalesce(txns, 0) AS chain_txns
-    , coalesce(avg_txn_fee_native, 0) * price AS chain_avg_txn_fee
-    -- Cash Flow Metrics
-    , coalesce(fees, 0) * price as chain_fees
-    , coalesce(fees_native, 0) AS ecosystem_revenue_native
-    , coalesce(fees, 0) * price AS ecosystem_revenue
-    , coalesce(fees_native, 0) / 2 AS burned_fee_allocation_native
-    , (coalesce(fees_native, 0) / 2) * price AS burned_fee_allocation
-    , coalesce(fees_native, 0) / 2 AS validator_fee_allocation_native
-    , (coalesce(fees_native, 0) / 2) * price AS validator_fee_allocation
+
+    -- Market Data
+    , market_metrics.price
+    , market_metrics.market_cap
+    , market_metrics.fdmc
+    , market_metrics.token_volume
+    
+    -- Usage Data
+    , ton_apps_fundamental_data.dau as chain_dau
+    , ton_apps_fundamental_data.dau as dau
+    , ton_apps_fundamental_data.txns as chain_txns
+    , ton_apps_fundamental_data.txns as txns
+    , ton_apps_fundamental_data.avg_txn_fee_native * price AS chain_avg_txn_fee
+    , defillama_data.tvl as chain_tvl
+    , defillama_data.tvl as tvl
+
+    -- Fee Data
+    , ton_apps_fundamental_data.fees_native as fees_native
+    , ton_apps_fundamental_data.fees_native * market_metrics.price as chain_fees
+    , ton_apps_fundamental_data.fees_native * market_metrics.price as fees
+    , (ton_apps_fundamental_data.fees_native * market_metrics.price) / 2 as burned_fee_allocation
+    , (ton_apps_fundamental_data.fees_native * market_metrics.price) / 2 as validator_fee_allocation
+
+    -- Financial Statement Metrics
+    , ton_apps_fundamental_data.fees_native / 2 as revenue_native
+    , (ton_apps_fundamental_data.fees_native * market_metrics.price) / 2 as revenue
+    
     -- Developer Metrics
-    , weekly_commits_core_ecosystem
-    , weekly_commits_sub_ecosystem
-    , weekly_developers_core_ecosystem
-    , weekly_developers_sub_ecosystem
+    , github_data.weekly_commits_core_ecosystem
+    , github_data.weekly_commits_sub_ecosystem
+    , github_data.weekly_developers_core_ecosystem
+    , github_data.weekly_developers_sub_ecosystem
+    
     -- Supply Metrics
-    , premine_unlocks_native
-    , gross_emissions_native
-    , block_rewards_native * price AS gross_emissions
-    , burns_native
-    , net_supply_change_native
-    , max_supply_native
-    , total_supply_native
-    , foundation_owned
-    , issued_supply_native
-    , unvested_tokens
-    , circulating_supply_native
+    , block_rewards_data.block_rewards_native * market_metrics.price as gross_emissions
+    , block_rewards_data.block_rewards_native as gross_emissions_native
+    , supply_data.max_supply_native
+    , supply_data.burns_native
+    , supply_data.burns_native * market_metrics.price as burns
+    , supply_data.total_supply_native
+    , supply_data.issued_supply_native
+    , supply_data.premine_unlocks_native
+    , supply_data.circulating_supply_native
+
     -- Stablecoin Metrics
-    , stablecoin_total_supply
-    , stablecoin_txns
-    , stablecoin_dau
-    , stablecoin_transfer_volume
-    , stablecoin_tokenholder_count
-    , artemis_stablecoin_txns
-    , artemis_stablecoin_dau
-    , artemis_stablecoin_transfer_volume
-    , p2p_stablecoin_txns
-    , p2p_stablecoin_dau
-    , p2p_stablecoin_transfer_volume
-    , p2p_stablecoin_tokenholder_count
+    , stablecoin_data.stablecoin_total_supply
+    , stablecoin_data.stablecoin_txns
+    , stablecoin_data.stablecoin_dau
+    , stablecoin_data.stablecoin_mau
+    , stablecoin_data.stablecoin_transfer_volume
+    , stablecoin_data.stablecoin_tokenholder_count
+    , stablecoin_data.artemis_stablecoin_txns
+    , stablecoin_data.artemis_stablecoin_dau
+    , stablecoin_data.artemis_stablecoin_mau
+    , stablecoin_data.artemis_stablecoin_transfer_volume
+    , stablecoin_data.p2p_stablecoin_txns
+    , stablecoin_data.p2p_stablecoin_dau
+    , stablecoin_data.p2p_stablecoin_mau
+    , stablecoin_data.p2p_stablecoin_transfer_volume
+    , stablecoin_data.p2p_stablecoin_tokenholder_count
+
+    -- Token Turnover/Other Data
+    , market_metrics.token_turnover_circulating
+    , market_metrics.token_turnover_fdv
+
+    -- Bespoke Metrics
+    , fundamental_data.transaction_nodes
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from supply_data as supply
-left join ton_apps_fundamental_data as ton on supply.date = ton.date
-left join price_data on supply.date = price_data.date
-left join defillama_data on supply.date = defillama_data.date
-left join github_data on supply.date = github_data.date
-left join fundamental_data on supply.date = fundamental_data.date
-left join stablecoin_data on supply.date = stablecoin_data.date
-left join rolling_metrics on supply.date = rolling_metrics.date
-left join block_rewards_data on supply.date = block_rewards_data.date
+from supply_data
+left join ton_apps_fundamental_data using (date)
+left join market_metrics using (date)
+left join defillama_data using (date)
+left join github_data using (date)
+left join fundamental_data using (date)
+left join stablecoin_data using (date)
+left join rolling_metrics using (date)
+left join block_rewards_data using (date)
 where true
-{{ ez_metrics_incremental('supply.date', backfill_date) }}
-and supply.date < to_date(sysdate())
+{{ ez_metrics_incremental('supply_data.date', backfill_date) }}
+and supply_data.date < to_date(sysdate())

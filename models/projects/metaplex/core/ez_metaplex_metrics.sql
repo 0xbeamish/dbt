@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
@@ -33,8 +33,8 @@ with date_spine as (
 , buybacks as (
     select
         date
-        , buyback
-        , buyback_native
+        , coalesce(buyback, 0) as buyback
+        , coalesce(buyback_native, 0) as buyback_native
     from {{ ref("fact_metaplex_buybacks") }}
 )
 , active_wallets as (
@@ -68,62 +68,66 @@ with date_spine as (
 , mints as (
     select
         date
-        , daily_mints
-        , cumulative_mints
+        , coalesce(daily_mints, 0) as daily_mints
+        , coalesce(cumulative_mints, 0) as cumulative_mints
     from {{ ref("fact_metaplex_assets_minted") }}
 )
-, price as (
-    {{get_coingecko_metrics('metaplex')}}
+, market_metrics as (
+    {{ get_coingecko_metrics('metaplex') }}
 )
 , supply as (
     select
-        date,
-        premine_unlocks_native,
-        net_supply_change_native,
-        circulating_supply_native
+        date
+        , coalesce(premine_unlocks_native, 0) as premine_unlocks_native
+        , coalesce(net_supply_change_native, 0) as net_supply_change_native
+        , coalesce(circulating_supply_native, 0) as circulating_supply_native
     from {{ ref("fact_metaplex_supply_data") }}
 )
 
 SELECT
-    ds.date
-    , coalesce(revenue.revenue_usd, 0) as fees
-    , coalesce(revenue.revenue_usd, 0) as revenue -- Fees + Revenue are same - 50% fees go to buybacks | the other 50% goes to dao treasury.
-    , coalesce(buybacks.buyback, 0) as buyback -- 50% of fees (ie all of revenue) go to buybacks but buybacks are done in batches, at the time of the buyback
-    , coalesce(buybacks.buyback_native, 0) as buyback_native
-    , coalesce(mints.daily_mints, 0) as gross_emissions_native
-    , coalesce(mints.cumulative_mints, 0) as cumulative_mints
-    , coalesce(unique_signers.unique_signers, 0) as unique_signers
-    , coalesce(new_holders.daily_new_holders, 0) as daily_new_holders
-    , coalesce(active_wallets.dau, 0) as dau
-    , coalesce(transactions.txns, 0) as txns
-    --Standardized Metrics
-    -- Token Metrics
-    , coalesce(price.price, 0) as price
-    , coalesce(price.market_cap, 0) as market_cap
-    , coalesce(price.fdmc, 0) as fdmc
-    , coalesce(price.token_volume, 0) as token_volume
-    -- Usage Metrics
-    , coalesce(active_wallets.dau, 0) as nft_dau
-    , coalesce(transactions.txns, 0) as nft_txns
-    , coalesce(mints.daily_mints, 0) as nft_mints
-    -- Cash Flow Metrics
-    , coalesce(revenue.revenue_usd, 0) as nft_fees
-    , coalesce(revenue.revenue_usd, 0) as ecosystem_revenue
-    , 0.5 * coalesce(revenue.revenue_usd, 0) as treasury_fee_allocation
-    , 0.5 * coalesce(revenue.revenue_usd, 0) as buyback_fee_allocation
-    , coalesce(buybacks.buyback, 0) as buybacks
-    -- Supply Metrics
+    date_spine.date
+    , 'metaplex' as artemis_id
+
+    -- Standardized Metrics
+
+    -- Market Data
+    , market_metrics.price as price
+    , market_metrics.market_cap as market_cap
+    , market_metrics.fdmc as fdmc
+    , market_metrics.token_volume as token_volume
+
+    -- Usage Data
+    , active_wallets.dau as nft_dau
+    , active_wallets.dau as dau
+    , transactions.txns as nft_txns
+    , transactions.txns as txns
+    , unique_signers.unique_signers as unique_signers
+    , new_holders.daily_new_holders as daily_new_holders
+
+    -- Fee Data
+    , revenue.revenue_usd as nft_fees
+    , revenue.revenue_usd as fees
+    , 0.5 * revenue.revenue_usd as treasury_fee_allocation
+    , buybacks.buyback as buybacks -- 50% of fees (ie all of revenue) go to buybacks but buybacks are done in batches, at the time of the buyback
+
+    -- Financial Statements
+    , revenue.revenue_usd as revenue -- Fees & Revenue are same - 50% fees go to buybacks | the other 50% goes to dao treasury.
+
+    -- Supply Data
+    , mints.daily_mints as gross_emissions_native
     , supply.premine_unlocks_native
     , supply.net_supply_change_native
     , supply.circulating_supply_native
-    -- Turnover Metrics
-    , coalesce(price.token_turnover_circulating, 0) as token_turnover_circulating
-    , coalesce(price.token_turnover_fdv, 0) as token_turnover_fdv
+
+    -- Turnover Data
+    , market_metrics.token_turnover_circulating as token_turnover_circulating
+    , market_metrics.token_turnover_fdv as token_turnover_fdv
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM date_spine ds
-LEFT JOIN price USING (date)
+FROM date_spine
+LEFT JOIN market_metrics USING (date)
 LEFT JOIN revenue USING (date)
 LEFT JOIN buybacks USING (date)
 LEFT JOIN mints USING (date)
@@ -133,5 +137,5 @@ LEFT JOIN unique_signers USING (date)
 LEFT JOIN new_holders USING (date)
 LEFT JOIN supply USING (date)
 where true
-{{ ez_metrics_incremental('ds.date', backfill_date) }}
-and ds.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -16,12 +16,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
-    description: "The amount of native tokens burned"
-    tags:
-      - artemis_gaap
-
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
     description: "The average transaction fee on Aptos"
@@ -38,25 +32,17 @@ column_definitions:
     name: chain_fees
     description: "The total transaction fees paid on a chain"
 
-  chain_mau: &chain_mau
-    name: chain_mau
-    description: "Monthly unique users on Aptos"
-    tags:
-      - override
-
   chain_spot_volume: &chain_spot_volume
     name: chain_spot_volume
     description: "Total spot dex volume on a chain"
 
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
+
   chain_txns: &chain_txns
     name: chain_txns
     description: "Daily transactions on Aptos"
-    tags:
-      - override
-
-  chain_wau: &chain_wau
-    name: chain_wau
-    description: "Weekly unique users on Aptos"
     tags:
       - override
 
@@ -163,14 +149,12 @@ models:
     description: "This table stores metrics for the APTOS protocol"
     columns:
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
-      - *chain_mau
       - *chain_spot_volume
+      - *chain_tvl
       - *chain_txns
-      - *chain_wau
       - *fdmc
       - *fees
       - *market_cap
@@ -184,7 +168,6 @@ models:
       - *weekly_commits_sub_ecosystem
       - *weekly_developers_core_ecosystem
       - *weekly_developers_sub_ecosystem
-
     tests:
       - not_null:
           column_name: date
@@ -206,7 +189,6 @@ models:
       - *artemis_stablecoin_transfer_volume
       - *p2p_stablecoin_transfer_volume
       - *stablecoin_transfer_volume
-
     tests:
       - not_null:
           column_name: date

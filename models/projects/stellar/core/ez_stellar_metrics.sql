@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
@@ -46,71 +46,70 @@ with fundamental_data as (
     from {{ ref('fact_stellar_issued_supply_and_float_dbt') }}
 )
 , prices as ({{ get_coingecko_price_with_latest("stellar") }})
-, price_data as ( {{ get_coingecko_metrics("stellar") }} )
+, market_metrics as ( {{ get_coingecko_metrics("stellar") }} )
 select
     fundamental_data.date
+    , 'stellar' as artemis_id
     , fundamental_data.chain
-    , fundamental_data.classic_txns AS txns
-    , fundamental_data.soroban_txns AS soroban_txns
-    , fundamental_data.daily_fees as fees_native
-    , fundamental_data.daily_fees * prices.price as fees
-    , fundamental_data.assets_deployed as assets_deployed
-    , fundamental_data.operations as operations
-    , fundamental_data.active_contracts as active_contracts
-    , fundamental_data.dau as dau
-    , fundamental_data.wau as wau
-    , fundamental_data.mau as mau
-    , fundamental_data.ledgers_closed as ledgers_closed
-    , stablecoin_tvl.stablecoin_mc
-    , rwa_tvl.rwa_tvl
 
     -- Standardized Metrics
 
     -- Market Data
-    , price_data.price
-    , price_data.market_cap
-    , price_data.fdmc
-    , price_data.token_volume
+    , market_metrics.price
+    , market_metrics.market_cap
+    , market_metrics.fdmc
+    , market_metrics.token_volume
 
-    -- Chain Metrics
-    , txns as chain_txns
-    , dau as chain_dau
-    , wau as chain_wau
-    , mau as chain_mau
+    -- Usage Data
+    , fundamental_data.dau as chain_dau
+    , fundamental_data.dau as dau
+    , fundamental_data.wau as chain_wau
+    , fundamental_data.mau as chain_mau
+    , fundamental_data.classic_txns as chain_txns
+    , fundamental_data.classic_txns as txns
     , fundamental_data.returning_users as returning_users
     , fundamental_data.new_users as new_users
-    , null as low_sleep_users
-    , null as high_sleep_users
-    , null as sybil_users
-    , null as non_sybil_users
+    
+    -- Fee Data
+    , fundamental_data.daily_fees as fees_native
+    , fundamental_data.daily_fees * market_metrics.price as fees
 
-    -- Cash Flow Metrics
-    , fees as ecosystem_revenue
-    , fees_native as ecosystem_revenue_native
-
-    -- Issued Supply Metrics
+    -- Supply Data
     , issued_supply_metrics.max_supply_native
     , issued_supply_metrics.total_supply_native
     , issued_supply_metrics.issued_supply_native
     , issued_supply_metrics.circulating_supply_native
 
     -- Financial Statement Metrics
-    , fees as revenue
-
-    -- Real World Asset Metrics
-    , rwa_tvl as tokenized_market_cap
-
+    , fundamental_data.daily_fees as revenue_native
+    , fundamental_data.daily_fees * market_metrics.price as revenue
+    
     -- Stablecoin Metrics
     , stablecoin_mc as stablecoin_total_supply
-    , price_data.token_turnover_circulating
-    , price_data.token_turnover_fdv
+    , stablecoin_tvl.stablecoin_mc
+
+    -- Token Turnover/Other Data
+    , market_metrics.token_turnover_circulating
+    , market_metrics.token_turnover_fdv
+
+    -- Bespoke Metrics
+    , rwa_tvl.rwa_tvl as tokenized_market_cap
+    , null as low_sleep_users
+    , null as high_sleep_users
+    , null as sybil_users
+    , null as non_sybil_users
+    , fundamental_data.soroban_txns as soroban_txns
+    , fundamental_data.assets_deployed as assets_deployed
+    , fundamental_data.operations as operations
+    , fundamental_data.active_contracts as active_contracts
+    , fundamental_data.ledgers_closed as ledgers_closed
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from fundamental_data
 left join prices using(date)
-left join price_data on fundamental_data.date = price_data.date
+left join market_metrics on fundamental_data.date = market_metrics.date
 left join rwa_tvl on fundamental_data.date = rwa_tvl.date
 left join stablecoin_tvl on fundamental_data.date = stablecoin_tvl.date
 left join issued_supply_metrics on fundamental_data.date = issued_supply_metrics.date
