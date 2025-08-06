@@ -19,7 +19,7 @@ stake as (
 SELECT
     coalesce(s.date, l.date) as date,
     s.tvl as stake_tvl,
-    coalesce(l.tvl, 0) as liquid_tvl
+    coalesce(l.tvl, LAST_VALUE(l.tvl IGNORE NULLS)  OVER(ORDER BY s.DATE ASC rows between unbounded preceding and current row)) as liquid_tvl -- Data lands a day late sometimes, so forward fill latest value if so.
 FROM
     stake s
     LEFT JOIN liquid l ON l.date = s.date
