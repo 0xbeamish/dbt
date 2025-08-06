@@ -1,6 +1,7 @@
 {{ config(materialized="table") }}
 
-with realtime_bitcoin_kpi as (
+with 
+realtime_bitcoin_kpi as (
     select 
        btc_holdings
        , date_trunc('day', data_timestamp) as date
@@ -67,15 +68,36 @@ with realtime_bitcoin_kpi as (
         , m_nav
     from {{ source('PC_DBT_DB_PROD', 'FACT_MICROSTRATEGY_BACKFILL_DATA') }}
 )
-select 
-    coalesce(current_kpis.date, historical_kpis.date) as date
-    , coalesce(current_kpis.btc_holdings, historical_kpis.btc_holdings) as num_of_tokens
-    , coalesce(current_kpis.btc_nav, historical_kpis.btc_nav) as btc_nav
-    , coalesce(current_kpis.trading_volume, historical_kpis.trading_volume) as trading_volume
-    , coalesce(current_kpis.debt, historical_kpis.debt) as debt
-    , coalesce(current_kpis.enterprise_value, historical_kpis.enterprise_value) as enterprise_value
-    , coalesce(current_kpis.market_cap, historical_kpis.market_cap) as market_cap
-    , coalesce(current_kpis.debt_by_btc_nav, historical_kpis.debt_by_btc_nav) as debt_by_nav
-    , coalesce(current_kpis.m_nav, historical_kpis.m_nav) as m_nav
-from current_kpis 
-full outer join historical_kpis using(date)
+, date_spine as (
+    select 
+        date
+    from {{ ref('dim_date_spine') }}
+    WHERE
+        date >= (select min(date) from historical_kpis) and date <= to_date(sysdate())
+)
+, mstr_data as (
+    select 
+        coalesce(current_kpis.date, historical_kpis.date) as date
+        , coalesce(current_kpis.btc_holdings, historical_kpis.btc_holdings) as num_of_tokens
+        , coalesce(current_kpis.btc_nav, historical_kpis.btc_nav) as btc_nav
+        , coalesce(current_kpis.trading_volume, historical_kpis.trading_volume) as trading_volume
+        , coalesce(current_kpis.debt, historical_kpis.debt) as debt
+        , coalesce(current_kpis.enterprise_value, historical_kpis.enterprise_value) as enterprise_value
+        , coalesce(current_kpis.market_cap, historical_kpis.market_cap) as market_cap
+        , coalesce(current_kpis.debt_by_btc_nav, historical_kpis.debt_by_btc_nav) as debt_by_nav
+        , coalesce(current_kpis.m_nav, historical_kpis.m_nav) as m_nav
+    from current_kpis 
+    full outer join historical_kpis using(date)
+)
+SELECT
+    ds.date
+    , lag(num_of_tokens) ignore nulls over (order by ds.date) as num_of_tokens
+    , lag(btc_nav) ignore nulls over (order by ds.date) as btc_nav
+    , lag(trading_volume) ignore nulls over (order by ds.date) as trading_volume
+    , lag(debt) ignore nulls over (order by ds.date) as debt
+    , lag(enterprise_value) ignore nulls over (order by ds.date) as enterprise_value
+    , lag(market_cap) ignore nulls over (order by ds.date) as market_cap
+    , lag(debt_by_nav) ignore nulls over (order by ds.date) as debt_by_nav
+    , lag(m_nav) ignore nulls over (order by ds.date) as m_nav
+FROM date_spine as ds
+LEFT JOIN mstr_data using (date)
