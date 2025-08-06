@@ -37,7 +37,7 @@ with
     , aave_outstanding_supply_net_deposits_deposit_revenue as (
         select
             date
-            , symbol
+            , coalesce(cg.symbol, pt.symbol) as symbol
             , sum(borrows) as outstanding_supply_nominal
             , sum(borrows_usd) as outstanding_supply
             , sum(supply) as net_deposits_nominal
@@ -56,6 +56,9 @@ with
         left join {{ ref("dim_coingecko_token_map") }} cg 
             on lower(cg.contract_address) = lower(deposits_borrows_lender_revenue.token_address) 
             and lower(cg.chain) = lower(deposits_borrows_lender_revenue.chain)
+        left join {{ ref('dim_pendle_pt_metadata')}} pt
+            on lower(pt.pt_address) = lower(deposits_borrows_lender_revenue.token_address) 
+            and lower(pt.chain) = lower(deposits_borrows_lender_revenue.chain)
         group by 1, 2
     )
     , flashloan_fees as (
