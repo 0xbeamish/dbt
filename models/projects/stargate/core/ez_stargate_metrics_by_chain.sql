@@ -18,6 +18,7 @@ WITH
             COUNT(*) AS transactions,
             MIN(src_block_timestamp::date) AS first_seen
         FROM {{ ref("fact_stargate_v2_transfers") }}
+        where src_chain is not null
         GROUP BY date, src_chain, src_address
     )
     , flows as (
