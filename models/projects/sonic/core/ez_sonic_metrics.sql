@@ -47,7 +47,7 @@ WITH
     , price_data AS ({{ get_coingecko_metrics("sonic-3") }})
 
 SELECT
-    fundamentals.date
+    date_spine.date
     , 'sonic' AS artemis_id
 
     -- Standardized Metrics

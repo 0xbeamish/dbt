@@ -51,7 +51,7 @@ WITH
     , market_data AS ({{ get_coingecko_metrics("venus") }})
 
 SELECT
-    venus_metrics.date
+    date_spine.date
     , 'venus' as artemis_id
 
     -- Standardized Metrics

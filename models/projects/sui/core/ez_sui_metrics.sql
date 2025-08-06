@@ -45,7 +45,7 @@ WITH
         FROM {{ ref("fact_sui_supply_data") }}
     )
 SELECT
-    fundamental_data.date
+    date_spine.date
     , 'sui' AS artemis_id
 
     -- Standardized Metrics

@@ -41,3 +41,18 @@ compare_dev_schema_target:
 %:
 	@:
 
+# Make target to automatically build the models that have changed in your feature branch with the current state of prod
+build_dev_schema_target:
+	# Make manifests/ directory if it doesn't already exist
+	mkdir -p manifests/
+
+	# Download the prod manifest from github and move to manifests/
+	wget https://artemis-xyz.github.io/dbt/manifest.json && mv manifest.json manifests/manifest.json
+
+	# Compare prod manifest on feature branch with prod manifest on main
+	dbt build --select state:modified.body --state ./manifests/ --target prod
+
+	# Clean up
+	rm -rf manifests/
+%:
+	@:

@@ -44,7 +44,7 @@ WITH
     )
 
 SELECT
-    blur_daus.date
+    date_spine.date
     , 'blur' AS artemis_id
 
     -- Standardized Metrics

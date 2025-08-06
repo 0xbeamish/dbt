@@ -31,7 +31,7 @@ WITH
     , market_data AS ({{ get_coingecko_metrics("dexalot") }})
 
 SELECT
-    fundamental_data.date
+    date_spine.date
     , 'dexalot' AS artemis_id
 
     -- Standardized Metrics
