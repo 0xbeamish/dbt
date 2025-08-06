@@ -16,6 +16,13 @@ sources:
     database: BASE_FLIPSIDE
     tables:
       - name: ez_token_transfers
+      - name: ez_decoded_event_logs
+
+  - name: BASE_FLIPSIDE_PRICE
+    schema: PRICE
+    database: BASE_FLIPSIDE
+    tables:
+      - name: ez_prices_hourly
 
 # BSC
 

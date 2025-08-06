@@ -61,6 +61,13 @@ with swap_metrics as (
         usd_value as token_incentives
     from {{ref('fact_aerodrome_token_incentives')}}
 )
+, third_party_incentives as (
+    select
+        date,
+        sum(amount_usd) as third_party_incentives
+    from {{ref('fact_aerodrome_third_party_incentives')}}
+    group by 1
+)
 , date_spine as (
     SELECT
         ds.date
@@ -95,6 +102,7 @@ SELECT
     , sm.daily_fees_usd as spot_fees
     , sm.daily_fees_usd as staking_fee_allocation
     , sp.buybacks AS buybacks
+    , coalesce(tpi.third_party_incentives, 0) as third_party_incentives
 
     -- Financial Statements
     , sp.buybacks as revenue
@@ -127,6 +135,7 @@ LEFT JOIN market_data md using (date)
 LEFT JOIN supply_metrics sp using (date)
 LEFT JOIN pools_metrics pm using (date)
 LEFT JOIN token_incentives ti using (date)
+LEFT JOIN third_party_incentives tpi using (date)
 WHERE true 
 {{ ez_metrics_incremental("ds.date", backfill_date) }}
 and ds.date < to_date(sysdate())
