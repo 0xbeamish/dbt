@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         snowflake_warehouse="DFK",
-        database="DFK",
+        database="defi_kingdoms",
         schema="core",
         alias="ez_metrics",
         incremental_strategy="merge",
@@ -26,7 +26,7 @@ with
     price_data as ({{ get_coingecko_metrics("defi-kingdoms") }})
 select
     f.date
-    , 'dfk' as artemis_id
+    , 'defi_kingdoms' as artemis_id
 
     --Market Data
     , price_data.price
