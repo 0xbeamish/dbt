@@ -55,32 +55,35 @@ with date_spine as (
 )
 
 select
-    ds.date,
+    ds.date
 
     -- Standardized Metrics
     -- Market Metrics
-    market_data.price,
-    market_data.market_cap,
-    market_data.fdmc,
-    market_data.token_volume,
+    ,market_data.price
+    ,market_data.market_cap
+    ,market_data.fdmc
+    ,market_data.token_volume
 
     -- Usage Metrics
-    coalesce(tvl.tokenized_mcap_change, 0) as tokenized_mcap_change,
-    coalesce(tvl.tokenized_mcap, 0) as tokenized_mcap,
-    coalesce(ff_defillama_metrics.tvl, 0) as lending_tvl, -- Flux Finance TVL
-    coalesce(ff_defillama_metrics.tvl, 0) as tvl,
+    ,tvl.tokenized_mcap_change as tokenized_mcap_change
+    ,tvl.tokenized_mcap as tokenized_mcap
+    ,ff_defillama_metrics.tvl as lending_tvl -- Flux Finance TVL
+    ,ff_defillama_metrics.tvl as tvl
 
     -- Fee Metrics
-    coalesce(fees.fees, 0) as fees,
+    ,fees.fees as fees
+
+    -- Financial Statement Metrics
+    , 0 as revenue
 
     -- Supply Metrics
-    coalesce(supply.premine_unlocks_native, 0) as premine_unlocks_native,
-    coalesce(supply.net_supply_change_native, 0) as net_supply_change_native,
-    coalesce(supply.circulating_supply_native, 0) as circulating_supply_native,
+    ,coalesce(supply.premine_unlocks_native, 0) as premine_unlocks_native
+    ,coalesce(supply.net_supply_change_native, 0) as net_supply_change_native
+    ,coalesce(supply.circulating_supply_native, 0) as circulating_supply_native
 
     -- timestamp columns
-    sysdate() as created_on,
-    sysdate() as modified_on
+    ,sysdate() as created_on
+    ,sysdate() as modified_on
 from date_spine ds
 left join fees using (date)
 left join tvl using (date)
