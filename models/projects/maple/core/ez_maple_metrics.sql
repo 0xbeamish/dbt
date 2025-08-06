@@ -22,7 +22,7 @@ WITH
     date_spine AS (
         SELECT date
         FROM {{ ref('dim_date_spine') }}
-        WHERE date >= '2024-11-13' AND date < TO_DATE(SYSDATE())
+        WHERE date >= '2021-04-29' AND date < TO_DATE(SYSDATE())
     )
     , fees AS (
         SELECT
