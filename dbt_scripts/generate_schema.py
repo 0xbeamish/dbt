@@ -3,6 +3,9 @@ import re
 import os
 import subprocess
 import requests
+import tempfile
+import shutil
+from dbt.cli.main import dbtRunner
 from generate_tests import generate_tests_for_project
 
 def load_global_schema(global_schema_path):
@@ -271,17 +274,34 @@ def exec_main_script(project_name):
         original_dir = os.getcwd()
         os.chdir(dbt_root)
 
-        print(f"Compiling models for project: {project_name}...")
-        dbt_compile_command = ['dbt', 'compile', '-s', f'models/projects/{project_name}', '--target', 'prod']
+        # Manually remove target/compiled directory
+        print("Cleaning target/compiled directory...")
+        compiled_dir = os.path.join(dbt_root, 'target', 'compiled')
+        if os.path.exists(compiled_dir):
+            shutil.rmtree(compiled_dir)
+            print("✅ target/compiled directory removed")
+        else:
+            print("✅ target/compiled directory doesn't exist (nothing to clean)")
 
-        result = subprocess.run(dbt_compile_command, capture_output=True, text=True)
+        # Use dbtRunner for compile
+        dbt = dbtRunner()
+
+        # Compile only the project's models
+        print(f"Compiling models for project via dbtRunner: {project_name}...")
+        compile_invocation = dbt.invoke([
+            "compile",
+            "--select", f"models/projects/{project_name}",
+            "--target", "prod",
+            "--threads", "8",
+            "--no-print", "--quiet", "--no-debug",
+        ])
 
         # Change back to original directory
         os.chdir(original_dir)
-
-        if result.returncode != 0:
-            print("❌ dbt compile failed:")
-            print(result.stdout)
+        if not getattr(compile_invocation, "success", False):
+            print("❌ dbt compile failed")
+            if getattr(compile_invocation, "exception", None):
+                print(str(compile_invocation.exception))
             exit(1)
         print("✅ dbt compile successful")
 
