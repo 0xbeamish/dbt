@@ -10,8 +10,8 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
+        full_refresh=var("full_refresh", false),
     )
 }}
 
@@ -108,6 +108,30 @@ select
 )
 , solana_price as ({{ get_coingecko_metrics("solana") }}
 )
+, other_revenue AS (
+    select
+        s.date,
+        s.total_jup_studio_revenue_usd as studio_revenue,
+        s.total_fees                   as studio_fees,
+        s.total_referral_fees_usd      as referral_fees,
+        a.usd_revenue                  as ape_revenue,
+        st.usd_revenue                 as staking_revenue
+    from {{ ref("fact_jupiter_studio_fee") }} s
+    left join {{ ref("fact_jupiter_staking_fee") }} st
+        on s.date = st.date
+    left join {{ ref("fact_jupiter_ape_pro_fee") }} a
+        on s.date = a.date
+), supply_data AS (
+    SELECT
+        date,
+        buyback,
+        max_supply,
+        total_supply,
+        issued_supply,
+        circulating_supply
+    FROM {{ ref('fact_jupiter_supply') }}
+)
+
 select
     date_spine.date
     , 'jupiter' as artemis_id
@@ -117,6 +141,7 @@ select
     , market_metrics.market_cap
     , market_metrics.fdmc
     , market_metrics.token_volume
+
     -- Usage Metrics
     , aggregator_volume_data.single as aggregator_volume_single
     , aggregator_volume_data.overall as aggregator_volume_overall
@@ -141,20 +166,26 @@ select
 
     -- Fees Metrics
     , f.perp_fees
-    , f.aggregator_fees
+    , coalesce(f.aggregator_fees, 0) + coalesce(other_revenue.ape_revenue, 0) as aggregator_fees
     , f.dca_fees
     , f.limit_order_fees
-    , f.fees
-    , f.aggregator_fees - f.aggregator_revenue as integrator_fee_allocation
-    , perp_supply_side_revenue as service_fee_allocation
-    , f.revenue as treasury_fee_allocation
-    , f.perp_revenue as perp_treasury_fee_allocation
-    , f.aggregator_revenue as aggregator_treasury_fee_allocation
-    , f.dca_revenue as dca_treasury_fee_allocation
-    , f.limit_order_revenue as limit_order_treasury_fee_allocation
+    , other_revenue.studio_fees as launchpad_fees
+    , other_revenue.staking_revenue as lst_fees
+
+    , coalesce(f.perp_fees, 0) + coalesce(f.dca_fees, 0) + coalesce(f.limit_order_fees, 0) 
+            + coalesce(f.aggregator_fees, 0) + coalesce(other_revenue.studio_fees, 0) 
+            + coalesce(other_revenue.staking_revenue, 0) + coalesce(other_revenue.ape_revenue, 0) as fees
+    
+    , perp_supply_side_revenue as lp_fee_allocation
+    
+    , coalesce(f.dca_revenue, 0) + coalesce(f.aggregator_revenue, 0) 
+        + coalesce(f.perp_revenue, 0) + coalesce(f.limit_order_revenue, 0) + coalesce(other_revenue.studio_revenue, 0) 
+        + coalesce(other_revenue.staking_revenue, 0) + coalesce(other_revenue.ape_revenue, 0)  as treasury_fee_allocation
+
+    , coalesce(other_revenue.referral_fees, 0) + coalesce(f.aggregator_fees, 0) - coalesce(f.aggregator_revenue, 0) as other_fee_allocation
 
     -- Financial Metrics
-    , f.revenue
+    , coalesce(f.revenue, 0) + coalesce(other_revenue.studio_revenue, 0) + coalesce(other_revenue.staking_revenue, 0) + coalesce(other_revenue.ape_revenue, 0) as revenue
 
     , f.buyback as buybacks
     -- Token Turnover Metrics
@@ -163,9 +194,14 @@ select
     -- JUP Token Supply Data
     , coalesce(daily_supply_data.emissions_native, 0) as emissions_native
     , coalesce(daily_supply_data.premine_unlocks_native, 0) as premine_unlocks_native
-    , coalesce(daily_supply_data.burns_native, 0) as burns_native
     , coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0) as net_supply_change_native
-    , sum(coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0)) over (order by daily_supply_data.date) as circulating_supply_native
+
+    -- Supply Data
+    , supply_data.max_supply as max_supply_native
+    , supply_data.total_supply as total_supply_native
+    , supply_data.issued_supply as issued_supply_native
+    , supply_data.circulating_supply as circulating_supply_native
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -176,6 +212,8 @@ left join fundamentals f using (date)
 left join daily_supply_data using (date)
 left join tvl using (date)
 left join solana_price sp using (date)
+left join other_revenue using (date)
+left join supply_data using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

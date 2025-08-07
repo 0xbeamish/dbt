@@ -28,10 +28,6 @@ column_definitions:
     tags:
       - override
 
-  burns_native: &burns_native
-    name: burns_native
-    description: "The amount of native tokens burned"
-
   buybacks: &buybacks
     name: buybacks
     description: "The amount tokens actually bought back by the protocol (USD)."
@@ -55,6 +51,12 @@ column_definitions:
       - artemis_gaap
       - override
 
+  issued_supply_native: &issued_supply_native
+    name: issued_supply_native
+    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
   lst_tvl: &lst_tvl
     name: lst_tvl
     description: "The total value locked in a liquid staking protocol"
@@ -65,6 +67,12 @@ column_definitions:
     tags:
       - artemis_gaap
       - override
+
+  max_supply_native: &max_supply_native
+    name: max_supply_native
+    description: "The maximum supply of a token, including any uncreated tokens, unvested tokens, foundation or DAO held tokens, and burned tokens."
+    tags:
+      - artemis_gaap
 
   net_supply_change_native: &net_supply_change_native
     name: net_supply_change_native
@@ -135,6 +143,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  total_supply_native: &total_supply_native
+    name: total_supply_native
+    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
+    tags:
+      - artemis_gaap
+
   treasury_fee_allocation: &treasury_fee_allocation
     name: treasury_fee_allocation
     description: "Revenue allocated to the protocol's treasury for future use, including development, growth, or governance. This is calculated as 25% of revenue generated on the perpetuals product, plus all revenue generated from limit orders, DCA, and the aggregator product."
@@ -154,13 +168,14 @@ models:
       - *aggregator_fees
       - *aggregator_txns
       - *aggregator_volume
-      - *burns_native
       - *buybacks
       - *circulating_supply_native
       - *fdmc
       - *fees
+      - *issued_supply_native
       - *lst_tvl
       - *market_cap
+      - *max_supply_native
       - *net_supply_change_native
       - *perp_dau
       - *perp_fees
@@ -173,14 +188,49 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *total_supply_native
       - *treasury_fee_allocation
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_jupiter_metrics_by_token
     description: "This table stores metrics for the JUPITER protocol"
     columns:
       - *perp_dau
       - *perp_fees
       - *perp_volume
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error
   - name: ez_jupiter_metrics_by_chain
     description: "This table stores metrics for the JUPITER protocol"
     columns:
@@ -205,3 +255,22 @@ models:
       - *token_volume
       - *treasury_fee_allocation
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
