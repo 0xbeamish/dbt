@@ -81,9 +81,6 @@ select
 
     -- Usage Data
     , tvl.tvl
-    , tvl.tvl as net_deposits
-    , treasury.treasury as treasury_value
-    , token_holders.token_holder_count
 
     -- Fee Data
     , fees_and_revenue.fees
@@ -99,15 +96,13 @@ select
     
     -- Treasury Data
     , treasury.treasury
-    , treasury.treasury_native
     , treasury.net_treasury
-    , treasury.net_treasury_native
     , treasury.own_token_treasury
-    , treasury.own_token_treasury_native
 
-    -- Turnover Metrics
+    -- Other Metrics
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
+    , token_holders.token_holder_count
 
     -- timestamp columns
     , sysdate() as created_on

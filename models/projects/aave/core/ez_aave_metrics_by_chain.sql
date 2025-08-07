@@ -196,49 +196,40 @@ with
 select
     aave_outstanding_supply_net_deposits_deposit_revenue.date
     , chain
-    , supply_side_deposit_revenue
-    , coalesce(supply_side_deposit_revenue, 0) as primary_supply_side_revenue
-    , flashloan_fees as flashloan_supply_side_revenue
-    , liquidation_revenue as liquidation_supply_side_revenue
-    , ecosystem_incentives as ecosystem_supply_side_revenue
-    , coalesce(flashloan_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_revenue, 0) + coalesce(ecosystem_incentives, 0) as secondary_supply_side_revenue
-    , primary_supply_side_revenue + secondary_supply_side_revenue as total_supply_side_revenue
-    , trading_fees as dao_trading_revenue
-    , gho_revenue
-    , coalesce(reserve_factor_revenue, 0) as reserve_factor_revenue
-    , ecosystem_incentives
-    , safety_incentives
-    , outstanding_supply
-    , net_deposits
-    , treasury_value
-    , net_treasury_value
-    , treasury_value_native
-
 
     -- Standardized metrics
-    , interest_rate_fees as interest_rate_fees
-    , flashloan_fees
-    , gho_revenue as gho_fees
-    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_fees, 0) as fees
-    , coalesce(reserve_factor_revenue, 0) + coalesce(dao_trading_revenue, 0) + coalesce(gho_revenue, 0) as revenue
-    , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
-    , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
 
-
-    , supply_side_deposit_revenue + flashloan_fees as service_fee_allocation
-    , liquidation_revenue as liquidator_fee_allocation
-    , reserve_factor_revenue as reserve_factor_treasury_fee_allocation
-    , dao_trading_revenue as dao_treasury_fee_allocation
-    , gho_revenue as gho_treasury_fee_allocation
-    , coalesce(reserve_factor_revenue, 0) + coalesce(dao_trading_revenue, 0) + coalesce(gho_revenue, 0) as treasury_fee_allocation
-    
+    -- Usage metrics
     , outstanding_supply as lending_loans
     , net_deposits as lending_deposits
     , tvl
 
+    -- Fee Metrics
+    , interest_rate_fees as interest_rate_fees
+    , flashloan_fees
+    , gho_revenue as gho_fees
+    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_fees, 0) as fees
+
+    -- Allocation metrics
+    , supply_side_deposit_revenue + flashloan_fees as service_fee_allocation
+    , liquidation_revenue as liquidator_fee_allocation
+    , reserve_factor_revenue as reserve_factor_treasury_fee_allocation
+    , trading_fees as dao_treasury_fee_allocation
+    , gho_revenue as gho_treasury_fee_allocation
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as treasury_fee_allocation
+    
+    -- Financial Statements
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as revenue
+    , ecosystem_incentives
+    , safety_incentives
+    , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
+    , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
+    
+    -- Treasury Metrics
     , treasury_value as treasury
-    , treasury_value_native as treasury_native
+    , treasury_value_native as own_token_treasury
     , net_treasury_value as net_treasury
+
 from aave_outstanding_supply_net_deposits_deposit_revenue
 left join aave_flashloan_fees using (date, chain)
 left join aave_liquidation_supply_side_revenue using (date, chain)

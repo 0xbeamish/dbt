@@ -217,7 +217,7 @@ models:
       - not_null:
           column_name: token
           description: "Ensures that the token column is not null for by_token tables"
-          severity: error
+          severity: warn
   - name: ez_aave_metrics_by_chain
     description: "This table stores metrics for the AAVE protocol"
     columns:

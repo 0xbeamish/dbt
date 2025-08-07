@@ -26,7 +26,7 @@ with fees_tvl_metrics as(
     SELECT
         date,
         token,
-        SUM(amount_native) as token_incentives
+        SUM(amount_usd) as token_incentives
     FROM {{ ref('fact_goldfinch_token_incentives') }}
     GROUP BY date, token
 )
@@ -34,8 +34,7 @@ with fees_tvl_metrics as(
     select
         date,
         token,
-        sum(usd_balance) as treasury,
-        sum(native_balance) as treasury_native
+        sum(usd_balance) as treasury
     from {{ ref('fact_goldfinch_treasury') }}
     group by 1, 2
 )
@@ -43,8 +42,7 @@ with fees_tvl_metrics as(
     select
         date,
         token,
-        sum(usd_balance) as net_treasury,
-        sum(native_balance) as net_treasury_native
+        sum(usd_balance) as net_treasury
     from {{ ref('fact_goldfinch_treasury') }}
     where token != 'GFI'
     group by 1, 2
@@ -53,8 +51,7 @@ with fees_tvl_metrics as(
     select
         date,
         token,
-        sum(usd_balance) as own_token_treasury,
-        sum(native_balance) as own_token_treasury_native
+        sum(usd_balance) as own_token_treasury
     from {{ ref('fact_goldfinch_treasury') }}
     where token = 'GFI'
     group by 1, 2
@@ -62,62 +59,66 @@ with fees_tvl_metrics as(
 , token_holder_data as (
     select
         date
-        , token_holder_count
         , 'GFI' as token
+        , token_holder_count
     from {{ ref("fact_goldfinch_tokenholders")}}
+)
+, date_token_spine as (
+    SELECT
+        distinct
+        date
+        , token
+    from {{ ref('dim_date_spine') }}
+    CROSS JOIN (
+                SELECT distinct token from treasury_by_token
+                UNION
+                SELECT distinct token from net_treasury
+                UNION
+                SELECT distinct token from treasury_native
+                UNION
+                SELECT distinct token from token_incentives_cte
+                UNION
+                SELECT distinct token from fees_tvl_metrics
+                )
+    where date between '2020-03-01' and to_date(sysdate())
 )
 
 SELECT
-    coalesce(m.date, ti.date, treasury_by_token.date, treasury_native.date, net_treasury.date, th.date) as date
-    , coalesce(m.token, ti.token, treasury_by_token.token, treasury_native.token, net_treasury.token, th.token) as token
-    , m.interest_fees
-    , m.withdrawal_revenue as withdrawal_fees
-    , coalesce(m.interest_fees,0) + coalesce(m.withdrawal_revenue,0) as fees
-    , m.supply_side_fees as primary_supply_side_revenue
-    , 0 as secondary_supply_side_revenue
-    , primary_supply_side_revenue + secondary_supply_side_revenue as total_supply_side_revenue
-    , m.interest_revenue
-    , m.withdrawal_revenue
-    , coalesce(m.interest_revenue,0) + coalesce(m.withdrawal_revenue,0) as revenue
-    , coalesce(ti.token_incentives,0) as token_incentives
-    , 0 as operating_expenses
-    , token_incentives + operating_expenses as total_expenses
-    , revenue - total_expenses as earnings
-    , m.net_deposits as net_deposits
-    , 0 as outstanding_supply
-    , treasury_by_token.treasury as treasury_value
-    , treasury_by_token.treasury_native as treasury_value_native
-    , net_treasury.net_treasury as net_treasury_value
-    , token_holder_count
+    dts.date
+    , dts.token    
 
     -- Standardized Metrics
 
     -- Lending Metrics
     , coalesce(m.net_deposits,0) as lending_deposits
     , coalesce(m.tvl,0) as lending_loan_capacity
-    , coalesce(m.interest_revenue,0) as lending_interest_fees
-
-    -- Crypto Metrics
     , coalesce(m.tvl,0) as tvl
-    , coalesce(m.tvl,0) - LAG(coalesce(m.tvl,0)) OVER (ORDER BY date) as tvl_net_change
 
-    -- Cash Flow
-    , coalesce(m.interest_fees,0) + coalesce(m.withdrawal_revenue,0) as ecosystem_revenue
-    , coalesce(m.supply_side_fees,0) as service_fee_allocation
-    , coalesce(m.interest_revenue,0) + coalesce(m.withdrawal_revenue,0) as token_fee_allocation
+    -- Fee Data
+    , coalesce(m.interest_revenue,0) as lending_interest_fees
+    , coalesce(m.interest_fees,0) + coalesce(m.withdrawal_revenue,0) as fees
+    , coalesce(m.supply_side_fees,0) as lp_fee_allocation
+    , coalesce(m.interest_revenue,0) + coalesce(m.withdrawal_revenue,0) as treasury_fee_allocation
         -- This is cashflow to the DAO-controlled treasury
+
+    -- Financial Statements
+    , coalesce(m.interest_revenue,0) + coalesce(m.withdrawal_revenue,0) as revenue
+    , coalesce(ti.token_incentives,0) as token_incentives
+    , 0 as operating_expenses
+    , token_incentives + operating_expenses as total_expenses
+    , revenue - total_expenses as earnings
     
-    -- Protocol Metrics
+    -- Treasury Metrics
     , coalesce(treasury_by_token.treasury, 0) as treasury
-    , coalesce(treasury_by_token.treasury_native, 0) as treasury_native
     , coalesce(net_treasury.net_treasury, 0) as net_treasury
-    , coalesce(net_treasury.net_treasury_native, 0) as net_treasury_native
     , coalesce(treasury_native.own_token_treasury, 0) as own_token_treasury
-    , coalesce(treasury_native.own_token_treasury_native, 0) as own_token_treasury_native
-FROM fees_tvl_metrics m
+    
+    , token_holder_count
+FROM date_token_spine dts
+FULL JOIN fees_tvl_metrics m using (date, token)
 FULL JOIN token_incentives_cte ti using (date, token)
 FULL JOIN treasury_by_token using (date, token)
 FULL JOIN net_treasury using (date, token)
 FULL JOIN treasury_native using (date, token)
 FULL JOIN token_holder_data th using (date, token)
-WHERE coalesce(m.date, ti.date, treasury_by_token.date, treasury_native.date, net_treasury.date, th.date) < to_date(sysdate())
+WHERE dts.date < to_date(sysdate())

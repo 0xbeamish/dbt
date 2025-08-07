@@ -242,64 +242,6 @@ select
     aave_outstanding_supply_net_deposits_deposit_revenue.date
     , upper(symbol) as token
 
-    , coalesce(interest_rate_fees_nominal, 0) as interest_rate_fees_nominal
-    , coalesce(flashloan_fees_nominal, 0) as flashloan_fees_nominal
-    , gho_revenue_nominal as gho_fees_nominal
-
-    , supply_side_deposit_revenue_nominal
-    , supply_side_deposit_revenue
-
-    , coalesce(supply_side_deposit_revenue_nominal, 0) as primary_supply_side_revenue_nominal
-    , coalesce(supply_side_deposit_revenue, 0) as primary_supply_side_revenue
-
-    , flashloan_fees_nominal as flashloan_supply_side_revenue_nominal
-    , flashloan_fees as flashloan_supply_side_revenue
-
-    , liquidation_revenue_nominal as liquidation_supply_side_revenue_nominal
-    , liquidation_revenue as liquidation_supply_side_revenue
-
-    , ecosystem_incentives_nominal as ecosystem_supply_side_revenue_nominal
-    , ecosystem_incentives as ecosystem_supply_side_revenue
-
-    , coalesce(flashloan_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_revenue_nominal, 0) + coalesce(ecosystem_incentives_nominal, 0) as secondary_supply_side_revenue_nominal
-    , coalesce(flashloan_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_revenue, 0) + coalesce(ecosystem_incentives, 0) as secondary_supply_side_revenue
-
-    , primary_supply_side_revenue_nominal + secondary_supply_side_revenue_nominal as total_supply_side_revenue_nominal
-    , primary_supply_side_revenue + secondary_supply_side_revenue as total_supply_side_revenue
-
-    , reserve_factor_revenue_nominal as reserve_factor_revenue_nominal
-    , reserve_factor_revenue
-
-    , trading_fees_nominal as dao_trading_revenue_nominal
-    , trading_fees as dao_trading_revenue
-
-    , gho_revenue_nominal
-    , gho_revenue
-
-
-    , ecosystem_incentives_nominal as ecosystem_incentives_nominal
-    , ecosystem_incentives
-
-    , safety_incentives_nominal as safety_incentives_nominal
-    , safety_incentives
-
-    , outstanding_supply_nominal
-    , outstanding_supply
-
-    , net_deposits_nominal
-    , net_deposits
-
-    , tvl_nominal
-
-    , treasury_value_nominal
-    , treasury_value
-
-    , net_treasury_value_nominal
-    , net_treasury_value
-
-    , treasury_value_native_nominal
-    , treasury_value_native
-
     -- Standardized metrics
     , coalesce(interest_rate_fees_nominal, 0) as interest_rate_fees_native
     , coalesce(interest_rate_fees, 0) as interest_rate_fees
@@ -307,27 +249,25 @@ select
     , flashloan_fees
     , gho_revenue_nominal as gho_fees_native
     , gho_revenue as gho_fees
-    , coalesce(reserve_factor_revenue, 0) + coalesce(dao_trading_revenue, 0) + coalesce(gho_revenue, 0) as revenue
-    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(dao_trading_revenue_nominal, 0) + coalesce(gho_revenue_nominal, 0) as revenue_native
 
-    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_fees, 0) as fees
-    , coalesce(interest_rate_fees_nominal, 0) + coalesce(flashloan_fees_nominal, 0) + coalesce(gho_fees_nominal, 0) as fees_native
+    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_revenue, 0) as fees
+    , coalesce(interest_rate_fees_nominal, 0) + coalesce(flashloan_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) as fees_native
 
     , supply_side_deposit_revenue + flashloan_fees as service_fee_allocation
     , supply_side_deposit_revenue_nominal + flashloan_fees_nominal as service_fee_allocation_native
-    
     , liquidation_revenue as liquidator_fee_allocation
     , liquidation_revenue_nominal as liquidator_fee_allocation_native
-
     , reserve_factor_revenue as reserve_factor_treasury_fee_allocation
     , reserve_factor_revenue_nominal as reserve_factor_treasury_fee_allocation_native
-    , dao_trading_revenue as dao_treasury_fee_allocation
-    , dao_trading_revenue_nominal as dao_treasury_fee_allocation_native
+    , trading_fees as dao_treasury_fee_allocation
+    , trading_fees_nominal as dao_treasury_fee_allocation_native
     , gho_revenue as gho_treasury_fee_allocation
     , gho_revenue_nominal as gho_treasury_fee_allocation_native
-    , coalesce(reserve_factor_revenue, 0) + coalesce(dao_trading_revenue, 0) + coalesce(gho_revenue, 0) as treasury_fee_allocation
-    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(dao_trading_revenue_nominal, 0) + coalesce(gho_revenue_nominal, 0) as treasury_fee_allocation_native
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as treasury_fee_allocation
+    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) as treasury_fee_allocation_native
 
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as revenue
+    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) as revenue_native
     , coalesce(ecosystem_incentives_nominal, 0) + coalesce(safety_incentives_nominal, 0) as token_incentives_native
     , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
 

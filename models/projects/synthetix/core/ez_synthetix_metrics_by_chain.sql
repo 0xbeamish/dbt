@@ -122,13 +122,8 @@ with
     )
 select
     date
-    , 'synthetix' as app
-    , 'DeFi' as category
+    , 'synthetix' as artemis_id
     , chain
-    , coalesce(trading_volume, 0) as trading_volume
-    , coalesce(unique_traders, 0) as unique_traders
-    , coalesce(token_holder_count, 0) as token_holder_count
-    , coalesce(tvl.tvl, 0) as net_deposits
 
     -- Standardized Metrics
 
@@ -144,7 +139,7 @@ select
 
     -- Cashflow Metrics
     , coalesce(fees.fees_usd, 0) as fees
-    , coalesce(service_cashflow.service_cashflow, 0) as service_fee_allocation
+    , coalesce(service_cashflow.service_cashflow, 0) as lp_fee_allocation
     , coalesce(treasury_cashflow.treasury_cashflow, 0) as treasury_fee_allocation
     , coalesce(fee_sharing_cashflow.fee_sharing_fee_allocation, 0) as staking_fee_allocation
     , coalesce(token_cashflow.token_cashflow, 0) as token_fee_allocation
@@ -160,6 +155,7 @@ select
     , coalesce(net_treasury.net_treasury_native, 0) as net_treasury_native
     , coalesce(treasury_native.own_token_treasury, 0) as own_token_treasury
     , coalesce(treasury_native.own_token_treasury_native, 0) as own_token_treasury_native
+    , coalesce(token_holder_count, 0) as token_holder_count
 from unique_traders_data
 left join trading_volume_data using(date, chain)
 left join tvl using(date, chain)

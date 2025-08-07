@@ -83,6 +83,8 @@ with
                     SELECT distinct token from token_incentives
                     UNION
                     SELECT distinct token from tvl
+                    UNION
+                    SELECT distinct token from fees_and_revenue
                     )
         where date between '2020-03-01' and to_date(sysdate())
     )
@@ -118,9 +120,9 @@ select
     , treasury_native.own_token_treasury_native as own_token_treasury_native
 
 from date_token_spine
-full outer join treasury_by_token using (date, token)
-full outer join net_treasury using (date, token)
-full outer join treasury_native using (date, token)
-full outer join fees_and_revenue using (date, token)
-full outer join token_incentives using (date, token)
-full outer join tvl using (date, token)
+left join treasury_by_token using (date, token)
+left join net_treasury using (date, token)
+left join treasury_native using (date, token)
+left join fees_and_revenue using (date, token)
+left join token_incentives using (date, token)
+left join tvl using (date, token)
