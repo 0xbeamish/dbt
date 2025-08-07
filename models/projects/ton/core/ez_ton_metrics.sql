@@ -35,7 +35,7 @@ with
     )
     , market_metrics as ({{ get_coingecko_metrics("the-open-network") }})
     , defillama_data as ({{ get_defillama_metrics("ton") }})
-    , stablecoin_data as ({{ get_stablecoin_metrics("ton", backfill_date="2019-11-15") }})
+    , stablecoin_data as ({{ get_stablecoin_metrics_by_chain("ton", backfill_date) }})
     , github_data as ({{ get_github_metrics("ton") }})
     , rolling_metrics as ({{ get_rolling_active_address_metrics("ton") }})
     , block_rewards_data as (
@@ -56,6 +56,10 @@ with
             , coalesce(unvested_tokens, 0) as unvested_tokens
             , coalesce(circulating_supply_native, 0) as circulating_supply_native
         from {{ ref("fact_ton_supply_data") }}
+    )
+    , staking_data as (
+        select date, total_staked_native
+        from {{ ref("fact_ton_total_staked") }}
     )
 select
     supply_data.date
@@ -78,6 +82,7 @@ select
     , ton_apps_fundamental_data.avg_txn_fee_native * price AS chain_avg_txn_fee
     , defillama_data.tvl as chain_tvl
     , defillama_data.tvl as tvl
+    , staking_data.total_staked_native as total_staked_native
 
     -- Fee Data
     , ton_apps_fundamental_data.fees_native as fees_native
@@ -85,6 +90,7 @@ select
     , ton_apps_fundamental_data.fees_native * market_metrics.price as fees
     , (ton_apps_fundamental_data.fees_native * market_metrics.price) / 2 as burned_fee_allocation
     , (ton_apps_fundamental_data.fees_native * market_metrics.price) / 2 as validator_fee_allocation
+    , (ton_apps_fundamental_data.fees_native) / 2 as validator_fee_allocation_native
 
     -- Financial Statement Metrics
     , ton_apps_fundamental_data.fees_native / 2 as revenue_native
@@ -111,16 +117,13 @@ select
     , stablecoin_data.stablecoin_total_supply
     , stablecoin_data.stablecoin_txns
     , stablecoin_data.stablecoin_dau
-    , stablecoin_data.stablecoin_mau
     , stablecoin_data.stablecoin_transfer_volume
     , stablecoin_data.stablecoin_tokenholder_count
     , stablecoin_data.artemis_stablecoin_txns
     , stablecoin_data.artemis_stablecoin_dau
-    , stablecoin_data.artemis_stablecoin_mau
     , stablecoin_data.artemis_stablecoin_transfer_volume
     , stablecoin_data.p2p_stablecoin_txns
     , stablecoin_data.p2p_stablecoin_dau
-    , stablecoin_data.p2p_stablecoin_mau
     , stablecoin_data.p2p_stablecoin_transfer_volume
     , stablecoin_data.p2p_stablecoin_tokenholder_count
 
@@ -143,6 +146,7 @@ left join fundamental_data using (date)
 left join stablecoin_data using (date)
 left join rolling_metrics using (date)
 left join block_rewards_data using (date)
+left join staking_data using (date)
 where true
 {{ ez_metrics_incremental('supply_data.date', backfill_date) }}
 and supply_data.date < to_date(sysdate())

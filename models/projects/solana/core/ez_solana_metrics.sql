@@ -128,7 +128,9 @@ SELECT
     , fundamental_usage.gas_usd + fundamental_usage.vote_tx_fee_native * market_data.price AS chain_fees
     , fundamental_usage.gas_usd + fundamental_usage.vote_tx_fee_native * market_data.price AS fees
     , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) + priority_fees) as validator_fee_allocation
+    , IFF(fundamental_usage.date < '2025-02-13', fees_native * .5, ((fundamental_usage.base_fee_native + fundamental_usage.vote_tx_fee_native) * .5) + priority_fees_native) as validator_fee_allocation_native
     , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) as burned_fee_allocation
+    , IFF(fundamental_usage.date < '2025-02-13', fees_native * .5, (fundamental_usage.base_fee_native + fundamental_usage.vote_tx_fee_native) * .5) as burns_native
 
     -- Financial Statements
     , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) as revenue

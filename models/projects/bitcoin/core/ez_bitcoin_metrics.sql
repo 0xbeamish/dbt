@@ -90,6 +90,7 @@ select
     , fees_native
     , fees as chain_fees
     , fees
+    , fees_native as validator_fee_allocation_native
     
     --Financial Statements
     , revenue

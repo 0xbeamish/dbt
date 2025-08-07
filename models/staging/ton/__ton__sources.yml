@@ -17,6 +17,7 @@ sources:
       - name: raw_ton_jetton_events_avro
       - name: raw_ton_minted
       - name: raw_ton_supply
+      - name: raw_ton_staking_data
   - name: BALANCES
     schema: PROD
     database: PC_DBT_DB

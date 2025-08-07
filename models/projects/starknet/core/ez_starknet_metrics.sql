@@ -77,10 +77,11 @@ select
     , fundamental_data.fees as chain_fees
     , fundamental_data.fees as fees
     , expenses_data.l1_data_cost as l1_fee_allocation
-    , coalesce(fundamental_data.fees, 0) -  coalesce(expenses_data.l1_data_cost, 0) as foundation_fee_allocation
+    , coalesce(fundamental_data.fees, 0) -  coalesce(expenses_data.l1_data_cost, 0) as validator_fee_allocation
+    , coalesce(fundamental_data.fees_native, 0) -  coalesce(expenses_data.l1_data_cost_native, 0) as validator_fee_allocation_native
 
     -- Financial Statements
-    , coalesce(fundamental_data.fees, 0) - coalesce(expenses_data.l1_data_cost, 0) as revenue
+    , 0 as revenue
 
     -- Bridge Metrics
     , bridge_volume_metrics.bridge_volume
