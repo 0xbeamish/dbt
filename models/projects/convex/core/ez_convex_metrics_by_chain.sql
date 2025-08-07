@@ -91,6 +91,7 @@ select
 
     -- Usage Data
     , tvl.tvl
+    , tvl.tvl as net_deposits
 
     -- Fee Data
     , fees_and_revenue.fees

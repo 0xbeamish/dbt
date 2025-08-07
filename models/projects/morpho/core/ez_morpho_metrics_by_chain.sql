@@ -73,7 +73,7 @@ with morpho_data as (
 select
     date_spine.date
     , 'morpho' as artemis_id
-    , morpho_fundamental_metrics.chain
+    , date_spine.chain
 
     -- Standardized Metrics
 

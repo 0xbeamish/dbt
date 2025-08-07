@@ -41,8 +41,14 @@ with
             , coalesce(volume_usd, 0) as dex_volumes
         from {{ ref("fact_aptos_dex_volumes") }}
     )
+    , date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date < to_date(sysdate())
+            and date >= (select min(date) from aptos_dex_volumes)
+    )
 select
-    fundamental_data.date
+    date_spine.date
     , 'aptos' as artemis_id
 
     -- Standardized Metrics
@@ -85,12 +91,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join market_metrics on fundamental_data.date = market_metrics.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join aptos_dex_volumes on fundamental_data.date = aptos_dex_volumes.date
+from date_spine
+left join fundamental_data on date_spine.date = fundamental_data.date
+left join market_metrics on date_spine.date = market_metrics.date
+left join defillama_data on date_spine.date = defillama_data.date
+left join github_data on date_spine.date = github_data.date
+left join rolling_metrics on date_spine.date = rolling_metrics.date
+left join aptos_dex_volumes on date_spine.date = aptos_dex_volumes.date
 where true
-{{ ez_metrics_incremental("fundamental_data.date", backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+and date_spine.date < to_date(sysdate())

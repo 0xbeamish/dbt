@@ -36,6 +36,7 @@ with
             , sum(tvl) as tvl
             , sum(tvl_native) as tvl_native
         from {{ ref('fact_convex_combined_tvl') }}
+        where symbol is not null
         group by 1, 2
     )
     , treasury_by_token as (

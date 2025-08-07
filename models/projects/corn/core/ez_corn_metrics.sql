@@ -24,9 +24,16 @@ with corn_dex_volumes as (
 , market_metrics as (
     {{ get_coingecko_metrics('corn-3') }}
 )
+, date_spine AS (
+    select
+        date
+    from {{ ref("dim_date_spine") }}
+    where date < to_date(sysdate())
+        and date >= (select min(date) from market_metrics)
+)
 
 select
-    date
+    date_spine.date
     , 'corn' as artemis_id
     
     -- Standardized Metrics
@@ -48,7 +55,8 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from corn_dex_volumes
+from date_spine
+left join corn_dex_volumes using (date)
 left join market_metrics using (date)
 where true
 {{ ez_metrics_incremental("date", backfill_date) }}
