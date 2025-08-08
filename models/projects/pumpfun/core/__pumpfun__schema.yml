@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  buybacks_native: &buybacks_native
+    name: buybacks_native
+    description: "The amount tokens actually bought back by the protocol (USD)."
+    tags:
+      - artemis_gaap
+
   fdmc: &fdmc
     name: fdmc
     description: "The fully diluted market cap of a token in USD"
@@ -76,7 +82,6 @@ models:
       - *spot_fees
       - *spot_txns
       - *spot_volume
-
     tests:
       - not_null:
           column_name: date
@@ -96,15 +101,14 @@ models:
           column_name: chain
           description: "Ensures that the chain column is not null for by_chain tables"
           severity: error
-
   - name: ez_pumpfun_metrics
     description: "This table stores metrics for the PUMPFUN protocol"
     columns:
+      - *buybacks_native
       - *fdmc
       - *fees
       - *market_cap
       - *price
-      - *revenue
       - *spot_dau
       - *spot_fees
       - *spot_txns
@@ -112,7 +116,6 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
-
     tests:
       - not_null:
           column_name: date

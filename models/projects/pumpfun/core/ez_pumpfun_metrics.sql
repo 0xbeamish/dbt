@@ -45,6 +45,16 @@ with date_spine as (
 
 
 )
+, pumpfun_buybacks as (
+    select
+        date,
+        daily_received_pump,
+        cumulative_received as cumulative_received_pump,
+        daily_spent_sol,
+        cumulative_spent as cumulative_spent_sol,
+        revenue
+    from {{ ref('fact_pumpfun_buybacks') }}
+)
 
 
 , market_metrics as ( {{ get_coingecko_metrics("pump-fun") }})
@@ -76,15 +86,25 @@ select
     , pumpfun_metrics.launchpad_fees + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees 
 
     -- Financial Statement Metrics
-    , 0 as revenue
+    , pumpfun_buybacks.revenue as revenue --buybacks = revenue
+
+    -- PUMP Buyback Metrics
+    , pumpfun_buybacks.daily_received_pump as buybacks_native
 
     --Token Turnover Metrics
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , market_metrics.token_turnover_fdv as token_turnover_fdv
 
+    -- Timestamp Columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
+
 from date_spine
 left join pumpfun_metrics using(date)
 left join pumpswap_metrics using(date)
 left join market_metrics using(date)
-where date_spine.date < to_date(sysdate())
+left join pumpfun_buybacks using(date)
+where true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
 order by date desc
