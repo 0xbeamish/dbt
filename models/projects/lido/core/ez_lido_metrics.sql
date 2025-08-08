@@ -85,6 +85,9 @@ with
         FROM
             {{ ref('fact_ldo_tokenholder_count')}}
     )
+    , supply_data as (
+        select * from {{ ref('fact_lido_supply_data') }}
+    )
 select
     staked_eth_metrics.date
     , 'lido' as artemis_id
@@ -127,6 +130,12 @@ select
     , treasury_native_cte.treasury_native as own_token_treasury_native
     , treasury_native_cte.treasury_native * market_metrics.price as own_token_treasury
 
+    --Supply Data
+    , supply_data.max_supply as max_supply_native
+    , supply_data.total_supply as total_supply_native
+    , supply_data.issued_supply as issued_supply_native
+    , supply_data.float as circulating_supply_native
+
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_fdv as token_turnover_fdv
     , market_metrics.token_turnover_circulating as token_turnover_circulating
@@ -147,6 +156,7 @@ left join net_treasury_cte using(date)
 left join token_incentives_cte using(date)
 left join market_metrics using(date)
 left join tokenholder_cte using(date)
+left join supply_data using(date)
 where true
 {{ ez_metrics_incremental('staked_eth_metrics.date', backfill_date) }}
 and staked_eth_metrics.date < to_date(sysdate())
