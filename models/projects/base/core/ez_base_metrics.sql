@@ -53,6 +53,10 @@ WITH
         SELECT date, adj_daus AS adjusted_dau
         FROM {{ ref("ez_base_adjusted_dau") }}
     )
+    , avg_tx_value as (
+        select date, avg_tx_value
+        from {{ ref("ez_base_avg_tx_value") }}
+    )
 
 SELECT
     date_spine.date
@@ -93,6 +97,9 @@ SELECT
     , fundamental_data.fees
     , expenses_data.l1_data_cost AS l1_fee_allocation
     , COALESCE(fundamental_data.fees, 0) - COALESCE(expenses_data.l1_data_cost, 0) AS treasury_fee_allocation
+
+    -- Bespoke Metrics
+    , avg.avg_tx_value AS average_transaction_value
 
     -- Financial Statements
     , COALESCE(fundamental_data.fees, 0) - COALESCE(expenses_data.l1_data_cost, 0) AS revenue
@@ -137,6 +144,7 @@ LEFT JOIN bridge_volume_metrics USING (date)
 LEFT JOIN bridge_daa_metrics USING (date)
 LEFT JOIN base_dex_volumes USING (date)
 LEFT JOIN adjusted_dau_metrics USING (date)
+LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

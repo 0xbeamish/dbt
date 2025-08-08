@@ -112,6 +112,10 @@ WITH
         WHERE chain = 'ethereum'
         GROUP BY 1
     )
+    , avg_tx_value as (
+        select date, avg_tx_value
+        from {{ ref("ez_ethereum_avg_tx_value") }}
+    )
 
 select
     date_spine.date
@@ -183,7 +187,9 @@ select
     , fundamental_data.fees_native - revenue_data.revenue_native as validator_fee_allocation_native
     , revenue_data.revenue AS burned_fee_allocation
 
+    -- Bespoke Metrics
     , COALESCE(fees, 0) + COALESCE(blob_fees, 0) + COALESCE(priority_fees, 0) + COALESCE(settlement_volume, 0) + COALESCE(application_fees.application_fees, 0) AS total_economic_activity
+    , avg.avg_tx_value AS average_transaction_value
 
     -- Financial Statements
     , revenue_data.revenue_native + COALESCE(da_metrics.blob_fees_native, 0) AS revenue_native
@@ -254,6 +260,7 @@ LEFT JOIN block_rewards_data USING (date)
 LEFT JOIN eth_supply USING (date)
 LEFT JOIN adjusted_dau_metrics USING (date)
 LEFT JOIN application_fees USING (date)
+LEFT JOIN avg_tx_value avg USING (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())

@@ -22,6 +22,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  average_transaction_value: &average_transaction_value
+    name: average_transaction_value
+    description: "The average value of a transaction on a chain, including native and token transfer amounts"
+
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
     description: "On Solana, prior to the implementation of SIMD 0096 (02-12-2025), half of both base fees and priority fees were burned. After its implementation, only half of base fees are burned, while priority fees are fully distributed to validators."
@@ -371,6 +375,7 @@ models:
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
+      - *average_transaction_value
       - *burned_fee_allocation
       - *chain_avg_txn_fee
       - *chain_dau

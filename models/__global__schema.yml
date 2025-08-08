@@ -210,6 +210,8 @@ column_definitions:
       description: "The number of adjusted daily active users on a chain"
     - name: total_economic_activity
       description: "The total value of all economic activity on a chain"
+    - name: average_transaction_value
+      description: "The average value of a transaction on a chain, including native and token transfer amounts"
 
   developer_metrics:
     - name: weekly_commits_core_ecosystem

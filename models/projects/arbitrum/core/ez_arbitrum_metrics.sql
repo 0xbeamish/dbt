@@ -76,6 +76,10 @@ with
         WHERE chain = 'arbitrum'
         GROUP BY 1
     )
+    , avg_tx_value as (
+        select date, avg_tx_value
+        from {{ ref("ez_arbitrum_avg_tx_value") }}
+    )
 
 select
     fundamental_data.date
@@ -178,7 +182,8 @@ select
     , market_metrics.token_turnover_circulating
 
     -- Bespoke Metrics
-    , coalesce(revenue, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity    
+    , coalesce(revenue, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity  
+    , avg.avg_tx_value AS average_transaction_value
 
     -- timestamp columns
     , sysdate() as created_on
@@ -202,6 +207,7 @@ left join unvested_supply on fundamental_data.date = unvested_supply.date
 left join burns_mints on fundamental_data.date = burns_mints.date
 left join foundation_owned_supply on fundamental_data.date = foundation_owned_supply.date
 left join application_fees on fundamental_data.date = application_fees.date
+left join avg_tx_value avg on fundamental_data.date = avg.date
 where true
 {{ ez_metrics_incremental("fundamental_data.date", backfill_date) }}
 and fundamental_data.date < to_date(sysdate())

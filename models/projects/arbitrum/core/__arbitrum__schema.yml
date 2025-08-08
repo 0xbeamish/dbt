@@ -26,6 +26,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  average_transaction_value: &average_transaction_value
+    name: average_transaction_value
+    description: "The average value of a transaction on a chain, including native and token transfer amounts"
+
   bridge_dau: &bridge_dau
     name: bridge_dau
     description: "The number of daily active addresses on a bridge"
@@ -65,6 +69,10 @@ column_definitions:
   chain_spot_volume: &chain_spot_volume
     name: chain_spot_volume
     description: "Total spot dex volume on a chain"
+
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
 
   chain_txns: &chain_txns
     name: chain_txns
@@ -284,6 +292,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  tvl: &tvl
+    name: tvl
+    description: "The total value locked in a protocol"
+
   weekly_commits_core_ecosystem: &weekly_commits_core_ecosystem
     name: weekly_commits_core_ecosystem
     description: "The number of commits to the core ecosystem on a chain"
@@ -328,6 +340,7 @@ models:
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
+      - *average_transaction_value
       - *bridge_dau
       - *bridge_volume
       - *burns_native
@@ -338,6 +351,7 @@ models:
       - *chain_median_txn_fee
       - *chain_nft_trading_volume
       - *chain_spot_volume
+      - *chain_tvl
       - *chain_txns
       - *chain_wau
       - *circulating_supply_native
@@ -379,6 +393,7 @@ models:
       - *total_economic_activity
       - *total_supply_native
       - *treasury_fee_allocation
+      - *tvl
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
       - *weekly_contract_deployers

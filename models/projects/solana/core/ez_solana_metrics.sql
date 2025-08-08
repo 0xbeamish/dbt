@@ -77,6 +77,11 @@ WITH
         GROUP BY 1
     )
 
+    , avg_tx_value as (
+        select date, avg_tx_value
+        from {{ ref("ez_solana_avg_tx_value") }}
+    )
+
 SELECT
     date_spine.date
     , 'solana' AS artemis_id
@@ -114,6 +119,9 @@ SELECT
     , COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0) AS rev 
         -- TEA 
     , COALESCE(rev, 0) + COALESCE(settlement_volume, 0) + COALESCE(application_fees.application_fees, 0) as total_economic_activity
+
+    -- Bespoke Metrics
+    , avg.avg_tx_value AS average_transaction_value
 
     -- Fee Data
     , CASE
@@ -188,6 +196,7 @@ LEFT JOIN solana_dex_volumes USING (date)
 LEFT JOIN jito_tips USING (date)
 LEFT JOIN supply_data USING (date)
 LEFT JOIN application_fees USING (date)
+LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

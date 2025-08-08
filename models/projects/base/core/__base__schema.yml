@@ -22,6 +22,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  average_transaction_value: &average_transaction_value
+    name: average_transaction_value
+    description: "The average value of a transaction on a chain, including native and token transfer amounts"
+
   bridge_volume: &bridge_volume
     name: bridge_volume
     description: "The total volume on a bridge"
@@ -243,6 +247,7 @@ models:
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
+      - *average_transaction_value
       - *bridge_volume
       - *chain_avg_txn_fee
       - *chain_dau

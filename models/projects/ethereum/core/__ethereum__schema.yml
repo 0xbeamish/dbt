@@ -22,6 +22,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  average_transaction_value: &average_transaction_value
+    name: average_transaction_value
+    description: "The average value of a transaction on a chain, including native and token transfer amounts"
+
   avg_cost_per_mib: &avg_cost_per_mib
     name: avg_cost_per_mib
     description: "The average cost per MiB of data stored in blobs on a chain in USD"
@@ -494,6 +498,7 @@ models:
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
+      - *average_transaction_value
       - *avg_cost_per_mib
       - *avg_cost_per_mib_gwei
       - *avg_mib_per_second
