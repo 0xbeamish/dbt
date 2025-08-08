@@ -42,6 +42,10 @@ with
         , fees_native
         from {{ ref("fact_starknet_fees") }}
     )
+    , staked_native_data as (
+        select date, staked_native
+        from {{ ref("fact_starknet_staked_native") }}
+    )
     , supply_data as (
         select date, gross_emissions_native, premine_unlocks_native, burns_native, net_supply_change_native, circulating_supply_native
         from {{ ref("fact_starknet_supply_data") }}
@@ -104,6 +108,9 @@ select
     , market_metrics.token_turnover_fdv
     , market_metrics.token_turnover_circulating
 
+    -- Bespoke Metrics
+    , staked_native_data.staked_native as total_staked_native
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -117,6 +124,7 @@ left join bridge_volume_metrics on fundamental_data.date = bridge_volume_metrics
 left join bridge_daa_metrics on fundamental_data.date = bridge_daa_metrics.date
 left join fees_data on fundamental_data.date = fees_data.date
 left join supply_data on fundamental_data.date = supply_data.date
+left join staked_native_data on fundamental_data.date = staked_native_data.date
 where true
 {{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
 and fundamental_data.date < to_date(sysdate())
