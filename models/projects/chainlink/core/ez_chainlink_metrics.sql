@@ -212,6 +212,13 @@ with
             , dau
         from {{ ref("fact_chainlink_dau")}}
     ), 
+    
+    revenue as (
+        select 
+            *
+        from  {{ ref("fact_link_revenue")}}
+    ),
+
     supply_data as (
         select *
         from {{ ref("fact_chainlink_supply")}}
@@ -245,9 +252,9 @@ select
     , coalesce(automation_fees, 0) + coalesce(ccip_fees,0) + coalesce(vrf_fees, 0) + coalesce(direct_fees, 0) + coalesce(fm_fees, 0) + coalesce(ocr_fees, 0) as service_fee_allocation
     
     -- Financial Metrics
-    , 0 as revenue
-    , token_incentives
-    , 0 - token_incentives as earnings -- TODO: add in treasury revenue
+    , coalesce(revenue.amount, 0) as revenue
+    , coalesce(token_incentives, 0) as token_incentives
+    , coalesce(revenue.amount, 0) - coalesce(token_incentives, 0) as earnings -- TODO: add in treasury revenue
 
     -- Treasury Metrics
     , treasury_usd as treasury
@@ -283,6 +290,7 @@ left join daily_txns_data using (date)
 left join dau_data using (date)
 left join supply_data using (date)
 left join issued_supply_metrics using (date)
+left join revenue using (date)
 where true
 {{ ez_metrics_incremental('fm_fees_data.date', backfill_date) }}
 and date < to_date(sysdate())
