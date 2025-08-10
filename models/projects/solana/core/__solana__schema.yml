@@ -26,12 +26,22 @@ column_definitions:
     name: average_transaction_value
     description: "The average value of a transaction on a chain, including native and token transfer amounts"
 
+  base_fees: &base_fees
+    name: base_fees
+    description: "The total USD value of base fees paid on a chain"
+    tags:
+      - artemis_gaap
+
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
     description: "On Solana, prior to the implementation of SIMD 0096 (02-12-2025), half of both base fees and priority fees were burned. After its implementation, only half of base fees are burned, while priority fees are fully distributed to validators."
     tags:
       - artemis_gaap
       - override
+
+  burns_native: &burns_native
+    name: burns_native
+    description: "The amount of native tokens burned"
 
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
@@ -241,6 +251,12 @@ column_definitions:
     name: sybil_users
     description: "The number of sybil users on a chain"
 
+  tip_fees: &tip_fees
+    name: tip_fees
+    description: "The total USD value of tip fees paid on a chain"
+    tags:
+      - artemis_gaap
+
   token_incentives: &token_incentives
     name: token_incentives
     description: "The total token incentives paid by a protocol in its native token"
@@ -284,6 +300,18 @@ column_definitions:
   validator_fee_allocation: &validator_fee_allocation
     name: validator_fee_allocation
     description: "Portion of revenue allocated to validators who secure or operate the protocol."
+    tags:
+      - artemis_gaap
+
+  validator_fee_allocation_native: &validator_fee_allocation_native
+    name: validator_fee_allocation_native
+    description: "Portion of revenue allocated to validators, sequencers, or provers who secure or operate the protocol in native tokens."
+    tags:
+      - artemis_gaap
+
+  voting_fees: &voting_fees
+    name: voting_fees
+    description: "The total USD value of voting fees paid on a chain"
     tags:
       - artemis_gaap
 
@@ -376,7 +404,9 @@ models:
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
       - *average_transaction_value
+      - *base_fees
       - *burned_fee_allocation
+      - *burns_native
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
@@ -414,6 +444,7 @@ models:
       - *stablecoin_total_supply
       - *stablecoin_transfer_volume
       - *stablecoin_txns
+      - *tip_fees
       - *token_incentives
       - *token_turnover_circulating
       - *token_turnover_fdv
@@ -423,6 +454,8 @@ models:
       - *total_staked_native
       - *tvl
       - *validator_fee_allocation
+      - *validator_fee_allocation_native
+      - *voting_fees
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
       - *weekly_contract_deployers

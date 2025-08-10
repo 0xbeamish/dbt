@@ -138,6 +138,15 @@ column_definitions:
     - name: priority_fees
       description: "The total USD value of priority fees on a chain"
       tags: [artemis_gaap]
+    - name: base_fees
+      description: "The total USD value of base fees paid on a chain"
+      tags: [artemis_gaap]
+    - name: tip_fees
+      description: "The total USD value of tip fees paid on a chain"
+      tags: [artemis_gaap]
+    - name: voting_fees
+      description: "The total USD value of voting fees paid on a chain"
+      tags: [artemis_gaap]
     - name: returning_users
       description: "The number of returning users on a chain"
     - name: new_users

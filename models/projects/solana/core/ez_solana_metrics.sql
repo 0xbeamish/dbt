@@ -131,8 +131,9 @@ SELECT
     , CASE
         WHEN (fundamental_usage.gas_usd - fundamental_usage.base_fee_native * market_data.price ) < 0.001 THEN 0 ELSE (fundamental_usage.gas_usd - fundamental_usage.base_fee_native * market_data.price )
     END AS priority_fees
-    , fundamental_usage.base_fee_native * market_data.price AS base_fee
-    , fundamental_usage.vote_tx_fee_native * market_data.price AS vote_tx_fee
+    , jito_tips.tip_fees as tip_fees
+    , fundamental_usage.base_fee_native * market_data.price AS base_fees
+    , fundamental_usage.vote_tx_fee_native * market_data.price AS voting_fees
     , fundamental_usage.gas_usd + fundamental_usage.vote_tx_fee_native * market_data.price AS chain_fees
     , fundamental_usage.gas_usd + fundamental_usage.vote_tx_fee_native * market_data.price AS fees
     , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) + priority_fees) as validator_fee_allocation
