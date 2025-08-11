@@ -66,6 +66,14 @@ with restaked_eth_metrics as (
 , market_metrics as (
     {{get_coingecko_metrics('ether-fi')}}
 )
+, buybacks as (
+    select
+        block_timestamp::date as date,
+        sum(buybacks) as buybacks,
+        sum(buybacks_native) as buybacks_native
+    from {{ ref('fact_etherfi_buybacks') }}
+    group by 1
+)
 
 SELECT
     date_spine.date
@@ -91,6 +99,12 @@ SELECT
     , coalesce(liquidity_pool_fees.fees_usd, 0) + coalesce(auction_fees.fees_usd, 0) + coalesce(defillama_tvl.liquid_fees_usd, 0) as fees
     , coalesce(defillama_tvl.liquid_fees_usd, 0)  as equity_fee_allocation
 
+    --Buyback Metrics
+    , coalesce(buybacks.buybacks, 0) as revenue
+
+    , coalesce(buybacks.buybacks, 0) as buybacks
+    , coalesce(buybacks.buybacks_native, 0) as buybacks_native
+
     --Token Turnover Metrics
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , market_metrics.token_turnover_fdv as token_turnover_fdv
@@ -111,6 +125,7 @@ left join auction_fees using(date)
 left join defillama_tvl using(date)
 left join daily_supply_data using(date)
 left join market_metrics using(date)
+left join buybacks using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
