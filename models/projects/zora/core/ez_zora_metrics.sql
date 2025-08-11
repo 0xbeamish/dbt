@@ -51,6 +51,18 @@ WITH
             , daily_volume_adjusted AS adjusted_dex_volumes
         FROM {{ ref("fact_zora_daily_dex_volumes") }}
     )
+    , launchpad_metrics as (
+        select
+            date,
+            daily_active_creators,
+            tokens_created,
+            creator_coins_created,
+            content_coins_created,
+            new_creators_per_day,
+            returning_creators_per_day,
+            protocol_revenue_zora
+        from {{ ref('fact_zora_base_launchpad_metrics') }}
+    )
     , market_data AS ({{get_coingecko_metrics("zora")}})
 select
     date_spine.date
@@ -96,6 +108,16 @@ select
     , contract_data.weekly_contracts_deployed
     , contract_data.weekly_contract_deployers
 
+    -- Launchpad Metrics
+    , launchpad_metrics.daily_active_creators
+    , launchpad_metrics.tokens_created
+    , launchpad_metrics.creator_coins_created
+    , launchpad_metrics.content_coins_created
+    , launchpad_metrics.new_creators_per_day
+    , launchpad_metrics.returning_creators_per_day
+    , launchpad_metrics.protocol_revenue_zora
+    , launchpad_metrics.protocol_revenue_zora * coalesce(market_data.price, 0) as protocol_revenue_usd
+
     -- Turnover Data
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
@@ -111,6 +133,7 @@ LEFT JOIN defillama_data USING (date)
 LEFT JOIN rolling_metrics USING (date)
 LEFT JOIN zora_dex_volumes USING (date)
 LEFT JOIN market_data USING (date)
+LEFT JOIN launchpad_metrics USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())
