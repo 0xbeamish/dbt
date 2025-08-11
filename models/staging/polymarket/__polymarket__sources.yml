@@ -5,4 +5,13 @@ sources:
     tables:
       - name: raw_polymarket_fill_price_by_market
       - name: raw_polymarket_sell_fill_price_by_market
- 
+      - name: raw_polymarket_market_metadata
+
+  - name: POLYMARKET_STREAM
+    database: SNOWPIPE_DB
+    schema: PUBLIC
+    tables:
+      - name: FACT_POLYMARKET_OPEN_INTEREST
+      - name: FACT_POLYMARKET_ORDER_FILLED
+      - name: FACT_POLYMARKET_USER_BALANCES
+      - name: FACT_POLYMARKET_USER_POSITIONS
