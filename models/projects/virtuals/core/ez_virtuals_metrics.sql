@@ -61,6 +61,9 @@ with date_spine as (
         , premine_unlocks_native
         , net_supply_change_native
         , circulating_supply_native
+        , max_supply_native
+        , total_supply_native
+        , issued_supply_native
     from {{ ref("fact_virtuals_supply_data") }}
 )
 
@@ -91,6 +94,9 @@ select
     , virtuals_fees.tax_usd as revenue
 
     -- Supply Metrics
+    , virtuals_supply_data.max_supply_native
+    , virtuals_supply_data.total_supply_native
+    , virtuals_supply_data.issued_supply_native
     , virtuals_supply_data.premine_unlocks_native
     , virtuals_supply_data.circulating_supply_native
     

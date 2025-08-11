@@ -87,6 +87,9 @@ select
         then (delta_sablier * -1) + (delta_treasury * -1)
         else 0
     end as net_supply_change_native
+    , 1000000000 as max_supply_native
+    , 1000000000 as total_supply_native
+    , 1000000000 - virtuals_treasury as issued_supply_native
     , 1000000000 - (virtuals_sablier_lockup + virtuals_treasury) as circulating_supply_native
 from deltas
 order by date
