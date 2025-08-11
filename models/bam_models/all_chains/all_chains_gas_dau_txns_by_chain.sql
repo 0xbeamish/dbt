@@ -28,7 +28,7 @@ with
 
 select
     date,
-    chain,
+    artemis_id AS chain,
     txns,
     dau,
     fees_native as gas,

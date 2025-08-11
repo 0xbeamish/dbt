@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         unique_key=["date", "contract_address", "address"],
-        snowflake_warehouse="SOLANA_2XLG"
+        snowflake_warehouse="SOLANA_5XLG"
     )
 }}
 
