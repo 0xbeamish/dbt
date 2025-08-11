@@ -28,12 +28,15 @@ protocol_revenue as (
         {% endif %}
 ),
 
--- Pricing intentionally removed per request
 
-daily_protocol_revenue as (
+-- Consolidated protocol metrics to avoid multiple scans of protocol_revenue
+daily_protocol_metrics as (
     select
         date,
-        sum(protocol_amount_raw / pow(10, 18)) as protocol_revenue_zora
+        sum(protocol_amount_raw / pow(10, 18)) as protocol_revenue_zora,
+        sum(protocol_amount_raw / pow(10, 18) * 100) as transaction_volume_zora,
+        sum(protocol_amount_raw / pow(10, 18) * 3) as protocol_fees_zora,
+        count(*) as launchpad_txns
     from protocol_revenue
     group by date
 ),
@@ -58,62 +61,66 @@ daily_aggregates as (
     group by 1
 ),
 
-daily_creators as (
-    select distinct
-        date_trunc('day', block_timestamp) as date,
-        caller_address
-    from coin_creations
-),
-
-first_seen_creator as (
+-- Optimized creator metrics with consolidated logic
+creator_metrics as (
+    with daily_creators as (
+        select distinct
+            date_trunc('day', block_timestamp) as date,
+            caller_address
+        from coin_creations
+    ),
+    first_seen_creator as (
+        select
+            caller_address,
+            min(date) as first_seen_date
+        from daily_creators
+        group by caller_address
+    ),
+    creator_classification as (
+        select
+            dc.date,
+            dc.caller_address,
+            case 
+                when fs.first_seen_date = dc.date then 'new'
+                when fs.first_seen_date < dc.date then 'returning'
+            end as creator_type
+        from daily_creators dc
+        join first_seen_creator fs on fs.caller_address = dc.caller_address
+    )
     select
-        caller_address,
-        min(date) as first_seen_date
-    from daily_creators
-    group by caller_address
+        date,
+        count(distinct case when creator_type = 'new' then caller_address end) as new_creators,
+        count(distinct case when creator_type = 'returning' then caller_address end) as returning_creators
+    from creator_classification
+    group by date
 ),
 
-new_creators_per_day as (
-    select
-        dc.date,
-        count(distinct dc.caller_address) as new_creators
-    from daily_creators dc
-    join first_seen_creator fs
-      on fs.caller_address = dc.caller_address
-     and fs.first_seen_date = dc.date
-    group by dc.date
-),
 
-returning_creators_per_day as (
-    select
-        dc.date,
-        count(distinct dc.caller_address) as returning_creators
-    from daily_creators dc
-    join first_seen_creator fs
-      on fs.caller_address = dc.caller_address
-    where dc.date > fs.first_seen_date
-    group by dc.date
-),
-
-cumulative_metrics as (
+-- Final metrics with optimized joins
+final_metrics as (
     select
         da.date,
+        -- Core activity metrics
         da.daily_active_creators,
         da.tokens_created,
         da.creator_coins_created,
         da.content_coins_created,
         da.unique_payout_recipients,
         da.unique_platform_referrers,
-        coalesce(nc.new_creators, 0) as new_creators_per_day,
-        coalesce(rc.returning_creators, 0) as returning_creators_per_day,
         
-        -- Protocol revenue metrics (no USD)
-        coalesce(dpr.protocol_revenue_zora, 0) as protocol_revenue_zora
+        -- Creator metrics
+        coalesce(cm.new_creators, 0) as new_creators_per_day,
+        coalesce(cm.returning_creators, 0) as returning_creators_per_day,
+        
+        -- Protocol revenue metrics
+        coalesce(dpm.protocol_revenue_zora, 0) as protocol_revenue_zora,
+        coalesce(dpm.transaction_volume_zora, 0) as transaction_volume_zora,
+        coalesce(dpm.protocol_fees_zora, 0) as protocol_fees_zora,
+        coalesce(dpm.launchpad_txns, 0) as launchpad_txns
         
     from daily_aggregates da
-    left join new_creators_per_day nc on da.date = nc.date
-    left join returning_creators_per_day rc on da.date = rc.date
-    left join daily_protocol_revenue dpr on da.date = dpr.date
+    left join creator_metrics cm on da.date = cm.date
+    left join daily_protocol_metrics dpm on da.date = dpm.date
 )
 
-select * from cumulative_metrics
+select * from final_metrics

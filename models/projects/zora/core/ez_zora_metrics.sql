@@ -60,7 +60,10 @@ WITH
             content_coins_created,
             new_creators_per_day,
             returning_creators_per_day,
-            protocol_revenue_zora
+            protocol_revenue_zora,
+            transaction_volume_zora,
+            protocol_fees_zora,
+            launchpad_txns
         from {{ ref('fact_zora_base_launchpad_metrics') }}
     )
     , market_data AS ({{get_coingecko_metrics("zora")}})
@@ -108,15 +111,21 @@ select
     , contract_data.weekly_contracts_deployed
     , contract_data.weekly_contract_deployers
 
-    -- Launchpad Metrics
-    , launchpad_metrics.daily_active_creators
-    , launchpad_metrics.tokens_created
+    -- Launchpad Metrics (standardized)
+    , launchpad_metrics.daily_active_creators as launchpad_dau
+    , launchpad_metrics.tokens_created as coins_minted
     , launchpad_metrics.creator_coins_created
     , launchpad_metrics.content_coins_created
-    , launchpad_metrics.new_creators_per_day
-    , launchpad_metrics.returning_creators_per_day
-    , launchpad_metrics.protocol_revenue_zora
-    , launchpad_metrics.protocol_revenue_zora * coalesce(market_data.price, 0) as protocol_revenue_usd
+    , launchpad_metrics.new_creators_per_day as new_users
+    , launchpad_metrics.returning_creators_per_day as returning_users
+    , launchpad_metrics.protocol_fees_zora as launchpad_fees_native
+    , launchpad_metrics.protocol_fees_zora * coalesce(market_data.price, 0) as launchpad_fees
+    , launchpad_metrics.protocol_revenue_zora as launchpad_revenue_native
+    , launchpad_metrics.protocol_revenue_zora * coalesce(market_data.price, 0) as launchpad_revenue
+    , launchpad_metrics.transaction_volume_zora as launchpad_volume
+    , launchpad_metrics.launchpad_txns as launchpad_txns
+
+   
 
     -- Turnover Data
     , market_data.token_turnover_circulating
