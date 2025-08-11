@@ -1,0 +1,19 @@
+{{
+    config(
+        materialized="table",
+        table_format="iceberg",
+        database="ARTEMIS_ICEBERG",
+        schema="SQUADS",
+        external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+        alias="EZ_SQUADS_METRICS_BY_PRODUCT",
+        post_hook = "{{ merge_tags_dict({
+            'duckdb': 'true',
+            'order_by': 'date, product'
+        }) }}"
+    )
+}}
+
+SELECT
+    * EXCLUDE(DATE),
+    DATE::TIMESTAMP_NTZ(6) AS DATE
+FROM SQUADS.PROD_CORE.EZ_METRICS_BY_PRODUCT
