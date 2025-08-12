@@ -28,6 +28,7 @@ select
     , market_cap as mc
     , debt_by_nav
     , m_nav
+    , mstr_price.historical_volatility as historical_volatility
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

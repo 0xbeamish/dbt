@@ -38,6 +38,7 @@ data_with_date_spine as (
         lag(debt) ignore nulls over (order by date) as debt,
         hypd_price_volume.price as share_price,
         hypd_price_volume.volume as share_volume,
+        hypd_price_volume.historical_volatility as historical_volatility,
         hype_price.price as token_price
     from data_with_date_spine
     left join hypd_price_volume using (date)
@@ -52,6 +53,7 @@ select
     , share_price
     , token_price
     , share_volume
+    , historical_volatility
     , cash
     , coalesce(debt, 0) as debt
     , market_cap + coalesce(debt, 0) - cash as enterprise_value
