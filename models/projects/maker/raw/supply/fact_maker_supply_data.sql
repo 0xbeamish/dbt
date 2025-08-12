@@ -15,6 +15,13 @@ with treasury_pivoted as (
         {{ ref('fact_treasury_mkr') }}
     GROUP BY 1
 )
+, converter_with_min_balance AS (
+    SELECT 
+        date,
+        balance_native
+    FROM {{ ref('fact_mkr_sky_converter_balance') }}
+    WHERE lower(contract_address) = lower('0x56072c95faa701256059aa122697b133aded9279')
+)
 SELECT
     m.date, 
     m.total_supply_mkr,
@@ -26,8 +33,8 @@ SELECT
     c.balance_native as converter_sky_balance,
     s.total_supply_sky - coalesce(converter_sky_balance, 0) as total_supply_sky_less_converter,
     amount_sky as treasury_sky,
-    s.total_supply_sky - coalesce(converter_sky_balance, 0) - treasury_sky as issued_supply_sky_less_converter,
-    issued_supply_sky_less_converter as circulating_supply_sky_less_converter,
+    s.total_supply_sky - coalesce(converter_sky_balance, 0) - treasury_sky as issued_supply_sky,
+    issued_supply_sky as circulating_supply_sky,
 
     m.total_supply_mkr + coalesce(s.total_supply_sky/24000, 0) - coalesce(converter_sky_balance/24000, 0) as total_supply_mkr_adj,
     treasury_mkr + coalesce(treasury_sky/24000, 0) as treasury_mkr_adj,
@@ -46,6 +53,6 @@ FROM
     {{ ref('fact_mkr_total_supply') }} m
 LEFT JOIN {{ ref('fact_sky_total_supply') }} s USING(DATE)
 LEFT JOIN treasury_pivoted USING(DATE)
-LEFT JOIN {{ ref('fact_mkr_sky_converter_balance') }} c USING(date)
+LEFT JOIN converter_with_min_balance c USING(date)
 ORDER BY 1 DESC
 
