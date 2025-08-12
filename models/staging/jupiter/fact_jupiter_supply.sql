@@ -8,6 +8,7 @@
 SELECT
     date,
     buyback,
+    buyback - lag(buyback) over (order by date asc) as buyback_daily,
     foundation_cold,
     foundation_hot,
     team_cold,

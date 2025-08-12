@@ -32,7 +32,6 @@ with fundamentals as (
         sum(CASE WHEN trade_type = 'dca' THEN revenue ELSE 0 END) as dca_revenue,
         sum(CASE WHEN trade_type = 'limit_order' THEN revenue ELSE 0 END) as limit_order_revenue,
         sum(revenue) as revenue,
-        sum(CASE WHEN date >= '2025-02-17' THEN revenue * 0.5 ELSE 0 END) as buyback,
         -- Supply Side Revenue
         sum(CASE WHEN trade_type = 'perps' THEN supply_side_revenue ELSE 0 END) as perp_supply_side_revenue,
         SUM(CASE WHEN trade_type = 'perps' THEN supply_side_revenue ELSE 0 END) as primary_supply_side_revenue,
@@ -124,7 +123,7 @@ select
 ), supply_data AS (
     SELECT
         date,
-        buyback,
+        buyback_daily,
         max_supply,
         total_supply,
         issued_supply,
@@ -187,7 +186,7 @@ select
     -- Financial Metrics
     , coalesce(f.revenue, 0) + coalesce(other_revenue.studio_revenue, 0) + coalesce(other_revenue.staking_revenue, 0) + coalesce(other_revenue.ape_revenue, 0) as revenue
 
-    , f.buyback as buybacks
+    , buyback_daily * market_metrics.price as buybacks
     -- Token Turnover Metrics
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
