@@ -26,16 +26,9 @@ with restaked_eth_metrics as (
     where ds.date between (select min(date) from restaked_eth_metrics) and to_date(sysdate())
 )
 select
-    date_spine.date,
-    restaked_eth_metrics.chain,
-    'puffer_finance' as app,
-    'DeFi' as category,
-
-    --Old metrics needed for compatibility
-    restaked_eth_metrics.num_restaked_eth,
-    restaked_eth_metrics.amount_restaked_usd,
-    restaked_eth_metrics.num_restaked_eth_net_change,
-    restaked_eth_metrics.amount_restaked_usd_net_change
+    date_spine.date
+    , restaked_eth_metrics.chain
+    , 'puffer_finance' as artemis_id
 
     --Standardized Metrics
 
@@ -44,8 +37,7 @@ select
     , restaked_eth_metrics.num_restaked_eth as lrt_tvl_native
     , restaked_eth_metrics.amount_restaked_usd as tvl
     , restaked_eth_metrics.amount_restaked_usd as lrt_tvl
-    , restaked_eth_metrics.num_restaked_eth_net_change as lrt_tvl_native_net_change
-    , restaked_eth_metrics.amount_restaked_usd_net_change as lrt_tvl_net_change
+
 from date_spine
 left join restaked_eth_metrics using(date)
 where date_spine.date < to_date(sysdate())

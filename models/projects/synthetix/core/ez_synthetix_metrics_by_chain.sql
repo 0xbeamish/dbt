@@ -128,34 +128,34 @@ select
     -- Standardized Metrics
 
     -- Perpetuals Metrics
-    , coalesce(unique_traders, 0) as perp_dau
-    , coalesce(trading_volume, 0) as perp_volume
+    , unique_traders as perp_dau
+    , trading_volume as perp_volume
     
     -- Crypto Metrics
-    , coalesce(tvl.tvl, 0) as tvl
-    , coalesce(tvl.tvl - lag(tvl.tvl) over (order by date), 0) as tvl_net_change
-    , coalesce(tvl.tvl_native, 0) as tvl_native
-    , coalesce(tvl.tvl_native - lag(tvl.tvl_native) over (order by date), 0) as tvl_native_net_change
+    , tvl.tvl as tvl
+    , tvl.tvl - lag(tvl.tvl) over (order by date) as tvl_net_change
+    , tvl.tvl_native as tvl_native
+    , tvl.tvl_native - lag(tvl.tvl_native) over (order by date) as tvl_native_net_change
 
     -- Cashflow Metrics
-    , coalesce(fees.fees_usd, 0) as fees
-    , coalesce(service_cashflow.service_cashflow, 0) as lp_fee_allocation
-    , coalesce(treasury_cashflow.treasury_cashflow, 0) as treasury_fee_allocation
-    , coalesce(fee_sharing_cashflow.fee_sharing_fee_allocation, 0) as staking_fee_allocation
-    , coalesce(token_cashflow.token_cashflow, 0) as token_fee_allocation
+    , fees.fees_usd as fees
+    , service_cashflow.service_cashflow as lp_fee_allocation
+    , treasury_cashflow.treasury_cashflow as treasury_fee_allocation
+    , fee_sharing_cashflow.fee_sharing_fee_allocation as staking_fee_allocation
+    , token_cashflow.token_cashflow as token_fee_allocation
 
-    , coalesce(token_incentives, 0) as token_incentives
-    , coalesce(token_incentives, 0) as total_expenses
+    , token_incentives as token_incentives
+    , token_incentives as total_expenses
     , fees.fees_usd - token_incentives AS earnings
 
     -- Protocol Metrics
-    , coalesce(treasury_by_chain.treasury, 0) as treasury
-    , coalesce(treasury_by_chain.treasury_native, 0) as treasury_native
-    , coalesce(net_treasury.net_treasury, 0) as net_treasury
-    , coalesce(net_treasury.net_treasury_native, 0) as net_treasury_native
-    , coalesce(treasury_native.own_token_treasury, 0) as own_token_treasury
-    , coalesce(treasury_native.own_token_treasury_native, 0) as own_token_treasury_native
-    , coalesce(token_holder_count, 0) as token_holder_count
+    , treasury_by_chain.treasury as treasury
+    , treasury_by_chain.treasury_native as treasury_native
+    , net_treasury.net_treasury as net_treasury
+    , net_treasury.net_treasury_native as net_treasury_native
+    , treasury_native.own_token_treasury as own_token_treasury
+    , treasury_native.own_token_treasury_native as own_token_treasury_native
+    , token_holder_count as token_holder_count
 from unique_traders_data
 left join trading_volume_data using(date, chain)
 left join tvl using(date, chain)

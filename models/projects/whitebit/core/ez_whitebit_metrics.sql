@@ -65,12 +65,3 @@ LEFT JOIN market_data USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())
-
-
-
-
-
-
-
-
--- 

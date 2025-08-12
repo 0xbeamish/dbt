@@ -58,21 +58,21 @@ select
     
     -- Standardized Metrics
     -- Usage Metrics
-    , coalesce(tvd.trading_volume, 0) as perp_volume
-    , coalesce(utd.unique_traders, 0) as perp_dau
-    , coalesce(tvl_data.tvl, 0) as tvl
+    , tvd.trading_volume as perp_volume
+    , utd.unique_traders as perp_dau
+    , tvl_data.tvl as tvl
     , (coalesce(tvl_data.tvl, 0) - LAG(coalesce(tvl_data.tvl, 0)) OVER (PARTITION BY base.chain ORDER BY base.date)) / NULLIF(LAG(coalesce(tvl_data.tvl, 0)) OVER (PARTITION BY base.chain ORDER BY base.date), 0) * 100 as tvl_pct_change
     
     -- Fees Metrics
-    , coalesce(fd.fees, 0) as perp_fees
-    , coalesce(fd.fees, 0) as fees
-    , coalesce(fd.fees, 0) * 0.2 * 0.8 as staking_fee_allocation
-    , coalesce(fd.fees, 0) * 0.8 as service_fee_allocation
-    , coalesce(fd.fees, 0) * 0.2 * 0.2 as treasury_fee_allocation
+    , fd.fees as perp_fees
+    , fd.fees as fees
+    , fd.fees * 0.2 * 0.8 as staking_fee_allocation
+    , fd.fees * 0.8 as service_fee_allocation
+    , fd.fees * 0.2 * 0.2 as treasury_fee_allocation
     
     -- Financial Metrics
-    , coalesce(fd.fees, 0) * 0.2 as revenue -- https://support.perp.com/general/legacy-reward-programs#how-it-works search '20%'
-    , coalesce(ti.token_incentives, 0) as token_incentives
+    , fd.fees * 0.2 as revenue -- https://support.perp.com/general/legacy-reward-programs#how-it-works search '20%'
+    , ti.token_incentives as token_incentives
     , coalesce(fd.fees, 0) - coalesce(ti.token_incentives, 0) as earnings
 from all_date_chain_combinations base
 left join trading_volume_data tvd on tvd.date = base.date and tvd.chain = base.chain

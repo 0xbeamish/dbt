@@ -49,6 +49,8 @@ with
     price_data as ({{ get_coingecko_metrics("helium") }})
 select
     date_spine.date
+    , 'helium' AS artemis_id
+
     -- Standardized Metrics)
     -- Market Metrics
     , price_data.price

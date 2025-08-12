@@ -84,7 +84,7 @@ WITH
 SELECT
     date
     , 'lido' as artemis_id
-    , token
+    , upper(token) as token
 
     -- Standardized Metrics
 

@@ -182,7 +182,7 @@ select
     date
     , 'chainlink' as artemis_id
     , chain
-    , token
+    , upper(token) as token
 
     -- Standardized Metrics
     -- Fee Metrics

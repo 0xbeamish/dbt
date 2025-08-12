@@ -27,7 +27,7 @@ select
     , coalesce(volume_usd, 0) as perp_volume
     --Cashflow Metrics
     , coalesce(greatest(total_fees, 0), 0) as perp_fees
-    , coalesce(greatest(total_fees, 0), 0) as ecosystem_revenue
+    , coalesce(greatest(total_fees, 0), 0) as fees
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

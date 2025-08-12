@@ -40,10 +40,6 @@ select
     , tvl_by_pool.token_0_symbol
     , tvl_by_pool.token_1
     , tvl_by_pool.token_1_symbol
-    , trading_volume_pool.trading_volume
-    , trading_volume_pool.trading_fees
-    , trading_volume_pool.unique_traders
-    , trading_volume_pool.gas_cost_usd
 
     -- Standardized Metrics
 
@@ -59,7 +55,7 @@ select
 
     -- Bespoke Metrics
     , trading_volume_pool.gas_cost_native
-    , trading_volume_pool.gas_cost_usd
+    , trading_volume_pool.gas_cost_usd as gas_cost
 
 from tvl_by_pool
 left join trading_volume_pool using(date, chain, version, pool)

@@ -32,16 +32,20 @@ select
     d.date,
 
     -- Standardized Metrics
+    -- Market Metrics
+    p.price,
+    p.market_cap,
+    p.fdmc,
+    p.token_volume,
+    
+    -- Usage Metrics
     d.unique_traders as spot_dau,
     d.daily_swaps as spot_txns,
     d.volume as spot_volume,
 
-    p.price,
-    p.market_cap,
-    p.fdmc,
+    -- Other Metrics
     p.token_turnover_circulating,
     p.token_turnover_fdv,
-    p.token_volume,
 
     -- timestamp columns
     sysdate() as created_on,

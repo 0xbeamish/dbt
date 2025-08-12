@@ -26,8 +26,9 @@ select
     , staked_eth_metrics.chain
 
     --Usage Data
+    , staked_eth_metrics.num_staked_eth as lst_tvl_native
+    , staked_eth_metrics.amount_staked_usd as lst_tvl
     , staked_eth_metrics.num_staked_eth as tvl_native
     , staked_eth_metrics.amount_staked_usd as tvl
-    
 from staked_eth_metrics
 where staked_eth_metrics.date < to_date(sysdate())

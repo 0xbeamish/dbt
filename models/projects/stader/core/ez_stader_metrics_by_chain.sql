@@ -30,8 +30,6 @@ select
     --Standardized Metrics
     staked_eth_metrics.num_staked_eth as tvl_native
     , staked_eth_metrics.amount_staked_usd as tvl
-    , staked_eth_metrics.num_staked_eth_net_change as tvl_native_net_change
-    , staked_eth_metrics.amount_staked_usd_net_change as tvl_net_change
 
 from staked_eth_metrics
 where staked_eth_metrics.date < to_date(sysdate())

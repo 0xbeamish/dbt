@@ -48,33 +48,28 @@ select
     , 'bluefin' as app
     , 'DeFi' as category
     , perp_trading_volume.chain
-    , perp_trading_volume.trading_volume
 
     -- Standardized Metrics
 
-    --Token Metrics
+    --Market Metrics
     , COALESCE(market_data.price, 0) AS price
     , COALESCE(market_data.market_cap, 0) AS market_cap
     , COALESCE(market_data.fdmc, 0) AS fdmc
     , COALESCE(market_data.token_volume, 0) AS token_volume
 
-    --Cashflow Metrics
+    -- Usage Metrics
+    , COALESCE(perp_trading_volume.trading_volume, 0) AS perp_volume
+    , COALESCE(spot_dau_txns.dau, 0) AS spot_dau
+    , COALESCE(spot_dau_txns.txns, 0) AS spot_txns
+    , COALESCE(spot_trading_volume.spot_dex_volumes, 0) AS spot_volume
+    , COALESCE(tvl.tvl, 0) AS tvl
+
+    --Fee Metrics
+    , COALESCE(spot_fees_revenue.fees, 0) AS spot_fees
     , COALESCE(spot_fees_revenue.fees, 0) AS fees
     , COALESCE(spot_fees_revenue.foundation_fee_allocation, 0) AS foundation_fee_allocation
     , COALESCE(spot_fees_revenue.service_fee_allocation, 0) AS service_fee_allocation
     
-    -- Perpetual Metrics
-    , COALESCE(perp_trading_volume.trading_volume, 0) AS perp_volume
-
-    -- Spot DEX Metrics
-    , COALESCE(spot_dau_txns.dau, 0) AS spot_dau
-    , COALESCE(spot_dau_txns.txns, 0) AS spot_txns
-    , COALESCE(spot_fees_revenue.fees, 0) AS spot_fees
-    , COALESCE(spot_trading_volume.spot_dex_volumes, 0) AS spot_volume
-
-    -- Crypto Metrics
-    , COALESCE(tvl.tvl, 0) AS tvl
-    , COALESCE(tvl.tvl, 0) - COALESCE(LAG(tvl.tvl) OVER (ORDER BY date), 0) AS tvl_net_change
 
     -- Turnover Metrics
     , COALESCE(market_data.token_turnover_circulating, 0) AS token_turnover_circul

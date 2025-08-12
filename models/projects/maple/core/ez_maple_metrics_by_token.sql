@@ -102,17 +102,18 @@ with fees as (
 
 SELECT
     dts.date
-    , dts.token
-
+    , UPPER(dts.token) as token
 
     -- Standardized Metrics
+    -- Native
     , fees.fees_native as interest_fees_native
     , fees.platform_fees_native as platform_fees_native
     , fees.delegate_fees_native as delegate_fees_native
+    , fees.fees_native as fees_native
     , fees.fees_native - fees.platform_fees_native - fees.delegate_fees_native as lp_fee_allocation_native
     , fees.platform_fees_native + fees.delegate_fees_native as other_fee_allocation_native
     
-
+    -- USD
     , fees.fees as interest_fees
     , fees.platform_fees as platform_fees
     , fees.delegate_fees as delegate_fees
@@ -121,21 +122,25 @@ SELECT
     , fees.platform_fees + fees.delegate_fees as other_fee_allocation
 
     -- Financial Statement Metrics
+    -- Native
     , revenues.revenue_native
     , token_incentives.token_incentives_native
     , token_incentives.token_incentives_native as expenses_native
     , revenues.revenue_native - token_incentives.token_incentives_native as earnings_native
     
+    -- USD
     , revenues.revenue
     , token_incentives.token_incentives
     , token_incentives.token_incentives as expenses
     ,revenues.revenue - token_incentives.token_incentives as earnings
     
     -- Treasury Metrics
+    -- Native
     , treasury.treasury_value as treasury_native
     , treasury_native.own_token_treasury_native as own_token_treasury_native
     , net_treasury.net_treasury_value as net_treasury_native
 
+    -- USD
     , treasury.treasury_value as treasury
     , treasury_native.own_token_treasury as own_token_treasury
     , net_treasury.net_treasury_value as net_treasury

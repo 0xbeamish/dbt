@@ -41,16 +41,24 @@ with token_incentives as (
 )
 select
     date_spine.date,
+
+    -- Standardized Metrics
+    -- Market Metrics
+    market_metrics.price,
+    market_metrics.market_cap,
+    market_metrics.fdmc,
+    market_metrics.token_volume,
+
+
+    -- Supply Metrics
     token_incentives.token_incentives,
     token_incentives.token_incentives_native,
     airdrop.daily_airdrop_amount as airdrop,
     airdrop.daily_airdrop_amount_native as airdrop_native,
-    market_metrics.price,
-    market_metrics.market_cap,
-    market_metrics.fdmc,
+
+    -- Other Metrics
     market_metrics.token_turnover_circulating,
     market_metrics.token_turnover_fdv,
-    market_metrics.token_volume,
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on

@@ -4,10 +4,6 @@
 version: 2
 
 column_definitions:
-  chain_avg_txn_fee: &chain_avg_txn_fee
-    name: chain_avg_txn_fee
-    description: "The average transaction fee on a chain"
-
   chain_dau: &chain_dau
     name: chain_dau
     description: "Daily unique users on a chain"
@@ -15,10 +11,6 @@ column_definitions:
   chain_fees: &chain_fees
     name: chain_fees
     description: "The total transaction fees paid on a chain"
-
-  chain_spot_volume: &chain_spot_volume
-    name: chain_spot_volume
-    description: "Total spot dex volume on a chain"
 
   chain_tvl: &chain_tvl
     name: chain_tvl
@@ -100,10 +92,8 @@ models:
   - name: ez_fuse_metrics
     description: "This table stores metrics for the FUSE protocol"
     columns:
-      - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
-      - *chain_spot_volume
       - *chain_tvl
       - *chain_txns
       - *fdmc

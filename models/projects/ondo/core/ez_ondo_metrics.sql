@@ -56,6 +56,7 @@ with date_spine as (
 
 select
     ds.date
+    , 'ondo' as artemis_id
 
     -- Standardized Metrics
     -- Market Metrics

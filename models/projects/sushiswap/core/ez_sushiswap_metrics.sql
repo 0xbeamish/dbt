@@ -102,7 +102,6 @@ select
     date_spine.date
     , 'sushiswap' as artemis_id
 
-
      --Market Data
     , market_metrics.price
     , market_metrics.market_cap as market_cap
@@ -115,7 +114,7 @@ select
     , tvl.tvl
     , trading_volume.trading_volume as spot_volume
     , trading_volume.gas_cost_native
-    , trading_volume.gas_cost_usd
+    , trading_volume.gas_cost_usd as gas_cost
 
     --Fee Data
     , trading_volume.trading_fees as spot_fees

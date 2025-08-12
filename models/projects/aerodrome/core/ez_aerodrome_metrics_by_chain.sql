@@ -50,12 +50,6 @@ SELECT
     ds.date
     , 'base' as chain
 
-    -- Old metrics needed for compatibility
-    , sm.unique_traders
-    , sm.total_swaps
-    , sm.daily_volume_usd as trading_volume
-    , sm.daily_fees_usd as trading_fees
-
     -- Standardized Metrics
     -- Usage/Sector Metrics
     , sm.unique_traders as spot_dau

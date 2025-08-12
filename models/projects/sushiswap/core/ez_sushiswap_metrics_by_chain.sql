@@ -103,7 +103,7 @@ select
     , tvl_by_chain.tvl
     , trading_volume_by_chain.trading_volume as spot_volume
     , trading_volume_by_chain.gas_cost_native
-    , trading_volume_by_chain.gas_cost_usd
+    , trading_volume_by_chain.gas_cost_usd as gas_cost
 
     --Fee Data
     , trading_volume_by_chain.trading_fees as spot_fees

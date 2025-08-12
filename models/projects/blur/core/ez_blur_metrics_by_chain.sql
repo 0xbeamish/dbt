@@ -26,17 +26,17 @@ with
 select
     blur_daus.date
     , blur_daus.chain
-    , blur_daus.dau
-    , blur_daily_txns.daily_txns as txns
 
     -- Standardized Metrics
 
-    -- NFT Metrics
+    -- Usage Metrics
     , blur_daus.dau as nft_dau
+    , blur_daus.dau
     , blur_daily_txns.daily_txns as nft_txns
-    , blur_fees.fees as nft_fees
+    , blur_daily_txns.daily_txns as txns
 
-    -- Cash Flow Metrics
+    -- Fee Metrics
+    , blur_fees.fees as nft_fees
     , blur_fees.fees as fees
     , blur_fees.fees as service_fee_allocation
 

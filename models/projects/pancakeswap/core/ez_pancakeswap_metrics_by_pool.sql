@@ -107,9 +107,6 @@ select
     --Financial Statement
     , fees_revenue.burned_fee_allocation + fees_revenue.treasury_fee_allocation as revenue
 
-
-
-
 from tvl_by_pool
 left join trading_volume_pool using(date, chain, version, pool)
 left join fees_revenue using (date, chain, version, pool)

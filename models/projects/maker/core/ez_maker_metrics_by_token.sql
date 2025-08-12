@@ -84,8 +84,10 @@ WITH
 select
     date
     , 'maker' as artemis_id
-    , token
+    , upper(token) as token
+
     -- Standardized metrics
+
     -- Usage Metrics
     , COALESCE(tvl, 0) AS tvl
     , COALESCE(tvl, 0) AS lending_deposits

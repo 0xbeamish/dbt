@@ -24,9 +24,8 @@ select
     , 'avantis' as app
     , 'DeFi' as category
     , chain
-    , trading_volume
-    , unique_traders
-    -- standardize metrics
+
+    -- Standardized metrics
     , trading_volume as perp_volume
     , unique_traders as perp_dau
 from unique_traders_data

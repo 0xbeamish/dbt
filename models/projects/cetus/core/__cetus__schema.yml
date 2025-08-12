@@ -20,6 +20,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  lp_fee_allocation: &lp_fee_allocation
+    name: lp_fee_allocation
+    description: "Revenue distributed to liquidity providers of the protocol."
+    tags:
+      - artemis_gaap
+
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of a token in USD"
@@ -79,6 +85,7 @@ models:
     description: "This table stores metrics for the CETUS protocol"
     columns:
       - *foundation_fee_allocation
+      - *lp_fee_allocation
       - *spot_dau
       - *spot_fees
       - *spot_txns
@@ -106,6 +113,7 @@ models:
     description: "This table stores metrics for the CETUS protocol"
     columns:
       - *foundation_fee_allocation
+      - *lp_fee_allocation
       - *spot_dau
       - *spot_fees
       - *spot_txns
@@ -130,6 +138,7 @@ models:
     columns:
       - *fees
       - *foundation_fee_allocation
+      - *lp_fee_allocation
       - *spot_dau
       - *spot_txns
       - *spot_volume
@@ -160,6 +169,7 @@ models:
       - *fdmc
       - *fees
       - *foundation_fee_allocation
+      - *lp_fee_allocation
       - *market_cap
       - *price
       - *spot_dau

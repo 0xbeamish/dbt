@@ -97,19 +97,8 @@ with buyback_from_pair as (
 
 select 
     ds.date
-    , v.trading_volume
+    , 'raydium' as artemis_id
     
-    , bfp.buyback / 0.12 + coalesce(c.pool_creation_fees_native * pc.price, 0) as fees -- trading fee + pool creation
-    
-    , coalesce(b.buyback_native * pb.price, 0) + coalesce(t.treasury_fees_native * pt.price, 0) as revenue
-
-    , coalesce(t.treasury_fees_native * pt.price, 0) as treasury_fees
-    , coalesce(t.treasury_fees_native, 0) as treasury_fees_native 
-    , coalesce(c.pool_creation_fees_native, 0) as pool_creation_fees_native
-    , v.unique_traders
-    , v.number_of_swaps
-    , b.buyback_native * pb.price as buyback
-
     -- Standardized Metrics
     -- Market Metrics
     , price_data.price 
@@ -128,12 +117,15 @@ select
     -- Money Metrics
     , bfp.buyback / 0.12 as spot_fees
     , coalesce(c.pool_creation_fees_native * pc.price, 0) as pool_creation_fees -- pool creation
-    , spot_fees + coalesce(c.pool_creation_fees_native * pc.price, 0) as ecosystem_revenue
+    , bfp.buyback / 0.12 + coalesce(c.pool_creation_fees_native * pc.price, 0) as fees -- trading fee + pool creation
     , bfp.buyback as buyback_fee_allocation
     , bfp.treasury_fee_allocation as treasury_fee_allocation
     , bfp.lp_fee_allocation as service_fee_allocation
     , b.buyback_native * pb.price as buybacks
     , b.buyback_native   as buyback_native
+
+    -- Financial Statements
+    , coalesce(b.buyback_native * pb.price, 0) + coalesce(t.treasury_fees_native * pt.price, 0) as revenue
 
     -- Supply Metrics
     , supply_data.net_supply_change_native

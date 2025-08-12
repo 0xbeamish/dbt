@@ -38,8 +38,8 @@ WITH
         spot_volumes.date
         , 'cetus' as artemis_id
         , spot_volumes.pool_address as pool
-        , tvl.symbol_a
-        , tvl.symbol_b
+        , tvl.symbol_a as token_0_symbol
+        , tvl.symbol_b as token_1_symbol
 
         -- Standardized Metrics
 

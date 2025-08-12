@@ -53,7 +53,7 @@ select
     , tvl_by_pool.tvl
     , tvp.trading_volume as spot_volume
     , tvp.gas_cost_native
-    , tvp.gas_cost_usd
+    , tvp.gas_cost_usd as gas_cost
 
     --Fee Data
     , tvp.trading_fees as spot_fees

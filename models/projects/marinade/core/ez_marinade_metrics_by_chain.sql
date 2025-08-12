@@ -64,6 +64,10 @@ select
     , 'solana' as chain
 
      -- Standardized Metrics
+    , market_metrics.price as price
+    , market_metrics.market_cap as market_cap
+    , market_metrics.fdmc as fdmc
+    , market_metrics.token_volume as token_volume
 
     -- Usage Data
     , marinade_dau_txns.dau as lst_dau
@@ -97,4 +101,5 @@ left join marinade_dau_txns using (date)
 left join marinade_fees using (date)
 left join marinade_circulating_supply using (date)
 left join solana_price using (date)
+left join market_metrics using (date)
 order by marinade_tvl.date desc

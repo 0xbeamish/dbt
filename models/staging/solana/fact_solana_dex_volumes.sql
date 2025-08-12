@@ -164,7 +164,7 @@ meteora_volume as (
 jupiter_volume as (
     SELECT
         date, 
-        trading_volume + aggregator_volume_overall AS trading_volume
+        perp_volume + aggregator_volume_overall AS trading_volume
     FROM jupiter.prod_core.ez_metrics
     ORDER BY 1 ASC
 )

@@ -65,7 +65,6 @@ select
     f.date
     , 'mantle' as artemis_id
 
-    , dune_dex_volumes_mantle.adjusted_dex_volumes
     -- Standardized Metrics
     -- Market Data Metrics
     , market_data.price
@@ -84,6 +83,7 @@ select
     , f.new_users
     , f.avg_txn_fee AS chain_avg_txn_fee
     , dune_dex_volumes_mantle.dex_volumes AS chain_spot_volume
+    , dune_dex_volumes_mantle.adjusted_dex_volumes
 
     -- LST Usage Metrics
     , staking.num_staked_eth as tvl_native

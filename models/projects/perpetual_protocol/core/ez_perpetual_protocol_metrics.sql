@@ -68,7 +68,7 @@ SELECT
     
     -- Financial Metrics
     , perp_data.revenue
-    , coalesce(token_incentives.token_incentives, 0) as token_incentives
+    , token_incentives.token_incentives as token_incentives
     , coalesce(perp_data.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
     -- Market Data

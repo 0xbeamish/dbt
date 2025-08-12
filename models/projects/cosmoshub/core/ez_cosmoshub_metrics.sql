@@ -55,6 +55,7 @@ select
     , market_data.market_cap
     , market_data.fdmc
     , market_data.token_volume
+
     -- Chain Metrics
     , f.txns as chain_txns
     , f.txns

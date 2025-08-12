@@ -37,8 +37,8 @@ WITH
     SELECT
         spot_volumes.date, 
         spot_volumes.pool_address AS pool, 
-        tvl.symbol_a,
-        tvl.symbol_b,
+        tvl.symbol_a as token_0_symbol,
+        tvl.symbol_b as token_1_symbol,
         spot_volumes.volume_usd AS spot_volume,
         spot_dau_txns.dau AS spot_dau, 
         spot_dau_txns.txns AS spot_txns, 

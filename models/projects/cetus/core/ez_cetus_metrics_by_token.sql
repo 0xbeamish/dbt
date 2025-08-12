@@ -81,7 +81,7 @@ WITH
     SELECT
         spot_volumes.date
         , 'cetus' as artemis_id
-        , spot_volumes.token
+        , upper(spot_volumes.token) as token
 
         -- Standardized Metrics
 

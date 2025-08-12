@@ -108,7 +108,8 @@ select
     , mau
     , fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns as chain_txns
     , fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns as txns
-    , (fundamental_data.fees + collectives_fundamental_data.fees + people_fundamental_data.fees + coretime_fundamental_data.fees + bridgehub_fundamental_data.fees + asset_hub_fundamental_data.fees) / (fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns) as chain_avg_txn_fee 
+    , (fundamental_data.fees + collectives_fundamental_data.fees + people_fundamental_data.fees + coretime_fundamental_data.fees + bridgehub_fundamental_data.fees + asset_hub_fundamental_data.fees) 
+        / (fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns) as chain_avg_txn_fee 
     , tvl
    
     --Fee Data

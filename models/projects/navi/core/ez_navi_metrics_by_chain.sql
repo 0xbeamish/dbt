@@ -41,14 +41,19 @@ WITH
 SELECT
     d.date, 
     'sui' AS chain,
-    'navi' AS app,
-    'DeFi' AS category,
+    'navi' AS artemis_id,
+
+    -- Standardized Metrics
     m.price,
     m.market_cap,
     m.fdmc,
     m.token_volume,
+
+    -- Usage Metrics
+    d.tvl,
+
+    -- Turnover Metrics
     m.token_turnover_circulating,
-    m.token_turnover_fdv,
-    d.tvl
+    m.token_turnover_fdv
 FROM defillama_tvl_forwardfill d
 LEFT JOIN market_data m USING (date)

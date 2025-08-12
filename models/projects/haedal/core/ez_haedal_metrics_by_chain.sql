@@ -45,14 +45,21 @@ WITH
 SELECT
     d.date, 
     'sui' AS chain,
-    'haedal' AS app,
-    'DeFi' AS category,
+    'haedal' AS artemis_id,
+
+    -- Standardized Metrics
+
+    -- Market Data
     COALESCE(m.price, 0) AS price,
     COALESCE(m.market_cap, 0) AS market_cap,
     COALESCE(m.fdmc, 0) AS fdmc,
     COALESCE(m.token_volume, 0) AS token_volume,
+
+    -- Usage Data
+    COALESCE(d.tvl, 0) AS tvl,
+
+    -- Other Data
     COALESCE(m.token_turnover_circulating, 0) AS token_turnover_circulating,
-    COALESCE(m.token_turnover_fdv, 0) AS token_turnover_fdv,
-    COALESCE(d.tvl, 0) AS tvl
+    COALESCE(m.token_turnover_fdv, 0) AS token_turnover_fdv
 FROM defillama_tvl_forwardfill d
 LEFT JOIN market_data m USING (date)

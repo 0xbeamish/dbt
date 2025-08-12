@@ -26,12 +26,19 @@ with revenue as (
 SELECT
     date_spine.date,
     'ethereum' as chain,
+
+    -- Standardized Metrics
+    -- Market Data
     market_metrics.price,
     market_metrics.market_cap,
     market_metrics.fdmc,
+
+    -- Financial Metrics
+    coalesce(revenue.revenue, 0) as revenue,
+
+    -- Other Metrics
     market_metrics.token_turnover_circulating,
     market_metrics.token_turnover_fdv,
-    coalesce(revenue.revenue, 0) as revenue
 FROM date_spine
 LEFT JOIN revenue USING(date)
 LEFT JOIN market_metrics USING(date)

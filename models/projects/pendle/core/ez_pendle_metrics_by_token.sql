@@ -77,17 +77,17 @@ with
 SELECT
     dts.date
     , 'pendle' as artemis_id
-    , dts.token
+    , upper(dts.token) as token
 
     -- Standardized Metrics
     -- Usage/Sector Metrics
-    , COALESCE(t.tvl, 0) as tvl
-    , coalesce(f.swap_volume, 0) as spot_volume
-    , coalesce(f.swap_volume_native, 0) as spot_volume_native
+    , t.tvl as tvl
+    , f.swap_volume as spot_volume
+    , f.swap_volume_native as spot_volume_native
     
     -- Financial Metrics
     , f.swap_fees as spot_fees
-    , COALESCE(yf.yield_revenue, 0) as yield_fees
+    , yf.yield_revenue as yield_fees
     , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) as fees
     , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_fee_allocation
     , f.supply_side_fees as lp_fee_allocation
@@ -95,7 +95,7 @@ SELECT
     -- Financial Statement Metrics
     , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_revenue
     , 0 as revenue
-    , COALESCE(ti.token_incentives, 0) as token_incentives
+    , ti.token_incentives as token_incentives
     , revenue - token_incentives as earnings
 
 FROM date_token_spine dts

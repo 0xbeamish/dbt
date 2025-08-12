@@ -26,13 +26,23 @@ with market_data as (
 )
 SELECT
     market_data.date,
-    revenue.fees,
+    'livepeer' as artemis_id,
+    
+    -- Standardized Metrics 
+    
+    -- Market Metrics
     market_data.price,
     market_data.market_cap,
     market_data.fdmc,
+    market_data.token_volume,
+    
+    -- Usage Metrics
+    revenue.fees,
+
+    -- Other Metrics
     market_data.token_turnover_circulating,
     market_data.token_turnover_fdv,
-    market_data.token_volume,
+
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on

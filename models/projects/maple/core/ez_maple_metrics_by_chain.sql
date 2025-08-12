@@ -14,7 +14,6 @@ SELECT
     , 'ethereum' as chain
 
     -- Usage Data
-    , token_holder_count
     , lending_tvl
     , tvl 
     , lending_deposits
@@ -49,4 +48,7 @@ SELECT
     , gross_emissions_native
     , gross_emissions
     , circulating_supply_native
+    
+    -- Other Metrics
+    , token_holder_count
 FROM {{ ref('ez_maple_metrics') }}

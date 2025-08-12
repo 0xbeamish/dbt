@@ -104,7 +104,7 @@ WITH
 
     SELECT
         spot_volumes.date, 
-        LOWER(spot_volumes.token) AS token, 
+        UPPER(spot_volumes.token) AS token, 
         SUM(spot_volumes.volume_native) AS spot_volume_native, 
         SUM(spot_volumes.volume_usd) AS spot_volume,
         SUM(spot_dau_txns.dau) AS spot_dau, 
@@ -121,7 +121,8 @@ WITH
     LEFT JOIN spot_dau_txns ON spot_volumes.date = spot_dau_txns.date AND LOWER(spot_volumes.token) = LOWER(spot_dau_txns.token)
     LEFT JOIN spot_fees_revenue ON spot_volumes.date = spot_fees_revenue.date AND LOWER(spot_volumes.token) = LOWER(spot_fees_revenue.token)
     LEFT JOIN tvl ON spot_volumes.date = tvl.date AND LOWER(spot_volumes.token) = LOWER(tvl.token)
-    GROUP BY spot_volumes.date, LOWER(spot_volumes.token)
+    WHERE spot_volumes.date < to_date(sysdate())
+    GROUP BY 1, 2
 
 
 

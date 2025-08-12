@@ -22,8 +22,9 @@ select
     , tvl
 
     -- Money Metrics
-    , treasury_fee_allocation
+    , spot_fees
     , fees
+    , treasury_fee_allocation
     , lp_fee_allocation
     , other_fee_allocation
 from {{ ref("ez_orca_metrics") }}

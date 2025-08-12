@@ -105,7 +105,7 @@ with swap_metrics as (
 select
     date_token_spine.date
     , 'balancer' as artemis_id
-    , date_token_spine.token
+    , upper(date_token_spine.token) as token
 
     --Usage Data
     , swap_metrics.unique_traders as spot_dau

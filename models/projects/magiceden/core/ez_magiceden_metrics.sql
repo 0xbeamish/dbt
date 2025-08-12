@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
@@ -50,36 +50,41 @@ WITH magiceden_metrics AS (
 
 select
     date_spine.date
-    , COALESCE(magiceden_metrics.daily_trading_volume, 0) AS daily_trading_volume
-    , COALESCE(magiceden_metrics.dau, 0) AS dau 
-    , COALESCE(magiceden_metrics.txns, 0) AS txns
-    , COALESCE(magiceden_metrics.revenue, 0) AS revenue
-    , COALESCE(magiceden_metrics.supply_side_fees, 0) AS supply_side_fees
-    , COALESCE(magiceden_metrics.fees, 0) AS fees
-    , COALESCE(magiceden_metrics.supply_side_fees, 0) AS nft_royalties
+    , 'magiceden' as artemis_id
+
     -- Standardized Metrics
     -- Market Metrics
     , COALESCE(market_metrics.price, 0) AS price
     , COALESCE(market_metrics.market_cap, 0) AS market_cap
     , COALESCE(market_metrics.fdmc, 0) AS fdmc
     , COALESCE(market_metrics.token_volume, 0) AS token_volume
+
     -- NFT Metrics
     , COALESCE(magiceden_metrics.dau, 0) AS nft_dau
+    , COALESCE(magiceden_metrics.dau, 0) AS dau 
     , COALESCE(magiceden_metrics.txns, 0) AS nft_txns
+    , COALESCE(magiceden_metrics.txns, 0) AS txns
     , COALESCE(magiceden_metrics.daily_trading_volume, 0) AS nft_volume
+
     -- Cash Flow Metrics
-    , COALESCE(magiceden_metrics.fees, 0) AS ecosystem_revenue
+    , COALESCE(magiceden_metrics.fees, 0) AS fees
     , COALESCE(magiceden_metrics.supply_side_fees, 0) AS service_fee_allocation
     , COALESCE(magiceden_metrics.revenue, 0) AS treasury_fee_allocation
+    
+    -- Financial Metrics
+    , COALESCE(magiceden_metrics.revenue, 0) AS revenue
+    
     -- Turnover Metrics
     , COALESCE(market_metrics.token_turnover_circulating, 0) AS token_turnover_circulating
     , COALESCE(market_metrics.token_turnover_fdv, 0) AS token_turnover_fdv
-    --ME Token Supply Data
-    , COALESCE(daily_supply_data.emissions_native, 0) as emissions_native
+    
+    -- Supply Metrics
+    , COALESCE(daily_supply_data.emissions_native, 0) as gross_emissions_native
     , COALESCE(daily_supply_data.premine_unlocks_native, 0) as premine_unlocks_native
     , COALESCE(daily_supply_data.burns_native, 0) as burns_native
     , COALESCE(daily_supply_data.emissions_native, 0) + COALESCE(daily_supply_data.premine_unlocks_native, 0) - COALESCE(daily_supply_data.burns_native, 0) as net_supply_change_native
     , sum(net_supply_change_native) over (order by date_spine.date rows between unbounded preceding and current row) as circulating_supply_native
+    
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

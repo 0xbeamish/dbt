@@ -28,11 +28,9 @@ with
     )
 select
     venus_by_chain.date
-    , 'venus' as app
-    , 'DeFi' as category
+    , 'venus' as artemis_id
     , venus_by_chain.chain
-    , venus_by_chain.daily_borrows_usd
-    , venus_by_chain.daily_supply_usd
+    
     -- Standardized metrics
     , venus_by_chain.daily_borrows_usd as lending_loans
     , venus_by_chain.daily_supply_usd as lending_deposits

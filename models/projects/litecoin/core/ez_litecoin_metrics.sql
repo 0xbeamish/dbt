@@ -81,6 +81,8 @@ with
     )
 select
     transaction_metrics.date,
+
+    -- Standardized Metrics
     transaction_metrics.chain,
     transaction_metrics.txns,
     active_addresses.dau,

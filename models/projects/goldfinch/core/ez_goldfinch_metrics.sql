@@ -46,11 +46,8 @@ WITH
         SELECT
             date
             , SUM(COALESCE(treasury, 0)) AS treasury
-            , SUM(COALESCE(treasury_native, 0)) AS treasury_native
             , SUM(COALESCE(net_treasury, 0)) AS net_treasury
-            , SUM(COALESCE(net_treasury_native, 0)) AS net_treasury_native
             , SUM(COALESCE(own_token_treasury, 0)) AS own_token_treasury
-            , SUM(COALESCE(own_token_treasury_native, 0)) AS own_token_treasury_native
         FROM {{ ref('ez_goldfinch_metrics_by_token') }}
         GROUP BY date
     )

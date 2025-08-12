@@ -52,15 +52,21 @@ WITH
 
 SELECT
     d.date, 
-    'scallop' AS app,
-    'DeFi' AS category,
-    COALESCE(m.price, 0) AS price,
-    COALESCE(m.market_cap, 0) AS market_cap,
-    COALESCE(m.fdmc, 0) AS fdmc,
-    COALESCE(m.token_volume, 0) AS token_volume,
-    COALESCE(m.token_turnover_circulating, 0) AS token_turnover_circulating,
-    COALESCE(m.token_turnover_fdv, 0) AS token_turnover_fdv,
-    COALESCE(d.tvl, 0) AS tvl
+    'scallop' AS artemis_id,
+    
+    -- Standardized Metrics
+
+    -- Market Metrics
+    m.price AS price,
+    m.market_cap AS market_cap,
+    m.fdmc AS fdmc,
+    m.token_volume AS token_volume,
+    m.token_turnover_circulating AS token_turnover_circulating,
+    m.token_turnover_fdv AS token_turnover_fdv,
+
+    -- Usage Metrics
+    d.tvl AS tvl
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

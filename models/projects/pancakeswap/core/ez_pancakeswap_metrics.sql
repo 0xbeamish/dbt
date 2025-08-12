@@ -6,7 +6,7 @@
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
         on_schema_change="append_new_columns",
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         snowflake_warehouse="PANCAKESWAP_SM",
         database="pancakeswap",
         schema="core",
@@ -153,9 +153,11 @@ select
     , supply_data.issued_supply_native
     , supply_data.circulating_supply_native
 
+
     -- Bespoke Metrics
     , CASE WHEN tvl.tvl = 0 THEN 0 ELSE trading_volume.trading_volume / tvl.tvl END AS capital_efficiency
 
+    -- Timestamp columns
     , to_timestamp_ntz(current_timestamp()) AS created_on
     , to_timestamp_ntz(current_timestamp()) AS modified_on
 FROM date_spine

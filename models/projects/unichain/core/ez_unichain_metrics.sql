@@ -37,7 +37,9 @@ select
 
     -- Usage Data
     , fundamental_metrics.txns as chain_txns
+    , fundamental_metrics.txns as txns
     , fundamental_metrics.daa as chain_dau
+    , fundamental_metrics.daa as dau
     , unichain_dex_volumes.dex_volumes as chain_spot_volume
     , unichain_dex_volumes.adjusted_dex_volumes
 

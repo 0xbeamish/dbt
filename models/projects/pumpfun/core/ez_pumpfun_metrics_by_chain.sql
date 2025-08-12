@@ -35,6 +35,16 @@ with date_spine as (
         launchpad_fees
     from {{ ref('fact_pumpfun_metrics') }}
 )
+, pumpfun_buybacks as (
+    select
+        date,
+        daily_received_pump,
+        cumulative_received as cumulative_received_pump,
+        daily_spent_sol,
+        cumulative_spent as cumulative_spent_sol,
+        revenue
+    from {{ ref('fact_pumpfun_buybacks') }}
+)
 
 select
     date_spine.date,
@@ -55,13 +65,14 @@ select
     , pumpswap_metrics.spot_lp_fees
     , pumpswap_metrics.spot_protocol_fees + pumpswap_metrics.spot_lp_fees as spot_fees
     , pumpfun_metrics.launchpad_fees
-    , pumpfun_metrics.launchpad_fees + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees 
+    , coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees 
 
     -- Financial Statement Metrics
-    , 0 as revenue
+    , pumpfun_buybacks.revenue as revenue --buybacks = revenue
 
 from date_spine
 left join pumpfun_metrics using(date)
 left join pumpswap_metrics using(date)
+left join pumpfun_buybacks using(date)
 where date_spine.date < to_date(sysdate())
 order by date desc

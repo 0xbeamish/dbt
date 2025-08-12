@@ -47,7 +47,9 @@ select
     , price_data.token_volume
 
     --Usage Data
+    , f.daa as chain_dau
     , f.daa as dau
+    , f.txns as chain_txns
     , f.txns
     , dex_volumes.dex_volumes as chain_spot_volume
     , dex_volumes.adjusted_dex_volumes as adjusted_chain_spot_volume

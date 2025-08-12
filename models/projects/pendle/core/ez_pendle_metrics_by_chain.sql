@@ -67,28 +67,28 @@ SELECT
 
     -- Standardized Metrics
     -- Usage/Sector Metrics
-    , COALESCE(d.daus, 0) as spot_dau
-    , COALESCE(d.daus, 0) as dau
-    , COALESCE(d.daily_txns, 0) as spot_txns
-    , COALESCE(d.daily_txns, 0) as txns
-    , COALESCE(t.tvl, 0) as tvl
+    , d.daus as spot_dau
+    , d.daus as dau
+    , d.daily_txns as spot_txns
+    , d.daily_txns as txns
+    , t.tvl
 
     -- Financial Metrics
-    , COALESCE(yf.yield_revenue, 0) as yield_fees
-    , COALESCE(f.swap_fees, 0) as spot_fees
-    , COALESCE(f.swap_fees, 0) + COALESCE(yf.yield_revenue, 0) as fees
-    , COALESCE(f.swap_revenue, 0) + COALESCE(yf.yield_revenue, 0) as staking_fee_allocation
-    , COALESCE(f.supply_side_fees, 0) as lp_fee_allocation
+    , yf.yield_revenue as yield_fees
+    , f.swap_fees as spot_fees
+    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) as fees
+    , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_fee_allocation
+    , f.supply_side_fees as lp_fee_allocation
     
     -- Financial Statement Metrics
     , 0 as revenue
-    , COALESCE(ti.token_incentives, 0) as token_incentives
+    , ti.token_incentives as token_incentives
     , revenue - token_incentives as earnings
     , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_revenue
 
     -- Supply Metrics
-    , COALESCE(ti.token_incentives, 0) as gross_emissions
-    , COALESCE(ti.token_incentives_native, 0) as gross_emissions_native
+    , ti.token_incentives as gross_emissions
+    , ti.token_incentives_native as gross_emissions_native
     
 FROM swap_fees f
 LEFT JOIN yield_fees yf USING (date, chain)

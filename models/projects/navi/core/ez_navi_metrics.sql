@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
@@ -48,15 +48,20 @@ WITH
 
 SELECT
     d.date, 
-    'navi' AS app,
-    'DeFi' AS category,
+    'navi' AS artemis_id,
+
+    -- Standardized Metrics
     m.price,
     m.market_cap,
     m.fdmc,
     m.token_volume,
+    -- Usage Metrics
+    d.tvl,
+
+    -- Turnover Metrics
     m.token_turnover_circulating,
     m.token_turnover_fdv,
-    d.tvl,
+    
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on

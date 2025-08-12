@@ -50,23 +50,26 @@ select
 
     -- Standardized Metrics
     -- Usage Metrics
-    , coalesce(dlmm_metrics.unique_traders, 0) as dlmm_spot_dau
-    , coalesce(amm_metrics.unique_traders, 0) as amm_spot_dau
-    , coalesce(spot_metrics.unique_traders, 0) as spot_dau
-    , coalesce(spot_metrics.unique_traders, 0) as dau
-    , coalesce(dlmm_metrics.number_of_swaps, 0) as dlmm_spot_txns
-    , coalesce(amm_metrics.number_of_swaps, 0) as amm_spot_txns
-    , coalesce(spot_metrics.number_of_swaps, 0) as spot_txns
-    , coalesce(spot_metrics.number_of_swaps, 0) as txns
-    , coalesce(dlmm_metrics.trading_volume, 0) as dlmm_spot_volume
-    , coalesce(amm_metrics.trading_volume, 0) as amm_spot_volume
+    , dlmm_metrics.unique_traders as dlmm_spot_dau
+    , amm_metrics.unique_traders as amm_spot_dau
+    , spot_metrics.unique_traders as spot_dau
+    , spot_metrics.unique_traders as dau
+    
+    , dlmm_metrics.number_of_swaps as dlmm_spot_txns
+    , amm_metrics.number_of_swaps as amm_spot_txns
+    , spot_metrics.number_of_swaps as spot_txns
+    , spot_metrics.number_of_swaps as txns
+    
+    , dlmm_metrics.trading_volume as dlmm_spot_volume
+    , amm_metrics.trading_volume as amm_spot_volume
     , coalesce(dlmm_metrics.trading_volume, 0) + coalesce(amm_metrics.trading_volume, 0) as spot_volume
-    , coalesce(dlmm_metrics.tvl, 0) as dlmm_tvl
-    , coalesce(dlmm_metrics.tvl, 0) as tvl
+    
+    , dlmm_metrics.tvl as dlmm_tvl
+    , dlmm_metrics.tvl as tvl
 
     -- Fee Metrics
-    , coalesce(amm_metrics.fees, 0) as amm_spot_fees
-    , coalesce(dlmm_metrics.dlmm_spot_fees, 0) as dlmm_spot_fees
+    , amm_metrics.fees as amm_spot_fees
+    , dlmm_metrics.dlmm_spot_fees as dlmm_spot_fees
     , coalesce(amm_metrics.fees, 0) + coalesce(dlmm_metrics.dlmm_spot_fees, 0) as spot_fees
     , coalesce(amm_metrics.fees, 0) + coalesce(dlmm_metrics.dlmm_spot_fees, 0) as fees
     , (coalesce(dlmm_metrics.dlmm_spot_fees, 0) * .05) + coalesce(amm_metrics.fees, 0) * .20 as treasury_fee_allocation

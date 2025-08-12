@@ -59,7 +59,9 @@ SELECT
 
     -- Usage Metrics
     , dex_swaps.unique_traders as spot_dau
+    , dex_swaps.unique_traders as dau
     , dex_swaps.number_of_swaps as spot_txns
+    , dex_swaps.number_of_swaps as txns
     , dex_swaps.trading_volume as spot_volume
     , tvl.tvl
 

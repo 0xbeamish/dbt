@@ -32,19 +32,18 @@ WITH date_spine AS (
 )
 
 SELECT 
+
     date_spine.date
+    , 'magiceden' as artemis_id
     , chain
-    , COALESCE(daily_trading_volume, 0) AS daily_trading_volume
-    , COALESCE(dau, 0) AS dau 
-    , COALESCE(txns, 0) AS txns
-    , COALESCE(revenue, 0) AS revenue
-    , COALESCE(supply_side_fees, 0) AS supply_side_fees
 
     -- Standardized Metrics
 
     -- NFT Metrics
     , COALESCE(dau, 0) AS nft_dau
+    , COALESCE(dau, 0) AS dau 
     , COALESCE(txns, 0) AS nft_txns
+    , COALESCE(txns, 0) AS txns
     , COALESCE(supply_side_fees, 0) AS nft_royalties
     , COALESCE(fees, 0) AS nft_fees
     , COALESCE(daily_trading_volume, 0) AS nft_volume
@@ -53,6 +52,10 @@ SELECT
     , COALESCE(fees, 0) AS fees
     , COALESCE(revenue, 0) AS treasury_fee_allocation
     , COALESCE(supply_side_fees, 0) AS service_fee_allocation  
+    
+    -- Financial Metrics
+    , COALESCE(revenue, 0) AS revenue
+
 FROM date_spine
 LEFT JOIN magiceden_metrics m ON date_spine.date = m.date
 WHERE date_spine.date < to_date(SYSDATE())

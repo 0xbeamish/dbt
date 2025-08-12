@@ -104,7 +104,9 @@ SELECT
 
     -- Usage Metrics
     , tip_txns as block_infra_txns
+    , tip_txns as txns
     , tip_dau as block_infra_dau
+    , tip_dau as dau
     , tvl as lst_tvl
     , tvl as tvl
 

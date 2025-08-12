@@ -15,7 +15,7 @@ SELECT
     block_timestamp::date as date
     , chain
     , app
-    , symbol as token
+    , upper(symbol) as token
     , mint as token_address
 
     -- Standardized Metrics

@@ -9,7 +9,12 @@
 }}
 
 SELECT
+
     date,
     'arbitrum' as chain,
+    'livepeer' as artemis_id,
+    -- Standardized Metrics
+    -- Fee Metrics
     fees
+
 FROM {{ ref("fact_livepeer_revenue") }}

@@ -29,24 +29,8 @@ with
     market_data as ({{ get_coingecko_metrics("stride") }})
 
 select
-    fundamental_data.date,
-    'stride' as app,
-    'DeFi' as category,
-    
-    --Old metrics needed for compatibility
-    fundamental_data.txns,
-    fundamental_data.dau,
-    fundamental_data.wau,
-    fundamental_data.mau,
-    fundamental_data.fees_native AS gas_fees_native,
-    fundamental_data.fees_usd AS gas_fees_usd,
-    fundamental_data.avg_txn_fee,
-    fundamental_data.total_staking_yield_usd,
-    fundamental_data.total_supply_side_revenue_usd,
-    fundamental_data.protocol_revenue_usd AS fees,
-    fundamental_data.protocol_revenue_usd AS revenue,
-    fundamental_data.operating_expenses_usd,
-    fundamental_data.protocol_earnings_usd AS earnings
+    fundamental_data.date
+    ,'stride' as artemis_id
 
     --Standardized Metrics
     --Market Metrics
@@ -57,9 +41,11 @@ select
 
     --Chain Usage Metrics
     , fundamental_data.dau as chain_dau
+    , fundamental_data.dau
     , fundamental_data.wau as chain_wau
     , fundamental_data.mau as chain_mau
     , fundamental_data.txns as chain_txns
+    , fundamental_data.txns
     , fundamental_data.returning_users as returning_users
     , fundamental_data.new_users as new_users
     , fundamental_data.low_sleep_users as low_sleep_users
@@ -72,12 +58,16 @@ select
     , fundamental_data.tvl_net_change as lst_tvl_net_change
 
     --Cashflow Metrics
-    , fundamental_data.fees_usd as chain_fees
     , fundamental_data.total_staking_yield_usd as yield_generated
-    , chain_fees + yield_generated as ecosystem_revenue
+    , fundamental_data.fees_usd as chain_fees
+    , chain_fees + yield_generated as fees
     , (yield_generated * .1) as treasury_fee_allocation
     , (yield_generated * .9) as service_fee_allocation
     , chain_fees as validator_fee_allocation
+
+    --Financial Statement Metrics
+    , fundamental_data.protocol_earnings_usd AS earnings
+
 
     -- Other Metrics
     , market_data.token_turnover_circulating

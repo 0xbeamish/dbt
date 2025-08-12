@@ -101,6 +101,9 @@ select
     
     -- Financial Statements (Interest goes to Liquidity Suppliers (Lenders) + Vaults Performance Fees)
     , morpho_fundamental_metrics.fees as lending_interest_fees
+    , morpho_fundamental_metrics.fees as fees
+    
+    -- Financial Statements
     , 0 as revenue
     , morpho_token_incentives.token_incentives_native
     , morpho_token_incentives.token_incentives

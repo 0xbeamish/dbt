@@ -106,7 +106,7 @@ WITH
 SELECT
     date
     , 'uniswap' as artemis_id
-    , token
+    , upper(token) as token
 
     --Usage Data
     , tvl

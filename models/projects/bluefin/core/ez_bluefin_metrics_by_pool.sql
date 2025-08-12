@@ -37,15 +37,20 @@ WITH
     SELECT
         spot_volumes.date, 
         spot_volumes.pool_address AS pool, 
-        tvl.symbol_a,
-        tvl.symbol_b,
+        tvl.symbol_a as token_0_symbol,
+        tvl.symbol_b as token_1_symbol,
+
+        -- Standardized Metrics
+        -- Usage Metrics
         spot_volumes.volume_usd AS spot_volume,
         spot_dau_txns.dau AS spot_dau, 
         spot_dau_txns.txns AS spot_txns, 
+        tvl.tvl AS spot_tvl,
+        
+        -- Fee Metrics
         spot_fees_revenue.fees AS spot_fees, 
         spot_fees_revenue.foundation_fee_allocation AS foundation_fee_allocation, 
-        spot_fees_revenue.service_fee_allocation AS service_fee_allocation, 
-        tvl.tvl AS spot_tvl
+        spot_fees_revenue.service_fee_allocation AS service_fee_allocation
     FROM spot_volumes
     LEFT JOIN spot_dau_txns USING (date, pool_address)
     LEFT JOIN spot_fees_revenue USING (date, pool_address)

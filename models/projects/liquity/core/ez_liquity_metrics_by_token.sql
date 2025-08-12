@@ -97,7 +97,7 @@ with  fees_and_revs as (
 select
     dts.date
     , 'liquity' as artemis_id
-    , dts.token
+    , upper(dts.token) as token
 
     --Usage Data
     , tvl.tvl

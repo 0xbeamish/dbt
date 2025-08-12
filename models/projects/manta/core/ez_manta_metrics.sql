@@ -39,6 +39,8 @@ with
     )
 SELECT
     date
+    , 'manta' as artemis_id
+
     -- Standardized Metrics
     -- Market Data Metrics
     , market_data.price

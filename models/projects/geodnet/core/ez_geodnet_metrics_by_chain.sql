@@ -18,8 +18,7 @@ with
 select
     revenue_data.date
     , revenue_data.chain
-    , revenue_data.protocol
-    , coalesce(revenue, 0) as revenue
+    , 'geodnet' as artemis_id
 
     -- Standardized Metrics
 
@@ -34,6 +33,9 @@ select
     , coalesce(revenue, 0) * 0.8 as buyback_fee_allocation
     , coalesce(revenue, 0) * 0.2 as foundation_fee_allocation
 
+    -- Financial Statement Metrics
+    , coalesce(revenue, 0) as revenue
+    
     -- Turnover Metrics
     , coalesce(token_turnover_circulating, 0) as token_turnover_circulating
     , coalesce(token_turnover_fdv, 0) as token_turnover_fdv

@@ -102,8 +102,8 @@ select
     , f.deposit_fees_native as lst_deposit_fees_native
     , coalesce(f.cl_rewards_eth, 0) + coalesce(f.el_rewards_eth, 0) as yield_generated_native
     , f.fees_native as fees_native
-    , coalesce(f.fees_native, 0) * 0.14 as validator_fee_allocation_native
-    , coalesce(f.fees_native, 0) * 0.86 as service_fee_allocation_native
+    , f.fees_native * 0.14 as validator_fee_allocation_native
+    , f.fees_native * 0.86 as service_fee_allocation_native
 
     --Financial Statement Metrics
     , 0 as revenue

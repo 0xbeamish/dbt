@@ -50,6 +50,9 @@ SELECT
     d.date, 
     'bucket' AS app,
     'DeFi' AS category,
+
+    -- Standardized Metrics
+    -- Usage Metrics
     COALESCE(d.tvl, 0) AS tvl
     -- timestamp columns
     , sysdate() as created_on
