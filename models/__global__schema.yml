@@ -322,6 +322,8 @@ column_definitions:
       description: "The total volume on a spot dex"
     - name: spot_fees
       description: "The total amount of fees (in USD) on a spot dex"
+    - name: capital_efficiency
+      description: "A measure of how efficiently a DEX's tvl is utilized. Calculated as the ratio of volume divided by tvl."
 
   nft_metrics: 
     - name: nft_dau

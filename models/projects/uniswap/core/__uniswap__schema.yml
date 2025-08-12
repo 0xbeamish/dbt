@@ -4,6 +4,10 @@
 version: 2
 
 column_definitions:
+  capital_efficiency: &capital_efficiency
+    name: capital_efficiency
+    description: "A measure of how efficiently a DEX's tvl is utilized. Calculated as the ratio of volume divided by tvl."
+
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
     description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
@@ -29,6 +33,12 @@ column_definitions:
   issued_supply_native: &issued_supply_native
     name: issued_supply_native
     description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
+  lp_fee_allocation: &lp_fee_allocation
+    name: lp_fee_allocation
+    description: "Revenue distributed to liquidity providers of the protocol."
     tags:
       - artemis_gaap
 
@@ -134,6 +144,7 @@ models:
     columns:
       - *earnings
       - *fees
+      - *lp_fee_allocation
       - *net_treasury
       - *own_token_treasury_native
       - *revenue
@@ -141,14 +152,35 @@ models:
       - *token_incentives
       - *treasury
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error
   - name: ez_uniswap_metrics
     description: "This table stores metrics for the UNISWAP protocol"
     columns:
+      - *capital_efficiency
       - *circulating_supply_native
       - *earnings
       - *fdmc
       - *fees
       - *issued_supply_native
+      - *lp_fee_allocation
       - *market_cap
       - *max_supply_native
       - *net_treasury
@@ -166,11 +198,27 @@ models:
       - *total_supply_native
       - *treasury
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_uniswap_metrics_by_chain
     description: "This table stores metrics for the UNISWAP protocol"
     columns:
       - *earnings
       - *fees
+      - *lp_fee_allocation
       - *net_treasury
       - *own_token_treasury
       - *revenue
@@ -180,11 +228,46 @@ models:
       - *token_incentives
       - *treasury
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
   - name: ez_uniswap_metrics_by_pool
     description: "This table stores metrics for the UNISWAP protocol"
     columns:
       - *fees
+      - *lp_fee_allocation
       - *spot_dau
       - *spot_fees
       - *spot_volume
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

@@ -19,16 +19,20 @@ WITH pools AS (
 pool_fees AS (
    WITH default_fees AS (
        SELECT
-           pool_address,
-           CASE 
-               WHEN tick_spacing = 1 THEN 0.0001    -- CL1: 1bp
-               WHEN tick_spacing = 10 THEN 0.0005   -- CL10: 5bps 
-               WHEN tick_spacing = 50 THEN 0.0005   -- CL50: 5bps
-               WHEN tick_spacing = 100 THEN 0.0005  -- CL100: 5bps
-               WHEN tick_spacing = 200 THEN 0.003   -- CL200: 30bps
-               WHEN tick_spacing = 2000 THEN 0.01   -- CL2000: 100bps
-               ELSE 0.003                          -- Default
-           END as default_fee_rate
+            pool_address,
+            CASE 
+                WHEN tick_spacing = 1 THEN 0.0001    -- CL1: 1bp
+                WHEN tick_spacing = 10 THEN 0.0005   -- CL10: 5bps 
+                WHEN tick_spacing = 50 THEN 0.0005   -- CL50: 5bps
+                WHEN tick_spacing = 100 THEN 0.0005  -- CL100: 5bps
+                WHEN tick_spacing = 200 THEN 0.003   -- CL200: 30bps
+                WHEN tick_spacing = 2000 THEN 0.01   -- CL2000: 100bps
+                ELSE 0.003                          -- Default
+            END as default_fee_rate,
+            CASE
+                WHEN tick_spacing >= 100 THEN FALSE
+                ELSE TRUE
+            END as is_stable_pool
        FROM pools
    ),
    custom_fees AS (
@@ -46,7 +50,8 @@ pool_fees AS (
        CASE
            WHEN cf.fee_rate IS NOT NULL THEN cf.fee_rate  
            ELSE df.default_fee_rate                       
-       END as fee_rate,       
+       END as fee_rate,      
+       df.is_stable_pool,
        cf.block_timestamp,
        cf.rn
    FROM default_fees df
@@ -65,6 +70,7 @@ swap_events AS (
         e.ORIGIN_FROM_ADDRESS as sender, 
         DECODED_LOG:recipient::string as recipient,
         e.CONTRACT_ADDRESS as pool_address,
+        f.is_stable_pool,
         CASE 
             WHEN TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) < 0 THEN p.token1_address
             ELSE p.token0_address
@@ -96,8 +102,10 @@ prices_and_decimals AS (
         se.*,
         tin.DECIMALS as token_in_decimals,
         tin.PRICE as token_in_price,
+        tin.SYMBOL as token_in_symbol,
         tout.DECIMALS as token_out_decimals,
-        tout.PRICE as token_out_price
+        tout.PRICE as token_out_price,
+        tout.SYMBOL as token_out_symbol
     FROM swap_events se
     LEFT JOIN base_flipside.price.ez_prices_hourly tin 
         ON se.token_in_address = tin.TOKEN_ADDRESS
@@ -118,8 +126,11 @@ SELECT
     pd.sender,
     pd.recipient,
     pd.pool_address,
+    pd.is_stable_pool,
     pd.token_in_address,
+    pd.token_in_symbol,
     pd.token_out_address,
+    pd.token_out_symbol,
     pd.amount_in_native / POW(10, COALESCE(pd.token_in_decimals, 18)) AS amount_in_native,
     TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price AS   amount_in_usd,
     pd.amount_out_native / POW(10, COALESCE(pd.token_out_decimals, 18)) AS amount_out_native,

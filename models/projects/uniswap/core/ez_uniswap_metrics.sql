@@ -153,6 +153,9 @@ SELECT
     , price_data_cte.token_turnover_circulating
     , tokenholder_cte.token_holder_count
 
+    -- Bespoke Metrics
+    , CASE WHEN tvl = 0 THEN 0 ELSE dau_txns_volume.spot_volume / tvl END AS capital_efficiency
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

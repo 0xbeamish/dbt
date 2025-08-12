@@ -153,6 +153,9 @@ select
     , supply_data.issued_supply_native
     , supply_data.circulating_supply_native
 
+    -- Bespoke Metrics
+    , CASE WHEN tvl.tvl = 0 THEN 0 ELSE trading_volume.trading_volume / tvl.tvl END AS capital_efficiency
+
     , to_timestamp_ntz(current_timestamp()) AS created_on
     , to_timestamp_ntz(current_timestamp()) AS modified_on
 FROM date_spine

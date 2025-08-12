@@ -1,0 +1,16 @@
+{{ 
+    config(
+        materialized='table',
+        database='aerodrome',
+        schema='core',
+        warehouse='AERODROME',
+    )
+}}
+
+SELECT 
+    DATE 
+    , CASE WHEN is_stable_pool = TRUE THEN 'stable' ELSE 'volatile' END AS pool_type
+    , SUM(volume_usd) AS pool_type_volume_usd
+FROM {{ ref('fact_aerodrome_swap_volume_per_pair')}}
+GROUP BY 1, 2
+ORDER BY 1 ASC, 3 DESC

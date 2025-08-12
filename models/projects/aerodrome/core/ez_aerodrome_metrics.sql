@@ -68,6 +68,12 @@ with swap_metrics as (
     from {{ref('fact_aerodrome_third_party_incentives')}}
     group by 1
 )
+, locked_aero_by_lps as (
+    select 
+        date,
+        total_running_aero_locked_by_lps
+    from {{ ref('fact_aerodrome_aero_locked_by_lps') }}
+)
 , date_spine as (
     SELECT
         ds.date
@@ -113,8 +119,10 @@ SELECT
 
     -- Supply Metrics
     , COALESCE(sp.emissions_native, 0) AS gross_emissions_native
+    , COALESCE(sp.emissions_native, 0) * md.price as gross_emissions_usd
     , COALESCE(sp.buybacks_native, 0) AS buybacks_native
     , sp.total_supply AS total_supply_native
+    , sp.locked_supply AS locked_supply_native
     , COALESCE(sp.pre_mine_unlocks, 0) AS premine_unlocks_native
     , sp.circulating_supply_native AS circulating_supply_native
 
@@ -124,6 +132,12 @@ SELECT
 
     -- Bespoke Metrics
     , pm.cumulative_count as total_pools
+    , sp.locked_supply / sp.total_supply AS percentage_aero_locked
+    , CASE 
+        WHEN sp.locked_supply = 0 THEN 0
+        ELSE la.total_running_aero_locked_by_lps / sp.locked_supply
+    END AS percentage_aero_locked_by_lps
+    , CASE WHEN tm.tvl_usd = 0 THEN 0 ELSE sm.daily_volume_usd / tm.tvl_usd END AS capital_efficiency
 
     -- timestamp columns
     , sysdate() as created_on
@@ -136,6 +150,7 @@ LEFT JOIN supply_metrics sp using (date)
 LEFT JOIN pools_metrics pm using (date)
 LEFT JOIN token_incentives ti using (date)
 LEFT JOIN third_party_incentives tpi using (date)
+LEFT JOIN locked_aero_by_lps la using (date)
 WHERE true 
 {{ ez_metrics_incremental("ds.date", backfill_date) }}
 and ds.date < to_date(sysdate())

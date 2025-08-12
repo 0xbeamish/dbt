@@ -1,0 +1,53 @@
+{{ 
+    config(
+        materialized='table',
+        database='aerodrome',
+        schema='core',
+        warehouse='AERODROME',
+    )
+}}
+
+SELECT 
+    DATE
+    , CASE
+        WHEN 
+            (
+                (LOWER(token_a) IN ('eurc', 'veur') AND token_b ILIKE ('%usd%'))
+                OR
+                (token_a ILIKE ('%usd%') AND LOWER(token_b) IN ('eurc', 'veur'))
+            )
+        THEN 'EUR-USD'
+        WHEN 
+            (
+                (LOWER(token_a) = 'mxne' AND token_b ILIKE ('%usd%'))
+                OR
+                (token_b ILIKE ('%usd%') AND LOWER(token_a) = 'mxne')
+            )
+        THEN 'MXN-USD'
+        WHEN 
+            (
+                (LOWER(token_a) = 'cadc' AND token_b ILIKE ('%usd%'))
+                OR
+                (token_b ILIKE ('%usd%') AND LOWER(token_a) = 'cadc')
+            )
+        THEN 'CAD-USD'
+        WHEN 
+            (
+                (LOWER(token_a) IN ('vchf', 'zchf') AND token_b ILIKE ('%usd%'))
+                OR
+                (token_a ILIKE ('%usd%') AND LOWER(token_b) IN ('vchf', 'zchf'))
+            )
+        THEN 'CHF-USD'
+        WHEN 
+            (
+                (LOWER(token_a) = 'vgbp' AND token_b ILIKE ('%usd%'))
+                OR
+                (token_b ILIKE ('%usd%') AND LOWER(token_a) = 'vgbp')
+            )
+        THEN 'GBP-USD'
+    END AS currency_pair
+    , SUM(volume_usd) AS currency_pair_volume_usd
+FROM {{ ref('fact_aerodrome_swap_volume_per_pair')}}
+WHERE currency_pair IS NOT NULL
+GROUP BY 1, 2
+ORDER BY 1

@@ -87,8 +87,10 @@ prices_and_decimals AS (
         se.*,
         tin.DECIMALS as token_in_decimals,
         tin.PRICE as token_in_price,
+        tin.SYMBOL as token_in_symbol,
         tout.DECIMALS as token_out_decimals,
-        tout.PRICE as token_out_price
+        tout.PRICE as token_out_price,
+        tout.SYMBOL as token_out_symbol
     FROM swap_events se
     LEFT JOIN base_flipside.price.ez_prices_hourly tin 
         ON se.token_in_address = tin.TOKEN_ADDRESS
@@ -109,8 +111,11 @@ SELECT
     pd.sender,
     pd.recipient,
     pd.pool_address,
+    pd.is_stable_pool,
     pd.token_in_address,
+    pd.token_in_symbol,
     pd.token_out_address,
+    pd.token_out_symbol,
     pd.amount_in_native / POW(10, COALESCE(pd.token_in_decimals, 18)) AS amount_in_native,
     TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price AS amount_in_usd,
     pd.amount_out_native / POW(10, COALESCE(pd.token_out_decimals, 18)) AS amount_out_native,

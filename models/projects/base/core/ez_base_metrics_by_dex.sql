@@ -1,0 +1,53 @@
+{{ 
+    config(
+        materialized='table',
+        database='base',
+        schema='core',
+        warehouse='BASE',
+        tags=['ez_metrics']
+    )
+}}
+
+WITH pancakeswap AS (
+    SELECT
+        DATE
+        , 'pancakeswap' AS dex
+        , COALESCE(tvl, 0) AS tvl
+        , COALESCE(spot_volume, 0) AS spot_volume
+        , COALESCE(fees, 0) AS fees
+        , COALESCE(spot_volume, 0) / COALESCE(tvl, 0) AS capital_efficiency
+    FROM {{ ref('ez_pancakeswap_metrics_by_chain') }}
+    WHERE chain = 'base'
+    ORDER BY 1
+)
+
+, uniswap AS (
+    SELECT 
+        DATE 
+        , 'uniswap' AS dex 
+        , COALESCE(tvl, 0) AS tvl
+        , COALESCE(spot_volume, 0) AS spot_volume
+        , COALESCE(fees, 0) AS fees
+        , COALESCE(spot_volume, 0) / COALESCE(tvl, 0) AS capital_efficiency
+    FROM {{ ref('ez_uniswap_metrics_by_chain') }}
+    WHERE chain = 'base'
+    ORDER BY 1
+)
+
+, aerodrome AS (
+    SELECT 
+        DATE 
+        , 'aerodrome' AS dex 
+        , COALESCE(tvl, 0) AS tvl
+        , COALESCE(spot_volume, 0) AS spot_volume
+        , COALESCE(fees, 0) AS fees
+        , COALESCE(spot_volume, 0) / COALESCE(tvl, 0) AS capital_efficiency
+    FROM {{ ref('ez_aerodrome_metrics') }}
+    ORDER BY 1
+)
+
+SELECT * FROM pancakeswap
+UNION ALL
+SELECT * FROM uniswap 
+UNION ALL 
+SELECT * FROM aerodrome
