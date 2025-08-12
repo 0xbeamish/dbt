@@ -1,8 +1,8 @@
 {{
     config(
         materialized="incremental",
-        unique_key=["block_timestamp", "index", "inner_index"],
-        snowflake_warehouse="JUPITER"
+        unique_key=["tx_id", "index", "inner_index"],
+        snowflake_warehouse="ANALYTICS_XL"
     )
 }}
 

@@ -40,7 +40,7 @@ select
     , aggregator_fees
     , perp_fees
     , fees
-    , service_fee_allocation
+    , lp_fee_allocation
     , treasury_fee_allocation
 
     -- Revenue Metrics

@@ -1,7 +1,6 @@
 {{
     config(
-        materialized="incremental",
-        unique_key="date",
+        materialized="table",
         snowflake_warehouse="ANALYTICS_XL",
     )
 }}
@@ -14,7 +13,7 @@ WITH fees AS (
     value:"total_referral_fees"::NUMBER                           AS total_referral_fees,
     value:"total_trading_fees"::NUMBER                            AS total_trading_fees,
     value:"total_volume"::NUMBER                                  AS total_volume
-  FROM {{ source('PROD_LANDING', 'raw_jupiter_studio_fees_revs') }}
+  FROM {{ source('PROD_LANDING', 'raw_jupiter_studio_fees_revs') }},
        LATERAL FLATTEN(input => source_json)
 ),
 daily_price AS (
