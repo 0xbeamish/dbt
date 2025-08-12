@@ -1,7 +1,8 @@
 {{ config(
     materialized="incremental",
     snowflake_warehouse="APTOS_LG",
-    unique_key=["transaction_hash", "event_index", "contract_address"]
+    unique_key=["transaction_hash", "event_index", "contract_address"],
+    cluster_by=["block_timestamp", "contract_address", "transaction_hash"]
 ) }}
 
 WITH
@@ -13,6 +14,23 @@ token_meta AS (
   FROM aptos_flipside.core.dim_tokens   
 ),
 
+base_transfers AS (
+  SELECT
+      block_number,
+      tx_hash,
+      block_timestamp,
+      event_index,
+      account_address,
+      amount,
+      token_address,
+      transfer_event
+  FROM aptos_flipside.core.fact_transfers
+  WHERE transfer_event IN ('DepositEvent','WithdrawEvent')
+    AND amount > 0 AND amount < 1000000000000000000
+    {% if is_incremental() %}
+        and block_timestamp > (select dateadd('day', -7, max(block_timestamp)) from {{ this }})
+    {% endif %}
+),
 
 deposit_events AS (
   SELECT
@@ -22,12 +40,8 @@ deposit_events AS (
       amount AS receiving_amount,
       token_address,
       ROW_NUMBER() OVER(PARTITION BY tx_hash, token_address ORDER BY event_index) AS rn
-  FROM aptos_flipside.core.fact_transfers
+  FROM base_transfers
   WHERE transfer_event = 'DepositEvent'
-    AND amount > 0 AND amount < 1e18
-    {% if is_incremental() %}
-        and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-    {% endif %}
 ),
 withdraw_events AS (
   SELECT
@@ -37,12 +51,8 @@ withdraw_events AS (
       amount AS withdraw_amount,
       token_address,
       ROW_NUMBER() OVER(PARTITION BY tx_hash, token_address ORDER BY event_index) AS rn
-  FROM aptos_flipside.core.fact_transfers
+  FROM base_transfers
   WHERE transfer_event = 'WithdrawEvent'
-    AND amount > 0 AND amount < 1e18
-    {% if is_incremental() %}
-        and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-    {% endif %}
 ),
 tx_event_counts AS (
   SELECT
@@ -50,12 +60,7 @@ tx_event_counts AS (
       token_address,
       SUM(CASE WHEN transfer_event = 'DepositEvent' THEN 1 ELSE 0 END)  AS deposit_count,
       SUM(CASE WHEN transfer_event = 'WithdrawEvent' THEN 1 ELSE 0 END) AS withdraw_count
-  FROM aptos_flipside.core.fact_transfers
-  WHERE transfer_event IN ('DepositEvent','WithdrawEvent')
-    AND amount > 0 AND amount < 1e18
-    {% if is_incremental() %}
-        and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-    {% endif %}
+  FROM base_transfers
   GROUP BY tx_hash, token_address
 ),
 case1_matches AS (
@@ -103,6 +108,7 @@ case2_matches AS (
   WHERE c.deposit_count > c.withdraw_count
     AND w.from_address != '0x0000000000000000000000000000000000000000000000000000000000000000'
     AND d.to_address   != '0x0000000000000000000000000000000000000000000000000000000000000000'
+  QUALIFY match_rank = 1
 ),
 case3_matches AS (
   SELECT
@@ -127,35 +133,28 @@ case3_matches AS (
   WHERE c.withdraw_count > c.deposit_count
     AND w.from_address != '0x0000000000000000000000000000000000000000000000000000000000000000'
     AND d.to_address   != '0x0000000000000000000000000000000000000000000000000000000000000000'
+  QUALIFY match_rank = 1
 ),
 all_events AS (
-  SELECT block_number, tx_hash, block_timestamp, event_index,
-         account_address, amount, token_address, transfer_event
-  FROM aptos_flipside.core.fact_transfers
-  WHERE transfer_event IN ('DepositEvent','WithdrawEvent')
-    AND amount > 0 AND amount < 1e18
-    {% if is_incremental() %}
-        and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-    {% endif %}
-    AND tx_hash IN (
-      SELECT tx_hash
-      FROM aptos_flipside.core.fact_transfers
-      WHERE transfer_event IN ('DepositEvent','WithdrawEvent')
-        AND amount > 0 AND amount < 1e18
-        {% if is_incremental() %}
-            and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-        {% endif %}
-      GROUP BY tx_hash, token_address
-      HAVING COUNT_IF(transfer_event='WithdrawEvent') > 0
-         AND COUNT_IF(transfer_event='DepositEvent')  > 0
-    )
+  SELECT
+      b.block_number,
+      b.tx_hash,
+      b.block_timestamp,
+      b.event_index,
+      b.account_address,
+      b.amount,
+      b.token_address,
+      b.transfer_event
+  FROM base_transfers b
+  JOIN tx_event_counts c
+    ON b.tx_hash = c.tx_hash AND b.token_address = c.token_address
+  WHERE c.deposit_count > 0 AND c.withdraw_count > 0
 ),
 balance_stack AS (
   SELECT *,
          CASE WHEN transfer_event='WithdrawEvent' THEN -amount
-              WHEN transfer_event='DepositEvent'  THEN  amount ELSE 0 END AS net_amount,
-         SUM(CASE WHEN transfer_event='WithdrawEvent' THEN -amount
-                  WHEN transfer_event='DepositEvenat'  THEN  amount ELSE 0 END)
+               WHEN transfer_event='DepositEvent'  THEN  amount ELSE 0 END AS net_amount,
+         SUM(net_amount)
            OVER (PARTITION BY tx_hash, token_address ORDER BY event_index
                  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_balance
   FROM all_events
@@ -224,14 +223,19 @@ complex_txs AS (
 ),
 stack_matches AS (
   SELECT
-      block_number, block_timestamp, tx_hash, token_address,
-      withdraw_event_index AS event_index,
-      from_address, to_address,
-      matched_amount AS amount_raw,
-      transfer_type
-  FROM stack_matched_transfers
-  WHERE match_rank = 1 AND matched_amount > 0
-    AND (tx_hash, token_address) IN (SELECT tx_hash, token_address FROM complex_txs)
+      sm.block_number,
+      sm.block_timestamp,
+      sm.tx_hash,
+      sm.token_address,
+      sm.withdraw_event_index AS event_index,
+      sm.from_address,
+      sm.to_address,
+      sm.matched_amount AS amount_raw,
+      sm.transfer_type
+  FROM stack_matched_transfers sm
+  JOIN complex_txs ct
+    ON sm.tx_hash = ct.tx_hash AND sm.token_address = ct.token_address
+  WHERE sm.match_rank = 1 AND sm.matched_amount > 0
 ),
 
 -- FIX: exclude complex txs here to prevent duplicates with stack_matches
@@ -244,18 +248,20 @@ unmatched_withdraws_simple AS (
       w.withdraw_amount AS amount_raw,
       'potential_burn' AS transfer_type
   FROM withdraw_events w
-  WHERE (w.tx_hash, w.token_address) NOT IN (SELECT tx_hash, token_address FROM complex_txs)
+  LEFT JOIN complex_txs ct
+    ON w.tx_hash = ct.tx_hash AND w.token_address = ct.token_address
+  WHERE ct.tx_hash IS NULL
     AND NOT EXISTS (
       SELECT 1 FROM case1_matches c1
       WHERE w.tx_hash = c1.tx_hash AND w.token_address = c1.token_address AND w.withdraw_event_index = c1.withdraw_event_index
     )
     AND NOT EXISTS (
       SELECT 1 FROM case2_matches c2
-      WHERE w.tx_hash = c2.tx_hash AND w.token_address = c2.token_address AND w.withdraw_event_index = c2.withdraw_event_index AND c2.match_rank = 1
+      WHERE w.tx_hash = c2.tx_hash AND w.token_address = c2.token_address AND w.withdraw_event_index = c2.withdraw_event_index
     )
     AND NOT EXISTS (
       SELECT 1 FROM case3_matches c3
-      WHERE w.tx_hash = c3.tx_hash AND w.token_address = c3.token_address AND w.withdraw_event_index = c3.withdraw_event_index AND c3.match_rank = 1
+      WHERE w.tx_hash = c3.tx_hash AND w.token_address = c3.token_address AND w.withdraw_event_index = c3.withdraw_event_index
     )
 ),
 unmatched_deposits_simple AS (
@@ -267,18 +273,20 @@ unmatched_deposits_simple AS (
       d.receiving_amount AS amount_raw,
       'potential_mint' AS transfer_type
   FROM deposit_events d
-  WHERE (d.tx_hash, d.token_address) NOT IN (SELECT tx_hash, token_address FROM complex_txs)
+  LEFT JOIN complex_txs ct
+    ON d.tx_hash = ct.tx_hash AND d.token_address = ct.token_address
+  WHERE ct.tx_hash IS NULL
     AND NOT EXISTS (
       SELECT 1 FROM case1_matches c1
       WHERE d.tx_hash = c1.tx_hash AND d.token_address = c1.token_address AND d.receiving_event_index = c1.deposit_event_index
     )
     AND NOT EXISTS (
       SELECT 1 FROM case2_matches c2
-      WHERE d.tx_hash = c2.tx_hash AND d.token_address = c2.token_address AND d.receiving_event_index = c2.receiving_event_index AND c2.match_rank = 1
+      WHERE d.tx_hash = c2.tx_hash AND d.token_address = c2.token_address AND d.receiving_event_index = c2.receiving_event_index
     )
     AND NOT EXISTS (
       SELECT 1 FROM case3_matches c3
-      WHERE d.tx_hash = c3.tx_hash AND d.token_address = c3.token_address AND d.receiving_event_index = c3.receiving_event_index AND c3.match_rank = 1
+      WHERE d.tx_hash = c3.tx_hash AND d.token_address = c3.token_address AND d.receiving_event_index = c3.receiving_event_index
     )
 ),
 unmatched_withdraws_stack AS (
@@ -290,8 +298,9 @@ unmatched_withdraws_stack AS (
       w.amount AS amount_raw,
       'potential_burn' AS transfer_type
   FROM session_cumulatives w
+  JOIN complex_txs ct
+    ON w.tx_hash = ct.tx_hash AND w.token_address = ct.token_address
   WHERE w.transfer_event = 'WithdrawEvent'
-    AND (w.tx_hash, w.token_address) IN (SELECT tx_hash, token_address FROM complex_txs)
     AND NOT EXISTS (
       SELECT 1 FROM stack_matches sm
       WHERE w.tx_hash = sm.tx_hash AND w.token_address = sm.token_address AND w.event_index = sm.event_index
@@ -306,8 +315,9 @@ unmatched_deposits_stack AS (
       d.amount AS amount_raw,
       'potential_mint' AS transfer_type
   FROM session_cumulatives d
+  JOIN complex_txs ct
+    ON d.tx_hash = ct.tx_hash AND d.token_address = ct.token_address
   WHERE d.transfer_event = 'DepositEvent'
-    AND (d.tx_hash, d.token_address) IN (SELECT tx_hash, token_address FROM complex_txs)
     AND NOT EXISTS (
       SELECT 1 FROM stack_matches sm
       WHERE d.tx_hash = sm.tx_hash AND d.token_address = sm.token_address AND d.event_index = sm.event_index
@@ -319,10 +329,10 @@ token_transfers AS (
   FROM case1_matches
   UNION ALL
   SELECT block_number, block_timestamp, tx_hash, token_address, receiving_event_index, from_address, to_address, receiving_amount, 'transfer'
-  FROM case2_matches WHERE match_rank = 1
+  FROM case2_matches
   UNION ALL
   SELECT block_number, block_timestamp, tx_hash, token_address, withdraw_event_index, from_address, to_address, withdraw_amount, 'transfer'
-  FROM case3_matches WHERE match_rank = 1
+  FROM case3_matches
   UNION ALL
   SELECT block_number, block_timestamp, tx_hash, token_address, event_index, from_address, to_address, amount_raw, transfer_type
   FROM stack_matches
@@ -355,7 +365,7 @@ SELECT
     r.block_number,
     r.block_timestamp,
     r.tx_hash AS transaction_hash,
-    NULL      AS transaction_index,
+    NULL AS transaction_index,
     r.event_index,
     r.token_address AS contract_address,
     r.from_address,
@@ -365,7 +375,7 @@ SELECT
     -- SCALE BY DECIMALS
     r.amount_raw / POWER(10, COALESCE(m.decimals, 6))                         AS amount_native,
     (r.amount_raw / POWER(10, COALESCE(m.decimals, 6))) * COALESCE(p.price,0) AS amount,
-    COALESCE(p.price, 0)                                                      AS price,
+    COALESCE(p.price, 0)                                                      AS price
 FROM ranked r
 LEFT JOIN token_meta m
        ON LOWER(r.token_address) = m.token_address
