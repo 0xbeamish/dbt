@@ -5,7 +5,7 @@
         database="ARTEMIS_ICEBERG",
         schema="SQUADS",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
-        alias="EZ_SQUADS_METRICS_BY_PRODUCT",
+        alias="EZ_METRICS_BY_PRODUCT",
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
             'order_by': 'date, product'
