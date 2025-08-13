@@ -38,4 +38,4 @@ select
      -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from {{ ref('fact_sbet_fundamental_metrics') }}
+from {{ ref('fact_bmnr_fundamental_metrics') }}
