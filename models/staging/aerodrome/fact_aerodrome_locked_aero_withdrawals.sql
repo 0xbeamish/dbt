@@ -2,7 +2,7 @@
     config(
         materialized='incremental',
         incremental_strategy='merge',
-        unique_key=['date', 'tx_hash', 'log_index']
+        unique_key=['block_timestamp', 'tx_hash', 'event_index']
     )
 }}
 
