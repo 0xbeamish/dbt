@@ -1,7 +1,7 @@
 {{
     config(
         materialized='incremental',
-        snowflake_warehouse='ANALYTICS_XL',
+        snowflake_warehouse='ETHENA',
         database='ethena',
         schema='core',
         alias='ez_metrics',

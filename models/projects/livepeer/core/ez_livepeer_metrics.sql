@@ -15,14 +15,17 @@
     )
 }}
 
+{% set backfill_date = var("backfill_date", None) %}
+
 with market_data as (
     {{ get_coingecko_metrics("livepeer") }}
 )
 , revenue as (
     SELECT
         date,
-        fees
+        sum(fees) as fees
     FROM {{ ref("fact_livepeer_revenue") }}
+    GROUP BY 1
 )
 SELECT
     market_data.date,
@@ -35,14 +38,13 @@ SELECT
     market_data.market_cap,
     market_data.fdmc,
     market_data.token_volume,
-    
-    -- Usage Metrics
+
+    -- Fee Metrics
     revenue.fees,
 
     -- Other Metrics
     market_data.token_turnover_circulating,
     market_data.token_turnover_fdv,
-
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on

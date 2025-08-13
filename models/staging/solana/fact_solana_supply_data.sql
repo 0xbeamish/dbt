@@ -13,7 +13,6 @@ with base as (
     FROM {{ ref('fact_solana_vesting_schedule') }} v
     WHERE category <> 'Solana Foundation'
     GROUP BY 1
-    
 )
 , one_time_burn as (
     SELECT
