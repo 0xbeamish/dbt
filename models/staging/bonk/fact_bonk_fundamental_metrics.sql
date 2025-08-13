@@ -1,7 +1,6 @@
 {{
     config(
-        materialized='incremental',
-        unique_key='date',
+        materialized='table',
         snowflake_warehouse='BONK',
     )
 }}
@@ -41,8 +40,3 @@ select
 from tokens_created tc
 full outer join launchpad_metrics lm on tc.date = lm.date
 full outer join bonk_fees bf on coalesce(tc.date, lm.date) = bf.date
-{% if is_incremental() %}
-where coalesce(tc.date, lm.date, bf.date) >= dateadd(day, -3, to_date(sysdate()))
-{% else %}
-where coalesce(tc.date, lm.date, bf.date) >= '2025-04-20'
-{% endif %}
