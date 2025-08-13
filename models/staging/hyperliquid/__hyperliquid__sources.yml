@@ -33,3 +33,10 @@ sources:
     database: SNOWPIPE_DB
     tables:
       - name: FACT_HYPERLIQUID_TRADES
+
+  - name: HYPERLIQUID_INFO
+    schema: HYPERLIQUID_INFO
+    database: DLT_LANDING
+    tables:
+      - name: tokens
+      - name: universe
