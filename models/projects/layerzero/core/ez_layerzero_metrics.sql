@@ -36,9 +36,10 @@ with bridge_volume as (
 , daily_supply_data as (
     SELECT 
         date
-        , 0 as emissions_native
-        , premine_unlocks as premine_unlocks_native
-        , 0 as burns_native
+        , emissions_native
+        , premine_unlocks_native
+        , burns_native
+        , circulating_supply_native
     FROM {{ ref('fact_layerzero_daily_premine_unlocks') }}
 )
 , date_spine as (
@@ -77,7 +78,7 @@ select
     , daily_supply_data.premine_unlocks_native as premine_unlocks_native
     , daily_supply_data.emissions_native as gross_emissions_native
     , daily_supply_data.burns_native as burns_native
-    , sum(coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0)) over (order by date rows between unbounded preceding and current row) as circulating_supply_native
+    , daily_supply_data.circulating_supply_native as circulating_supply_native
 
     -- Turnover Metrics
     , market_metrics.token_turnover_circulating as token_turnover_circulating
