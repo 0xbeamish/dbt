@@ -131,10 +131,10 @@ SELECT
     , daily_supply_data.premine_unlocks_native as premine_unlocks_native
     , daily_supply_data.burns_native as burns_native
     , coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0) as net_supply_change_native
-    , sum(coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0)) over (order by daily_supply_data.date) as circulating_supply_native
     , issued_supply_and_float.max_supply_native as max_supply_native
     , issued_supply_and_float.total_supply_native as total_supply_native
     , issued_supply_and_float.issued_supply_native as issued_supply_native
+    , issued_supply_and_float.circulating_supply_native as circulating_supply_native
 
     -- timestamp columns
     , sysdate() as created_on
