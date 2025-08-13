@@ -7,3 +7,6 @@ sources:
       - name: raw_debridge_order_metadata
       - name: dln_orders_backfil_csv
       - name: raw_debridge_order_weekly_backfill
+      - name: raw_debridge_buybacks
+      - name: raw_debridge_fees
+      - name: raw_debridge_treasury_value
