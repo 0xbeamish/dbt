@@ -185,6 +185,14 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
+  - name: ez_aerodrome_volume_by_pair
+    description: "This table stores metrics for the AERODROME protocol"
+    columns:
+      - *spot_volume
+  - name: ez_aerodrome_volume_by_pool_type
+    description: "This table stores metrics for the AERODROME protocol"
+    columns:
+      - *spot_volume
   - name: ez_aerodrome_metrics_by_chain
     description: "This table stores metrics for the AERODROME protocol"
     columns:

@@ -11,7 +11,7 @@
 WITH pancakeswap AS (
     SELECT
         DATE
-        , 'pancakeswap' AS dex
+        , 'pancakeswap' AS protocol
         , COALESCE(tvl, 0) AS tvl
         , COALESCE(spot_volume, 0) AS spot_volume
         , COALESCE(fees, 0) AS fees
@@ -24,7 +24,7 @@ WITH pancakeswap AS (
 , uniswap AS (
     SELECT 
         DATE 
-        , 'uniswap' AS dex 
+        , 'uniswap' AS protocol 
         , COALESCE(tvl, 0) AS tvl
         , COALESCE(spot_volume, 0) AS spot_volume
         , COALESCE(fees, 0) AS fees
@@ -37,7 +37,7 @@ WITH pancakeswap AS (
 , aerodrome AS (
     SELECT 
         DATE 
-        , 'aerodrome' AS dex 
+        , 'aerodrome' AS protocol 
         , COALESCE(tvl, 0) AS tvl
         , COALESCE(spot_volume, 0) AS spot_volume
         , COALESCE(fees, 0) AS fees

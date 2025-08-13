@@ -119,7 +119,7 @@ SELECT
 
     -- Supply Metrics
     , COALESCE(sp.emissions_native, 0) AS gross_emissions_native
-    , COALESCE(sp.emissions_native, 0) * md.price as gross_emissions_usd
+    , COALESCE(sp.emissions_native, 0) * md.price as gross_emissions
     , COALESCE(sp.buybacks_native, 0) AS buybacks_native
     , sp.total_supply AS total_supply_native
     , sp.locked_supply AS locked_supply_native
@@ -132,11 +132,11 @@ SELECT
 
     -- Bespoke Metrics
     , pm.cumulative_count as total_pools
-    , sp.locked_supply / sp.total_supply AS percentage_aero_locked
+    , sp.locked_supply / sp.total_supply AS percent_token_locked
     , CASE 
         WHEN sp.locked_supply = 0 THEN 0
         ELSE la.total_running_aero_locked_by_lps / sp.locked_supply
-    END AS percentage_aero_locked_by_lps
+    END AS percent_token_locked_by_lps
     , CASE WHEN tm.tvl_usd = 0 THEN 0 ELSE sm.daily_volume_usd / tm.tvl_usd END AS capital_efficiency
 
     -- timestamp columns
