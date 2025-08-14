@@ -221,6 +221,22 @@ WITH
         FROM {{ ref("fact_aave_token_holders")}}
     )
     , market_data AS ({{ get_coingecko_metrics("aave") }})
+    , monthly_data as (
+        SELECT 
+            date_trunc('month', ds.date) as date
+            -- Financial Statements
+            , sum(COALESCE(aave_outstanding_supply_net_deposits_deposit_revenue.reserve_factor_revenue, 0) + COALESCE(dao_trading_revenue.trading_fees, 0) + COALESCE(gho_treasury_revenue.gho_revenue, 0)) AS monthly_holder_revenue
+            , sum(COALESCE(aave_ecosystem_incentives.ecosystem_incentives, 0) + COALESCE(safety_incentives.safety_incentives, 0)) AS monthly_net_emissions
+            , monthly_holder_revenue - monthly_net_emissions AS tokenholder_value_accrual
+            , monthly_net_emissions/ monthly_holder_revenue AS net_emissions_to_holder_revenue
+        FROM date_spine AS ds
+        LEFT JOIN aave_outstanding_supply_net_deposits_deposit_revenue USING (date)
+        LEFT JOIN aave_ecosystem_incentives USING (date)
+        LEFT JOIN dao_trading_revenue USING (date)
+        LEFT JOIN safety_incentives USING (date)
+        LEFT JOIN gho_treasury_revenue USING (date)
+        GROUP BY 1
+    )
 SELECT
     date_spine.date
     , 'aave' AS artemis_id
@@ -281,6 +297,9 @@ SELECT
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
 
+    -- Monthly Aave Accural Metrics
+    , monthly_data.tokenholder_value_accrual
+    , monthly_data.net_emissions_to_holder_revenue
     -- timestamp columns
     , sysdate() AS created_on
     , sysdate() AS modified_on
@@ -297,6 +316,7 @@ LEFT JOIN net_treasury_data USING (date)
 LEFT JOIN aave_token_holders USING (date)
 LEFT JOIN market_data USING (date)
 LEFT JOIN issued_supply_metrics USING (date)
+LEFT JOIN monthly_data USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())

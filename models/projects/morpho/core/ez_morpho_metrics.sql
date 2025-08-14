@@ -79,6 +79,16 @@ with morpho_data as (
     where date < to_date(sysdate()) and date >= (select min(date) from morpho_token_incentives)
 )
 
+, monthly_data as (
+    select
+        date_trunc('month', date) as date,
+        0 - sum(token_incentives_native) as tokenholder_value_accrual,
+        0 as net_emissions_to_holder_revenue
+    from date_spine as ds 
+    left join morpho_token_incentives using (date)
+    group by 1
+)
+
 select
     date_spine.date
     , 'morpho' as artemis_id
@@ -117,6 +127,10 @@ select
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
 
+    -- Monthly Data
+    , monthly_data.tokenholder_value_accrual
+    , monthly_data.net_emissions_to_holder_revenue
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -125,6 +139,7 @@ left join morpho_fundamental_metrics using (date)
 left join morpho_supply_data using (date)
 left join morpho_token_incentives using (date)
 left join market_metrics using (date)
+left join monthly_data using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

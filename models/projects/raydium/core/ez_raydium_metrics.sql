@@ -103,6 +103,20 @@ with buyback_from_pair as (
         , issued_supply as issued_supply_native
     from {{ ref("fact_raydium_issued_supply") }}
 )
+, monthly_data as (
+    SELECT 
+        date_trunc('month', ds.date) as date
+        , sum(coalesce(b.buyback_native * pc.price, 0) + coalesce(t.treasury_fees_native * pc.price, 0)) as monthly_holder_revenue
+        , sum(sd.premine_unlocks_native * pc.price) as monthly_net_emissions
+        , monthly_holder_revenue - monthly_net_emissions as tokenholder_value_accrual
+        , IFF(DIV0NULL(monthly_net_emissions, monthly_holder_revenue) < 0, 0, DIV0NULL(monthly_net_emissions, monthly_holder_revenue)) as net_emissions_to_holder_revenue
+    from date_spine ds
+    left join buyback as b using (date)
+    left join treasury as t using (date)
+    left join supply_data sd using (date)
+    left join price_data pc on pc.date = ds.date
+    group by 1
+)
 
 select 
     ds.date
@@ -144,6 +158,10 @@ select
     , supply_data.premine_unlocks_native
     , supply_data.circulating_supply_native
 
+    -- Monthly Metrics
+    , monthly_data.tokenholder_value_accrual
+    , monthly_data.net_emissions_to_holder_revenue
+
     -- Other Metrics
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv 
@@ -167,6 +185,7 @@ left join SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY pc on pc.token_address = c.toke
         and pc.hour = c.date and pc.blockchain = 'solana'
 left join supply_data using (date)
 left join issued_supply using (date)
+left join monthly_data using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())

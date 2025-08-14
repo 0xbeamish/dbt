@@ -129,6 +129,18 @@ select
         issued_supply,
         circulating_supply
     FROM {{ ref('fact_jupiter_supply') }}
+), monthly_jupiter_revenue_data as (
+    SELECT
+        date_trunc('month', ds.date) as date
+        , sum(revenue) as monthly_holder_revenue
+        , sum((coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0)) * market_metrics.price) as monthly_net_emissions
+        , monthly_holder_revenue - monthly_net_emissions as tokenholder_value_accrual
+        , monthly_net_emissions / monthly_holder_revenue as net_emissions_to_holder_revenue
+    FROM date_spine as ds
+    left join market_metrics using (date)
+    left join fundamentals f using (date)
+    left join daily_supply_data using (date)
+    group by 1
 )
 
 select
@@ -201,6 +213,10 @@ select
     , supply_data.issued_supply as issued_supply_native
     , supply_data.circulating_supply as circulating_supply_native
 
+    -- Monthly Jupiter Token Data
+    , mjrd.tokenholder_value_accrual as tokenholder_value_accrual
+    , mjrd.net_emissions_to_holder_revenue as net_emissions_to_holder_revenue
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -213,6 +229,7 @@ left join tvl using (date)
 left join solana_price sp using (date)
 left join other_revenue using (date)
 left join supply_data using (date)
+left join monthly_jupiter_revenue_data mjrd using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
