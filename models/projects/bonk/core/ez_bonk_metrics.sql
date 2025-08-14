@@ -39,6 +39,11 @@ with date_spine as (
 -- Final combined query with one row per day
 select
     date_spine.date
+    -- Market Data Metrics
+    , price
+    , market_cap
+    , fdmc
+    , token_volume
     --Standardized Metrics
     , unique_tokens_created_per_day as coins_minted
     , launchpad_dau
@@ -51,11 +56,6 @@ select
     , unique_tokens_traded
     , avg_swap_size_usd
     , fee_to_volume_ratio
-    -- Market Data Metrics
-    , price
-    , market_cap
-    , fdmc
-    , token_volume
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
