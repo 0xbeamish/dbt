@@ -95,6 +95,15 @@ with buyback_from_pair as (
     from {{ ref("fact_raydium_supply") }}
 )
 
+, issued_supply as (
+    select
+        date
+        , 555000000 as max_supply_native
+        , 555000000 as total_supply_native
+        , issued_supply as issued_supply_native
+    from {{ ref("fact_raydium_issued_supply") }}
+)
+
 select 
     ds.date
     , 'raydium' as artemis_id
@@ -128,8 +137,10 @@ select
     , coalesce(b.buyback_native * pb.price, 0) + coalesce(t.treasury_fees_native * pt.price, 0) as revenue
 
     -- Supply Metrics
-    , supply_data.net_supply_change_native
     , supply_data.gross_emissions_native
+    , issued_supply.max_supply_native
+    , issued_supply.total_supply_native
+    , issued_supply.issued_supply_native
     , supply_data.premine_unlocks_native
     , supply_data.circulating_supply_native
 
@@ -155,6 +166,7 @@ left join SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY pt on pt.token_address = t.toke
 left join SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY pc on pc.token_address = c.token_mint_address
         and pc.hour = c.date and pc.blockchain = 'solana'
 left join supply_data using (date)
+left join issued_supply using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
