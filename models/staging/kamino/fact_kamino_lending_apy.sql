@@ -14,6 +14,7 @@ historical as (
     history_item.value:timestamp::timestamp_ntz as timestamp,
     history_item.value:metrics:symbol::string as symbol,
     history_item.value:metrics:supplyInterestAPY::float as supply_interest_apy,
+    history_item.value:metrics:borrowInterestAPY::float as borrow_interest_apy,
     history_item.value:metrics:depositTvl::float as deposit_tvl,
     history_item.value:metrics:borrowTvl::float as borrow_tvl,
     b.extraction_date as extraction_date
@@ -35,6 +36,7 @@ extracted as (
     h.reserve_id,
     h.symbol,
     h.supply_interest_apy,
+    h.borrow_interest_apy,
     h.deposit_tvl,
     h.borrow_tvl,
     h.timestamp,
@@ -55,6 +57,7 @@ select
       else symbol
     end as name,
     supply_interest_apy as apy,
+    borrow_interest_apy as borrow_apy,
     deposit_tvl - borrow_tvl as tvl,
     array_construct(symbol) as symbol,
     'kamino' as protocol,

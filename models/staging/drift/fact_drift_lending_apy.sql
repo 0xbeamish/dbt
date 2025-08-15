@@ -20,6 +20,7 @@ extracted as (
   select
     pool:market_name::string as id,
     pool:supply_apy::float as apy,
+    pool:borrow_apy::float as borrow_apy,
     pool:tvl::float as tvl,
     p.symbol,
     p.link,
@@ -33,6 +34,7 @@ select
   id
   , concat(id, ' Main Pool') as name
   , apy / 100 as apy
+  , borrow_apy / 100 as borrow_apy
   , tvl
   , array_construct(symbol) as symbol
   , 'drift' as protocol

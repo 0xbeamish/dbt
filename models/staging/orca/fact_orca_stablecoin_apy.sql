@@ -14,6 +14,7 @@ select
   , f.id
   , concat(f.name, ' (', f.fees, '%)') as name
   , f.apy
+  , null as borrow_apy
   , f.tvl
   , f.symbol
   , f.protocol

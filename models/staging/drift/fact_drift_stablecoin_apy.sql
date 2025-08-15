@@ -21,6 +21,7 @@ select
   , l.id as id
   , concat(l.id, ' Main Pool') as name
   , l.apy
+  , l.borrow_apy
   , l.tvl
   , l.symbol
   , l.protocol
@@ -42,6 +43,7 @@ select
   , i.id as id
   , concat(i.id, ' Insurance Vault') as name
   , i.apy
+  , null as borrow_apy
   , i.tvl
   , i.symbol
   , i.protocol

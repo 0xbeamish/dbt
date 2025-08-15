@@ -23,6 +23,7 @@ select
     , v.id
     , v.name
     , v.apy
+    , null as borrow_apy
     , v.tvl
     , v.symbol
     , v.protocol
@@ -43,6 +44,7 @@ select
     , l.id
     , l.name
     , l.apy
+    , l.borrow_apy
     , l.tvl
     , l.symbol
     , l.protocol

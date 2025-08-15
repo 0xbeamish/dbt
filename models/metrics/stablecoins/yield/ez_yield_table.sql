@@ -4,6 +4,7 @@ select
     timestamp
     , name
     , apy * 100 as apy
+    , borrow_apy * 100 as borrow_apy
     , tvl
     , symbol
     , protocol
@@ -18,6 +19,7 @@ select
     timestamp
     , name
     , apy * 100 as apy
+    , null as borrow_apy
     , tvl
     , symbol
     , protocol

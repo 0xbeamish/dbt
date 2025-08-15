@@ -9,6 +9,7 @@
         id,
         name,
         apy,
+        borrow_apy,
         tvl,
         symbol,
         protocol,

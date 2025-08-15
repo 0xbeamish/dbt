@@ -16,6 +16,7 @@ select
     , f.id
     , f.name
     , f.apy
+    , null as borrow_apy
     , f.tvl
     , f.symbol
     , f.protocol
