@@ -64,6 +64,25 @@ with
             volume_usd as dex_volumes
         FROM {{ ref("fact_bitcoin_dex_volumes") }}
     )
+
+
+    , net_emissions_holder_revenue as (
+        WITH daily_values AS (
+            SELECT
+                i.date AS date 
+                , COALESCE(i.issuance, 0) * p.price as net_emissions 
+                , 0 AS holder_revenue 
+            FROM issuance_data i
+            LEFT JOIN price_data p using (date)
+        )
+        SELECT 
+            DATE_TRUNC(MONTH, date) AS date
+            , SUM(holder_revenue) - SUM(net_emissions) AS token_holder_value_accrual
+            , CASE WHEN SUM(holder_revenue) = 0 THEN 0 ELSE SUM(net_emissions) / SUM(holder_revenue) END AS net_emissions_to_holder_revenue
+        FROM daily_values
+        GROUP BY 1
+    )
+
 select
     fundamental_data.date
     , 'bitcoin' as artemis_id
@@ -113,6 +132,10 @@ select
     , cumulative_etf_flow_native
     , cumulative_etf_flow
 
+    -- Bespoke Metrics
+    , nmt.token_holder_value_accrual
+    , nmt.net_emissions_to_holder_revenue
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -124,6 +147,7 @@ left join github_data on fundamental_data.date = github_data.date
 left join rolling_metrics on fundamental_data.date = rolling_metrics.date
 left join etf_metrics on fundamental_data.date = etf_metrics.date
 left join bitcoin_dex_volumes on fundamental_data.date = bitcoin_dex_volumes.date
+left join net_emissions_holder_revenue nmt on fundamental_data.date = nmt.date
 where true
 {{ ez_metrics_incremental("fundamental_data.date", backfill_date) }}
 and fundamental_data.date < to_date(sysdate())

@@ -82,6 +82,29 @@ with swap_metrics as (
         and ds.date < to_date(sysdate())
 )
 
+, net_emissions_holder_revenue as (
+    WITH daily_values AS (
+        SELECT 
+            ds.date 
+            -- subtracting buybacks from fees and third party incentives to avoid double counting, since buybacks are paid for from fees
+            , COALESCE(sm.daily_fees_usd, 0) + COALESCE(tpi.third_party_incentives, 0) - COALESCE(sp.buybacks, 0) as holder_revenue
+            , COALESCE(sp.emissions_native, 0) + COALESCE(sp.pre_mine_unlocks, 0) - COALESCE(sp.buybacks_native, 0) AS net_emissions_native
+            , COALESCE(net_emissions_native, 0) * COALESCE(md.price, 0) as net_emissions
+        FROM date_spine ds
+        LEFT JOIN supply_metrics sp using (date)
+        LEFT JOIN market_data md using (date)
+        LEFT JOIN swap_metrics sm using (date)
+        LEFT JOIN third_party_incentives tpi using (date)
+    )
+
+    SELECT 
+        DATE_TRUNC(MONTH, date) AS date
+        , SUM(holder_revenue) - SUM(net_emissions) AS token_holder_value_accrual
+        , SUM(net_emissions) / SUM(holder_revenue) AS net_emissions_to_holder_revenue
+    FROM daily_values
+    GROUP BY 1
+)
+
 SELECT
     ds.date
     , 'aerodrome' AS artemis_id
@@ -104,6 +127,7 @@ SELECT
     , sm.daily_volume_usd as spot_volume
 
     -- Cash Flow Metrics
+    
     , sm.daily_fees_usd as fees
     , sm.daily_fees_usd as spot_fees
     , sm.daily_fees_usd as staking_fee_allocation
@@ -138,6 +162,8 @@ SELECT
         ELSE la.total_running_aero_locked_by_lps / sp.locked_supply
     END AS percent_token_locked_by_lps
     , CASE WHEN tm.tvl_usd = 0 THEN 0 ELSE sm.daily_volume_usd / tm.tvl_usd END AS capital_efficiency
+    , nmt.token_holder_value_accrual
+    , nmt.net_emissions_to_holder_revenue
 
     -- timestamp columns
     , sysdate() as created_on
@@ -151,6 +177,7 @@ LEFT JOIN pools_metrics pm using (date)
 LEFT JOIN token_incentives ti using (date)
 LEFT JOIN third_party_incentives tpi using (date)
 LEFT JOIN locked_aero_by_lps la using (date)
+LEFT JOIN net_emissions_holder_revenue nmt using (date)
 WHERE true 
 {{ ez_metrics_incremental("ds.date", backfill_date) }}
 and ds.date < to_date(sysdate())

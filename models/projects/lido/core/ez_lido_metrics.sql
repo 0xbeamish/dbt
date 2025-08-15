@@ -88,6 +88,32 @@ with
     , supply_data as (
         select * from {{ ref('fact_lido_supply_data') }}
     )
+    , net_emissions_holder_revenue as (
+        WITH monthly_supply AS (
+            SELECT DISTINCT
+                DATE_TRUNC(MONTH, date) AS date,
+                FIRST_VALUE(float) OVER (PARTITION BY DATE_TRUNC(MONTH, date) ORDER BY date) AS circulating_supply
+            FROM supply_data
+        )
+
+        , holder_revenue AS (
+            SELECT 
+                DATE_TRUNC(MONTH, date) AS date
+                , SUM(protocol_revenue) AS holder_revenue
+            FROM fees_revenue_expenses
+            GROUP BY 1
+        )
+
+        SELECT 
+            monthly_supply.date,
+            (circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_metrics.price AS net_emissions,
+            h.holder_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_metrics.price) AS token_holder_value_accrual,
+            net_emissions / h.holder_revenue AS net_emissions_to_holder_revenue
+        FROM monthly_supply
+        LEFT JOIN holder_revenue h USING (date)
+        LEFT JOIN market_metrics USING (date)
+    )
+
 select
     staked_eth_metrics.date
     , 'lido' as artemis_id
@@ -142,8 +168,9 @@ select
     
     -- Bespoke Metrics
     , tokenholder_cte.token_holder_count as token_holder_count
-
-
+    , net_emissions_holder_revenue.token_holder_value_accrual
+    , net_emissions_holder_revenue.net_emissions_to_holder_revenue
+    
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -157,6 +184,7 @@ left join token_incentives_cte using(date)
 left join market_metrics using(date)
 left join tokenholder_cte using(date)
 left join supply_data using(date)
+left join net_emissions_holder_revenue on staked_eth_metrics.date = net_emissions_holder_revenue.date
 where true
 {{ ez_metrics_incremental('staked_eth_metrics.date', backfill_date) }}
 and staked_eth_metrics.date < to_date(sysdate())

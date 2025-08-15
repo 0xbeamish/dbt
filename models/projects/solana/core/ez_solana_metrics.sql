@@ -76,10 +76,36 @@ WITH
             AND artemis_id NOT IN ('raydium', 'jupiter', 'saber', 'pumpfun')
         GROUP BY 1
     )
-
     , avg_tx_value as (
         select date, avg_tx_value
         from {{ ref("ez_solana_avg_tx_value") }}
+    )
+    , net_emissions_holder_revenue as (
+        WITH monthly_supply AS (
+            SELECT DISTINCT
+                DATE_TRUNC(MONTH, date) AS date,
+                FIRST_VALUE(circulating_supply) OVER (PARTITION BY DATE_TRUNC(MONTH, date) ORDER BY date) AS circulating_supply
+            FROM supply_data
+        )
+
+        , holder_revenue AS (
+            SELECT 
+                DATE_TRUNC(MONTH, fundamental_usage.date) AS date
+                , SUM(COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0)) AS holder_revenue
+            FROM fundamental_usage
+            LEFT JOIN jito_tips USING (date)
+            LEFT JOIN market_data USING (date)
+            GROUP BY 1
+        )
+
+        SELECT 
+            monthly_supply.date,
+            (circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price AS net_emissions,
+            h.holder_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price) AS token_holder_value_accrual,
+            net_emissions / h.holder_revenue AS net_emissions_to_holder_revenue
+        FROM monthly_supply
+        LEFT JOIN holder_revenue h USING (date)
+        LEFT JOIN market_data USING (date)
     )
 
 SELECT
@@ -178,6 +204,10 @@ SELECT
     , market_data.token_turnover_circulating 
     , market_data.token_turnover_fdv
 
+    -- Net Emissions to Holder Revenue
+    , net_emissions_holder_revenue.token_holder_value_accrual
+    , net_emissions_holder_revenue.net_emissions_to_holder_revenue
+    
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -198,6 +228,7 @@ LEFT JOIN jito_tips USING (date)
 LEFT JOIN supply_data USING (date)
 LEFT JOIN application_fees USING (date)
 LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
+LEFT JOIN net_emissions_holder_revenue on date_spine.date = net_emissions_holder_revenue.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

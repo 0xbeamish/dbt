@@ -104,6 +104,24 @@ WITH
             circulating_supply
         FROM {{ ref("fact_uniswap_supply_data") }}
     )
+
+    , net_emissions_holder_revenue as (
+        WITH monthly_supply AS (
+            SELECT DISTINCT
+                DATE_TRUNC(MONTH, date) AS date,
+                FIRST_VALUE(circulating_supply) OVER (PARTITION BY DATE_TRUNC(MONTH, date) ORDER BY date) AS circulating_supply
+            FROM supply_metrics
+        )
+        SELECT 
+            date,
+            circulating_supply - LAG(circulating_supply) OVER (ORDER BY date) AS circ_supply_delta,
+            (circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price AS net_emissions,
+            0 - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price) AS token_holder_value_accrual,
+            0 AS net_emissions_to_holder_revenue
+        FROM monthly_supply
+        LEFT JOIN price_data_cte p USING (date)
+    )
+
 SELECT
     date
     , 'uniswap' as artemis_id
@@ -155,11 +173,12 @@ SELECT
 
     -- Bespoke Metrics
     , CASE WHEN tvl = 0 THEN 0 ELSE dau_txns_volume.spot_volume / tvl END AS capital_efficiency
+    , nmt.token_holder_value_accrual
+    , nmt.net_emissions_to_holder_revenue
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-
 FROM fees_agg
 LEFT JOIN dau_txns_volume using(date)
 LEFT JOIN token_incentives_cte using(date)
@@ -170,6 +189,7 @@ LEFT JOIN tvl_cte using(date)
 LEFT JOIN price_data_cte using(date)
 LEFT JOIN tokenholder_cte using(date)
 LEFT JOIN supply_metrics using(date)
+LEFT JOIN net_emissions_holder_revenue nmt using(date)
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())
