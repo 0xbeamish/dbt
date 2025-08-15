@@ -444,3 +444,21 @@ column_definitions:
       description: "The number of daily active users on a block infrastructure protocol"
     - name: block_infra_txns
       description: "The number of transactions on a block infrastructure protocol"
+
+  launchpad_metrics:
+    - name: launchpad_dau
+      description: "The number of daily active users on a launchpad"
+    - name: launchpad_txns
+      description: "The number of transactions on a launchpad"
+    - name: launchpad_volume
+      description: "The total volume on a launchpad"
+    - name: launchpad_fees
+      description: "The total fees on a launchpad"
+    - name: tokens_graduated
+      description: "The number of tokens graduated on a launchpad"
+    - name: graduation_percentage
+      description: "The percentage of tokens graduated on a launchpad"
+    - name: avg_swap_size
+      description: "The average swap size on a launchpad"
+    - name: aggregated_fdmc
+      description: "The aggregated fully diluted market cap of a launchpad"
