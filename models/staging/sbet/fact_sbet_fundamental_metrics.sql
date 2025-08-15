@@ -10,7 +10,7 @@ with source_data as (
         warrent_shares,
         num_of_shares,
         num_of_tokens
-    from {{ ref('sbet_datadump') }}
+    from {{ ref('sbet_datadump_v2') }}
 )
 , share_price_volume as (
     {{get_equity_data_with_latest('SBET')}}
