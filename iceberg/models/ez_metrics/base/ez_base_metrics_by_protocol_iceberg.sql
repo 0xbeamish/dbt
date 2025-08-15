@@ -1,0 +1,19 @@
+{{
+    config(
+        materialized="table",
+        table_format="iceberg",
+        database="ARTEMIS_ICEBERG",
+        schema="BASE",
+        external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+        alias="EZ_METRICS_BY_PROTOCOL",
+        post_hook = "{{ merge_tags_dict({
+            'duckdb': 'true',
+            'order_by': 'date, protocol'
+        }) }}"
+    )
+}}
+
+SELECT
+    * EXCLUDE(DATE),
+    DATE::TIMESTAMP_NTZ(6) AS DATE
+FROM base.prod_core.ez_base_metrics_by_protocol

@@ -45,9 +45,9 @@ SELECT
                 (token_b ILIKE ('%usd%') AND LOWER(token_a) = 'vgbp')
             )
         THEN 'GBP-USD'
-    END AS pair
+    END AS category
     , SUM(volume_usd) AS spot_volume
 FROM {{ ref('fact_aerodrome_swap_volume_per_pair')}}
-WHERE pair IS NOT NULL
+WHERE category IS NOT NULL
 GROUP BY 1, 2
 ORDER BY 1
