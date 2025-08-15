@@ -26,7 +26,9 @@
                 when not is_mint and not is_burn then coalesce(amount_raw / pow(10, num_decimals), 0)
             end as transfer_volume,
             t1.contract_address,
-            t2.symbol
+            t2.symbol, 
+            sysdate() as created_on,
+            sysdate() as modified_on
         from {{ ref("fact_ripple_token_transfers") }} t1
         inner join {{ ref("fact_ripple_stablecoin_contracts") }} t2
             on lower(t1.contract_address) = lower(t2.contract_address)
@@ -56,7 +58,9 @@
                 when not is_mint and not is_burn then coalesce(amount_raw / pow(10, num_decimals), 0)
             end as transfer_volume,
             t1.contract_address,
-            t2.symbol
+            t2.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from {{ ref("fact_stellar_token_transfers") }} t1
         inner join {{ ref("fact_stellar_stablecoin_contracts") }} t2
             on lower(t1.contract_address) = lower(t2.contract_address)
@@ -104,7 +108,9 @@
                 when not is_mint and not is_burn then coalesce(amount_raw/ pow(10, num_decimals), 0) 
             end as transfer_volume,
             stablecoin_transfers.contract_address,
-            contracts.symbol
+            contracts.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from {{ ref("fact_tron_token_transfers") }} stablecoin_transfers
         inner join {{ ref("fact_tron_stablecoin_contracts") }} contracts
             on lower(stablecoin_transfers.contract_address) = lower(contracts.contract_address)
@@ -146,6 +152,8 @@
             end as transfer_volume
             , contracts.symbol
             , transfers.contract_address
+            , sysdate() as created_on
+            , sysdate() as modified_on
         from {{ ref('fact_ton_token_transfers') }} transfers
         left join {{ ref('fact_ton_stablecoin_contracts') }} contracts
             on lower(transfers.contract_address) = lower(contracts.contract_address)
@@ -172,7 +180,9 @@
             end as inflow,
             0 as transfer_volume,
             mint as contract_address,
-            fact_solana_stablecoin_contracts.symbol
+            fact_solana_stablecoin_contracts.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from solana_flipside.defi.fact_token_mint_actions
         join
             fact_solana_stablecoin_contracts
@@ -204,7 +214,9 @@
             end as inflow,
             0 as transfer_volume,
             mint as contract_address,
-            fact_solana_stablecoin_contracts.symbol
+            fact_solana_stablecoin_contracts.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from solana_flipside.defi.fact_token_burn_actions
         join
             fact_solana_stablecoin_contracts
@@ -264,7 +276,9 @@
                 else 0
             end as transfer_volume,
             mint as contract_address,
-            t1.symbol
+            t1.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from solana_flipside.core.fact_transfers
         join
             fact_{{ chain }}_stablecoin_contracts t1
@@ -294,7 +308,9 @@
                 when not is_burn and not is_burn then amount else 0
             end as transfer_volume,
             t1.contract_address,
-            fact_{{ chain }}_stablecoin_contracts.symbol
+            fact_{{ chain }}_stablecoin_contracts.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from near_flipside.core.ez_token_transfers t1
         join
             fact_{{ chain }}_stablecoin_contracts
@@ -336,7 +352,9 @@
                 when not is_mint and not is_burn then amount_raw / pow(10, num_decimals) else 0
             end as transfer_volume,
             t1.contract_address,
-            contracts.symbol
+            contracts.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from {{ref("fact_" ~ chain ~ "_token_transfers")}} t1 
         join {{ref("fact_" ~chain~ "_stablecoin_contracts")}} contracts
             on lower(t1.contract_address) = lower(contracts.contract_address)
@@ -364,6 +382,8 @@
             end as transfer_volume
             , t1.contract_address
             , contracts.symbol
+            , sysdate() as created_on
+            , sysdate() as modified_on
         from {{ref("fact_" ~ chain ~ "_token_transfers")}} t1 
         inner join {{ref("fact_" ~chain~ "_stablecoin_contracts")}} contracts
             on lower(t1.contract_address) = lower(contracts.contract_address)
@@ -439,7 +459,9 @@
                 when not is_mint and not is_burn then amount else 0
             end as transfer_volume,
             t1.contract_address,
-            fact_{{ chain }}_stablecoin_contracts.symbol
+            fact_{{ chain }}_stablecoin_contracts.symbol,
+            sysdate() as created_on,
+            sysdate() as modified_on
         from {{ chain }}_flipside.core.ez_decoded_event_logs t1
         join
             fact_{{ chain }}_stablecoin_contracts
