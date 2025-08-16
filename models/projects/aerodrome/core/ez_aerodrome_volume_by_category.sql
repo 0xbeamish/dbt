@@ -1,9 +1,10 @@
 {{ 
     config(
-        materialized='table',
-        database='aerodrome',
-        schema='core',
-        warehouse='AERODROME',
+        materialized="table",
+        database="aerodrome",
+        schema="core",
+        warehouse="AERODROME",
+        tags=["ez_metrics"],
     )
 }}
 
