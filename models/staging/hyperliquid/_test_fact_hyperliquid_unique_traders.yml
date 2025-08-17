@@ -13,7 +13,11 @@ models:
               datepart: day
               interval: 3
               severity: warn
-      - name: UNIQUE_TRADERS
+      - name: daily_unique_users
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: total_unique_traders
         tests:
           - not_null
           - dbt_expectations.expect_column_to_exist

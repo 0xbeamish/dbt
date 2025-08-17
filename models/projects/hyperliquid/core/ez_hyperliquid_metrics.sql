@@ -18,16 +18,19 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with perp_volume_data as (
-    select date, trading_volume as perp_volume, chain
+    select date, sum(trading_volume) as perp_volume, chain
     from {{ ref("fact_hyperliquid_trading_volume") }}
+    group by date, chain
 )
 , unique_traders_data as (
-    select date, unique_traders as unique_traders, chain
+    select date, max(total_unique_traders) as unique_traders, chain
     from {{ ref("fact_hyperliquid_unique_traders") }}
+    group by date, chain
 )
 , daily_transactions_data as (
-    select date, trades as trades, chain
+    select date, sum(trades) as trades, chain
     from {{ ref("fact_hyperliquid_daily_transactions") }}
+    group by date, chain
 )
 , fees_data as (
     select date, chain, trading_fees as trading_fees, spot_fees as spot_fees, perp_fees as perp_fees
@@ -126,9 +129,9 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_new_users") }}
 )
 , open_interest_data as (
-    select date, sum(open_interest) as open_interest
+    select date, sum(open_interest) as open_interest, chain
     from {{ ref("fact_hyperliquid_open_interest") }}
-    group by 1
+    group by date, chain
 )
     
 select

@@ -12,16 +12,13 @@ with
             value:snapshot_timestamp::int as snapshot_timestamp
             , value:num_holders::int as num_holders
             , value:total_staked::float as total_staked
-            , 'hyperliquid' as app
-            , 'hyperliquid' as chain
-            , 'DeFi' as category
         from latest_source_json, lateral flatten(input => parse_json(source_json))
 )
 select
     date(snapshot_timestamp) as date
     , num_holders as num_stakers
-    ,total_staked as staked_hype
-    , app
-    , chain
-    , category
+    , total_staked as staked_hype
+    , 'hyperliquid' as app
+    , 'hyperliquid' as chain
+    , 'DeFi' as category
 from extracted_hype_staked

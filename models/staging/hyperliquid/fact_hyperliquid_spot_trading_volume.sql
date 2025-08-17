@@ -14,8 +14,8 @@ with
         union all
 
         select
-            extraction_date::date as date,
-            parse_json(source_json):daily_volume_total::float as spot_trading_volume
+            extraction_date::date as date
+            , parse_json(source_json):daily_volume_total::float as spot_trading_volume
             , 'hyperliquid' as app
             , 'hyperliquid' as chain
             , 'DeFi' as category

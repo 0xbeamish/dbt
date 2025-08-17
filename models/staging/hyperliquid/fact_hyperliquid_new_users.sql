@@ -15,8 +15,10 @@ extracted_new_users as (
 )
 
 select
-    date(timestamp) as date,
-    cumulative_new_users
+    date(timestamp) as date
+    , cumulative_new_users
     , new_users
+    , 'hyperliquid' as app
     , 'hyperliquid' as chain
+    , 'DeFi' as category
 from extracted_new_users

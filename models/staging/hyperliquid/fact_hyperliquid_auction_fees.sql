@@ -10,19 +10,16 @@ with
 
     extracted_fees as (
         select
-            value:name::string as name,
-            value:deployGas::numeric as auction_fees,
-            'hyperliquid' as app,
-            'hyperliquid' as chain,
-            'DeFi' as category,
-            date(value:time) as date
+            value:name::string as name
+            , value:deployGas::numeric as auction_fees
+            , date(value:time) as date
         from latest_source_json, lateral flatten(input => parse_json(source_json))
     )
 select
-    name,
-    auction_fees,
-    date,
-    'hyperliquid' as app,
-    'hyperliquid' as chain,
-    'DeFi' as category
+    name
+    , auction_fees
+    , date
+    , 'hyperliquid' as app
+    , 'hyperliquid' as chain
+    , 'DeFi' as category
 from extracted_fees
