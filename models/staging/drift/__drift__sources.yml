@@ -14,6 +14,7 @@ sources:
       - name: raw_drift_lending_market_data
       - name: raw_drift_open_interest
       - name: raw_drift_market_data
+      - name: raw_drift_usdc_deposit_borrow_data
 
   - name: MANUAL_STATIC_TABLES
     schema: prod
