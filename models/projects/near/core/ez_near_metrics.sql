@@ -71,6 +71,7 @@ select
     , near_dex_volumes.dex_volumes as chain_spot_volume
     , defillama_data.tvl as chain_tvl
     , defillama_data.tvl as tvl
+    , da_metrics.submitters as da_dau
 
     -- Fee Data
     , fundamental_data.fees_native as fees_native
@@ -102,7 +103,6 @@ select
     , da_metrics.avg_mib_per_second
     , da_metrics.avg_cost_per_mib_native
     , da_metrics.avg_cost_per_mib
-    , submitters
     , chain_fees + blob_fees + p2p_transfer_volume + near_dex_volumes.dex_volumes + application_fees.application_fees as total_economic_activity
 
     -- Other Data

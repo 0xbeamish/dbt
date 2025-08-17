@@ -34,12 +34,6 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  service_fee_allocation: &service_fee_allocation
-    name: service_fee_allocation
-    description: "The share of protocol revenue accrued to service providers of the protocol."
-    tags:
-      - artemis_gaap
-
   staking_fee_allocation: &staking_fee_allocation
     name: staking_fee_allocation
     description: "Revenue distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
@@ -62,7 +56,25 @@ models:
     columns:
       - *perp_dau
       - *perp_volume
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
   - name: ez_gains_network_metrics
     description: "This table stores metrics for the GAINS_NETWORK protocol"
     columns:
@@ -72,8 +84,21 @@ models:
       - *perp_dau
       - *perp_volume
       - *revenue
-      - *service_fee_allocation
       - *staking_fee_allocation
       - *treasury_fee_allocation
       - *tvl
-
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

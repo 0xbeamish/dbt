@@ -124,7 +124,6 @@ select
 
     --Treasury Metrics
     , t.treasury_value as treasury
-    , tn.treasury_native as treasury_value_native
     , nt.net_treasury_value as net_treasury_value
     
     --Other Metrics

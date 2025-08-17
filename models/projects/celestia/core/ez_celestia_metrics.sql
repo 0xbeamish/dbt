@@ -96,7 +96,6 @@ select
     , fundamental_data.blob_size_mib / 86400 as avg_mib_per_second
     , fundamental_data.fees_for_blobs_native / fundamental_data.blob_size_mib as avg_cost_per_mib_native
     , fundamental_data.fees_for_blobs_native * price_data.price / fundamental_data.blob_size_mib as avg_cost_per_mib
-    , fundamental_data.unique_namespaces as submitters
 
     -- timestamp columns
     , sysdate() as created_on
