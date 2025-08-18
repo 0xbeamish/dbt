@@ -15,7 +15,7 @@ WITH pancakeswap AS (
         , COALESCE(tvl, 0) AS tvl
         , COALESCE(spot_volume, 0) AS spot_volume
         , COALESCE(fees, 0) AS fees
-        , COALESCE(spot_volume, 0) / COALESCE(tvl, 0) AS capital_efficiency
+        , CASE WHEN COALESCE(tvl, 0) > 0 THEN COALESCE(spot_volume, 0) / COALESCE(tvl, 0) ELSE 0 END AS capital_efficiency
     FROM {{ ref('ez_pancakeswap_metrics_by_chain') }}
     WHERE chain = 'base'
     ORDER BY 1
@@ -28,7 +28,7 @@ WITH pancakeswap AS (
         , COALESCE(tvl, 0) AS tvl
         , COALESCE(spot_volume, 0) AS spot_volume
         , COALESCE(fees, 0) AS fees
-        , COALESCE(spot_volume, 0) / COALESCE(tvl, 0) AS capital_efficiency
+        , CASE WHEN COALESCE(tvl, 0) > 0 THEN COALESCE(spot_volume, 0) / COALESCE(tvl, 0) ELSE 0 END AS capital_efficiency
     FROM {{ ref('ez_uniswap_metrics_by_chain') }}
     WHERE chain = 'base'
     ORDER BY 1
@@ -41,7 +41,7 @@ WITH pancakeswap AS (
         , COALESCE(tvl, 0) AS tvl
         , COALESCE(spot_volume, 0) AS spot_volume
         , COALESCE(fees, 0) AS fees
-        , COALESCE(spot_volume, 0) / COALESCE(tvl, 0) AS capital_efficiency
+        , CASE WHEN COALESCE(tvl, 0) > 0 THEN COALESCE(spot_volume, 0) / COALESCE(tvl, 0) ELSE 0 END AS capital_efficiency
     FROM {{ ref('ez_aerodrome_metrics') }}
     ORDER BY 1
 )
