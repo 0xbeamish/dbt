@@ -84,4 +84,5 @@ LEFT JOIN ena_metrics USING (date)
 LEFT JOIN ena_cashflow USING (date)
 LEFT JOIN tvl USING (date)
 LEFT JOIN supply_data USING (date)
+WHERE date < to_date(sysdate())
 ORDER BY 1 DESC
