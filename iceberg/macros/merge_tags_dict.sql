@@ -29,6 +29,8 @@
             '{{ k }}' as tag_key,
             '{{ v }}' as tag_value,
             current_timestamp as tagged_at
+            where
+                LOWER(database_name) != 'dev'
     ) s
     on lower(t.database_name) = lower(s.database_name)
        and lower(t.schema_name) = lower(s.schema_name)
