@@ -1,11 +1,11 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="HYPERLIQUID",
+        snowflake_warehouse="MEDIUM",
         unique_key=["transaction_hash", "trade_id", "order_id"],
     )
 }}
-WITH base AS (
+WITH node_fills AS (
     select
         DATE(TO_TIMESTAMP(parquet_raw:time::BIGINT/1000)) AS date,
         TO_TIMESTAMP(parquet_raw:time::BIGINT/1000) as trade_timestamp,
@@ -27,11 +27,54 @@ WITH base AS (
         parquet_raw:sz::FLOAT as size,
         _load_timestamp_utc as _load_timestamp_utc
     from {{ source('SNOWPIPE_DB', 'FACT_HYPERLIQUID_TRADES') }}
-    where
-        1=1
-        {% if is_incremental() %}
-        AND trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
-        {% endif %}
+), node_trades AS (
+    SELECT
+        DATE(parquet_raw:time::TIMESTAMP) as date,
+        TO_TIMESTAMP(parquet_raw:time::TIMESTAMP) as trade_timestamp,
+        side_info.value:user::VARCHAR as from_address,
+        parquet_raw:hash::VARCHAR as transaction_hash,
+        parquet_raw:coin::VARCHAR as coin,
+        side_info.value:oid::BIGINT as order_id,
+        parquet_raw:px::FLOAT as price,
+        parquet_raw:side::VARCHAR as side,
+        side_info.value:start_pos::FLOAT as start_position,
+        parquet_raw:sz::FLOAT as size,
+        _load_timestamp_utc as _load_timestamp_utc
+    FROM {{ source('PROD_LANDING', 'fact_hyperliquid_node_trades') }},
+    LATERAL FLATTEN(input => parquet_raw:side_info) side_info
+), node_fills_by_block_base AS (
+    SELECT
+        DATE(parquet_raw:block_time::TIMESTAMP) as date,
+        parquet_raw:block_time::TIMESTAMP as trade_timestamp,
+        parquet_raw:block_number::BIGINT as block_number,
+        events.value[0]::VARCHAR as from_address,
+        PARSE_JSON(TRANSLATE(events.value[1]::VARCHAR, '{}"', '[]\'')) as trade_data,
+        _load_timestamp_utc,
+    FROM {{source('SNOWPIPE_DB', 'FACT_HYPERLIQUID_NODE_FILLS_BY_BLOCK')}},
+    LATERAL FLATTEN(input => parquet_raw:events) events
+),
+node_fills_by_block AS (
+    SELECT
+        date,
+        trade_timestamp,
+        block_number,
+        from_address,
+        trade_data[0] AS coin,
+        trade_data[1] AS price,
+        trade_data[2] AS size,
+        trade_data[3] AS side,
+        trade_data[4] AS time,
+        trade_data[5] AS start_position,
+        trade_data[6] AS direction,
+        trade_data[7] AS fee,
+        trade_data[8] AS transaction_hash,
+        trade_data[9] AS order_id,
+        trade_data[10] AS crossed,
+        trade_data[11] AS closed_pnl,
+        trade_data[12] AS trade_id,
+        trade_data[13] AS fee_token,
+        _load_timestamp_utc
+    FROM node_fills_by_block_base
 ), metadata AS (
     SELECT 
         a.name,
@@ -40,10 +83,79 @@ WITH base AS (
     FROM {{ source('HYPERLIQUID_INFO', 'tokens') }} a
     INNER JOIN {{ source('HYPERLIQUID_INFO', 'universe') }} b
         ON a.index = b.index
+), unioned AS (
+    SELECT
+        coin,
+        date,
+        trade_timestamp,
+        from_address,
+        transaction_hash,
+        fee_token,
+        fee,
+        direction,
+        closed_pnl,
+        crossed,
+        trade_id,
+        order_id,
+        client_order_id,
+        side,
+        start_position,
+        price,
+        size,
+        _load_timestamp_utc
+    FROM node_fills 
+
+    UNION ALL
+
+    SELECT 
+        -- Add coin columns and null out those not in common
+        coin,
+        date,
+        trade_timestamp,
+        from_address,
+        transaction_hash,
+        NULL AS fee_token,
+        NULL AS fee,
+        NULL AS direction,
+        NULL AS closed_pnl,
+        NULL AS crossed,
+        NULL AS trade_id,
+        order_id,
+        NULL AS client_order_id,
+        side,
+        price,
+        start_position,
+        size,
+        _load_timestamp_utc
+    FROM node_trades
+
+    UNION ALL 
+
+    SELECT 
+        coin,
+        date,
+        trade_timestamp,
+        from_address,
+        transaction_hash,
+        fee_token,
+        fee,
+        direction,
+        closed_pnl,
+        crossed,
+        trade_id,
+        order_id,
+        NULL AS client_order_id,
+        side,
+        start_position,
+        price,
+        size,
+        _load_timestamp_utc
+    FROM node_fills_by_block
 )
+
 SELECT
-    COALESCE(metadata.name, base.coin) AS coin,
-    base.* EXCLUDE(coin)
-FROM base
+    COALESCE(metadata.name, unioned.coin) AS coin,
+    unioned.* EXCLUDE(coin)
+FROM unioned 
 LEFT JOIN metadata
-    ON base.coin = metadata.id
+    ON unioned.coin = metadata.id

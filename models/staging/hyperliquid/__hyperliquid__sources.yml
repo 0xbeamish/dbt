@@ -20,6 +20,7 @@ sources:
       - name: raw_hyperliquid_new_users
       - name: raw_hyperliquid_supply_data
       - name: raw_hyperliquid_open_interest
+      - name: fact_hyperliquid_node_trades
 
   - name: MANUAL_STATIC_TABLES
     schema: PROD
@@ -33,6 +34,7 @@ sources:
     database: SNOWPIPE_DB
     tables:
       - name: FACT_HYPERLIQUID_TRADES
+      - name: FACT_HYPERLIQUID_NODE_FILLS_BY_BLOCK
 
   - name: HYPERLIQUID_INFO
     schema: HYPERLIQUID_INFO
