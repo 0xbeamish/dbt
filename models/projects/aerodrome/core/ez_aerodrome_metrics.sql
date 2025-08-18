@@ -45,6 +45,7 @@ with swap_metrics as (
         locked_supply,
         total_supply,
         circulating_supply_native, 
+        issued_supply_native,
         buybacks_native, 
         buybacks
     FROM {{ ref('fact_aerodrome_supply_data') }}
@@ -148,6 +149,7 @@ SELECT
     , sp.total_supply AS total_supply_native
     , sp.locked_supply AS locked_supply_native
     , COALESCE(sp.pre_mine_unlocks, 0) AS premine_unlocks_native
+    , sp.issued_supply_native AS issued_supply_native
     , sp.circulating_supply_native AS circulating_supply_native
 
     -- Turnover Data

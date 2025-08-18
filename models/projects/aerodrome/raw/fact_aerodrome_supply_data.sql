@@ -68,6 +68,10 @@ select
     sum(coalesce(em.emissions, 0)) over (
         order by ds.date
         rows between unbounded preceding and current row
+    ) - coalesce(lsb.ve_aero_balance, 0) as issued_supply_native,
+    sum(coalesce(em.emissions, 0)) over (
+        order by ds.date
+        rows between unbounded preceding and current row
     ) - coalesce(lsb.ve_aero_balance, 0) as circulating_supply_native,
     coalesce(bb.buybacks_native, 0) as buybacks_native, 
     coalesce(bb.buybacks, 0) as buybacks
