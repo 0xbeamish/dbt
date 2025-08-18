@@ -21,3 +21,9 @@ sources:
     database: pc_dbt_db
     tables:
       - name: drift_daily_supply_data
+
+  - name: SOLANA_FLIPSIDE
+    schema: CORE
+    database: SOLANA_FLIPSIDE
+    tables:
+      - name: FACT_TRANSACTIONS
