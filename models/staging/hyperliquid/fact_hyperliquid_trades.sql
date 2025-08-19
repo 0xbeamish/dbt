@@ -159,3 +159,8 @@ SELECT
 FROM unioned 
 LEFT JOIN metadata
     ON unioned.coin = metadata.id
+WHERE
+    1=1
+    {% if is_incremental() %}
+    AND trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
+    {% endif %}
