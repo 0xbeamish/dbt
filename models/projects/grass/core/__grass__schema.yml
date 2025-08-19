@@ -57,9 +57,9 @@ models:
           severity: error
       - dbt_utils.recency:
           datepart: day
-          interval: 2
+          interval: 3
           field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
+          description: "Ensures that the date column contains at least one record from the last 3 days"
           severity: error
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)
@@ -73,9 +73,9 @@ models:
           severity: error
       - dbt_utils.recency:
           datepart: day
-          interval: 2
+          interval: 3
           field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
+          description: "Ensures that the date column contains at least one record from the last 3 days"
           severity: error
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)

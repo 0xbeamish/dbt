@@ -34,3 +34,5 @@ SELECT
     , TO_TIMESTAMP_NTZ(CURRENT_TIMESTAMP()) AS modified_on
 FROM date_spine
 LEFT JOIN data_collected USING (date)
+WHERE true
+AND date_spine.date < dateadd(day, -1, to_date(sysdate())) -- Grass API data lands 1 day late

@@ -60,5 +60,5 @@ LEFT JOIN data_collected USING (date)
 LEFT JOIN market_data USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
-AND date_spine.date < to_date(sysdate())
+AND date_spine.date < dateadd(day, -1, to_date(sysdate()))  -- Grass API data lands 1 day late
 
