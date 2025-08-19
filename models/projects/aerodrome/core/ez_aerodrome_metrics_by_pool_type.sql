@@ -5,6 +5,7 @@
         schema="core",
         warehouse="AERODROME",
         tags=["ez_metrics"],
+        alias="ez_metrics_by_pool_type",
     )
 }}
 

@@ -5,10 +5,10 @@
         database="ARTEMIS_ICEBERG",
         schema="AERODROME",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
-        alias="EZ_VOLUME_BY_CATEGORY",
+        alias="EZ_METRICS_BY_POOL_TYPE",
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
-            'order_by': 'date, category'
+            'order_by': 'date, pool_type'
         }) }}"
     )
 }}
@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM aerodrome.prod_core.ez_aerodrome_volume_by_category
+FROM aerodrome.prod_core.ez_metrics_by_pool_type
