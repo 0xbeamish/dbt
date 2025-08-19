@@ -79,7 +79,7 @@ SELECT
     , defillama_data.tvl
     , (fundamental_data.fees_native * eth_price.price) / fundamental_data.txns AS chain_avg_txn_fee
     , fundamental_data.median_txn_fee AS chain_median_txn_fee
-    , fundamental_data.dau_over_100 AS chain_dau_over_100_balance
+    , fundamental_data.dau_over_100 AS dau_over_100_balance
     , fundamental_data.sybil_users
     , fundamental_data.non_sybil_users
     , fundamental_data.returning_users
