@@ -61,7 +61,7 @@ WITH
     )
 
 SELECT
-    usde_metrics.date
+    date_spine.date
     , 'ethena' AS artemis_id
 
     -- Standardized Metrics

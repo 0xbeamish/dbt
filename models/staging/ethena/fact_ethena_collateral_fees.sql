@@ -1,3 +1,10 @@
+{{
+    config(
+        materialized='table',
+        snowflake_warehouse='ETHENA'
+    )
+}}
+
 select
     date(block_timestamp) as date,
     sum(
