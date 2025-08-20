@@ -21,5 +21,8 @@ from
             ('AUSD', 'AUSD1jCcCyPLybk1YnvPWsHQSrZ46dxwoMniN4N2UEB9', 6, 'agora-dollar', 0),
             ('sUSD', 'susdabGDNbhrnCa6ncrYo81u4s9GM8ecK2UwMyZiq4X', 6, 'solayer-usd', 0),
             ('USDG', '2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH', 6, 'global-dollar', 0),
-            ('BUIDL', 'GyWgeqpy5GueU2YbkE8xqUeVEokCMMCEeUrfbtMw6phr', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0)
+            ('BUIDL', 'GyWgeqpy5GueU2YbkE8xqUeVEokCMMCEeUrfbtMw6phr', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0),
+            ('GYEN', 'Crn4x1Y2HUKko7ox2EZMT6N2t2ZyH7eKtwkBGVnhEq1g', 6, 'gyen', 0),
+            ('BRZ', 'FtgGSFADXBtroxq8VCausXRr2of47QBf5AS1NtZCu4GD', 4, 'brz', 0),
+            ('EUROe', '2VhjJ9WxaGC3EZFwJG9BDUs9KxKCAjQY4vgd1qxgYWVg', 6, 'euroe-stablecoin', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
