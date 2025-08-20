@@ -21,7 +21,8 @@ WITH pumpfun_buybacks AS (
         )
       AND tx_to NOT IN (
             '6UJoY1CFEymoqMrnmBLeZoemBGiJcySNdR7Jyj2nF848',
-            '88uq8JNL6ANwmow1og7VQD4hte73Jpw8qsUP77BtF6iE'
+            '88uq8JNL6ANwmow1og7VQD4hte73Jpw8qsUP77BtF6iE',
+            'DM7aP6Edf2Ug7veSJ2STXjyMgbGPLSGKnhEQdTKePNne'
         )
       AND block_timestamp >= TIMESTAMP '2025-07-01'
       AND mint IN ('So11111111111111111111111111111111111111111')

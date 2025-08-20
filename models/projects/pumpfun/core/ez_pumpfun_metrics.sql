@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
  }}
@@ -55,6 +55,15 @@ with date_spine as (
         revenue
     from {{ ref('fact_pumpfun_buybacks') }}
 )
+, issued_supply_and_float as (
+    select
+        day as date,
+        initial_supply as initial_supply_native,
+        total_supply as total_supply_native,
+        issued_supply,
+        circulating_supply as circulating_supply_native
+    from {{ ref('fact_pumpfun_issued_supply_and_float') }}
+)
 
 
 , market_metrics as ( {{ get_coingecko_metrics("pump-fun") }})
@@ -91,6 +100,12 @@ select
     -- PUMP Buyback Metrics
     , pumpfun_buybacks.daily_received_pump as buybacks_native
 
+    -- Issued Supply Metrics
+    , issued_supply_and_float.initial_supply_native
+    , issued_supply_and_float.total_supply_native
+    , issued_supply_and_float.issued_supply as issued_supply_native
+    , issued_supply_and_float.circulating_supply_native
+
     --Token Turnover Metrics
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , market_metrics.token_turnover_fdv as token_turnover_fdv
@@ -104,6 +119,7 @@ left join pumpfun_metrics using(date)
 left join pumpswap_metrics using(date)
 left join market_metrics using(date)
 left join pumpfun_buybacks using(date)
+left join issued_supply_and_float using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
