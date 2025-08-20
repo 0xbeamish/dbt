@@ -227,7 +227,7 @@ models:
           column_name: chain
           description: "Ensures that the chain column is not null for by_chain tables"
           severity: error
-  - name: ez_aerodrome_volume_by_category
+  - name: ez_aerodrome_metrics_by_category
     description: "This table stores volume metrics by FX Pair categories"
     columns:
       - *spot_volume
@@ -240,7 +240,7 @@ models:
           column_name: category
           severity: error
 
-  - name: ez_aerodrome_volume_by_pool_type
+  - name: ez_aerodrome_metrics_by_pool_type
     description: "This table stores volume metrics by pool type"
     columns:
       - *spot_volume
