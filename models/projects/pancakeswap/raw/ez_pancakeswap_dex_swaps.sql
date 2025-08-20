@@ -45,3 +45,4 @@ select
     dex_swaps.fee_percent
 from dex_swaps
 where dex_swaps.block_timestamp::date < to_date(sysdate())
+    and dex_swaps.trading_volume < 100000000000
