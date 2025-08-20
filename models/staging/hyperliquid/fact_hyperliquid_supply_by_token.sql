@@ -1,0 +1,45 @@
+{{
+    config(
+        materialized = 'incremental',
+        unique_key = ['date', 'token'],
+        incremental_strategy = 'merge',
+    )
+}}
+
+WITH arbitrum_bridge_supply AS (
+    SELECT 
+        DATE
+        , symbol AS token
+        , SUM(stablecoin_supply) AS supply
+    FROM {{ ref('ez_arbitrum_stablecoin_metrics_by_address_with_labels') }}
+    WHERE LOWER(address) = LOWER('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7') -- Hyperliquid: Deposit Bridge 2
+    {% if is_incremental() %}
+        AND date >= (SELECT MAX(this.date) FROM {{ this }} as this)
+    {% endif %}
+    GROUP BY 1, 2 -- including this as there are two USDC addresses
+)
+
+, usdt_bridge_supply AS (
+    SELECT 
+        DATE
+        , 'USDT0' AS token
+        , stablecoin_supply AS supply
+    FROM {{ ref('ez_hyperevm_stablecoin_metrics_by_address_with_labels') }}
+    WHERE address = '0x200000000000000000000000000000000000010c' -- this is the USDT0 system address on HyperEVM
+    {% if is_incremental() %}
+        AND date >= (SELECT MAX(this.date) FROM {{ this }} as this)
+    {% endif %}
+)
+
+, unioned AS (
+    SELECT * FROM arbitrum_bridge_supply
+    UNION ALL
+    SELECT * FROM usdt_bridge_supply
+)
+
+SELECT 
+    date
+    , token
+    , SUM(supply) AS supply
+FROM unioned
+GROUP BY 1, 2

@@ -60,30 +60,50 @@ node_fills_by_block AS (
         block_number,
         from_address,
         trade_data[0] AS coin,
-        trade_data[1] AS price,
-        trade_data[2] AS size,
+        trade_data[1]::FLOAT AS price,
+        trade_data[2]::FLOAT AS size,
         trade_data[3] AS side,
         trade_data[4] AS time,
-        trade_data[5] AS start_position,
+        trade_data[5]::FLOAT AS start_position,
         trade_data[6] AS direction,
-        trade_data[7] AS fee,
+        trade_data[7]::FLOAT AS fee,
         trade_data[8] AS transaction_hash,
         trade_data[9] AS order_id,
         trade_data[10] AS crossed,
-        trade_data[11] AS closed_pnl,
+        trade_data[11]::FLOAT AS closed_pnl,
         trade_data[12] AS trade_id,
         trade_data[13] AS fee_token,
         _load_timestamp_utc
     FROM node_fills_by_block_base
-), metadata AS (
+)
+, metadata AS (
+    WITH all_mappings AS (
+        SELECT 
+            a.name,
+            a.index,
+            b.name AS id,
+            b.tokens::ARRAY AS token_array,
+            b.tokens[0]::INT AS base_asset_index,
+            b.tokens[1]::INT AS quote_asset_index
+        FROM {{ source('HYPERLIQUID_INFO', 'tokens') }} a
+        LEFT JOIN {{ source('HYPERLIQUID_INFO', 'universe') }} b
+            ON a.index = b.index
+    )
+
     SELECT 
-        a.name,
-        a.index,
-        b.name AS id
-    FROM {{ source('HYPERLIQUID_INFO', 'tokens') }} a
-    INNER JOIN {{ source('HYPERLIQUID_INFO', 'universe') }} b
-        ON a.index = b.index
-), unioned AS (
+        am.id
+        , am.base_asset_index
+        , t.name AS base_asset
+        , am.quote_asset_index
+        , t2.name AS quote_asset
+    FROM all_mappings am 
+    LEFT JOIN {{ source('HYPERLIQUID_INFO', 'tokens') }} t
+        ON am.base_asset_index = t.index
+    LEFT JOIN {{ source('HYPERLIQUID_INFO', 'tokens') }} t2
+        ON am.quote_asset_index = t2.index
+)
+
+, unioned AS (
     SELECT
         coin,
         date,
@@ -154,9 +174,30 @@ node_fills_by_block AS (
 )
 
 SELECT
-    COALESCE(metadata.name, unioned.coin) AS coin,
-    unioned.* EXCLUDE(coin)
-FROM unioned 
+    date,
+    trade_timestamp,
+    from_address,
+    transaction_hash,
+    coalesce(metadata.base_asset, unioned.coin) as base_asset,
+    coalesce(metadata.quote_asset, 'USDC') as quote_asset,
+    fee_token,
+    fee,
+    direction,
+    case 
+        when direction in ('Buy', 'Sell') then 'spot'
+        else 'perp'
+    end as trade_type,
+    closed_pnl,
+    crossed,
+    trade_id,
+    order_id,
+    client_order_id,
+    side,
+    start_position,
+    price,
+    size,
+    _load_timestamp_utc
+FROM unioned
 LEFT JOIN metadata
     ON unioned.coin = metadata.id
 WHERE

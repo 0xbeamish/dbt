@@ -9,38 +9,78 @@
     )
 }}
 
-with
-    perp_volume_data as (
-        select date, trading_volume as perp_volume, token
-        from {{ ref("fact_hyperliquid_trading_volume") }}
-    )
-    , open_interest_data as (
-        select date, open_interest, token
-        from {{ ref("fact_hyperliquid_open_interest") }}
-    )
-    , daily_transactions_data as (
-        select date, trades, token
-        from {{ ref("fact_hyperliquid_daily_transactions") }}
-    )
-    , unique_traders_data as (
-        select date, total_unique_traders, token
-        from {{ ref("fact_hyperliquid_unique_traders") }}
-    )
+with distinct_tokens as (
+    select distinct base_asset as token
+    from {{ ref('fact_hyperliquid_trades') }}
+)
+, date_spine AS (
+    select 
+        ds.date 
+        , dt.token
+    from {{ ref('dim_date_spine') }} ds
+    cross join distinct_tokens dt 
+    where ds.date >= '2023-06-13'
+    and ds.date < to_date(sysdate())
+    order by 1
+)
+, perp_volume_data as (
+    select date, trading_volume as perp_volume, token
+    from {{ ref("fact_hyperliquid_trading_volume") }}
+)
+, open_interest_data as (
+    select date, open_interest, token
+    from {{ ref("fact_hyperliquid_open_interest") }}
+)
+, daily_transactions_data as (
+    select date, trades, token
+    from {{ ref("fact_hyperliquid_daily_transactions") }}
+)
+, unique_traders_data as (
+    select date, total_unique_traders, token
+    from {{ ref("fact_hyperliquid_unique_traders") }}
+)
+, trading_fees as (
+    select *
+    from {{ ref('fact_hyperliquid_trading_fees_by_token' )}}
+)
+, volume_by_base_asset_and_trade_type as (
+    select date, token, trade_type, volume
+    from {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type' )}}
+)
 
 select
-    unique_traders_data.date
+    ds.date
     , 'hyperliquid' as artemis_id
-    , coalesce(perp_volume_data.token, open_interest_data.token, daily_transactions_data.token, unique_traders_data.token) as token
+    , ds.token as token
 
     -- Usage data
     , unique_traders_data.total_unique_traders as perp_dau
     , daily_transactions_data.trades as perp_txns
-    , perp_volume_data.perp_volume as perp_volume
+    -- for usdc and usdt0, need to use quote asset volume
+    , case
+        when ds.token IN ('USDC', 'USDT0') then pv.volume
+        else perp_volume_data.perp_volume 
+    end as perp_volume
+    , sv.volume as spot_volume
+
+    -- Financial Metrics
+    , trading_fees.fees as fees
 
     -- Bespoke Metrics
     , open_interest_data.open_interest
-    
-from unique_traders_data
+from date_spine ds
+left join unique_traders_data using (date, token)
 left join perp_volume_data using (date, token)
 left join open_interest_data using (date, token)
 left join daily_transactions_data using (date, token)
+left join trading_fees using (date, token)
+left join volume_by_base_asset_and_trade_type sv
+    on ds.date = sv.date
+    and ds.token = sv.token
+    and sv.trade_type = 'spot'
+left join volume_by_base_asset_and_trade_type pv
+    on ds.date = pv.date
+    and ds.token = pv.token
+    and pv.trade_type = 'perp'
+where true
+    and ds.date < to_date(sysdate())
