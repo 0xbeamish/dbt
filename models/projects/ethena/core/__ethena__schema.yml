@@ -22,9 +22,10 @@ column_definitions:
 
   foundation_fee_allocation: &foundation_fee_allocation
     name: foundation_fee_allocation
-    description: "Revenue allocated to a foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
+    description: "The portion of yield fees that are routed to the Copper wallet and all collateral fees."
     tags:
       - artemis_gaap
+      - override
 
   market_cap: &market_cap
     name: market_cap
@@ -34,9 +35,10 @@ column_definitions:
 
   other_fee_allocation: &other_fee_allocation
     name: other_fee_allocation
-    description: "Revenue distributed to other parties of the protocol."
+    description: "The portion of yield fees that are routed to the Ethena Reserve Fund"
     tags:
       - artemis_gaap
+      - override
 
   price: &price
     name: price
@@ -67,6 +69,13 @@ column_definitions:
     description: "The number of transactions on a chain"
     tags:
       - artemis_gaap
+
+  staking_fee_allocation: &staking_fee_allocation
+    name: staking_fee_allocation
+    description: "The portion of yield fees that are routed to the sUSDe stakers."
+    tags:
+      - artemis_gaap
+      - override
 
   token_turnover_circulating: &token_turnover_circulating
     name: token_turnover_circulating
@@ -136,6 +145,7 @@ models:
       - *stablecoin_dau
       - *stablecoin_total_supply
       - *stablecoin_txns
+      - *staking_fee_allocation
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume

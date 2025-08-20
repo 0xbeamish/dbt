@@ -30,21 +30,17 @@ WITH
             , stablecoin_dau
         FROM {{ ref("ez_usde_metrics") }}
     )
-    , ena_metrics AS (
+    , ena_fees AS (
         SELECT
             date
-            , SUM(collateral_fees.collateral_fee) AS collateral_fee
-            , SUM(yield_fees.fees) AS yield_fees
-        FROM  {{ ref("fact_ethena_yield_fees") }} yield_fees
-        LEFT JOIN  {{ ref("fact_ethena_collateral_fees") }} collateral_fees USING(date)
-        GROUP BY 1
-    )
-    , ena_cashflow AS (
-        SELECT
-            date
-            , service_fee_allocation
-            , foundation_fee_allocation
-        FROM {{ ref("fact_ethena_yield_fees") }}
+            , COALESCE(yf.yield_fees, 0) AS yield_fees
+            , COALESCE(cf.collateral_fees, 0) AS collateral_fees
+            , COALESCE(yf.other_fee_allocation, 0) AS other_fee_allocation
+            , COALESCE(yf.foundation_fee_allocation, 0) + COALESCE(cf.collateral_fees, 0) AS foundation_fee_allocation
+            , COALESCE(yf.staking_fee_allocation, 0) AS staking_fee_allocation
+        FROM date_spine
+        LEFT JOIN {{ ref("fact_ethena_yield_fees") }} yf USING (date)
+        LEFT JOIN  {{ ref("fact_ethena_collateral_fees") }} cf USING (date)
     )
     , tvl AS (
         SELECT
@@ -81,11 +77,12 @@ SELECT
     , tvl.stablecoin_total_supply AS tvl
 
     -- Fee Data
-    , ena_metrics.collateral_fee AS collateral_fee
-    , ena_metrics.yield_fees AS yield_fees
-    , COALESCE(ena_metrics.collateral_fee, 0) + COALESCE(ena_metrics.yield_fees, 0) AS fees
-    , ena_cashflow.foundation_fee_allocation AS foundation_fee_allocation
-    , ena_cashflow.service_fee_allocation AS other_fee_allocation
+    , ena_fees.collateral_fees AS collateral_fees
+    , ena_fees.yield_fees AS yield_fees
+    , ena_fees.collateral_fees + ena_fees.yield_fees AS fees
+    , ena_fees.other_fee_allocation AS other_fee_allocation
+    , ena_fees.foundation_fee_allocation AS foundation_fee_allocation
+    , ena_fees.staking_fee_allocation AS staking_fee_allocation
 
     -- Financial Statements
     , 0 as revenue
@@ -105,8 +102,7 @@ SELECT
     , sysdate() as modified_on
 FROM date_spine
 LEFT JOIN usde_metrics USING (date)
-LEFT JOIN ena_metrics USING (date)
-LEFT JOIN ena_cashflow USING (date)
+LEFT JOIN ena_fees USING (date)
 LEFT JOIN tvl USING (date)
 LEFT JOIN market_data USING (date)
 LEFT JOIN supply_data USING (date)

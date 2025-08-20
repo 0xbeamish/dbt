@@ -5,15 +5,15 @@
     )
 }}
 
-select
-    date(block_timestamp) as date,
-    sum(
-        CAST(decoded_log:jlpplus_amount AS INT) / 1e21
-        -- This is actually the usde amount, but the decoder changes it to 'jlpplus_amount' instead. 
-    ) as collateral_fee
-from {{ref('fact_ethereum_decoded_events')}}
-where
-    lower(contract_address) = lower('0x2cc440b721d2cafd6d64908d6d8c4acc57f8afc3')
-    and event_name = 'Mint'
-group by date(block_timestamp)
-order by date(block_timestamp) desc
+SELECT
+    DATE(block_timestamp) AS date
+    , SUM(decoded_log:usde_amount::float/1e21) AS collateral_fees
+FROM ethereum_flipside.core.ez_decoded_event_logs
+WHERE 1=1
+    AND LOWER(contract_address) IN (
+                                    LOWER('0x2cc440b721d2cafd6d64908d6d8c4acc57f8afc3') --MintAndRedeemV1
+                                    , LOWER('0xe3490297a08d6fC8Da46Edb7B6142E4F461b62D3') --MintAndRedeemV2
+                                )
+    AND event_name = 'Mint'
+GROUP BY 1
+ORDER BY 1 DESC
