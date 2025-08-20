@@ -35,6 +35,7 @@ with trading_volume_by_pool as (
         sum(trading_volume_by_pool.gas_cost_native) as gas_cost_native,
         sum(trading_volume_by_pool.gas_cost_usd) as gas_cost_usd
     from trading_volume_by_pool
+    where trading_volume_by_pool.trading_volume < 100000000000
     group by trading_volume_by_pool.date, trading_volume_by_pool.chain
 )
 , tvl_by_pool as (

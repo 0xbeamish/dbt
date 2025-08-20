@@ -49,6 +49,7 @@ with
             , SUM(trading_volume_pool.gas_cost_native) AS gas_cost_native
             , SUM(trading_volume_pool.gas_cost_usd) AS gas_cost_usd
         FROM trading_volume_pool
+        WHERE trading_volume_pool.trading_volume BETWEEN 0 AND 100000000000
         GROUP BY trading_volume_pool.date
     )
     , tvl_by_pool AS (

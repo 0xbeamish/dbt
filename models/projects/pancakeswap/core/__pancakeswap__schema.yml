@@ -6,7 +6,7 @@ version: 2
 column_definitions:
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -32,7 +32,7 @@ column_definitions:
 
   foundation_fee_allocation: &foundation_fee_allocation
     name: foundation_fee_allocation
-    description: "Revenue allocated to a foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
+    description: "Fees allocated to a centralized foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
     tags:
       - artemis_gaap
 
@@ -44,7 +44,7 @@ column_definitions:
 
   lp_fee_allocation: &lp_fee_allocation
     name: lp_fee_allocation
-    description: "Revenue distributed to liquidity providers of the protocol."
+    description: "Fees distributed to liquidity providers of the protocol."
     tags:
       - artemis_gaap
 

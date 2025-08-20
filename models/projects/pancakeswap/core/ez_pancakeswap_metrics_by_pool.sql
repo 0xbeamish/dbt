@@ -111,3 +111,4 @@ from tvl_by_pool
 left join trading_volume_pool using(date, chain, version, pool)
 left join fees_revenue using (date, chain, version, pool)
 where tvl_by_pool.date < to_date(sysdate())
+    and trading_volume_pool.trading_volume < 100000000000
