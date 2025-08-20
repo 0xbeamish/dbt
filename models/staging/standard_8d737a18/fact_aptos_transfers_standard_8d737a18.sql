@@ -1,4 +1,8 @@
 {{config(materialized="incremental", snowflake_warehouse="APTOS_LG", unique_key=["transaction_hash", "transfer_index"])}}
 
-{{ standard_8d737a18_transfers('aptos') }}
+with aptos_transfers as (
+    {{ standard_8d737a18_transfers('aptos') }}
+)
+
+select * from aptos_transfers
 

@@ -365,7 +365,7 @@ SELECT
     r.block_number,
     r.block_timestamp,
     r.tx_hash AS transaction_hash,
-    NULL AS transaction_index,
+    t.version AS transaction_index,
     r.event_index,
     r.token_address AS contract_address,
     r.from_address,
@@ -382,4 +382,6 @@ LEFT JOIN token_meta m
 LEFT JOIN aptos_flipside.price.ez_hourly_token_prices p
        ON DATE_TRUNC('hour', r.block_timestamp) = p.hour
       AND LOWER(r.token_address) = LOWER(p.token_address)
+LEFT JOIN aptos_flipside.core.fact_transactions t
+       ON r.tx_hash = t.tx_hash
 WHERE r.rn = 1
