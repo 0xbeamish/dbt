@@ -6,7 +6,7 @@
         schema="core",
         alias="ez_metrics",
         incremental_strategy="merge",
-        unique_key="date",
+        unique_key=["date", "artemis_id"],
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
@@ -193,6 +193,9 @@ select
     -- Bespoke Metrics
     , open_interest_data.open_interest
     , new_users_data.new_users as new_users
+    , revenue / dau as average_revenue_per_user
+    , volume / revenue as take_rate
+    , txns / dau as transaction_per_user
 
     -- timestamp columns
     , sysdate() as created_on

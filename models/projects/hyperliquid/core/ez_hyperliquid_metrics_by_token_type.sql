@@ -9,8 +9,22 @@
     )
 }}
 
-with
-    perp_volume_data as (
+with 
+    distinct_tokens as (
+        select distinct base_asset as token
+        from {{ ref('fact_hyperliquid_trades') }}
+    )
+    , date_token_spine AS (
+        select 
+            ds.date 
+            , dt.token
+        from {{ ref('dim_date_spine') }} ds
+        cross join distinct_tokens dt 
+        where ds.date >= '2023-06-13'
+        and ds.date < to_date(sysdate())
+        order by 1
+    )
+    , perp_volume_data as (
         select date, trading_volume as perp_volume, token
         from {{ ref("fact_hyperliquid_trading_volume") }}
     )
@@ -26,18 +40,28 @@ with
         select date, total_unique_traders, token
         from {{ ref("fact_hyperliquid_unique_traders") }}
     )
+    , volume_by_base_asset_and_trade_type as (
+        select date, token, trade_type, volume
+        from {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type' )}}
+    )
     , combined_data as (
         select
-            date
-            , token
+            ds.date
+            , ds.token
+            , sv.volume as spot_volume
             , perp_volume
             , open_interest
             , trades
             , total_unique_traders
-        from perp_volume_data
+        from date_token_spine ds
         left join open_interest_data using (date, token)
         left join daily_transactions_data using (date, token)
         left join unique_traders_data using (date, token)
+        left join perp_volume_data using (date, token)
+        left join volume_by_base_asset_and_trade_type sv
+            on ds.date = sv.date
+            and ds.token = sv.token
+            and sv.trade_type = 'spot'
     )
     , token_groups as (
         select
@@ -56,7 +80,8 @@ with
     , combined_data_by_token_group as (
         select
             date
-            , coalesce(token_grouped, 'Others') as token
+            , coalesce(token_grouped, 'Others') as token_type
+            , sum(spot_volume) as spot_volume
             , sum(perp_volume) as perp_volume
             , sum(open_interest) as open_interest
             , sum(trades) as perp_txns
@@ -68,10 +93,11 @@ with
 
 select
     date
-    , token
+    , token_type
+    , spot_volume
     , perp_volume
     , open_interest
     , perp_txns
     , perp_dau
 from combined_data_by_token_group
-order by date, token
+order by date, token_type

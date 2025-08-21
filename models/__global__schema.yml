@@ -465,3 +465,11 @@ column_definitions:
       description: "The average swap size on a launchpad"
     - name: aggregated_fdmc
       description: "The aggregated fully diluted market cap of a launchpad"
+
+  bespoke_metrics:
+    - name: average_revenue_per_user
+      description: "The average revenue per user for a project"
+    - name: take_rate
+      description: "The take rate for a project"
+    - name: transaction_per_user
+      description: "The number of transactions per user for a project"

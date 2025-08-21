@@ -16,10 +16,10 @@ with
         from latest_source_json, lateral flatten(input => parse_json(source_json))
     )
 select
-    name
-    , auction_fees
-    , date
+    date
+    , sum(auction_fees) as auction_fees
     , 'hyperliquid' as app
     , 'hyperliquid' as chain
     , 'DeFi' as category
 from extracted_fees
+group by date
