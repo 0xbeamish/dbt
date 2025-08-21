@@ -1,0 +1,8 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_heaven_fees_and_volume
+      - name: raw_heaven_coins_minted
+      - name: raw_heaven_active_addresses
