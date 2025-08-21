@@ -45,10 +45,19 @@ def normalize_test_definition(test_def):
         return normalized
     return test_def
 
+def get_test_type(test_def):
+    """Extract the test type from a test definition"""
+    if isinstance(test_def, dict):
+        if len(test_def) == 1:
+            test_name = next(iter(test_def.keys()))
+            return test_name
+    return None
+
 def tests_are_equivalent(test1, test2):
     """
     Compare two test definitions to determine if they are equivalent.
-    Ignores severity and description differences for comparison.
+    For recency tests, considers them equivalent if they're both recency tests (ignoring interval).
+    For other tests, ignores severity and description differences for comparison.
     """
     def clean_for_comparison(test_def):
         """Remove severity and description for comparison purposes"""
@@ -63,9 +72,36 @@ def tests_are_equivalent(test1, test2):
             return cleaned
         return test_def
     
-    # Normalize both tests
-    norm1 = normalize_test_definition(clean_for_comparison(test1))
-    norm2 = normalize_test_definition(clean_for_comparison(test2))
+    def extract_test_core(test_def):
+        """Extract the core test definition, handling both old and new formats"""
+        if isinstance(test_def, dict):
+            # Handle case where test_def has a single key (test name) with nested config
+            if len(test_def) == 1:
+                test_name, test_config = next(iter(test_def.items()))
+                if isinstance(test_config, dict):
+                    # Return the test structure without severity/description
+                    core_config = clean_for_comparison(test_config)
+                    return {test_name: core_config}
+                else:
+                    return {test_name: test_config}
+            else:
+                # Handle flat structure - clean each key-value pair
+                return clean_for_comparison(test_def)
+        return test_def
+    
+    # Special handling for recency tests - consider them equivalent if both are recency tests
+    test1_type = get_test_type(test1)
+    test2_type = get_test_type(test2)
+    
+    if test1_type and test2_type:
+        # If both are recency tests (dbt_utils.recency), consider them equivalent
+        if ('recency' in test1_type and 'recency' in test2_type):
+            return True
+    
+    # For non-recency tests, do the full comparison
+    # Extract and normalize both tests
+    norm1 = normalize_test_definition(extract_test_core(test1))
+    norm2 = normalize_test_definition(extract_test_core(test2))
     
     return norm1 == norm2
 
