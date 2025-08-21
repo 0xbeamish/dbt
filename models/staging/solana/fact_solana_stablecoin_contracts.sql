@@ -24,5 +24,12 @@ from
             ('BUIDL', 'GyWgeqpy5GueU2YbkE8xqUeVEokCMMCEeUrfbtMw6phr', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0),
             ('GYEN', 'Crn4x1Y2HUKko7ox2EZMT6N2t2ZyH7eKtwkBGVnhEq1g', 6, 'gyen', 0),
             ('BRZ', 'FtgGSFADXBtroxq8VCausXRr2of47QBf5AS1NtZCu4GD', 4, 'brz', 0),
-            ('EUROe', '2VhjJ9WxaGC3EZFwJG9BDUs9KxKCAjQY4vgd1qxgYWVg', 6, 'euroe-stablecoin', 0)
+            ('EUROe', '2VhjJ9WxaGC3EZFwJG9BDUs9KxKCAjQY4vgd1qxgYWVg', 6, 'euroe-stablecoin', 0),
+            ('IDRX', 'idrxTdNftk6tYedPv2M7tCFHBVCpk5rkiNRd8yUArhr', 2, 'idrx', 0),
+            ('cNGN', '52GzcLDMfBveMRnWXKX7U3Pa5Lf7QLkWWvsJRDjWDBSk', 2, 'celo-nigerian-naira', 0),
+            ('ZARP', 'dngKhBQM3BGvsDHKhrLnjvRKfY5Q7gEnYGToj9Lk8rk', 6, 'zarp-stablecoin', 0),
+            ('TRYB', 'A94X2fRy3wydNShU4dRaDyap2UuoeWJGWyATtyp61WZf', 6, 'bilira', 0),
+            ('MXNe', '6zYgzrT7X2wi9a9NeMtUvUWLLmf2a8vBsbYkocYdB9wa', 9, 'real-mxn', 0),
+            ('VGBP', '5H4voZhzySsVvwVYDAKku8MZGuYBC7cXaBKDPW4YHWW1', 9, 'vnx-british-pound', 0),
+            ('VCHF', 'AhhdRu5YZdjVkKR3wbnUDaymVQL2ucjMQ63sZ3LFHsch', 9, 'vnx-swiss-franc', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
