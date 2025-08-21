@@ -24,8 +24,8 @@ WITH
     , ena_metrics AS (
         SELECT
             date
-            , SUM(collateral_fees.collateral_fee) AS collateral_fee
-            , SUM(yield_fees.fees) AS yield_fees
+            , SUM(collateral_fees.collateral_fees) AS collateral_fees
+            , SUM(yield_fees.yield_fees) AS yield_fees
         FROM  {{ ref("fact_ethena_yield_fees") }} yield_fees
         LEFT JOIN  {{ ref("fact_ethena_collateral_fees") }} collateral_fees USING(date)
         GROUP BY 1
@@ -33,7 +33,8 @@ WITH
     , ena_cashflow AS (
         SELECT
             date
-            , service_fee_allocation
+            , other_fee_allocation
+            , staking_fee_allocation
             , foundation_fee_allocation
         FROM {{ ref("fact_ethena_yield_fees") }}
     )
@@ -63,11 +64,12 @@ SELECT
     , tvl.stablecoin_total_supply AS tvl
 
     -- Fee Data
-    , ena_metrics.collateral_fee AS collateral_fee
+    , ena_metrics.collateral_fees AS collateral_fees
     , ena_metrics.yield_fees AS yield_fees
-    , COALESCE(ena_metrics.collateral_fee, 0) + COALESCE(ena_metrics.yield_fees, 0) AS fees
+    , COALESCE(ena_metrics.collateral_fees, 0) + COALESCE(ena_metrics.yield_fees, 0) AS fees
     , ena_cashflow.foundation_fee_allocation AS foundation_fee_allocation
-    , ena_cashflow.service_fee_allocation AS other_fee_allocation
+    , ena_cashflow.other_fee_allocation AS other_fee_allocation
+    , ena_cashflow.staking_fee_allocation AS staking_fee_allocation
 
     -- Financial Statements
     , 0 as revenue
