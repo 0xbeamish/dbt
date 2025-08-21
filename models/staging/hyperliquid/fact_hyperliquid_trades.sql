@@ -143,8 +143,8 @@ node_fills_by_block AS (
         order_id,
         NULL AS client_order_id,
         side,
-        price,
         start_position,
+        price,
         size,
         _load_timestamp_utc
     FROM node_trades
@@ -205,3 +205,4 @@ WHERE
     {% if is_incremental() %}
     AND trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
     {% endif %}
+QUALIFY ROW_NUMBER() OVER (PARTITION BY transaction_hash, trade_id, order_id ORDER BY _load_timestamp_utc DESC) = 1

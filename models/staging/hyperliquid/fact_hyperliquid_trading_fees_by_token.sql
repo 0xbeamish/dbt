@@ -1,7 +1,7 @@
 {{
     config(
         materialized = 'incremental',
-        unique_key = ['date', 'fee_token'],
+        unique_key = ['date', 'token'],
         incremental_strategy = 'merge',
     )
 }}

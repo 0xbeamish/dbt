@@ -2,12 +2,12 @@
     config(
         materialized = 'incremental',
         incremental_strategy = 'merge',
-        unique_key = ['date'],
+        unique_key = ['date', 'token'],
     )
 }}
 
 SELECT 
-    DATE
+    date
     , quote_asset AS token
     , COUNT(DISTINCT(from_address)) AS daily_active_addresses
     , SUM(size * price) AS volume
