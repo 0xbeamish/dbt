@@ -117,9 +117,9 @@ SELECT
     -- Supply Metrics
     , coalesce(stats.mints_native, 0) as gross_emissions_native
     , daily_supply_data.premine_unlocks_native as premine_unlocks_native
-    , stats.burn_native as burns_native
-    , stats.mints_native + daily_supply_data.premine_unlocks_native - stats.burn_native as net_supply_change_native
-    , sum(stats.mints_native + daily_supply_data.premine_unlocks_native - stats.burn_native) over (order by daily_supply_data.date) as circulating_supply_native
+    , coalesce(stats.burn_native, 0) as burns_native
+    , coalesce(stats.mints_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(stats.burn_native, 0) as net_supply_change_native
+    , sum(coalesce(stats.mints_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(stats.burn_native, 0)) over (order by daily_supply_data.date) as circulating_supply_native
 
     -- Timestamp Columns
     , sysdate() as created_on

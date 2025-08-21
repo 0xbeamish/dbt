@@ -6,7 +6,7 @@ version: 2
 column_definitions:
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -120,6 +120,21 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_hivemapper_metrics_by_chain
     description: "This table stores metrics for the HIVEMAPPER protocol"
     columns:
@@ -131,3 +146,22 @@ models:
       - *revenue
       - *service_fee_allocation
       - *token_volume
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error

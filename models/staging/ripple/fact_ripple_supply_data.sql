@@ -7,7 +7,7 @@ with a as (
         , a.value:undistributed::number as undistributed
         , row_number() over (partition by date order by extraction_date desc) as rn
     FROM
-    landing_database.prod_landing.raw_ripple_supply_data,
+    {{ source('PROD_LANDING', 'raw_ripple_supply_data') }},
     lateral flatten (input => parse_json(source_json)['rows']) a
     QUALIFY rn = 1
     ORDER BY date DESC
@@ -15,7 +15,7 @@ with a as (
 , date_spine as (
     SELECT
         date
-    FROM pc_dbt_db.prod.dim_date_spine
+    FROM {{ ref('dim_date_spine') }}
     WHERE date between (SELECT MIN(date) FROM a) AND to_date(sysdate())
 )
 , sparse as (

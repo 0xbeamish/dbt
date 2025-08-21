@@ -65,7 +65,7 @@ with base_rewards as (
         date
         , daily_staking_rewards as daily_staking_rewards
         , native_token_burn as burns_native
-    FROM agg_daily_ethereum_revenue
+    FROM {{ ref("agg_daily_ethereum_revenue") }}
     left join staking_rewards using(date)
 
 )
