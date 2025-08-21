@@ -195,7 +195,7 @@ select
     , new_users_data.new_users as new_users
     , revenue / dau as average_revenue_per_user
     , volume / revenue as take_rate
-    , txns / dau as transaction_per_user
+    , txns / dau as transactions_per_user
 
     -- timestamp columns
     , sysdate() as created_on

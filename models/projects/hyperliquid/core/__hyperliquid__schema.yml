@@ -187,8 +187,8 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  transaction_per_user: &transaction_per_user
-    name: transaction_per_user
+  transactions_per_user: &transactions_per_user
+    name: transactions_per_user
     description: "The number of transactions per user for a project"
 
   tvl: &tvl
@@ -301,7 +301,7 @@ models:
       - *total_staked
       - *total_staked_native
       - *total_supply_native
-      - *transaction_per_user
+      - *transactions_per_user
       - *tvl
     tests:
       - not_null:
