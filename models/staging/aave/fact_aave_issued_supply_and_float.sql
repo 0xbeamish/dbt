@@ -47,8 +47,8 @@ filled_data AS (
 SELECT 
     date,
     16000000 AS max_supply,
-    16000000 AS total_supply_to_date,
     migration_balance AS uncreated_tokens,
+    16000000 - migration_balance AS total_supply_to_date,
     0 AS cumulative_burns,
     foundation_balance AS foundation_balance,
     16000000 - foundation_balance - migration_balance AS issued_supply,
