@@ -18,9 +18,7 @@ WITH latest_per_day AS (
   FROM {{ source("SOLANA_FLIPSIDE", "fact_token_balances") }}
   WHERE LOWER(MINT) = LOWER('4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R')
     AND LOWER(ACCOUNT_ADDRESS) IN (
-      LOWER('fArUAncZwVbMimiWv5cPUfFsapdLd8QMXZE4VXqFagR'), -- uncreated
-      LOWER('HoVhs7NAzcAaavr2tc2aaTynJ6kwhdfC2B2Z7EthKpeo'), -- foundation
-      LOWER('HuBBhoS81jyHTKMbhz8B3iYa8HSNShnRwXRzPzmFFuFr'),
+      LOWER('fArUAncZwVbMimiWv5cPUfFsapdLd8QMXZE4VXqFagR'), -- mining reserve
       LOWER('DmKR61BQk5zJTNCK9rrt8fM8HrDH6DSdE3Rt7sXKoAKb') -- partnership
     )
 ),
@@ -44,8 +42,6 @@ pivoted AS (
   SELECT
     d.date,
     MAX(CASE WHEN LOWER(b.account_address) = LOWER('fArUAncZwVbMimiWv5cPUfFsapdLd8QMXZE4VXqFagR') THEN b.balance END) AS uncreated,
-    MAX(CASE WHEN LOWER(b.account_address) = LOWER('HoVhs7NAzcAaavr2tc2aaTynJ6kwhdfC2B2Z7EthKpeo') THEN b.balance END) AS foundation,
-    MAX(CASE WHEN LOWER(b.account_address) = LOWER('HuBBhoS81jyHTKMbhz8B3iYa8HSNShnRwXRzPzmFFuFr')  THEN b.balance END) AS vested,
     MAX(CASE WHEN LOWER(b.account_address) = LOWER('DmKR61BQk5zJTNCK9rrt8fM8HrDH6DSdE3Rt7sXKoAKb') THEN b.balance END) AS partnership_fund
   FROM dates d
   LEFT JOIN daily_balances b
@@ -57,8 +53,6 @@ forward_filled AS (
   SELECT
     date,
     LAST_VALUE(uncreated  IGNORE NULLS) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS uncreated_ff,
-    LAST_VALUE(foundation IGNORE NULLS) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS foundation_ff,
-    LAST_VALUE(vested    IGNORE NULLS) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS vested_ff,
     LAST_VALUE(partnership_fund    IGNORE NULLS) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS partnership_fund_ff
   FROM pivoted
 )
@@ -67,8 +61,7 @@ SELECT
   date,
   /* Issued Supply = 555,000,000 - uncreated - foundation */
   555000000
-    - COALESCE(uncreated_ff, 0)
-    - COALESCE(foundation_ff, 0)                   
+    - COALESCE(uncreated_ff, 0)                 
     - COALESCE(partnership_fund_ff, 0)
     AS issued_supply
 FROM forward_filled
