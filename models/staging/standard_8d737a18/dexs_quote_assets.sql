@@ -8,8 +8,8 @@ SELECT
     platform as dex,
     CASE 
       -- First identify USDT quote pairs (where USDT is being priced in something else)
-      WHEN symbol_in = 'USDT' THEN 'Quote assets for USDT'
-      WHEN symbol_out = 'USDT' THEN 'USDT'
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
       -- Then handle other major assets
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
@@ -36,8 +36,8 @@ SELECT
     platform as dex,
     CASE 
       -- First identify USDT quote pairs (where USDT is being priced in something else)
-      WHEN symbol_in = 'USDT' THEN 'Quote assets for USDT'
-      WHEN symbol_out = 'USDT' THEN 'USDT'
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
       -- Then handle other major assets
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
@@ -62,8 +62,8 @@ SELECT
         platform as dex,
     CASE 
       -- First identify USDT quote pairs (where USDT is being priced in something else)
-      WHEN symbol_in = 'USDT' THEN 'Quote assets for USDT'
-      WHEN symbol_out = 'USDT' THEN 'USDT'
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
       -- Then handle other major assets
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
@@ -90,8 +90,8 @@ SELECT
     platform as dex,
     CASE 
       -- First identify USDT quote pairs (where USDT is being priced in something else)
-      WHEN symbol_in = 'USDT' THEN 'Quote assets for USDT'
-      WHEN symbol_out = 'USDT' THEN 'USDT'
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
       -- Then handle other major assets
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
@@ -116,8 +116,8 @@ SELECT
     swap_program as dex,
     CASE 
       -- First identify USDT quote pairs (where USDT is being priced in something else)
-      WHEN swap_to_symbol = 'USDT' THEN 'Quote assets for USDT'
       WHEN swap_from_symbol = 'USDT' THEN 'USDT'
+      WHEN swap_to_symbol = 'USDT' THEN 'Quote assets for USDT'
       -- Then handle other major assets
       WHEN swap_from_symbol IN ('USDC') THEN 'USDC'
       WHEN swap_from_symbol IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
