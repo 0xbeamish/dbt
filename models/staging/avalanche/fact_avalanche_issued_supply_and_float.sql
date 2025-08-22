@@ -36,10 +36,10 @@ with staking_rewards as (
     360000000 AS initial_supply,
     sum(cumulative_validator_rewards) as staking_rewards_issued,
     max_supply - initial_supply - staking_rewards_issued as uncreated_tokens,
-    initial_supply + staking_rewards_issued as total_supply,
     sum(cumulative_fees_native) as cumulative_burned_avax,
+    initial_supply + staking_rewards_issued - cumulative_burned_avax as total_supply,
     sum(foundation_balance) AS foundation_balances,
-    total_supply - cumulative_burned_avax - foundation_balances AS issued_supply,
+    total_supply - foundation_balances AS issued_supply,
     sum(team_balance) AS unvested_balances,
     issued_supply - unvested_balances AS circulating_supply_native
   FROM staking_rewards
