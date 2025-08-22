@@ -49,7 +49,8 @@ WITH node_fills AS (
         parquet_raw:block_number::BIGINT as block_number,
         events.value[0]::VARCHAR as from_address,
         PARSE_JSON(TRANSLATE(events.value[1]::VARCHAR, '{}"', '[]\'')) as trade_data,
-        _load_timestamp_utc,
+        ARRAY_SIZE(trade_data) as trade_data_length,
+        _load_timestamp_utc
     FROM {{source('SNOWPIPE_DB', 'FACT_HYPERLIQUID_NODE_FILLS_BY_BLOCK')}},
     LATERAL FLATTEN(input => parquet_raw:events) events
 ),
@@ -66,13 +67,23 @@ node_fills_by_block AS (
         trade_data[4] AS time,
         trade_data[5]::FLOAT AS start_position,
         trade_data[6] AS direction,
-        trade_data[7]::FLOAT AS fee,
+        trade_data[7]::FLOAT AS closed_pnl,
         trade_data[8] AS transaction_hash,
         trade_data[9] AS order_id,
         trade_data[10] AS crossed,
-        trade_data[11]::FLOAT AS closed_pnl,
-        trade_data[12] AS trade_id,
-        trade_data[13] AS fee_token,
+        trade_data[11]::FLOAT AS fee,
+        CASE 
+            WHEN trade_data_length = 14 THEN trade_data[12]
+            WHEN trade_data_length = 15 THEN trade_data[12]
+            WHEN trade_data_length = 16 THEN trade_data[13]
+            WHEN trade_data_length = 17 THEN trade_data[13]
+        END AS trade_id,
+        CASE
+            WHEN trade_data_length = 14 THEN trade_data[13] 
+            WHEN trade_data_length = 15 THEN trade_data[14]
+            WHEN trade_data_length = 16 THEN trade_data[14]
+            WHEN trade_data_length = 17 THEN trade_data[15]
+        END AS fee_token,
         _load_timestamp_utc
     FROM node_fills_by_block_base
 )
