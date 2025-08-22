@@ -41,7 +41,8 @@ metrics AS (
         MAX(CASE WHEN owner = 'FVhQ3QHvXudWSdGix2sdcG47YmrmUxRhf3KCBmiKfekf' THEN balance END) as foundation_hot,
         MAX(CASE WHEN owner = '61aq585V8cR2sZBeawJFt2NPqmN7zDi1sws4KLs5xHXV' THEN balance END) as team_cold,
         MAX(CASE WHEN owner = 'CbU4oSFCk8SVgW23NLvb5BwctvWcZZHfxRD6HudP8gAo' THEN balance END) as team_hot,
-        MAX(CASE WHEN owner = 'Any5gL74oUQy9Psb3goym9STaYMau4CMrTkryS37T7iz' THEN balance END) as team_hot_balance_2
+        MAX(CASE WHEN owner = 'Any5gL74oUQy9Psb3goym9STaYMau4CMrTkryS37T7iz' THEN balance END) as team_hot_balance_2,
+        MAX(CASE WHEN owner = 'CPZmKkAhD2wv1Z21EUZvdH8ZeSD13geAnSfyVBwcW8XK' THEN balance END) as jup_dao
     FROM last_balances l
     FULL OUTER JOIN daily_burns b ON l.date = b.date
     GROUP BY 1, 2
@@ -58,7 +59,8 @@ metrics AS (
         m.foundation_hot,
         m.team_cold,
         m.team_hot,
-        m.team_hot_balance_2
+        m.team_hot_balance_2,
+        m.jup_dao
     FROM {{ ref('dim_date_spine') }} ds
     LEFT JOIN metrics m ON ds.date = m.date
     WHERE ds.date >= '2024-01-26'
@@ -81,5 +83,7 @@ SELECT
     COALESCE(team_hot,
         LAST_VALUE(team_hot) IGNORE NULLS OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) as team_hot,
     COALESCE(team_hot_balance_2,
-        LAST_VALUE(team_hot_balance_2) IGNORE NULLS OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) as team_hot_balance_2
+        LAST_VALUE(team_hot_balance_2) IGNORE NULLS OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) as team_hot_balance_2,
+    COALESCE(jup_dao,
+        LAST_VALUE(jup_dao) IGNORE NULLS OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) as jup_dao
 FROM sparse
