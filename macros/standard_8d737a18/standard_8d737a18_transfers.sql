@@ -7,7 +7,12 @@ with
             block_number,
             transaction_hash,
             transaction_index as transaction_position,
-            event_index as transfer_index,
+            {% if chain == 'aptos' %}
+                event_index as transfer_index,
+            {% else %}
+                event_index as transfer_index,
+                trace_index,
+            {% endif %}
             from_address as sender_address,
             to_address as receiver_address,
             contract_address,
@@ -38,7 +43,12 @@ select
     transfers.block_number,
     transfers.transaction_hash,
     transfers.transaction_position,
-    transfers.transfer_index,
+    {% if chain == 'aptos' %}
+        transfers.transfer_index,
+    {% else %}
+        transfers.transfer_index,
+        transfers.trace_index,
+    {% endif %}
     transfers.contract_address,
     transfers.sender_address,
     transfers.receiver_address,
