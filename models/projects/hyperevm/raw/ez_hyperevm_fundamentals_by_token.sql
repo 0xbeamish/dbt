@@ -10,14 +10,42 @@
     )
 }}
 
+WITH daa_and_transfer_volume AS (
+    SELECT 
+        DATE_TRUNC(DAY, block_timestamp) AS date 
+        , symbol AS token
+        , SUM(transfer_volume) AS transfer_volume
+        , COUNT(DISTINCT(from_address)) AS daily_active_addresses
+    FROM {{ ref('fact_hyperevm_stablecoin_transfers') }}
+    WHERE 1=1
+        {% if is_incremental() %}
+            AND block_timestamp >= (SELECT MAX(this.date) FROM {{ this }} as this)
+        {% endif %}
+    GROUP BY 1, 2
+)
+
+, token_holders AS (
+    SELECT 
+        date 
+        , symbol 
+        , COUNT(DISTINCT(address)) AS holder_dau
+    FROM {{ ref('ez_hyperevm_stablecoin_metrics_by_address_with_labels') }}
+    WHERE is_wallet = 1
+        AND stablecoin_supply > 0
+        {% if is_incremental() %}
+            AND date >= (SELECT MAX(this.date) FROM {{ this }} as this)
+        {% endif %}
+    GROUP BY 1, 2
+)
+
 SELECT 
-    DATE_TRUNC(DAY, block_timestamp) AS date 
-    , symbol AS token
-    , SUM(transfer_volume) AS transfer_volume
-    , COUNT(DISTINCT(from_address)) AS daily_active_addresses
-FROM {{ ref('fact_hyperevm_stablecoin_transfers') }}
-WHERE 1=1
-    {% if is_incremental() %}
-        AND block_timestamp >= (SELECT MAX(this.date) FROM {{ this }} as this)
-    {% endif %}
-GROUP BY 1, 2
+    dtv.date 
+    , dtv.token 
+    , dtv.transfer_volume
+    , dtv.daily_active_addresses
+    , th.holder_dau
+FROM daa_and_transfer_volume AS dtv
+LEFT JOIN token_holders AS th
+    ON dtv.date = th.date
+    AND dtv.token = th.symbol
+ORDER BY 1 DESC

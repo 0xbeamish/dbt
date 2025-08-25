@@ -27,6 +27,7 @@ WITH supply AS (
         , token 
         , transfer_volume
         , daily_active_addresses
+        , holder_dau
     FROM {{ ref('ez_hyperevm_fundamentals_by_token') }}
 )
 
@@ -36,6 +37,7 @@ SELECT
     , supply.supply AS stablecoin_supply
     , fundamentals.transfer_volume AS stablecoin_transfer_volume
     , fundamentals.daily_active_addresses AS stablecoin_dau
+    , fundamentals.holder_dau AS p2p_stablecoin_token_holder_count
 FROM supply
 LEFT JOIN fundamentals
     ON supply.date = fundamentals.date
