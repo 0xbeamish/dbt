@@ -7,18 +7,18 @@ decoded_debridge_data as (
         value:"orderId":"stringValue"::string as order_id
         , value:"creationTimestamp"::timestamp as src_timestamp
         , value:"giveOfferWithMetadata":"amount":"bigIntegerValue"::string as amount_sent_native
-        , value:"giveOfferWithMetadata":"chainId":"bigIntegerValue"::number as source_chain_id
-        , value:"giveOfferWithMetadata":"decimals"::number as source_token_decimals
+        , TRY_TO_NUMBER(value:"giveOfferWithMetadata":"chainId":"bigIntegerValue"::string) as source_chain_id
+        , TRY_TO_NUMBER(value:"giveOfferWithMetadata":"decimals"::string) as source_token_decimals
         , value:"giveOfferWithMetadata":"symbol"::string as source_token_symbol
         , value:"giveOfferWithMetadata":"tokenAddress":"stringValue"::string as source_token_address
         , value:"createEventTransactionHash":"stringValue"::string as source_tx_hash
-        , value:"takeOfferWithMetadata":"amount":"bigIntegerValue"::string  amount_received_native
-        , value:"takeOfferWithMetadata":"chainId":"bigIntegerValue"::number as destination_chain_id
-        , value:"takeOfferWithMetadata":"decimals"::number as destination_token_decimals
+        , value:"takeOfferWithMetadata":"amount":"bigIntegerValue"::string as amount_received_native
+        , TRY_TO_NUMBER(value:"takeOfferWithMetadata":"chainId":"bigIntegerValue"::string) as destination_chain_id
+        , TRY_TO_NUMBER(value:"takeOfferWithMetadata":"decimals"::string) as destination_token_decimals
         , value:"takeOfferWithMetadata":"symbol"::string as destination_token_symbol
         , value:"takeOfferWithMetadata":"tokenAddress":"stringValue"::string as destination_token_address
-        , value:"fixFee":"bigIntegerValue"::number as fix_fee_native -- this is in the chain native token 
-        , value:"finalPercentFee":"bigIntegerValue"::number as percentage_fee_native -- this is in the input token amount
+        , TRY_TO_NUMBER(value:"fixFee":"bigIntegerValue"::string) as fix_fee_native -- this is in the chain native token 
+        , TRY_TO_NUMBER(value:"finalPercentFee":"bigIntegerValue"::string) as percentage_fee_native -- this is in the input token amount
         , value:"state"::string as state
         , extraction_date
     from {{ source('PROD_LANDING', 'raw_debridge_orders') }} as t1,
@@ -49,15 +49,29 @@ latest_data as (
 select 
     order_id,
     src_timestamp,
-    IFF(length(amount_sent_native) < 38, amount_sent_native::number, SUBSTRING(amount_sent_native, 1, 39)::number) as amount_sent_native,
-    IFF(length(amount_sent_native) < 38, null, SUBSTRING(amount_sent_native, 39)::number) as amount_sent_native_remainder,
+    CASE 
+        WHEN amount_sent_native IS NULL OR amount_sent_native = '' THEN NULL
+        WHEN length(amount_sent_native) < 38 THEN TRY_TO_NUMBER(amount_sent_native)
+        ELSE TRY_TO_NUMBER(SUBSTRING(amount_sent_native, 1, 39))
+    END as amount_sent_native,
+    CASE 
+        WHEN amount_sent_native IS NULL OR amount_sent_native = '' OR length(amount_sent_native) < 38 THEN NULL
+        ELSE TRY_TO_NUMBER(SUBSTRING(amount_sent_native, 39))
+    END as amount_sent_native_remainder,
     src_chain.chain as source_chain,
     source_token_decimals,
     source_token_symbol,
     source_token_address,
     source_tx_hash,
-    IFF(length(amount_received_native) < 38, amount_received_native::number, SUBSTRING(amount_received_native, 1, 39)::number) as amount_received_native,
-    IFF(length(amount_received_native) < 38, null, SUBSTRING(amount_received_native, 39)::number) as amount_received_native_remainder,
+    CASE 
+        WHEN amount_received_native IS NULL OR amount_received_native = '' THEN NULL
+        WHEN length(amount_received_native) < 38 THEN TRY_TO_NUMBER(amount_received_native)
+        ELSE TRY_TO_NUMBER(SUBSTRING(amount_received_native, 1, 39))
+    END as amount_received_native,
+    CASE 
+        WHEN amount_received_native IS NULL OR amount_received_native = '' OR length(amount_received_native) < 38 THEN NULL
+        ELSE TRY_TO_NUMBER(SUBSTRING(amount_received_native, 39))
+    END as amount_received_native_remainder,
     dst_chain.chain as destination_chain,
     destination_token_decimals,
     destination_token_symbol,
