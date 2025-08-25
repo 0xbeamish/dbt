@@ -25,7 +25,7 @@ with date_spine as (
 , revenue_metrics as (
     select
         date,
-        sum(burns_native) as revenue
+        sum(burns) as revenue
     from {{ ref("fact_graph_revenue_metrics") }}
     group by 1
 )
