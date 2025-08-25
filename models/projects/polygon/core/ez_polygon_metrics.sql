@@ -2,7 +2,7 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="polygon",
+        snowflake_warehouse="POLYGON",
         database="polygon",
         schema="core",
         alias="ez_metrics",
@@ -25,7 +25,8 @@ with
         WHERE date >= '2020-05-30' AND date < to_date(sysdate())
     )
     , fundamental_data AS ({{ get_fundamental_data_for_chain("polygon", "v2") }})
-    , market_data AS ({{ get_coingecko_metrics("matic-network") }})
+    , matic_market_data AS ({{ get_coingecko_metrics("matic-network") }})
+    , pol_market_data AS ({{ get_coingecko_metrics("polygon-ecosystem-token") }})
     , defillama_data AS ({{ get_defillama_metrics("polygon") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("polygon", backfill_date) }})
     , github_data AS ({{ get_github_metrics("polygon") }})
@@ -75,6 +76,16 @@ with
             , token_incentives
         FROM {{ ref("fact_polygon_token_incentives") }}
     )
+    , supply_data AS (
+        SELECT 
+            date
+            , issued_supply_native
+            , circulating_supply_native
+            , total_supply_native
+            , gross_emissions_native
+            , premine_unlocks_native
+        FROM {{ ref("fact_polygon_supply") }}
+    )
 
 SELECT
     date_spine.date
@@ -83,10 +94,22 @@ SELECT
     -- Standardized Metrics
 
     -- Market Data 
-    , market_data.price
-    , market_data.market_cap
-    , market_data.fdmc
-    , market_data.token_volume
+    , case
+        when date_spine.date < '2024-09-04' then matic_market_data.price
+        else pol_market_data.price
+    end as price
+    , case
+        when date_spine.date < '2024-09-04' then matic_market_data.market_cap
+        else pol_market_data.market_cap
+    end as market_cap
+    , case
+        when date_spine.date < '2024-09-04' then matic_market_data.fdmc
+        else pol_market_data.fdmc
+    end as fdmc
+    , case
+        when date_spine.date < '2024-09-04' then matic_market_data.token_volume
+        else pol_market_data.token_volume
+    end as token_volume
 
     -- Usage Data
     , fundamental_data.dau AS chain_dau
@@ -154,16 +177,30 @@ SELECT
     , bridge_volume_metrics.bridge_volume
     , bridge_daa_metrics.bridge_daa
 
+    -- Supply Data
+    , supply_data.gross_emissions_native
+    , supply_data.premine_unlocks_native
+    , supply_data.total_supply_native
+    , supply_data.issued_supply_native
+    , supply_data.circulating_supply_native
+
     -- Turnover Data
-    , market_data.token_turnover_circulating
-    , market_data.token_turnover_fdv
+    , case
+        when date_spine.date < '2024-09-04' then matic_market_data.token_turnover_circulating
+        else pol_market_data.token_turnover_circulating
+    end as token_turnover_circulating
+    , case
+        when date_spine.date < '2024-09-04' then matic_market_data.token_turnover_fdv
+        else pol_market_data.token_turnover_fdv
+    end as token_turnover_fdv
 
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM date_spine
 LEFT JOIN fundamental_data USING (date)
-LEFT JOIN market_data USING (date)
+LEFT JOIN matic_market_data USING (date)
+LEFT JOIN pol_market_data USING (date)
 LEFT JOIN defillama_data USING (date)
 LEFT JOIN stablecoin_data USING (date)
 LEFT JOIN github_data USING (date)
@@ -177,6 +214,7 @@ LEFT JOIN bridge_volume_metrics USING (date)
 LEFT JOIN bridge_daa_metrics USING (date)
 LEFT JOIN polygon_dex_volumes USING (date)
 LEFT JOIN token_incentives USING (date)
+LEFT JOIN supply_data USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())

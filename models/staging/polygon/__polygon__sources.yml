@@ -4,3 +4,8 @@ sources:
     database: PC_DBT_DB
     tables:
       - name: dim_polygon_current_balances
+  - name: MANUAL_STATIC_TABLES
+    schema: prod
+    database: pc_dbt_db
+    tables:
+      - name: matic_monthly_unlocks
