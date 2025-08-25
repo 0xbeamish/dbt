@@ -21,17 +21,17 @@ with
     fundamental_data as (
         select
             date,
-            max(txns) as txns,
-            max(daa) as dau,
-            max(gas_usd) as fees,
-            max(gas) as fees_native,
-            max(revenue_native) as revenue_native,
-            max(revenue) as revenue,
-            max(total_supply_native) as total_supply_native,
-            max(issued_supply_native) as issued_supply_native,
-            max(circulating_supply_native) as circulating_supply_native,
-            max(treasury_native) as treasury_native,
-            max(gross_emissions_native) as gross_emissions_native,
+            max(coalesce(txns, 0)) as txns,
+            max(coalesce(daa, 0)) as dau,
+            max(coalesce(gas_usd, 0)) as fees,
+            max(coalesce(gas, 0)) as fees_native,
+            max(coalesce(revenue_native, 0)) as revenue_native,
+            max(coalesce(revenue, 0)) as revenue,
+            max(coalesce(total_supply_native, 0)) as total_supply_native,
+            max(coalesce(issued_supply_native, 0)) as issued_supply_native,
+            max(coalesce(circulating_supply_native, 0)) as circulating_supply_native,
+            max(coalesce(treasury_native, 0)) as treasury_native,
+            max(coalesce(gross_emissions_native, 0)) as gross_emissions_native,
             'cardano' as chain
         from (
             {{
