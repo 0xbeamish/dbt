@@ -16,7 +16,15 @@ WITH bonk_burns AS (
     AND LOWER(burn_authority) = LOWER('ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd')
   GROUP BY date
 ),
-
+overall_burns AS (
+  SELECT 
+    BLOCK_TIMESTAMP::date AS date, 
+    SUM(burn_amount / 1e5) AS bonk_burned,
+    SUM(SUM(burn_amount / 1e5)) OVER (ORDER BY BLOCK_TIMESTAMP::date) AS cumulative_bonk_burned
+  FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}
+  WHERE LOWER(mint) = LOWER('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263')
+  GROUP BY date
+),
 bonk_buybacks AS (
   SELECT 
     BLOCK_TIMESTAMP::date AS date,
@@ -74,6 +82,7 @@ all_dates AS (
 SELECT
   d.date,
   COALESCE(b.bonk_burned, 0) AS bonk_burned,
+  COALESCE(ob.bonk_burned, 0) AS overall_bonk_burned,
   COALESCE(bb.bonk_buyback_usd, 0) AS bonk_buyback,
   COALESCE(t.dau, 0) AS dau,
   COALESCE(t.txns, 0) AS txns,
@@ -83,6 +92,7 @@ SELECT
 FROM all_dates d
 LEFT JOIN bonk_burns b ON d.date = b.date
 LEFT JOIN bonk_buybacks bb ON d.date = bb.date
+LEFT JOIN overall_burns ob ON d.date = ob.date
 LEFT JOIN (
   SELECT date, SUM(dau) AS dau, SUM(txns) AS txns
   FROM transfers
