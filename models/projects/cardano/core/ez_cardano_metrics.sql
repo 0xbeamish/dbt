@@ -27,10 +27,11 @@ with
             max(gas) as fees_native,
             max(revenue_native) as revenue_native,
             max(revenue) as revenue,
-            max(max_supply_native) as max_supply_native,
             max(total_supply_native) as total_supply_native,
             max(issued_supply_native) as issued_supply_native,
+            max(circulating_supply_native) as circulating_supply_native,
             max(treasury_native) as treasury_native,
+            max(gross_emissions_native) as gross_emissions_native,
             'cardano' as chain
         from (
             {{
@@ -81,11 +82,11 @@ select
     , revenue
 
     --Supply Data
-    , max_supply_native
     , total_supply_native
     , issued_supply_native
-    , issued_supply_native - 0 AS circulating_supply_native
-
+    , circulating_supply_native
+    , gross_emissions_native
+    
     --Treasury Data
     , treasury_native * price AS treasury
     , 0 * price AS net_treasury

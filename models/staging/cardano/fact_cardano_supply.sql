@@ -25,22 +25,29 @@ with
         select date_trunc('day', block_time) as date, epoch_no
         from {{ ref("fact_cardano_tx") }}
         group by 1, 2
+    ), 
+    final as (
+        select
+            date,
+            value:epoch_no::integer as epoch_no,
+            value:reserves::number / 1e6 as uncreated_supply_native,
+            value:reward::number / 1e6 as locked_rewards,
+            value:supply::number / 1e6 as total_supply_native,
+            value:treasury::number / 1e6 as treasury_native, 
+            45000000000 as max_supply_native
+        from
+            {{ source("PROD_LANDING", "raw_cardano_supply_data") }},
+            lateral flatten(input => parse_json(source_json))
+        join date_spine on date_spine.epoch_no = value:epoch_no::integer
+        where extraction_date = (select max_date from max_extraction)
+        qualify row_number() over (partition by date order by epoch_no desc) = 1
     )
 select
-    date,
-    value:epoch_no::integer as epoch_no,
-    value:circulation::number / 1e6 as issued_supply_native,
-    value:deposits_drep::number / 1e6 as deposits_drep,
-    value:deposits_proposal::number / 1e6 as deposits_proposal,
-    value:deposits_stake::number / 1e6 as deposits_stake,
-    value:reserves::number / 1e6 as reserves,
-    value:reward::number / 1e6 as reward,
-    value:supply::number / 1e6 as total_supply_native,
-    value:treasury::number / 1e6 as treasury_native, 
-    45000000000 as max_supply_native
-from
-    {{ source("PROD_LANDING", "raw_cardano_supply_data") }},
-    lateral flatten(input => parse_json(source_json))
-join date_spine on date_spine.epoch_no = value:epoch_no::integer
-where extraction_date = (select max_date from max_extraction)
-qualify row_number() over (partition by date order by epoch_no desc) = 1
+    date
+    , treasury_native
+    , locked_rewards AS gross_emissions_native
+    , max_supply_native
+    , total_supply_native
+    , total_supply_native - treasury_native as issued_supply_native
+    , issued_supply_native - locked_rewards as circulating_supply_native
+from final
