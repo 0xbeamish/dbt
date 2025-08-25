@@ -32,6 +32,12 @@ with txns_data as (
     from {{ ref("fact_wormhole_bridge_volume_gold") }}
     group by 1
 )
+, bridge_flows as (
+    select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+    from {{ ref("fact_wormhole_bridge_volume_gold") }}
+    where chain is not null
+    group by 1
+)
 , supply_data as (
     select
         date
@@ -60,6 +66,8 @@ select
     , txns_data.txns as bridge_txns
     , txns_data.txns as txns
     , bridge_volume.bridge_volume as bridge_volume
+    , bridge_flows.inflow
+    , bridge_flows.outflow
 
     -- Fee Data
     , bridge_volume.fees as fees
@@ -80,6 +88,7 @@ select
 from txns_data
 left join daa on txns_data.date = daa.date
 left join bridge_volume on txns_data.date = bridge_volume.date
+left join bridge_flows on txns_data.date = bridge_flows.date
 left join market_metrics on txns_data.date = market_metrics.date
 left join supply_data on txns_data.date = supply_data.date
 where true

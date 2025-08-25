@@ -23,6 +23,12 @@ with
         from {{ ref("fact_synapse_bridge_volume") }}
         where chain is null
     ),
+    bridge_flows_metrics as (
+        select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+        from {{ ref("fact_synapse_bridge_volume") }}
+        where chain is not null
+        group by 1
+    ),
     bridge_daa_metrics as (
         select date, bridge_daa
         from {{ ref("fact_synapse_bridge_daa") }}
@@ -43,6 +49,8 @@ select
     -- Usage Data
     , bridge_daa_metrics.bridge_daa as bridge_dau
     , bridge_volume_metrics.bridge_volume as bridge_volume
+    , bridge_flows_metrics.inflow
+    , bridge_flows_metrics.outflow
 
     -- Token Turnover/Other Data    
     , market_metrics.token_turnover_circulating as token_turnover_circulating
@@ -54,6 +62,7 @@ select
 from bridge_volume_metrics
 left join bridge_daa_metrics using (date)
 left join market_metrics using (date)
+left join bridge_flows_metrics using (date)
 where true
 {{ ez_metrics_incremental('bridge_daa_metrics.date', backfill_date) }}
 and bridge_daa_metrics.date < to_date(sysdate())

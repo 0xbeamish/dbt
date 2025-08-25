@@ -18,7 +18,12 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with
+    with date_spine AS (
+        SELECT date
+            FROM {{ ref("dim_date_spine") }}
+            WHERE date >= '2024-03-15'
+        AND date < to_date(sysdate())
+    ),
     fundamental_data as (
         select
             date,
@@ -39,6 +44,12 @@ with
         select date, bridge_volume
         from {{ ref("fact_zksync_era_bridge_bridge_volume") }}
         where chain is null
+    ),
+    bridge_flows_metrics as (
+        select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+        from {{ ref("fact_zksync_era_bridge_bridge_volume") }}
+        where chain is not null
+        group by 1
     ),
     bridge_daa_metrics as (
         select date, bridge_daa
@@ -62,7 +73,7 @@ with
         {{ get_coingecko_metrics('zksync') }}
     )
 select
-    fundamental_data.date
+    date_spine.date
     , 'zksync' as artemis_id
     , fundamental_data.chain
 
@@ -98,6 +109,8 @@ select
     -- Bridge Metrics
     , bridge_volume_metrics.bridge_volume as bridge_volume
     , bridge_daa_metrics.bridge_daa as bridge_dau
+    , bridge_flows_metrics.inflow
+    , bridge_flows_metrics.outflow
     
     -- Token Turnover/Other Metrics
     , market_metrics.token_turnover_circulating
@@ -113,14 +126,16 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
+from date_spine
+left join fundamental_data using (date)
 left join rolling_metrics using (date)
 left join revenue_data using (date)
 left join bridge_volume_metrics using (date)
 left join bridge_daa_metrics using (date)
+left join bridge_flows_metrics using (date)
 left join zksync_dex_volumes using (date)
 left join market_metrics using (date)
 left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

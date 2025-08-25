@@ -25,10 +25,17 @@ WITH
         AND date < to_date(sysdate())
     )
     , bridge_volume AS (
-        SELECT date
-            , bridge_volume
+        SELECT date, bridge_volume
         FROM {{ ref("fact_cctp_bridge_volume") }}
         WHERE chain IS NULL
+    ), 
+    bridge_flows AS (
+        SELECT date
+            , SUM(inflow) as inflow
+            , SUM(outflow) as outflow
+        FROM {{ ref("fact_cctp_bridge_volume") }}
+        WHERE chain IS NOT NULL
+        GROUP BY 1
     )
     , bridge_dau AS (
         SELECT date
@@ -37,7 +44,7 @@ WITH
     )
 
 SELECT
-    bridge_volume.date AS date
+    date_spine.date AS date
     , 'cctp' AS artemis_id
 
     -- Standardized Metrics
@@ -46,12 +53,15 @@ SELECT
     , bridge_dau.bridge_dau
     , bridge_dau.bridge_dau AS dau
     , bridge_volume.bridge_volume
+    , bridge_flows.inflow
+    , bridge_flows.outflow
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM date_spine
 LEFT JOIN bridge_volume USING (date)
+LEFT JOIN bridge_flows USING (date)
 LEFT JOIN bridge_dau USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}

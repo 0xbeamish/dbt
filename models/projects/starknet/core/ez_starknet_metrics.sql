@@ -33,6 +33,12 @@ with
         from {{ ref("fact_starknet_bridge_bridge_volume") }}
         where chain is null
     ),
+    bridge_flows_metrics as (
+        select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+        from {{ ref("fact_starknet_bridge_bridge_volume") }}
+        where chain is not null
+        group by 1
+    ),
     bridge_daa_metrics as (
         select date, bridge_daa
         from {{ ref("fact_starknet_bridge_bridge_daa") }}
@@ -90,6 +96,8 @@ select
     -- Bridge Metrics
     , bridge_volume_metrics.bridge_volume
     , bridge_daa_metrics.bridge_daa
+    , bridge_flows_metrics.inflow
+    , bridge_flows_metrics.outflow
 
     -- Developer Metrics
     , github_data.weekly_commits_core_ecosystem
@@ -122,6 +130,7 @@ left join github_data on fundamental_data.date = github_data.date
 left join rolling_metrics on fundamental_data.date = rolling_metrics.date
 left join bridge_volume_metrics on fundamental_data.date = bridge_volume_metrics.date
 left join bridge_daa_metrics on fundamental_data.date = bridge_daa_metrics.date
+left join bridge_flows_metrics on fundamental_data.date = bridge_flows_metrics.date
 left join fees_data on fundamental_data.date = fees_data.date
 left join supply_data on fundamental_data.date = supply_data.date
 left join staked_native_data on fundamental_data.date = staked_native_data.date

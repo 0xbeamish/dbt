@@ -39,6 +39,12 @@ with fundamental_data as (
     select date, bridge_volume
     from {{ ref("fact_avalanche_bridge_bridge_volume") }}
     where chain is null
+),
+bridge_flows_metrics as (
+    select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+    from {{ ref("fact_avalanche_bridge_bridge_volume") }}
+    where chain is not null
+    group by 1
 )
 , bridge_daa_metrics as (
     select date, bridge_daa
@@ -152,7 +158,9 @@ select
     , weekly_contract_deployers
 
     --Bridge Data
-    , bridge_volume
+    , bridge_volume_metrics.bridge_volume
+    , bridge_flows_metrics.inflow
+    , bridge_flows_metrics.outflow
     , bridge_daa
 
     -- timestamp columns
@@ -172,6 +180,7 @@ left join p2p_metrics on staking_data.date = p2p_metrics.date
 left join rolling_metrics on staking_data.date = rolling_metrics.date
 left join bridge_volume_metrics on staking_data.date = bridge_volume_metrics.date
 left join bridge_daa_metrics on staking_data.date = bridge_daa_metrics.date
+left join bridge_flows_metrics on staking_data.date = bridge_flows_metrics.date
 left join avalanche_c_dex_volumes as dune_dex_volumes_avalanche_c on staking_data.date = dune_dex_volumes_avalanche_c.date
 left join issued_supply_metrics on staking_data.date = issued_supply_metrics.date
 left join application_fees on staking_data.date = application_fees.date

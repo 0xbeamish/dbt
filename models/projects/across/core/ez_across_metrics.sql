@@ -22,7 +22,12 @@ with
         select date, bridge_volume
         from {{ ref("fact_across_bridge_volume") }}
         where chain is null
-        
+    ),
+    bridge_flows as (
+        select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+        from {{ ref("fact_across_bridge_volume") }}
+        where chain is not null
+        group by 1
     ),
     bridge_daa as (
         select date, bridge_daa
@@ -41,8 +46,10 @@ select
 
     --Bridge Data
     , bridge_daa.bridge_daa
-    , bridge_volume.bridge_volume as bridge_volume
+    , bridge_volume.bridge_volume
     , bridge_daa.bridge_daa as bridge_dau
+    , bridge_flows.inflow
+    , bridge_flows.outflow
 
     --Token Turnover/Other Data
     , price_data.token_turnover_circulating as token_turnover_circulating
@@ -53,6 +60,7 @@ select
     , sysdate() as modified_on
 from bridge_volume
 left join bridge_daa on bridge_volume.date = bridge_daa.date
+left join bridge_flows on bridge_volume.date = bridge_flows.date
 left join price_data on bridge_volume.date = price_data.date
 where true 
 {{ ez_metrics_incremental("bridge_volume.date", backfill_date) }}

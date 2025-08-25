@@ -51,6 +51,15 @@ with bridge_volume_fees as (
     from {{ ref("fact_debridge_treasury") }}
 )
 
+, inflows_outflows as (
+    select
+        date
+        , SUM(inflow) as inflow
+        , SUM(outflow) as outflow
+    from {{ ref("fact_debridge_fundamental_metrics_by_chain") }}
+    group by 1
+)
+
 , market_metrics as ({{ get_coingecko_metrics("debridge") }})
 
 select
@@ -75,7 +84,10 @@ select
     -- Fee Data
     , bridge_volume_fees.fees as bridge_fees
     , fees.fees as fees
-    
+
+    -- Economic Data
+    , inflows_outflows.inflow
+    , inflows_outflows.outflow
 
     -- Financial Statements
     , buybacks.daily_buyback_native as buybacks_native
@@ -94,6 +106,7 @@ left join market_metrics using (date)
 left join buybacks using (date)
 left join fees using (date)
 left join treasury using (date)
+left join inflows_outflows using (date)
 where true
 {{ ez_metrics_incremental('bridge_volume_fees.date', backfill_date) }}
 and bridge_volume_fees.date < to_date(sysdate())

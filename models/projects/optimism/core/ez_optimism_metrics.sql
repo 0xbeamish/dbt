@@ -37,6 +37,12 @@ with
         from {{ ref("fact_optimism_bridge_bridge_volume") }}
         where chain is null
     ),
+    bridge_flows_metrics as (
+        select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+        from {{ ref("fact_optimism_bridge_bridge_volume") }}
+        where chain is not null
+        group by 1
+    ),
     bridge_daa_metrics as (
         select date, bridge_daa
         from {{ ref("fact_optimism_bridge_bridge_daa") }}
@@ -189,6 +195,8 @@ select
     --Bridge Data
     , bridge_volume
     , bridge_daa
+    , bridge_flows_metrics.inflow
+    , bridge_flows_metrics.outflow
 
     -- timestamp columns
     , sysdate() as created_on
@@ -205,6 +213,7 @@ left join p2p_metrics on fundamental_data.date = p2p_metrics.date
 left join rolling_metrics on fundamental_data.date = rolling_metrics.date
 left join bridge_volume_metrics on fundamental_data.date = bridge_volume_metrics.date
 left join bridge_daa_metrics on fundamental_data.date = bridge_daa_metrics.date
+left join bridge_flows_metrics on fundamental_data.date = bridge_flows_metrics.date
 left join optimism_dex_volumes as dune_dex_volumes_optimism on fundamental_data.date = dune_dex_volumes_optimism.date
 left join adjusted_dau_metrics on fundamental_data.date = adjusted_dau_metrics.date
 left join token_incentives on fundamental_data.date = token_incentives.date

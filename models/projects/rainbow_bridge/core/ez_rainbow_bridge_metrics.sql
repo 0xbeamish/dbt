@@ -23,23 +23,32 @@ with
         from {{ ref("fact_rainbow_bridge_bridge_volume") }}
         where chain is null
     ),
+    bridge_flows as (
+        select date, SUM(inflow) as inflow, SUM(outflow) as outflow
+        from {{ ref("fact_rainbow_bridge_bridge_volume") }}
+        where chain is not null
+        group by 1
+    ),
     bridge_dau as (
         select date, bridge_dau
         from {{ ref("fact_rainbow_bridge_bridge_dau") }}
     )
 select
-    bridge_volume.date as date,
-    'rainbow_bridge' as artemis_id,
+    bridge_volume.date as date
+    , 'rainbow_bridge' as artemis_id
     
     -- Usage Metrics
-    bridge_volume.bridge_volume,
-    bridge_dau.bridge_dau
+    , bridge_volume.bridge_volume
+    , bridge_dau.bridge_dau
+    , bridge_flows.inflow
+    , bridge_flows.outflow
 
     -- Timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from bridge_volume
 left join bridge_dau on bridge_volume.date = bridge_dau.date
+left join bridge_flows on bridge_volume.date = bridge_flows.date
 where true
 {{ ez_metrics_incremental('bridge_volume.date', backfill_date) }}
 and bridge_volume.date < to_date(sysdate())
