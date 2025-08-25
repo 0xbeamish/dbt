@@ -13,3 +13,4 @@ select
     , value:block_number::int as block_count
     , 'internet_computer' as chain
 from latest_data, lateral flatten(input => data) as f
+qualify row_number() over (partition by date order by block_count desc) = 1 -- dedupe (there is a single dupe on 2022-09-27)
