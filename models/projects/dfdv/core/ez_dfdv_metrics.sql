@@ -21,11 +21,11 @@ select
     , nav
     , fully_diluted_shares
     , fully_diluted_market_cap
-    , convertible_debt
-    , convertible_debt_shares
-    , non_convertible_debt
-    , warrents
-    , warrent_shares
+    , coalesce(convertible_debt, 0) as convertible_debt
+    , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
+    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , coalesce(warrents, 0) as warrents
+    , coalesce(warrent_shares, 0) as warrent_shares
     , num_of_tokens
     , num_of_shares
     , share_price
