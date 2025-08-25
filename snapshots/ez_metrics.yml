@@ -4,7 +4,6 @@ _common_config: &common_config
   strategy: timestamp
   updated_at: modified_on
   tags: [ez_metrics]
-  hard_deletes: new_record
 
 snapshots:
   - name: ez_ethereum_metrics_snapshot
