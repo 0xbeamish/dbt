@@ -71,14 +71,6 @@ with
         from {{ref('fact_pendle_treasury')}}
         group by 1
     )
-    , net_treasury_value_cte as (
-        select
-            date,
-            sum(balance) as net_treasury_value
-        from {{ref('fact_pendle_treasury')}}
-        where token <> 'PENDLE'
-        group by 1
-    )
     , treasury_value_native_cte as (
         select
             date,
@@ -144,7 +136,7 @@ SELECT
     , tv.treasury_value as treasury
     , tn.native_treasury_value as own_token_treasury
     , tn.treasury_value_native as own_token_treasury_native
-    , nt.net_treasury_value as net_treasury
+    , nt._treasury_value as net_treasury
 
     -- Supply Metrics
     , emissions_native

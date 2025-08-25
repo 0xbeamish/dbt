@@ -31,7 +31,8 @@ with
         left join {{ ref("fact_multiversx_gas_gas_usd") }} using (date)
     )
     , github_data as ({{ get_github_metrics("elrond") }})
-    , defillama_data as ({{ get_defillama_metrics("elrond") }})
+    , dex_volumes as ({{ get_defillama_metrics("multiversx") }})
+    , tvl as ({{ get_defillama_metrics("elrond") }})
     , price_data as ({{ get_coingecko_metrics("elrond-erd-2") }})
 
 select
@@ -50,7 +51,7 @@ select
     , f.dau
     , f.avg_txn_fee as chain_avg_txn_fee
     , dfl.dex_volumes as chain_spot_volume
-    , dfl.tvl
+    , tvl.tvl
 
     -- Fees Metrics
     , f.fees
@@ -70,7 +71,8 @@ select
     , sysdate() as modified_on
 from fundamental_data f
 left join github_data using (f.date)
-left join defillama_data dfl using (f.date)
+left join dex_volumes dfl using (f.date)
+left join tvl using (f.date)
 left join price_data using (f.date)
 where true
 {{ ez_metrics_incremental('f.date', backfill_date) }}

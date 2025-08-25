@@ -42,7 +42,7 @@ with date_spine as (
 )
 , tvl as (
     select t.date, t.tvl from {{ ref("fact_defillama_protocol_tvls") }} t
-    join {{ ref("fact_defillama_protocols") }} p on p.id = t.defillama_protocol_id and p.name = 'Orca'
+    join {{ ref("fact_defillama_protocols") }} p on p.id = t.defillama_protocol_id and p.name = 'Orca DEX'
 )
 , market_data as (
     {{ get_coingecko_metrics('orca')}}

@@ -48,10 +48,6 @@ select
     , fundamental_data.txns
     , fundamental_data.returning_users as returning_users
     , fundamental_data.new_users as new_users
-    , fundamental_data.low_sleep_users as low_sleep_users
-    , fundamental_data.high_sleep_users as high_sleep_users
-    , fundamental_data.sybil_users as sybil_users
-    , fundamental_data.non_sybil_users as non_sybil_users
     , fundamental_data.tvl as tvl
     , fundamental_data.tvl_net_change as tvl_net_change
     , fundamental_data.tvl as lst_tvl

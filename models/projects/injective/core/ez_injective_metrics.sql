@@ -97,10 +97,6 @@ select
     , fundamental_data.fees / fundamental_data.txns as chain_avg_txn_fee
     , defillama_metrics.defillama_tvl as tvl
     , defillama_metrics.defillama_dex_volumes as chain_spot_volume
-    , null as low_sleep_users
-    , null as high_sleep_users
-    , null as sybil_users
-    , null as non_sybil_users
 
     -- Cashflow Metrics
     , fundamental_data.fees as chain_fees

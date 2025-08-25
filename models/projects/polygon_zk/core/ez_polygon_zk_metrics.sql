@@ -84,11 +84,9 @@ SELECT
     , COALESCE(fundamental_data.fees, 0) - l1_data_cost.l1_data_cost AS revenue
     , revenue AS earnings 
 
-    -- Developer Data
+    -- Developer Data (subecosystem data is null)
     , github_data.weekly_commits_core_ecosystem
-    , github_data.weekly_commits_sub_ecosystem
     , github_data.weekly_developers_core_ecosystem
-    , github_data.weekly_developers_sub_ecosystem
 
     -- Turnover Data
     , market_data.token_turnover_circulating

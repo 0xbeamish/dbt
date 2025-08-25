@@ -94,10 +94,6 @@ select
 
     -- Bespoke Metrics
     , rwa_tvl.rwa_tvl as tokenized_market_cap
-    , null as low_sleep_users
-    , null as high_sleep_users
-    , null as sybil_users
-    , null as non_sybil_users
     , fundamental_data.soroban_txns as soroban_txns
     , fundamental_data.assets_deployed as assets_deployed
     , fundamental_data.operations as operations
