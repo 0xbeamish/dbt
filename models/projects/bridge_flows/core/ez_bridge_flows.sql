@@ -15,7 +15,11 @@ SELECT
     , src_tx_hash
     , src_event_index
     , amount_sent as src_amount_usd
-    , amount_sent_native::number as src_amount_native
+    , CASE 
+        WHEN amount_sent_native IS NULL THEN NULL
+        WHEN abs(amount_sent_native) > 1e37 THEN NULL
+        ELSE amount_sent_native::number 
+      END as src_amount_native
     , amount_sent_adjusted as src_amount_adjusted
     , src_decimals
     , src_symbol
@@ -27,7 +31,11 @@ SELECT
     , dst_tx_hash
     , dst_event_index
     , amount_received as dst_amount_usd
-    , amount_received_native::number as dst_amount_native
+    , CASE 
+        WHEN amount_received_native IS NULL THEN NULL
+        WHEN abs(amount_received_native) > 1e37 THEN NULL
+        ELSE amount_received_native::number 
+      END as dst_amount_native
     , amount_received_adjusted as dst_amount_adjusted
     , dst_decimals
     , dst_symbol
@@ -47,6 +55,9 @@ FROM
     {{ ref("fact_stargate_v2_transfers") }} as stargate
 left join {{ ref('dim_chain_ids') }} as src_ids on stargate.src_chain = src_ids.chain
 left join {{ ref('dim_chain_ids') }} as dst_ids on stargate.dst_chain = dst_ids.chain
+WHERE 
+    amount_sent_native IS NULL OR abs(amount_sent_native) <= 1e37
+    AND (amount_received_native IS NULL OR abs(amount_received_native) <= 1e37)
 
 union all
 
@@ -56,7 +67,11 @@ SELECT
     , src_tx_hash
     , src_event_index
     , amount_sent as src_amount_usd
-    , amount_sent_native::number as src_amount_native
+    , CASE 
+        WHEN amount_sent_native IS NULL THEN NULL
+        WHEN abs(amount_sent_native) > 1e37 THEN NULL
+        ELSE amount_sent_native::number 
+      END as src_amount_native
     , amount_sent_adjusted as src_amount_adjusted
     , src_decimals
     , src_symbol
@@ -68,7 +83,11 @@ SELECT
     , dst_tx_hash
     , dst_event_index
     , amount_received as dst_amount_usd
-    , amount_received_native::number as dst_amount_native
+    , CASE 
+        WHEN amount_received_native IS NULL THEN NULL
+        WHEN abs(amount_received_native) > 1e37 THEN NULL
+        ELSE amount_received_native::number 
+      END as dst_amount_native
     , amount_received_adjusted as dst_amount_adjusted
     , dst_decimals
     , dst_symbol
@@ -89,6 +108,8 @@ FROM
 WHERE 
     (src_block_timestamp <= to_date(sysdate()) or src_block_timestamp is null)
     and (dst_block_timestamp <= to_date(sysdate()) or dst_block_timestamp is null)
+    AND (amount_sent_native IS NULL OR abs(amount_sent_native) <= 1e37)
+    AND (amount_received_native IS NULL OR abs(amount_received_native) <= 1e37)
 
 union all
 
@@ -98,7 +119,11 @@ SELECT
     , src_tx_hash
     , null as src_event_index
     , amount as src_amount_usd
-    , amount_native as src_amount_native
+    , CASE 
+        WHEN amount_native IS NULL THEN NULL
+        WHEN abs(amount_native) > 1e37 THEN NULL
+        ELSE amount_native::number 
+      END as src_amount_native
     , amount_adjusted as src_amount_adjusted
     , decimals as src_decimals
     , symbol as src_symbol
@@ -110,7 +135,11 @@ SELECT
     , dst_tx_hash
     , null as dst_event_index
     , amount as dst_amount_usd
-    , amount_native as dst_amount_native
+    , CASE 
+        WHEN amount_native IS NULL THEN NULL
+        WHEN abs(amount_native) > 1e37 THEN NULL
+        ELSE amount_native::number 
+      END as dst_amount_native
     , amount_adjusted as dst_amount_adjusted
     , decimals as dst_decimals
     , symbol as dst_symbol
@@ -132,14 +161,21 @@ WHERE
     (src_block_timestamp <= to_date(sysdate()) or src_block_timestamp is null)
     and (dst_block_timestamp <= to_date(sysdate()) or dst_block_timestamp is null)
     and (source_chain is not null and destination_chain is not null)
+    AND (amount_native IS NULL OR abs(amount_native) <= 1e37)
+
 union all
+
 SELECT
     null as src_messaging_contract_address
     , src_timestamp as src_block_timestamp
     , source_tx_hash as src_tx_hash
     , null as src_event_index
     , amount_sent_adjusted as src_amount_usd
-    , amount_sent_native::number as src_amount_native
+    , CASE 
+        WHEN amount_sent_native IS NULL THEN NULL
+        WHEN abs(amount_sent_native) > 1e37 THEN NULL
+        ELSE amount_sent_native::number 
+      END as src_amount_native
     , amount_sent_adjusted as src_amount_adjusted
     , source_token_decimals as src_decimals
     , source_token_symbol as src_symbol
@@ -151,7 +187,11 @@ SELECT
     , null as dst_tx_hash
     , null as dst_event_index
     , amount_received as dst_amount_usd
-    , amount_received_native::number as dst_amount_native
+    , CASE 
+        WHEN amount_received_native IS NULL THEN NULL
+        WHEN abs(amount_received_native) > 1e37 THEN NULL
+        ELSE amount_received_native::number 
+      END as dst_amount_native
     , amount_received_adjusted as dst_amount_adjusted
     , destination_token_decimals as dst_decimals
     , destination_token_symbol as dst_symbol
@@ -172,14 +212,22 @@ FROM
 WHERE
     src_timestamp <= to_date(sysdate())
     and (source_chain is not null and destination_chain is not null)
+    AND (amount_sent_native IS NULL OR abs(amount_sent_native) <= 1e37)
+    AND (amount_received_native IS NULL OR abs(amount_received_native) <= 1e37)
+
 union all
+
 select
     src_messaging_contract_address
     , src_block_timestamp
     , src_tx_hash
     , src_event_index
     , amount_sent as src_amount_usd
-    , amount_sent_native::number as src_amount_native
+    , CASE 
+        WHEN amount_sent_native IS NULL THEN NULL
+        WHEN abs(amount_sent_native) > 1e37 THEN NULL
+        ELSE amount_sent_native::number 
+      END as src_amount_native
     , amount_sent_adjusted as src_amount_adjusted
     , src_decimals
     , src_symbol
@@ -191,7 +239,11 @@ select
     , dst_tx_hash
     , dst_event_index
     , amount_received as dst_amount_usd
-    , amount_received_native::number as dst_amount_native
+    , CASE 
+        WHEN amount_received_native IS NULL THEN NULL
+        WHEN abs(amount_received_native) > 1e37 THEN NULL
+        ELSE amount_received_native::number 
+      END as dst_amount_native
     , amount_received_adjusted as dst_amount_adjusted
     , dst_decimals
     , dst_symbol
@@ -212,3 +264,5 @@ where
     (src_block_timestamp <= to_date(sysdate()) or src_block_timestamp is null)
     and (dst_block_timestamp <= to_date(sysdate()) or dst_block_timestamp is null)
     and (src_chain is not null and dst_chain is not null)
+    AND (amount_sent_native IS NULL OR abs(amount_sent_native) <= 1e37)
+    AND (amount_received_native IS NULL OR abs(amount_received_native) <= 1e37)
