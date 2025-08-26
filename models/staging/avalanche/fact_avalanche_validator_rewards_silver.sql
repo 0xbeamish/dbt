@@ -26,4 +26,4 @@ select
     validator_rewards,
     cumulative_validator_rewards
 from validator_data
-where date < to_date(sysdate())
+where date <= to_date(sysdate())
