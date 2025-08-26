@@ -4,19 +4,27 @@
 version: 2
 
 column_definitions:
-  burns_native: &burns_native
-    name: burns_native
-    description: "The amount of native tokens burned"
-
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
+  fdmc: &fdmc
+    name: fdmc
+    description: "The fully diluted market cap of a token in USD"
+    tags:
+      - artemis_gaap
+
+  market_cap: &market_cap
+    name: market_cap
+    description: "The market cap of a token in USD"
+    tags:
+      - artemis_gaap
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
     tags:
       - artemis_gaap
 
@@ -32,6 +40,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  token_volume: &token_volume
+    name: token_volume
+    description: "The volume of a token in USD"
+    tags:
+      - artemis_gaap
+
   total_supply_native: &total_supply_native
     name: total_supply_native
     description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
@@ -42,9 +56,26 @@ models:
   - name: ez_render_metrics
     description: "This table stores metrics for the RENDER protocol"
     columns:
-      - *burns_native
       - *circulating_supply_native
-      - *issued_supply_native
+      - *fdmc
+      - *market_cap
+      - *outstanding_supply_native
       - *price
       - *revenue
+      - *token_volume
       - *total_supply_native
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

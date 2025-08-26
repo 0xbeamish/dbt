@@ -82,10 +82,10 @@ select
     , revenue
 
     --Supply Data
-    , total_supply_native
-    , issued_supply_native
-    , circulating_supply_native
     , gross_emissions_native
+    , total_supply_native
+    , issued_supply_native as outstanding_supply_native
+    , circulating_supply_native
     
     --Treasury Data
     , treasury_native * price AS treasury

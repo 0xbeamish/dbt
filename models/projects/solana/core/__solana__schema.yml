@@ -89,7 +89,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -125,12 +125,6 @@ column_definitions:
     name: high_sleep_users
     description: "The number of high sleep users on a chain"
 
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
-
   low_sleep_users: &low_sleep_users
     name: low_sleep_users
     description: "The number of low sleep users on a chain"
@@ -148,6 +142,12 @@ column_definitions:
   non_sybil_users: &non_sybil_users
     name: non_sybil_users
     description: "The number of non-sybil users on a chain"
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   p2p_native_transfer_volume: &p2p_native_transfer_volume
     name: p2p_native_transfer_volume
@@ -299,13 +299,13 @@ column_definitions:
 
   validator_fee_allocation: &validator_fee_allocation
     name: validator_fee_allocation
-    description: "Portion of revenue allocated to validators who secure or operate the protocol."
+    description: "Fees allocated to validators who secure or operate the protocol."
     tags:
       - artemis_gaap
 
   validator_fee_allocation_native: &validator_fee_allocation_native
     name: validator_fee_allocation_native
-    description: "Portion of revenue allocated to validators, sequencers, or provers who secure or operate the protocol in native tokens."
+    description: "Fees allocated to validators, sequencers, or provers who secure or operate the protocol in native tokens."
     tags:
       - artemis_gaap
 
@@ -423,9 +423,9 @@ models:
       - *fees
       - *gross_emissions
       - *gross_emissions_native
-      - *issued_supply_native
       - *market_cap
       - *new_users
+      - *outstanding_supply_native
       - *p2p_native_transfer_volume
       - *p2p_stablecoin_dau
       - *p2p_stablecoin_tokenholder_count

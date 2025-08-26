@@ -154,7 +154,7 @@ select
     , supply_data.gross_emissions_native
     , issued_supply.max_supply_native
     , issued_supply.total_supply_native
-    , issued_supply.issued_supply_native
+    , issued_supply.issued_supply_native as outstanding_supply_native
     , supply_data.premine_unlocks_native
     , supply_data.circulating_supply_native
 

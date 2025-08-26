@@ -64,7 +64,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -90,7 +90,7 @@ column_definitions:
 
   foundation_fee_allocation: &foundation_fee_allocation
     name: foundation_fee_allocation
-    description: "Revenue allocated to a foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
+    description: "Fees allocated to a centralized foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
     tags:
       - artemis_gaap
 
@@ -101,12 +101,6 @@ column_definitions:
   inflow: &inflow
     name: inflow
     description: "The amount (in USD) flowing into a chain"
-
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
 
   l1_fee_allocation: &l1_fee_allocation
     name: l1_fee_allocation
@@ -145,6 +139,12 @@ column_definitions:
   outflow: &outflow
     name: outflow
     description: "The amount (in USD) flowing out of a chain"
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   p2p_native_transfer_volume: &p2p_native_transfer_volume
     name: p2p_native_transfer_volume
@@ -340,7 +340,6 @@ models:
       - *fees
       - *foundation_fee_allocation
       - *high_sleep_users
-      - *issued_supply_native
       - *l1_fee_allocation
       - *low_sleep_users
       - *market_cap
@@ -348,6 +347,7 @@ models:
       - *new_users
       - *non_p2p_stablecoin_transfer_volume
       - *non_sybil_users
+      - *outstanding_supply_native
       - *p2p_native_transfer_volume
       - *p2p_stablecoin_dau
       - *p2p_stablecoin_tokenholder_count

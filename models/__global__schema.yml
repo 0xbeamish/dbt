@@ -415,11 +415,11 @@ column_definitions:
     - name: total_supply_native
       description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
       tags: [artemis_gaap]
-    - name: issued_supply_native
-      description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    - name: outstanding_supply_native
+      description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
       tags: [artemis_gaap]
     - name: circulating_supply_native
-      description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+      description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
       tags: [artemis_gaap]
 
   etf_metrics:

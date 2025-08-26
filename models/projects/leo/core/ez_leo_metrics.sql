@@ -53,7 +53,7 @@ with
         , 1000000000 AS total_supply_native
         -- There is a 2,469,394.1 discrepancy between the 1B - Burns calculation, but this can be attributed to burns events that happened on the exchange directly through
         -- recovered funds from Crypto Capital and the Bitfinex Hack. (https://www.bitfinex.com/wp-2019-05.pdf)
-        , 1000000000 - SUM(coalesce(revenue_native, 0)) OVER (ORDER BY date ROWS UNBOUNDED PRECEDING)  - 2469394.1 AS issued_supply_native
+        , 1000000000 - SUM(coalesce(revenue_native, 0)) OVER (ORDER BY date ROWS UNBOUNDED PRECEDING)  - 2469394.1 AS outstanding_supply_native
         , 1000000000 - SUM(coalesce(revenue_native, 0)) OVER (ORDER BY date ROWS UNBOUNDED PRECEDING) - 2469394.1 AS circulating_supply_native
         -- Token Turnover Metrics
         , token_turnover_circulating

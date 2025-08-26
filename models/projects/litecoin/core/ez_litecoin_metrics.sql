@@ -95,7 +95,7 @@ select
     0 as revenue,
     block_metrics.issuance,
     supply_metrics.circulating_supply as circulating_supply_native,
-    supply_metrics.issued_supply as issued_supply_native,
+    supply_metrics.issued_supply as outstanding_supply_native,
     github_data.weekly_commits_core_ecosystem,
     github_data.weekly_commits_sub_ecosystem,
     github_data.weekly_developers_core_ecosystem,

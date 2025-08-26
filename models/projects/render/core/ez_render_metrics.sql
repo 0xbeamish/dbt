@@ -58,7 +58,7 @@ select
 
     -- Supply Data
     , supply_data.total_supply_native
-    , supply_data.issued_supply_native
+    , supply_data.issued_supply_native as outstanding_supply_native
     , supply_data.circulating_supply_native
 
     -- Timestamp Columns

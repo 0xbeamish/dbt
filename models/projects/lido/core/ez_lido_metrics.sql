@@ -159,7 +159,7 @@ select
     --Supply Data
     , supply_data.max_supply as max_supply_native
     , supply_data.total_supply as total_supply_native
-    , supply_data.issued_supply as issued_supply_native
+    , supply_data.issued_supply as outstanding_supply_native
     , supply_data.float as circulating_supply_native
 
     -- Token Turnover/Other Data

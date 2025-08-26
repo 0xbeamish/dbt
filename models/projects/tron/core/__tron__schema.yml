@@ -24,7 +24,7 @@ column_definitions:
 
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -62,7 +62,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -85,12 +85,6 @@ column_definitions:
   high_sleep_users: &high_sleep_users
     name: high_sleep_users
     description: "The number of high sleep users on a chain"
-
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
 
   low_sleep_users: &low_sleep_users
     name: low_sleep_users
@@ -119,6 +113,12 @@ column_definitions:
   non_sybil_users: &non_sybil_users
     name: non_sybil_users
     description: "The number of non-sybil users on a chain"
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   p2p_native_transfer_volume: &p2p_native_transfer_volume
     name: p2p_native_transfer_volume
@@ -319,11 +319,11 @@ models:
       - *earnings
       - *fdmc
       - *fees
-      - *issued_supply_native
       - *market_cap
       - *max_supply_native
       - *new_users
       - *non_p2p_stablecoin_transfer_volume
+      - *outstanding_supply_native
       - *p2p_native_transfer_volume
       - *p2p_stablecoin_dau
       - *p2p_stablecoin_tokenholder_count

@@ -48,7 +48,7 @@ column_definitions:
 
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -102,7 +102,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -154,12 +154,6 @@ column_definitions:
     name: high_sleep_users
     description: "The number of high sleep users on a chain"
 
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
-
   low_sleep_users: &low_sleep_users
     name: low_sleep_users
     description: "The number of low sleep users on a chain"
@@ -193,6 +187,12 @@ column_definitions:
   non_sybil_users: &non_sybil_users
     name: non_sybil_users
     description: "The number of non-sybil users on a chain"
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   p2p_native_transfer_volume: &p2p_native_transfer_volume
     name: p2p_native_transfer_volume
@@ -362,6 +362,12 @@ column_definitions:
     name: tvl
     description: "The total value locked in a protocol"
 
+  validator_fee_allocation_native: &validator_fee_allocation_native
+    name: validator_fee_allocation_native
+    description: "Fees allocated to validators, sequencers, or provers who secure or operate the protocol in native tokens."
+    tags:
+      - artemis_gaap
+
   weekly_commits_core_ecosystem: &weekly_commits_core_ecosystem
     name: weekly_commits_core_ecosystem
     description: "The number of commits to the core ecosystem on a chain"
@@ -528,7 +534,6 @@ models:
       - *gross_emissions
       - *gross_emissions_native
       - *high_sleep_users
-      - *issued_supply_native
       - *low_sleep_users
       - *market_cap
       - *net_etf_flow
@@ -537,6 +542,7 @@ models:
       - *non_censored_blocks
       - *non_p2p_stablecoin_transfer_volume
       - *non_sybil_users
+      - *outstanding_supply_native
       - *p2p_native_transfer_volume
       - *p2p_stablecoin_dau
       - *p2p_stablecoin_tokenholder_count
@@ -571,6 +577,7 @@ models:
       - *total_staked
       - *total_staked_native
       - *tvl
+      - *validator_fee_allocation_native
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
       - *weekly_contract_deployers

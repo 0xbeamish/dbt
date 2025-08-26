@@ -109,7 +109,7 @@ select
     , supply_data.burns_native
     , supply_data.burns_native * market_metrics.price as burns
     , supply_data.total_supply_native
-    , supply_data.issued_supply_native
+    , supply_data.issued_supply_native as outstanding_supply_native
     , supply_data.premine_unlocks_native
     , supply_data.circulating_supply_native
 

@@ -82,7 +82,7 @@ SELECT
 
     -- Supply Data
     , COALESCE(supply_data.premine_unlocks, 0) AS premine_unlocks
-    , supply_data.issued_supply_native
+    , supply_data.issued_supply_native as outstanding_supply_native
     , supply_data.circulating_supply_native
 
     -- Turnover Data

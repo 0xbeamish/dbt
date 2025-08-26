@@ -174,7 +174,7 @@ select
     END AS total_supply_native
     , burns_mints.burns_native as burns_native
     , burns_mints.burns as burns
-    , coalesce(total_supply_native, 0) - coalesce(foundation_owned_supply_native, 0) - coalesce(cumulative_burns_native, 0) AS issued_supply_native
+    , coalesce(total_supply_native, 0) - coalesce(foundation_owned_supply_native, 0) - coalesce(cumulative_burns_native, 0) AS outstanding_supply_native
     , coalesce(total_supply_native, 0) - coalesce(foundation_owned_supply_native, 0) - coalesce(cumulative_burns_native, 0) - coalesce(unvested_supply_native, 0) AS circulating_supply_native
 
     -- Token Turnover/Other Data

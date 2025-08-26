@@ -58,7 +58,7 @@ SELECT
     i.max_supply_native,
     i.total_supply_native,
     i.native_burns,
-    i.issued_supply_native,
+    i.issued_supply_native as outstanding_supply_native,
     i.circulating_supply_native,
 
     

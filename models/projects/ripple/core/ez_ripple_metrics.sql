@@ -60,7 +60,7 @@ select
     , chain_fees_native as burned_fee_allocation_native
 
     -- Supply Metrics
-    , issued_supply as issued_supply_native
+    , issued_supply as outstanding_supply_native
     , circulating_supply as circulating_supply_native
 
     -- Other Metrics

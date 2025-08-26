@@ -197,7 +197,7 @@ SELECT
     -- Supply Data
     , issuance_data.issuance AS gross_emissions_native
     , issuance_data.issuance * market_data.price AS gross_emissions
-    , supply_data.issued_supply as issued_supply_native
+    , supply_data.issued_supply as outstanding_supply_native
     , supply_data.circulating_supply as circulating_supply_native
 
     -- Turnover Data

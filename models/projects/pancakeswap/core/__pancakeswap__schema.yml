@@ -16,7 +16,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -36,15 +36,15 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
-
   lp_fee_allocation: &lp_fee_allocation
     name: lp_fee_allocation
     description: "Fees distributed to liquidity providers of the protocol."
+    tags:
+      - artemis_gaap
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
     tags:
       - artemis_gaap
 
@@ -155,8 +155,8 @@ models:
       - *earnings
       - *fees
       - *foundation_fee_allocation
-      - *issued_supply_native
       - *lp_fee_allocation
+      - *outstanding_supply_native
       - *revenue
       - *spot_dau
       - *spot_fees

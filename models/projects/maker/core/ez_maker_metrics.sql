@@ -120,7 +120,7 @@ select
     , COALESCE(own_token_treasury, 0) AS own_token_treasury
 
     -- Supply Metrics
-    , COALESCE(sky_issued_supply, 0) AS issued_supply_native
+    , COALESCE(sky_issued_supply, 0) AS outstanding_supply_native
     , COALESCE(sky_circulating_supply, 0) AS circulating_supply_native
 
     -- Token Turnover metrics

@@ -209,7 +209,7 @@ WITH
             date,
             max_supply as max_supply_native,
             total_supply_to_date as total_supply_native,
-            issued_supply as issued_supply_native,
+            issued_supply as outstanding_supply_native,
             circulating_supply as circulating_supply_native
         from {{ ref('fact_aave_issued_supply_and_float') }}
     )
@@ -290,7 +290,7 @@ SELECT
     -- Supply Data
     , issued_supply_metrics.max_supply_native
     , issued_supply_metrics.total_supply_native
-    , issued_supply_metrics.issued_supply_native
+    , issued_supply_metrics.outstanding_supply_native
     , issued_supply_metrics.circulating_supply_native
 
     -- Turnover Metrics

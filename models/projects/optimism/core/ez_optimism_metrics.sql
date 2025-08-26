@@ -166,7 +166,7 @@ select
     , cumulative_mints_native AS max_supply_native
     , cumulative_mints_native AS total_supply_native
     , foundation_owned_supply_native
-    , cumulative_mints_native - cumulative_burns_native - foundation_owned_supply_native AS issued_supply_native
+    , cumulative_mints_native - cumulative_burns_native - foundation_owned_supply_native AS outstanding_supply_native
     , cumulative_mints_native - cumulative_burns_native - foundation_owned_supply_native - total_unvested_supply AS circulating_supply_native
     , total_unvested_supply
 

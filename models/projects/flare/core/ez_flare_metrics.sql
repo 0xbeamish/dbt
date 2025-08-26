@@ -93,7 +93,7 @@ select
     , issued_supply_metrics.max_supply_to_date as max_supply_native
     , issued_supply_metrics.burns_daily as burns_native
     , issued_supply_metrics.total_supply_to_date as total_supply_native
-    , issued_supply_metrics.issued_supply as issued_supply_native
+    , issued_supply_metrics.issued_supply as outstanding_supply_native
     , issued_supply_metrics.total_unlocks_daily as premine_unlocks_native
     , issued_supply_metrics.circulating_supply as circulating_supply_native
 

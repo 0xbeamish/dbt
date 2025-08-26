@@ -182,7 +182,7 @@ select
     , hyperliquid_api_supply_data.max_supply_native
     , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) as burns_native
     , hyperliquid_api_supply_data.total_supply_native
-    , hyperliquid_api_supply_data.issued_supply_native
+    , hyperliquid_api_supply_data.issued_supply_native as outstanding_supply_native
     , first_principles_supply_data.premine_unlocks_native
     , hyperliquid_api_supply_data.circulating_supply_native
 

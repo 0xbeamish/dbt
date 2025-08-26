@@ -102,7 +102,7 @@ SELECT
     , supply_data.max_supply_native
     , supply_data.total_supply_native
     , supply_data.gross_emissions_native
-    , supply_data.total_supply_native - supply_data.foundation_owned_supply_native - fundamental_data.revenue_native as issued_supply_native
+    , supply_data.total_supply_native - supply_data.foundation_owned_supply_native - fundamental_data.revenue_native as outstanding_supply_native
     , supply_data.total_supply_native - supply_data.foundation_owned_supply_native - fundamental_data.revenue_native - supply_data.unvested_tokens_native as circulating_supply_native
 
     -- Turnover Data

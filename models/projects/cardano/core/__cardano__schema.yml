@@ -30,7 +30,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -48,12 +48,6 @@ column_definitions:
     name: gross_emissions_native
     description: "The amount of native tokens emitted"
 
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
-
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of a token in USD"
@@ -63,6 +57,12 @@ column_definitions:
   net_treasury: &net_treasury
     name: net_treasury
     description: "The USD value in the protocol's treasury excluding the protocol's own tokens"
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   own_token_treasury: &own_token_treasury
     name: own_token_treasury
@@ -150,9 +150,9 @@ models:
       - *fdmc
       - *fees
       - *gross_emissions_native
-      - *issued_supply_native
       - *market_cap
       - *net_treasury
+      - *outstanding_supply_native
       - *own_token_treasury
       - *price
       - *revenue

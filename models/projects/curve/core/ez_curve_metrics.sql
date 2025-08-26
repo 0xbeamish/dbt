@@ -137,7 +137,7 @@ select
     --Supply Data
     , issued_supply_metrics.max_supply_native
     , issued_supply_metrics.total_supply_native
-    , issued_supply_metrics.issued_supply_native
+    , issued_supply_metrics.issued_supply_native as outstanding_supply_native
     , issued_supply_metrics.circulating_supply_native
 
     --Token Turnover/Other Data

@@ -118,7 +118,7 @@ select
     , coalesce(mints.mints, 0) + coalesce(unlocks.outflows, 0) - coalesce(revenue.revenue_native, 0) as net_supply_change_native
     , issued_supply_metrics.max_supply_native
     , issued_supply_metrics.total_supply_native
-    , issued_supply_metrics.issued_supply_native
+    , issued_supply_metrics.issued_supply_native as outstanding_supply_native
     , issued_supply_metrics.circulating_supply_native
     -- timestamp columns
     , sysdate() as created_on

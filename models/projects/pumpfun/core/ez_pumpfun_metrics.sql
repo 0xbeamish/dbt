@@ -103,7 +103,7 @@ select
     -- Issued Supply Metrics
     , issued_supply_and_float.initial_supply_native
     , issued_supply_and_float.total_supply_native
-    , issued_supply_and_float.issued_supply as issued_supply_native
+    , issued_supply_and_float.issued_supply as outstanding_supply_native
     , issued_supply_and_float.circulating_supply_native
 
     --Token Turnover Metrics

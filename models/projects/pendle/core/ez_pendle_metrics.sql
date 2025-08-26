@@ -143,7 +143,7 @@ SELECT
     , unlocks_native as premine_unlocks_native
     , pendle_locked as locked_supply_native
     , total_supply_native
-    , issued_supply_native
+    , issued_supply_native as outstanding_supply_native
     , circulating_supply_native
 
     -- Other Metrics
