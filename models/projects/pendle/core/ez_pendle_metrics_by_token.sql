@@ -104,3 +104,4 @@ LEFT JOIN yield_fees yf USING (date, token)
 LEFT JOIN token_incentives_cte ti USING (date, token)
 LEFT JOIN tvl t USING (date, token)
 WHERE dts.date < to_date(sysdate())
+and token is not null

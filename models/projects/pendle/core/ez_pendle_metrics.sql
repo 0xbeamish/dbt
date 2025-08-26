@@ -98,6 +98,16 @@ with
             circulating_supply_native
         FROM {{ ref('fact_pendle_supply_data')}}
     )
+    , ybs_in_pendle as (
+        select
+            date,
+            sum(tvl_usd / total_ybs_supply) as percent_ybs_in_pendle
+        from {{ref('fact_pendle_tvl_by_token_and_chain')}}
+        left join {{ ref('fact_total_ybs_mcap')}} using(date)
+            where symbol in ('USR', 'FRAX', 'DAI', 'SDAI')
+            or symbol ilike '%USD%'
+        GROUP BY 1
+    )
 SELECT
     p.date
     , 'pendle' as artemis_id
@@ -154,6 +164,9 @@ SELECT
     , p.token_turnover_circulating
     , tc.token_holder_count
 
+    -- Bespoke Metrics
+    , percent_ybs_in_pendle
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -169,6 +182,7 @@ LEFT JOIN net_treasury_value_cte nt USING (date)
 LEFT JOIN treasury_value_native_cte tn USING (date) 
 LEFT JOIN tokenholder_count tc using(date) 
 LEFT JOIN supply_data sd using(date)
+LEFT JOIN ybs_in_pendle yb using(date)
 where true
 {{ ez_metrics_incremental('p.date', backfill_date) }}
 and p.date < to_date(sysdate())

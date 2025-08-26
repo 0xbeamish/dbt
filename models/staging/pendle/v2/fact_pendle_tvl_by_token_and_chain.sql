@@ -12,20 +12,13 @@
     )
 }}
 
-with exchange_rates as (
-    select 
-        date,
-        sy_address,
-        exchange_rate as exchangeRate
-    from {{ ref("fact_pendle_sy_info") }}
-    where assetInfo_Type = 0
-),
+with
 
 -- Calculate normalized values
-normalized_amounts AS (
+ normalized_amounts AS (
   SELECT
     s.date,
-    chain,
+    s.chain,
     s.sy_address,
     -- Take the underlying asset address
     assetInfo_address AS asset_address,
@@ -42,21 +35,19 @@ normalized_amounts AS (
             '0xec30e55b51d9518cfcf5e870bcf89c73f5708f72',
             '0xd5cf704dc17403343965b4f9cd4d7b5e9b20cc52'
           ) THEN
-            (s.total_Supply * POWER(10, (s.assetInfo_decimals - s.decimals)) * e.exchangeRate) / POWER(10, s.assetInfo_decimals)
+            (s.total_Supply * POWER(10, (s.assetInfo_decimals - s.decimals)) * s.exchange_rate) / POWER(10, s.assetInfo_decimals)
           -- Handle vbnb case
           WHEN LOWER(s.sy_address) = '0x7b5a43070bd97c2814f0d8b3b31ed53450375c19' THEN
-            (s.total_Supply * POWER(10, (s.assetInfo_decimals - 18)) * e.exchangeRate) / POWER(10, 18)
+            (s.total_Supply * POWER(10, (s.assetInfo_decimals - 18)) * s.exchange_rate) / POWER(10, 18)
           -- Default case for token-type SYs
           ELSE
-            (s.total_Supply * POWER(10, (s.assetInfo_decimals - s.decimals)) * e.exchangeRate) / POWER(10, 18)
+            (s.total_Supply * POWER(10, (s.assetInfo_decimals - s.decimals)) * s.exchange_rate) / POWER(10, 18)
         END
       -- For non-token-type SYs
       ELSE
         s.total_Supply * POWER(10, (s.assetInfo_decimals - s.decimals))
     END AS normalized_amount
-    
   FROM {{ ref("fact_pendle_sy_info") }} s
-  LEFT JOIN exchange_rates e ON LOWER(s.sy_address) = LOWER(e.sy_address) AND e.date = s.date
 )
 , prices as (
     {{ get_coingecko_prices_on_chains(['arbitrum', 'bsc', 'base', 'ethereum', 'optimism']) }}

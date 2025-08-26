@@ -5,6 +5,7 @@ ethereum,ETH,arbitrum,eip155:42161:native,18
 ethereum,ETH,base,eip155:8453:native,18
 ethereum,ETH,optimism,eip155:10:native,18
 ethereum,ETH,sei,eip155:1329:native,18
+binancecoin,bnb,bsc,eip155:56:native,18
 frax,S*FRAX,ethereum,0xfa0f307783ac21c39e939acff795e27b650f6e68,18
 nusd,S*sUSD,ethereum,0x590d4f8a68583639f215f675f3a259ed84790580,18
 usdd,S*USDD,ethereum,0x692953e758c3669290cb1677180c64183cee374e,18
@@ -89,3 +90,4 @@ vnx-swiss-franc,vchf,vnx,VCHF-GDXLSLCOPPHTWOQXLLKSVN4VN3G67WD2ENU7UMVAROEYVJLSPS
 franklin-templeton-benji,benji,franklin-templeton,BENJI-GBHNGLLIE3KWGKCHIKMHJ5HVZHYIK7WTBE4QF5PLAKL4CJGSEU7HZIW5,7
 usd-coin,usdc,sei,ibc/CA6FBFAF399474A06263E10D0CE5AEBBE15189D6D4B2DD9ADE61007E68EB9DB0,6
 euro-coin,axlEUROC,celo,0x061cc5a2c863e0c1cb404006d559db18a34c762d,6
+ethena-usde,usde,bsc,0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34,18
