@@ -23,7 +23,8 @@ with unioned_labels as (
                 ref("fact_pancakeswap_masterchef_v3_bsc"),
                 ref("fact_pancakeswap_masterchef_v3_ethereum"),
                 ref("fact_pancakeswap_ve_address"),
-                ref("fact_polygon_migration_contract")
+                ref("fact_polygon_migration_contract"),
+                ref("fact_kamino_lending_pools"),
             ]
         )
     }}
