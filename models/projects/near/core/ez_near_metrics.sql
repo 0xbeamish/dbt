@@ -103,7 +103,7 @@ select
     , da_metrics.avg_mib_per_second
     , da_metrics.avg_cost_per_mib_native
     , da_metrics.avg_cost_per_mib
-    , chain_fees + blob_fees + p2p_transfer_volume + near_dex_volumes.dex_volumes + application_fees.application_fees as total_economic_activity
+    , coalesce(chain_fees, 0) + coalesce(blob_fees, 0) + coalesce(p2p_transfer_volume, 0) + coalesce(near_dex_volumes.dex_volumes, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
 
     -- Other Data
     , market_metrics.token_turnover_circulating
