@@ -47,10 +47,6 @@ column_definitions:
       - artemis_gaap
       - override
 
-  net_treasury: &net_treasury
-    name: net_treasury
-    description: "The USD value in the protocol's treasury excluding the protocol's own tokens"
-
   outstanding_supply_native: &outstanding_supply_native
     name: outstanding_supply_native
     description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
@@ -219,7 +215,6 @@ models:
       - *gross_emissions_native
       - *lp_fee_allocation
       - *market_cap
-      - *net_treasury
       - *outstanding_supply_native
       - *own_token_treasury
       - *own_token_treasury_native

@@ -146,7 +146,6 @@ SELECT
     , tv.treasury_value as treasury
     , tn.native_treasury_value as own_token_treasury
     , tn.treasury_value_native as own_token_treasury_native
-    , nt._treasury_value as net_treasury
 
     -- Supply Metrics
     , emissions_native
@@ -178,7 +177,6 @@ LEFT JOIN daus_txns d using(date)
 LEFT JOIN token_incentives_cte ti using(date)
 LEFT JOIN tvl t USING (date)
 LEFT JOIN treasury_value_cte tv USING (date)
-LEFT JOIN net_treasury_value_cte nt USING (date)
 LEFT JOIN treasury_value_native_cte tn USING (date) 
 LEFT JOIN tokenholder_count tc using(date) 
 LEFT JOIN supply_data sd using(date)

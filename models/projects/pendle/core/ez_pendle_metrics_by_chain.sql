@@ -44,9 +44,9 @@ with
         SELECT
             date
             , chain
-            , sum(tvl_usd) as tvl
+            , sum(tvl) as tvl
         FROM
-            {{ref('fact_pendle_tvl_by_token_and_chain')}}
+            {{ref('fact_pendle_tvl_by_token_chain_version')}}
         GROUP BY 1, 2
     )
     , token_incentives_cte as (
@@ -58,12 +58,28 @@ with
         FROM
             {{ref('fact_pendle_token_incentives_by_chain')}}
     )
+    , date_chain_spine as (
+        SELECT distinct date, chain
+        FROM {{ ref('dim_date_spine') }}
+        CROSS JOIN (
+            SELECT chain FROM swap_fees
+            UNION ALL
+            SELECT chain FROM tvl
+            UNION ALL
+            SELECT chain FROM token_incentives_cte
+            UNION ALL
+            SELECT chain FROM daus_txns
+            UNION ALL
+            SELECT chain FROM yield_fees
+        )
+        WHERE date between (SELECT MIN(date) FROM swap_fees) AND to_date(sysdate())
+    )
 
 
 SELECT
-    f.date
+    dcs.date
     , 'pendle' as artemis_id
-    , f.chain
+    , dcs.chain
 
     -- Standardized Metrics
     -- Usage/Sector Metrics
@@ -90,10 +106,11 @@ SELECT
     , ti.token_incentives as gross_emissions
     , ti.token_incentives_native as gross_emissions_native
     
-FROM swap_fees f
+FROM date_chain_spine dcs
+LEFT JOIN swap_fees f USING (date, chain)
 LEFT JOIN yield_fees yf USING (date, chain)
 LEFT JOIN daus_txns d USING (date, chain)
 LEFT JOIN token_incentives_cte ti USING (date, chain)
 LEFT JOIN tvl t USING (date, chain)
 WHERE TRUE
-    AND f.date < to_date(sysdate())
+    AND dcs.date < to_date(sysdate())

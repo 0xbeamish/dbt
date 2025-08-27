@@ -13,7 +13,7 @@
             ref('fact_pendle_base_amm_swaps'),
             ref('fact_pendle_bsc_amm_swaps'),
             ref('fact_pendle_ethereum_amm_swaps'),
-            ref('fact_pendle_optimism_amm_swaps'),
+            ref('fact_pendle_optimism_amm_swaps')
         ]
     )
 }}

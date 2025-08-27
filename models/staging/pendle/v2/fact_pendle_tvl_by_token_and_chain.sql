@@ -50,7 +50,7 @@ with
   FROM {{ ref("fact_pendle_sy_info") }} s
 )
 , prices as (
-    {{ get_coingecko_prices_on_chains(['arbitrum', 'bsc', 'base', 'ethereum', 'optimism']) }}
+    {{ get_coingecko_prices_on_chains(['arbitrum', 'bsc', 'base', 'ethereum', 'optimism', 'hyperevm']) }}
 )
 
 -- Sum up the amounts by asset and prepare for price join

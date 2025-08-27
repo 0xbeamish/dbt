@@ -31,6 +31,7 @@ sources:
     database: BSC_FLIPSIDE
     tables:
       - name: ez_token_transfers
+      - name: ez_decoded_event_logs
 
 # SOLANA
 

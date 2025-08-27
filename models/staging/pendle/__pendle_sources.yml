@@ -5,6 +5,7 @@ sources:
     tables:
       - name: raw_pendle_sy_info
       - name: raw_pendle_sy
+      - name: raw_pendle_pt_metadata
 
   - name: MANUAL_STATIC_TABLES
     schema: prod
