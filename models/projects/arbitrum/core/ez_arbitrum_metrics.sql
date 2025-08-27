@@ -20,6 +20,11 @@
 
 with
     fundamental_data as ({{ get_fundamental_data_for_chain("arbitrum", "v2") }}),
+    date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date between (SELECT MIN(date) FROM fundamental_data) and to_date(sysdate())
+    ),
     market_metrics as ({{ get_coingecko_metrics("arbitrum") }}),
     defillama_data as ({{ get_defillama_metrics("arbitrum") }}),
     stablecoin_data as ({{ get_stablecoin_metrics_by_chain("arbitrum", backfill_date) }}),
@@ -82,7 +87,7 @@ with
     )
 
 select
-    fundamental_data.date
+    date_spine.date
     , 'arbitrum' as artemis_id
 
     -- Standardized Metrics
@@ -188,26 +193,27 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join market_metrics on fundamental_data.date = market_metrics.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join stablecoin_data on fundamental_data.date = stablecoin_data.date
-left join expenses_data on fundamental_data.date = expenses_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join contract_data on fundamental_data.date = contract_data.date
-left join nft_metrics on fundamental_data.date = nft_metrics.date
-left join p2p_metrics on fundamental_data.date = p2p_metrics.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join bridge_volume_metrics on fundamental_data.date = bridge_volume_metrics.date
-left join bridge_daa_metrics on fundamental_data.date = bridge_daa_metrics.date
-left join arbitrum_dex_volumes on fundamental_data.date = arbitrum_dex_volumes.date
-left join adjusted_dau_metrics on fundamental_data.date = adjusted_dau_metrics.date
-left join timeboost_fees on fundamental_data.date = timeboost_fees.date
-left join unvested_supply on fundamental_data.date = unvested_supply.date
-left join burns_mints on fundamental_data.date = burns_mints.date
-left join foundation_owned_supply on fundamental_data.date = foundation_owned_supply.date
-left join application_fees on fundamental_data.date = application_fees.date
-left join avg_tx_value avg on fundamental_data.date = avg.date
+from date_spine
+left join fundamental_data using (date)
+left join market_metrics using (date)
+left join defillama_data using (date)
+left join stablecoin_data using (date)
+left join expenses_data using (date)
+left join github_data using (date)
+left join contract_data using (date)
+left join nft_metrics using (date)
+left join p2p_metrics using (date)
+left join rolling_metrics using (date)
+left join bridge_volume_metrics using (date)
+left join bridge_daa_metrics using (date)
+left join arbitrum_dex_volumes using (date)
+left join adjusted_dau_metrics using (date)
+left join timeboost_fees using (date)
+left join unvested_supply using (date)
+left join burns_mints using (date)
+left join foundation_owned_supply using (date)
+left join application_fees using (date)
+left join avg_tx_value avg using (date)
 where true
-{{ ez_metrics_incremental("fundamental_data.date", backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -50,7 +50,7 @@ WITH
     )
 
 SELECT
-    usde_metrics.date
+    date_spine.date
     , 'ethereum' AS chain
 
     -- Standardized Metrics
@@ -64,12 +64,12 @@ SELECT
     , tvl.stablecoin_total_supply AS tvl
 
     -- Fee Data
-    , ena_metrics.collateral_fees AS collateral_fees
-    , ena_metrics.yield_fees AS yield_fees
+    , COALESCE(ena_metrics.collateral_fees, 0) AS collateral_fees
+    , COALESCE(ena_metrics.yield_fees, 0) AS yield_fees
     , COALESCE(ena_metrics.collateral_fees, 0) + COALESCE(ena_metrics.yield_fees, 0) AS fees
-    , ena_cashflow.foundation_fee_allocation AS foundation_fee_allocation
-    , ena_cashflow.other_fee_allocation AS other_fee_allocation
-    , ena_cashflow.staking_fee_allocation AS staking_fee_allocation
+    , COALESCE(ena_cashflow.foundation_fee_allocation, 0) AS foundation_fee_allocation
+    , COALESCE(ena_cashflow.other_fee_allocation, 0) AS other_fee_allocation
+    , COALESCE(ena_cashflow.staking_fee_allocation, 0) AS staking_fee_allocation
 
     -- Financial Statements
     , 0 as revenue

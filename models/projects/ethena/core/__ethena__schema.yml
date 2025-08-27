@@ -6,7 +6,7 @@ version: 2
 column_definitions:
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -111,6 +111,7 @@ models:
       - *stablecoin_dau
       - *stablecoin_total_supply
       - *stablecoin_txns
+      - *staking_fee_allocation
       - *tvl
     tests:
       - not_null:
