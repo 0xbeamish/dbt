@@ -1,8 +1,4 @@
-{{config(
-    materialized = 'table',
-    database = 'leo', 
-    snowflake_warehouse = 'leo'
-)}}
+{{config(materialized = 'table')}}
 
 with
     max_extraction as (
