@@ -9,8 +9,14 @@
     )
 }}
 
-with
-    blur_fees as (
+
+WITH
+    date_spine AS (
+        SELECT date, 'ethereum' as chain
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date BETWEEN '2022-10-17' AND to_date(sysdate())
+    )
+    , blur_fees as (
         select *
         from {{ ref("fact_blur_fees") }}
     )
@@ -24,8 +30,8 @@ with
     )
 
 select
-    blur_daus.date
-    , blur_daus.chain
+    ds.date
+    , ds.chain
 
     -- Standardized Metrics
 
@@ -40,6 +46,8 @@ select
     , blur_fees.fees as fees
     , blur_fees.fees as service_fee_allocation
 
-from blur_fees
+from date_spine ds 
+left join blur_fees using (date, chain)
 left join blur_daus using (date, chain)
 left join blur_daily_txns using (date, chain)
+where ds.date < to_date(sysdate())
