@@ -15,7 +15,8 @@
     )
 }}
 
-{% set backfill_date = var("backfill_date", None) %}
+-- Making an exception here to incremental lookback window since open interest data arrives from the stats endpoint up to 3 days late
+{% set backfill_date = var("backfill_date", modules.datetime.date.today() - modules.datetime.timedelta(days=3)) %}
 
 with perp_volume_data as (
     select date, sum(trading_volume) as perp_volume, chain
