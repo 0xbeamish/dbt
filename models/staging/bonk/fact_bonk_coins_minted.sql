@@ -1,32 +1,24 @@
 {{
     config(
-        materialized='incremental',
-        unique_key='mint_address',
+        materialized='table',
         snowflake_warehouse='BONK',
     )
 }}
-with data as (
-    select 
-        date_trunc('day', min(block_timestamp)) as launch_date
-        , min(block_timestamp) as block_timestamp
-        , decoded_instruction:accounts[6]:"pubkey"::string as mint_address
-        , min_by(decoded_instruction, block_timestamp) as decoded_instruction
-    from solana_flipside.core.fact_decoded_instructions 
-    where lower(program_id) = lower('LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj')
-    {% if is_incremental() %}
-        and block_timestamp >= dateadd(day, -3, to_date(sysdate()))
-    {% else %}
-        and block_timestamp >= '2025-04-20'
-    {% endif %}
-    and event_type = 'initialize'
-    group by mint_address
-)
-select 
-    launch_date
-    , block_timestamp
-    , decoded_instruction:accounts[6]:"pubkey"::string as mint_address
-    , decoded_instruction:"args":"baseMintParam":"decimals"::int as decimals
-    , decoded_instruction:"args":"baseMintParam":"name"::string as name
-    , decoded_instruction:"args":"baseMintParam":"symbol"::string as symbol
-    , decoded_instruction:"args":"curveParam":"constant":"data":"supply"::int as total_supply
-from data
+
+
+SELECT DISTINCT
+    f.block_timestamp::date AS date,
+    instr.value:parsed:info:mint::string AS mint_address,
+    instr.value:parsed:info:amount::number as total_supply,
+    instr.value
+FROM solana_flipside.core.fact_events f,
+    LATERAL FLATTEN(input => PARSE_JSON(f.inner_instruction):instructions) instr,
+    LATERAL FLATTEN(input => PARSE_JSON(f.instruction):accounts) acc,
+    LATERAL FLATTEN(input => f.signers, outer => TRUE) s
+WHERE f.program_id = 'LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj'
+    AND instr.value:parsed:type::string IN ('mintTo')
+    AND acc.value::string IN (
+    'FfYek5vEz23cMkWsdJwG2oa6EphsvXSHrGpdALN4g6W1',
+    'BuM6KDpWiTcxvrpXywWFiw45R2RNH8WURdvqoTDV1BW4'
+    )
+    AND f.succeeded = TRUE

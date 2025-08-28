@@ -1,102 +1,140 @@
 {{
     config(
-        materialized='table',
+        materialized='incremental',
         unique_key='date',
-        snowflake_warehouse='BONKBOT',
+        incremental_strategy='merge',
+        cluster_by=['date'],
+        snowflake_warehouse='BONKBOT'
     )
 }}
 
-WITH bonk_burns AS (
-  SELECT 
-    BLOCK_TIMESTAMP::date AS date, 
-    SUM(burn_amount / 1e5) AS bonk_burned,
-    SUM(SUM(burn_amount / 1e5)) OVER (ORDER BY BLOCK_TIMESTAMP::date) AS cumulative_bonk_burned
-  FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}
-  WHERE LOWER(mint) = LOWER('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263')
-    AND LOWER(burn_authority) = LOWER('ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd')
-  GROUP BY date
-),
-overall_burns AS (
-  SELECT 
-    BLOCK_TIMESTAMP::date AS date, 
-    SUM(burn_amount / 1e5) AS bonk_burned,
-    SUM(SUM(burn_amount / 1e5)) OVER (ORDER BY BLOCK_TIMESTAMP::date) AS cumulative_bonk_burned
-  FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}
-  WHERE LOWER(mint) = LOWER('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263')
-  GROUP BY date
-),
-bonk_buybacks AS (
-  SELECT 
-    BLOCK_TIMESTAMP::date AS date,
-    SUM(SWAP_TO_AMOUNT_USD) AS bonk_buyback_usd
-  FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-  WHERE LOWER(swapper) = LOWER('ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd')
-    AND LOWER(SWAP_TO_MINT) = LOWER('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263')
-  GROUP BY date
+with bounds as (
+  select coalesce(max(date) - 2, date('2023-08-16')) as start_date
+  from {{ this }}
 ),
 
-transfers AS (
-  SELECT 
-    BLOCK_TIMESTAMP::date AS date, 
-    mint AS token_address,
-    COUNT(DISTINCT tx_from) AS dau,
-    COUNT(*) AS txns
-  FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
-  WHERE LOWER(tx_to) = LOWER('ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd')
-  GROUP BY date, mint
+bonk_burns as (
+  select 
+    block_timestamp::date as date, 
+    sum(burn_amount) / 1e5 as bonk_burned
+  from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}
+  where mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+    and burn_authority = 'ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd'
+    {% if is_incremental() %}
+      and block_timestamp::date >= (select start_date from bounds)
+    {% else %}
+      and block_timestamp::date >= date('2023-08-16')
+    {% endif %}
+  group by 1
 ),
 
-bonk_bot_inflows AS (
-  SELECT
+overall_burns as (
+  select 
+    block_timestamp::date as date, 
+    sum(burn_amount) / 1e5 as bonk_burned
+  from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}
+  where mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+    {% if is_incremental() %}
+      and block_timestamp::date >= (select start_date from bounds)
+    {% else %}
+      and block_timestamp::date >= date('2023-08-16')
+    {% endif %}
+  group by 1
+),
+
+bonk_buybacks as (
+  select 
+    block_timestamp::date as date,
+    sum(swap_to_amount_usd) as bonk_buyback_usd
+  from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where swapper = 'ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd'
+    and swap_to_mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+    {% if is_incremental() %}
+      and block_timestamp::date >= (select start_date from bounds)
+    {% else %}
+      and block_timestamp::date >= date('2023-08-16')
+    {% endif %}
+  group by 1
+),
+
+transfers as (
+  select 
+    block_timestamp::date as date, 
+    mint as token_address,
+    approx_count_distinct(tx_from) as dau,
+    count(*) as txns
+  from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
+  where tx_to = 'ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd'
+    {% if is_incremental() %}
+      and block_timestamp::date >= (select start_date from bounds)
+    {% else %}
+      and block_timestamp::date >= date('2023-08-16')
+    {% endif %}
+  group by 1, 2
+),
+
+bonk_bot_inflows as (
+  select
     t.date,
-    SUM(t.amount * COALESCE(p.daily_price, 0)) AS bonk_bot_inflow_usd
-  FROM (
-    SELECT 
-      BLOCK_TIMESTAMP::date AS date, 
-      mint AS token_address,
+    sum(t.amount * coalesce(p.daily_price, 0)) as bonk_bot_inflow_usd
+  from (
+    select 
+      block_timestamp::date as date, 
+      mint as token_address,
       amount
-    FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
-    WHERE LOWER(tx_to) = LOWER('ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd')
+    from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
+    where tx_to = 'ZG98FUCjb8mJ824Gbs6RsgVmr1FhXb2oNiJHa2dwmPd'
+      {% if is_incremental() %}
+        and block_timestamp::date >= (select start_date from bounds)
+      {% else %}
+        and block_timestamp::date >= date('2023-08-16')
+      {% endif %}
   ) t
-  LEFT JOIN (
-    SELECT
-      DATE_TRUNC('day', HOUR) AS price_date,
-      TOKEN_ADDRESS,
-      AVG(PRICE) AS daily_price
-    FROM {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-    WHERE BLOCKCHAIN = 'solana'
-    GROUP BY 1, 2
+  left join (
+    select
+      date_trunc('day', hour) as price_date,
+      token_address,
+      avg(price) as daily_price
+    from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    where blockchain = 'solana'
+      {% if is_incremental() %}
+        and date_trunc('day', hour) >= (select start_date from bounds)
+      {% else %}
+        and date_trunc('day', hour) >= date('2023-08-16')
+      {% endif %}
+    group by 1, 2
   ) p
-    ON t.token_address = p.token_address AND t.date = p.price_date
-  WHERE (t.amount * COALESCE(p.daily_price, 0)) < 10000
-  GROUP BY t.date
+    on t.token_address = p.token_address and t.date = p.price_date
+  where (t.amount * coalesce(p.daily_price, 0)) < 10000
+  group by 1
 ),
 
--- Create a unified date spine from all sources
-all_dates AS (
-  SELECT date
-  FROM {{ ref('dim_date_spine') }}
-  WHERE date BETWEEN DATE '2023-08-16' AND TO_DATE(SYSDATE())
+all_dates as (
+  select date
+  from {{ ref('dim_date_spine') }}
+  where date >= (
+    {% if is_incremental() %} (select start_date from bounds) {% else %} date('2023-08-16') {% endif %}
+  )
+  and date <= current_date()
 )
 
-SELECT
+select
   d.date,
-  COALESCE(b.bonk_burned, 0) AS bonk_burned,
-  COALESCE(ob.bonk_burned, 0) AS overall_bonk_burned,
-  COALESCE(bb.bonk_buyback_usd, 0) AS bonk_buyback,
-  COALESCE(t.dau, 0) AS dau,
-  COALESCE(t.txns, 0) AS txns,
-  COALESCE(i.bonk_bot_inflow_usd, 0) AS fees,
-  COALESCE(i.bonk_bot_inflow_usd, 0) * 100 AS volume,
-
-FROM all_dates d
-LEFT JOIN bonk_burns b ON d.date = b.date
-LEFT JOIN bonk_buybacks bb ON d.date = bb.date
-LEFT JOIN overall_burns ob ON d.date = ob.date
-LEFT JOIN (
-  SELECT date, SUM(dau) AS dau, SUM(txns) AS txns
-  FROM transfers
-  GROUP BY date
-) t ON d.date = t.date
-LEFT JOIN bonk_bot_inflows i ON d.date = i.date
-ORDER BY d.date
+  coalesce(b.bonk_burned, 0)  as bonk_burned,
+  coalesce(ob.bonk_burned, 0) as overall_bonk_burned,
+  coalesce(bb.bonk_buyback_usd, 0) as bonk_buyback,
+  coalesce(t.dau, 0)  as dau,
+  coalesce(t.txns, 0) as txns,
+  coalesce(i.bonk_bot_inflow_usd, 0) as fees,
+  coalesce(i.bonk_bot_inflow_usd, 0) * 100 as volume
+from all_dates d
+left join bonk_burns       b  on d.date = b.date
+left join bonk_buybacks    bb on d.date = bb.date
+left join overall_burns    ob on d.date = ob.date
+left join (
+  select date, sum(dau) as dau, sum(txns) as txns
+  from transfers
+  group by 1
+) t on d.date = t.date
+left join bonk_bot_inflows i  on d.date = i.date
+order by d.date

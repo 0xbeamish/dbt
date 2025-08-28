@@ -42,7 +42,8 @@ select
     , migration_percent as graduation_percentage
     , launchpad_dau
     , launchpad_dau as dau
-    , launchpad_volume
+    , launchpad_volume as launchpad_volumes
+    , launchpad_volume as volume
     , launchpad_txns
     , launchpad_txns as txns
     , avg_swap_size_usd as avg_swap_size
@@ -52,7 +53,8 @@ select
     , launchpad_fees as fees
 
     -- Financial Statements
-    , launchpad_fees as revenue 
+    , launchpad_fees as launchpad_revenue 
+    , launchpad_fees as revenue
     , buybacks_native
     , buybacks
     

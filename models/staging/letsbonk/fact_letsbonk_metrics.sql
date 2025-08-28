@@ -9,7 +9,7 @@
 
 with tokens_created as (
     select 
-        date_trunc('day', block_timestamp) as date,
+        date,
         count(distinct mint_address) as unique_tokens_created_per_day
     from {{ ref('fact_bonk_coins_minted') }}
     group by 1
@@ -19,8 +19,7 @@ launchpad_metrics as (
         date
         , count(distinct swapper) as launchpad_dau
         , count(distinct tx_id) as launchpad_txns
-        , sum(amount_usd) as launchpad_volume
-        , count(distinct token_in) + count(distinct token_out) as unique_tokens_traded
+        , sum(trade_usd) as launchpad_volume
     from {{ ref('fact_bonk_swaps') }}
     group by 1
 ),
@@ -35,7 +34,10 @@ migrated_tokens AS (
     DATE_TRUNC('day', BLOCK_TIMESTAMP) AS migration_day,
     decoded_instruction:accounts[1]:"pubkey"::string AS mint_address
   FROM {{ source('SOLANA_FLIPSIDE', 'fact_decoded_instructions') }}
-  WHERE decoded_instruction:accounts[3]:"pubkey"::string = 'FfYek5vEz23cMkWsdJwG2oa6EphsvXSHrGpdALN4g6W1'
+  WHERE decoded_instruction:accounts[3]:"pubkey"::string IN (
+    'FfYek5vEz23cMkWsdJwG2oa6EphsvXSHrGpdALN4g6W1', 
+    'BuM6KDpWiTcxvrpXywWFiw45R2RNH8WURdvqoTDV1BW4'
+  )
     AND decoded_instruction:name::string = 'migrate_to_cpswap'
 ),
 daily_migrations AS (
@@ -96,10 +98,9 @@ daily_buybacks AS (
 
 minted_tokens AS (
   SELECT
-    launch_date AS launch_day,
+    date,
     mint_address AS MINT_ADDRESS,
-    total_supply AS TOTAL_SUPPLY,
-    decimals AS DECIMALS
+    total_supply AS TOTAL_SUPPLY
   FROM {{ ref('fact_bonk_coins_minted') }}
 ),
 
@@ -116,11 +117,11 @@ prices_by_day AS (
 fdmc_per_day_per_token AS (
   SELECT
     p.price_day,
-    (m.TOTAL_SUPPLY / POWER(10, m.DECIMALS)) * COALESCE(p.daily_price, 0) AS fdmc
+    (m.TOTAL_SUPPLY / POWER(10, 6)) * COALESCE(p.daily_price, 0) AS fdmc
   FROM minted_tokens m
   JOIN prices_by_day p
     ON m.MINT_ADDRESS = p.TOKEN_ADDRESS
-   AND p.price_day >= m.launch_day
+   AND p.price_day >= m.date
 ),
 
 daily_fdmc AS (
@@ -129,10 +130,15 @@ daily_fdmc AS (
     SUM(fdmc) AS aggregated_fdmc_usd
   FROM fdmc_per_day_per_token
   GROUP BY price_day
+),
+date_spine AS (
+  SELECT date
+  FROM {{ ref('dim_date_spine') }}
+  WHERE date BETWEEN DATE '2025-04-25' AND TO_DATE(SYSDATE()) - 1
 )
 
 select 
-    lm.date as date
+    d.date as date
     , 'letsbonk' as artemis_id
 
     , tc.unique_tokens_created_per_day
@@ -142,21 +148,21 @@ select
     , launchpad_volume
     , launchpad_txns
     , launchpad_fees
-    , unique_tokens_traded
     , launchpad_volume / nullif(launchpad_txns, 0) as avg_swap_size_usd
     , launchpad_fees / nullif(launchpad_volume, 0) as fee_to_volume_ratio
 
     , coalesce(db.total_inflow_tokens, 0) as buybacks_native
     , coalesce(db.total_inflow_usd, 0) as buybacks
     , df.aggregated_fdmc_usd
-from tokens_created tc
-left join launchpad_metrics lm on tc.date = lm.date
-left join bonk_fees bf on coalesce(tc.date, lm.date) = bf.date
-left join migration_metrics mm on coalesce(tc.date, lm.date, bf.date) = mm.date
-left join daily_buybacks db on coalesce(tc.date, lm.date, bf.date, mm.date) = db.date
-left join daily_fdmc df on coalesce(tc.date, lm.date, bf.date, mm.date, db.date) = df.date
+from date_spine d
+left join tokens_created tc on d.date = tc.date
+left join launchpad_metrics lm on d.date = lm.date
+left join bonk_fees bf on d.date = bf.date
+left join migration_metrics mm on d.date = mm.date
+left join daily_buybacks db on d.date = db.date
+left join daily_fdmc df on d.date = df.date
 {% if is_incremental() %}
-where coalesce(tc.date, lm.date, bf.date) >= dateadd(day, -3, to_date(sysdate()))
+where d.date >= dateadd(day, -3, to_date(sysdate()))
 {% else %}
-where coalesce(tc.date, lm.date, bf.date) >= '2025-04-20'
+where d.date >= '2025-04-20'
 {% endif %}
