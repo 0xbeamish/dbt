@@ -19,6 +19,7 @@ with unioned_labels as (
                 ref("fact_meteora_lbpair_vaults"),
                 ref("fact_marginfi_lending_tvl_addresses"),
                 ref("fact_maker_tvl_addresses"), 
+                ref("fact_orca_tvl_addresses"),
                 ref("fact_pancakeswap_masterchef_v3_arbitrum"),
                 ref("fact_pancakeswap_masterchef_v3_base"),
                 ref("fact_pancakeswap_masterchef_v3_bsc"),
