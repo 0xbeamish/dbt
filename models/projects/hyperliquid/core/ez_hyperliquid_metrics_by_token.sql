@@ -47,9 +47,9 @@ with distinct_tokens as (
     select date, token, trade_type, volume
     from {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type' )}}
 )
-, spot_holders as (
-    select date, base_asset as token, holder_dau
-    from {{ ref('fact_hyperliquid_spot_holders_by_token') }}
+, holders as (
+    select date, token, holder_dau
+    from {{ ref('fact_hyperliquid_holders_by_token') }}
 )
 
 select
@@ -72,14 +72,14 @@ select
 
     -- Bespoke Metrics
     , open_interest_data.open_interest
-    , spot_holders.holder_dau as token_holder_count
+    , holders.holder_dau as token_holder_count
 from date_spine ds
 left join unique_traders_data using (date, token)
 left join perp_volume_data using (date, token)
 left join open_interest_data using (date, token)
 left join daily_transactions_data using (date, token)
 left join trading_fees using (date, token)
-left join spot_holders using (date, token)
+left join holders using (date, token)
 left join volume_by_base_asset_and_trade_type sv
     on ds.date = sv.date
     and ds.token = sv.token

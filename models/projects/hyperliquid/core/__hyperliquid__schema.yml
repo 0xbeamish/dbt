@@ -17,7 +17,7 @@ column_definitions:
 
   buyback_fee_allocation: &buyback_fee_allocation
     name: buyback_fee_allocation
-    description: "A portion of protocol revenue is allocated to the Assistance Fund (AF) for HYPE buybacks — (97%). The 97% is based on confirmation from the Hyperliquid team and matches our observed fee data from assistancefund.top and asxn data."
+    description: "A portion of protocol revenue is allocated to the Assistance Fund (AF) for HYPE buybacks — (97%). The 97% is based on confirmation from the Hyperliquid team and matches our observed fee data from assistancefund.top and vendor data."
     tags:
       - artemis_gaap
       - override

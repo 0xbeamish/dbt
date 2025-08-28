@@ -42,3 +42,11 @@ sources:
     tables:
       - name: tokens
       - name: universe
+
+  - name: HYPERLIQUID_DATA
+    schema: PROD 
+    database: PC_DBT_DB
+    tables:
+      - name: fact_hyperliquid_perp_balances
+      - name: fact_hyperliquid_spot_balances
+      - name: fact_hyperliquid_node_order_statuses_hourly

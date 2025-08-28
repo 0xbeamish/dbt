@@ -29,6 +29,8 @@ WITH daa_and_transfer_volume AS (
         date 
         , symbol 
         , COUNT(DISTINCT(address)) AS holder_dau
+        , AVG(stablecoin_supply) AS avg_spot_balance 
+        , MEDIAN(stablecoin_supply) AS median_spot_balance
     FROM {{ ref('ez_hyperevm_stablecoin_metrics_by_address_with_labels') }}
     WHERE is_wallet = 1
         AND stablecoin_supply > 0
@@ -44,6 +46,8 @@ SELECT
     , dtv.transfer_volume
     , dtv.daily_active_addresses
     , th.holder_dau
+    , th.avg_spot_balance
+    , th.median_spot_balance
 FROM daa_and_transfer_volume AS dtv
 LEFT JOIN token_holders AS th
     ON dtv.date = th.date
