@@ -3,18 +3,23 @@
         materialized="incremental",
         snowflake_warehouse="SNOWPARK_WAREHOUSE",
         alias="fact_pumpswap_trades",
+        incremental_strategy="merge",
         unique_key=['ez_swaps_id'],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        full_refresh=var("full_refresh", false),
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
 
 with encoded_swaps as (
     SELECT 
        *
     FROM {{ ref('fact_pumpswap_trades_encoded') }}
     WHERE (block_timestamp::date > '2025-03-19') --a-nd block_timestamp::date < '2025-04-04')
-    {% if is_incremental() %}
-        and block_timestamp::date > (select dateadd('day', -3, max(block_timestamp::date)) from {{ this }})
-    {% endif %}
+    and encoded_data is not null
+    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
 )
 
 , pumpswap_idl AS (

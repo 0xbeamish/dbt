@@ -2,20 +2,24 @@
 {{
     config(
         materialized="incremental",
-        unique_key=['ez_swaps_id'],
         snowflake_warehouse="SNOWPARK_WAREHOUSE",
         alias="fact_pumpfun_trades_decoded",
+        incremental_strategy="merge",
+        unique_key=['ez_swaps_id'],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        full_refresh=var("full_refresh", false),
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
 
 with encoded_data as (
     select * 
     from {{ ref('fact_pumpfun_trades_encoded') }}
     where (program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
-    AND (substr(encoded_data, 0, 9) = '2zjR1PvPv') 
-    {% if is_incremental() %}
-        and block_timestamp::date > (select dateadd('day', -3, max(block_timestamp::date)) from {{ this }})
-    {% endif %}
+    AND (substr(encoded_data, 0, 9) = '2zjR1PvPv' or substr(encoded_data, 0, 9) = '3ck7szVsd')
+    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
 )
 , pump_idl AS (
   SELECT 

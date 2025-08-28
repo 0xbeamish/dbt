@@ -3,9 +3,15 @@
         materialized="incremental",
         snowflake_warehouse="ANALYTICS_XL",
         alias="fact_pumpswap_trades_encoded",
+        incremental_strategy="merge",
         unique_key=['ez_swaps_id'],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        full_refresh=var("full_refresh", false),
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
 
 --Fetch sell/buy events from pumpswap in the last three days from the latest entry in the current fact_pumpswap_trades_encoded table
 with quote_mints_by_trade as (
@@ -22,9 +28,7 @@ with quote_mints_by_trade as (
     where program_id = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA'
     and event_type IN ('sell', 'buy')
     and block_timestamp::date > '2025-03-19'
-    {% if is_incremental() %}
-        and block_timestamp::date > (select dateadd('day', -3, max(block_timestamp::date)) from {{ this }})
-    {% endif %}
+    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
 )
 
 --join into ez_dex_swaps transactions from the last three days from the latest entry in the current fact_pumpswap_trades_encoded table
@@ -38,9 +42,7 @@ with quote_mints_by_trade as (
     LEFT JOIN quote_mints_by_trade q ON dex._log_id = q.log_id
     WHERE swap_program = 'pumpswap'
     and dex.block_timestamp::date > '2025-03-19'
-    {% if is_incremental() %}
-        and dex.block_timestamp::date > (select dateadd('day', -3, max(block_timestamp::date)) from {{ this }})
-    {% endif %}
+    {{ ez_metrics_incremental("dex.block_timestamp", backfill_date) }}
 )
 
 -- collect anchor_cpi_events from the last three days from the latest entry in the current fact_pumpswap_trades_encoded table
@@ -53,13 +55,11 @@ with quote_mints_by_trade as (
             WHEN inner_index is not null THEN ROW_NUMBER() OVER (PARTITION BY tx_id ORDER BY (instruction_index * 1000 + inner_index))
         END AS event_number,
         CONCAT(tx_id,'-',event_number, '-pumpswap') AS log_id
-    FROM {{ source('SOLANA_FLIPSIDE', 'fact_events_inner') }}
+    FROM {{ source('SOLANA_FLIPSIDE', 'fact_events_inner') }} 
     WHERE program_id = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA'
-    AND (substr(encoded_data, 0, 9) = '9k6unfwB8' or substr(encoded_data, 0, 9) = 'w1295DLPc')
+    AND (substr(encoded_data, 0, 9) = '9k6unfwB8' or substr(encoded_data, 0, 9) = 'w1295DLPc' or substr(encoded_data, 0, 9) = 'CTu2YvT3D')
     AND date_trunc('day', block_timestamp) > '2025-03-19'
-    {% if is_incremental() %}
-        and date_trunc('day', block_timestamp) > (select dateadd('day', -3, max(block_timestamp::date)) from {{ this }})
-    {% endif %}
+    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
 )
 
 -- join dex swaps and anchor CPI events

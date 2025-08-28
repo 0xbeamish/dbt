@@ -2,11 +2,17 @@
 {{
     config(
         materialized="incremental",
-        unique_key=['ez_swaps_id'],
-        snowflake_warehouse="MEDIUM",
+        snowflake_warehouse="ANALYTICS_XL",
         alias="fact_pumpfun_trades_encoded",
+        incremental_strategy="merge",
+        unique_key=['ez_swaps_id'],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        full_refresh=var("full_refresh", false),
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
 
 --collect inner Anchor CPI events based on encoded CPI instruction data from new IDL (after May 11 2025)
 WITH inner_event_with_data as (
@@ -20,11 +26,9 @@ WITH inner_event_with_data as (
         CONCAT(tx_id,'-',event_number, '-pump.fun') AS log_id
     FROM {{ source('SOLANA_FLIPSIDE', 'fact_events_inner') }}
     WHERE (program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
-    AND (substr(encoded_data, 0, 9) = '2zjR1PvPv')
+    AND (substr(encoded_data, 0, 9) = '2zjR1PvPv' or substr(encoded_data, 0, 9) = '3ck7szVsd')
     AND block_timestamp::date > '2025-05-11'
-    {% if is_incremental() %}
-        and block_timestamp::date > (select dateadd('day', -3, max(block_timestamp::date)) from {{ this }})
-    {% endif %}
+    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
 ), ez_dex_swaps_encoded_fees as (
     SELECT
         dex_swaps.*,
@@ -34,8 +38,6 @@ WITH inner_event_with_data as (
         ON dex_swaps._log_id = inner_events.log_id
     WHERE dex_swaps.program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
     AND dex_swaps.block_timestamp::date > '2025-05-11'
-    {% if is_incremental() %}
-        and dex_swaps.block_timestamp::date > (select dateadd('day', -3, max(block_timestamp::date)) from {{ this }})
-    {% endif %}
+    {{ ez_metrics_incremental("dex_swaps.block_timestamp", backfill_date) }}
 ) select * from ez_dex_swaps_encoded_fees
 

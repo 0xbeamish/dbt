@@ -15,6 +15,8 @@
     )
  }}
 
+{% set backfill_date = var("backfill_date", None) %}
+
 with date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -95,7 +97,7 @@ select
     , pumpfun_metrics.launchpad_fees + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees 
 
     -- Financial Statement Metrics
-    , pumpfun_buybacks.revenue as revenue --buybacks = revenue
+    , coalesce(pumpfun_buybacks.revenue, 0) as revenue --buybacks = revenue
 
     -- PUMP Buyback Metrics
     , pumpfun_buybacks.daily_received_pump as buybacks_native
