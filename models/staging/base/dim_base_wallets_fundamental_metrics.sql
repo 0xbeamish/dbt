@@ -1,4 +1,4 @@
-{{ config(materialized="table", snowflake_warehouse="BASE_MD") }}
+{{ config(materialized="table", snowflake_warehouse="BASE_LG") }}
 with wallet_fundamental_data as ({{ get_wallet_fundamental_metrics("base") }})
 select
     address,

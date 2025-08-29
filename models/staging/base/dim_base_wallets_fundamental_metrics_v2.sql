@@ -1,7 +1,7 @@
 {{ 
     config(
         materialized="table", 
-        snowflake_warehouse="BASE_MD"
+        snowflake_warehouse="BASE_LG"
     ) 
 }}
 
