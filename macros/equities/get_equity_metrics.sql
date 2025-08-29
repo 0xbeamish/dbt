@@ -64,7 +64,8 @@ select
     lag(l252_historical_volatility) ignore nulls over (order by ds.date) as l252_historical_volatility,
     lag(l21d_historical_volatility) ignore nulls over (order by ds.date) as l21d_historical_volatility,
     lag(observations_all_time) ignore nulls over (order by ds.date) as observations_all_time,
-    lag(historical_volatility) ignore nulls over (order by ds.date) as historical_volatility
+    lag(historical_volatility) ignore nulls over (order by ds.date) as all_time_historical_volatility,
+    lag(l21d_historical_volatility) ignore nulls over (order by ds.date) as historical_volatility
 from data_spine ds
 left join rolling_volatility rv on ds.date = rv.date
 {% endmacro %}
