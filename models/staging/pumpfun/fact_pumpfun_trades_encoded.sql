@@ -39,5 +39,29 @@ WITH inner_event_with_data as (
     WHERE dex_swaps.program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
     AND dex_swaps.block_timestamp::date > '2025-05-11'
     {{ ez_metrics_incremental("dex_swaps.block_timestamp", backfill_date) }}
-) select * from ez_dex_swaps_encoded_fees
+) 
+
+select
+    swap_program,
+    block_id,
+    block_timestamp,
+    tx_id,
+    program_id,
+    swapper,
+    swap_from_mint,
+    swap_from_symbol,
+    swap_from_amount,
+    swap_from_amount_usd,
+    swap_to_mint,
+    swap_to_symbol,
+    swap_to_amount,
+    swap_to_amount_usd,
+    _log_id,
+    inserted_timestamp,
+    modified_timestamp,
+    ez_swaps_id,
+    quote_mint,
+    event_name,
+    encoded_data
+from ez_dex_swaps_encoded_fees
 

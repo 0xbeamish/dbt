@@ -33,9 +33,12 @@ WITH date_spine AS (
 , buybacks as (
     select
         date,
-        cumulative_received as total_buybacks
+        pump_tokens_bought as daily_buybacks,
+        SUM(pump_tokens_bought) OVER (ORDER BY date) as cumulative_buybacks
     from {{ ref("fact_pumpfun_buybacks") }}
 )
+
+
 , vesting_schedule as (
     -- Model the vesting unlock schedule for locked tokens
     select
@@ -59,8 +62,8 @@ select
     1000000000000 AS initial_supply,
     sum(daily.daily_burned) over (order by date_spine.day) as cumulative_burned,
     initial_supply - cumulative_burned as total_supply,
-    buybacks.total_buybacks as buybacks,
-    314000000000 + buybacks.total_buybacks AS foundation_supply, --314B = 240B + 30B + 24B + 20B initial allocations
+    buybacks.cumulative_buybacks as cumulative_buybacks,
+    314000000000 + coalesce(buybacks.cumulative_buybacks, 0) AS foundation_supply, --314B = 240B + 30B + 24B + 20B initial allocations
     total_supply - foundation_supply AS issued_supply,
     vesting.locked_supply_remaining as locked_supply,
     issued_supply - locked_supply AS circulating_supply

@@ -50,13 +50,12 @@ with date_spine as (
 , pumpfun_buybacks as (
     select
         date,
-        daily_received_pump,
-        cumulative_received as cumulative_received_pump,
-        daily_spent_sol,
-        cumulative_spent as cumulative_spent_sol,
-        revenue
+        buyback_sol as revenue_sol,
+        buyback_usd as revenue,
+        pump_tokens_bought as buybacks_native
     from {{ ref('fact_pumpfun_buybacks') }}
 )
+
 , issued_supply_and_float as (
     select
         day as date,
@@ -100,7 +99,7 @@ select
     , coalesce(pumpfun_buybacks.revenue, 0) as revenue --buybacks = revenue
 
     -- PUMP Buyback Metrics
-    , pumpfun_buybacks.daily_received_pump as buybacks_native
+    , coalesce(pumpfun_buybacks.buybacks_native, 0) as buybacks_native
 
     -- Issued Supply Metrics
     , issued_supply_and_float.initial_supply_native

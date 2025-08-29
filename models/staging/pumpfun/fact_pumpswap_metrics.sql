@@ -22,10 +22,11 @@ with txns as (
         sum(coalesce(swap_to_amount_usd, swap_from_amount_usd)) as spot_volume,
         sum(fee) as spot_fees,
         sum( ( lp_fee / POW(10, p.decimals)) * p.price) as spot_lp_fees,
-        count(distinct creator) as spot_creators,
+        count(distinct creator) as spot_creators
     from {{ ref('fact_pumpswap_trades') }} d
     left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on p.hour = date_trunc('hour', block_timestamp) and p.token_address = d.quote_mint
+    where d.quote_mint in (d.swap_from_mint,d.swap_to_mint)
     group by date
 )
 

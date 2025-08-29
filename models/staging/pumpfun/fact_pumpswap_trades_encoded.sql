@@ -73,7 +73,28 @@ with quote_mints_by_trade as (
     
 )
 
-select * 
+select
+    swap_program,
+    block_id,
+    block_timestamp,
+    tx_id,
+    program_id,
+    swapper,
+    swap_from_mint,
+    swap_from_symbol,
+    swap_from_amount,
+    swap_from_amount_usd,
+    swap_to_mint,
+    swap_to_symbol,
+    swap_to_amount,
+    swap_to_amount_usd,
+    _log_id,
+    inserted_timestamp,
+    modified_timestamp,
+    ez_swaps_id,
+    quote_mint,
+    event_name,
+    encoded_data
 from encoded_swaps
 where quote_mint  in ('So11111111111111111111111111111111111111112',
                             'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So',

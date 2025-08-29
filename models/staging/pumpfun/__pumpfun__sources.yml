@@ -7,3 +7,4 @@ sources:
       - name: raw_pumpswap_fees
       - name: raw_pumpswap_dau
       - name: raw_pumpswap_txns
+      - name: raw_pumpfun_buybacks

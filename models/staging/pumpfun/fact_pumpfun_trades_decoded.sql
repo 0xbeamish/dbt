@@ -49,4 +49,33 @@ with encoded_data as (
     left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on p.hour = date_trunc('hour', block_timestamp) and p.token_address = 'So11111111111111111111111111111111111111112'
 )
-select * from decoded_extract
+select
+  swap_program,
+  block_id,
+  block_timestamp,
+  tx_id,
+  program_id,
+  swapper,
+  swap_from_mint,
+  swap_from_symbol,
+  swap_from_amount,
+  swap_from_amount_usd,
+  swap_to_mint,
+  swap_to_symbol,
+  swap_to_amount,
+  swap_to_amount_usd,
+  _log_id,
+  inserted_timestamp,
+  modified_timestamp,
+  ez_swaps_id,
+  encoded_data,
+  decoded_data,
+  fee_native,
+  fee,
+  fee_basis_points,
+  fee_recipient,
+  creator_fee_native,
+  creator_fee,
+  creator_fee_basis_points,
+  creator,
+from decoded_extract
