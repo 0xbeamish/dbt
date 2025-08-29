@@ -89,9 +89,31 @@ realtime_bitcoin_kpi as (
     from current_kpis 
     full outer join historical_kpis using(date)
 )
+, mstr_source_data as (
+    select
+        date 
+        , market_cap
+        , nav
+        , fully_diluted_shares
+        , fully_diluted_market_cap
+        , convertible_debt
+        , convertible_debt_shares
+        , non_convertible_debt
+        , warrents
+        , warrent_shares
+        , num_of_tokens
+        , num_of_shares
+        , share_price
+        , token_price
+        , historical_volatility
+        , share_volume
+        , m_nav
+        , fdm_nav
+    from {{ref('fact_mstr_fundamental_metrics')}}
+)
 SELECT
     ds.date
-    , lag(num_of_tokens) ignore nulls over (order by ds.date) as num_of_tokens
+    , lag(mstr_data.num_of_tokens) ignore nulls over (order by ds.date) as num_of_tokens
     , lag(btc_nav) ignore nulls over (order by ds.date) as btc_nav
     , lag(trading_volume) ignore nulls over (order by ds.date) as trading_volume
     , lag(debt) ignore nulls over (order by ds.date) as debt
@@ -99,5 +121,13 @@ SELECT
     , lag(market_cap) ignore nulls over (order by ds.date) as market_cap
     , lag(debt_by_nav) ignore nulls over (order by ds.date) as debt_by_nav
     , lag(m_nav) ignore nulls over (order by ds.date) as m_nav
+    , fully_diluted_shares
+    , convertible_debt
+    , convertible_debt_shares
+    , non_convertible_debt
+    , warrents
+    , warrent_shares
+    , num_of_shares
 FROM date_spine as ds
 LEFT JOIN mstr_data using (date)
+LEFT JOIN mstr_source_data using (date)

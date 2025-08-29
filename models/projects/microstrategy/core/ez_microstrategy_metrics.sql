@@ -29,6 +29,13 @@ select
     , debt_by_nav
     , m_nav
     , mstr_price.historical_volatility as historical_volatility
+    , fully_diluted_shares
+    , convertible_debt
+    , convertible_debt_shares
+    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , coalesce(warrents, 0) as warrents
+    , coalesce(warrent_shares, 0) as warrent_shares
+    , num_of_shares
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
