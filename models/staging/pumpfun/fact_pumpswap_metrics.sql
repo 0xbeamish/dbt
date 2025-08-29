@@ -27,6 +27,7 @@ with txns as (
     left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on p.hour = date_trunc('hour', block_timestamp) and p.token_address = d.quote_mint
     where d.quote_mint in (d.swap_from_mint,d.swap_to_mint)
+    and fee < 100
     group by date
 )
 
