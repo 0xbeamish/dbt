@@ -28,6 +28,7 @@ with unioned_labels as (
                 ref("fact_polygon_migration_contract"),
                 ref("fact_kamino_lending_pools"),
                 ref("fact_drift_trade_pools"),
+                ref("fact_metaplex_treasury_accounts"),
             ]
         )
     }}
