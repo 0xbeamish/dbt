@@ -36,6 +36,7 @@ select
     , coalesce(warrents, 0) as warrents
     , coalesce(warrent_shares, 0) as warrent_shares
     , num_of_shares
+    , fdm_nav
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

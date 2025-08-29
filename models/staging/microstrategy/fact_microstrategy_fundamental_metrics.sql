@@ -128,6 +128,7 @@ SELECT
     , warrents
     , warrent_shares
     , num_of_shares
+    , fdm_nav
 FROM date_spine as ds
 LEFT JOIN mstr_data using (date)
 LEFT JOIN mstr_source_data using (date)
