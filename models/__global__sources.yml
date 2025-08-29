@@ -167,3 +167,11 @@ sources:
       - name: ez_native_transfers
       - name: fact_traces
       - name: dim_contracts
+
+# NEAR
+  - name: NEAR_FLIPSIDE
+    schema: core
+    database: near_flipside
+    tables:
+      - name: ez_native_daily_balances
+      - name: fact_blocks

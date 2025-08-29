@@ -44,6 +44,14 @@ with
     FROM {{ ref("ez_protocol_datahub_by_chain") }}
     WHERE chain = 'near'
     GROUP BY 1
+    ),
+    near_supply_data as (
+        select
+            date
+            , total_supply
+            , issued_supply
+            , circulating_supply
+        from {{ ref("fact_near_supply_data") }}
     )
 
 select
@@ -84,6 +92,11 @@ select
     , revenue_data.revenue_native as revenue_native
     , revenue_data.revenue as revenue
 
+    -- Supply Data
+    , near_supply_data.total_supply as total_supply_native
+    , near_supply_data.issued_supply as outstanding_supply_native
+    , near_supply_data.circulating_supply as circulating_supply_native
+
     -- Developer Metrics
     , github_data.weekly_commits_core_ecosystem
     , github_data.weekly_commits_sub_ecosystem
@@ -123,6 +136,7 @@ left join rolling_metrics on fundamental_data.date = rolling_metrics.date
 left join da_metrics on fundamental_data.date = da_metrics.date
 left join near_dex_volumes on fundamental_data.date = near_dex_volumes.date
 left join application_fees on fundamental_data.date = application_fees.date
+left join near_supply_data on fundamental_data.date = near_supply_data.date
 where true
 {{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
 and fundamental_data.date < to_date(sysdate())
