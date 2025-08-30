@@ -27,6 +27,7 @@ models:
                   "spot_pool",
                   "lst_pool",
                   "lending_pool",
+                  "treasury_pool"
                 ]
               quote_values: true
               where: "type is not null"
