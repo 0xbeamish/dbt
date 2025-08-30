@@ -29,6 +29,9 @@ with unioned_labels as (
                 ref("fact_kamino_lending_pools"),
                 ref("fact_drift_trade_pools"),
                 ref("fact_metaplex_treasury_accounts"),
+                ref("fact_raydium_cpmm_pool_tags"),
+                ref("fact_raydium_amm_pool_tags"),
+                ref("fact_raydium_clmm_pool_tags"),
             ]
         )
     }}
