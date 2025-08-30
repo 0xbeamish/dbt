@@ -3,6 +3,7 @@
         materialized="incremental",
         unique_key=["address"],
         incremental_strategy="merge",
+        snowflake_warehouse="SOLANA_XLG",
     )
 }}
 
