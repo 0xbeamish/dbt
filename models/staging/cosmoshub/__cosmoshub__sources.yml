@@ -7,3 +7,8 @@ sources:
       - name: raw_cosmoshub_txns
       - name: raw_cosmoshub_fees
       - name: raw_cosmoshub_rolling_active_addresses
+  - name: MANUAL_STATIC_TABLES
+    schema: PROD
+    database: pc_dbt_db
+    tables:
+      - name: daily_cosmos_supply_data
