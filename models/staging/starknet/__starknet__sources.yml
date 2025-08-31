@@ -9,3 +9,5 @@ sources:
     database: zksync_dune
     tables:
       - name: events
+      - name: transactions
+      - name: calls

@@ -56,6 +56,10 @@ with
         select date, gross_emissions_native, premine_unlocks_native, burns_native, net_supply_change_native, circulating_supply_native
         from {{ ref("fact_starknet_supply_data") }}
     )
+    , dau_data as (
+        select date, dau
+        from {{ ref("fact_starknet_dau") }}
+    )
 
 select
     fundamental_data.date
@@ -70,8 +74,8 @@ select
     , market_metrics.token_volume
 
     -- Usage Data
-    , fundamental_data.dau as chain_dau
-    , fundamental_data.dau as dau
+    , dau_data.dau as chain_dau
+    , dau_data.dau as dau
     , fundamental_data.txns as chain_txns
     , fundamental_data.txns as txns
     , fundamental_data.avg_txn_fee as chain_avg_txn_fee
@@ -134,6 +138,7 @@ left join bridge_flows_metrics on fundamental_data.date = bridge_flows_metrics.d
 left join fees_data on fundamental_data.date = fees_data.date
 left join supply_data on fundamental_data.date = supply_data.date
 left join staked_native_data on fundamental_data.date = staked_native_data.date
+left join dau_data on fundamental_data.date = dau_data.date
 where true
 {{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
 and fundamental_data.date < to_date(sysdate())
