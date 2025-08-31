@@ -39,5 +39,7 @@ select
     , stablecoin_metrics.tokenholder_count
     , stablecoin_metrics.p2p_tokenholder_count
     , stablecoin_metrics.p2p_stablecoin_total_supply
+    , sysdate() as created_on
+    , sysdate() as modified_on
 from stablecoin_metrics
 join real_time_metrics using(date)
