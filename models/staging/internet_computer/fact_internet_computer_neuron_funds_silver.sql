@@ -1,3 +1,10 @@
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="internet_computer"
+    )
+}}
+
 with
 max_extraction as (
     select max(extraction_date) as max_date

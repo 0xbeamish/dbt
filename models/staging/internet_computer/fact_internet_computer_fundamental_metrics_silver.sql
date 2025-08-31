@@ -1,4 +1,9 @@
-
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="internet_computer"
+    )
+}}
 
 with
 max_extraction as (

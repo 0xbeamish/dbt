@@ -7,3 +7,14 @@ sources:
       - name: raw_icp_daily_block_count
       - name: raw_icp_canister_total_state
       - name: raw_icp_neuron_fund_size
+      - name: raw_icp_total_supply_data
+  - name: MANUAL_STATIC_TABLES
+    schema: PROD
+    database: PC_DBT_DB
+    tables:
+      - name: internet_computer_daily_supply_data
+  - name: PROD
+    schema: PROD
+    database: PC_DBT_DB
+    tables:
+      - name: fact_internet_computer_total_supply_data

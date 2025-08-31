@@ -1,6 +1,6 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="internet_computer",
         database="internet_computer",
         schema="core",
@@ -22,8 +22,24 @@ with
     , icp_neuron_funds as (select * from {{ ref("fact_internet_computer_neuron_funds_silver") }})
     , market_data as ({{ get_coingecko_metrics("internet-computer") }})
     , defillama_data as ({{ get_defillama_metrics("icp") }})
+    , supply_data as (
+        select
+            date
+            , max_supply_native
+            , total_supply_native
+            , total_protocol_holdings
+            , outstanding_supply_native
+            , circulating_supply_native
+        from {{ ref("fact_internet_computer_supply_data") }}
+    )
+    , date_spine as (
+        select
+            date
+        from {{ ref("dim_date_spine") }}
+        where date between (select min(date) from supply_data) and to_date(sysdate())
+    )
 select
-    coalesce(market_data.date, defillama_data.date, icp_metrics.date, icp_total_canister_state.date, icp_neuron_funds.date, icp_blocks.date) as date
+    date_spine.date
     , 'internet_computer' as artemis_id
 
     -- Standardized Metrics
@@ -53,6 +69,10 @@ select
 
     -- Supply Metrics
     , icp_burned AS burns_native
+    , supply_data.max_supply_native
+    , supply_data.total_supply_native
+    , supply_data.outstanding_supply_native
+    , supply_data.circulating_supply_native
 
     -- Bespoke metrics
     , total_transactions
@@ -79,10 +99,14 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from market_data
-left join icp_metrics on market_data.date = icp_metrics.date
-left join icp_blocks on market_data.date = icp_blocks.date
-left join icp_total_canister_state on market_data.date = icp_total_canister_state.date
-left join icp_neuron_funds on market_data.date = icp_neuron_funds.date
-left join defillama_data on market_data.date = defillama_data.date
-where coalesce(market_data.date, defillama_data.date, icp_metrics.date, icp_blocks.date, icp_total_canister_state.date, icp_neuron_funds.date) < to_date(sysdate())
+from date_spine
+left join market_data using (date)
+left join icp_metrics using (date)
+left join icp_blocks using (date)
+left join icp_total_canister_state using (date)
+left join icp_neuron_funds using (date)
+left join defillama_data using (date)
+left join supply_data using (date)
+where true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
