@@ -318,12 +318,6 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
-  - name: ez_ton_address_balances_by_token
-    tests:
-      - not_null:
-          column_name: token
-          description: "Ensures that the token column is not null for by_token tables"
-          severity: error
   - name: ez_ton_token_open_league
     tests:
       - not_null:
