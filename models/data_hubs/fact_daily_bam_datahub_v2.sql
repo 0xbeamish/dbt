@@ -145,3 +145,4 @@ from bam_data as bam
 left join app_coingecko on bam.app = app_coingecko.app
 left join {{ ref("dim_chain") }} as chains on bam.chain = chains.artemis_id
 left join distinct_category_map as categories on bam.category = categories.artemis_category_id
+qualify row_number() over (partition by unique_id order by date) = 1
