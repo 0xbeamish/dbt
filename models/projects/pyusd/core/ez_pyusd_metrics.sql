@@ -24,10 +24,10 @@ with
     )
 
 select
-    date
-    , symbol
-    , real_time_metrics.stablecoin_transfer_volume
-    , real_time_metrics.stablecoin_total_supply
+    coalesce(real_time_metrics.date, stablecoin_metrics.date) as date
+    , coalesce(stablecoin_metrics.symbol, 'PYUSD') as symbol
+    , coalesce(stablecoin_metrics.stablecoin_transfer_volume, real_time_metrics.stablecoin_transfer_volume) as stablecoin_transfer_volume
+    , coalesce(stablecoin_metrics.stablecoin_total_supply, real_time_metrics.stablecoin_total_supply) as stablecoin_total_supply
     , stablecoin_metrics.stablecoin_txns
     , stablecoin_metrics.stablecoin_dau
     , stablecoin_metrics.artemis_stablecoin_transfer_volume
@@ -42,4 +42,4 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from stablecoin_metrics
-join real_time_metrics using(date)
+full join real_time_metrics using(date)
