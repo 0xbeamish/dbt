@@ -12,14 +12,20 @@
 
 with fees as (
     SELECT
-        date,
-        asset as token,
-        SUM(net_interest_native) AS fees_native,
-        SUM(net_interest_usd) AS fees,
-        SUM(platform_fees_native) AS platform_fees_native,
-        SUM(platform_fees_usd) AS platform_fees,
-        SUM(delegate_fees_native) AS delegate_fees_native,
-        SUM(delegate_fees_usd) AS delegate_fees
+        date
+        , asset as token
+        , SUM(COALESCE(interest_fee_native, 0)) AS interest_fee_native
+        , SUM(COALESCE(delegate_management_fee_native, 0)) AS delegate_management_fee_native 
+        , SUM(COALESCE(platform_management_fee_native, 0)) AS platform_management_fee_native 
+        , SUM(COALESCE(delegate_service_fee_native, 0)) AS delegate_service_fee_native
+        , SUM(COALESCE(platform_service_fee_native, 0)) AS platform_service_fee_native 
+        , SUM(COALESCE(interest_fee, 0)) AS interest_fee
+        , SUM(COALESCE(delegate_management_fee, 0)) AS delegate_management_fee
+        , SUM(COALESCE(platform_management_fee, 0)) AS platform_management_fee
+        , SUM(COALESCE(delegate_service_fee, 0)) AS delegate_service_fee
+        , SUM(COALESCE(platform_service_fee, 0)) AS platform_service_fee
+        , SUM(COALESCE(interest_fee_native, 0)) + SUM(COALESCE(delegate_management_fee_native, 0)) + SUM(COALESCE(platform_management_fee_native, 0)) + SUM(COALESCE(delegate_service_fee_native, 0)) + SUM(COALESCE(platform_service_fee_native, 0)) AS fees_native
+        , SUM(COALESCE(interest_fee, 0)) + SUM(COALESCE(delegate_management_fee, 0)) + SUM(COALESCE(platform_management_fee, 0)) + SUM(COALESCE(delegate_service_fee, 0)) + SUM(COALESCE(platform_service_fee, 0)) AS fees
     FROM {{ ref('fact_maple_fees') }}
     GROUP BY 1, 2
 )
@@ -49,33 +55,68 @@ with fees as (
 --     FROM {{ ref('fact_maple_agg_tvl') }}
 --     GROUP BY 1, 2
 -- )
-, treasury as (
+, treasury AS (
     SELECT
         date,
-        token,
-        SUM(native_balance) AS treasury_value_native,
-        SUM(usd_balance) AS treasury_value
+        UPPER(symbol) as token,
+        SUM(balance) AS treasury, 
+        SUM(
+            CASE WHEN LOWER(contract_address) = LOWER('0x643c4e15d7d62ad0abec4a9bd4b001aa3ef52d66') THEN balance_native
+            ELSE 0
+            END
+        ) AS treasury_native
     FROM {{ ref('fact_maple_treasury') }}
+    GROUP BY 1,2
+)
+, net_treasury AS (
+    SELECT
+        date,
+        UPPER(symbol) as token,
+        SUM(balance) AS net_treasury,
+        SUM(balance_native) AS net_treasury_native
+    FROM {{ ref('fact_maple_treasury') }}   
+    WHERE LOWER(contract_address) <> LOWER('0x643c4e15d7d62ad0abec4a9bd4b001aa3ef52d66')
+    GROUP BY 1,2
+)
+, treasury_native AS (
+    SELECT
+        date,
+        UPPER(symbol) as token,
+        SUM(balance_native) AS own_token_treasury_native,
+        SUM(balance) AS own_token_treasury
+    FROM {{ ref('fact_maple_treasury') }}
+    WHERE LOWER(contract_address) = LOWER('0x643c4e15d7d62ad0abec4a9bd4b001aa3ef52d66')
+    GROUP BY 1,2
+)
+, tvl as (
+    SELECT
+        date,
+        asset as token,
+        SUM(outstanding_supply) AS outstanding_supply,
+        SUM(tvl) AS tvl
+    FROM {{ ref('fact_maple_agg_tvl') }}
     GROUP BY 1, 2
 )
-, treasury_native as (
+, usage_ratios as (
     SELECT
         date,
         token,
-        SUM(native_balance) AS own_token_treasury_native,
-        SUM(usd_balance) AS own_token_treasury
-    FROM {{ ref('fact_maple_treasury') }}
-    WHERE token = 'MPL'
+        AVG(utilization) AS utilization_ratio
+        , AVG(capital_efficiency) AS capital_efficiency
+        , AVG(xirr_30day) AS apy_30day
+        , AVG(xirr_7day) AS apy_7day
+    FROM {{ ref('fact_maple_usage_ratios') }}
     GROUP BY 1, 2
 )
-, net_treasury as (
+, deposits as (
     SELECT
-        date,
-        token,
-        SUM(native_balance) AS net_treasury_value_native,
-        SUM(usd_balance) AS net_treasury_value
-    FROM {{ ref('fact_maple_treasury') }}
-    WHERE token <> 'MPL'
+        date
+        , token
+        , AVG(deposit) AS mean_deposit
+        , AVG(withdrawal) AS mean_withdrawal
+        , MEDIAN(deposit) AS median_deposit
+        , MEDIAN(withdrawal) AS median_withdrawal
+    FROM {{ ref('fact_maple_net_deposits') }}
     GROUP BY 1, 2
 )
 , date_token_spine as (
@@ -96,8 +137,14 @@ with fees as (
                 SELECT distinct token from fees
                 UNION
                 SELECT distinct token from revenues
+                UNION
+                SELECT distinct token from tvl
+                UNION
+                SELECT distinct token from usage_ratios
+                UNION
+                SELECT distinct token from deposits
                 )
-    where date between '2020-03-01' and to_date(sysdate())
+    where date >= '2020-03-01' and date < to_date(sysdate())
 )
 
 SELECT
@@ -106,50 +153,85 @@ SELECT
 
     -- Standardized Metrics
     -- Native
-    , fees.fees_native as interest_fees_native
-    , fees.platform_fees_native as platform_fees_native
-    , fees.delegate_fees_native as delegate_fees_native
-    , fees.fees_native as fees_native
-    , fees.fees_native - fees.platform_fees_native - fees.delegate_fees_native as lp_fee_allocation_native
-    , fees.platform_fees_native + fees.delegate_fees_native as other_fee_allocation_native
+    , COALESCE(fees.interest_fee_native, 0) as interest_fee_native
+    , COALESCE(fees.delegate_management_fee_native, 0) as delegate_management_fee_native 
+    , COALESCE(fees.platform_management_fee_native, 0) as platform_management_fee_native 
+    , COALESCE(fees.delegate_service_fee_native, 0) as delegate_service_fee_native
+    , COALESCE(fees.platform_service_fee_native, 0) as platform_service_fee_native 
+    , COALESCE(fees.fees_native, 0) as fees_native
+    , COALESCE(fees.delegate_management_fee_native, 0) + COALESCE(fees.delegate_service_fee_native, 0) AS other_fee_allocation_native
+    , COALESCE(fees.platform_management_fee_native, 0) + COALESCE(fees.platform_service_fee_native, 0) AS treasury_fee_allocation_native
+    , COALESCE(fees.interest_fee_native, 0) AS lp_fee_allocation_native
     
     -- USD
-    , fees.fees as interest_fees
-    , fees.platform_fees as platform_fees
-    , fees.delegate_fees as delegate_fees
-    , fees.fees as fees
-    , fees.fees - fees.platform_fees - fees.delegate_fees as lp_fee_allocation
-    , fees.platform_fees + fees.delegate_fees as other_fee_allocation
+    , COALESCE(fees.interest_fee, 0) as interest_fee
+    , COALESCE(fees.delegate_management_fee, 0) as delegate_management_fee 
+    , COALESCE(fees.platform_management_fee, 0) as platform_management_fee 
+    , COALESCE(fees.delegate_service_fee, 0) as delegate_service_fee
+    , COALESCE(fees.platform_service_fee, 0) as platform_service_fee 
+    , COALESCE(fees.fees, 0) as fees
+    , COALESCE(fees.delegate_management_fee, 0) + COALESCE(fees.delegate_service_fee, 0) AS other_fee_allocation
+    , COALESCE(fees.platform_management_fee, 0) + COALESCE(fees.platform_service_fee, 0) AS treasury_fee_allocation
+    , COALESCE(fees.interest_fee, 0) AS lp_fee_allocation
 
     -- Financial Statement Metrics
     -- Native
-    , revenues.revenue_native
-    , token_incentives.token_incentives_native
-    , token_incentives.token_incentives_native as expenses_native
-    , revenues.revenue_native - token_incentives.token_incentives_native as earnings_native
+    , COALESCE(revenues.revenue_native, 0) as revenue_native
+    , COALESCE(token_incentives.token_incentives_native, 0) as token_incentives_native
+    , COALESCE(token_incentives.token_incentives_native, 0) as expenses_native
+    , COALESCE(revenues.revenue_native, 0) - COALESCE(token_incentives.token_incentives_native, 0) as earnings_native
     
     -- USD
-    , revenues.revenue
-    , token_incentives.token_incentives
-    , token_incentives.token_incentives as expenses
-    ,revenues.revenue - token_incentives.token_incentives as earnings
+    , COALESCE(revenues.revenue, 0) as revenue
+    , COALESCE(token_incentives.token_incentives, 0) as token_incentives
+    , COALESCE(token_incentives.token_incentives, 0) as expenses
+    , COALESCE(revenues.revenue, 0) - COALESCE(token_incentives.token_incentives, 0) as earnings
     
     -- Treasury Metrics
     -- Native
-    , treasury.treasury_value as treasury_native
-    , treasury_native.own_token_treasury_native as own_token_treasury_native
-    , net_treasury.net_treasury_value as net_treasury_native
+    , COALESCE(treasury.treasury_native, 0) as treasury_native
+    , COALESCE(treasury_native.own_token_treasury_native, 0) as own_token_treasury_native
+    , COALESCE(net_treasury.net_treasury_native, 0) as net_treasury_native
 
     -- USD
-    , treasury.treasury_value as treasury
-    , treasury_native.own_token_treasury as own_token_treasury
-    , net_treasury.net_treasury_value as net_treasury
-FROM
-    date_token_spine dts
+    , COALESCE(treasury.treasury, 0) as treasury
+    , COALESCE(treasury_native.own_token_treasury, 0) as own_token_treasury
+    , COALESCE(net_treasury.net_treasury, 0) as net_treasury
+
+    -- TVL Metrics
+    , COALESCE(
+        LAST_VALUE(tvl.outstanding_supply IGNORE NULLS) OVER (
+            PARTITION BY dts.token
+            ORDER BY dts.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ), 0
+    ) AS outstanding_supply
+
+    , COALESCE(
+        LAST_VALUE(tvl.tvl IGNORE NULLS) OVER (
+            PARTITION BY dts.token
+            ORDER BY dts.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ), 0
+    ) AS tvl
+
+    -- Bespoke Data
+    , COALESCE(usage_ratios.utilization_ratio, 0) as utilization_ratio
+    , COALESCE(usage_ratios.capital_efficiency, 0) as capital_efficiency
+    , COALESCE(usage_ratios.apy_30day, 0) as apy_30day
+    , COALESCE(usage_ratios.apy_7day, 0) as apy_7day
+    , COALESCE(deposits.mean_deposit, 0) as mean_deposit
+    , COALESCE(deposits.mean_withdrawal, 0) as mean_withdrawal
+    , COALESCE(deposits.median_deposit, 0) as median_deposit
+    , COALESCE(deposits.median_withdrawal, 0) as median_withdrawal
+FROM date_token_spine dts
 full join fees using(date, token)
 full join revenues using(date, token)
 full join token_incentives using(date, token)
 full join treasury using(date, token)
 full join treasury_native using(date, token)
 full join net_treasury using(date, token)
+full join tvl using(date, token)
+full join usage_ratios using(date, token)
+full join deposits using(date, token)
 WHERE dts.date < to_date(sysdate())

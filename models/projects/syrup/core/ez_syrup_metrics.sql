@@ -16,9 +16,20 @@
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
-with market_metrics as (
-    {{ get_coingecko_metrics('syrup') }}
-)
+
+WITH 
+    market_metrics as (
+        {{ get_coingecko_metrics('syrup') }}
+    )
+    , supply_metrics as (
+        SELECT
+            date
+            , total_supply_native
+            , issued_supply_native
+            , circulating_supply_native
+            , gross_emissions_native
+        FROM {{ ref('fact_syrup_supply') }}
+    )
 
 SELECT
     date
@@ -41,17 +52,16 @@ SELECT
 
     -- Fee Data
     , interest_fees
-    , platform_fees
-    , delegate_fees
+    , platform_service_fees
+    , delegate_service_fees
     , fees
-    , staking_fee_allocation
+    , lp_fee_allocation
     , treasury_fee_allocation
-    , other_fee_allocation
-    , dao_fee_allocation
-    , buybacks
+    , other_fee_allocation -- We can coalesce all the fees here as fees aren't expected to be non-zero everyday
     , buybacks_native
+    , buybacks_native * market_metrics.price AS buybacks
     
-    -- Fees
+    -- Financial Statements
     , revenue
     , token_incentives
     , total_expenses
@@ -63,16 +73,29 @@ SELECT
     , own_token_treasury
 
     --Supply Data
-    , premine_unlocks_native
-    , gross_emissions_native
-    , gross_emissions
-    , circulating_supply_native
+    , supply_metrics.total_supply_native AS total_supply_native
+    , supply_metrics.issued_supply_native AS issued_supply_native
+    , supply_metrics.circulating_supply_native AS circulating_supply_native
+    , supply_metrics.gross_emissions_native AS gross_emissions_native
+    , supply_metrics.gross_emissions_native * market_metrics.price AS gross_emissions
+
+    -- Bespoke Data
+    , utilization_ratio
+    , capital_efficiency
+    , apy_30day
+    , apy_7day
+    , mean_deposit
+    , mean_withdrawal
+    , median_deposit
+    , median_withdrawal
+    , total_staked_native
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM {{ ref('ez_maple_metrics') }}
-left join market_metrics using(date)
+LEFT JOIN market_metrics USING (date)
+LEFT JOIN supply_metrics USING (date)
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())

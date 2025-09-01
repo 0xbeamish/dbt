@@ -13,8 +13,9 @@ select
     block_timestamp,
     tx_hash,
     contract_address,
-    pools.pool_name,
-    pools.asset,
+    ca.pool_name,
+    ca.pool_id,
+    ca.asset,
     CASE
         -- For the WETH Pools, convert to USD using the current price of ETH
         WHEN contract_address = '0x1a066b0109545455bc771e49e6edef6303cb0a93' OR contract_address = '0xa1fe1b5fc23c2dab0c28d4cc09021014f30be8f1' 
@@ -30,3 +31,5 @@ FROM
     {{ ref('fact_maple_Pool_evt_Claim') }} c
 LEFT JOIN eth_prices p on p.hour = date_trunc('hour', c.block_timestamp)
 LEFT JOIN {{ ref('dim_maple_pools') }} pools ON c.contract_address = pools.v1_pool_id
+LEFT JOIN dev.dev_akhil.maple_contract_addresses ca ON LOWER(ca.pool_id) = LOWER(pools.pool_id)
+--LEFT JOIN {{ source('MANUAL_STATIC_TABLES', 'maple_contract_addresses') }} ca ON LOWER(ca.pool_id) = LOWER(pools.pool_id)

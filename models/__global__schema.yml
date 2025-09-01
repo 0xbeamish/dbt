@@ -473,3 +473,17 @@ column_definitions:
       description: "The take rate for a project"
     - name: transactions_per_user
       description: "The number of transactions per user for a project"
+    - name: utilization_ratio
+      description: "The share of borrowable assets that are lent out to borrowers"
+    - name: apy_7day
+      description: "The 7 day APY for a project"
+    - name: apy_30day
+      description: "The 30 day APY for a project"
+    - name: mean_deposit
+      description: "The mean deposit for a project"
+    - name: mean_withdrawal
+      description: "The mean withdrawal for a project"
+    - name: median_deposit
+      description: "The median deposit for a project"
+    - name: median_withdrawal
+      description: "The median withdrawal for a project"

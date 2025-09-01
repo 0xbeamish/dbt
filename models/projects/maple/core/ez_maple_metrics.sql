@@ -7,7 +7,7 @@
         schema='core',
         alias='ez_metrics',
         incremental_strategy="merge",
-        unique_key="date",
+        unique_key=["date", "artemis_id"],
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
@@ -27,9 +27,11 @@ WITH
     , fees AS (
         SELECT
             date,
-            SUM(net_interest_usd) AS interest_fees,
-            SUM(platform_fees_usd) AS platform_fees,
-            SUM(delegate_fees_usd) AS delegate_fees
+            SUM(COALESCE(interest_fee, 0)) AS interest_fees,
+            SUM(COALESCE(platform_service_fee, 0)) AS platform_service_fees,
+            SUM(COALESCE(delegate_service_fee, 0)) AS delegate_service_fees,
+            SUM(COALESCE(platform_management_fee, 0)) AS platform_management_fees,
+            SUM(COALESCE(delegate_management_fee, 0)) AS delegate_management_fees
         FROM {{ ref('fact_maple_fees') }}
         GROUP BY 1
     )
@@ -59,37 +61,75 @@ WITH
     , treasury AS (
         SELECT
             date,
-            SUM(usd_balance) AS treasury, 
-            SUM(native_balance) AS treasury_native
+            SUM(balance) AS treasury, 
+            SUM(
+                CASE WHEN LOWER(contract_address) = LOWER('0x643c4e15d7d62ad0abec4a9bd4b001aa3ef52d66') THEN balance_native
+                ELSE 0
+                END
+            ) AS treasury_native
         FROM {{ ref('fact_maple_treasury') }}
         GROUP BY 1
     )
     , net_treasury AS (
         SELECT
             date,
-            SUM(usd_balance) AS net_treasury,
-            SUM(native_balance) AS net_treasury_native
+            SUM(balance) AS net_treasury,
+            SUM(balance_native) AS net_treasury_native
         FROM {{ ref('fact_maple_treasury') }}   
-        WHERE token <> 'SYRUP'
+        WHERE LOWER(contract_address) <> LOWER('0x643c4e15d7d62ad0abec4a9bd4b001aa3ef52d66')
         GROUP BY 1
     )
     , treasury_native AS (
         SELECT
             date,
-            SUM(native_balance) AS own_token_treasury_native,
-            SUM(usd_balance) AS own_token_treasury
+            SUM(balance_native) AS own_token_treasury_native,
+            SUM(balance) AS own_token_treasury
         FROM {{ ref('fact_maple_treasury') }}
-        WHERE token = 'SYRUP'
+        WHERE LOWER(contract_address) = LOWER('0x643c4e15d7d62ad0abec4a9bd4b001aa3ef52d66')
         GROUP BY 1
     )
     , market_data AS (
-        {{ get_coingecko_metrics('syrup')}}
+        {{ get_coingecko_metrics('maple')}}
     )
     , tokenholders AS (
         SELECT * FROM {{ ref('fact_maple_tokenholder_count')}}
     )
     , supply_data AS (
-        SELECT * FROM {{ ref('fact_maple_supply')}}
+        SELECT
+            date,
+            total_supply_native,
+            issued_supply_native,
+            circulating_supply_native
+        FROM {{ ref('fact_maple_supply')}}
+    )
+    , buybacks AS (
+        SELECT * FROM {{ ref('fact_maple_buybacks')}}
+    )
+    , emissions AS (
+        SELECT * FROM {{ ref('fact_maple_emissions')}}
+    )
+    , staked_syrup AS (
+        SELECT * FROM {{ ref('fact_maple_staked_syrup')}}
+    )
+    , usage_ratios AS (
+        SELECT
+            date
+            , AVG(utilization) AS utilization_ratio
+            , AVG(capital_efficiency) AS capital_efficiency
+            , AVG(xirr_30day) AS apy_30day
+            , AVG(xirr_7day) AS apy_7day
+        FROM {{ ref('fact_maple_usage_ratios') }}
+        GROUP BY 1
+    )
+    , deposits AS (
+        SELECT
+            date
+            , AVG(deposit) AS mean_deposit
+            , AVG(withdrawal) AS mean_withdrawal
+            , MEDIAN(deposit) AS median_deposit
+            , MEDIAN(withdrawal) AS median_withdrawal
+        FROM {{ ref('fact_maple_net_deposits') }}
+        GROUP BY 1
     )
 
 SELECT 
@@ -108,23 +148,25 @@ SELECT
     , tvl.tvl 
     , tvl.tvl AS lending_deposits
     , tvl.outstanding_supply AS lending_loans
-    , tvl.outstanding_supply + tvl.tvl AS lending_loan_capacity
+    , COALESCE(tvl.outstanding_supply, 0) + COALESCE(tvl.tvl, 0) AS lending_loan_capacity
 
     -- Fee Data
-    , fees.interest_fees
-    , fees.platform_fees
-    , fees.delegate_fees
-    , fees.interest_fees + fees.platform_fees + fees.delegate_fees AS fees
-    , fees.interest_fees AS staking_fee_allocation
-    , fees.platform_fees AS treasury_fee_allocation
-    , 0.33 * fees.delegate_fees AS other_fee_allocation
-        -- 33% of delegate fees goes to the pool delegates
-    , 0.66 * fees.delegate_fees AS dao_fee_allocation
-    , COALESCE(supply_data.buybacks, 0) AS buybacks
-    , COALESCE(supply_data.buybacks_native, 0) AS buybacks_native
-    
+    , COALESCE(fees.interest_fees, 0) AS interest_fees
+    , COALESCE(fees.platform_service_fees, 0) AS platform_service_fees
+    , COALESCE(fees.delegate_service_fees, 0) AS delegate_service_fees
+    , COALESCE(fees.platform_management_fees, 0) AS platform_management_fees
+    , COALESCE(fees.delegate_management_fees, 0) AS delegate_management_fees
+    , COALESCE(fees.platform_service_fees, 0) + COALESCE(fees.platform_management_fees, 0) AS platform_fees
+    , COALESCE(fees.delegate_service_fees, 0) + COALESCE(fees.delegate_management_fees, 0) AS delegate_fees
+    , COALESCE(fees.interest_fees, 0) + COALESCE(fees.platform_service_fees, 0) + COALESCE(fees.delegate_service_fees, 0) + COALESCE(fees.platform_management_fees, 0) + COALESCE(fees.delegate_management_fees, 0) AS fees
+    , COALESCE(fees.interest_fees, 0) AS lp_fee_allocation
+    , COALESCE(fees.platform_management_fees, 0) + COALESCE(fees.platform_service_fees, 0) AS treasury_fee_allocation
+    , COALESCE(fees.delegate_management_fees, 0) + COALESCE(fees.delegate_service_fees, 0) AS other_fee_allocation -- We can coalesce all the fees here as fees aren't expected to be non-zero everyday
+    , COALESCE(buybacks.buybacks_native, 0) AS buybacks_native
+    , COALESCE(buybacks.buybacks_native, 0) * market_data.price AS buybacks
+
     -- Fees
-    , COALESCE(revenues.revenue, 0) + COALESCE(supply_data.buybacks, 0) + COALESCE(dao_fee_allocation, 0) AS revenue
+    , revenues.revenue AS revenue
     , COALESCE(token_incentives.token_incentives, 0) AS token_incentives
     , COALESCE(token_incentives.token_incentives, 0) AS total_expenses
     , COALESCE(revenue, 0) - COALESCE(token_incentives.token_incentives, 0) AS earnings
@@ -135,14 +177,24 @@ SELECT
     , treasury_native.own_token_treasury
 
     --Supply Data
-    , COALESCE(supply_data.premine_unlocks_native, 0) AS premine_unlocks_native
-    , COALESCE(supply_data.emissions_native, 0) AS gross_emissions_native
-    , COALESCE(supply_data.emissions_native, 0) * COALESCE(market_data.price, 0) AS gross_emissions
-    , supply_data.circulating_supply_native
+    , supply_data.total_supply_native AS total_supply_native
+    , supply_data.issued_supply_native AS issued_supply_native
+    , supply_data.circulating_supply_native AS circulating_supply_native
 
     --Turnover Data
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
+
+    -- Bespoke Data
+    , usage_ratios.utilization_ratio
+    , usage_ratios.capital_efficiency
+    , usage_ratios.apy_30day
+    , usage_ratios.apy_7day
+    , COALESCE(deposits.mean_deposit, 0) AS mean_deposit
+    , COALESCE(deposits.mean_withdrawal, 0) AS mean_withdrawal
+    , COALESCE(deposits.median_deposit, 0) AS median_deposit
+    , COALESCE(deposits.median_withdrawal, 0) AS median_withdrawal
+    , staked_syrup.total_staked_native AS total_staked_native
     
     -- timestamp columns
     , sysdate() as created_on
@@ -158,6 +210,11 @@ LEFT JOIN treasury_native USING(date)
 LEFT JOIN net_treasury USING(date)
 LEFT JOIN tokenholders USING(date)
 LEFT JOIN supply_data USING(date)
+LEFT JOIN buybacks USING(date)
+LEFT JOIN emissions USING(date)
+LEFT JOIN staked_syrup USING(date)
+LEFT JOIN usage_ratios USING(date)
+LEFT JOIN deposits USING(date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())

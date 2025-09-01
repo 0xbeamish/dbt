@@ -29,17 +29,19 @@ daily_pays AS (
 dates AS (
     SELECT 
         distinct date_trunc('day', block_timestamp) as date
-    FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_blocks') }}
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_blocks') }}   
     WHERE block_timestamp >= (SELECT MIN(date) FROM {{ ref('fact_maple_v1_loans') }})
     AND block_timestamp < DATE('2022-12-11')
 ),
 
-pools AS (SELECT DISTINCT pool_name FROM {{ ref('fact_maple_v1_loans') }}),
+pools AS (SELECT DISTINCT pool_name, pool_id, asset FROM {{ source('MANUAL_STATIC_TABLES', 'maple_contract_addresses') }}), 
 
 dates_pools AS (
     SELECT
         d.date,
-        p.pool_name
+        p.pool_name,
+        p.pool_id,
+        p.asset
     FROM dates d
     CROSS JOIN pools p
 ),
@@ -48,7 +50,8 @@ prep_daily AS (
     SELECT
         d.date,
         d.pool_name,
-        coalesce(daily_orig.asset, daily_pays.asset) as asset,
+        d.pool_id,
+        d.asset,
         COALESCE(daily_orig.daily_funded, 0) as daily_funded,
         COALESCE(daily_pays.daily_repaid, 0) as daily_repaid
     FROM dates_pools d
@@ -73,6 +76,7 @@ final AS (
 SELECT 
     date,
     pool_name,
+    pool_id,
     asset,
     daily_funded,
     daily_repaid,
