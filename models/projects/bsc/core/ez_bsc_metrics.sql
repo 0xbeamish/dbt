@@ -46,6 +46,15 @@ WITH
         FROM {{ ref('fact_binance_staked_eth_count_with_usd_and_change') }}
         GROUP BY 1
     )
+    , supply_data AS (
+        SELECT
+            date
+            , max_supply_native
+            , total_supply_native
+            , issued_supply_native
+            , circulating_supply_native
+        FROM {{ ref("fact_bsc_supply_data") }}
+    )
 SELECT
     date_spine.date
     , 'bsc' AS artemis_id
@@ -82,6 +91,12 @@ SELECT
     , fundamental_data.median_txn_fee as chain_median_txn_fee
     , fundamental_data.fees / fundamental_data.txns AS chain_avg_txn_fee
     , fundamental_data.fees * .1 AS burned_fee_allocation
+
+    -- Supply Data
+    , supply_data.max_supply_native
+    , supply_data.total_supply_native
+    , supply_data.issued_supply_native as outstanding_supply_native
+    , supply_data.circulating_supply_native
 
     -- Financial Statements
     , fundamental_data.fees * .1 AS revenue
@@ -139,6 +154,7 @@ LEFT JOIN nft_metrics USING (date)
 LEFT JOIN rolling_metrics USING (date)
 LEFT JOIN bsc_dex_volumes USING (date)
 LEFT JOIN staked_eth_metrics USING (date)
+LEFT JOIN supply_data USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
