@@ -31,6 +31,8 @@ with unioned_labels as (
                 ref("fact_maple_treasury_accounts"),
                 ref("fact_drift_trade_pools"),
                 ref("fact_metaplex_treasury_accounts"),
+                ref("fact_driftsol_stake_accounts"),
+                ref("fact_marinadesol_stake_accounts"),
                 ref("fact_raydium_cpmm_pool_tags"),
                 ref("fact_raydium_amm_pool_tags"),
                 ref("fact_raydium_clmm_pool_tags"),
