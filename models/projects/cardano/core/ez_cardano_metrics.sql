@@ -46,71 +46,77 @@ with
             }}
         )
         group by 1
-    ),
-    price_data as ({{ get_coingecko_metrics("cardano") }}),
-    defillama_data as ({{ get_defillama_metrics("cardano") }}),
-    github_data as ({{ get_github_metrics("cardano") }}),
-    nft_metrics as ({{ get_nft_metrics("cardano") }})  
+    )
+    , price_data as ({{ get_coingecko_metrics("cardano") }})
+    , defillama_data as ({{ get_defillama_metrics("cardano") }})
+    , github_data as ({{ get_github_metrics("cardano") }})
+    , nft_metrics as ({{ get_nft_metrics("cardano") }})
+    , date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date >= (select min(date) from fundamental_data)
+        and date < to_date(sysdate())
+    )
 
 select
-    f.date
+    ds.date
     , 'cardano' as artemis_id
 
     --Market Data
-    , price
-    , market_cap as market_cap
-    , fdmc
-    , token_volume
+    , p.price
+    , p.market_cap as market_cap
+    , p.fdmc
+    , p.token_volume
 
     --Usage Data
-    , dau as chain_dau
-    , dau
-    , txns as chain_txns
-    , txns
-    , tvl
-    , fees / txns as chain_avg_txn_fee
-    , dex_volumes as chain_spot_volume
-    , nft_trading_volume as chain_nft_trading_volume
+    , f.dau as chain_dau
+    , f.dau
+    , f.txns as chain_txns
+    , f.txns
+    , d.tvl
+    , f.fees / NULLIF(f.txns, 0) as chain_avg_txn_fee
+    , d.dex_volumes as chain_spot_volume
+    , n.nft_trading_volume as chain_nft_trading_volume
 
     --Fee Data
-    , fees_native
-    , fees as chain_fees
-    , fees
+    , f.fees_native
+    , f.fees as chain_fees
+    , f.fees
 
     --Financial Statement
-    , revenue_native
-    , revenue
+    , f.revenue_native
+    , f.revenue
 
     --Supply Data
-    , gross_emissions_native
-    , total_supply_native
-    , issued_supply_native as outstanding_supply_native
-    , circulating_supply_native
+    , f.gross_emissions_native
+    , f.total_supply_native
+    , f.issued_supply_native as outstanding_supply_native
+    , f.circulating_supply_native
     
     --Treasury Data
-    , treasury_native * price AS treasury
-    , 0 * price AS net_treasury
-    , treasury_native * price AS own_token_treasury
+    , f.treasury_native * p.price AS treasury
+    , 0 * p.price AS net_treasury
+    , f.treasury_native * p.price AS own_token_treasury
 
      -- Developer Metrics
-    , weekly_commits_core_ecosystem
-    , weekly_commits_sub_ecosystem
-    , weekly_developers_core_ecosystem
-    , weekly_developers_sub_ecosystem
+    , g.weekly_commits_core_ecosystem
+    , g.weekly_commits_sub_ecosystem
+    , g.weekly_developers_core_ecosystem
+    , g.weekly_developers_sub_ecosystem
 
     --Token Turnover/Other Data
-    , token_turnover_circulating
-    , token_turnover_fdv
+    , p.token_turnover_circulating
+    , p.token_turnover_fdv
 
-   
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data f
-left join price_data on f.date = price_data.date
-left join defillama_data on f.date = defillama_data.date
-left join github_data on f.date = github_data.date
-left join nft_metrics on f.date = nft_metrics.date
+from date_spine ds
+left join fundamental_data f using(date)
+left join price_data p using(date)
+left join defillama_data d using(date)
+left join github_data g using(date)
+left join nft_metrics n using(date)
 where true
-{{ ez_metrics_incremental('f.date', backfill_date) }}
-and f.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())
