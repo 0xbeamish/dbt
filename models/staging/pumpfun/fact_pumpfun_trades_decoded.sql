@@ -19,7 +19,9 @@ with encoded_data as (
     from {{ ref('fact_pumpfun_trades_encoded') }}
     where (program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
     AND (substr(encoded_data, 0, 9) = '2zjR1PvPv' or substr(encoded_data, 0, 9) = '3ck7szVsd')
-    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
+    {% if incremental %}
+    and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
+    {% endif %}
 )
 , pump_idl AS (
   SELECT 
@@ -77,5 +79,5 @@ select
   creator_fee_native,
   creator_fee,
   creator_fee_basis_points,
-  creator,
+  creator
 from decoded_extract

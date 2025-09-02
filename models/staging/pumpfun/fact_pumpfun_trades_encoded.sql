@@ -28,7 +28,9 @@ WITH inner_event_with_data as (
     WHERE (program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
     AND (substr(encoded_data, 0, 9) = '2zjR1PvPv' or substr(encoded_data, 0, 9) = '3ck7szVsd')
     AND block_timestamp::date > '2025-05-11'
-    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
+    {% if incremental %}
+    and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
+    {% endif %}
 ), ez_dex_swaps_encoded_fees as (
     SELECT
         dex_swaps.*,
@@ -38,7 +40,9 @@ WITH inner_event_with_data as (
         ON dex_swaps._log_id = inner_events.log_id
     WHERE dex_swaps.program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
     AND dex_swaps.block_timestamp::date > '2025-05-11'
-    {{ ez_metrics_incremental("dex_swaps.block_timestamp", backfill_date) }}
+    {% if incremental %}
+    and dex_swaps.block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
+    {% endif %}
 ) 
 
 select
@@ -60,8 +64,6 @@ select
     inserted_timestamp,
     modified_timestamp,
     ez_swaps_id,
-    quote_mint,
-    event_name,
     encoded_data
 from ez_dex_swaps_encoded_fees
 
