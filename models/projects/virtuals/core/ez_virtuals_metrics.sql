@@ -96,7 +96,7 @@ select
     -- Supply Metrics
     , virtuals_supply_data.max_supply_native
     , virtuals_supply_data.total_supply_native
-    , virtuals_supply_data.issued_supply_native
+    , virtuals_supply_data.issued_supply_native as outstanding_supply_native
     , virtuals_supply_data.premine_unlocks_native
     , virtuals_supply_data.circulating_supply_native
     
