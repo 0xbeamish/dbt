@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key=["date_day", "asset_id"], snowflake_warehouse="STABLECOIN_V2_LG") }}
+{{ config(materialized="incremental", unique_key=["date_day", "asset_id"], snowflake_warehouse="STANDARD_8D737A18") }}
 
 select
     date as date_day
