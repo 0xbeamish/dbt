@@ -52,7 +52,7 @@ select
     -- Usage Metrics
     , collector_crypt_metrics.txns
     , collector_crypt_metrics.dau
-    , collector_crypt_metrics.volume
+    , collector_crypt_metrics.volume as spot_volume
 
     -- Financial Metrics
     , collector_crypt_metrics.fees

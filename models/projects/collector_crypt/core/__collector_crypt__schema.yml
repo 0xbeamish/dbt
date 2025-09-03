@@ -38,6 +38,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  spot_volume: &spot_volume
+    name: spot_volume
+    description: "The total volume on a spot dex"
+
   token_volume: &token_volume
     name: token_volume
     description: "The volume of a token in USD"
@@ -54,6 +58,7 @@ models:
       - *market_cap
       - *price
       - *revenue
+      - *spot_volume
       - *token_volume
     tests:
       - not_null:
