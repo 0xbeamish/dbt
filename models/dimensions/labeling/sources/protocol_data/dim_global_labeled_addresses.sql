@@ -17,7 +17,7 @@ with unioned_labels as (
                 ref("fact_jupitersol_stake_accounts"),
                 ref("fact_meteora_lbpair_pools"),
                 ref("fact_meteora_lbpair_vaults"),
-                ref("fact_marginfi_lending_tvl_addresses"),
+                ref("fact_marginfi_lending_tvl_tags"),
                 ref("fact_maker_tvl_addresses"), 
                 ref("fact_orca_tvl_addresses"),
                 ref("fact_pancakeswap_masterchef_v3_arbitrum"),
