@@ -20,7 +20,7 @@ with manual_vesting_data as (
         , strategic_round
         , pre_sale_fundraising_donors
         , community_airdrop
-        , dfinity_foundation + internet_computer_assoication + community_and_developer_grants + strategic_partnerships as total_protocol_holdings
+        , dfinity_foundation + internet_computer_assoication as total_protocol_holdings
         , circulating_supply as current_supply
         , total_supply
     from {{ source("MANUAL_STATIC_TABLES", "internet_computer_daily_supply_data") }}
