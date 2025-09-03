@@ -102,28 +102,23 @@ select
     --Chain Data
     , fundamental_data.dau + collectives_fundamental_data.dau + people_fundamental_data.dau + coretime_fundamental_data.dau + bridgehub_fundamental_data.dau + asset_hub_fundamental_data.dau as chain_dau
     , fundamental_data.dau + collectives_fundamental_data.dau + people_fundamental_data.dau + coretime_fundamental_data.dau + bridgehub_fundamental_data.dau + asset_hub_fundamental_data.dau as dau
-    , wau AS chain_wau
-    , wau
-    , mau AS chain_mau
-    , mau
     , fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns as chain_txns
     , fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns as txns
-    , (fundamental_data.fees + collectives_fundamental_data.fees + people_fundamental_data.fees + coretime_fundamental_data.fees + bridgehub_fundamental_data.fees + asset_hub_fundamental_data.fees) 
-        / (fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns) as chain_avg_txn_fee 
+    , (coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0)) 
+        / (coalesce(fundamental_data.txns, 0) + coalesce(collectives_fundamental_data.txns, 0) + coalesce(people_fundamental_data.txns, 0) + coalesce(coretime_fundamental_data.txns, 0) + coalesce(bridgehub_fundamental_data.txns, 0) + coalesce(asset_hub_fundamental_data.txns, 0)) as chain_avg_txn_fee 
     , tvl
    
     --Fee Data
-    , fundamental_data.fees_native + collectives_fundamental_data.fees_native + people_fundamental_data.fees_native + coretime_fundamental_data.fees_native + bridgehub_fundamental_data.fees_native + asset_hub_fundamental_data.fees_native as fees_native
-    , fundamental_data.fees + collectives_fundamental_data.fees + people_fundamental_data.fees + coretime_fundamental_data.fees + bridgehub_fundamental_data.fees + asset_hub_fundamental_data.fees as chain_fees
-    , fundamental_data.fees + collectives_fundamental_data.fees + people_fundamental_data.fees + coretime_fundamental_data.fees + bridgehub_fundamental_data.fees + asset_hub_fundamental_data.fees as fees
+    , coalesce(fundamental_data.fees_native, 0) + coalesce(collectives_fundamental_data.fees_native, 0) + coalesce(people_fundamental_data.fees_native, 0) + coalesce(coretime_fundamental_data.fees_native, 0) + coalesce(bridgehub_fundamental_data.fees_native, 0) + coalesce(asset_hub_fundamental_data.fees_native, 0) as fees_native
+    , coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0) as chain_fees
+    , coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0) as fees
 
     --Fee Allocation
-    , fundamental_data.fees_native + collectives_fundamental_data.fees_native + people_fundamental_data.fees_native + coretime_fundamental_data.fees_native + bridgehub_fundamental_data.fees_native + asset_hub_fundamental_data.fees_native as treasury_fee_allocation_native
-    , fundamental_data.fees + collectives_fundamental_data.fees + people_fundamental_data.fees + coretime_fundamental_data.fees + bridgehub_fundamental_data.fees + asset_hub_fundamental_data.fees as treasury_fee_allocation
+    , coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0) as treasury_fee_allocation
 
     --Financial Statements
-    , fundamental_data.fees_native + collectives_fundamental_data.fees_native + people_fundamental_data.fees_native + coretime_fundamental_data.fees_native + bridgehub_fundamental_data.fees_native + asset_hub_fundamental_data.fees_native as revenue_native
-    , fundamental_data.fees + collectives_fundamental_data.fees + people_fundamental_data.fees + coretime_fundamental_data.fees + bridgehub_fundamental_data.fees + asset_hub_fundamental_data.fees as revenue
+    , coalesce(fundamental_data.fees_native, 0) + coalesce(collectives_fundamental_data.fees_native, 0) + coalesce(people_fundamental_data.fees_native, 0) + coalesce(coretime_fundamental_data.fees_native, 0) + coalesce(bridgehub_fundamental_data.fees_native, 0) + coalesce(asset_hub_fundamental_data.fees_native, 0) as revenue_native
+    , coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0) as revenue
 
     -- Issued Supply Metrics
     , issued_supply_metrics.max_supply_native
