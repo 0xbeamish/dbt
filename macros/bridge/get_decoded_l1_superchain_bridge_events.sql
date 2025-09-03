@@ -159,10 +159,10 @@ with
             , coalesce(decoded_log:"_to" , decoded_log:"to"::string) as recipient
             , coalesce(decoded_log:"_amount" , decoded_log:"amount"::bigint) as amount
             , null as fee
-            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token") as origin_token
+            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token", decoded_log:"localToken") as origin_token
             -- wrapped eth address on l2
-            , coalesce(decoded_log:"_l2Token" , decoded_log:"l2Token") as destination_token
-            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token") as token_address
+            , coalesce(decoded_log:"_l2Token" , decoded_log:"l2Token", decoded_log:"remoteToken") as destination_token
+            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token", decoded_log:"localToken") as token_address
             , 'ethereum' as source_chain
             , '{{ chain }}' as destination_chain
         {% if decoding_type == 'artemis' %}
@@ -204,9 +204,9 @@ with
             , coalesce(decoded_log:"_to" , decoded_log:"to"::string) as recipient
             , coalesce(decoded_log:"_amount" , decoded_log:"amount"::bigint) as amount
             , null as fee
-            , coalesce(decoded_log:"_l2Token" , decoded_log:"l2Token") as origin_token
-            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token") as destination_token
-            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token") as token_address
+            , coalesce(decoded_log:"_l2Token" , decoded_log:"l2Token", decoded_log:"remoteToken") as origin_token
+            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token", decoded_log:"localToken") as destination_token
+            , coalesce(decoded_log:"_l1Token" , decoded_log:"l1Token", decoded_log:"localToken") as token_address
             , '{{ chain }}' as source_chain
             , 'ethereum' as destination_chain
         {% if decoding_type == 'artemis' %}
