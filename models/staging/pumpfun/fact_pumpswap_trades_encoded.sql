@@ -28,7 +28,7 @@ with quote_mints_by_trade as (
     where program_id = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA'
     and event_type IN ('sell', 'buy')
     and block_timestamp::date > '2025-03-19'
-    {% if incremental %}
+    {% if is_incremental() %}
     and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
     {% endif %}
 )
@@ -44,7 +44,7 @@ with quote_mints_by_trade as (
     LEFT JOIN quote_mints_by_trade q ON dex._log_id = q.log_id
     WHERE swap_program = 'pumpswap'
     and dex.block_timestamp::date > '2025-03-19'
-    {% if incremental %}
+    {% if is_incremental() %}
     and dex.block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
     {% endif %}
 )
@@ -63,7 +63,7 @@ with quote_mints_by_trade as (
     WHERE program_id = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA'
     AND (substr(encoded_data, 0, 9) = '9k6unfwB8' or substr(encoded_data, 0, 9) = 'w1295DLPc' or substr(encoded_data, 0, 9) = 'CTu2YvT3D')
     AND date_trunc('day', block_timestamp) > '2025-03-19'
-    {% if incremental %}
+    {% if is_incremental() %}
         and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
     {% endif %}
 )

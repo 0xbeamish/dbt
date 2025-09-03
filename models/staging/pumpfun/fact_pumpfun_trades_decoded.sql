@@ -19,7 +19,7 @@ with encoded_data as (
     from {{ ref('fact_pumpfun_trades_encoded') }}
     where (program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
     AND (substr(encoded_data, 0, 9) = '2zjR1PvPv' or substr(encoded_data, 0, 9) = '3ck7szVsd')
-    {% if incremental %}
+    {% if is_incremental() %}
     and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
     {% endif %}
 )

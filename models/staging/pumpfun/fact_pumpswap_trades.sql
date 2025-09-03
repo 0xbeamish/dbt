@@ -17,9 +17,11 @@ with encoded_swaps as (
     SELECT 
        *
     FROM {{ ref('fact_pumpswap_trades_encoded') }}
-    WHERE (block_timestamp::date > '2025-03-19') --a-nd block_timestamp::date < '2025-04-04')
+    WHERE (block_timestamp::date > '2025-03-19') --and block_timestamp::date < '2025-04-04')
     and encoded_data is not null
-    {{ ez_metrics_incremental("block_timestamp", backfill_date) }}
+    {% if is_incremental() %}
+    and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
+    {% endif %}
 )
 
 , pumpswap_idl AS (
