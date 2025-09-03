@@ -24,7 +24,7 @@ with
     sei_transactions as ( 
         select
             tx_hash,
-            status,
+            tx_succeeded,
             block_timestamp,
             date_trunc('day', block_timestamp) raw_date,
             t.from_address,
@@ -60,7 +60,13 @@ with
     )
     select 
         tx_hash,
-        max(status) as status,
+        max(
+            case 
+                when tx_succeeded = TRUE
+                then 'SUCCESS'
+                else 'FAIL'
+            end
+        ) as status,
         max(block_timestamp) as block_timestamp,
         max(raw_date) as raw_date,
         max(from_address) as from_address,

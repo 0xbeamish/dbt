@@ -25,7 +25,7 @@ daa_txns as (
         count(DISTINCT tx_hash) / 86400 as avg_tps,
         count(distinct from_address) as daa
     from sei_flipside.core_evm.fact_transactions as t
-    where date < date(sysdate()) and status = 'SUCCESS'
+    where date < date(sysdate()) and tx_succeeded = TRUE
     {% if is_incremental() %}
         and t.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
