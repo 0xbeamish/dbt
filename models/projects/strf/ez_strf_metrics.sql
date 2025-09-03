@@ -17,7 +17,7 @@
 
 select 
     date
-    , market_cap
+    , market_cap as fully_diluted_market_cap
     , num_of_shares
     , share_price
     , share_volume
