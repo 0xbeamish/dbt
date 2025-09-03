@@ -74,7 +74,7 @@ SELECT
 
     --Supply Data
     , supply_metrics.total_supply_native AS total_supply_native
-    , supply_metrics.issued_supply_native AS issued_supply_native
+    , supply_metrics.issued_supply_native AS outstanding_supply_native
     , supply_metrics.circulating_supply_native AS circulating_supply_native
     , supply_metrics.gross_emissions_native AS gross_emissions_native
     , supply_metrics.gross_emissions_native * market_metrics.price AS gross_emissions

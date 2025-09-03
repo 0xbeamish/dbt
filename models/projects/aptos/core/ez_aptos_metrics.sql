@@ -41,6 +41,21 @@ with
             , coalesce(volume_usd, 0) as dex_volumes
         from {{ ref("fact_aptos_dex_volumes") }}
     )
+    , storage_fees as (
+        select
+            date
+            , storage_fee_refund
+            , storage_fee_refund_native
+        from {{ ref("fact_aptos_storage_fees") }}
+    )
+    , supply_metrics as (
+        select
+            date
+            , total_supply_native
+            , issued_supply_native AS outstanding_supply_native
+            , circulating_supply_native
+        from {{ ref("fact_aptos_supply") }}
+    )   
     , date_spine as (
         select date
         from {{ ref("dim_date_spine") }}
@@ -75,14 +90,19 @@ select
     , fundamental_data.fees as burned_fee_allocation
 
     -- Financial Metrics
-    , fundamental_data.revenue as revenue
-    , fundamental_data.revenue_native as revenue_native
+    , fundamental_data.revenue  - storage_fees.storage_fee_refund as revenue
+    , fundamental_data.revenue_native - storage_fees.storage_fee_refund_native as revenue_native
 
     -- Developer Metrics
     , github_data.weekly_commits_core_ecosystem
     , github_data.weekly_commits_sub_ecosystem
     , github_data.weekly_developers_core_ecosystem
     , github_data.weekly_developers_sub_ecosystem
+
+    -- Supply Metrics
+    , supply_metrics.total_supply_native
+    , supply_metrics.outstanding_supply_native
+    , supply_metrics.circulating_supply_native
 
     -- Turnover Metrics
     , market_metrics.token_turnover_circulating
@@ -98,6 +118,8 @@ left join defillama_data on date_spine.date = defillama_data.date
 left join github_data on date_spine.date = github_data.date
 left join rolling_metrics on date_spine.date = rolling_metrics.date
 left join aptos_dex_volumes on date_spine.date = aptos_dex_volumes.date
+left join storage_fees on date_spine.date = storage_fees.date
+left join supply_metrics on date_spine.date = supply_metrics.date
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 and date_spine.date < to_date(sysdate())

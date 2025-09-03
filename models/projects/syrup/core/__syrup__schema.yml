@@ -106,6 +106,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
   own_token_treasury: &own_token_treasury
     name: own_token_treasury
     description: "The USD value of the protocol's own tokens in the protocol treasury"
@@ -188,6 +194,7 @@ models:
       - *median_withdrawal
       - *net_treasury
       - *other_fee_allocation
+      - *outstanding_supply_native
       - *own_token_treasury
       - *price
       - *revenue

@@ -178,7 +178,7 @@ SELECT
 
     --Supply Data
     , supply_data.total_supply_native AS total_supply_native
-    , supply_data.issued_supply_native AS issued_supply_native
+    , supply_data.issued_supply_native AS outstanding_supply_native
     , supply_data.circulating_supply_native AS circulating_supply_native
 
     --Turnover Data

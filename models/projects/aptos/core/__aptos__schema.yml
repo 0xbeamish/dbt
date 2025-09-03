@@ -12,7 +12,7 @@ column_definitions:
 
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -46,6 +46,12 @@ column_definitions:
     tags:
       - override
 
+  circulating_supply_native: &circulating_supply_native
+    name: circulating_supply_native
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
+    tags:
+      - artemis_gaap
+
   fdmc: &fdmc
     name: fdmc
     description: "The fully diluted market cap of $APT in USD"
@@ -63,6 +69,12 @@ column_definitions:
     tags:
       - artemis_gaap
       - override
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   p2p_stablecoin_transfer_volume: &p2p_stablecoin_transfer_volume
     name: p2p_stablecoin_transfer_volume
@@ -110,6 +122,12 @@ column_definitions:
       - artemis_gaap
       - override
 
+  total_supply_native: &total_supply_native
+    name: total_supply_native
+    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
+    tags:
+      - artemis_gaap
+
   tvl: &tvl
     name: tvl
     description: "The total value locked in Aptos"
@@ -155,14 +173,17 @@ models:
       - *chain_spot_volume
       - *chain_tvl
       - *chain_txns
+      - *circulating_supply_native
       - *fdmc
       - *fees
       - *market_cap
+      - *outstanding_supply_native
       - *price
       - *revenue
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *total_supply_native
       - *tvl
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
