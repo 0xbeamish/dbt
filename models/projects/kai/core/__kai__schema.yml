@@ -18,4 +18,9 @@ models:
     description: "This table stores metrics for the KAI protocol"
     columns:
       - *tvl
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_kai_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          description: "Ensures that there are no nulls in the ez_kai_metrics table occurring after consecutive non-null values"
+          severity: warn
 

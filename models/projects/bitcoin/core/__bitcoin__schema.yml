@@ -155,3 +155,8 @@ models:
       - *weekly_commits_sub_ecosystem
       - *weekly_developers_core_ecosystem
       - *weekly_developers_sub_ecosystem
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bitcoin_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          description: "Ensures that there are no nulls in the ez_bitcoin_metrics table occurring after consecutive non-null values"
+          severity: warn

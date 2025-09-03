@@ -18,4 +18,9 @@ models:
     columns:
       - *new_users
       - *returning_users
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_kaiching_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          description: "Ensures that there are no nulls in the ez_kaiching_metrics table occurring after consecutive non-null values"
+          severity: warn
 

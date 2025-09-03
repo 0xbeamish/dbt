@@ -86,6 +86,11 @@ models:
       - *token_incentives
       - *token_volume
       - *tvl
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_quickswap_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          description: "Ensures that there are no nulls in the ez_quickswap_metrics table occurring after consecutive non-null values"
+          severity: warn
   - name: ez_quickswap_metrics_by_pool
     description: "This table stores metrics for the QUICKSWAP protocol"
     columns:

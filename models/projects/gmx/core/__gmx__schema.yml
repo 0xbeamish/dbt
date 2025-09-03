@@ -225,3 +225,8 @@ models:
       - *treasury
       - *treasury_fee_allocation
       - *tvl
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_gmx_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          description: "Ensures that there are no nulls in the ez_gmx_metrics table occurring after consecutive non-null values"
+          severity: warn
