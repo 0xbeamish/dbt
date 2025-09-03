@@ -81,6 +81,25 @@ left join premint_addresses pa
     where date >= (select DATEADD('day', -3, max(date)) from {{ this }})
 {% endif %}
 group by 1, 2, 3, 4, 5, 6
+union all
+--hypercore bridge
+select 
+    date
+    , 'hypercore' as chain_name
+    , 'hypercore:mainnet' as chain_id
+    , 'hypercore:mainnet:0xaf88d065e77c8cc2239327c5edb3a432268e5831' as asset_id
+    , '0xaf88d065e77c8cc2239327c5edb3a432268e5831' as contract_address
+    , 'USDC' as asset_symbol
+    , 0 as native_usd
+    , 0 as not_issued_usd
+    , stablecoin_supply as bridged_usd
+    , stablecoin_supply as net_circulation_usd
+from {{ ref('fact_arbitrum_stablecoin_balances')}} t1
+where lower(t1.contract_address) = lower('0xaf88d065e77c8cc2239327c5edb3a432268e5831')
+    and lower(t1.address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7')
+    {% if is_incremental() %}
+        and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+    {% endif %}
 
 -- native_usd: the amount issued natively on-chain or zero for bridged chains
 -- not_issued_usd: the amount held in treasuries
