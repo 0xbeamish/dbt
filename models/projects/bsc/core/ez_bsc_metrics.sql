@@ -51,9 +51,10 @@ WITH
             date
             , max_supply_native
             , total_supply_native
-            , issued_supply_native
+            , outstanding_supply_native
             , circulating_supply_native
         FROM {{ ref("fact_bsc_supply_data") }}
+        where date > '2024-10-06'
     )
 SELECT
     date_spine.date
@@ -95,7 +96,7 @@ SELECT
     -- Supply Data
     , supply_data.max_supply_native
     , supply_data.total_supply_native
-    , supply_data.issued_supply_native as outstanding_supply_native
+    , supply_data.outstanding_supply_native
     , supply_data.circulating_supply_native
 
     -- Financial Statements

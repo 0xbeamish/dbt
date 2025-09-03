@@ -1,20 +1,20 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="BSC",
+        snowflake_warehouse="BSC_SM",
     )
 }}
 
 WITH date_range AS (
     SELECT date
-    FROM PC_DBT_DB.prod.dim_date_spine
+    FROM {{ ref("dim_date_spine") }}
     WHERE date BETWEEN DATE '2017-07-25' AND (TO_DATE(SYSDATE()) - 1)
 ),
 eth_burns AS (
     SELECT 
         block_timestamp::date AS date,
         SUM(TRY_CAST(decoded_log:"value"::STRING AS FLOAT) / 1e18) AS amount
-    FROM ethereum_flipside.core.ez_decoded_event_logs
+    FROM {{ source("ETHEREUM_FLIPSIDE", "ez_decoded_event_logs") }}
     WHERE contract_address = LOWER('0xB8c77482e45F1F44dE1745F52C74426C631bDD52')
       AND event_name = 'Burn'
       AND block_timestamp::date NOT IN ('2019-05-16', '2019-04-23', '2023-01-29')
@@ -24,7 +24,7 @@ bsc_burns AS (
     SELECT 
         block_timestamp::date AS date,
         SUM(amount) AS amount
-    FROM bsc_flipside.core.ez_native_transfers
+    FROM BSC_FLIPSIDE.CORE.EZ_NATIVE_TRANSFERS
     WHERE to_address = LOWER('0x000000000000000000000000000000000000dead')
     GROUP BY block_timestamp::date
 ),
@@ -78,14 +78,48 @@ cumulative_burns AS (
         daily_burned,
         SUM(daily_burned) OVER (ORDER BY date) + 986823 AS cumulative_burned
     FROM aggregated_burns
+),
+foundation_accounts AS (
+  SELECT BNB_FOUNDATION_ADDRESSES AS account_id
+  FROM PC_DBT_DB.PROD.bnb_foundation_addresses
+),
+daily_net_per_account AS (
+  SELECT
+    t.block_timestamp::date AS date,
+    CASE
+      WHEN t.to_address   IN (SELECT account_id FROM foundation_accounts) THEN  t.amount
+      WHEN t.from_address IN (SELECT account_id FROM foundation_accounts) THEN -t.amount
+    END AS signed_amount_bnb
+  FROM BSC_FLIPSIDE.CORE.EZ_NATIVE_TRANSFERS t
+  WHERE t.to_address   IN (SELECT account_id FROM foundation_accounts)
+     OR t.from_address IN (SELECT account_id FROM foundation_accounts)
+),
+daily_net_all AS (         
+  SELECT date, SUM(signed_amount_bnb) AS daily_net_bnb
+  FROM daily_net_per_account
+  GROUP BY 1
 )
 SELECT
-    cb.date,
-    200000000.0 AS max_supply_native,
-    cb.daily_burned,
-    cb.cumulative_burned AS burned_tokens,
-    max_supply_native - burned_tokens AS total_supply_native,
-    total_supply_native - 80000000 as issued_supply_native,
-    total_supply_native - 80000000.0 AS circulating_supply_native
+  cb.date,
+  200000000.0 AS max_supply_native,
+  cb.daily_burned,
+  cb.cumulative_burned AS burned_tokens,
+  200000000.0 - cb.cumulative_burned AS total_supply_native,
+  SUM(COALESCE(dna.daily_net_bnb, 0)) OVER (
+    ORDER BY cb.date
+    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+  ) AS balance_bnb,
+  (200000000.0 - cb.cumulative_burned) - 
+    SUM(COALESCE(dna.daily_net_bnb, 0)) OVER (
+      ORDER BY cb.date
+      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS outstanding_supply_native,
+  (200000000.0 - cb.cumulative_burned) - 
+    SUM(COALESCE(dna.daily_net_bnb, 0)) OVER (
+      ORDER BY cb.date
+      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS circulating_supply_native
 FROM cumulative_burns cb
+LEFT JOIN daily_net_all dna
+  ON dna.date = cb.date
 ORDER BY cb.date
