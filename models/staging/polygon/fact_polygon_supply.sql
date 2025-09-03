@@ -106,8 +106,8 @@ SELECT
         WHEN date < '2024-09-04' THEN cumulative_matic_mints - cumulative_matic_migration - burns_native
         ELSE cumulative_pol_mints - pol_migration_balances - burns_native
     END AS total_supply_native
-    , total_supply_native - foundation_owned_supply AS issued_supply_native
-    , issued_supply_native - unvested_supply AS circulating_supply_native
+    , total_supply_native - foundation_owned_supply AS outstanding_supply_native
+    , outstanding_supply_native - unvested_supply AS circulating_supply_native
 FROM final
 
 

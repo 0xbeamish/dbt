@@ -79,7 +79,7 @@ with
     , supply_data AS (
         SELECT 
             date
-            , issued_supply_native
+            , outstanding_supply_native
             , circulating_supply_native
             , total_supply_native
             , gross_emissions_native
@@ -181,7 +181,7 @@ SELECT
     , supply_data.gross_emissions_native
     , supply_data.premine_unlocks_native
     , supply_data.total_supply_native
-    , supply_data.issued_supply_native
+    , supply_data.outstanding_supply_native
     , supply_data.circulating_supply_native
 
     -- Turnover Data
