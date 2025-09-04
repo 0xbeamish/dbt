@@ -28,10 +28,10 @@ WITH base AS (
         AND succeeded = TRUE 
         AND ARRAY_CONTAINS('dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH'::VARIANT, TRANSFORM(account_keys, a VARIANT -> a:pubkey))
         {% if start_date and end_date %}
-            AND block_date >= to_date('{{ start_date }}')
-            AND block_date <= to_date('{{ end_date }}')
+            AND DATE(block_timestamp) >= to_date('{{ start_date }}')
+            AND DATE(block_timestamp) <= to_date('{{ end_date }}')
         {% elif is_incremental() %}
-            AND block_date >= (select dateadd('day', -2, max(block_date)) from {{ this }})
+            AND DATE(block_timestamp) >= (select dateadd('day', -1, max(block_date)) from {{ this }})
         {% else %}
             -- this is expected to break. We don't want to full refresh without start + end date range
             WHERE 1=1
