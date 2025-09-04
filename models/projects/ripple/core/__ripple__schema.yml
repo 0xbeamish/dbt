@@ -106,6 +106,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  total_supply_native: &total_supply_native
+    name: total_supply_native
+    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
+    tags:
+      - artemis_gaap
+
 models:
   - name: ez_ripple_stablecoin_metrics_by_address_with_labels
     description: "This table stores metrics for the RIPPLE protocol"
@@ -146,6 +152,7 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *total_supply_native
     tests:
       - not_null:
           column_name: date
@@ -162,6 +169,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_ripple_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_ripple_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_ripple_metrics table occurring after consecutive non-null values"
           severity: warn

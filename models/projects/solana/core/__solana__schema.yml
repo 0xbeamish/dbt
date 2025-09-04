@@ -293,6 +293,12 @@ column_definitions:
     name: total_staked_native
     description: "The total amount of native tokens staked on a chain"
 
+  total_supply_native: &total_supply_native
+    name: total_supply_native
+    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
+    tags:
+      - artemis_gaap
+
   tvl: &tvl
     name: tvl
     description: "The total value locked in a protocol"
@@ -452,6 +458,7 @@ models:
       - *total_economic_activity
       - *total_staked
       - *total_staked_native
+      - *total_supply_native
       - *tvl
       - *validator_fee_allocation
       - *validator_fee_allocation_native
@@ -478,7 +485,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_solana_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_solana_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_solana_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_solana_metrics_by_category_v2

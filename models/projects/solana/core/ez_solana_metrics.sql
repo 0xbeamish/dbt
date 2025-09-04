@@ -62,7 +62,7 @@ WITH
         FROM {{ ref('fact_jito_dau_txns_fees') }}
     )
     , supply_data AS (
-        SELECT date, issued_supply, circulating_supply
+        SELECT date, total_supply,issued_supply, circulating_supply
         FROM {{ ref('fact_solana_supply_data') }}
     )
     , application_fees AS (
@@ -197,6 +197,7 @@ SELECT
     -- Supply Data
     , issuance_data.issuance AS gross_emissions_native
     , issuance_data.issuance * market_data.price AS gross_emissions
+    , supply_data.total_supply as total_supply_native
     , supply_data.issued_supply as outstanding_supply_native
     , supply_data.circulating_supply as circulating_supply_native
 
