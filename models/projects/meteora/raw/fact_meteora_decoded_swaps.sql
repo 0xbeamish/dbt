@@ -4,15 +4,13 @@
         materialized='incremental',
         snowflake_warehouse='SNOWPARK_WAREHOUSE',
         full_refresh=false,
+        incremental_strategy='microbatch',
+        event_time='block_timestamp',
+        begin='2023-11-27', 
+        batch_size='day',
+        concurrent_batches=true,
     )
  }}
-
--- TODO: microbatch config to add back later
--- incremental_strategy='microbatch',
--- event_time='block_timestamp',
--- begin='2023-11-27', 
--- batch_size='day',
--- concurrent_batches=true,
 
 with swaps as (
     SELECT

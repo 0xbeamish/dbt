@@ -6,11 +6,10 @@
         database='METEORA',
         schema='raw',
         unique_key=['block_timestamp', '_log_id'],
+        event_time='block_timestamp'
     )
  }}
 
--- TODO: microbatch config to add back later
--- event_time='block_timestamp',
 WITH log_id_add_query as (
     SELECT
         tx_id,
