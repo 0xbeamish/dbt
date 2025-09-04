@@ -15,7 +15,6 @@ WITH daa_and_transfer_volume AS (
         DATE_TRUNC(DAY, block_timestamp) AS date 
         , symbol AS token
         , SUM(transfer_volume) AS transfer_volume
-        , COUNT(DISTINCT(from_address)) AS daily_active_addresses
     FROM {{ ref('fact_hyperevm_stablecoin_transfers') }}
     WHERE 1=1
         {% if is_incremental() %}
@@ -44,7 +43,7 @@ SELECT
     dtv.date 
     , dtv.token 
     , dtv.transfer_volume
-    , dtv.daily_active_addresses
+    , dau.stablecoin_dau
     , th.holder_dau
     , th.avg_spot_balance
     , th.median_spot_balance
@@ -52,4 +51,8 @@ FROM daa_and_transfer_volume AS dtv
 LEFT JOIN token_holders AS th
     ON dtv.date = th.date
     AND dtv.token = th.symbol
+LEFT JOIN {{ ref('fact_hyperevm_daily_active_users') }} AS dau
+    ON dtv.date = dau.date
+    AND dtv.token = dau.token
+WHERE dtv.date < to_date(sysdate())
 ORDER BY 1 DESC
