@@ -1,4 +1,4 @@
-{{ config(materialized="table", snowflake_warehouse="MARINADE") }}
+{{ config(materialized="table", snowflake_warehouse="MARINADE_LG") }}
 
 with msol_holders as (
     select
