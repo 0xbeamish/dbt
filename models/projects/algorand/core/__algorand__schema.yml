@@ -74,6 +74,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  total_supply_native: &total_supply_native
+    name: total_supply_native
+    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
+    tags:
+      - artemis_gaap
+
   validator_fee_allocation: &validator_fee_allocation
     name: validator_fee_allocation
     description: "Fees allocated to validators who secure or operate the protocol."
@@ -97,6 +103,7 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *total_supply_native
       - *validator_fee_allocation
     tests:
       - not_null:
@@ -114,6 +121,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_algorand_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_algorand_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_algorand_metrics table occurring after consecutive non-null values"
           severity: warn

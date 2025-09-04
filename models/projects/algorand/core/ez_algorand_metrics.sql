@@ -43,6 +43,7 @@ WITH
     )
     , supply_data AS (
         SELECT *, 
+            10000000000 - cumulative_burns.cumulative_burns as total_supply_native,
             10000000000 - cumulative_burns.cumulative_burns - unvested_supply AS issued_supply_native, 
             10000000000 - cumulative_burns.cumulative_burns - unvested_supply AS circulating_supply_native
         FROM {{ ref('fact_algorand_supply_data') }}
@@ -81,6 +82,7 @@ SELECT
     END AS revenue
 
     -- Supply Data
+    , supply_data.total_supply_native
     , COALESCE(supply_data.premine_unlocks, 0) AS premine_unlocks
     , supply_data.issued_supply_native as outstanding_supply_native
     , supply_data.circulating_supply_native
