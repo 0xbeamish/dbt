@@ -95,10 +95,26 @@ SELECT
     COALESCE(tvl.tvl, 0) as tvl,
     COALESCE(tvl.outstanding_supply, 0) as outstanding_supply,
     COALESCE(revenues.revenue, 0) as revenue,
-    COALESCE(usage_ratios.utilization_ratio, 0) as utilization_ratio,
-    COALESCE(usage_ratios.capital_efficiency, 0) as capital_efficiency,
-    COALESCE(usage_ratios.apy_30day, 0) as apy_30day,
-    COALESCE(usage_ratios.apy_7day, 0) as apy_7day,
+    LAST_VALUE(usage_ratios.utilization_ratio) IGNORE NULLS OVER (
+        PARTITION BY dps.pool_name
+        ORDER BY dps.date
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) as utilization_ratio,
+    LAST_VALUE(usage_ratios.capital_efficiency) IGNORE NULLS OVER (
+        PARTITION BY dps.pool_name
+        ORDER BY dps.date
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) as capital_efficiency,
+    LAST_VALUE(usage_ratios.apy_30day) IGNORE NULLS OVER (
+        PARTITION BY dps.pool_name
+        ORDER BY dps.date
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) as apy_30day,
+    LAST_VALUE(usage_ratios.apy_7day) IGNORE NULLS OVER (
+        PARTITION BY dps.pool_name
+        ORDER BY dps.date
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) as apy_7day,
     COALESCE(deposits.mean_deposit, 0) as mean_deposit,
     COALESCE(deposits.mean_withdrawal, 0) as mean_withdrawal,
     COALESCE(deposits.median_deposit, 0) as median_deposit,
