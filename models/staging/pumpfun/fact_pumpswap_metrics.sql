@@ -31,6 +31,14 @@ with txns as (
     group by date
 )
 
+, creator_fee as (
+    select
+        date,
+        sum(creator_fee_usd) as creator_fee_usd
+    from {{ ref('fact_pumpswap_creator_fee') }}
+    group by date
+)
+
 select
     date,
     spot_dau,
@@ -38,6 +46,8 @@ select
     spot_volume,
     spot_fees,
     spot_lp_fees,
-    spot_creators
+    spot_creators,
+    creator_fee_usd
 from pumpswap_metrics
 left join txns using(date)
+left join creator_fee using(date)

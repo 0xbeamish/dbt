@@ -32,7 +32,8 @@ with date_spine as (
         coalesce(spot_txns, 0) as spot_txns,
         coalesce(spot_volume, 0) as spot_volume,
         coalesce(spot_fees, 0) as spot_protocol_fees,
-        coalesce(spot_lp_fees, 0) as spot_lp_fees
+        coalesce(spot_lp_fees, 0) as spot_lp_fees,
+        coalesce(creator_fee_usd, 0) as spot_creator_fees
     from {{ ref('fact_pumpswap_metrics') }}
 
 )
@@ -42,7 +43,12 @@ with date_spine as (
         coalesce(launchpad_dau, 0) as launchpad_dau,
         coalesce(launchpad_txns, 0) as launchpad_txns,
         coalesce(launchpad_volume, 0) as launchpad_volume,
-        coalesce(launchpad_fees, 0) as launchpad_fees
+        coalesce(launchpad_fees, 0) as launchpad_fees,
+        coalesce(launchpad_creator_fees, 0) as launchpad_creator_fees,
+        coalesce(coins_minted, 0) as coins_minted,
+        coalesce(tokens_graduated, 0) as tokens_graduated,
+        coalesce(migration_percentage, 0) as graduation_percentage,
+        aggregated_fdmc_usd as aggregated_fdmc
     from {{ ref('fact_pumpfun_metrics') }}
 
 
@@ -83,15 +89,22 @@ select
     --Usage Metrics
     , pumpfun_metrics.launchpad_dau
     , pumpfun_metrics.launchpad_txns
-    , pumpfun_metrics.launchpad_volume
+    , pumpfun_metrics.launchpad_volume as launchpad_volumes
     , pumpswap_metrics.spot_dau
     , pumpswap_metrics.spot_txns
     , pumpswap_metrics.spot_volume
+    , pumpfun_metrics.coins_minted
+    , pumpfun_metrics.tokens_graduated
+    , pumpfun_metrics.graduation_percentage
+    , pumpfun_metrics.aggregated_fdmc
     
     --Cashflow Metrics
     , pumpswap_metrics.spot_protocol_fees
     , pumpswap_metrics.spot_lp_fees
     , pumpswap_metrics.spot_protocol_fees + pumpswap_metrics.spot_lp_fees as spot_fees
+    , pumpswap_metrics.spot_creator_fees
+    , pumpfun_metrics.launchpad_creator_fees
+    , coalesce(pumpswap_metrics.spot_creator_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) as creator_fees
     , pumpfun_metrics.launchpad_fees as launchpad_fees
     , pumpfun_metrics.launchpad_fees + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees 
 
