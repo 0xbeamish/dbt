@@ -63,4 +63,4 @@ select
 from date_spine ds
 left join pumpfun_metrics f using(date)
 
-order by ds.date desc
+order by date desc
