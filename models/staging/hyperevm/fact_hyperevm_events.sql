@@ -37,7 +37,7 @@ base as (
         , topic_data
         , data
     from base
-    where transaction_hash not in (select transaction_hash from backfill)
+    where transaction_hash not in (select transaction_hash from filtered_backfill)
     union all
     select 
         block_number
@@ -50,7 +50,7 @@ base as (
         , topics
         , topic_data
         , data
-    from backfill
+    from filtered_backfill
 )
 select *
 from combined
