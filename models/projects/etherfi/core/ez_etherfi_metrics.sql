@@ -61,7 +61,7 @@ with restaked_eth_metrics as (
     select
         ds.date
     from {{ ref('dim_date_spine') }} ds
-    where ds.date between (select min(date) from restaked_eth_metrics) and to_date(sysdate())
+    where ds.date between (select min(date) from restaked_eth_metrics) and to_date(sysdate()) - 1
 )
 , market_metrics as (
     {{get_coingecko_metrics('ether-fi')}}
@@ -101,7 +101,6 @@ SELECT
 
     --Buyback Metrics
     , coalesce(buybacks.buybacks, 0) as revenue
-
     , coalesce(buybacks.buybacks, 0) as buybacks
     , coalesce(buybacks.buybacks_native, 0) as buybacks_native
 
