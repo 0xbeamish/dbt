@@ -50,7 +50,6 @@ with fundamental_data as (
 , issued_supply_metrics as (
     select 
         date,
-        0 as max_supply_native,
         total_supply as total_supply_native,
         issued_supply as issued_supply_native,
         circulating_supply as circulating_supply_native
@@ -116,7 +115,6 @@ select
     , unlocks.outflows as premine_unlocks_native
     , revenue.revenue_native as burns_native
     , coalesce(mints.mints, 0) + coalesce(unlocks.outflows, 0) - coalesce(revenue.revenue_native, 0) as net_supply_change_native
-    , issued_supply_metrics.max_supply_native
     , issued_supply_metrics.total_supply_native
     , issued_supply_metrics.issued_supply_native as outstanding_supply_native
     , issued_supply_metrics.circulating_supply_native

@@ -1,7 +1,7 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="INJECTIVE",
+        snowflake_warehouse="ANALYTICS_XL",
     )
 }}
 
@@ -29,50 +29,50 @@ combined AS (
         COALESCE(m.date, o.date, r.date) AS date,
         COALESCE(m.mints, 0) AS mints,
         COALESCE(o.outflows, 0) AS outflows,
-        COALESCE(r.revenue_native, 0) AS revenue_native,
-        COALESCE(r.revenue_native, 0) AS burned_inj
+        COALESCE(r.revenue_native, 0) AS revenue_native
     FROM mints m
     FULL OUTER JOIN outflows o ON m.date = o.date
     FULL OUTER JOIN revenue r ON COALESCE(m.date, o.date) = r.date
 ),
+date_spine AS (
+    SELECT date
+    FROM {{ ref("dim_date_spine") }}
+    WHERE date >= '2020-10-20' AND date < CURRENT_DATE()
+),
 cumulative_supply AS (
     SELECT 
         date,
-        SUM(mints + outflows - revenue_native) OVER (ORDER BY date) AS circulating_supply,
-        revenue_native as burned_inj
+        mints,
+        outflows,
+        revenue_native,
+        SUM(mints + outflows - revenue_native) OVER (ORDER BY date) AS circulating_supply
     FROM combined
 ),
-latest_rewards_json AS (
+
+cumulative_mints AS (
     SELECT 
-        PARSE_JSON(SOURCE_JSON) AS parsed_json
-    FROM {{ source('PROD_LANDING', 'raw_injective_mints') }} 
-    QUALIFY ROW_NUMBER() OVER (ORDER BY EXTRACTION_DATE DESC) = 1
+        d.date,
+        SUM(m.mints) OVER (ORDER BY d.date) AS cumulative_mints
+    FROM date_spine d
+    LEFT JOIN mints m on d.date = m.date
 ),
-rewards_data AS (
+
+cumulative_burns AS (
     SELECT 
-        TO_DATE(TO_TIMESTAMP_LTZ(f.value:"date"::NUMBER / 1000)) AS date,
-        f.value:"staker_rewards"::FLOAT AS staker_rewards
-    FROM latest_rewards_json,
-         LATERAL FLATTEN(input => parsed_json) f
-),
-cumulative_rewards AS (
-    SELECT 
-        date,
-        SUM(staker_rewards) OVER (ORDER BY date) AS cumulative_rewards
-    FROM rewards_data
+        d.date,
+        SUM(r.revenue_native) OVER (ORDER BY d.date) AS cumulative_burns
+    FROM date_spine d
+    LEFT JOIN revenue r on d.date = r.date
 ),
 foundation_balance_raw AS (
     SELECT 
         block_timestamp::date AS date,
         MAX(balance / 1e18) AS foundation_balance
-    FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }} 
+    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances") }}
     WHERE 
         lower(user_address) = lower('0x7E233EAfC76243474369bd080238fD6EB36A73CE')
         AND lower(contract_address) = lower('0xe28b3B32B6c345A34Ff64674606124Dd5Aceca30')
     GROUP BY block_timestamp::date
-),
-date_spine AS (
-    SELECT DISTINCT date FROM cumulative_supply
 ),
 foundation_balance_filled AS (
     SELECT 
@@ -87,24 +87,29 @@ foundation_balance_filled AS (
 vesting_data AS (
     SELECT 
         date,
-        SUM(outflows) AS outflows,
+        SUM(outflows) AS daily_unlocks,
         SUM(SUM(outflows)) OVER (ORDER BY date) AS cumulative_unlocks
     FROM {{ ref("fact_injective_unlocks") }}
     GROUP BY date
 )
-
 SELECT 
-    cs.date,
-    cs.circulating_supply,
-    cs.burned_inj,
-    COALESCE(cr.cumulative_rewards, 0) AS cumulative_rewards,
-    COALESCE(fbf.foundation_wallet_balance, 0) AS foundation_wallet_balance,
-    100000000 + COALESCE(cr.cumulative_rewards, 0) - COALESCE(fbf.foundation_wallet_balance, 0)
-    - cs.burned_inj AS issued_supply,
-    COALESCE(v.cumulative_unlocks, 0) AS cumulative_unlocks,
-    100000000 + COALESCE(cr.cumulative_rewards, 0) AS total_supply
-FROM cumulative_supply cs
-LEFT JOIN cumulative_rewards cr ON cs.date = cr.date
-LEFT JOIN foundation_balance_filled fbf ON cs.date = fbf.date
-LEFT JOIN vesting_data v ON cs.date = v.date
-ORDER BY cs.date
+    d.date,
+    cs.revenue_native AS burned_inj,
+    COALESCE(cm.cumulative_mints, 0) AS cumulative_mints,
+    COALESCE(cb.cumulative_burns, 0) as cumulative_burns,
+    100000000 + COALESCE(cm.cumulative_mints, 0) - COALESCE(cb.cumulative_burns, 0) AS total_supply,
+    COALESCE(fbf.foundation_wallet_balance, 0) AS foundation_wallet_total,
+    GREATEST(COALESCE(fbf.foundation_wallet_balance, 0) - 44670000, 0) AS foundation_balance_actual,
+ 100000000 + COALESCE(cm.cumulative_mints, 0) - GREATEST(COALESCE(fbf.foundation_wallet_balance, 0) - 44670000, 0)
+    - COALESCE(cb.cumulative_burns, 0)  AS issued_supply,
+    LAST_VALUE(cs.circulating_supply IGNORE NULLS) OVER (
+            ORDER BY d.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS circulating_supply
+FROM date_spine d
+LEFT JOIN cumulative_supply cs on d.date = cs.date
+LEFT JOIN cumulative_mints cm ON d.date = cm.date
+LEFT JOIN foundation_balance_filled fbf ON d.date = fbf.date
+LEFT JOIN vesting_data v ON d.date = v.date
+LEFT JOIN cumulative_burns cb on d.date = cb.date
+ORDER BY d.date
