@@ -3,6 +3,9 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="SOLANA_3XLG",
+        incremental_predicates = [
+            "DATE(DBT_INTERNAL_DEST.raw_date) >= dateadd(day, -100, sysdate())"
+        ]
     )
 }}
 -- Does a 30-day refresh on a normal day, and does a 90-day refresh every Saturday (for labels)

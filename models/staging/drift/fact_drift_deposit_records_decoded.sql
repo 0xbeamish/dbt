@@ -1,13 +1,13 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="SNOWPARK_WAREHOUSE_XS",
+        snowflake_warehouse="SNOWPARK_WAREHOUSE_S",
         alias="fact_drift_deposit_records_decoded",
         unique_key=['tx_id', 'index'],
         cluster_by=['block_date'],
         incremental_strategy='merge',
         incremental_predicates = [
-            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -7, sysdate())"
+            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -5, sysdate())"
         ]
     )
 }}
