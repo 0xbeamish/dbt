@@ -85,6 +85,10 @@ with
         select date, avg_tx_value
         from {{ ref("ez_arbitrum_avg_tx_value") }}
     )
+    , revenue as (
+        select date, revenue_native, revenue
+        from {{ ref("fact_arbitrum_revenue") }}
+    )
 
 select
     date_spine.date
@@ -141,8 +145,8 @@ select
     , timeboost_fees as timeboost_fees
 
     -- Financial Statements
-    , coalesce(fees_native, 0) - coalesce(l1_data_cost_native, 0) + 0.97 * coalesce(timeboost_fees_native, 0) as revenue_native
-    , coalesce(fees, 0) - coalesce(l1_data_cost, 0) + 0.97 * coalesce(timeboost_fees, 0) as revenue
+    , coalesce(revenue_native, 0) + 0.97 * coalesce(timeboost_fees_native, 0) as revenue_native
+    , coalesce(revenue, 0) + 0.97 * coalesce(timeboost_fees, 0) as revenue
 
     -- Stablecoin metrics
     , stablecoin_total_supply
@@ -187,7 +191,7 @@ select
     , market_metrics.token_turnover_circulating
 
     -- Bespoke Metrics
-    , coalesce(revenue, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity  
+    , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity  
     , avg.avg_tx_value AS average_transaction_value
 
     -- timestamp columns
@@ -214,6 +218,7 @@ left join burns_mints using (date)
 left join foundation_owned_supply using (date)
 left join application_fees using (date)
 left join avg_tx_value avg using (date)
+left join revenue using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 and date_spine.date < to_date(sysdate())
