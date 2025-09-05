@@ -45,7 +45,7 @@ select
     p.spot_dau as dau,
     p.spot_txns as txns,
     p.spot_volume as volume,
-    p.spot_protocol_fees as fees,
+    p.spot_protocol_fees as protocol_fees,
     p.creator_fee_usd as creator_fees
 from date_spine ds
 left join pumpswap_metrics p using(date)
