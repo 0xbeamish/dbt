@@ -29,7 +29,7 @@ select
 from {{ ref("fact_hyperliquid_trades_hyperliquid_public")}}
 where date <= '2025-08-25'
 {% if is_incremental() %}
-    where trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
+    and trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
 {% endif %}
 union all
 select 
@@ -55,5 +55,5 @@ select
 from {{ source("HYPERLIQUID_DATA", "fact_hyperliquid_node_fills_hourly")}}
 where date > '2025-08-25'
 {% if is_incremental() %}
-    where trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
+    and trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
 {% endif %}
