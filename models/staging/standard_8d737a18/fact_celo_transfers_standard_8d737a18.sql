@@ -1,3 +1,42 @@
-{{config(materialized="incremental", snowflake_warehouse="CELO", unique_key=["transaction_hash", "transfer_index", "trace_index"])}}
+{{config(materialized="incremental", snowflake_warehouse="ANALYTICS_XL", unique_key=["transaction_hash", "transfer_index"])}}
 
-{{ standard_8d737a18_transfers('celo') }}
+ select
+    ca.chain_agnostic_id as chain_id
+    , 'celo' as chain_name
+    , case 
+        when st.contract_address = 'eip155:42220:native' then 'eip155:42220:native'
+        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(st.contract_address, '0x', ''), '0:', '')) 
+        else ca.chain_agnostic_id || ':' || replace(replace(st.contract_address, '0x', ''), '0:', '') 
+    end as asset_id
+    , st.contract_address
+    , ctm.symbol AS asset_symbol
+    , transaction_hash
+    , block_timestamp as transaction_timestamp
+    , transaction_index as transaction_position
+    , case
+        when event_index = -1 and trace_index = -1 then -1
+        else row_number() over (partition by transaction_hash order by event_index, trace_index)
+    end as transfer_index
+    , block_timestamp::date as date_day
+    , block_number
+
+    , from_address as sender_address
+    , to_address as receiver_address
+    
+    , amount_raw as amount_asset_raw
+    , amount_native as amount_asset
+    , amount as amount_asset_usd
+    , price
+    
+from {{ ref('fact_celo_transfers') }} st
+left join {{ ref("chain_agnostic_ids") }} ca
+    on 'celo' = ca.chain
+left join {{ ref('dim_coingecko_token_map')}} ctm
+    on lower(st.contract_address) = lower(ctm.contract_address)
+    and ctm.chain = 'celo'
+{% if is_incremental() %} 
+    where block_timestamp >= (
+        select dateadd('day', -3, max(transaction_timestamp))
+        from {{ this }}
+    )
+{% endif %}

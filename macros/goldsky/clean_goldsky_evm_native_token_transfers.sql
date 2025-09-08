@@ -8,8 +8,8 @@ with
             block_timestamp
             , block_number
             , transaction_hash
-            , transaction_index
-            , trace_address::string as trace_index
+            , transaction_index::number as transaction_index
+            , row_number() over (partition by transaction_hash order by trace_address::string) as trace_index
             , from_address
             , to_address
             , value::float as value_raw
@@ -26,8 +26,8 @@ with
             block_timestamp
             , block_number
             , transaction_hash
-            , transaction_index
-            , '-1' as trace_index
+            , transaction_index::number as transaction_index
+            , -1 as trace_index
             , from_address
             , miner as to_address
             , gas_used::float * gas_price::float as value_raw
@@ -48,7 +48,7 @@ select
     , block_number
     , transaction_hash
     , transaction_index
-    , trace_index::string as trace_index
+    , trace_index
     , chain_agnostic_id || ':' || 'native' as contract_address
     , from_address
     , to_address
@@ -57,7 +57,7 @@ select
     , case 
         -- No pricing for Ethereum Genesis transactions
         when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then value_native::float * coalesce(price, .31) 
-        else value_raw::float * price
+        else value_native::float * price
     end as amount
     , case 
         -- No pricing for Ethereum Genesis transactions

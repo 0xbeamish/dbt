@@ -1,8 +1,77 @@
 {{config(materialized="incremental", snowflake_warehouse="APTOS_LG", unique_key=["transaction_hash", "transfer_index"])}}
 
-with aptos_transfers as (
-    {{ standard_8d737a18_transfers('aptos') }}
+
+with 
+token_meta AS (
+  SELECT
+      LOWER(token_address) AS token_address,
+      COALESCE(decimals, 6) AS decimals,    
+      symbol
+  FROM aptos_flipside.core.dim_tokens   
+)
+, events AS (
+    select 
+        t.block_number
+        , t.tx_hash as transaction_hash
+        , transactions.version as transaction_position
+        , t.block_timestamp as transaction_timestamp
+        , t.event_index as transfer_index
+        , t.account_address as to_address
+        , 'sentinel' as from_address
+        , t.amount
+        , t.token_address as contract_address
+        , t.transfer_event
+    from aptos_flipside.core.fact_transfers t   
+    left join aptos_flipside.core.fact_transactions transactions using (tx_hash)
+    where transfer_event = 'DepositEvent'
+        {% if is_incremental() %}
+            and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
+        {% endif %}
+    union all
+    select 
+        t.block_number
+        , t.tx_hash as transaction_hash
+        , transactions.version AS transaction_position
+        , t.block_timestamp as transaction_timestamp
+        , t.event_index as transfer_index
+        , 'sentinel' as to_address
+        , t.account_address as from_address
+        , t.amount
+        , t.token_address as contract_address
+        , t.transfer_event
+    from aptos_flipside.core.fact_transfers t
+    left join aptos_flipside.core.fact_transactions transactions using (tx_hash)
+    where transfer_event = 'WithdrawEvent'
+        {% if is_incremental() %}
+            and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
+        {% endif %}
 )
 
-select * from aptos_transfers
+select
+    ca.chain_agnostic_id as chain_id
+    , 'aptos' as chain_name
+    , case 
+        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(events.contract_address, '0x', ''), '0:', '')) 
+        else ca.chain_agnostic_id || ':' || replace(replace(events.contract_address, '0x', ''), '0:', '') 
+    end as asset_id
+    , events.contract_address
+    , ctm.symbol AS asset_symbol
 
+    , events.transaction_hash
+    , events.transaction_timestamp
+    , events.transaction_position
+    , events.transfer_index
+    , events.transaction_timestamp::date as date_day
+    , events.block_number
+
+    , events.from_address
+    , events.to_address
+
+    , events.amount as amount_asset_raw
+    , events.amount / pow(10, ctm.decimals) AS amount_asset
+    , null as amount_asset_usd
+from events
+left join {{ ref("chain_agnostic_ids") }} ca
+    on 'aptos' = ca.chain
+left join token_meta ctm
+    on lower(events.contract_address) = lower(ctm.token_address)

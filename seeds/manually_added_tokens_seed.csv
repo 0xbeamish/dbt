@@ -6,6 +6,7 @@ ethereum,ETH,base,eip155:8453:native,18
 ethereum,ETH,optimism,eip155:10:native,18
 ethereum,ETH,sei,eip155:1329:native,18
 binancecoin,bnb,bsc,eip155:56:native,18
+celo,celo,celo,eip155:42220:native,18
 frax,S*FRAX,ethereum,0xfa0f307783ac21c39e939acff795e27b650f6e68,18
 nusd,S*sUSD,ethereum,0x590d4f8a68583639f215f675f3a259ed84790580,18
 usdd,S*USDD,ethereum,0x692953e758c3669290cb1677180c64183cee374e,18

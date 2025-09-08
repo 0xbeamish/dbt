@@ -18,7 +18,7 @@ with
             contract_address,
             amount_raw,
             amount_native,
-            amount as amount_usd,
+            amount,
             price,
             case 
                 when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', '')) 
@@ -54,7 +54,7 @@ select
     transfers.receiver_address,
     transfers.amount_raw as raw_amount_asset,
     transfers.amount_native as amount_asset,
-    transfers.amount_usd as usd_amount_asset,
+    transfers.amount as amount_asset_usd,
     transfers.price,
     transfers.asset_id,
     transfers.chain_name,
