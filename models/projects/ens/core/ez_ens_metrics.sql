@@ -14,6 +14,9 @@
         tags=["ez_metrics"],
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
+
 with date_spine as (
     select date
     from {{ ref("dim_date_spine") }}
