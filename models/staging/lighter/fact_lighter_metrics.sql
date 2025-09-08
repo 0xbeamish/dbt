@@ -1,0 +1,50 @@
+{{ config(
+    materialized="table",
+    snowflake_warehouse="LIGHTER"
+) }}
+
+
+with date_spine as (
+    SELECT date
+    FROM {{ ref("dim_date_spine") }}
+    WHERE date >= '2025-01-17' AND date < to_date(sysdate())
+)
+, tvl_data as (
+    SELECT date,
+    deposit,
+    withdrawal,
+    tvl,
+    distinct_depositor
+    FROM {{ ref("fact_lighter_tvl_data") }}
+)
+, oi_data as (
+    SELECT date,
+    SUM(oi_notional_value) as oi_notional_value,
+    SUM(daily_trades) as daily_trades,
+    SUM(daily_volume) as daily_volume,
+    COUNT(DISTINCT symbol) as market_count
+    FROM {{ ref("fact_lighter_oi_data") }}
+    GROUP BY date
+)
+, daily_stats_data as (
+    SELECT 
+    date, 
+    SUM(trade_count) as trade_count, 
+    SUM(volume) as volume
+    FROM {{ ref("fact_lighter_daily_stats") }}
+    GROUP BY date
+)
+SELECT 
+    ds.date,
+    tvl_data.deposit,
+    tvl_data.withdrawal,
+    tvl_data.tvl,
+    tvl_data.distinct_depositor,
+    oi_data.oi_notional_value,
+    daily_stats_data.trade_count,
+    daily_stats_data.volume,
+    oi_data.market_count
+FROM date_spine ds
+LEFT JOIN oi_data USING (date)
+LEFT JOIN tvl_data USING (date)
+LEFT JOIN daily_stats_data USING (date)

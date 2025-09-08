@@ -1,0 +1,58 @@
+{{
+    config(
+        materialized='table',
+        snowflake_warehouse='LIGHTER',
+        database='LIGHTER',
+        schema='core',
+        alias='ez_metrics_by_token',
+        tags=["ez_metrics"],
+    )
+}}
+
+with oi_data as (
+  select 
+    date,
+    symbol,
+    oi_notional_value
+  from {{ ref('fact_lighter_oi_data') }}
+),
+
+lighter_stats as (
+  select 
+    date,
+    symbol,
+    trade_count,
+    volume
+  from {{ ref('fact_lighter_daily_stats') }}
+),
+
+date_spine as (
+  select date
+  from {{ ref('dim_date_spine') }}
+  where date between date '2025-09-04' and (to_date(sysdate()) - 1)
+),
+
+tokens as (
+  select distinct symbol from oi_data
+  union
+  select distinct symbol from lighter_stats
+),
+
+token_date_spine as (
+  select d.date, t.symbol
+  from date_spine d
+  cross join tokens t
+)
+
+select
+  tds.date,
+  tds.symbol as token,
+  o.oi_notional_value as open_interest,
+  s.trade_count as perp_txns,
+  s.volume as perp_volume
+from token_date_spine tds
+left join oi_data o
+  using (date, symbol)
+left join lighter_stats s
+  using (date, symbol)
+order by 1, 2

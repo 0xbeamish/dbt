@@ -1,0 +1,18 @@
+{{
+  config(
+    materialized="table",
+    table_format="iceberg",
+    database="ARTEMIS_ICEBERG",
+    schema="LIGHTER",
+    external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+    alias="EZ_METRICS_BY_TOKEN",
+    post_hook = "{{ merge_tags_dict({
+      'duckdb': 'true',
+      'order_by': 'date, token'
+    }) }}"
+  )
+}}
+
+select
+  * 
+from lighter.prod_core.ez_metrics_by_token
