@@ -4,7 +4,7 @@
         unique_key="tx_hash",
         snowflake_warehouse="SOLANA_3XLG",
         incremental_predicates = [
-            "DATE(DBT_INTERNAL_DEST.raw_date) >= dateadd(day, -100, sysdate())"
+            "DATE(DBT_INTERNAL_DEST.raw_date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate())"
         ]
     )
 }}
