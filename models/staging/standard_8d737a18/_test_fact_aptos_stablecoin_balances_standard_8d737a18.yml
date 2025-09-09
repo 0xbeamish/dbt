@@ -1,0 +1,8 @@
+models:
+- name: fact_aptos_stablecoin_balances_standard_8d737a18
+  tests:
+  - dbt_utils.expression_is_true:
+      expression: "(select count(*) from {{ ref('fact_aptos_stablecoin_balances_standard_8d737a18') }} where balance < -1e-9 or balance_native < -1e-9) = 0"
+      severity: error
+
+
