@@ -5,7 +5,7 @@ models:
         group_by: [CHAIN, SYMBOL]
         timestamp_column: "DATE"
         datepart: "day"
-        interval: 2
+        interval: 1
     columns:
       - name: "DATE"
         tests:
