@@ -15,7 +15,17 @@
     , transaction_index as transaction_position
     , case
         when event_index = -1 and trace_index = -1 then -1
-        else row_number() over (partition by transaction_hash order by event_index, trace_index) - 1
+        else row_number() over (
+            partition by transaction_hash 
+            order by 
+                case 
+                    when event_index = -1 and trace_index = -1 then 2 -- gas transfers last (excluded anyway)
+                    when event_index != -1 then 0                     -- events first
+                    else 1                                            -- traces second
+                end,
+                coalesce(nullif(event_index, -1), 0),                 -- order events by event_index
+                coalesce(nullif(trace_index, -1), 0)                  -- order traces by trace_index
+        ) - 1
     end as transfer_index
     , block_timestamp::date as date_day
     , block_number
