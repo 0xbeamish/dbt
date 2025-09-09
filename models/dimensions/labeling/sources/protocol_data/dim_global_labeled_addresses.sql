@@ -36,6 +36,7 @@ with unioned_labels as (
                 ref("fact_raydium_cpmm_pool_tags"),
                 ref("fact_raydium_amm_pool_tags"),
                 ref("fact_raydium_clmm_pool_tags"),
+                ref("fact_ethena_reserve_contract"),
             ]
         )
     }}

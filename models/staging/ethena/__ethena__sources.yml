@@ -4,3 +4,4 @@ sources:
     database: LANDING_DATABASE
     tables:
       - name: raw_ethena_supply_data
+      - name: raw_ethena_usde_supply_by_chain_dune

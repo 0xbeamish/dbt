@@ -1,3 +1,6 @@
+{{config(materialized="table", snowflake_warehouse="ETHENA")}}
+
+
 with max_extraction as (
         select max(extraction_date) as max_date
         from {{ source("PROD_LANDING", "raw_ethena_supply_data") }}
