@@ -32,6 +32,8 @@ SELECT
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM {{ ref("fact_polymarket_prediction_markets") }} polymarket_prediction_markets
+
+-- TODO: hardcoding for now after we remove the fact table from the dbt project. Soon we will add additional data
+FROM PC_DBT_DB.PROD.FACT_POLYMARKET_PREDICTION_MARKETS polymarket_prediction_markets
 where true
 {{ ez_metrics_incremental('polymarket_prediction_markets.date', backfill_date) }}
