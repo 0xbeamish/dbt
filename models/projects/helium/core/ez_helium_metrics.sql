@@ -45,13 +45,24 @@ with
     ),
     daily_supply_data as (
         select * from {{ ref("fact_helium_daily_supply_data") }}
-    ),
-    price_data as ({{ get_coingecko_metrics("helium") }})
+    )
+    , hnt_supply_metrics as (
+        select
+            date,
+            max_supply_native,
+            total_supply_native,
+            outstanding_supply_native,
+            circulating_supply_native        
+        from {{ ref("fact_helium_supply_metrics") }}
+    )
+    , price_data as ({{ get_coingecko_metrics("helium") }})
+
 select
     date_spine.date
     , 'helium' AS artemis_id
 
     -- Standardized Metrics)
+
     -- Market Metrics
     , price_data.price
     , price_data.market_cap
@@ -71,14 +82,12 @@ select
     -- Financial Metrics
     , revenue_data.revenue
 
-
     -- Supply Metrics
-    , daily_supply_data.emissions_native
-    , daily_supply_data.premine_unlocks_native
-    , daily_supply_data.burns_native
-    , coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0) as net_supply_change_native
-    , sum(coalesce(daily_supply_data.emissions_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(daily_supply_data.burns_native, 0)) over (order by daily_supply_data.date) as circulating_supply_native
-
+    , hnt_supply_metrics.max_supply_native
+    , hnt_supply_metrics.total_supply_native
+    , hnt_supply_metrics.outstanding_supply_native
+    , hnt_supply_metrics.circulating_supply_native
+    
     -- Other Metrics
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv
@@ -94,6 +103,7 @@ left join new_mobile_subscribers_data using (date)
 left join new_hotspot_onboards_data using (date)
 left join mints_data using (date)
 left join daily_supply_data using (date)
+left join hnt_supply_metrics using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
