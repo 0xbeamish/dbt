@@ -1,0 +1,24 @@
+{{ config(materialized="table", snowflake_warehouse="MARINADE_LG") }}
+
+with native_stake as (
+    select
+        distinct (inner_instruction:instructions[0]:parsed:info:stakeAccount::string) as address
+    from {{ source('SOLANA_FLIPSIDE', 'fact_events') }} e
+    where lower(program_id) = lower('mnspJQyF1KdDEs5c6YJPocYdY1esBgVQFufM2dY9oDk') -- marinade native proxy
+    and (
+        contains(instruction:accounts, 'stWirqFCf2Uts1JBL1Jsd3r6VBWhgnpdPxCTe1MFjrq') -- marinade native 2
+        or contains(instruction:accounts, 'ex9CfkBZZd6Nv9XdnoDmmB45ymbu4arXVk7g5pWnt3N') -- marinade native 1
+        )
+    and address is not null
+)
+
+select
+    address,
+    'Marinade Native Staking Account' as name,
+    'marinade' as artemis_application_id,
+    'solana' as chain,
+    null as is_token,
+    null as is_fungible,
+    'native_staking_pool' as type,
+    TO_TIMESTAMP_NTZ('2025-09-08 10:00:00') as last_updated
+from native_stake

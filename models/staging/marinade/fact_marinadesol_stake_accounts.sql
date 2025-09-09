@@ -3,7 +3,7 @@
 with msol_holders as (
     select
         distinct (inner_instruction:instructions[0]:parsed:info:stakeAccount::string) as address
-    from solana_flipside.core.fact_events e
+    from {{ source('SOLANA_FLIPSIDE', 'fact_events') }} e
     where lower(program_id) = lower('MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD')
     and contains(instruction:accounts, 'Anv3XE7e5saNdm16MU6bniYS59Mpv7DzQXHAhxJUmAKW')
     and address is not null
