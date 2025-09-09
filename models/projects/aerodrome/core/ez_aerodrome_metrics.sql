@@ -46,9 +46,14 @@ with swap_metrics as (
         total_supply,
         circulating_supply_native, 
         issued_supply_native,
-        buybacks_native, 
-        buybacks
     FROM {{ ref('fact_aerodrome_supply_data') }}
+)
+, buybacks_metrics as (
+    SELECT
+        date,
+        buybacks_native,
+        buybacks
+    FROM {{ ref('fact_aerodrome_buybacks') }}
 )
 , pools_metrics as (
     SELECT
@@ -88,14 +93,15 @@ with swap_metrics as (
         SELECT 
             ds.date 
             -- subtracting buybacks from fees and third party incentives to avoid double counting, since buybacks are paid for from fees
-            , COALESCE(sm.daily_fees_usd, 0) + COALESCE(tpi.third_party_incentives, 0) - COALESCE(sp.buybacks, 0) as holder_revenue
-            , COALESCE(sp.emissions_native, 0) + COALESCE(sp.pre_mine_unlocks, 0) - COALESCE(sp.buybacks_native, 0) AS net_emissions_native
+            , COALESCE(sm.daily_fees_usd, 0) + COALESCE(tpi.third_party_incentives, 0) - COALESCE(bb.buybacks, 0) as holder_revenue
+            , COALESCE(sp.emissions_native, 0) + COALESCE(sp.pre_mine_unlocks, 0) - COALESCE(bb.buybacks_native, 0) AS net_emissions_native
             , COALESCE(net_emissions_native, 0) * COALESCE(md.price, 0) as net_emissions
         FROM date_spine ds
         LEFT JOIN supply_metrics sp using (date)
         LEFT JOIN market_data md using (date)
         LEFT JOIN swap_metrics sm using (date)
         LEFT JOIN third_party_incentives tpi using (date)
+        LEFT JOIN buybacks_metrics bb using (date)
     )
 
     SELECT 
@@ -132,20 +138,20 @@ SELECT
     , sm.daily_fees_usd as fees
     , sm.daily_fees_usd as spot_fees
     , sm.daily_fees_usd as staking_fee_allocation
-    , sp.buybacks AS buybacks
+    , bb.buybacks AS buybacks
     , coalesce(tpi.third_party_incentives, 0) as third_party_incentives
 
     -- Financial Statements
-    , sp.buybacks as revenue
+    , bb.buybacks as revenue
     , sm.daily_fees_usd as staking_revenue
     , ti.token_incentives
-    , COALESCE(sp.buybacks, 0) - COALESCE(ti.token_incentives, 0) as earnings
+    , COALESCE(bb.buybacks, 0) - COALESCE(ti.token_incentives, 0) as earnings
     -- NOTE: We do not track bribes as a part of revenue here. 
 
     -- Supply Metrics
     , COALESCE(sp.emissions_native, 0) AS gross_emissions_native
     , COALESCE(sp.emissions_native, 0) * md.price as gross_emissions
-    , COALESCE(sp.buybacks_native, 0) AS buybacks_native
+    , COALESCE(bb.buybacks_native, 0) AS buybacks_native
     , sp.total_supply AS total_supply_native
     , sp.locked_supply AS locked_supply_native
     , COALESCE(sp.pre_mine_unlocks, 0) AS premine_unlocks_native
@@ -180,6 +186,7 @@ LEFT JOIN token_incentives ti using (date)
 LEFT JOIN third_party_incentives tpi using (date)
 LEFT JOIN locked_aero_by_lps la using (date)
 LEFT JOIN net_emissions_holder_revenue nmt using (date)
+LEFT JOIN buybacks_metrics bb ON ds.date = bb.date
 WHERE true 
 {{ ez_metrics_incremental("ds.date", backfill_date) }}
 and ds.date < to_date(sysdate())
