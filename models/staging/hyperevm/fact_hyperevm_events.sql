@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", snowflake_warehouse="ANALYTICS_XL", unique_key=["transaction_hash", "event_index"]) }}
+{{ config(materialized="incremental", snowflake_warehouse="HYPEREVM", unique_key=["transaction_hash", "event_index"]) }}
 
 with
 base as (

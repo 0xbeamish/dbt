@@ -1,4 +1,4 @@
-{{config(materialized="incremental", snowflake_warehouse="ANALYTICS_XL", unique_key=["transaction_hash", "transfer_index"])}}
+{{config(materialized="incremental", snowflake_warehouse="STANDARD_8D737A18", unique_key=["transaction_hash", "transfer_index"])}}
 
  select
     ca.chain_agnostic_id as chain_id
@@ -15,7 +15,7 @@
     , transaction_index as transaction_position
     , case
         when event_index = -1 and trace_index = -1 then -1
-        else row_number() over (partition by transaction_hash order by event_index, trace_index)
+        else row_number() over (partition by transaction_hash order by event_index, trace_index) - 1
     end as transfer_index
     , block_timestamp::date as date_day
     , block_number

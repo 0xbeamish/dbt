@@ -1,4 +1,4 @@
-{{config(materialized="incremental", snowflake_warehouse="ANALYTICS_XL", unique_key=["date_day", "chain_name", "chain_id", "exchange_name", "quote_asset"])}}
+{{config(materialized="incremental", snowflake_warehouse="STABLECOIN_V2_LG_2", unique_key=["date_day", "chain_name", "chain_id", "exchange_name", "quote_asset"])}}
 
 with 
 coingecko_ids as (

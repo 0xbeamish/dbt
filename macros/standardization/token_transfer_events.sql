@@ -26,26 +26,6 @@ with
         {% if is_incremental() %}
             and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
-        {% if chain in ('celo') %}
-            union
-            select distinct
-                t1.block_timestamp,
-                t1.block_number,
-                t1.transaction_hash,
-                t1.transaction_index::number as transaction_index,
-                -1 as event_index,
-                t1.fee_currency as contract_address,
-                t1.from_address,
-                t2.miner as to_address,
-                t1.receipt_gas_used * t1.gas_price as amount_raw
-            from {{ref("fact_celo_transactions")}} t1
-            left join {{ref("fact_celo_blocks")}} t2
-                using (block_number)
-            where fee_currency is not null
-            {% if is_incremental() %}
-                and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-            {% endif %}
-        {% endif %}
     )
 select 
     block_timestamp

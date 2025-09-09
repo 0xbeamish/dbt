@@ -29,11 +29,10 @@ with
             , transaction_index::number as transaction_index
             , -1 as trace_index
             , from_address
-            , miner as to_address
-            , gas_used::float * gas_price::float as value_raw
-            , gas_used::float * gas_price::float / 1e18 as value_native
+            , '0x0000000000000000000000000000000000000000' as to_address
+            , receipt_gas_used::float * gas_price::float as value_raw  
+            , receipt_gas_used::float * gas_price::float / 1e18 as value_native
         from {{ref("fact_"~chain~"_transactions")}}
-        left join {{ref("fact_"~chain~"_blocks")}} using (block_number)
         {% if chain in ('celo') %}
             where fee_currency is null
         {% endif %}

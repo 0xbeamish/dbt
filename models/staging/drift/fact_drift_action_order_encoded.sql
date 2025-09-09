@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="ANALYTICS_XL",
+        snowflake_warehouse="DRIFT",
         alias="fact_drift_action_order_encoded",
         unique_key=['tx_id', 'index'],
         cluster_by=['block_date'],

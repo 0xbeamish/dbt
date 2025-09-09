@@ -2,7 +2,7 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="ANALYTICS_XL",
+        snowflake_warehouse="PUMPFUN",
         alias="fact_pumpfun_trades_encoded",
         incremental_strategy="merge",
         unique_key=['ez_swaps_id'],

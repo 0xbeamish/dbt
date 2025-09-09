@@ -1,6 +1,6 @@
 {{ config(
     materialized="table",
-    snowflake_warehouse="ANALYTICS_XL"
+    snowflake_warehouse="GRAPH"
 ) }}
 
 WITH date_spine AS (

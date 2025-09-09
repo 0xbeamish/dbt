@@ -31,7 +31,7 @@ select
     , block_number
     , transaction_hash
     , transaction_index
-    , '-1' as trace_index
+    , -1 as trace_index
     , event_index
     , contract_address
     , from_address

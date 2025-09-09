@@ -1,4 +1,4 @@
-{{ config(materialized="table", snowflake_warehouse="ANALYTICS_XL") }}
+{{ config(materialized="table", snowflake_warehouse="APTOS") }}
 
 WITH 
     fee_statements AS (
