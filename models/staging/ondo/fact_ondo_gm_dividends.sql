@@ -19,5 +19,5 @@ FROM {{ source("PROD_LANDING", "raw_ondo_gm_dividends") }} d,
 LATERAL FLATTEN(input => d.source_json) sj
 WHERE 1=1
 {% if is_incremental() %}
-    AND TO_TIMESTAMP_NTZ(sj.value:"timestamp"::VARCHAR) > SELECT MAX(this.timestamp) FROM {{ this }} as this
+    AND TO_TIMESTAMP_NTZ(sj.value:"timestamp"::VARCHAR) > (SELECT MAX(this.timestamp) FROM {{ this }} as this)
 {% endif %}

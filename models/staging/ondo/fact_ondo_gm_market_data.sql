@@ -28,5 +28,5 @@ FROM {{ source("PROD_LANDING", "raw_ondo_gm_market_data") }} md,
 LATERAL FLATTEN(input => md.source_json) s
 WHERE 1=1
 {% if is_incremental() %}
-    AND TO_TIMESTAMP_NTZ(s.value:"timestamp"::VARCHAR) > SELECT MAX(this.timestamp) FROM {{ this }} as this
+    AND TO_TIMESTAMP_NTZ(s.value:"timestamp"::VARCHAR) > (SELECT MAX(this.timestamp) FROM {{ this }} as this)
 {% endif %}
