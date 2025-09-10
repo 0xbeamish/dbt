@@ -1,4 +1,13 @@
-WITH l1_deposits AS (
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="OPTIMISM",
+    )
+}}
+
+WITH 
+price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
+, l1_deposits AS (
     SELECT 
         contract_address as src_messaging_contract_address,
         block_timestamp as l1_block_timestamp,
@@ -68,7 +77,7 @@ bridge_mapping AS (
         l1.depositor = l2.depositor
         AND l1.recipient = l2.recipient  
         AND l1.amount_native = l2.amount_native
-        AND l1.dst_token_address = l2.src_token_address  -- L1 dst = L2 src for deposits
+        AND l1.dst_token_address = l2.dst_token_address  -- L1 dst = L2 src for deposits
         
         -- Time window constraint (deposits typically complete within 10 minutes)
         AND l2.l2_block_timestamp >= l1.l1_block_timestamp
@@ -84,27 +93,32 @@ bridge_mapping AS (
 )
 
 SELECT
-    src_messaging_contract_address
+    l1_block_timestamp as block_timestamp
+    , src_messaging_contract_address
     , dst_messaging_contract_address
     , l1_block_timestamp as src_block_timestamp
     , l2_block_timestamp as dst_block_timestamp
+    , l1_tx_hash as transaction_hash
     , l1_tx_hash as src_transaction_hash
     , l2_tx_hash as dst_transaction_hash
+    , l1_event_index as event_index
     , l1_event_index as src_event_index
     , l2_event_index as dst_event_index
     , depositor
     , recipient
-    , amount_native 
+    , amount_native
+    , amount_native / POW(10, decimals) as amount_adjusted
+    , amount_native / POW(10, decimals) * coalesce(prices.price, 0) as amount_usd
     , null as fee
-    , l1_token_address as src_token_address
-    , l2_token_address as dst_token_address
-    , 'ethereum' as src_chain
-    , 'optimism' as dst_chain
-    -- Status flags
-    , CASE 
-        WHEN l2_tx_hash IS NOT NULL THEN 'completed'
-        WHEN l1_block_timestamp < DATEADD('hour', -2, CURRENT_TIMESTAMP()) THEN 'failed_or_pending'
-        ELSE 'pending'
-    END as bridge_status
+    , l1_token_address as origin_token
+    , l2_token_address as destination_token
+    , l1_token_address as token_address
+    , 'ethereum' as source_chain
+    , 'optimism' as destination_chain
+    , coalesce(prices.price, 0) as price_usd
+    , symbol as source_token_symbol
+    , symbol as destination_token_symbol
+    , decimals
 FROM bridge_mapping
+left join price as prices on bridge_mapping.l1_token_address = prices.contract_address and to_date(bridge_mapping.l1_block_timestamp) = prices.date
 WHERE mapping_rank = 1  -- Only keep the best match per L1 transaction

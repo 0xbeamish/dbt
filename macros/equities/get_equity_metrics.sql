@@ -59,7 +59,7 @@ with price_data as (
 select 
     ds.date,
     lag(price) ignore nulls over (order by ds.date) as price,
-    lag(volume) ignore nulls over (order by ds.date) as volume,
+    volume,
     lag(daily_return) ignore nulls over (order by ds.date) as daily_return,
     lag(l252_historical_volatility) ignore nulls over (order by ds.date) as l252_historical_volatility,
     lag(l21d_historical_volatility) ignore nulls over (order by ds.date) as l21d_historical_volatility,
