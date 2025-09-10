@@ -4,6 +4,9 @@ sources:
     database: LANDING_DATABASE
     tables:
       - name: raw_ondo_ousg_fees
+      - name: raw_ondo_gm_symbols
+      - name: raw_ondo_gm_market_data
+      - name: raw_ondo_gm_dividends
 
   - name: MANUAL_STATIC_TABLE
     schema: PROD
