@@ -9,6 +9,7 @@ sources:
       - name: raw_frax_net_mint_burns
       - name: raw_veFXS_supply
       - name: raw_frax_fxs_burned
+      - name: raw_frax_txns
 # ETHEREUM
   - name: ETHEREUM_FLIPSIDE_CORE
     schema: core

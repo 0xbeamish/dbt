@@ -1,6 +1,7 @@
 {{ config(materialized="table") }}
 
-select
-    date,
-    value as l2_txns
-from {{ref('fractal_L2')}}
+{{
+    convert_routescan_api_txns_for_chain(chain="frax")
+}}
+
+
