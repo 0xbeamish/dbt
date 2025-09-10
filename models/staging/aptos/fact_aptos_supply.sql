@@ -34,9 +34,12 @@ SELECT
     , ms.foundation_owned_supply
     , ms.unvested_supply
     , 1000000000 AS max_supply_native
-    , max_supply_native - bs.cumulative_burned_supply_native + sr.cumulative_storage_rebates_native AS total_supply_native
+    , max_supply_native - COALESCE(bs.cumulative_burned_supply_native, 0) + COALESCE(sr.cumulative_storage_rebates_native, 0) AS total_supply_native
     , total_supply_native - ms.foundation_owned_supply AS issued_supply_native
-    , issued_supply_native - ms.unvested_supply AS circulating_supply_native
+    , CASE 
+        WHEN issued_supply_native - ms.unvested_supply < 0 THEN 0 
+        ELSE issued_supply_native - ms.unvested_supply 
+    END AS circulating_supply_native
 FROM date_spine ds
 LEFT JOIN manual_supply ms USING (date)
 LEFT JOIN burned_supply bs USING (date)
