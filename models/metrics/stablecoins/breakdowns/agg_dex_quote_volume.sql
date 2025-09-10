@@ -13,6 +13,7 @@ coingecko_ids as (
         , ('agora-dollar', 'AUSD')
         , ('paxos-standard', 'USDP')
         , ('usd1-wlfi', 'USD1')
+        , ('usdtb', 'USDtb')
     )t(coingecko_id, symbol)
 )
 , all_dex as (
@@ -30,6 +31,7 @@ SELECT
       WHEN symbol_in IN ('AUSD') THEN 'AUSD'
       WHEN symbol_in IN ('USDP') THEN 'USDP'
       WHEN symbol_in IN ('USD1') THEN 'USD1'
+      WHEN symbol_in IN ('USDtb') THEN 'USDtb'
     END as quote_asset,
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
@@ -57,6 +59,7 @@ SELECT
       WHEN symbol_in IN ('AUSD') THEN 'AUSD'
       WHEN symbol_in IN ('USDP') THEN 'USDP'
       WHEN symbol_in IN ('USD1') THEN 'USD1'
+      WHEN symbol_in IN ('USDtb') THEN 'USDtb'
     END as quote_asset,
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
@@ -82,6 +85,7 @@ SELECT
       WHEN symbol_in IN ('AUSD') THEN 'AUSD'
       WHEN symbol_in IN ('USDP') THEN 'USDP'
       WHEN symbol_in IN ('USD1') THEN 'USD1'
+      WHEN symbol_in IN ('USDtb') THEN 'USDtb'
     END as quote_asset,
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
@@ -109,6 +113,7 @@ SELECT
       WHEN symbol_in IN ('AUSD') THEN 'AUSD'
       WHEN symbol_in IN ('USDP') THEN 'USDP'
       WHEN symbol_in IN ('USD1') THEN 'USD1'
+      WHEN symbol_in IN ('USDtb') THEN 'USDtb'
     END as quote_asset,
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
@@ -134,6 +139,7 @@ SELECT
       WHEN swap_from_symbol IN ('AUSD') THEN 'AUSD'
       WHEN swap_from_symbol IN ('USDP') THEN 'USDP'
       WHEN swap_from_symbol IN ('USD1') THEN 'USD1'
+      WHEN swap_from_symbol IN ('USDtb') THEN 'USDtb'
     END as quote_asset,
     sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
     count(distinct tx_id) as trades

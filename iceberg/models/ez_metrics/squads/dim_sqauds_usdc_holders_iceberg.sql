@@ -7,6 +7,7 @@
         alias="DIM_SQUADS_USDC_HOLDERS_TABLE",
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
+            'order_by': 'usdc_supply'
         }) }}"
 )}}
 
