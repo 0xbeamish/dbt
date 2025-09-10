@@ -194,5 +194,9 @@ select
     , price
     , balance
 from address_balances_with_prices
+qualify row_number() over (
+  partition by date, contract_address, address
+  order by balance desc
+) = 1
 
 {% endmacro %}
