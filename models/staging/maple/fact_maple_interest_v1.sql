@@ -31,5 +31,5 @@ FROM
     {{ ref('fact_maple_Pool_evt_Claim') }} c
 LEFT JOIN eth_prices p on p.hour = date_trunc('hour', c.block_timestamp)
 LEFT JOIN {{ ref('dim_maple_pools') }} pools ON c.contract_address = pools.v1_pool_id
-LEFT JOIN dev.dev_akhil.maple_contract_addresses ca ON LOWER(ca.pool_id) = LOWER(pools.pool_id)
+LEFT JOIN {{source('MANUAL_STATIC_TABLES', 'maple_contract_addresses')}} ca ON LOWER(ca.pool_id) = LOWER(pools.pool_id)
 --LEFT JOIN {{ source('MANUAL_STATIC_TABLES', 'maple_contract_addresses') }} ca ON LOWER(ca.pool_id) = LOWER(pools.pool_id)

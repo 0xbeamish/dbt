@@ -25,6 +25,8 @@ with
             chain,
             txns,
             dau,
+            wau, 
+            mau, 
             fees_native,
             fees_usd as fees,
             burns,
@@ -37,6 +39,8 @@ with
             date, 
             txns,
             dau, 
+            wau, 
+            mau, 
             fees_native, 
             fees_usd as fees
         from {{ ref("fact_collectives_fundamental_metrics") }}
@@ -46,6 +50,8 @@ with
             date, 
             txns,
             dau, 
+            wau, 
+            mau, 
             fees_native, 
             fees_usd as fees
         from {{ ref("fact_people_fundamental_metrics") }}
@@ -55,6 +61,8 @@ with
             date, 
             txns,
             dau, 
+            wau, 
+            mau, 
             fees_native, 
             fees_usd as fees
         from {{ ref("fact_coretime_fundamental_metrics") }}
@@ -64,6 +72,8 @@ with
             date, 
             txns,
             dau, 
+            wau, 
+            mau, 
             fees_native, 
             fees_usd as fees
         from {{ ref("fact_polkadot_bridgehub_fundamental_metrics") }}
@@ -73,6 +83,8 @@ with
             date,
             txns,
             dau, 
+            wau, 
+            mau, 
             fees_native, 
             fees_usd as fees
         from {{ ref("fact_polkadot_asset_hub_fundamental_metrics") }}
@@ -89,9 +101,14 @@ with
     price_data as ({{ get_coingecko_metrics("polkadot") }}),
     defillama_data as ({{ get_defillama_metrics("polkadot") }}),
     github_data as ({{ get_github_metrics("polkadot") }}),
-    rolling_metrics as ({{ get_rolling_active_address_metrics("polkadot") }})
+    rolling_metrics as ({{ get_rolling_active_address_metrics("polkadot") }}), 
+    date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date between (select min(date) from fundamental_data) and to_date(sysdate())
+    )
 select
-    fundamental_data.date
+    date_spine.date
     , 'polkadot' as artemis_id
 
     --Market Data 
@@ -100,12 +117,14 @@ select
     , price_data.fdmc
 
     --Chain Data
-    , fundamental_data.dau + collectives_fundamental_data.dau + people_fundamental_data.dau + coretime_fundamental_data.dau + bridgehub_fundamental_data.dau + asset_hub_fundamental_data.dau as chain_dau
-    , fundamental_data.dau + collectives_fundamental_data.dau + people_fundamental_data.dau + coretime_fundamental_data.dau + bridgehub_fundamental_data.dau + asset_hub_fundamental_data.dau as dau
-    , fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns as chain_txns
-    , fundamental_data.txns + collectives_fundamental_data.txns + people_fundamental_data.txns + coretime_fundamental_data.txns + bridgehub_fundamental_data.txns + asset_hub_fundamental_data.txns as txns
+    , coalesce(fundamental_data.dau, 0) + coalesce(collectives_fundamental_data.dau, 0) + coalesce(people_fundamental_data.dau, 0) + coalesce(coretime_fundamental_data.dau, 0) + coalesce(bridgehub_fundamental_data.dau, 0) + coalesce(asset_hub_fundamental_data.dau, 0) as chain_dau
+    , coalesce(fundamental_data.dau, 0) + coalesce(collectives_fundamental_data.dau, 0) + coalesce(people_fundamental_data.dau, 0) + coalesce(coretime_fundamental_data.dau, 0) + coalesce(bridgehub_fundamental_data.dau, 0) + coalesce(asset_hub_fundamental_data.dau, 0) as dau
+    -- , coalesce(fundamental_data.wau, 0) + coalesce(collectives_fundamental_data.wau, 0) + coalesce(people_fundamental_data.wau, 0) + coalesce(coretime_fundamental_data.wau, 0) + coalesce(bridgehub_fundamental_data.wau, 0) + coalesce(asset_hub_fundamental_data.wau, 0) as chain_wau
+    -- , coalesce(fundamental_data.mau, 0) + coalesce(collectives_fundamental_data.mau, 0) + coalesce(people_fundamental_data.mau, 0) + coalesce(coretime_fundamental_data.mau, 0) + coalesce(bridgehub_fundamental_data.mau, 0) + coalesce(asset_hub_fundamental_data.mau, 0) as chain_mau
+    , coalesce(fundamental_data.txns, 0) + coalesce(collectives_fundamental_data.txns, 0) + coalesce(people_fundamental_data.txns, 0) + coalesce(coretime_fundamental_data.txns, 0) + coalesce(bridgehub_fundamental_data.txns, 0) + coalesce(asset_hub_fundamental_data.txns, 0) as chain_txns
+    , coalesce(fundamental_data.txns, 0) + coalesce(collectives_fundamental_data.txns, 0) + coalesce(people_fundamental_data.txns, 0) + coalesce(coretime_fundamental_data.txns, 0) + coalesce(bridgehub_fundamental_data.txns, 0) + coalesce(asset_hub_fundamental_data.txns, 0) as txns
     , (coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0)) 
-        / (coalesce(fundamental_data.txns, 0) + coalesce(collectives_fundamental_data.txns, 0) + coalesce(people_fundamental_data.txns, 0) + coalesce(coretime_fundamental_data.txns, 0) + coalesce(bridgehub_fundamental_data.txns, 0) + coalesce(asset_hub_fundamental_data.txns, 0)) as chain_avg_txn_fee 
+        / nullif((coalesce(fundamental_data.txns, 0) + coalesce(collectives_fundamental_data.txns, 0) + coalesce(people_fundamental_data.txns, 0) + coalesce(coretime_fundamental_data.txns, 0) + coalesce(bridgehub_fundamental_data.txns, 0) + coalesce(asset_hub_fundamental_data.txns, 0)),0) as chain_avg_txn_fee 
     , tvl
    
     --Fee Data
@@ -135,17 +154,18 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join collectives_fundamental_data on fundamental_data.date = collectives_fundamental_data.date
-left join people_fundamental_data on fundamental_data.date = people_fundamental_data.date
-left join coretime_fundamental_data on fundamental_data.date = coretime_fundamental_data.date
-left join bridgehub_fundamental_data on fundamental_data.date = bridgehub_fundamental_data.date
-left join asset_hub_fundamental_data on fundamental_data.date = asset_hub_fundamental_data.date
-left join price_data on fundamental_data.date = price_data.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join issued_supply_metrics on fundamental_data.date = issued_supply_metrics.date
+from date_spine
+left join fundamental_data using (date)
+left join collectives_fundamental_data using (date)
+left join people_fundamental_data using (date)
+left join coretime_fundamental_data using (date)
+left join bridgehub_fundamental_data using (date)
+left join asset_hub_fundamental_data using (date)
+left join price_data using (date)
+left join defillama_data using (date)
+left join github_data using (date)
+left join rolling_metrics using (date)
+left join issued_supply_metrics using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

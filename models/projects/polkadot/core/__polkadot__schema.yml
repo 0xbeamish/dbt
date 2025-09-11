@@ -16,17 +16,9 @@ column_definitions:
     name: chain_fees
     description: "The total transaction fees paid on a chain"
 
-  chain_mau: &chain_mau
-    name: chain_mau
-    description: "Monthly unique users on a chain"
-
   chain_txns: &chain_txns
     name: chain_txns
     description: "Daily transactions on a chain"
-
-  chain_wau: &chain_wau
-    name: chain_wau
-    description: "Weekly unique users on a chain"
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
@@ -121,9 +113,7 @@ models:
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
-      - *chain_mau
       - *chain_txns
-      - *chain_wau
       - *circulating_supply_native
       - *fdmc
       - *fees
@@ -155,6 +145,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_polkadot_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_polkadot_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_polkadot_metrics table occurring after consecutive non-null values"
           severity: warn

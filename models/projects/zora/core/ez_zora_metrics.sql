@@ -122,7 +122,7 @@ select
     , launchpad_metrics.protocol_fees_zora * coalesce(market_data.price, 0) as launchpad_fees
     , launchpad_metrics.protocol_revenue_zora as launchpad_revenue_native
     , launchpad_metrics.protocol_revenue_zora * coalesce(market_data.price, 0) as launchpad_revenue
-    , launchpad_metrics.transaction_volume_zora as launchpad_volume
+    , launchpad_metrics.transaction_volume_zora as launchpad_volumes
     , launchpad_metrics.launchpad_txns as launchpad_txns
 
    

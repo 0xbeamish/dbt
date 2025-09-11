@@ -20,9 +20,9 @@ WITH
             , tt.from_address AS pool_id
             , tt.amount AS revenue_native
             , tt.amount_usd AS revenue
-        FROM ethereum_flipside.core.ez_token_transfers tt
-        FULL JOIN dev.dev_akhil.maple_contract_addresses ftlm ON LOWER(tt.from_address) = LOWER(ftlm.fixed_term_loan_manager)
-        FULL JOIN dev.dev_akhil.maple_contract_addresses otlm ON LOWER(tt.from_address) = LOWER(otlm.open_term_loan_manager)
+        FROM {{source('ETHEREUM_FLIPSIDE', 'ez_token_transfers')}} tt
+        FULL JOIN {{source('MANUAL_STATIC_TABLES', 'maple_contract_addresses')}} ftlm ON LOWER(tt.from_address) = LOWER(ftlm.fixed_term_loan_manager)
+        FULL JOIN {{source('MANUAL_STATIC_TABLES', 'maple_contract_addresses')}} otlm ON LOWER(tt.from_address) = LOWER(otlm.open_term_loan_manager)
         WHERE 1=1
             AND LOWER(tt.to_address) = LOWER('0xa9466eabd096449d650d5aeb0dd3da6f52fd0b19') 
             AND LOWER(tt.from_address) <> LOWER('0x0000000000000000000000000000000000000000')
@@ -30,13 +30,13 @@ WITH
     )
     , loan_creations AS (
         SELECT DISTINCT decoded_log:fundingLocker::string AS pool_id, 'v1' AS strategy, 'v1' AS pool_name
-        FROM ethereum_flipside.core.ez_decoded_event_logs
+        FROM {{source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs')}}
         WHERE LOWER(contract_address) = LOWER('0x908cC851Bc757248514E060aD8Bd0a03908308ee')
             AND event_name = 'LoanCreated'
     )
     , instance_deployed AS (
         SELECT DISTINCT decoded_log:instance_::string AS pool_id, 'v1' AS strategy, 'v1' AS pool_name 
-        FROM ethereum_flipside.core.ez_decoded_event_logs
+        FROM {{source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs')}}
         WHERE LOWER(contract_address) = LOWER('0x36a7350309b2eb30f3b908ab0154851b5ed81db0')
             AND event_name = 'InstanceDeployed'
     )

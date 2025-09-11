@@ -15,6 +15,7 @@ with pools as (
         CASE
             WHEN pool_name = 'Syrup USDC' THEN 'Syrup USDC'
             WHEN pool_name = 'Syrup USDT' THEN 'Syrup USDT'
+            WHEN pool_name = 'OTC' THEN 'Off-Chain'
             ELSE 'Corporate Loans'
         END AS pool_type
     FROM {{ ref('ez_maple_metrics_by_pool') }}

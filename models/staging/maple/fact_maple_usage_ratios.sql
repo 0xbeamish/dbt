@@ -8,7 +8,7 @@
 WITH 
     max_extraction AS (
         SELECT MAX(extraction_date) AS max_date
-        FROM landing_database.prod_landing.raw_maple_pool_ratios
+        FROM {{source('PROD_LANDING', 'raw_maple_pool_ratios')}}
     )
     , extracted_data AS (
         SELECT 
@@ -18,7 +18,7 @@ WITH
             , f.value:capital_efficiency::float AS capital_efficiency
             , f.value:xirr_30day::float AS xirr_30day
             , f.value:xirr_7day::float AS xirr_7day    
-        FROM landing_database.prod_landing.raw_maple_pool_ratios, 
+        FROM {{source('PROD_LANDING', 'raw_maple_pool_ratios')}}, 
             LATERAL FLATTEN(input => source_json) AS f
         WHERE extraction_date = (SELECT max_date FROM max_extraction)
     )
@@ -32,5 +32,5 @@ SELECT
     , ed.xirr_30day
     , ed.xirr_7day
 FROM extracted_data ed
-LEFT JOIN dev.dev_akhil.maple_contract_addresses ca ON LOWER(ca.pool_id) = LOWER(ed.pool_id)
+LEFT JOIN {{source('MANUAL_STATIC_TABLES', 'maple_contract_addresses')}} ca ON LOWER(ca.pool_id) = LOWER(ed.pool_id)
 WHERE pool_name IN ('Syrup USDC', 'Syrup USDT', 'Blue Chip USDC', 'High Yield Secured Lending Maple Pool USDC1', 'High Yield Corporate Loan USDC1')
