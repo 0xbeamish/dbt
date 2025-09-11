@@ -70,7 +70,7 @@ with
         , case when token ilike '%usde%'
                 then 'USDe'
             when token ilike '%usd%' or token in ('frax', 'dai', 'sdai', 'usr')
-                then 'Stablecoin (ex-USDe)'
+                then 'Stable (ex USDe)'
             when token ilike '%eth%'
                 then 'ETH'
             when token ilike '%btc%'
