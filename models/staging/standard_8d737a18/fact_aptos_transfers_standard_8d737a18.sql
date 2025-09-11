@@ -1,4 +1,4 @@
-{{config(materialized="incremental", snowflake_warehouse="APTOS_LG", unique_key=["transaction_hash", "transfer_index"])}}
+{{config(materialized="incremental", snowflake_warehouse="ANALYTICS_XL", unique_key=["transaction_hash", "transfer_index"])}}
 
 
 with 
@@ -45,6 +45,22 @@ token_meta AS (
         {% if is_incremental() %}
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
         {% endif %}
+    union all
+    select 
+        block_number
+        , tx_hash as transaction_hash
+        , version AS transaction_position
+        , block_timestamp as transaction_timestamp
+        , -1 as transfer_index
+        , '0x0000000000000000000000000000000000000000000000000000000000000000' as to_address
+        , sender as from_address
+        , gas_unit_price as amount
+        , '0x1::aptos_coin::AptosCoin' as contract_address
+        , 'fee' as transfer_event
+    from aptos_flipside.core.fact_transactions
+    {% if is_incremental() %}
+        where block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
+    {% endif %}
 )
 
 select
