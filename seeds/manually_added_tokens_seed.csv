@@ -93,3 +93,8 @@ usd-coin,usdc,sei,ibc/CA6FBFAF399474A06263E10D0CE5AEBBE15189D6D4B2DD9ADE61007E68
 euro-coin,axlEUROC,celo,0x061cc5a2c863e0c1cb404006d559db18a34c762d,6
 hyperliquid,hype,hyperevm,eip155:999:native,18
 ethena-usde,usde,bsc,0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34,18
+usd-coin,usdc,kaia,0x608792deb376cce1c9fa4d0e6b7b44f507cffa6a,6
+usd-coin,usdc.e,kaia,0xe2053bcf56d2030d2470fb454574237cf9ee3d4b,6
+tether,usdt,kaia,0x5c13e303a62fc5dedf5b52d66873f2e59fedadc2,6
+tether,usdt,kaia,0x9025095263d1e548dc890a7589a4c78038ac40ab,6
+tether,usdt,kaia,0xd077a400968890eacc75cdc901f0356c943e4fdb,6
