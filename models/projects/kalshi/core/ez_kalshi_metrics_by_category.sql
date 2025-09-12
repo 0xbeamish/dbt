@@ -14,7 +14,7 @@ WITH flat_trades AS (
   SELECT
     TO_DATE(f.value:date::string) AS date,
     f.value:report_ticker::STRING AS report_ticker
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_TRADE_DATA t,
+  FROM {{ source("PROD_LANDING", "raw_kalshi_trade_data") }} t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE f.value:report_ticker IS NOT NULL
 ),
@@ -32,7 +32,7 @@ flat_markets AS (
     f.value:report_ticker::STRING  AS report_ticker,
     f.value:open_interest::NUMBER  AS open_interest,
     f.value:daily_volume::NUMBER   AS daily_volume
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t,
+  FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE f.value:report_ticker IS NOT NULL
 ),

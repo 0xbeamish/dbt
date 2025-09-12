@@ -11,7 +11,7 @@ WITH vol_and_oi AS (
     TO_DATE(f.value:date::string) AS date,
     SUM(f.value:open_interest::number) AS open_interest,
     SUM(f.value:daily_volume::number) AS spot_volume
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t,
+  FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   GROUP BY 1
 ),
@@ -21,7 +21,7 @@ trades AS (
     COUNT(*) AS spot_txns,
     SUM(f.value:contracts_traded::number
         * f.value:price::number)  AS trade_notional_volume
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_TRADE_DATA t,
+  FROM {{ source("PROD_LANDING", "raw_kalshi_trade_data") }} t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   GROUP BY 1
 )
