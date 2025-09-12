@@ -45,7 +45,7 @@ select
     p.spot_dau as dau,
     p.spot_txns as txns,
     p.spot_volume as volume,
-    p.spot_protocol_fees as protocol_fees,
+    p.spot_protocol_fees as fees,
     p.creator_fee_usd as creator_fees
 from date_spine ds
 left join pumpswap_metrics p using(date)
@@ -58,7 +58,7 @@ select
     f.launchpad_dau as dau,
     f.launchpad_txns as txns,
     f.launchpad_volume as volume,
-    f.launchpad_fees as protocol_fees,
+    f.launchpad_fees as fees,
     f.launchpad_creator_fees as creator_fees
 from date_spine ds
 left join pumpfun_metrics f using(date)
