@@ -17,7 +17,7 @@ SELECT
     , yield_fees_usd as fees
     , yield_fees_native as fees_native
 FROM {{ref('fact_pendle_yield_fees_by_chain_and_token_silver')}}
-where date < current_date()
+where date < to_date(sysdate())
 UNION ALL
 SELECT
     date,
@@ -27,4 +27,4 @@ SELECT
     , reward_fees_usd as fees
     , reward_fees_native as fees_native
 FROM {{ref('fact_pendle_reward_fees_by_chain_and_token_silver')}}
-where date < current_date()
+where date < to_date(sysdate())

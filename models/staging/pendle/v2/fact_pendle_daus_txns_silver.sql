@@ -18,5 +18,5 @@ SELECT
     , sum(dau) as daus
     , sum(daily_txns) as daily_txns
 FROM agg
-where date < current_date()
+where date < to_date(sysdate())
 GROUP BY 1, 2

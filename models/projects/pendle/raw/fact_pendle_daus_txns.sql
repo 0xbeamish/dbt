@@ -15,4 +15,4 @@ SELECT
     , daus
     , daily_txns
 FROM {{ref('fact_pendle_daus_txns_silver')}}
-where date < current_date()
+where date < to_date(sysdate())

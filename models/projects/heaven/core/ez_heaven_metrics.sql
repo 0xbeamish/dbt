@@ -47,6 +47,7 @@ SELECT
 
     -- Usage Data
     , heaven_metrics.dau
+    , heaven_metrics.dau as spot_dau
     , heaven_metrics.spot_volume
     , heaven_metrics.coins_minted
 
