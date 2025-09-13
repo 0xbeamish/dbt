@@ -47,4 +47,4 @@ SELECT
 FROM date_spine
 left join metrics using (date)
 where true
-{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+{{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}
