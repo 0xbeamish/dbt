@@ -10,7 +10,6 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"],
     )
 }}
@@ -19,7 +18,7 @@
 
 with collector_crypt_metrics as (
         select
-            day as date
+            day::date as date
             , txns
             , dau
             , volume
@@ -56,9 +55,7 @@ select
 
     -- Financial Metrics
     , collector_crypt_metrics.fees
-    , collector_crypt_metrics.revenue
-    , collector_crypt_metrics.expenses
-    , collector_crypt_metrics.earnings
+    , collector_crypt_metrics.earnings as revenue
 
     -- Timestamp Columns
     , sysdate() as created_on
@@ -70,4 +67,3 @@ left join collector_crypt_metrics
     on d.date = collector_crypt_metrics.date
 where true
 {{ ez_metrics_incremental('d.date', backfill_date) }}
-and collector_crypt_metrics.date < to_date(sysdate())
