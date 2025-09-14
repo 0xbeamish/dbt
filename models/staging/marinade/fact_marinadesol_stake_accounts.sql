@@ -1,4 +1,10 @@
-{{ config(materialized="table", snowflake_warehouse="MARINADE_LG") }}
+{{ 
+    config(
+        materialized="incremental",
+        snowflake_warehouse="MARINADE_LG",
+        unique_key="address"
+    ) 
+}}
 
 with msol_holders as (
     select
@@ -7,6 +13,9 @@ with msol_holders as (
     where lower(program_id) = lower('MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD')
     and contains(instruction:accounts, 'Anv3XE7e5saNdm16MU6bniYS59Mpv7DzQXHAhxJUmAKW')
     and address is not null
+    {% if is_incremental() %}
+        and block_timestamp >= (select dateadd('day', -1, max(last_updated)) from {{ this }})
+    {% endif %}
     union
     select address
     from (values

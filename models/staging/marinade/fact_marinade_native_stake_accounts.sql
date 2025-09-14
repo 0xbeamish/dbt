@@ -1,4 +1,10 @@
-{{ config(materialized="table", snowflake_warehouse="MARINADE_LG") }}
+{{ 
+    config(
+        materialized="incremental",
+        snowflake_warehouse="MARINADE_LG",
+        unique_key="address"
+    ) 
+}}
 
 with native_stake as (
     select
@@ -10,6 +16,9 @@ with native_stake as (
         or contains(instruction:accounts, 'ex9CfkBZZd6Nv9XdnoDmmB45ymbu4arXVk7g5pWnt3N') -- marinade native 1
         )
     and address is not null
+    {% if is_incremental() %}
+        and block_timestamp >= (select dateadd('day', -1, max(last_updated)) from {{ this }})
+    {% endif %}
 )
 
 select
