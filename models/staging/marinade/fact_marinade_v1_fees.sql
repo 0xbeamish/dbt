@@ -1,6 +1,7 @@
 {{ config(
-    materialized="table",
-    snowflake_warehouse="MARINADE_LG"
+    materialized="incremental",
+    snowflake_warehouse="MARINADE_LG",
+    unique_key="date",
 ) }}
 
 with marinade_unstake_txns as (
@@ -12,6 +13,9 @@ with marinade_unstake_txns as (
         , decoded_args:msolAmount / 1e9 as msol_burn_native
     from solana_flipside.core.ez_events_decoded
     where 1=1
+        {% if is_incremental() %}
+            and date(block_timestamp) > (select max(date) from {{ this }})
+        {% endif %}
         and event_type = 'orderUnstake'
         and program_id = 'MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD'
         and succeeded = true
@@ -27,6 +31,10 @@ with marinade_unstake_txns as (
     from solana_flipside.core.ez_events_decoded decoded_events
     left join solana_flipside.core.fact_events_inner inner_events on decoded_events.tx_id = inner_events.tx_id
     where 1=1
+        {% if is_incremental() %}
+            and date(decoded_events.block_timestamp) > (select max(date) from {{ this }})
+            and date(inner_events.block_timestamp) > (select max(date) from {{ this }})
+        {% endif %}
         and decoded_events.succeeded = true
         and decoded_events.event_type = 'claim'
         and decoded_events.program_id = 'MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD'

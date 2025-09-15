@@ -1,6 +1,7 @@
 {{ config(
-    materialized="table",
-    snowflake_warehouse="MARINADE"
+    materialized="incremental",
+    snowflake_warehouse="MARINADE",
+    unique_key="date"
 ) }}
 
 with daily_net as (
@@ -16,7 +17,11 @@ with daily_net as (
             end
     ) as net_stake_amount
     from solana_flipside.core.ez_events_decoded
-    where lower(program_id) = lower('MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD')
+    where 
+        lower(program_id) = lower('MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD')
+        {% if is_incremental() %}
+            and date(block_timestamp) > (select max(date) from {{ this }})
+        {% endif %}
     group by date(block_timestamp)
 ),
 cumulative_deposits as (
