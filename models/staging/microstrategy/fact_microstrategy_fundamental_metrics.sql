@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='microstrategy') }}
 
 with 
 realtime_bitcoin_kpi as (

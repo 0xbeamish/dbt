@@ -11,6 +11,7 @@ with
                     ref("fact_base_bridge_flows"),
                     ref("fact_debridge_flows"),
                     ref("fact_ink_bridge_flows"),
+                    ref("fact_hyperliquid_bridge_flows"),
                     ref("fact_optimism_bridge_flows"),
                     ref("fact_polygon_pos_bridge_flows"),
                     ref("fact_rainbow_bridge_flows"),

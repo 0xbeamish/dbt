@@ -1,0 +1,31 @@
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="HYPERLIQUID",
+    )
+}}
+
+with
+    volume_and_fees_by_chain_and_symbol as (
+        select
+            date_trunc('day', block_timestamp) as date
+            , source_chain
+            , destination_chain
+            , case when contains(coalesce(lower(t.source_token_symbol), lower(t.destination_token_symbol)), 'usd') then 'Stablecoin' else 'Token' end as category
+            , coalesce(t.source_token_symbol, t.destination_token_symbol) as symbol
+            , amount_usd
+        from {{ ref("fact_hyperliquid_bridge_complete_transfers") }} t
+    )
+
+select
+    date,
+    'hyperliquid' as app,
+    source_chain,
+    destination_chain,
+    category,
+    symbol,
+    coalesce(sum(amount_usd), 0) as amount_usd,
+    null as fee_usd
+from volume_and_fees_by_chain_and_symbol
+group by 1, 2, 3, 4, 5, 6
+order by date asc, source_chain asc
