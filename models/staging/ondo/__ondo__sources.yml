@@ -7,6 +7,7 @@ sources:
       - name: raw_ondo_gm_symbols
       - name: raw_ondo_gm_market_data
       - name: raw_ondo_gm_dividends
+      - name: raw_ondo_gm_ohlc_data
 
   - name: MANUAL_STATIC_TABLE
     schema: PROD
