@@ -9,6 +9,7 @@ token_meta AS (
       symbol
   FROM aptos_flipside.core.dim_tokens   
 )
+, prices as ({{get_multiple_coingecko_price_with_latest('aptos')}})
 , events AS (
     select 
         t.block_number
@@ -45,22 +46,6 @@ token_meta AS (
         {% if is_incremental() %}
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
         {% endif %}
-    union all
-    select 
-        block_number
-        , tx_hash as transaction_hash
-        , version AS transaction_position
-        , block_timestamp as transaction_timestamp
-        , -1 as transfer_index
-        , '0x0000000000000000000000000000000000000000000000000000000000000000' as to_address
-        , sender as from_address
-        , gas_unit_price as amount
-        , '0x1::aptos_coin::AptosCoin' as contract_address
-        , 'fee' as transfer_event
-    from aptos_flipside.core.fact_transactions
-    {% if is_incremental() %}
-        where block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
-    {% endif %}
 )
 
 select
@@ -85,9 +70,12 @@ select
 
     , events.amount as amount_asset_raw
     , events.amount / pow(10, ctm.decimals) AS amount_asset
-    , null as amount_asset_usd
+    , amount_asset * p.price as amount_asset_usd
 from events
 left join {{ ref("chain_agnostic_ids") }} ca
     on 'aptos' = ca.chain
 left join token_meta ctm
     on lower(events.contract_address) = lower(ctm.token_address)
+left join prices p
+    on lower(events.contract_address) = lower(p.contract_address)
+    and events.transaction_timestamp::date = p.date

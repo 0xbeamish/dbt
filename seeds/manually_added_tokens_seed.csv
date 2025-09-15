@@ -98,3 +98,6 @@ usd-coin,usdc.e,kaia,0xe2053bcf56d2030d2470fb454574237cf9ee3d4b,6
 tether,usdt,kaia,0x5c13e303a62fc5dedf5b52d66873f2e59fedadc2,6
 tether,usdt,kaia,0x9025095263d1e548dc890a7589a4c78038ac40ab,6
 tether,usdt,kaia,0xd077a400968890eacc75cdc901f0356c943e4fdb,6
+usd-coin,usdc,aptos,0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b,6
+tether,usdt,aptos,0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b,6
+buidl,buidl,aptos,0x50038be55be5b964cfa32cf128b5cf05f123959f286b4cc02b86cafd48945f89,6
