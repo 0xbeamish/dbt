@@ -63,8 +63,8 @@ SELECT
     , IFF(lower(to_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7'), contract_address, null) as origin_token
     , IFF(lower(from_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7'), contract_address, null) as destination_token
     , contract_address as token_address
-    , IFF(lower(to_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7'), 'hyperliquid', 'arbitrum') as source_chain  -- deposits come from arbitrum
-    , IFF(lower(from_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7'),  'hyperliquid', 'arbitrum') as destination_chain  -- withdrawals go to arbitrum
+    , IFF(lower(to_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7'), 'arbitrum', 'hyperliquid') as source_chain  -- deposits come from arbitrum
+    , IFF(lower(to_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7'),  'hyperliquid', 'arbitrum') as destination_chain  -- withdrawals go to arbitrum
     , coalesce(amount_usd / nullif(amount_precise, 0), 1) as price_usd
     , symbol as source_token_symbol
     , symbol as destination_token_symbol
