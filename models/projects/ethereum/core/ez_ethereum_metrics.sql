@@ -213,7 +213,7 @@ select
     END AS priority_fees
     , fundamental_data.fees AS chain_fees
     , da_metrics.blob_fees 
-    , COALESCE(fundamental_data.fees, 0) + COALESCE(da_metrics.blob_fees, 0) + COALESCE(priority_fees, 0) AS fees
+    , COALESCE(fundamental_data.fees, 0) + COALESCE(da_metrics.blob_fees, 0) AS fees
     , fundamental_data.fees_native - revenue_data.revenue_native as validator_fee_allocation_native
     , revenue_data.revenue AS burned_fee_allocation
 
