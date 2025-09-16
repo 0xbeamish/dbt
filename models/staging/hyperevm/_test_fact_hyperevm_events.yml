@@ -1,0 +1,5 @@
+models:
+  - name: fact_hyperevm_events
+    tests:
+      - test_missing_events_with_block_log_blooms:
+          chain: hyperevm
