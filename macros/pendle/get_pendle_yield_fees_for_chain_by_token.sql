@@ -30,6 +30,7 @@
             SELECT
                 block_timestamp,
                 tx_hash,
+                event_index,
                 contract_address as yt_address,
                 yt.sy_address,
                 decoded_log:amountInterestFee::number / pow(10, decimals) as fee_sy_amount
@@ -49,6 +50,7 @@
             SELECT
                 r.block_timestamp,
                 r.tx_hash,
+                r.event_index,
                 r.yt_address,
                 r.sy_address,
                 s.assetinfo_type,
@@ -71,6 +73,7 @@
                 f.block_timestamp,
                 date(f.block_timestamp) as date,
                 f.tx_hash,
+                f.event_index,
                 f.underlying_address as token_address,
                 f.yt_address,
                 f.sy_address,
@@ -88,6 +91,7 @@
     SELECT
         date,
         tx_hash,
+        event_index,
         yt_address,
         sy_address,
         token_address,

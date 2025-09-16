@@ -10,6 +10,7 @@
         SELECT
             block_timestamp,
             transaction_hash,
+            event_index,
             l.contract_address as yt_address,
             decoded_log:rewardToken::string as token_address,
             p.symbol,
@@ -27,6 +28,7 @@
     select 
         block_timestamp,
         transaction_hash,
+        event_index,
         yt_address,
         token_address,
         symbol,

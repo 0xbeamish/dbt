@@ -30,7 +30,7 @@ with
         SELECT
             date
             , lower(token) as token
-            , SUM(fees_native) as yield_revenue
+            , SUM(fees) as yield_revenue
         FROM
             {{ ref('fact_pendle_yield_fees') }}
         GROUP BY 1, 2

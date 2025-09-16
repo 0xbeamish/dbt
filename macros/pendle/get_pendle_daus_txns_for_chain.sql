@@ -1,4 +1,4 @@
-{% macro get_pendle_daus_txns_for_chain(chain)%}
+{% macro get_pendle_daus_txns_for_chain(chain, router_address='0x000000000000c9b3e2c3ec88b1b4c0cd853f4321')%}
 
     with
         swap_logs as (
@@ -9,7 +9,7 @@
             FROM {{ chain }}_flipside.core.ez_decoded_event_logs
             WHERE event_name = 'Swap'
             {% if is_incremental() %}
-                AND block_timestamp > (select max(date) from {{ this }})
+                AND block_timestamp > (select dateadd('day', -2, max(date)) from {{ this }})
             {% endif %}
             AND DECODED_LOG:netSyFee IS NOT NULL
             AND DECODED_LOG:netSyToReserve IS NOT NULL
@@ -22,7 +22,7 @@
             FROM {{ chain }}_flipside.core.ez_decoded_event_logs
             WHERE event_name = 'OrderFilledV2'
             {% if is_incremental() %}
-                AND block_timestamp > (select max(date) from {{ this }})
+                AND block_timestamp > (select dateadd('day', -2, max(date)) from {{ this }})
             {% endif %}
             AND lower(contract_address) = lower('{{ router_address }}')
             AND DECODED_LOG:notionalVolume IS NOT NULL

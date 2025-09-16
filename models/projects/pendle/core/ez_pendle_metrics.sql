@@ -101,7 +101,7 @@ with
     , ybs_in_pendle as (
         select
             date,
-            sum(tvl_usd / total_ybs_supply) as percent_ybs_in_pendle
+            sum(tvl_usd / nullif(total_ybs_supply,0)) as percent_ybs_in_pendle
         from {{ref('fact_pendle_tvl_by_token_and_chain')}}
         left join {{ ref('fact_total_ybs_mcap')}} using(date)
             where symbol in ('USR', 'FRAX', 'DAI', 'SDAI')
