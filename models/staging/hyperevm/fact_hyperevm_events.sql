@@ -24,6 +24,21 @@ base as (
         '0x0e9a896f0d466f2080c84a37242160ab09fb84677f6b42237bffc693109324c1'
     )
 )
+, missing_events as (
+    select 
+        source_json:"block_number"::integer as block_number
+        , source_json:"block_timestamp"::timestamp as block_timestamp
+        , source_json:"transaction_hash"::string as transaction_hash
+        , source_json:"transaction_index"::integer as transaction_index
+        , source_json:"event_index"::integer as event_index
+        , lower(source_json:"contract_address"::string) as contract_address
+        , source_json:"topic_zero"::string as topic_zero
+        , source_json:"topics"::array as topics
+        , coalesce(source_json:"topic_data"::string, '') as topic_data
+        , source_json:"data"::string as data
+    from {{source("PROD_LANDING", "missing_hyperevm_logs")}}
+    qualify row_number() over (partition by transaction_hash, event_index order by extraction_date desc) = 1
+)
 , combined as (
     select 
         block_number
@@ -51,6 +66,21 @@ base as (
         , topic_data
         , data
     from filtered_backfill
+    union all
+    select 
+        block_number
+        , block_timestamp
+        , transaction_hash
+        , transaction_index
+        , event_index
+        , contract_address
+        , topic_zero
+        , topics
+        , topic_data
+        , data
+    from missing_events
+    where transaction_hash not in (select transaction_hash from filtered_backfill)
+        and transaction_hash not in (select transaction_hash from base)
 )
 select *
 from combined
