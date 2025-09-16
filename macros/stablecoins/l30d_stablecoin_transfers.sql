@@ -11,5 +11,5 @@ select
     , coingecko_id
 from {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }} t1
 left join {{ ref( "fact_" ~ chain ~ "_stablecoin_contracts") }} t2 on lower(t1.contract_address) = lower(t2.contract_address)
-where date >= (select dateadd('day', -31, to_date(sysdate())))
+where date >= (select dateadd('day', -31, to_date(sysdate()))) and contract_address <> '0x111111a1a0667d36bd57c0a9f569b98057111111'
 {% endmacro %}

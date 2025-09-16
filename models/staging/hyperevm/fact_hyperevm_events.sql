@@ -21,14 +21,15 @@ base as (
         , data
     from backfill
     where transaction_hash not in (
-        '0x0e9a896f0d466f2080c84a37242160ab09fb84677f6b42237bffc693109324c1'
+        '0x0e9a896f0d466f2080c84a37242160ab09fb84677f6b42237bffc693109324c1',
+        '0x52c08720d2812d2e43c93a6783b8799b5c7520cd84b7929b23a3afdc5af3de1d'
     )
 )
 , missing_events as (
     select 
         source_json:"block_number"::integer as block_number
         , source_json:"block_timestamp"::timestamp as block_timestamp
-        , source_json:"transaction_hash"::string as transaction_hash
+        , '0x' || source_json:"transaction_hash"::string as transaction_hash
         , source_json:"transaction_index"::integer as transaction_index
         , source_json:"event_index"::integer as event_index
         , lower(source_json:"contract_address"::string) as contract_address
