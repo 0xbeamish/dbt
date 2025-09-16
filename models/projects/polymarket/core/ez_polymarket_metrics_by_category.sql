@@ -15,10 +15,16 @@ WITH base AS (
     ORDER_ID,
     MAX(
       CASE
-        WHEN LOWER(TO_VARCHAR(MAKER_ASSET_ID)) IN ('0','0x0')
-          THEN maker_amount_filled
-        ELSE taker_amount_filled
-      END
+          WHEN taker_address IN (
+            '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
+            '0xc5d563a36ae78145c45a50134d48a1215220f80a'
+          ) THEN
+            CASE
+              WHEN maker_asset_id IN ('0','0x0') THEN TAKER_AMOUNT_FILLED
+              ELSE                                   MAKER_AMOUNT_FILLED
+            END
+          ELSE NULL
+        END
     ) / 1e6 AS volume,
     TAGS
   FROM PC_DBT_DB.PROD.FACT_POLYMARKET_ORDER_FILLED
