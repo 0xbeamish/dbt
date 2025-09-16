@@ -1,7 +1,9 @@
 {{
     config(
-        materialized="table",
-        snowflake_warehouse="JITO"
+        materialized="incremental",
+        snowflake_warehouse="JITO",
+        unique_key="date",
+        incremental_strategy="merge"
     )
 }}
 
@@ -26,6 +28,12 @@ treasury_outflows_raw AS (
     OR LOWER(tx_to) = LOWER('5eosrve6LktMZgVNszYzebgmmC7BjLK8NoWyRQtcmGTF')
   ) 
   AND lower(mint) = lower('jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL')
+  {% if is_incremental() %}
+     and DATE(block_timestamp) > (
+      select dateadd(day, -3, max(date)) 
+      from {{ this }}
+    )
+  {% endif %}
   GROUP BY 1
 ),
 
