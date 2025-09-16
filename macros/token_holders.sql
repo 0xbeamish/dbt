@@ -1,24 +1,32 @@
 {% macro token_holders(chain, contract_address, creation_date) %}
-WITH filtered_balances AS (
+WITH balances as (
+    SELECT 
+        block_timestamp,
+        address,
+        balance_token, 
+        contract_address,
+    FROM {{ref('fact_'~chain~'_address_balances_by_token')}}
+    WHERE contract_address = lower('{{contract_address}}')
+),
+filtered_balances AS (
     SELECT
         DATE(block_timestamp) AS date,
         address,
         MAX_BY(balance_token / 1e18, block_timestamp) AS balance_token
-    FROM {{ref('fact_'~chain~'_address_balances_by_token')}}
-    WHERE contract_address = lower('{{contract_address}}')
+    FROM balances
     GROUP BY 1, 2
 ),
 unique_dates AS (
-    SELECT DISTINCT DATE(block_timestamp) AS date
-    FROM {{ref('fact_'~chain~'_address_balances_by_token')}}
-    where block_timestamp > '{{creation_date}}'
+    SELECT date 
+    FROM {{ref('dim_date_spine')}}
+    where date >= '{{creation_date}}'
+    and date < to_date(sysdate())
 ),
 addresses AS (
     SELECT
         address,
         MIN(DATE(block_timestamp)) AS first_date
-    FROM {{ref('fact_'~chain~'_address_balances_by_token')}}
-    WHERE contract_address = lower('{{contract_address}}')
+    FROM balances
     GROUP BY address
 ),
 all_combinations AS (
