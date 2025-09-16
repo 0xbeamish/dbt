@@ -37,7 +37,7 @@ combined AS (
 date_spine AS (
     SELECT date
     FROM {{ ref("dim_date_spine") }}
-    WHERE date >= '2020-10-20' AND date < CURRENT_DATE()
+    WHERE date >= '2020-10-20' AND date <= to_date(sysdate())
 ),
 cumulative_supply AS (
     SELECT 
@@ -45,7 +45,7 @@ cumulative_supply AS (
         mints,
         outflows,
         revenue_native,
-        SUM(mints + outflows - revenue_native) OVER (ORDER BY date) AS circulating_supply
+        SUM(mints + outflows - revenue_native) OVER (ORDER BY date) - 500002 AS circulating_supply
     FROM combined
 ),
 
