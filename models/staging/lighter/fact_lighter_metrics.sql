@@ -23,6 +23,7 @@ with date_spine as (
     SUM(daily_volume) as daily_volume,
     COUNT(DISTINCT symbol) as market_count
     FROM {{ ref("fact_lighter_oi_data") }}
+    WHERE date >= '2025-09-08'
     GROUP BY date
 )
 , daily_stats_data as (

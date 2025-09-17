@@ -15,6 +15,7 @@ with oi_data as (
     upper(symbol) as symbol,
     oi_notional_value
   from {{ ref('fact_lighter_oi_data') }}
+  where date >= '2025-09-08'
 ),
 lighter_stats as (
   select 
