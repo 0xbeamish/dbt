@@ -13,8 +13,7 @@ with date_spine as (
     SELECT date,
     deposit,
     withdrawal,
-    tvl,
-    distinct_depositor
+    tvl
     FROM {{ ref("fact_lighter_tvl_data") }}
 )
 , oi_data as (
@@ -33,13 +32,20 @@ with date_spine as (
     SUM(volume) as volume
     FROM {{ ref("fact_lighter_daily_stats") }}
     GROUP BY date
+),
+depositors_data as (
+    SELECT 
+    date, 
+    SUM(new_users) as distinct_depositor
+    FROM {{ ref("fact_lighter_depositors") }}
+    GROUP BY date
 )
 SELECT 
     ds.date,
     tvl_data.deposit,
     tvl_data.withdrawal,
     tvl_data.tvl,
-    tvl_data.distinct_depositor,
+    depositors_data.distinct_depositor,
     oi_data.oi_notional_value,
     daily_stats_data.trade_count,
     daily_stats_data.volume,
@@ -48,3 +54,4 @@ FROM date_spine ds
 LEFT JOIN oi_data USING (date)
 LEFT JOIN tvl_data USING (date)
 LEFT JOIN daily_stats_data USING (date)
+LEFT JOIN depositors_data USING (date)
