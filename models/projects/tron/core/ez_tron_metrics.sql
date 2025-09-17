@@ -51,6 +51,21 @@ with fundamental_data as (
     WHERE chain = 'tron'
     GROUP BY 1
 )
+, token_transfer_volume as (
+    select 
+        block_timestamp::date as date,
+        sum(amount) as token_transfer_volume
+    from {{ ref("fact_tron_token_transfers") }}
+    group by date
+)
+, mints_and_burns as (
+    select
+        date,
+        trx_created as mints_native,
+        trx_burned as burns_native,
+    from {{ ref("fact_tron_mints_and_burns") }}
+)
+
 
 select
     coalesce(
@@ -85,6 +100,12 @@ select
     , p2p_native_transfer_volume
     , p2p_token_transfer_volume
     , p2p_transfer_volume
+    , token_transfer_volume
+    , case 
+        when artemis_stablecoin_transfer_volume / token_transfer_volume > 1 
+        then .999
+        else artemis_stablecoin_transfer_volume / token_transfer_volume 
+    end as stablecoin_token_transfer_volume_percentage --percentage of total token transfer volume (not including TRX) that are stablecoins
     , dex_volumes AS chain_spot_volume
     , coalesce(artemis_stablecoin_transfer_volume, 0) - coalesce(stablecoin_data.p2p_stablecoin_transfer_volume, 0) as non_p2p_stablecoin_transfer_volume
     , coalesce(dex_volumes, 0) + coalesce(p2p_transfer_volume, 0) as settlement_volume
@@ -103,8 +124,10 @@ select
     , fees as revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
-
+    
      --Supply Data
+    , mints_and_burns.mints_native
+    , mints_and_burns.burns_native
     , issued_supply_metrics.max_supply_native
     , issued_supply_metrics.total_supply_native
     , issued_supply_metrics.issued_supply_native as outstanding_supply_native
@@ -118,6 +141,7 @@ select
 
     --Stablecoin Data
     , stablecoin_total_supply
+    , stablecoin_total_supply - LAG(stablecoin_total_supply, 1) OVER (ORDER BY fundamental_data.date) AS stablecoin_total_supply_change
     , stablecoin_txns
     , stablecoin_dau
     , stablecoin_transfer_volume
@@ -143,6 +167,8 @@ left join rolling_metrics on fundamental_data.date = rolling_metrics.date
 left join token_incentives on fundamental_data.date = token_incentives.date
 left join issued_supply_metrics on fundamental_data.date = issued_supply_metrics.date
 left join application_fees on fundamental_data.date = application_fees.date
+left join token_transfer_volume on fundamental_data.date = token_transfer_volume.date
+left join mints_and_burns on fundamental_data.date = mints_and_burns.date
 where true
 {{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
 and fundamental_data.date < to_date(sysdate())

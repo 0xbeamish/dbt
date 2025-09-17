@@ -18,3 +18,4 @@ sources:
     database: TRON_ALLIUM
     tables:
       - name: trx_token_transfers
+      - name: trc20_token_transfers
