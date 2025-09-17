@@ -1,0 +1,9 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_core_avg_gas_price
+      - name: raw_core_avg_gas_used
+      - name: raw_core_dau
+      - name: raw_core_transactions
