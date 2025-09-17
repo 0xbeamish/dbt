@@ -25,6 +25,13 @@ lighter_stats as (
     volume
   from {{ ref('fact_lighter_daily_stats') }}
 ),
+volume_data as (
+  select 
+    cast(date as date) as date,
+    upper(symbol) as symbol,
+    perp_volume as volume
+  from {{ ref('fact_lighter_volume') }}
+),
 funding_rates as (
   select 
     cast(date as date) as date,
@@ -35,12 +42,14 @@ funding_rates as (
 date_spine as (
   select date
   from {{ ref('dim_date_spine') }}
-  where date between date '2025-09-04' and (to_date(sysdate()) - 1)
+  where date between date '2025-01-17' and (to_date(sysdate()) - 1)
 ),
 tokens as (
   select distinct symbol from oi_data
   union
   select distinct symbol from lighter_stats
+  union
+  select distinct symbol from volume_data
   union
   select distinct symbol from funding_rates
 ),
@@ -55,8 +64,8 @@ select
   tds.symbol as token,
   o.oi_notional_value as open_interest,
   s.trade_count as perp_txns,
-  s.volume as perp_volume,
-  f.funding_rate
+  v.volume as perp_volume,
+  f.funding_rate,
 from token_date_spine tds
 left join oi_data o
   on o.date = tds.date and o.symbol = tds.symbol
@@ -64,4 +73,6 @@ left join lighter_stats s
   on s.date = tds.date and s.symbol = tds.symbol
 left join funding_rates f
   on f.date = tds.date and f.symbol = tds.symbol
+left join volume_data v
+  on v.date = tds.date and v.symbol = tds.symbol
 order by 1, 2

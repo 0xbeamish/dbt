@@ -40,6 +40,13 @@ depositors_data as (
     SUM(new_users) as distinct_depositor
     FROM {{ ref("fact_lighter_depositors") }}
     GROUP BY date
+),
+volume_data as (
+    SELECT 
+    date, 
+    SUM(perp_volume) as perp_volume
+    FROM {{ ref("fact_lighter_volume") }}
+    GROUP BY date
 )
 SELECT 
     ds.date,
@@ -49,10 +56,11 @@ SELECT
     depositors_data.distinct_depositor,
     oi_data.oi_notional_value,
     daily_stats_data.trade_count,
-    daily_stats_data.volume,
-    oi_data.market_count
+    oi_data.market_count,
+    volume_data.perp_volume as volume
 FROM date_spine ds
 LEFT JOIN oi_data USING (date)
 LEFT JOIN tvl_data USING (date)
 LEFT JOIN daily_stats_data USING (date)
 LEFT JOIN depositors_data USING (date)
+LEFT JOIN volume_data USING (date)
