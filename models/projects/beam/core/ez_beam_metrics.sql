@@ -65,8 +65,8 @@ select
     -- Fee Data
     , fundamental_data.fees_native
     , fundamental_data.fees_native * market_data.price AS fees
-    , fundamental_data.fees_native AS chain_fees
-    , fundamental_data.fees_native / fundamental_data.txns AS chain_avg_txn_fee
+    , fundamental_data.fees_native * market_data.price AS chain_fees
+    , fundamental_data.fees_native * market_data.price / nullif(fundamental_data.txns, 0) AS chain_avg_txn_fee
     , COALESCE(burns.burns_native, 0) * market_data.price AS burned_fee_allocation
 
     -- Supply Metrics
