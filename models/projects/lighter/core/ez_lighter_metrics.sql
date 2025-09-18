@@ -56,5 +56,5 @@ SELECT
 FROM date_spine
 left join lighter_metrics using (date)
 where true
-{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+{{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=3) }}
 and date_spine.date < to_date(sysdate())
