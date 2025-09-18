@@ -1,4 +1,4 @@
-    {% macro ref(model_name) %}
+    {% macro ref(model_name, version=none) %}
     -- 'Wrap the logic in the execute flag so that the code only executes at run-time, not parse time
     -- https://docs.getdbt.com/reference/dbt-jinja-functions/graph#accessing-models'
     {%- if execute -%}
@@ -7,7 +7,7 @@
 
         -- If node lookup fails, use the builtin ref (seeds)
         {%- if node is none -%}
-            {{ return(builtins.ref(model_name)) }}
+            {{ return(builtins.ref(model_name, version=version)) }}
         {%- endif -%}
 
         -- Get the relation for the model
@@ -20,7 +20,7 @@
 
       -- If the relation exists in the dev schema, use it
       {%- if relation is not none -%}
-          {{ return(builtins.ref(model_name)) }}
+          {{ return(builtins.ref(model_name, version=version)) }}
       {%- else -%}
         -- Otherwise, use production data
         {%- set prod_database = node.config.database or 'PC_DBT_DB' -%}
@@ -40,6 +40,6 @@
         {{ return(new_relation) }}
     {%- endif -%}
   {%- else -%}
-    {{ return(builtins.ref(model_name)) }}
+    {{ return(builtins.ref(model_name, version=version)) }}
   {%- endif -%}
 {% endmacro %}
