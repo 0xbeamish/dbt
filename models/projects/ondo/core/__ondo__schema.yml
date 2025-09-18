@@ -80,6 +80,34 @@ column_definitions:
     name: tvl
     description: "The total value locked in a protocol"
 
+  pool_type: &pool_type
+    name: pool_type
+    description: "The type of pool (ie: ondo_gm, dex)"
+
+  spot_volume: &spot_volume
+    name: spot_volume
+    description: "The total volume of tokenized stocks"
+
+  spot_txns: &spot_txns
+    name: spot_txns
+    description: "The number of daily trades of tokenized stocks"
+
+  spot_dau: &spot_dau
+    name: spot_dau
+    description: "The number of daily active traders of tokenized stocks"
+
+  category: &category
+    name: category
+    description: "The type of product (ie: treasuries, stocks)"
+
+  symbol: &symbol
+    name: symbol
+    description: "The symbol of a tokenized stock"
+
+  tokenized_mcap: &tokenized_mcap
+    name: tokenized_mcap
+    description: "The market cap of tokenized products"
+
 models:
   - name: ez_ondo_metrics_by_product
     description: "This table stores metrics for the ONDO protocol"
@@ -159,3 +187,47 @@ models:
           expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_ondo_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
           description: "Ensures that there are no nulls in the ez_ondo_metrics table occurring after consecutive non-null values"
           severity: warn
+  - name: ez_ondo_metrics_by_pool_type
+    description: "This table breaks down metrics by pool type (ie: ondo_gm, dex)"
+    columns:
+      - *pool_type
+      - *spot_volume
+      - *spot_txns
+      - *spot_dau
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_expectations.expect_column_to_exist:
+          column_name: pool_type
+          severity: error
+  - name: ez_ondo_metrics_by_category
+    description: "This table breaks down metrics by product type (ie: treasuries, stocks)"
+    columns:
+      - *category
+      - *tokenized_mcap
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_expectations.expect_column_to_exist:
+          column_name: category
+          severity: error
+  - name: ez_ondo_metrics_by_symbol
+    description: "This table breaks down metrics by symbol (ie: OUSG, USDY, SPYon)"
+    columns:
+      - *symbol
+      - *tokenized_mcap
+      - *spot_volume
+      - *spot_txns
+      - *spot_dau
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_expectations.expect_column_to_exist:
+          column_name: symbol
+          severity: error

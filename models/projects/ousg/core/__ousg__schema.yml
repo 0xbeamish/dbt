@@ -1,0 +1,28 @@
+# This file is auto-generated from the global schema definitions.
+# To override a column definition, add the 'override' tag to that column.
+
+version: 2
+
+column_definitions:
+  chain: &chain
+    name: chain
+    description: "The chain of the tokenized product"
+
+  tokenized_mcap: &tokenized_mcap
+    name: tokenized_mcap
+    description: "The market cap of the tokenized product"
+
+models:
+  - name: ez_ousg_metrics_by_chain
+    description: "This table stores metrics for the OUSG tokenized product"
+    columns:
+      - *chain
+      - *tokenized_mcap
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_expectations.expect_column_to_exist:
+          column_name: chain
+          severity: error

@@ -20,3 +20,11 @@ SELECT symbol, issuer_id, issuer_friendly_name, product_type FROM
             ('USTB', 'superstate', 'Superstate', 'Treasury'),
             ('USTBL', 'spiko', 'Spiko', 'Treasury')
     ) as results(symbol, issuer_id, issuer_friendly_name, product_type)
+UNION 
+SELECT
+    symbol 
+    , 'ondo' AS issuer_id 
+    , 'Ondo' AS issuer_friendly_name
+    , 'Stock' AS product_type
+FROM {{ ref("fact_ondo_gm_symbols") }}
+

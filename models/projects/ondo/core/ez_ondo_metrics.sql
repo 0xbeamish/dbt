@@ -53,6 +53,14 @@ with date_spine as (
 , market_data as (
     {{ get_coingecko_metrics("ondo-finance") }}
 )
+, ondo_gm_fundamentals as (
+    select 
+        date,
+        spot_volume,
+        spot_txns,
+        spot_dau
+    from {{ ref("fact_ondo_gm_fundamentals") }}
+)
 
 select
     ds.date
@@ -67,9 +75,12 @@ select
 
     -- Usage Metrics
     ,tvl.tokenized_mcap_change as tokenized_mcap_change
-    ,tvl.tokenized_mcap as tokenized_mcap
+    ,tvl.tokenized_mcap as tokenized_mcap -- NOTE: this already includes Ondo GM TVL
     ,ff_defillama_metrics.tvl as lending_tvl -- Flux Finance TVL
     ,ff_defillama_metrics.tvl as tvl
+    ,ondo_gm_fundamentals.spot_volume as spot_volume -- Ondo GM tokenized stock volume
+    ,ondo_gm_fundamentals.spot_txns as spot_txns -- Ondo GM tokenized stock trades
+    ,ondo_gm_fundamentals.spot_dau as spot_dau -- Ondo GM tokenized stock traders
 
     -- Fee Metrics
     ,fees.fees as fees
@@ -91,6 +102,7 @@ left join tvl using (date)
 left join ff_defillama_metrics using (date)
 left join supply using (date)
 left join market_data using (date)
+left join ondo_gm_fundamentals using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
