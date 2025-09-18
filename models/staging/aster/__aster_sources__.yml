@@ -1,0 +1,9 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_aster_perp_fees_and_rev
+      - name: raw_aster_ticker_stats
+      - name: raw_aster_v2_ticker_stats
+      - name: raw_aster_spot_ticker_stats
