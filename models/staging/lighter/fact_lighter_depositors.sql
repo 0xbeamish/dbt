@@ -15,7 +15,7 @@ WITH decoded AS (
                 40                   
             )
         ) AS deposit_wallet
-    FROM SOURCE('ETHEREUM_FLIPSIDE', 'fact_event_logs')
+    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_event_logs") }}
     WHERE contract_address = LOWER('0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7')
       AND topic_0 = '0x15dce32b28da4e9abe948d3acb53e6764159ef75b454aa1030604232a8d366bb'
 ),
