@@ -1,4 +1,4 @@
-{% macro clean_goldsky_events_v2(chain) %}
+{% macro clean_goldsky_events_v2(chain, realtime=False) %}
 with 
 data as (
     select
@@ -12,10 +12,10 @@ data as (
         , SPLIT(parquet_raw:topics::string, ',') as topics
         , SPLIT(parquet_raw:topics::string, ',')[0]::string as topic_zero
     from {{ source("PROD_LANDING", "raw_" ~ chain  ~ "_logs_parquet") }}
-    {% if is_incremental() %}
-        where
-            parquet_raw:block_timestamp::timestamp_ntz
-            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+    {% if is_incremental() and realtime %}
+        where parquet_raw:block_timestamp::timestamp_ntz >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
+    {% elif is_incremental() and not realtime %}
+        where parquet_raw:block_timestamp::timestamp_ntz >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
 )
 SELECT

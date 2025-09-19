@@ -1,4 +1,4 @@
-{% macro token_transfer_events(chain) %}
+{% macro token_transfer_events(chain, realtime=False) %}
 with 
     prices as ({{get_multiple_coingecko_price_with_latest(chain)}})
     , contract_addresses as (
@@ -23,7 +23,9 @@ with
         where topic_zero = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
             and data != '0x'
             and amount_raw is not null
-        {% if is_incremental() %}
+        {% if is_incremental() and realtime %}
+            and block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
+        {% elif is_incremental() and not realtime %}
             and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )

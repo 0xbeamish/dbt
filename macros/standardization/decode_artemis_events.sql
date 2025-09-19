@@ -1,4 +1,4 @@
-{% macro decode_artemis_events(chain) %}
+{% macro decode_artemis_events(chain, realtime=False) %}
     with
     events as (
         select
@@ -14,9 +14,10 @@
             , data
             , array_size(topics) - 1 as indexed_topic_count
         from {{ ref("fact_" ~ chain ~ "_events") }}
-        {% if is_incremental() %}
-            where
-                block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        {% if is_incremental() and realtime %}
+            where block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
+        {% elif is_incremental() and not realtime %}
+            where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
     select
