@@ -26,7 +26,7 @@ with
     )
     , perp_volume_data as (
         select date, trading_volume as perp_volume, token
-        from {{ ref("fact_hyperliquid_trading_volume") }}
+        from {{ ref("fact_hyperliquid_perp_volume") }}
     )
     , open_interest_data as (
         select date, open_interest, token
@@ -36,9 +36,9 @@ with
         select date, trades, token
         from {{ ref("fact_hyperliquid_daily_transactions") }}
     )
-    , unique_traders_data as (
+    , perp_dau_data as (
         select date, total_unique_traders, token
-        from {{ ref("fact_hyperliquid_unique_traders") }}
+        from {{ ref("fact_hyperliquid_perp_dau") }}
     )
     , volume_by_base_asset_and_trade_type as (
         select date, token, trade_type, volume

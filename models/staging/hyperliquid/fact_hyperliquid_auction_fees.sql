@@ -17,9 +17,9 @@ with
     )
 select
     date
-    , sum(auction_fees) as auction_fees
+    , auction_fees
+    , name as token
     , 'hyperliquid' as app
     , 'hyperliquid' as chain
     , 'DeFi' as category
 from extracted_fees
-group by date

@@ -1,5 +1,5 @@
 models:
-  - name: fact_hyperliquid_trading_volume
+  - name: fact_hyperliquid_perp_volume
     tests:
       - "dbt_expectations.expect_table_row_count_to_be_between:":
           min_value: 1

@@ -1,5 +1,5 @@
 models:
-  - name: fact_hyperliquid_unique_traders
+  - name: fact_hyperliquid_perp_dau
     tests:
       - "dbt_expectations.expect_table_row_count_to_be_between:":
           min_value: 1

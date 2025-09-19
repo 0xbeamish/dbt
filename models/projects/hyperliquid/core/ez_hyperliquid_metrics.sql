@@ -20,12 +20,12 @@
 
 with perp_volume_data as (
     select date, sum(trading_volume) as perp_volume, chain
-    from {{ ref("fact_hyperliquid_trading_volume") }}
+    from {{ ref("fact_hyperliquid_perp_volume") }}
     group by date, chain
 )
 , unique_traders_data as (
     select date, max(total_unique_traders) as unique_traders, chain
-    from {{ ref("fact_hyperliquid_unique_traders") }}
+    from {{ ref("fact_hyperliquid_perp_dau") }}
     group by date, chain
 )
 , daily_transactions_data as (
@@ -36,10 +36,6 @@ with perp_volume_data as (
 , fees_data as (
     select date, chain, trading_fees as trading_fees, spot_fees as spot_fees, perp_fees as perp_fees
     from {{ ref("fact_hyperliquid_fees") }}
-)
-, auction_fees_data as (
-    select date, chain, auction_fees
-    from {{ ref("fact_hyperliquid_auction_fees") }}
 )
 , hypercore_spot_burns_data as (
     select date, chain, hypercore_burns_native
@@ -81,10 +77,25 @@ with perp_volume_data as (
 )
 , perps_tvl_data as (
     select date, tvl
-    from {{ ref("fact_hyperliquid_perps_tvl") }}
+    from {{ ref("fact_hyperliquid_perp_tvl") }}
 )
 , market_metrics as (
     ({{ get_coingecko_metrics("hyperliquid") }}) 
+)
+, auction_fees_data as (
+    select 
+        date,
+        -- USD-normalized total (HYPE is converted using price; USDC ~ USD)
+        sum(
+          case
+            when auction_fees < 0 then abs(auction_fees) * market_metrics.price  -- HYPE→USD
+            else auction_fees                                                    -- USDC≈USD
+          end
+        ) as auction_fees
+    from {{ ref("fact_hyperliquid_auction_fees") }}
+    left join market_metrics using (date)
+    group by date
+   
 )
 , date_spine as (
     SELECT
@@ -148,7 +159,8 @@ select
     , market_metrics.token_volume
 
     -- Usage Data
-    , coalesce(unique_traders_data.unique_traders, 0)::string + coalesce(hyperevm_data.daa, 0) as perp_dau
+    , coalesce(unique_traders_data.unique_traders, 0)::string as perp_dau
+    , coalesce(hyperevm_data.daa, 0) as chain_dau
     , coalesce(unique_traders_data.unique_traders, 0)::string + coalesce(hyperevm_data.daa, 0) as dau
     , daily_transactions_data.trades as perp_txns
     , daily_transactions_data.trades as txns
@@ -167,8 +179,8 @@ select
     , fees_data.spot_fees
     , auction_fees_data.auction_fees
     , hyperevm_data.hyperevm_burns_native * market_metrics.price as chain_fees -- A portion of HyperEVM fees are burned
-    , coalesce(fees_data.trading_fees, 0) + coalesce(chain_fees, 0) as fees -- trading fees = (spot + perp) + auction fees
-    , fees_data.trading_fees * 0.03 as service_fee_allocation
+    , nullif(coalesce(fees_data.trading_fees, 0) + coalesce(chain_fees, 0) + coalesce(auction_fees_data.auction_fees, 0), 0) as fees -- trading fees = (spot + perp) + auction fees
+    , fees * 0.03 as service_fee_allocation
     , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) as burned_fees_allocation_native
     , coalesce(hypercore_spot_burns_data.hypercore_burns_native,0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) * market_metrics.price as burned_fees_allocation
     , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price as buyback_fee_allocation -- 97% of trading fees are bought back to the Assistance Fund
