@@ -39,6 +39,15 @@ with
             {{ ref('fact_pendle_yield_fees') }}
         GROUP BY 1
     )
+    , other_fees as (
+        SELECT
+            date
+            , 'other' as version
+            , SUM(fees) as other_fees
+        FROM
+            {{ ref('fact_pendle_other_fees') }}
+        GROUP BY 1
+    )
     , date_version_spine as (
         SELECT
             date,
@@ -53,6 +62,9 @@ with
             UNION ALL
             SELECT distinct version
             FROM tvl
+            UNION ALL
+            SELECT distinct version
+            FROM other_fees
         )
         WHERE date between '2021-04-28' and to_date(sysdate())
     )
@@ -61,9 +73,10 @@ SELECT
     dvs.date
     , dvs.version
     , tvl.tvl
-    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) as fees
+    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) + coalesce(other_fees.other_fees, 0) as fees
 FROM date_version_spine dvs
 LEFT JOIN swap_fees f USING (date, version)
 LEFT JOIN yield_fees yf USING (date, version)
 LEFT JOIN tvl USING (date, version)
+LEFT JOIN other_fees USING (date, version)
 WHERE dvs.date < to_date(sysdate())

@@ -16,7 +16,8 @@ with a as (
         a.value:decimals::number as decimals,
         a.value:sy_address::string as sy_address,
         a.value:totalSupply::string as total_supply,
-        a.value:exchangeRate::string as exchange_rate
+        a.value:exchangeRate::string as exchange_rate,
+        a.value:yieldToken::string as yield_token,
     FROM
         {{ source('PROD_LANDING', 'raw_pendle_sy_info') }},
         lateral flatten (input => parse_json(source_json)) a
@@ -31,6 +32,7 @@ SELECT
     sy_address,
     total_supply,
     exchange_rate,
-    row_number() over (partition by date, assetInfo_type, assetInfo_address, assetInfo_decimals, chain, sy_address order by extraction_date ASC) as num
+    yield_token,
+    row_number() over (partition by date, assetInfo_type, assetInfo_address, assetInfo_decimals, chain, sy_address order by extraction_date DESC) as num
 FROM a
 QUALIFY num = 1

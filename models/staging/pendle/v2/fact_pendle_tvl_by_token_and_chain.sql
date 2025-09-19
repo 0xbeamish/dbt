@@ -22,6 +22,7 @@ with
     s.sy_address,
     -- Take the underlying asset address
     assetInfo_address AS asset_address,
+    yield_token,
     
     -- Calculate the normalized amount with proper decimal handling
     CASE
@@ -60,6 +61,8 @@ SELECT
     na.chain,
     na.sy_address,
     na.asset_address,
+    na.yield_token,
+    p_yield.symbol as yield_token_symbol,
     na.normalized_amount / POWER(10, COALESCE(p_regular.decimals, p_native.decimals)) as tvl_native,
     COALESCE(p_regular.price, p_native.price) AS price,
     na.normalized_amount * COALESCE(p_regular.price, p_native.price) / POWER(10, COALESCE(p_regular.decimals, p_native.decimals)) AS tvl_usd,
@@ -71,6 +74,10 @@ LEFT JOIN prices p_regular
     ON na.date = p_regular.date
     AND LOWER(na.asset_address) = LOWER(p_regular.contract_address)
     AND na.chain = p_regular.chain
+LEFT JOIN prices p_yield
+    ON na.date = p_yield.date
+    AND LOWER(na.yield_token) = LOWER(p_yield.contract_address)
+    AND na.chain = p_yield.chain
 -- Native token join (only applied when asset_address is zero address)
 LEFT JOIN prices p_native
     ON na.date = p_native.date

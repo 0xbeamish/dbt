@@ -37,6 +37,14 @@ with
             {{ ref('fact_pendle_yield_fees') }}
         GROUP BY 1
     )
+    , other_fees as (
+        SELECT
+            date
+            , SUM(fees) as other_fees
+        FROM
+            {{ ref('fact_pendle_other_fees') }}
+        GROUP BY 1
+    )
     , daus_txns as (
         SELECT
             date
@@ -132,13 +140,14 @@ SELECT
     -- Fee Metrics
     , coalesce(yf.yield_revenue, 0) as yield_fees
     , coalesce(f.swap_fees, 0) as spot_fees
-    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) as fees
-    , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_fee_allocation
+    , coalesce(other_fees.other_fees, 0) as other_fees
+    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) + coalesce(other_fees.other_fees, 0) as fees
+    , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) + coalesce(other_fees.other_fees, 0) as staking_fee_allocation
     , f.supply_side_fees as lp_fee_allocation
 
     -- Financial Statement Metrics
     , 0 as revenue
-    , f.swap_revenue + yf.yield_revenue as staking_revenue
+    , f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0) as staking_revenue
     , coalesce(ti.token_incentives, 0) as token_incentives
     , revenue - token_incentives as earnings
 
@@ -181,6 +190,7 @@ LEFT JOIN treasury_value_native_cte tn USING (date)
 LEFT JOIN tokenholder_count tc using(date) 
 LEFT JOIN supply_data sd using(date)
 LEFT JOIN ybs_in_pendle yb using(date)
+LEFT JOIN other_fees using(date)
 where true
 {{ ez_metrics_incremental('p.date', backfill_date) }}
 and p.date < to_date(sysdate())

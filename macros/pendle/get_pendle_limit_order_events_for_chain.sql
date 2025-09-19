@@ -47,9 +47,6 @@
                 s.decimals
             FROM {{ ref("fact_pendle_sy_info") }} s
             WHERE s.chain = '{{ chain }}'
-            {% if is_incremental() %}
-                AND s.date > (select dateadd('day', -1, max(date(block_timestamp))) from {{ this }})
-            {% endif %}
         ),
         
         -- Join limit order events with mapping and SY info
@@ -83,8 +80,8 @@
             LEFT JOIN yt_to_sy_mapping m 
                 ON lower(l.yt_address) = lower(m.yt_address)
             LEFT JOIN sy_token_info s 
-                ON s.sy_address = m.sy_address 
-                AND date(l.block_timestamp) = s.date
+                ON lower(s.sy_address) = lower(m.sy_address) 
+                AND l.block_timestamp::date = s.date::date
             WHERE m.sy_address IS NOT NULL -- Only include orders for known YT/SY pairs
         ),
         

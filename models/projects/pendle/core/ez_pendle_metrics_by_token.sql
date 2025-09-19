@@ -35,6 +35,15 @@ with
             {{ ref('fact_pendle_yield_fees') }}
         GROUP BY 1, 2
     )
+    , other_fees as (
+        SELECT
+            date
+            , lower(token) as token
+            , SUM(fees_native) as other_fees
+        FROM
+            {{ ref('fact_pendle_other_fees') }}
+        GROUP BY 1, 2
+    )
     , tvl as (
         SELECT
             date
@@ -88,7 +97,8 @@ SELECT
     -- Financial Metrics
     , f.swap_fees as spot_fees
     , yf.yield_revenue as yield_fees
-    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) as fees
+    , other_fees.other_fees as other_fees
+    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) + coalesce(other_fees.other_fees, 0) as fees
     , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_fee_allocation
     , f.supply_side_fees as lp_fee_allocation
 
@@ -103,5 +113,6 @@ LEFT JOIN swap_fees f USING (date, token)
 LEFT JOIN yield_fees yf USING (date, token)
 LEFT JOIN token_incentives_cte ti USING (date, token)
 LEFT JOIN tvl t USING (date, token)
+LEFT JOIN other_fees USING (date, token)
 WHERE dts.date < to_date(sysdate())
 and token is not null
