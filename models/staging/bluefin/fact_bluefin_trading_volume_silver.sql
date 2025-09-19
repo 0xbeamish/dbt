@@ -11,7 +11,7 @@ with
         from
             {{ source("PROD_LANDING", "raw_bluefin_trading_volume") }},
             lateral flatten(input => parse_json(source_json))
-        where extraction_date = (select max_date from max_extraction)
+        where DATE(extraction_date) = '2025-09-17'
     )
 select
     date,
