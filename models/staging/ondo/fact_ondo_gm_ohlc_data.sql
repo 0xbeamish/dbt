@@ -29,3 +29,4 @@ SELECT
     , l.extraction_date
 FROM json_parsed l,
 LATERAL FLATTEN(input => source_json:"primaryMarket":"data") f
+QUALIFY ROW_NUMBER() OVER (PARTITION BY l.source_json:"primaryMarket":"symbol"::VARCHAR, f.value:"timestamp"::VARCHAR ORDER BY l.extraction_date DESC) = 1
