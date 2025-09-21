@@ -409,7 +409,8 @@
                 decoded_log:to,
                 decoded_log:_to,
                 decoded_log:dst,
-                decoded_log:receiver
+                decoded_log:receiver,
+                decoded_log:recipient
             ) as to_address,
             from_address = '0x0000000000000000000000000000000000000000'
                 or event_name = 'Issue' 
