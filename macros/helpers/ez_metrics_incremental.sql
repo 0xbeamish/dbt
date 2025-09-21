@@ -5,7 +5,7 @@
         {% elif custom_healing_days %}
             and {{ date_column }} > (select dateadd(day, -{{ custom_healing_days }}, max(this.date)) from {{ this }} as this)
         {% else %}
-            and {{ date_column }} > (select max(this.date) from {{ this }} as this)
+            and {{ date_column }} > (select dateadd(day, -2, max(this.date)) from {{ this }} as this)
         {% endif %}
     {% endif %}
 {% endmacro %}
