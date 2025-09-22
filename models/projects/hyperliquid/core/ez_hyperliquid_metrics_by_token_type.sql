@@ -56,7 +56,7 @@ with
         from date_token_spine ds
         left join open_interest_data using (date, token)
         left join daily_transactions_data using (date, token)
-        left join unique_traders_data using (date, token)
+        left join perp_dau_data using (date, token)
         left join perp_volume_data using (date, token)
         left join volume_by_base_asset_and_trade_type sv
             on ds.date = sv.date
