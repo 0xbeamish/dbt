@@ -33,6 +33,45 @@ WITH claim_rewards_events AS (
         {% endif %}
 )
 
+-- for some of these community launch tokens they are so new that coingecko or flipside does not have reliable price data
+-- in these instances I am using the average hourly swap prices to derive price and using this where available
+, community_launch_token_prices AS (
+    WITH averaged_price AS (
+        SELECT 
+            DATE_TRUNC(HOUR, block_time) AS hour
+            , CASE 
+                WHEN token_bought_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) THEN token_bought_symbol
+                WHEN token_sold_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) THEN token_sold_symbol
+            END AS symbol
+            , CASE 
+                WHEN token_bought_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) THEN token_bought_amount
+                WHEN token_sold_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) THEN token_sold_amount
+            END AS amount
+            , CASE 
+                WHEN token_bought_address_hex IN (SELECT contract_address FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) THEN token_bought_address_hex
+                WHEN token_sold_address_hex IN (SELECT contract_address FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) THEN token_sold_address_hex
+            END AS contract_address
+            , amount_usd / amount AS price_usd
+        FROM {{ source('DUNE_DEX_VOLUMES', 'trades') }}
+        WHERE 1=1
+            {% if is_incremental() %}
+                AND block_time > (SELECT MAX(this.block_timestamp) FROM {{ this }} as this)
+            {% endif %}
+            AND blockchain = 'base'
+            AND project = 'aerodrome'
+            AND (token_bought_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) OR token_sold_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}))
+    )
+
+    SELECT 
+        hour
+        , symbol
+        , contract_address
+        , AVG(price_usd) AS price
+    FROM averaged_price
+    GROUP BY 1, 2, 3
+    ORDER BY 1  ASC
+)
+
 SELECT 
     cre.date
     , cre.hour
@@ -43,8 +82,13 @@ SELECT
     , cre.from_address
     , cre.reward_token
     , p.symbol
-    , (cre.amount / POW(10, p.decimals)) * p.price AS amount_usd
+    , (cre.amount / POW(10, COALESCE(clt.decimals, p.decimals))) * COALESCE(cl.price, p.price) AS amount_usd
 FROM claim_rewards_events cre
 LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
     ON cre.hour = p.hour
-    AND cre.reward_token = p.token_address
+    AND LOWER(cre.reward_token) = LOWER(p.token_address)
+LEFT JOIN community_launch_token_prices cl
+    ON LOWER(cre.reward_token) = LOWER(cl.contract_address)
+    AND cre.hour = cl.hour
+LEFT JOIN {{ ref('fact_aerodrome_community_launch_tokens')}} clt 
+    ON LOWER(cre.reward_token) = LOWER(clt.contract_address)
