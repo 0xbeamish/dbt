@@ -3,6 +3,9 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="CELO_LG",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+        ]
     )
 }}
 

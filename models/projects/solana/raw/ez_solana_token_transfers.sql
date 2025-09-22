@@ -6,20 +6,23 @@
         database="solana",
         schema="raw",
         alias="ez_token_transfers",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+        ]
     )
 }}
 
-{{ 
+{{
     get_token_transfer_filtered(
         'solana'
         , limit_number=200
         , blacklist=(
-            "o1Mw5Y3n68o8TakZFuGKLZMGjm72qv4JeoZvGiCLEvK", 
+            "o1Mw5Y3n68o8TakZFuGKLZMGjm72qv4JeoZvGiCLEvK",
             "SRMuApVNdxXokk5GT7XD5cUUgXMBCoAz2LHeuAoKWRt",
             "GiBrdw1tF8nuJxWuhTp83ULEMY9uJkYUHQUBzwfEnw5R",
             "B584xmGMbrJz2FewT6fxNx64vQ74zrbQijHHijszSa7K",
             "NLBLjgKvSVtiporRdVEcyssTyr5oPRmjeajVJ4EGW9B"
         )
         , include_full_history="TRUE"
-    ) 
+    )
 }}

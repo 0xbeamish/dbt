@@ -1,7 +1,10 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="BAM_TRANSACTION_XLG"
+        snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -35, sysdate())"
+        ]
     )
 }}
 -- This table is used for 30-day onchain explorer metric recalculation

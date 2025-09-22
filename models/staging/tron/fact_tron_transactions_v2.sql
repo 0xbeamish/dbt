@@ -3,6 +3,9 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+        ]
     )
 }}
 
@@ -63,7 +66,7 @@ with
         left join tron_fees as fees on t.hash = fees.tx_hash
         left join new_contracts on lower(t.to_address) = lower(new_contracts.address)
         {% if is_incremental() %}
-            -- this filter will only be applied on an incremental run 
+            -- this filter will only be applied on an incremental run
             where
                 block_timestamp
                 >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
@@ -72,10 +75,10 @@ with
 
     {% if is_incremental() %}
     new_contracts_incremental as (
-        select * from new_contracts 
+        select * from new_contracts
         where last_updated
                 >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
-    ), 
+    ),
     updated_contract_transactions as (
         select
             t.tx_hash,
@@ -109,17 +112,17 @@ with
         select * from transactions_with_contracts
         {% if is_incremental() %}
             union all
-            select u.* 
+            select u.*
             from updated_contract_transactions u
             where not exists (
-                select 1 
-                from transactions_with_contracts t 
+                select 1
+                from transactions_with_contracts t
                 where t.tx_hash = u.tx_hash
             )
         {% endif %}
     )
 
-select 
+select
     *,
     null as balance_usd, -- got from balances table for sybil model
     null as native_token_balance, -- got from balances table for sybil model

@@ -3,6 +3,9 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+        ]
     )
 }}
 
@@ -27,7 +30,7 @@ with
         where
             date < to_date(sysdate())
             {% if is_incremental() %}
-                -- this filter will only be applied on an incremental run 
+                -- this filter will only be applied on an incremental run
                 and date >= (select dateadd('day', -3, max(raw_date)) from {{ this }})
             {% endif %}
     )
@@ -72,10 +75,10 @@ where
     lower(t.from_address) <> lower('0x420000000000000000000000000000000000000F')
     and lower(to_address) <> lower('0x420000000000000000000000000000000000000F')
     {% if is_incremental() %}
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         and (block_timestamp
         >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-        or 
+        or
         new_contracts.last_updated
             >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }}))
     {% endif %}
