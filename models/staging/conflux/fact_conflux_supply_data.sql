@@ -30,8 +30,8 @@ burns AS (
 )
 SELECT 
     date, 
-    totalIssued as total_supply_native, 
-    totalIssued - 2600000000 as issued_supply_native,
+    totalCirculating as total_supply_native, 
+    totalCirculating - 2600000000 as issued_supply_native,
     totalCirculating - 2600000000 as circulating_supply_native,
     burnt_gas_fee_cfx + burnt_storage_fee_cfx as burns_native
 FROM supply_data
