@@ -6,6 +6,7 @@ sources:
       - name: raw_polymarket_fill_price_by_market
       - name: raw_polymarket_sell_fill_price_by_market
       - name: raw_polymarket_market_metadata
+      - name: raw_polymarket_volume
 
   - name: POLYMARKET_STREAM
     database: SNOWPIPE_DB
