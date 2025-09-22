@@ -1,0 +1,9 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_plasma_transactions_parquet
+      - name: raw_plasma_logs_parquet
+      - name: raw_plasma_traces_parquet
+      - name: raw_plasma_blocks_parquet

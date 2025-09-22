@@ -16,7 +16,7 @@
     {% if is_incremental() %}
         and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
-    {% if chain not in ('linea', 'celo', 'sonic', 'codex', 'tron', 'kaia', 'plume', 'sei', 'hyperevm', 'katana') %}
+    {% if chain not in ('linea', 'celo', 'sonic', 'codex', 'tron', 'kaia', 'plume', 'sei', 'hyperevm', 'katana', 'plasma') %}
         union all
         select
             block_timestamp

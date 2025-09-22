@@ -362,7 +362,7 @@
                 select lower(contract_address)
                 from {{ref("fact_" ~chain~ "_stablecoin_contracts")}}
             )
-    {% elif chain in ("mantle", 'sonic', 'hyperevm', 'arbitrum', 'linea') %}
+    {% elif chain in ("mantle", 'sonic', 'hyperevm', 'arbitrum', 'linea', 'plasma') %}
         select
             block_timestamp
             , block_timestamp::date as date
