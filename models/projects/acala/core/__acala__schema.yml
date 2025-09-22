@@ -6,7 +6,7 @@ version: 2
 column_definitions:
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -75,6 +75,20 @@ models:
       - *revenue
     tests:
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_acala_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_acala_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls occurring after consecutive non-null values"
           severity: warn
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

@@ -7,9 +7,9 @@
 
 with prices as(
   SELECT date(hour) as date, avg(price) as price
-  FROM ethereum_flipside.price.ez_prices_hourly
-  where NAME = 'Axelar'
-  group by 1
+  FROM {{source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly')}}
+  WHERE name = 'Axelar'
+  GROUP BY 1
 )
 SELECT
   DATE_TRUNC('DAY', block_timestamp) as date,

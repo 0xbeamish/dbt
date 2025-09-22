@@ -52,11 +52,11 @@ select
     , fundamental_data.fees
 
     --Fee Allocation
-    , fundamental_data.fees_native AS burned_fee_allocation
+    , fundamental_data.revenue AS burned_fee_allocation
 
     --Financial Statements
-    , fundamental_data.fees_native AS revenue_native 
-    , fundamental_data.fees AS revenue
+    , fundamental_data.revenue_native AS revenue_native 
+    , fundamental_data.revenue AS revenue
 
     -- timestamp columns
     , sysdate() as created_on

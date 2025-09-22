@@ -8,6 +8,14 @@ sources:
     tables:
       - name: ez_dex_swaps
 
+# AXELAR
+
+  - name: AXELAR_FLIPSIDE_GOV
+    schema: GOV
+    database: AXELAR_FLIPSIDE
+    tables:
+      - name: fact_staking_rewards
+
 
 # BASE
 

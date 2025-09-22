@@ -110,7 +110,9 @@ SELECT
     , COALESCE(compute_fees, 0) - COALESCE(treasury_fee_allocation, 0) AS other_fee_allocation
 
     -- Financial Statements
-    , COALESCE(revenue.revenue, 0) + (COALESCE(burns.total_burned_native, 0) * COALESCE(market_data.price, 0)) AS revenue
+    , COALESCE(revenue.revenue, 0) + (COALESCE(burns.total_burned_native, 0) * COALESCE(market_data.price, 0)) AS passive_revenue
+    , COALESCE(compute_fees, 0) - COALESCE(treasury_fee_allocation, 0) AS active_revenue
+    , COALESCE(passive_revenue, 0) + COALESCE(active_revenue, 0) AS revenue
     , revenue.revenue AS earnings
 
     -- Supply Data

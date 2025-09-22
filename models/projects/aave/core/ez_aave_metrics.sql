@@ -221,6 +221,12 @@ WITH
         FROM {{ ref("fact_aave_token_holders")}}
     )
     , market_data AS ({{ get_coingecko_metrics("aave") }})
+    , active_revenue as (
+        select
+            date
+            , active_revenue
+        from {{ ref("fact_aave_active_revenue")}}
+    )
     , monthly_data as (
         SELECT 
             date_trunc('month', ds.date) as date
@@ -279,7 +285,9 @@ SELECT
     , aave_liquidation_supply_side_revenue.liquidation_revenue AS liquidator_fee_allocation
 
     -- Financial Statements
-    , COALESCE(aave_outstanding_supply_net_deposits_deposit_revenue.reserve_factor_revenue, 0) + COALESCE(dao_trading_revenue.trading_fees, 0) + COALESCE(gho_treasury_revenue.gho_revenue, 0) AS revenue
+    , COALESCE(active_revenue.active_revenue, 0) AS active_revenue
+    , COALESCE(aave_outstanding_supply_net_deposits_deposit_revenue.reserve_factor_revenue, 0) + COALESCE(dao_trading_revenue.trading_fees, 0) + COALESCE(gho_treasury_revenue.gho_revenue, 0) AS passive_revenue
+    , COALESCE(passive_revenue, 0) AS revenue
     , COALESCE(aave_ecosystem_incentives.ecosystem_incentives, 0) + COALESCE(safety_incentives.safety_incentives, 0) AS token_incentives
     , COALESCE(revenue, 0) - COALESCE(token_incentives, 0) AS earnings
 
@@ -317,6 +325,7 @@ LEFT JOIN aave_token_holders USING (date)
 LEFT JOIN market_data USING (date)
 LEFT JOIN issued_supply_metrics USING (date)
 LEFT JOIN monthly_data USING (date)
+LEFT JOIN active_revenue USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())

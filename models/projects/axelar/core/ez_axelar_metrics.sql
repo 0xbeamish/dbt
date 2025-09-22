@@ -88,7 +88,9 @@ SELECT
     , COALESCE(supply_data.totalBurned, 0) * market_data.price AS burned_fee_allocation
 
     -- Financial Statements
-    , COALESCE(supply_data.totalBurned, 0) * market_data.price AS revenue
+    , COALESCE(supply_data.totalBurned, 0) * market_data.price AS passive_revenue
+    , validator_fees_data.validator_fees AS active_revenue
+    , COALESCE(passive_revenue, 0) + COALESCE(active_revenue, 0) AS revenue
 
     -- Supply Data
     , mints_data.mints AS gross_emissions_native

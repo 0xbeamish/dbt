@@ -77,9 +77,12 @@ SELECT
 
     -- Financial Statements
     , CASE 
-        WHEN date_spine.date > '2024-12-31' THEN 0.5 * fees
+        WHEN date_spine.date > '2024-12-31' THEN 0.5 * fees -- https://algorand.co/staking-rewards-faq
         ELSE fees
-    END AS revenue
+    END AS passive_revenue
+    , COALESCE(fees, 0) - COALESCE(passive_revenue, 0) AS active_revenue
+    , fees AS revenue
+
 
     -- Supply Data
     , supply_data.total_supply_native
