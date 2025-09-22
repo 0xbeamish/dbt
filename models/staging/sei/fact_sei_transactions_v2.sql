@@ -3,9 +3,6 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="SEI_LG",
-        incremental_predicates = [
-            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
-        ]
     )
 }}
 WITH transaction_data as (

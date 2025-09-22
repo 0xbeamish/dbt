@@ -6,9 +6,6 @@
         materialized="incremental",
         unique_key=["address", "contract_address", "block_timestamp"],
         snowflake_warehouse="BALANCES_XL",
-        incremental_predicates = [
-            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
-        ]
     )
 }}
 
