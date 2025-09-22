@@ -47,6 +47,10 @@ with stablecoin_transfers as (
     {{ l30d_stablecoin_transfers('kaia') }}
     union all
     {{ l30d_stablecoin_transfers('sonic') }}
+    union all
+    {{ l30d_stablecoin_transfers('linea') }}
+    union all
+    {{ l30d_stablecoin_transfers('plasma') }}
 )
 select
     stablecoin_transfers.date
