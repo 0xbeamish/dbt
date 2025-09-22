@@ -107,7 +107,9 @@ select
     , COALESCE(fees.fees, 0) AS treasury_fee_allocation 
 
     -- Financial  Metrics
+    , COALESCE(fees.protocol_revenue, 0) AS passive_revenue
     , COALESCE(fees.protocol_revenue, 0) AS revenue
+
     , COALESCE(fees.token_incentives, 0) AS token_incentives
     , COALESCE(fees.operating_expenses, 0) AS operating_expenses
     , COALESCE(fees.direct_expenses, 0) AS direct_expenses

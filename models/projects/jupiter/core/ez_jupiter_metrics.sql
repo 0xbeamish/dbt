@@ -196,7 +196,8 @@ select
     , coalesce(other_revenue.referral_fees, 0) + coalesce(f.aggregator_fees, 0) - coalesce(f.aggregator_revenue, 0) as other_fee_allocation
 
     -- Financial Metrics
-    , coalesce(f.revenue, 0) + coalesce(other_revenue.studio_revenue, 0) + coalesce(other_revenue.staking_revenue, 0) + coalesce(other_revenue.ape_revenue, 0) as revenue
+    , buyback_daily * market_metrics.price as passive_revenue
+    , buyback_daily * market_metrics.price as revenue
 
     , buyback_daily * market_metrics.price as buybacks
     -- Token Turnover Metrics
