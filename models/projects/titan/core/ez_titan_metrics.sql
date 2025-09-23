@@ -38,6 +38,7 @@ SELECT
 
     -- Usage Data
     , titan_metrics.dau as aggregator_dau
+    , titan_metrics.dau as dau
     , titan_metrics.volume as aggregator_volume
     , titan_metrics.txns as aggregator_txns
 

@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        unique_key=["date","swap_program"],
+        unique_key=["date","swap_program", "token"],
         snowflake_warehouse="TITAN",
     )
 }}
