@@ -36,6 +36,15 @@ WITH
     , market_data AS (
         {{ get_coingecko_metrics("centrifuge") }}
     )
+    , tokenized_metrics AS (
+        SELECT
+            date
+            , sum(tokenized_mcap) as tokenized_mcap
+            , sum(tokenized_mcap_change) as tokenized_mcap_change
+            , sum(token_holder_count) as token_holder_count
+        FROM {{ ref("fact_centrifuge_tokenized_metrics") }}
+        group by 1
+    )
 SELECT
     date_spine.date     
     , 'centrifuge' AS artemis_id 
@@ -62,12 +71,18 @@ SELECT
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
 
+    -- Tokenized Metrics
+    , tokenized_metrics.tokenized_mcap
+    , tokenized_metrics.tokenized_mcap_change
+    , tokenized_metrics.token_holder_count
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM date_spine
 LEFT JOIN fundamental_data USING(date)
 LEFT JOIN market_data USING(date)
+LEFT JOIN tokenized_metrics USING(date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())
