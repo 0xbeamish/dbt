@@ -1,7 +1,7 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="MEDIUM",
+        snowflake_warehouse="EDGEX",
     )
 }}
 
