@@ -1,0 +1,8 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_edgex_fees
+      - name: raw_edgex_klines
+      - name: raw_edgex_tickers
