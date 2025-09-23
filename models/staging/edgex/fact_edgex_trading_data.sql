@@ -8,7 +8,7 @@
 WITH first_row AS (
   SELECT PARSE_JSON(SOURCE_JSON) AS j
   FROM {{ source("PROD_LANDING", "raw_edgex_klines") }}
-  QUALIFY ROW_NUMBER() OVER (ORDER BY extraction_date ASC) = 1
+  QUALIFY ROW_NUMBER() OVER (ORDER BY extraction_date DESC) = 1
 ),
 klines AS (
   SELECT

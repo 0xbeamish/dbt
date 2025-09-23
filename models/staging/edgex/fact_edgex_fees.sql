@@ -8,7 +8,7 @@
 WITH raw AS (
     SELECT PARSE_JSON(SOURCE_JSON) AS j
     FROM {{ source("PROD_LANDING", "raw_edgex_fees") }}
-    QUALIFY ROW_NUMBER() OVER (ORDER BY extraction_date ASC) = 1
+    QUALIFY ROW_NUMBER() OVER (ORDER BY extraction_date DESC) = 1
 ),
 flattened AS (
     SELECT 

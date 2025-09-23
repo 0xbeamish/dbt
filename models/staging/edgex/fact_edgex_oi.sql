@@ -5,19 +5,29 @@
     )
 }}
 
-WITH latest AS (
+WITH base AS (
   SELECT 
     PARSE_JSON(SOURCE_JSON) AS j,
     EXTRACTION_DATE
   FROM {{ source("PROD_LANDING", "raw_edgex_tickers") }}
-  QUALIFY ROW_NUMBER() OVER (ORDER BY extraction_date DESC) = 1
+),
+latest_per_day AS (
+  SELECT
+    j,
+    EXTRACTION_DATE::DATE AS date,
+    EXTRACTION_DATE       AS ts
+  FROM base
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY EXTRACTION_DATE::DATE
+    ORDER BY EXTRACTION_DATE DESC
+  ) = 1
 ),
 tickers AS (
   SELECT
-    l.EXTRACTION_DATE AS date,
+    l.date,
     t.value:"contractName"::string AS contractName,
     t.value:"openInterest"::float  AS open_interest
-  FROM latest l,
+  FROM latest_per_day l,
        LATERAL FLATTEN(input => j) t
 ),
 normalized AS (

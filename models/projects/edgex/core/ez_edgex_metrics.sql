@@ -30,7 +30,7 @@ WITH edgex_metrics AS (
 , date_spine AS (
     select * 
     from {{ ref('dim_date_spine') }} 
-    where date between '2025-01-01' and to_date(sysdate())
+    where date between '2025-03-05' and to_date(sysdate())
 )
 
 SELECT
