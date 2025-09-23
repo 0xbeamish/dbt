@@ -146,8 +146,17 @@ SELECT
     , f.supply_side_fees as lp_fee_allocation
 
     -- Financial Statement Metrics
-    , 0 as revenue
-    , f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0) as staking_revenue
+    , CASE 
+        WHEN p.date < '2025-09-01'
+            THEN f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)
+            ELSE (f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)) * 0.8 -- As of 2025-09-01, 20% of these fees are sent to a multisig "treasury" for ops (docs + confirmed with the team)
+        END as revenue
+    , CASE 
+        WHEN p.date < '2025-09-01'
+            THEN f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)
+            ELSE (f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)) * 0.8 -- As of 2025-09-01, 20% of these fees are sent to a multisig "treasury" for ops (docs + confirmed with the team)
+        END as active_revenue -- Fees to vePENDLE
+    , 0 as passive_revenue -- Keeping for old revenue metric continuity
     , coalesce(ti.token_incentives, 0) as token_incentives
     , revenue - token_incentives as earnings
 

@@ -87,6 +87,12 @@ with
             block_timestamp::date AS date
             , SUM(trading_fees) AS fees
         -- This distribution is outlined here https://docs.pancakeswap.finance/products/pancakeswap-exchange/pancakeswap-pools
+        -- veCAKE distribution available in this archived blog post https://archive.is/5FshN#selection-283.0-283.10, ended with CAKE tokenomics 3.0
+            , CASE 
+                WHEN block_timestamp::date between '2023-07-30' AND '2025-04-23'
+                THEN 0.05
+                ELSE 0
+            END AS ve_cake_allocation_pct
             , SUM(
                 CASE
                     WHEN fee_percent = 0.0001 THEN trading_fees * 0.67
@@ -97,8 +103,8 @@ with
             ) AS service_fee_allocation 
             , SUM(
                 CASE
-                    WHEN fee_percent = 0.0001 THEN trading_fees * 0.15
-                    WHEN fee_percent = 0.0005 THEN trading_fees * 0.15
+                    WHEN fee_percent = 0.0001 THEN trading_fees * (0.15 - ve_cake_allocation_pct)
+                    WHEN fee_percent = 0.0005 THEN trading_fees * (0.15 - ve_cake_allocation_pct)
                     WHEN fee_percent = 0.0025 THEN trading_fees * 0.23
                     WHEN fee_percent = 0.01 THEN trading_fees * 0.23 
                 END
@@ -111,6 +117,12 @@ with
                     WHEN fee_percent = 0.01 THEN trading_fees * 0.09
                 END
             ) AS treasury_fee_allocation
+            , SUM(
+                CASE
+                    WHEN fee_percent = 0.0001 THEN trading_fees * ve_cake_allocation_pct
+                    WHEN fee_percent = 0.0005 THEN trading_fees * ve_cake_allocation_pct
+                END
+            ) AS ve_cake_fee_allocation
         FROM {{ ref('ez_pancakeswap_dex_swaps') }}
         GROUP BY date
     )
@@ -143,9 +155,12 @@ select
     , fees_revenue.service_fee_allocation AS lp_fee_allocation
     , fees_revenue.burned_fee_allocation
     , fees_revenue.treasury_fee_allocation AS foundation_fee_allocation
+    , fees_revenue.ve_cake_fee_allocation AS ve_cake_fee_allocation
 
     --Financial Statements
-    , COALESCE(fees_revenue.burned_fee_allocation, 0) + COALESCE(fees_revenue.treasury_fee_allocation, 0) AS revenue
+    , COALESCE(fees_revenue.burned_fee_allocation, 0) + COALESCE(fees_revenue.treasury_fee_allocation, 0) + COALESCE(fees_revenue.ve_cake_fee_allocation, 0) AS revenue
+    , COALESCE(fees_revenue.burned_fee_allocation, 0) + COALESCE(fees_revenue.treasury_fee_allocation, 0) AS passive_revenue
+    , COALESCE(fees_revenue.ve_cake_fee_allocation, 0) AS active_revenue
     , COALESCE(token_incentives.token_incentives_usd, 0) AS token_incentives
     , COALESCE(revenue, 0) - COALESCE(token_incentives, 0) AS earnings
 

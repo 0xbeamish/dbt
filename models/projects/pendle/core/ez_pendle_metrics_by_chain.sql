@@ -30,6 +30,15 @@ with
             {{ ref('fact_pendle_yield_fees') }}
         GROUP BY 1, 2
     )
+    , other_fees as (
+        SELECT
+            date
+            , chain
+            , SUM(fees) as other_fees
+        FROM
+            {{ ref('fact_pendle_other_fees') }}
+        GROUP BY 1, 2
+    )
     , daus_txns as (
         SELECT
             date
@@ -92,15 +101,26 @@ SELECT
     -- Financial Metrics
     , yf.yield_revenue as yield_fees
     , f.swap_fees as spot_fees
-    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) as fees
-    , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_fee_allocation
+    , other_fees.other_fees as other_fees
+    , coalesce(f.swap_fees, 0) + coalesce(yf.yield_revenue, 0) + coalesce(other_fees.other_fees, 0) as fees
+    , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) + coalesce(other_fees.other_fees, 0) as staking_fee_allocation
     , f.supply_side_fees as lp_fee_allocation
     
     -- Financial Statement Metrics
-    , 0 as revenue
+        -- Financial Statement Metrics
+    , CASE 
+        WHEN p.date < '2025-09-01'
+            THEN f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)
+            ELSE (f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)) * 0.8 -- As of 2025-09-01, 20% of these fees are sent to a multisig "treasury" for ops (docs + confirmed with the team)
+        END as revenue
+    , CASE 
+        WHEN p.date < '2025-09-01'
+            THEN f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)
+            ELSE (f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)) * 0.8 -- As of 2025-09-01, 20% of these fees are sent to a multisig "treasury" for ops (docs + confirmed with the team)
+        END as active_revenue -- Fees to vePENDLE
+    , 0 as passive_revenue -- Keeping for old revenue metric continuity
     , ti.token_incentives as token_incentives
     , revenue - token_incentives as earnings
-    , coalesce(f.swap_revenue, 0) + coalesce(yf.yield_revenue, 0) as staking_revenue
 
     -- Supply Metrics
     , ti.token_incentives as gross_emissions
@@ -109,6 +129,7 @@ SELECT
 FROM date_chain_spine dcs
 LEFT JOIN swap_fees f USING (date, chain)
 LEFT JOIN yield_fees yf USING (date, chain)
+LEFT JOIN other_fees USING (date, chain)
 LEFT JOIN daus_txns d USING (date, chain)
 LEFT JOIN token_incentives_cte ti USING (date, chain)
 LEFT JOIN tvl t USING (date, chain)

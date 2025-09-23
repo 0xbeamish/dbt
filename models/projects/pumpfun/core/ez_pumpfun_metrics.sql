@@ -110,6 +110,7 @@ select
 
     -- Financial Statement Metrics
     , coalesce(pumpfun_buybacks.revenue, 0) as revenue --buybacks = revenue
+    , coalesce(pumpfun_buybacks.revenue, 0) as passive_revenue --buybacks = revenue
 
     -- PUMP Buyback Metrics
     , coalesce(pumpfun_buybacks.buybacks_native, 0) as buybacks_native
