@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   artemis_stablecoin_dau: &artemis_stablecoin_dau
     name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"
@@ -184,6 +190,12 @@ column_definitions:
   p2p_transfer_volume: &p2p_transfer_volume
     name: p2p_transfer_volume
     description: "The total volume of P2P transfers on a chain"
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
 
   price: &price
     name: price
@@ -406,6 +418,7 @@ models:
   - name: ez_solana_metrics
     description: "This table stores metrics for the SOLANA protocol"
     columns:
+      - *active_revenue
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
@@ -439,6 +452,7 @@ models:
       - *p2p_stablecoin_txns
       - *p2p_token_transfer_volume
       - *p2p_transfer_volume
+      - *passive_revenue
       - *price
       - *priority_fees
       - *priority_fees_native

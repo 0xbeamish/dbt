@@ -168,7 +168,9 @@ SELECT
     , IFF(fundamental_usage.date < '2025-02-13', fees_native * .5, (fundamental_usage.base_fee_native + fundamental_usage.vote_tx_fee_native) * .5) as burns_native
 
     -- Financial Statements
-    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) as revenue
+    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) as passive_revenue
+    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) + priority_fees) + jito_tips.tip_fees as active_revenue
+    , nullif(coalesce(active_revenue, 0) + coalesce(passive_revenue, 0), 0) as revenue
     , issuance_data.issuance * market_data.price as token_incentives
     , revenue - token_incentives as earnings
 

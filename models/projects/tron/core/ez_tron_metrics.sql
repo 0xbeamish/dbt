@@ -121,6 +121,7 @@ select
 
     --Financial Statement
     , fees_native as revenue_native
+    , fees as passive_revenue
     , fees as revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings

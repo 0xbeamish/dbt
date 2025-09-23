@@ -160,6 +160,12 @@ column_definitions:
     name: p2p_transfer_volume
     description: "The total volume of P2P transfers on a chain"
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -259,25 +265,6 @@ column_definitions:
       - artemis_gaap
 
 models:
-  - name: ez_tron_metrics_by_user_category
-    description: "This table stores metrics for the TRON protocol"
-    columns:
-      - *fees
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
   - name: ez_tron_metrics_by_category
     description: "This table stores metrics for the TRON protocol"
     columns:
@@ -359,6 +346,7 @@ models:
       - *p2p_stablecoin_txns
       - *p2p_token_transfer_volume
       - *p2p_transfer_volume
+      - *passive_revenue
       - *price
       - *returning_users
       - *revenue

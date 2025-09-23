@@ -56,6 +56,7 @@ select
     -- Financial Metrics
     , collector_crypt_metrics.fees
     , collector_crypt_metrics.earnings as revenue
+    , collector_crypt_metrics.earnings as passive_revenue
 
     -- Timestamp Columns
     , sysdate() as created_on
