@@ -25,6 +25,7 @@
             ) t2
             on block_timestamp::date = t2.date
             and lower(currency) = lower(token_contract)
+        where block_timestamp::date is not null
         group by block_timestamp::date
         order by date desc
     {% else %}
