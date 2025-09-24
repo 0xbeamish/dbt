@@ -22,7 +22,7 @@ WITH log_id_add_query as (
     {% if is_incremental() %}
         and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% else %}
-        and block_timestamp >= '2025-08-10'
+        and block_timestamp >= '2025-04-23'
     {% endif %}
     and substr(encoded_data, 0, 9) = '2ioXo9nkA'
 ), ez_dex_swaps_encoded_fees as (

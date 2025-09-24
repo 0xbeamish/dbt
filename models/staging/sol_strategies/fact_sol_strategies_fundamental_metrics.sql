@@ -13,7 +13,7 @@ with source_data as (
     from {{ ref('hodl_datadump') }}
 )
 , share_price_volume as (
-    {{get_equity_yfinance_data_with_latest('HODL.CN')}}
+    {{get_equity_data_with_latest('STKE')}}
 )
 , data_spine as (
     SELECT

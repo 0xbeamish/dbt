@@ -20,7 +20,7 @@ with swaps as (
     {% if is_incremental() %}
         and block_timestamp > (select MAX(block_timestamp) from {{ this }})
     {% else %}
-        and block_timestamp >= '2025-08-10'
+        and block_timestamp >= '2025-04-23'
     {% endif %}
 )
 , meteora_dbc_idl AS (
