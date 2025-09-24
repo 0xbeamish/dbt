@@ -28,13 +28,13 @@ jobs:
             const { data: collaborators } = await github.rest.repos.listCollaborators({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              permission: 'maintain'
+              permission: 'push'
             });
 
             const maintainers = collaborators.map(maintain => maintain.login);
             const skipWorkflow = maintainers.includes(context.actor);
 
-            console.log(`User is maintainer of Artemis dbt Repo: ${skipWorkflow}. Skip Action if TRUE`);
+            console.log(`User is a member of the Artemis GitHub Org: ${skipWorkflow}. Skip Action if TRUE`);
             core.setOutput("skip_workflow", skipWorkflow ? 'true' : 'false');
 
   build:
