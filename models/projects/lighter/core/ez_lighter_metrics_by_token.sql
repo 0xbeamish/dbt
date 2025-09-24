@@ -13,9 +13,10 @@ with oi_data as (
   select 
     cast(date as date) as date,
     upper(symbol) as symbol,
-    oi_notional_value
+    MAX(oi_notional_value) as oi_notional_value
   from {{ ref('fact_lighter_oi_data') }}
   where date >= '2025-09-08'
+  group by 1, 2
 ),
 lighter_stats as (
   select 
@@ -62,10 +63,10 @@ token_date_spine as (
 select
   tds.date,
   tds.symbol as token,
-  o.oi_notional_value as open_interest,
-  s.trade_count as perp_txns,
-  v.volume as perp_volume,
-  f.funding_rate,
+  MAX(o.oi_notional_value) * 2 as open_interest,
+  MAX(s.trade_count) as perp_txns,
+  MAX(v.volume) as perp_volume,
+  MAX(f.funding_rate) as funding_rate,
 from token_date_spine tds
 left join oi_data o
   on o.date = tds.date and o.symbol = tds.symbol
@@ -75,4 +76,5 @@ left join funding_rates f
   on f.date = tds.date and f.symbol = tds.symbol
 left join volume_data v
   on v.date = tds.date and v.symbol = tds.symbol
+group by 1, 2
 order by 1, 2

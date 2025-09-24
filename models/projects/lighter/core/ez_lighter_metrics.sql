@@ -24,11 +24,17 @@ WITH lighter_metrics AS (
         withdrawal,
         tvl,
         distinct_depositor,
-        oi_notional_value,
+        oi_notional_value * 2 as oi_notional_value,
         trade_count,
         volume,
         market_count
     FROM {{ ref('fact_lighter_metrics') }}
+)
+, lighter_static_oi as (
+    select
+        day as date,
+        total_open_interest as open_interest
+    from {{ ref('lighter_open_interest') }}
 )
 , date_spine AS (
     select * 
@@ -45,7 +51,7 @@ SELECT
     , lighter_metrics.withdrawal
     , lighter_metrics.tvl
     , lighter_metrics.distinct_depositor as distinct_depositors
-    , lighter_metrics.oi_notional_value as open_interest
+    , coalesce(lighter_metrics.oi_notional_value, lighter_static_oi.open_interest) as open_interest
     , lighter_metrics.trade_count as perp_txns
     , lighter_metrics.volume as perp_volume
     , lighter_metrics.market_count
@@ -55,6 +61,7 @@ SELECT
     , sysdate() as modified_on
 FROM date_spine
 left join lighter_metrics using (date)
+left join lighter_static_oi using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=3) }}
 and date_spine.date < to_date(sysdate())
