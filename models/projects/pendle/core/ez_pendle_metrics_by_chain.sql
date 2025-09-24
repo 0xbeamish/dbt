@@ -109,12 +109,12 @@ SELECT
     -- Financial Statement Metrics
         -- Financial Statement Metrics
     , CASE 
-        WHEN p.date < '2025-09-01'
+        WHEN dcs.date < '2025-09-01'
             THEN f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)
             ELSE (f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)) * 0.8 -- As of 2025-09-01, 20% of these fees are sent to a multisig "treasury" for ops (docs + confirmed with the team)
         END as revenue
     , CASE 
-        WHEN p.date < '2025-09-01'
+        WHEN dcs.date < '2025-09-01'
             THEN f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)
             ELSE (f.swap_revenue + yf.yield_revenue + coalesce(other_fees.other_fees, 0)) * 0.8 -- As of 2025-09-01, 20% of these fees are sent to a multisig "treasury" for ops (docs + confirmed with the team)
         END as active_revenue -- Fees to vePENDLE
