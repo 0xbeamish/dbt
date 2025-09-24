@@ -75,7 +75,23 @@ WITH quote_assets AS (
         WHERE sb.date = au.date
         AND sb.from_address = au.from_address
     )
-    AND base_asset IN (SELECT token FROM quote_assets) -- only include quote_assets
+    AND base_asset IN (
+        'USDC'
+        , 'USDT0'
+        , 'USDH'
+        , 'FEUSD'
+        , 'USDE'
+        , 'USDHL'
+        , 'USDHL'
+    ) -- only include quote_assets
+    and sb.from_address not in (
+        '0x20000000000000000000000000000000000000f1'
+        , '0x20000000000000000000000000000000000000eb'
+        , '0x59aca060ff4911d73dcf5dbd1ebbf3950424054f'
+        , '0x2000000000000000000000000000000000000123'
+        , '0x20000000000000000000000000000000000000ef'
+        , '0x200000000000000000000000000000000000010c'
+    )
     GROUP BY 1, 2
 )
 
