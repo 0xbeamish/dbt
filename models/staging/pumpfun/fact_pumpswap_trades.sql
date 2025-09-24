@@ -14,7 +14,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with encoded_swaps as (
-    SELECT 
+    SELECT
        *
     FROM {{ ref('fact_pumpswap_trades_encoded') }}
     WHERE (block_timestamp::date > '2025-03-19') --and block_timestamp::date < '2025-04-04')
@@ -25,14 +25,14 @@ with encoded_swaps as (
 )
 
 , pumpswap_idl AS (
-  SELECT 
+  SELECT
     PARSE_JSON(idls.parquet_raw::STRING) AS idl
   FROM {{ source('SNOWPIPE_DB', 'FACT_ARTEMIS_ABIS') }} idls
   WHERE contract_address = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA'
 )
 
 , pumpswap_idl_old AS (
-  SELECT 
+  SELECT
     PARSE_JSON(idls.parquet_raw::STRING) AS idl
   FROM {{ source('SNOWPIPE_DB', 'FACT_ARTEMIS_ABIS') }} idls
   WHERE contract_address = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA_old'
@@ -41,7 +41,7 @@ with encoded_swaps as (
 , decoded_swaps as (
     SELECT
         encoded_swaps.*,
-        CASE 
+        CASE
             WHEN encoded_swaps.block_timestamp < '2025-05-12 12:00:00.000' THEN PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION(pumpswap_idl_old.idl::STRING, encoded_data))
             WHEN encoded_swaps.block_timestamp >= '2025-05-12 12:00:00.000' THEN PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION(pumpswap_idl.idl::STRING, encoded_data))
         END AS decoded_data
@@ -50,7 +50,7 @@ with encoded_swaps as (
 , decoded_data_extract as (
     select
         d.*,
-        CASE 
+        CASE
             WHEN quote_mint = 'DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT' THEN 9
             ELSE p.decimals
         END AS decimals,
@@ -69,7 +69,7 @@ with encoded_swaps as (
     from decoded_swaps d
     left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on p.hour = date_trunc('hour', block_timestamp) and p.token_address = d.quote_mint
-) 
+)
 select
     swap_program,
     block_id,
@@ -107,3 +107,4 @@ select
     lp_fee_basis_points,
     pool_quote_token_reserves
 from decoded_data_extract
+qualify row_number() over (partition by ez_swaps_id order by block_timestamp desc) = 1
