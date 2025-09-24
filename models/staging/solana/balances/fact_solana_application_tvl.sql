@@ -1,11 +1,10 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="SOLANA_2XLG",
-        unique_key=["date", "app"],
+        unique_key=["date", "app"]
     )
 }}
-
 WITH valid_apps AS (
     select distinct
         address,
@@ -27,26 +26,53 @@ WITH valid_apps AS (
     'fact_solana_address_balances_forward_filled_2025_q3'
 ] %}
 
-{% for table in solana_balance_tables %}
-{{ table }}_balances AS (
-    SELECT
-        b.date,
-        a.app,
-        a.friendly_name,
-        a.category,
-        a.sub_category,
-        SUM(b.balance) as tvl
-    FROM valid_apps a
-    INNER JOIN {{ ref(table) }} b
-        ON a.address = b.address
-    GROUP BY 1, 2, 3, 4, 5
-){% if not loop.last %},{% endif %}
+-- For incremental runs, only scan the table for the latest quarter
+-- For full refreshes, scan all of the forward filled balances tables and union them together
+{% if is_incremental() %}
+    balances AS (
+        SELECT
+            b.date,
+            a.app,
+            a.friendly_name,
+            a.category,
+            a.sub_category,
+            SUM(b.balance) as tvl
+        FROM valid_apps a
+        INNER JOIN {{ ref(solana_balance_tables | last) }} b
+            ON a.address = b.address
+        WHERE
+            b.date >= (SELECT dateadd('day', -3, MAX(date)) FROM {{ ref(solana_balance_tables | last) }})
+        GROUP BY 1, 2, 3, 4, 5
+    )
+{% else %}
+    {% for table in solana_balance_tables %}
+    {{ table }}_balances AS (
+        SELECT
+            b.date,
+            a.app,
+            a.friendly_name,
+            a.category,
+            a.sub_category,
+            SUM(b.balance) as tvl
+        FROM valid_apps a
+        INNER JOIN {{ ref(table) }} b
+            ON a.address = b.address
+        WHERE
+            1=1
+        GROUP BY 1, 2, 3, 4, 5
+    ){% if not loop.last %},{% endif %}
 
-{% endfor %}
-
--- Union all the results
-{% for table in solana_balance_tables %}
-SELECT date, app, friendly_name, category, sub_category, tvl
-FROM {{ table }}_balances
-{% if not loop.last %}UNION ALL{% endif %}
-{% endfor %}
+    {% endfor %}
+    , balances AS (
+        -- Union all the results
+        {% for table in solana_balance_tables %}
+        SELECT date, app, friendly_name, category, sub_category, tvl
+        FROM {{ table }}_balances
+        {% if not loop.last %}UNION ALL{% endif %}
+        {% endfor %}
+    )
+{% endif %}
+SELECT
+    *
+FROM balances
+qualify row_number() over (partition by date, app order by date desc) = 1
