@@ -17,7 +17,7 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with dex_data as (  
+with dex_data as (
     SELECT
         block_timestamp::date as date,
         count(distinct sender) as spot_dau,
@@ -93,7 +93,7 @@ with dex_data as (
 , fractal_l2_txns as (
     SELECT
         date,
-        l2_txns
+        txns
     FROM
         {{ ref("fact_frax_L2_transactions") }}
 )
@@ -131,8 +131,8 @@ SELECT
     , dex_data.spot_txns as spot_txns
     , dex_data.spot_dau as spot_dau
     , dex_data.spot_volume as spot_volume
-    , fractal_l2_txns.l2_txns as chain_txns
-    , dex_data.spot_txns + fractal_l2_txns.l2_txns as txns
+    , fractal_l2_txns.txns as chain_txns
+    , dex_data.spot_txns + fractal_l2_txns.txns as txns
     , dex_data.spot_dau as dau
     , staked_eth_metrics.num_staked_eth as lst_tvl_native
     , staked_eth_metrics.amount_staked_usd as lst_tvl
@@ -159,7 +159,7 @@ SELECT
     , fxs_daily_supply_data.total_premine_unlocks as premine_unlocks_native
     , fxs_daily_supply_data.burns_native as burns_native
     , fxs_daily_supply_data.net_supply_change_native as net_supply_change_native
-    , fxs_daily_supply_data.total_circulating_supply as circulating_supply_native   
+    , fxs_daily_supply_data.total_circulating_supply as circulating_supply_native
 
     -- Timestamp Columns
     , sysdate() as created_on
