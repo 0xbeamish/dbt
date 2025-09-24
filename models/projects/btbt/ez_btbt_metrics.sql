@@ -17,7 +17,7 @@
 
 select 
     date
-    , market_cap
+    , market_cap as mc
     , nav
     , fully_diluted_shares
     , fully_diluted_market_cap
