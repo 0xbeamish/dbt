@@ -16,7 +16,7 @@ SELECT
     -- Usage Data
     , token_holder_count
     , lending_tvl
-    , tvl 
+    , tvl
     , lending_deposits
     , lending_loans
     , lending_loan_capacity
@@ -48,7 +48,7 @@ SELECT
     , gross_emissions
     , total_supply_native
     , circulating_supply_native
-    , issued_supply_native
+    , outstanding_supply_native
 
     -- Usage Data
     , utilization_ratio
