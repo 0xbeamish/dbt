@@ -12,6 +12,12 @@
 with distinct_tokens as (
     select distinct quote_asset as token
     from {{ ref('fact_hyperliquid_trades') }}
+    union 
+    select distinct(base_asset) as token
+    from {{ ref('fact_hyperliquid_trades') }}
+    where base_asset like '%USD%'
+    union 
+    select 'USDH' as token -- hasn't been traded as quote or base asset yet
 )
 , date_spine AS (
     select 
@@ -58,15 +64,23 @@ SELECT
     , total_open_interest.open_interest AS open_interest
     , holders.holder_dau as p2p_stablecoin_token_holder_count
 FROM date_spine ds
-LEFT JOIN fundamentals f USING (date, token)
-LEFT JOIN supply s USING (date, token)
-LEFT JOIN total_open_interest USING (date, token)
-LEFT JOIN holders USING (date, token)
+LEFT JOIN fundamentals f 
+    ON ds.date = f.date
+    AND LOWER(ds.token) = LOWER(f.token)
+LEFT JOIN supply s 
+    ON ds.date = s.date
+    AND LOWER(ds.token) = LOWER(s.token)
+LEFT JOIN total_open_interest 
+    ON ds.date = total_open_interest.date
+    AND LOWER(ds.token) = LOWER(total_open_interest.token)
+LEFT JOIN holders 
+    ON ds.date = holders.date
+    AND LOWER(ds.token) = LOWER(holders.token)
 LEFT JOIN volume_by_quote_asset_and_trade_type pv
     ON ds.date = pv.date
-    AND ds.token = pv.token
+    AND LOWER(ds.token) = LOWER(pv.token)
     AND pv.trade_type = 'perp'
 LEFT JOIN volume_by_quote_asset_and_trade_type sv
     ON ds.date = sv.date
-    AND ds.token = sv.token
+    AND LOWER(ds.token) = LOWER(sv.token)
     AND sv.trade_type = 'spot'
