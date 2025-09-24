@@ -17,7 +17,7 @@ WITH supply AS (
         , SUM(stablecoin_supply) AS supply
     FROM {{ ref('ez_hyperevm_stablecoin_metrics_by_address_with_labels') }}
     WHERE 1=1
-        AND address != '0x200000000000000000000000000000000000010c' -- exclude USDT transferred off of hyperevm to hypercore
+        AND address NOT IN ('0x200000000000000000000000000000000000010c', '0x2000000000000000000000000000000000000168') -- exclude USDT and USDH transferred off of hyperevm to hypercore
     GROUP BY 1, 2
 )
 

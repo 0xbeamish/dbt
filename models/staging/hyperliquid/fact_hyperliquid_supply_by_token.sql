@@ -31,10 +31,24 @@ WITH arbitrum_bridge_supply AS (
     {% endif %}
 )
 
+, usdh_bridge_supply AS (
+    SELECT 
+        DATE
+        , 'USDH' AS token
+        , stablecoin_supply AS supply
+    FROM {{ ref('ez_hyperevm_stablecoin_metrics_by_address_with_labels') }}
+    WHERE address = '0x2000000000000000000000000000000000000168' -- this is the USDH system address on HyperEVM
+    {% if is_incremental() %}
+        AND date >= (SELECT MAX(this.date) FROM {{ this }} as this)
+    {% endif %}
+)
+
 , unioned AS (
     SELECT * FROM arbitrum_bridge_supply
     UNION ALL
     SELECT * FROM usdt_bridge_supply
+    UNION ALL
+    SELECT * FROM usdh_bridge_supply
 )
 
 SELECT 
