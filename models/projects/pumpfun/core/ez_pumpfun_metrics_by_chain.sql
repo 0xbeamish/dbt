@@ -38,11 +38,7 @@ with date_spine as (
 , pumpfun_buybacks as (
     select
         date,
-        daily_received_pump,
-        cumulative_received as cumulative_received_pump,
-        daily_spent_sol,
-        cumulative_spent as cumulative_spent_sol,
-        revenue
+        buyback_usd as revenue
     from {{ ref('fact_pumpfun_buybacks') }}
 )
 
@@ -59,13 +55,13 @@ select
     , pumpswap_metrics.spot_dau
     , pumpswap_metrics.spot_txns
     , pumpswap_metrics.spot_volume
-    
+
     --Cashflow Metrics
     , pumpswap_metrics.spot_protocol_fees
     , pumpswap_metrics.spot_lp_fees
     , pumpswap_metrics.spot_protocol_fees + pumpswap_metrics.spot_lp_fees as spot_fees
     , pumpfun_metrics.launchpad_fees
-    , coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees 
+    , coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees
 
     -- Financial Statement Metrics
     , pumpfun_buybacks.revenue as revenue --buybacks = revenue
