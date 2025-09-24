@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
+        full_refresh=var("full_refresh", false),
         tags=["ez_metrics"]
     )
 }}
@@ -18,7 +18,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 WITH
-    fees as (
+    trading_metrics_by_pool as (
         SELECT * FROM {{ ref('fact_uniswap_v3_bsc_trading_vol_fees_traders_by_pool') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_base_trading_vol_fees_traders_by_pool') }}
@@ -37,21 +37,21 @@ WITH
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_avalanche_trading_vol_fees_traders_by_pool') }}
     )
-    , fees_agg AS (
-        SELECT
-            date,
-            sum(trading_fees) as fees
-        FROM fees
-        GROUP BY 1
+    , trading_metrics_by_date as (
+        select
+            trading_metrics_by_pool.date,
+            sum(trading_metrics_by_pool.trading_volume) as spot_volume,
+            sum(trading_metrics_by_pool.trading_fees) as fees,
+            sum(trading_metrics_by_pool.unique_traders) as spot_dau,
+        from trading_metrics_by_pool
+        group by 1
     )
-    , dau_txns_volume as (
-        SELECT
-            block_timestamp::date as date
-            , count(distinct sender) as spot_dau
-            , count( distinct tx_hash) as spot_txns
-            , sum(trading_volume) as spot_volume
-        FROM {{ ref('ez_uniswap_dex_swaps') }}
-        GROUP BY 1
+    , txns as (
+        select
+            date(block_timestamp) as date
+            , count(distinct tx_hash) as spot_txns
+        from {{ ref('ez_uniswap_dex_swaps') }}
+        group by 1
     )
     , token_incentives_cte as (
         SELECT
@@ -104,7 +104,6 @@ WITH
             circulating_supply
         FROM {{ ref("fact_uniswap_supply_data") }}
     )
-
     , net_emissions_holder_revenue as (
         WITH monthly_supply AS (
             SELECT DISTINCT
@@ -121,9 +120,15 @@ WITH
         FROM monthly_supply
         LEFT JOIN price_data_cte p USING (date)
     )
+    , date_spine as (
+        select
+            date
+        from {{ ref("dim_date_spine") }}
+        where date < to_date(sysdate()) and date >= (select min(date) from trading_metrics_by_pool)
+    )
 
 SELECT
-    date
+    date_spine.date
     , 'uniswap' as artemis_id
 
     --Market Data
@@ -133,20 +138,20 @@ SELECT
     , price_data_cte.token_volume
 
     --Usage Data
-    , dau_txns_volume.spot_dau
-    , dau_txns_volume.spot_dau as dau
-    , dau_txns_volume.spot_txns
-    , dau_txns_volume.spot_txns as txns
-    , tvl
-    , dau_txns_volume.spot_volume
+    , trading_metrics_by_date.spot_dau
+    , trading_metrics_by_date.spot_dau as dau
+    , txns.spot_txns
+    , txns.spot_txns as txns
+    , tvl_cte.tvl
+    , trading_metrics_by_date.spot_volume
 
     --Fee Data
-    , fees / price as fees_native
-    , fees as spot_fees
-    , fees as fees
+    , trading_metrics_by_date.fees / price_data_cte.price as fees_native
+    , trading_metrics_by_date.fees as spot_fees
+    , trading_metrics_by_date.fees as fees
 
     --Fee Allocation
-    , fees as lp_fee_allocation
+    , trading_metrics_by_date.fees as lp_fee_allocation
 
     --Financial Statement
     , 0 as revenue_native
@@ -156,9 +161,9 @@ SELECT
     , coalesce(revenue, 0) - coalesce(token_incentives_usd, 0) as earnings
 
     -- Treasury Metrics
-    , treasury_usd as treasury
-    , own_token_treasury as own_token_treasury
-    , net_treasury_usd as net_treasury
+    , treasury_usd_cte.treasury_usd as treasury
+    , treasury_native_cte.own_token_treasury as own_token_treasury
+    , net_treasury_cte.net_treasury_usd as net_treasury
 
     -- Supply Metrics
     , supply_metrics.max_supply as max_supply_native
@@ -172,15 +177,16 @@ SELECT
     , tokenholder_cte.token_holder_count
 
     -- Bespoke Metrics
-    , CASE WHEN tvl = 0 THEN 0 ELSE dau_txns_volume.spot_volume / tvl END AS capital_efficiency
+    , CASE WHEN tvl_cte.tvl = 0 THEN 0 ELSE trading_metrics_by_date.spot_volume / tvl_cte.tvl END AS capital_efficiency
     , nmt.token_holder_value_accrual
     , nmt.net_emissions_to_holder_revenue
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM fees_agg
-LEFT JOIN dau_txns_volume using(date)
+FROM date_spine
+LEFT JOIN trading_metrics_by_date using(date)
+LEFT JOIN txns using(date)
 LEFT JOIN token_incentives_cte using(date)
 LEFT JOIN treasury_usd_cte using(date)
 LEFT JOIN treasury_native_cte using(date)
@@ -191,5 +197,5 @@ LEFT JOIN tokenholder_cte using(date)
 LEFT JOIN supply_metrics using(date)
 LEFT JOIN net_emissions_holder_revenue nmt using(date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
