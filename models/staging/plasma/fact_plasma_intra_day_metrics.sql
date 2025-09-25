@@ -1,4 +1,4 @@
-{{ config(materialized="view", snowflake_warehouse="PLASMA") }}
+{{ config(materialized="view", snowflake_warehouse="PLASMA", tags=["realtime"]) }}
 
 
 

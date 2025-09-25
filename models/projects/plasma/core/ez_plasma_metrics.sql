@@ -2,6 +2,7 @@
     config(
         materialized="table",
         snowflake_warehouse="PLASMA",
+        tags=["realtime"],
         database="plasma",
         schema="core",
         alias="ez_metrics",

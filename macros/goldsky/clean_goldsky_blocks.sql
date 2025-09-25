@@ -1,4 +1,4 @@
-{% macro clean_goldsky_blocks(chain) %}
+{% macro clean_goldsky_blocks(chain, realtime=False) %}
 with 
 data as (
     select
@@ -22,7 +22,9 @@ data as (
         , coalesce(try_cast(parquet_raw:transaction_count::string as integer), 0) as transaction_count
         , parquet_raw:transactions_root::string as transactions_root
         from {{ source("PROD_LANDING", "raw_" ~ chain  ~ "_blocks_parquet") }}
-        {% if is_incremental() %}
+        {% if is_incremental() and realtime %}
+            where parquet_raw:block_timestamp::timestamp_ntz >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
+        {% elif is_incremental() and not realtime %}
             where parquet_raw:block_timestamp::timestamp_ntz >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
 )
@@ -47,5 +49,5 @@ select
     , transaction_count
     , transactions_root
 from data
-qualify row_number() over (partition by block_hash order by block_timestamp desc) = 1
+qualify row_number() over (partition by block_number order by block_timestamp desc) = 1
 {% endmacro %}
