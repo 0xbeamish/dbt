@@ -1,19 +1,14 @@
 {{
     config(
-        materialized="incremental",
+        materialized="table",
         snowflake_warehouse="PLASMA",
         database="plasma",
         schema="core",
         alias="ez_metrics",
-        incremental_strategy="merge",
-        unique_key="date",
-        on_schema_change="append_new_columns",
-        merge_update_columns=var("backfill_columns", []),
-        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=false,
-        tags=["ez_metrics"]
     )
 }}
+
+
 
 with
 stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("plasma", backfill_date) }})
@@ -26,17 +21,22 @@ stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("plasma", backfill_date) 
         , fees
     from {{ ref("fact_plasma_fundamental_metrics") }}
 )
-
-{% set backfill_date = var("backfill_date", None) %}
-
+, real_time_metrics as (
+    select
+        date
+        , sum(stablecoin_transfer_volume) as stablecoin_transfer_volume
+        , sum(stablecoin_total_supply) as stablecoin_total_supply
+    from {{ ref("fact_plasma_intra_day_metrics") }}
+    group by 1
+)
 select
-    date
+    coalesce(real_time_metrics.date, stablecoin_data.date, fundamental_data.date) as date
     , txns
     , dau
     , fees_native
     , fees
-
-    , stablecoin_transfer_volume
+    , coalesce(real_time_metrics.stablecoin_transfer_volume, stablecoin_data.stablecoin_transfer_volume) as stablecoin_transfer_volume
+    , coalesce(real_time_metrics.stablecoin_total_supply, stablecoin_data.stablecoin_total_supply) as stablecoin_total_supply
     , stablecoin_txns
     , stablecoin_dau
     , artemis_stablecoin_transfer_volume
@@ -48,12 +48,9 @@ select
     , stablecoin_tokenholder_count
     , p2p_stablecoin_tokenholder_count
     , p2p_stablecoin_total_supply
-    , stablecoin_total_supply
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from stablecoin_data
-left join fundamental_data using (date)
-where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+from real_time_metrics
+full join fundamental_data using (date)
+full join stablecoin_data using (date)
