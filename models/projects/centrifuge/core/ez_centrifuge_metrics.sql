@@ -41,7 +41,6 @@ WITH
             date
             , sum(tokenized_mcap) as tokenized_mcap
             , sum(tokenized_mcap_change) as tokenized_mcap_change
-            , sum(token_holder_count) as token_holder_count
         FROM {{ ref("fact_centrifuge_tokenized_metrics") }}
         group by 1
     )
@@ -56,16 +55,16 @@ SELECT
     , market_data.token_volume 
 
     -- Usage Data
-    , fundamental_data.daa AS chain_dau
-    , fundamental_data.daa AS dau
-    , fundamental_data.txns AS chain_txns
-    , fundamental_data.txns AS txns
+    , coalesce(fundamental_data.daa, 0) AS chain_dau
+    , coalesce(fundamental_data.daa, 0) AS dau
+    , coalesce(fundamental_data.txns, 0) AS chain_txns
+    , coalesce(fundamental_data.txns, 0) AS txns
 
     -- Fee Data
-    , fundamental_data.fees_native
-    , fundamental_data.fees_usd AS fees 
+    , coalesce(fundamental_data.fees_native, 0) AS fees_native
+    , coalesce(fundamental_data.fees_usd, 0) AS fees 
     , fundamental_data.fees_usd / fundamental_data.txns AS chain_avg_txn_fee
-    , fundamental_data.fees_usd AS l1_fee_allocation
+    , coalesce(fundamental_data.fees_usd, 0) AS l1_fee_allocation
 
     -- Turnover Metrics
     , market_data.token_turnover_circulating
@@ -74,7 +73,6 @@ SELECT
     -- Tokenized Metrics
     , tokenized_metrics.tokenized_mcap
     , tokenized_metrics.tokenized_mcap_change
-    , tokenized_metrics.token_holder_count
 
     -- timestamp columns
     , sysdate() as created_on

@@ -25,6 +25,6 @@ select
     , chain
     , token
     , tokenized_mcap
-    , tokenized_mcap - lag(tokenized_mcap) over (partition by token, chain order by date) as tokenized_mcap_change
+    , round(tokenized_mcap - lag(tokenized_mcap) over (partition by token, chain order by date), 2) as tokenized_mcap_change
     , token_holder_count
 from tokenized_metrics

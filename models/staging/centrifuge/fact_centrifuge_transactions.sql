@@ -1,3 +1,4 @@
+config(tags=["deprecated"])
 with
     transactions as (
         {{ parse_parity_parquets("centrifuge", "transactions") }}
