@@ -30,9 +30,19 @@ revenue_raw AS (
 ),
 burns_raw AS (
     SELECT
-        day::date AS date,
-        cumulative_burned_ron
+        day AS date,
+        BURNED_RON
     FROM {{ ref("fact_ronin_burns") }}
+),
+
+burns_cum AS (
+    SELECT
+        ds.date,
+        SUM(COALESCE(bd.BURNED_RON, 0)) 
+            OVER (ORDER BY ds.date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_burned_ron_raw
+    FROM date_spine ds
+    LEFT JOIN burns_raw bd
+      ON ds.date = bd.date
 ),
 
 balances_ff AS (
@@ -67,19 +77,17 @@ revenue_ff AS (
 
 burns_ff AS (
     SELECT
-        ds.date,
-        LAST_VALUE(br.cumulative_burned_ron IGNORE NULLS)
-            OVER (ORDER BY ds.date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_burned_ron
-    FROM date_spine ds
-    LEFT JOIN burns_raw br
-      ON ds.date = br.date
+        date,
+        LAST_VALUE(cumulative_burned_ron_raw IGNORE NULLS)
+            OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_burned_ron
+    FROM burns_cum
 )
 
 SELECT 
     ds.date,
     COALESCE(r.revenue, 0) AS revenue,
     1000000000 AS max_supply_native,
-    1000000000 - COALESCE(bb.cumulative_burned_ron, 0) AS total_supply_native,
+    1000000000 - bb.cumulative_burned_ron AS total_supply_native,
     1000000000
       - COALESCE(bb.cumulative_burned_ron, 0)
       - COALESCE(b.treasury_balance, 0)
