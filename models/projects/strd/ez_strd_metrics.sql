@@ -23,6 +23,7 @@ select
     , share_volume
     , historical_volatility
     , yield
+    , notional_value
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

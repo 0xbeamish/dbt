@@ -27,6 +27,7 @@ with source_data as (
     select
         date,
         lag(strd) ignore nulls over (order by date) as num_of_shares,
+        lag(strd) ignore nulls over (order by date) as notional_value,
         share_price_volume.price as share_price,
         share_price_volume.volume as share_volume,
         share_price_volume.historical_volatility as historical_volatility
@@ -40,5 +41,6 @@ select
     , share_price as share_price
     , share_volume as share_volume
     , historical_volatility as historical_volatility
-    , 8 / share_price as yield
+    , 10 / share_price as yield
+    , notional_value
 from forward_fill_data

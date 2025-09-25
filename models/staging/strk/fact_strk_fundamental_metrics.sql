@@ -27,6 +27,7 @@ with source_data as (
     select
         date,
         lag(strk) ignore nulls over (order by date) as num_of_shares,
+        lag(strk) ignore nulls over (order by date) as notional_value,
         share_price_volume.price as share_price,
         share_price_volume.volume as share_volume,
         share_price_volume.historical_volatility as historical_volatility
@@ -35,6 +36,7 @@ with source_data as (
 )
 select 
     date
+    , notional_value
     , num_of_shares * share_price as market_cap
     , num_of_shares as num_of_shares
     , share_price as share_price
