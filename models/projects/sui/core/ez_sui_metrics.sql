@@ -59,6 +59,10 @@ SELECT
     -- Usage Data
     , fundamental_data.dau AS chain_dau
     , fundamental_data.dau
+    , fundamental_data.wau
+    , fundamental_data.wau as chain_wau
+    , fundamental_data.mau
+    , fundamental_data.mau as chain_mau
     , fundamental_data.txns AS chain_txns
     , fundamental_data.txns
     , defillama_data.tvl AS chain_tvl

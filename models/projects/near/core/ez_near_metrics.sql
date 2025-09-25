@@ -69,6 +69,10 @@ select
     -- Usage Data
     , fundamental_data.dau as chain_dau
     , fundamental_data.dau as dau
+    , rolling_metrics.mau as chain_mau
+    , rolling_metrics.mau as mau
+    , rolling_metrics.wau as chain_wau
+    , rolling_metrics.wau as wau
     , fundamental_data.txns as chain_txns
     , fundamental_data.txns as txns
     , fundamental_data.avg_txn_fee AS chain_avg_txn_fee
