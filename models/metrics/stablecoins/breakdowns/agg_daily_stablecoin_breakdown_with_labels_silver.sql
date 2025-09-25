@@ -15,8 +15,7 @@ with
         {% for chain in chain_list %}
             select *
             from {{ ref("ez_" ~ chain ~ "_stablecoin_metrics_by_address_with_labels") }}
-            where contract_address <> '0x111111a1a0667d36bd57c0a9f569b98057111111'
-                and lower (contract_address) IN (
+            where lower (contract_address) IN (
                     select lower(contract_address)
                     from {{ ref("fact_" ~ chain ~ "_stablecoin_contracts") }}
                     where lower(contract_address) IN (
@@ -32,9 +31,8 @@ with
         {% for chain in chain_list %}
             select *
             from {{ ref("ez_" ~ chain ~ "_stablecoin_metrics_by_address_with_labels") }}
-            where contract_address <> '0x111111a1a0667d36bd57c0a9f569b98057111111'
             {% if is_incremental() %}
-                and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+                where date >= (select DATEADD('day', -3, max(date)) from {{ this }})
             {% endif %}
             {% if not loop.last %} union all {% endif %}
         {% endfor %}
