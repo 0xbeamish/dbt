@@ -1,10 +1,11 @@
 sources:
-  - name: PROD_LANDING
-    schema: PROD_LANDING
-    database: LANDING_DATABASE
-    tables:
-      - name: raw_ronin_revenue
-      - name: raw_ronin_burns
-      - name: raw_ronin_balances
-      - name: raw_ronin_transactions_parquet
-
+    - name: PROD_LANDING
+      database: LANDING_DATABASE
+      schema: PROD_LANDING
+      tables:
+        - name: raw_ronin_transactions_parquet
+        - name: raw_ronin_logs_parquet
+        - name: raw_ronin_erc20_transfers_parquet
+        - name: raw_ronin_revenue
+        - name: raw_ronin_burns
+        - name: raw_ronin_balances
