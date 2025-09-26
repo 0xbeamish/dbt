@@ -27,6 +27,7 @@ with date_spine as (
 select
     d.date,
     m.product,
-    m.volume
+    SUM(m.volume) as volume
 from date_spine d
 left join aster_metrics m using(d.date)
+group by 1, 2
