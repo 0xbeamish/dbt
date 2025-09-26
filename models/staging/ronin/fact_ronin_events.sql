@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         snowflake_warehouse="RONIN",
-        unique_key=["block_timestamp", "transaction_hash", ""],
+        unique_key=["block_timestamp", "transaction_hash", "event_index"],
     ) 
 }}
 
