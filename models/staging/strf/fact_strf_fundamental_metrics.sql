@@ -1,10 +1,19 @@
-{{ config(materialized="table", snowflake_warehouse='STRF') }}
+{{ config(materialized="table", snowflake_warehouse='strf') }}
 
 with source_data as (
     select
         date::date as report_date,
         strf
     from {{ ref('mstr_datadump') }}
+)
+, share_data as (
+    select
+        date::date as report_date,
+        strf_shares,
+        strf_issued
+    from {{ ref('mstr_preferred_datadump') }}
+    where date::date <= current_date
+    order by report_date desc
 )
 , share_price_volume as (
     {{get_equity_data_with_latest('strf')}}
@@ -19,15 +28,19 @@ with source_data as (
 , data_with_date_spine as (
     select 
         ds.date,
-        strf
+        strf,
+        sh.strf_shares,
+        sh.strf_issued
     from data_spine ds
     left join source_data sd on ds.date = sd.report_date
+    left join share_data sh on ds.date = sh.report_date
 )
 , forward_fill_data as (
     select
         date,
-        lag(strf) ignore nulls over (order by date) as num_of_shares,
         lag(strf) ignore nulls over (order by date) as notional_value,
+        lag(strf_shares) ignore nulls over (order by date) as num_of_shares,
+        lag(strf_issued) ignore nulls over (order by date) as num_of_shares_issued,
         share_price_volume.price as share_price,
         share_price_volume.volume as share_volume,
         share_price_volume.historical_volatility as historical_volatility
@@ -36,11 +49,12 @@ with source_data as (
 )
 select 
     date
+    , notional_value
     , num_of_shares * share_price as market_cap
-    , num_of_shares as num_of_shares
+    , num_of_shares
+    , num_of_shares_issued
     , share_price as share_price
     , share_volume as share_volume
     , historical_volatility as historical_volatility
-    , 10/ share_price as yield
-    , notional_value
+    , 10 / share_price as yield
 from forward_fill_data

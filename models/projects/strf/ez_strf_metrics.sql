@@ -24,7 +24,10 @@ select
     , historical_volatility
     , yield
     , notional_value
+    , num_of_shares_issued
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_strf_fundamental_metrics') }}
+where true
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

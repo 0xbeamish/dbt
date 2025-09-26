@@ -122,6 +122,7 @@ SELECT
     , lag(debt_by_nav) ignore nulls over (order by ds.date) as debt_by_nav
     , lag(m_nav) ignore nulls over (order by ds.date) as m_nav
     , fully_diluted_shares
+    , fully_diluted_market_cap
     , convertible_debt
     , convertible_debt_shares
     , non_convertible_debt

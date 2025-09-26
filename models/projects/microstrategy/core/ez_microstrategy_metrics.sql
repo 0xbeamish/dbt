@@ -29,6 +29,7 @@ select
     , debt_by_nav
     , m_nav
     , mstr_price.historical_volatility as historical_volatility
+    , fully_diluted_market_cap
     , fully_diluted_shares
     , convertible_debt
     , convertible_debt_shares
@@ -42,3 +43,5 @@ select
     , sysdate() as modified_on
 from {{ ref('fact_microstrategy_fundamental_metrics') }}
 left join mstr_price using(date)
+where true
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

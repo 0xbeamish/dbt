@@ -6,6 +6,15 @@ with source_data as (
         strk
     from {{ ref('mstr_datadump') }}
 )
+, share_data as (
+    select
+        date::date as report_date,
+        strk_shares,
+        strk_issued
+    from {{ ref('mstr_preferred_datadump') }}
+    where date::date <= current_date
+    order by report_date desc
+)
 , share_price_volume as (
     {{get_equity_data_with_latest('strk')}}
 )
@@ -19,15 +28,19 @@ with source_data as (
 , data_with_date_spine as (
     select 
         ds.date,
-        strk
+        strk,
+        sh.strk_shares,
+        sh.strk_issued
     from data_spine ds
     left join source_data sd on ds.date = sd.report_date
+    left join share_data sh on ds.date = sh.report_date
 )
 , forward_fill_data as (
     select
         date,
-        lag(strk) ignore nulls over (order by date) as num_of_shares,
         lag(strk) ignore nulls over (order by date) as notional_value,
+        lag(strk_shares) ignore nulls over (order by date) as num_of_shares,
+        lag(strk_issued) ignore nulls over (order by date) as num_of_shares_issued,
         share_price_volume.price as share_price,
         share_price_volume.volume as share_volume,
         share_price_volume.historical_volatility as historical_volatility
@@ -38,7 +51,8 @@ select
     date
     , notional_value
     , num_of_shares * share_price as market_cap
-    , num_of_shares as num_of_shares
+    , num_of_shares
+    , num_of_shares_issued
     , share_price as share_price
     , share_volume as share_volume
     , historical_volatility as historical_volatility
