@@ -10,6 +10,7 @@
             ref("fact_usdt0_optimism_event_OFTReceived"),
             ref("fact_usdt0_unichain_event_OFTReceived"),
             ref("fact_usdt0_ink_event_OFTReceived"),
+            ref("fact_usdt0_plasma_event_OFTReceived"),
         ],
     )
 }}
