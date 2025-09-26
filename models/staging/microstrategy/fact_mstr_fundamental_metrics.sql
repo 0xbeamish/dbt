@@ -35,7 +35,7 @@ data_with_date_spine as (
     from data_spine ds
     left join source_data sd on ds.date = sd.report_date
 )
-, token_price as ({{get_coingecko_price_with_current_day('ethereum')}})
+, token_price as ({{get_coingecko_price_with_current_day('bitcoin')}})
 , forward_fill_data as (
     select
         date,
@@ -71,6 +71,6 @@ select
     , token_price
     , historical_volatility
     , share_volume
-    , market_cap / nav as m_nav
-    , fully_diluted_market_cap / nav as fdm_nav
+    , (num_of_shares * share_price) / (num_of_tokens * token_price) as m_nav
+    , (num_of_shares + coalesce(convertible_debt_shares, 0) + coalesce(warrent_shares, 0)) * share_price / (num_of_tokens * token_price) as fdm_nav
 from forward_fill_data
