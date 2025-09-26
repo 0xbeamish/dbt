@@ -58,6 +58,8 @@ WITH
         from {{ ref("ez_base_avg_tx_value") }}
     )
 
+    , stablecoin_fees_data AS ({{ get_stablecoin_fees("base") }})
+
 SELECT
     date_spine.date
     , 'base' AS artemis_id
@@ -127,6 +129,14 @@ SELECT
     , bridge_volume_metrics.bridge_volume
     , bridge_daa_metrics.bridge_daa
 
+    -- Stablecoin Fees
+    , stablecoin_fees_data.stablecoin_fees
+    , stablecoin_fees_data.stablecoin_fees_native
+    , stablecoin_fees_data.avg_stablecoin_fees
+    , stablecoin_fees_data.avg_stablecoin_fees_native
+    , stablecoin_fees_data.median_stablecoin_fees
+    , stablecoin_fees_data.median_stablecoin_fees_native
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -145,6 +155,7 @@ LEFT JOIN bridge_daa_metrics USING (date)
 LEFT JOIN base_dex_volumes USING (date)
 LEFT JOIN adjusted_dau_metrics USING (date)
 LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
+LEFT JOIN stablecoin_fees_data on date_spine.date = stablecoin_fees_data.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

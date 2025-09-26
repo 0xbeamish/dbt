@@ -108,6 +108,8 @@ WITH
         LEFT JOIN market_data USING (date)
     )
 
+    , stablecoin_fees_data AS ({{ get_stablecoin_fees("solana") }})
+
 SELECT
     date_spine.date
     , 'solana' AS artemis_id
@@ -210,6 +212,14 @@ SELECT
     -- Net Emissions to Holder Revenue
     , net_emissions_holder_revenue.token_holder_value_accrual
     , net_emissions_holder_revenue.net_emissions_to_holder_revenue
+
+    -- Stablecoin Fees
+    , stablecoin_fees_data.stablecoin_fees
+    , stablecoin_fees_data.stablecoin_fees_native
+    , stablecoin_fees_data.avg_stablecoin_fees
+    , stablecoin_fees_data.avg_stablecoin_fees_native
+    , stablecoin_fees_data.median_stablecoin_fees
+    , stablecoin_fees_data.median_stablecoin_fees_native
     
     -- timestamp columns
     , sysdate() as created_on
@@ -232,6 +242,7 @@ LEFT JOIN supply_data USING (date)
 LEFT JOIN application_fees USING (date)
 LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
 LEFT JOIN net_emissions_holder_revenue on date_spine.date = net_emissions_holder_revenue.date
+LEFT JOIN stablecoin_fees_data on date_spine.date = stablecoin_fees_data.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

@@ -66,6 +66,8 @@ with fundamental_data as (
     from {{ ref("fact_tron_mints_and_burns") }}
 )
 
+, stablecoin_fees_data AS ({{ get_stablecoin_fees("tron") }})
+
 
 select
     coalesce(
@@ -155,6 +157,14 @@ select
     , p2p_stablecoin_dau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
+    -- Stablecoin Fees
+    , stablecoin_fees_data.stablecoin_fees
+    , stablecoin_fees_data.stablecoin_fees_native
+    , stablecoin_fees_data.avg_stablecoin_fees
+    , stablecoin_fees_data.avg_stablecoin_fees_native
+    , stablecoin_fees_data.median_stablecoin_fees
+    , stablecoin_fees_data.median_stablecoin_fees_native
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -170,6 +180,7 @@ left join issued_supply_metrics on fundamental_data.date = issued_supply_metrics
 left join application_fees on fundamental_data.date = application_fees.date
 left join token_transfer_volume on fundamental_data.date = token_transfer_volume.date
 left join mints_and_burns on fundamental_data.date = mints_and_burns.date
+left join stablecoin_fees_data on fundamental_data.date = stablecoin_fees_data.date
 where true
 {{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
 and fundamental_data.date < to_date(sysdate())

@@ -119,33 +119,34 @@ WITH
     )
 
     , net_emissions_holder_revenue as (
-        WITH monthly_supply AS (
-            SELECT DISTINCT
-                DATE_TRUNC(MONTH, date) AS date
-                , FIRST_VALUE(circulating_supply) OVER (PARTITION BY DATE_TRUNC(MONTH, date) ORDER BY date) AS circulating_supply
-            FROM eth_supply
-        )
+            WITH monthly_supply AS (
+                SELECT DISTINCT
+                    DATE_TRUNC(MONTH, date) AS date
+                    , FIRST_VALUE(circulating_supply) OVER (PARTITION BY DATE_TRUNC(MONTH, date) ORDER BY date) AS circulating_supply
+                FROM eth_supply
+            )
 
-        , holder_revenue AS (
+            , holder_revenue AS (
+                SELECT 
+                    DATE_TRUNC(MONTH, fundamental_data.date) AS date
+                    , SUM(COALESCE(fundamental_data.fees, 0) + COALESCE(da_metrics.blob_fees, 0) + COALESCE((fundamental_data.fees - revenue_data.revenue), 0)) AS holder_revenue
+                FROM fundamental_data
+                LEFT JOIN da_metrics USING (date)
+                LEFT JOIN revenue_data USING (date)
+                LEFT JOIN market_data USING (date)
+                GROUP BY 1
+            )
+
             SELECT 
-                DATE_TRUNC(MONTH, fundamental_data.date) AS date
-                , SUM(COALESCE(fundamental_data.fees, 0) + COALESCE(da_metrics.blob_fees, 0) + COALESCE((fundamental_data.fees - revenue_data.revenue), 0)) AS holder_revenue
-            FROM fundamental_data
-            LEFT JOIN da_metrics USING (date)
-            LEFT JOIN revenue_data USING (date)
-            LEFT JOIN market_data USING (date)
-            GROUP BY 1
-        )
-
-        SELECT 
-            date
-            , (circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price AS net_emissions
-            , h.holder_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price) AS token_holder_value_accrual
-            , net_emissions / h.holder_revenue AS net_emissions_to_holder_revenue
-        FROM monthly_supply
-        LEFT JOIN holder_revenue h USING (date)
-        LEFT JOIN market_data p USING (date)
-)
+                date
+                , (circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price AS net_emissions
+                , h.holder_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price) AS token_holder_value_accrual
+                , net_emissions / h.holder_revenue AS net_emissions_to_holder_revenue
+            FROM monthly_supply
+            LEFT JOIN holder_revenue h USING (date)
+            LEFT JOIN market_data p USING (date)
+    )
+    , stablecoin_fees_data AS ({{ get_stablecoin_fees("ethereum") }})
 
 select
     date_spine.date
@@ -271,6 +272,14 @@ select
     , net_emissions_holder_revenue.token_holder_value_accrual
     , net_emissions_holder_revenue.net_emissions_to_holder_revenue
 
+    -- Stablecoin Fees
+    , stablecoin_fees_data.stablecoin_fees
+    , stablecoin_fees_data.stablecoin_fees_native
+    , stablecoin_fees_data.avg_stablecoin_fees
+    , stablecoin_fees_data.avg_stablecoin_fees_native
+    , stablecoin_fees_data.median_stablecoin_fees
+    , stablecoin_fees_data.median_stablecoin_fees_native
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -297,6 +306,7 @@ LEFT JOIN adjusted_dau_metrics USING (date)
 LEFT JOIN application_fees USING (date)
 LEFT JOIN avg_tx_value avg USING (date)
 LEFT JOIN net_emissions_holder_revenue USING (date)
+LEFT JOIN stablecoin_fees_data USING (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())

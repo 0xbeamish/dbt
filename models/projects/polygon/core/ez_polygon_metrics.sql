@@ -87,6 +87,8 @@ with
         FROM {{ ref("fact_polygon_supply") }}
     )
 
+    , stablecoin_fees_data AS ({{ get_stablecoin_fees("polygon") }})
+
 SELECT
     date_spine.date
     , 'polygon' AS artemis_id
@@ -194,6 +196,14 @@ SELECT
         else pol_market_data.token_turnover_fdv
     end as token_turnover_fdv
 
+    -- Stablecoin Fees
+    , stablecoin_fees_data.stablecoin_fees
+    , stablecoin_fees_data.stablecoin_fees_native
+    , stablecoin_fees_data.avg_stablecoin_fees
+    , stablecoin_fees_data.avg_stablecoin_fees_native
+    , stablecoin_fees_data.median_stablecoin_fees
+    , stablecoin_fees_data.median_stablecoin_fees_native
+
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -215,6 +225,7 @@ LEFT JOIN bridge_daa_metrics USING (date)
 LEFT JOIN polygon_dex_volumes USING (date)
 LEFT JOIN token_incentives USING (date)
 LEFT JOIN supply_data USING (date)
+LEFT JOIN stablecoin_fees_data USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())
