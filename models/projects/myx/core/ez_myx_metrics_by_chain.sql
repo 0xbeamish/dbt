@@ -1,0 +1,81 @@
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="MYX",
+        database="myx",
+        schema="core",
+        alias="ez_metrics_by_chain",
+        tags=["ez_metrics"],
+    )
+}}
+
+WITH 
+    trading_volume AS (
+        SELECT 
+            date
+            , chain
+            , SUM(trading_volume) AS perp_volume
+        FROM {{ ref("fact_myx_trading_volume") }}
+        GROUP BY 1, 2
+    )
+    , trading_fees AS (
+        SELECT 
+            date
+            , chain
+            , SUM(fees) AS perp_fees
+            , SUM(revenue) AS revenue
+            , SUM(lp_fee_allocation) AS lp_fee_allocation
+            , SUM(treasury_fee_allocation) AS treasury_fee_allocation
+        FROM {{ ref("fact_myx_fees_revenue") }}
+        GROUP BY 1, 2
+    )
+    , tvl AS (
+        SELECT 
+            date
+            , chain
+            , SUM(tvl) AS tvl
+        FROM {{ ref("fact_myx_tvl") }}
+        GROUP BY 1, 2  
+    )
+    , date_chain_spine AS (
+        SELECT 
+            date
+            , chain
+        FROM {{ ref("dim_date_spine") }}
+        CROSS JOIN (SELECT DISTINCT chain FROM (
+                                            SELECT DISTINCT chain FROM trading_volume 
+                                            UNION
+                                            SELECT DISTINCT chain FROM trading_fees 
+                                            UNION 
+                                            SELECT DISTINCT chain FROM tvl
+                                            )
+                    )
+        WHERE date >= (SELECT MIN(date) FROM trading_volume)
+        AND date < to_date(sysdate())
+    )
+    SELECT 
+        date_chain_spine.date
+        , date_chain_spine.chain
+
+        -- Standardized Metrics
+
+        -- Usage Data
+        , LAST_VALUE(tvl.tvl IGNORE NULLS) OVER (
+            PARTITION BY date_chain_spine.chain
+            ORDER BY date_chain_spine.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS tvl
+        , trading_volume.perp_volume
+
+        -- Fee Data
+        , trading_fees.perp_fees
+        , trading_fees.lp_fee_allocation
+        , trading_fees.treasury_fee_allocation
+
+        -- Financial Statements
+        , trading_fees.revenue
+        , trading_fees.revenue AS earnings
+    FROM date_chain_spine
+    LEFT JOIN trading_volume USING (date, chain)
+    LEFT JOIN trading_fees USING (date, chain)
+    LEFT JOIN tvl USING (date, chain)

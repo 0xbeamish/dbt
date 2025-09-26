@@ -1,0 +1,9 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_myx_trading_volume
+      - name: raw_myx_trading_fees
+      - name: raw_myx_lp_assets
+      - name: raw_myx_pairs

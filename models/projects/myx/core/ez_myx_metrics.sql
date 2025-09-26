@@ -1,0 +1,110 @@
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="MYX",
+        database="myx",
+        schema="core",
+        alias="ez_metrics",
+        incremental_strategy="merge",
+        unique_key="date",
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=var("full_refresh", false),
+        tags=["ez_metrics"]
+    )
+}}
+
+{% set backfill_date = var("backfill_date", None) %}
+
+WITH 
+    trading_volume AS (
+        SELECT 
+            date
+            , SUM(trading_volume) AS perp_volume
+        FROM {{ ref("fact_myx_trading_volume") }}
+        GROUP BY 1
+    )
+    , trading_fees AS (
+        SELECT 
+            date
+            , SUM(fees) AS perp_fees
+            , SUM(revenue) AS revenue
+            , SUM(lp_fee_allocation) AS lp_fee_allocation
+            , SUM(treasury_fee_allocation) AS treasury_fee_allocation
+        FROM {{ ref("fact_myx_fees_revenue") }}
+        GROUP BY 1
+    )
+    , tvl AS (
+        SELECT 
+            date
+            , SUM(tvl) AS tvl
+        FROM {{ ref("fact_myx_tvl") }}
+        GROUP BY 1  
+    )
+    , market_data AS ({{ get_coingecko_metrics("myx-finance") }})
+    , supply_data AS (
+        SELECT 
+            date
+            , total_supply_native
+            , issued_supply_native
+            , circulating_supply_native
+        FROM {{ ref("fact_myx_supply_data") }}
+    )
+    , date_spine AS (
+        SELECT 
+            date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= (SELECT MIN(date) FROM {{ ref("fact_myx_trading_volume") }})
+        AND date < to_date(sysdate())
+    )
+    SELECT 
+        date_spine.date
+        , 'myx' AS artemis_id
+
+        -- Standardized Metrics
+
+        -- Market Data
+        , market_data.price
+        , market_data.market_cap
+        , market_data.fdmc
+        , market_data.token_volume
+
+        -- Usage Data
+        , LAST_VALUE(tvl.tvl IGNORE NULLS) OVER (
+            ORDER BY date_spine.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS tvl
+        , trading_volume.perp_volume
+
+        -- Fee Data
+        , trading_fees.perp_fees
+        , trading_fees.lp_fee_allocation
+        , trading_fees.treasury_fee_allocation
+
+        -- Financial Statements
+        , trading_fees.revenue
+        , trading_fees.revenue AS earnings
+
+        -- Supply Data
+        , supply_data.total_supply_native
+        , supply_data.issued_supply_native
+        , supply_data.circulating_supply_native
+
+        -- Turnover Metrics
+        , market_data.token_turnover_circulating
+        , market_data.token_turnover_fdv
+
+        -- timestamp columns
+        , sysdate() as created_on
+        , sysdate() as modified_on
+    FROM date_spine
+    LEFT JOIN trading_volume USING (date)
+    LEFT JOIN trading_fees USING (date)
+    LEFT JOIN tvl USING (date)
+    LEFT JOIN market_data USING (date)
+    LEFT JOIN supply_data USING (date)
+    WHERE true
+    {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+    AND date_spine.date < to_date(sysdate())
+
