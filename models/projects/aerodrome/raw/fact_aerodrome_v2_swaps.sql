@@ -16,48 +16,15 @@ WITH pools AS (
         tick_spacing
     FROM {{ ref('fact_aerodrome_v2_pools') }}
 ),
-pool_fees AS (
-   WITH default_fees AS (
-       SELECT
-            pool_address,
-            CASE 
-                WHEN tick_spacing = 1 THEN 0.0001    -- CL1: 1bp
-                WHEN tick_spacing = 10 THEN 0.0005   -- CL10: 5bps 
-                WHEN tick_spacing = 50 THEN 0.0005   -- CL50: 5bps
-                WHEN tick_spacing = 100 THEN 0.0005  -- CL100: 5bps
-                WHEN tick_spacing = 200 THEN 0.003   -- CL200: 30bps
-                WHEN tick_spacing = 2000 THEN 0.01   -- CL2000: 100bps
-                ELSE 0.003                          -- Default
-            END as default_fee_rate,
-            CASE
-                WHEN tick_spacing >= 100 THEN FALSE
-                ELSE TRUE
-            END as is_stable_pool
-       FROM pools
-   ),
-   custom_fees AS (
-       SELECT 
-           LOWER(DECODED_LOG:pool::string) as pool, 
-           DECODED_LOG:fee::integer / 1e6 as fee_rate,
-           block_timestamp,
-           ROW_NUMBER() OVER (PARTITION BY DECODED_LOG:pool::string ORDER BY block_timestamp DESC) as rn
-       FROM BASE_FLIPSIDE.core.ez_decoded_event_logs
-       WHERE CONTRACT_ADDRESS = LOWER('0xf4171b0953b52fa55462e4d76eca1845db69af00')
-       AND EVENT_NAME = 'SetCustomFee'
-   )
-   SELECT 
-       df.pool_address,
-       CASE
-           WHEN cf.fee_rate IS NOT NULL THEN cf.fee_rate  
-           ELSE df.default_fee_rate                       
-       END as fee_rate,      
-       df.is_stable_pool,
-       cf.block_timestamp,
-       cf.rn
-   FROM default_fees df
-   LEFT JOIN custom_fees cf 
-       ON df.pool_address = cf.pool 
-       AND cf.rn = 1
+
+pool_types AS (
+    SELECT
+        pool_address,
+        CASE
+            WHEN tick_spacing >= 100 THEN FALSE
+            ELSE TRUE
+        END as is_stable_pool
+    FROM pools
 ),
 swap_events AS (
     SELECT 
@@ -89,12 +56,15 @@ swap_events AS (
             THEN ABS(TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)))
             ELSE ABS(TRY_CAST(DECODED_LOG:amount1::string AS DECIMAL(38,0)))
         END as amount_out_native,
-        COALESCE(f.fee_rate, 0.003) as swap_fee_pct
+        pf.fee as swap_fee_pct
     FROM BASE_FLIPSIDE.core.ez_decoded_event_logs e
     INNER JOIN pools p
         ON e.CONTRACT_ADDRESS = p.pool_address
-    LEFT JOIN pool_fees f 
+    LEFT JOIN pool_types f 
         ON p.pool_address = f.pool_address 
+    LEFT JOIN {{ ref('fact_aerodrome_pool_fees') }} pf
+        ON LOWER(p.pool_address) = LOWER(pf.pool)
+        AND pf.date = DATE_TRUNC('day', e.BLOCK_TIMESTAMP)
     WHERE e.EVENT_NAME ILIKE 'Swap'
 ),
 prices_and_decimals AS (
