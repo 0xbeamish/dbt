@@ -96,7 +96,9 @@ SELECT
     , (fundamental_data.fees_native * eth_price.price) - expenses_data.l1_data_cost AS foundation_fee_allocation
 
     -- Financial Statements
+    , 0 as passive_revenue
     , 0 as revenue
+    , 0 as earnings
 
     -- Developer metrics
     , contract_data.weekly_contracts_deployed

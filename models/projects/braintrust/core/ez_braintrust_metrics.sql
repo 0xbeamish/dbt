@@ -40,7 +40,9 @@ SELECT
     market_metrics.token_turnover_fdv,
 
     -- Financial Metrics
+    coalesce(revenue.revenue, 0) as passive_revenue, 
     coalesce(revenue.revenue, 0) as revenue
+    
 
     -- Timetamp Columns
     , sysdate() as created_on

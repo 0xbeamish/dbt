@@ -56,7 +56,8 @@ select
     , market_metrics.token_volume
 
     -- Financial Data
-    , decentraland_revenue.revenue
+    , decentraland_revenue.revenue AS passive_revenue
+    , decentraland_revenue.revenue AS revenue
 
     -- Supply Data
     , decentraland_supply_data.total_supply_native

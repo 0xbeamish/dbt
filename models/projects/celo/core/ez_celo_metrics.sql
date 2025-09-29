@@ -58,6 +58,7 @@ select
     , revenue AS burned_fee_allocation
 
     -- Financial Metrics
+    , revenue AS passive_revenue
     , revenue
 
     -- Developer Metrics

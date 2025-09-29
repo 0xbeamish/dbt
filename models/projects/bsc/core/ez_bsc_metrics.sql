@@ -100,7 +100,9 @@ SELECT
     , supply_data.circulating_supply_native
 
     -- Financial Statements
-    , fundamental_data.fees * .1 AS revenue
+    , fundamental_data.fees * .1 AS passive_revenue
+    , fundamental_data.fees * .9 AS active_revenue
+    , fundamental_data.fees AS revenue
     , revenue AS earnings
 
     -- Developer metrics

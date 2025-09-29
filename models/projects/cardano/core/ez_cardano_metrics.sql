@@ -84,8 +84,9 @@ select
     , f.fees
 
     --Financial Statement
-    , f.revenue_native
-    , f.revenue
+    , f.revenue AS passive_revenue
+    , f.fees - f.revenue AS active_revenue
+    , f.fees AS revenue
 
     --Supply Data
     , f.gross_emissions_native

@@ -36,6 +36,12 @@ column_definitions:
       - artemis_gaap
       - override
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of $GEOD in USD"
@@ -79,6 +85,7 @@ models:
       - *fees
       - *foundation_fee_allocation
       - *market_cap
+      - *passive_revenue
       - *price
       - *revenue
       - *token_turnover_circulating
@@ -100,7 +107,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_geodnet_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_geodnet_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_geodnet_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_geodnet_metrics_by_chain

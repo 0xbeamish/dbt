@@ -90,7 +90,9 @@ select
     , bonkbot_metrics.overall_bonk_burned as burns_native
     , bonkbot_metrics.overall_bonk_burned * price_data.price as burns
     , coalesce(bonkbot_metrics.bonk_burned, 0) + coalesce(letsbonk_metrics.buybacks_native, 0) as revenue_native
-    , coalesce(bonkbot_metrics.bonk_burned * price_data.price, 0) + coalesce(letsbonk_metrics.buybacks, 0) as revenue
+    , coalesce(bonkbot_metrics.bonk_burned * price_data.price, 0) + coalesce(letsbonk_metrics.buybacks, 0) as passive_revenue
+    , passive_revenue as revenue
+    , revenue as earnings
 
     --Supply Data
     , bonk_supply_data.max_supply_native

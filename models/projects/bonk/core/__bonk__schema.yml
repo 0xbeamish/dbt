@@ -24,6 +24,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  earnings: &earnings
+    name: earnings
+    description: "The total earnings generated to tokenholders defined as revenue less expenses"
+    tags:
+      - artemis_gaap
+
   fdmc: &fdmc
     name: fdmc
     description: "The fully diluted market cap of a token in USD"
@@ -61,6 +67,12 @@ column_definitions:
   outstanding_supply_native: &outstanding_supply_native
     name: outstanding_supply_native
     description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -121,6 +133,7 @@ models:
       - *buybacks
       - *buybacks_native
       - *circulating_supply_native
+      - *earnings
       - *fdmc
       - *fees
       - *launchpad_dau
@@ -129,6 +142,7 @@ models:
       - *market_cap
       - *max_supply_native
       - *outstanding_supply_native
+      - *passive_revenue
       - *price
       - *revenue
       - *spot_volume
@@ -150,7 +164,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bonk_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bonk_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_bonk_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_bonk_metrics_by_bucket

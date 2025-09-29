@@ -34,7 +34,13 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
+    tags:
+      - artemis_gaap
+
+  earnings: &earnings
+    name: earnings
+    description: "The total earnings generated to tokenholders defined as revenue less expenses"
     tags:
       - artemis_gaap
 
@@ -50,7 +56,7 @@ column_definitions:
 
   foundation_fee_allocation: &foundation_fee_allocation
     name: foundation_fee_allocation
-    description: "Revenue allocated to a foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
+    description: "Fees allocated to a centralized foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
     tags:
       - artemis_gaap
 
@@ -63,6 +69,12 @@ column_definitions:
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of a token in USD"
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -128,11 +140,13 @@ models:
       - *chain_txns
       - *chain_wau
       - *circulating_supply_native
+      - *earnings
       - *fdmc
       - *fees
       - *foundation_fee_allocation
       - *l1_fee_allocation
       - *market_cap
+      - *passive_revenue
       - *premine_unlocks_native
       - *price
       - *revenue
@@ -158,6 +172,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_blast_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_blast_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_blast_metrics table occurring after consecutive non-null values"
           severity: warn

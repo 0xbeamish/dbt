@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   artemis_stablecoin_dau: &artemis_stablecoin_dau
     name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"
@@ -160,6 +166,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -286,6 +298,7 @@ models:
   - name: ez_bsc_metrics
     description: "This table stores metrics for the BSC protocol"
     columns:
+      - *active_revenue
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
@@ -318,6 +331,7 @@ models:
       - *p2p_stablecoin_tokenholder_count
       - *p2p_stablecoin_transfer_volume
       - *p2p_stablecoin_txns
+      - *passive_revenue
       - *price
       - *returning_users
       - *revenue
@@ -354,7 +368,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bsc_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bsc_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_bsc_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_bsc_stablecoin_metrics_by_address_with_labels

@@ -161,7 +161,8 @@ SELECT
     , ena_fees.staking_fee_allocation AS staking_fee_allocation
 
     -- Financial Statements
-    , 0 as revenue
+    , 0 as passive_revenue
+    , 0 AS revenue
     , susde_revenue.susde_revenue AS susde_revenue
 
     -- Stablecoin Data 

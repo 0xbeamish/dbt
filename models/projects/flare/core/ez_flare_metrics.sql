@@ -98,6 +98,8 @@ select
     , issued_supply_metrics.circulating_supply as circulating_supply_native
 
     -- Financial Statement Metrics
+    , 0 AS passive_revenue
+    , fees.fees_usd AS active_revenue
     , fees.fees_usd AS revenue
 
     --Token Turnover Data

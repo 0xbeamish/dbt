@@ -62,6 +62,7 @@ select
     , fundamental_data.cost AS l1_fee_allocation
 
     -- Financial Statements
+    , 0 AS passive_revenue
     , 0 AS revenue
 
     -- Turnover Data

@@ -51,7 +51,8 @@ SELECT
     , revenue_data.fees * 0.2 AS foundation_fee_allocation
 
     -- Financial Statements
-    , revenue_data.revenue
+    , revenue_data.revenue AS passive_revenue
+    , revenue_data.revenue AS revenue
 
     -- Turnover Data
     , market_data.token_turnover_circulating
