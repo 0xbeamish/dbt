@@ -4,6 +4,10 @@
 version: 2
 
 column_definitions:
+  bribes: &bribes
+    name: bribes
+    description: "The amount of non-community launch incentives paid to veAERO holders"
+
   buybacks: &buybacks
     name: buybacks
     description: "The amount tokens actually bought back by the protocol (USD)."
@@ -23,6 +27,10 @@ column_definitions:
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
+
+  community_launch_incentives: &community_launch_incentives
+    name: community_launch_incentives
+    description: "The amount of community launch incentives paid to veAERO holders"
 
   earnings: &earnings
     name: earnings
@@ -161,10 +169,12 @@ models:
   - name: ez_aerodrome_metrics
     description: "This table stores metrics for the AERODROME protocol"
     columns:
+      - *bribes
       - *buybacks
       - *buybacks_native
       - *capital_efficiency
       - *circulating_supply_native
+      - *community_launch_incentives
       - *earnings
       - *fdmc
       - *fees

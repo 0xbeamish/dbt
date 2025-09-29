@@ -82,6 +82,7 @@ SELECT
     , cre.from_address
     , cre.reward_token
     , p.symbol
+    , CASE WHEN cre.reward_token IN (SELECT clt.contract_address FROM {{ ref('fact_aerodrome_community_launch_tokens')}} clt) THEN 'community_launch' ELSE 'bribes' END AS incentive_type
     , (cre.amount / POW(10, COALESCE(clt.decimals, p.decimals))) * COALESCE(cl.price, p.price) AS amount_usd
 FROM claim_rewards_events cre
 LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
