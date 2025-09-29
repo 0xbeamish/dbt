@@ -26,7 +26,7 @@ with distinct_tokens as (
         , quote_asset
         , from_address
         , margin_summary_account_value AS value -- this is the account's balance
-    FROM {{ source('HYPERLIQUID_DATA', 'fact_hyperliquid_perp_balances') }}
+    FROM {{ source('PC_DBT_DB', 'fact_hyperliquid_perp_balances') }}
     WHERE quote_asset IN (SELECT token FROM distinct_tokens)
     QUALIFY ROW_NUMBER() OVER (PARTITION BY date, from_address, quote_asset ORDER BY timestamp DESC) = 1
 )
@@ -47,7 +47,7 @@ with distinct_tokens as (
         , base_asset
         , from_address
         , total AS value
-    FROM {{ source('HYPERLIQUID_DATA', 'fact_hyperliquid_spot_balances') }}
+    FROM {{ source('PC_DBT_DB', 'fact_hyperliquid_spot_balances') }}
     WHERE base_asset IN (SELECT token FROM distinct_tokens)
     AND from_address != '0x200000000000000000000000000000000000010c' -- removing system address showing 184B
     QUALIFY ROW_NUMBER() OVER (PARTITION BY date, from_address, base_asset ORDER BY timestamp DESC) = 1

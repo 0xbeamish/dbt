@@ -43,7 +43,7 @@ sources:
       - name: tokens
       - name: universe
 
-  - name: HYPERLIQUID_DATA
+  - name: PC_DBT_DB
     schema: PROD
     database: PC_DBT_DB
     tables:

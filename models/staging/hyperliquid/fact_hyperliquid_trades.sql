@@ -56,7 +56,7 @@ select
     , start_position
     , price
     , size
-from {{ source("HYPERLIQUID_DATA", "fact_hyperliquid_node_fills_hourly")}}
+from {{ source("PC_DBT_DB", "fact_hyperliquid_node_fills_hourly")}}
 where date > '2025-08-25'
 {% if is_incremental() %}
     and trade_timestamp >= (select dateadd('day', -1, max(trade_timestamp)) from {{ this }})

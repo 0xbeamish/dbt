@@ -22,7 +22,7 @@ WITH quote_assets AS (
         , quote_asset
         , margin_used
         , leverage_type
-    FROM {{ source('HYPERLIQUID_DATA', 'fact_hyperliquid_perp_balances') }}
+    FROM {{ source('PC_DBT_DB', 'fact_hyperliquid_perp_balances') }}
     WHERE leverage_type = 'isolated'
     QUALIFY ROW_NUMBER() OVER (PARTITION BY date, from_address, base_asset ORDER BY timestamp DESC) = 1
 )
@@ -35,7 +35,7 @@ WITH quote_assets AS (
         , quote_asset
         , cross_maintenance_margin_used AS margin_used -- using cross_maintenance_margin_used here because it's the amount of collateral that is required to maintain all cross positions
         , leverage_type
-    FROM {{ source('HYPERLIQUID_DATA', 'fact_hyperliquid_perp_balances') }}
+    FROM {{ source('PC_DBT_DB', 'fact_hyperliquid_perp_balances') }}
     WHERE leverage_type = 'cross'
     QUALIFY ROW_NUMBER() OVER (PARTITION BY date, from_address ORDER BY timestamp DESC) = 1 -- don't need to look at base_asset here because cross_maintenance_margin applies across all cross positions
 )
@@ -60,7 +60,7 @@ WITH quote_assets AS (
     SELECT DISTINCT
         date 
         , from_address
-    FROM {{ source('HYPERLIQUID_DATA', 'fact_hyperliquid_node_order_statuses_hourly') }}
+    FROM {{ source('PC_DBT_DB', 'fact_hyperliquid_node_order_statuses_hourly') }}
 )
 
 , total_spot_balances AS (
@@ -68,7 +68,7 @@ WITH quote_assets AS (
         sb.date
         , sb.base_asset -- need to use base_asset here because this represents the actual spot holding
         ,  SUM(sb.total) AS total
-    FROM {{ source('HYPERLIQUID_DATA', 'fact_hyperliquid_spot_balances') }} sb
+    FROM {{ source('PC_DBT_DB', 'fact_hyperliquid_spot_balances') }} sb
     WHERE EXISTS (
         SELECT 1
         FROM active_users au
@@ -103,7 +103,7 @@ WITH quote_assets AS (
             , from_address
             , quote_asset 
             , margin_summary_account_value AS value 
-        FROM {{ source('HYPERLIQUID_DATA', 'fact_hyperliquid_perp_balances') }}
+        FROM {{ source('PC_DBT_DB', 'fact_hyperliquid_perp_balances') }}
         WHERE from_address IN (
             '0xdfc24b077bc1425ad1dea75bcb6f8158e10df303', -- HLP
             '0x010461c14e146ac35fe42271bdc1134ee31c703a', -- HLP Strategy A
