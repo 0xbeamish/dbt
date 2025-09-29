@@ -26,6 +26,7 @@ tickers AS (
   SELECT
     l.date,
     t.value:"contractName"::string AS contractName,
+    t.value:"oraclePrice"::float as price,
     t.value:"openInterest"::float  AS open_interest
   FROM latest_per_day l,
        LATERAL FLATTEN(input => j) t
@@ -35,13 +36,14 @@ normalized AS (
     date,
     REGEXP_REPLACE(REPLACE(contractName, 'USD',''), '\\d+$', '') AS symbol,
     contractName,
+    price,
     open_interest
   FROM tickers
 )
 SELECT
   date,
   symbol,
-  SUM(open_interest) AS open_interest,
+  SUM(price * open_interest) AS open_interest,
   LISTAGG(DISTINCT contractName, ',') WITHIN GROUP (ORDER BY contractName) AS merged_from
 FROM normalized
 GROUP BY 1, 2
