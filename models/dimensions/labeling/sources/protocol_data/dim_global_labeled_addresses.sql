@@ -30,6 +30,8 @@ with unioned_labels as (
                 ref("fact_kamino_lending_pools"),
                 ref("fact_maple_treasury_accounts"),
                 ref("fact_drift_trade_pools"),
+                ref("fact_pumpfun_amm_pools"),
+                ref("fact_pumpfun_treasury_accounts"),
                 ref("fact_metaplex_treasury_accounts"),
                 ref("fact_driftsol_stake_accounts"),
                 ref("fact_marinadesol_stake_accounts"),

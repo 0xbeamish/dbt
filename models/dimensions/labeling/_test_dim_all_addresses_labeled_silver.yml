@@ -28,7 +28,8 @@ models:
                   "lst_pool",
                   "lending_pool",
                   "treasury_pool",
-                  "native_staking_pool"
+                  "native_staking_pool",
+                  "amm_pool"
                 ]
               quote_values: true
               where: "type is not null"
