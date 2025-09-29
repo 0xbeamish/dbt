@@ -3,6 +3,10 @@
         materialized="incremental",
         snowflake_warehouse="MEDIUM",
         unique_key=["transaction_hash", "trade_id", "order_id"],
+        tags=["realtime"],
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.trade_timestamp >= dateadd(day, -3, sysdate())"
+        ]
     )
 }}
 
@@ -29,7 +33,7 @@ select
 from {{ ref("fact_hyperliquid_trades_hyperliquid_public")}}
 where date <= '2025-08-25'
 {% if is_incremental() %}
-    and trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
+    and trade_timestamp >= (select dateadd('day', -1, max(trade_timestamp)) from {{ this }})
 {% endif %}
 union all
 select 
@@ -55,5 +59,5 @@ select
 from {{ source("HYPERLIQUID_DATA", "fact_hyperliquid_node_fills_hourly")}}
 where date > '2025-08-25'
 {% if is_incremental() %}
-    and trade_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
+    and trade_timestamp >= (select dateadd('day', -1, max(trade_timestamp)) from {{ this }})
 {% endif %}

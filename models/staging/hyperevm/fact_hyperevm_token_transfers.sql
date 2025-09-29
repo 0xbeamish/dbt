@@ -1,2 +1,10 @@
-{{ config(snowflake_warehouse="HYPEREVM", materialized="incremental", unique_key=["transaction_hash", "event_index"]) }}
-{{ token_transfer_events('hyperevm') }}
+{{ config(
+    snowflake_warehouse="HYPEREVM",
+    materialized="incremental",
+    unique_key=["transaction_hash", "event_index"],
+    tags=["realtime"],
+    incremental_predicates = [
+        "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -3, sysdate())"
+    ]
+) }}
+{{ token_transfer_events('hyperevm', realtime=True) }}
