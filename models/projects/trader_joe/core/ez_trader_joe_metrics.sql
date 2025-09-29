@@ -86,7 +86,10 @@ select
     , protocol_data.fees as fees
 
     -- Financial Statement
-    , supply_data.burns_native as revenue
+    , supply_data.burns_native as revenue_native
+    , supply_data.burns_native * market_metrics.price as passive_revenue
+    , fees * 0.0005 as active_revenue
+    , passive_revenue + active_revenue as revenue
     , token_incentives.token_incentives
     , revenue - token_incentives.token_incentives as earnings
 

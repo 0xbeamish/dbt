@@ -100,6 +100,7 @@ select
     , fundamental_data.revenue AS treasury_fee_allocation
 
     -- Financial Statements
+    , fundamental_data.revenue as passive_revenue
     , fundamental_data.revenue
     , fundamental_data.revenue AS earnings
 

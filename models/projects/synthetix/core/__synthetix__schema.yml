@@ -4,6 +4,18 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
+  dao_fee_allocation: &dao_fee_allocation
+    name: dao_fee_allocation
+    description: "Fees allocated to a decentralized autonomous organization (DAO) affiliated with the protocol, governed by tokenholder voting and used for grants, partnerships, operations, or legal activities."
+    tags:
+      - artemis_gaap
+
   earnings: &earnings
     name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -27,7 +39,7 @@ column_definitions:
 
   lp_fee_allocation: &lp_fee_allocation
     name: lp_fee_allocation
-    description: "Revenue distributed to liquidity providers of the protocol."
+    description: "Fees distributed to liquidity providers of the protocol."
     tags:
       - artemis_gaap
 
@@ -62,6 +74,12 @@ column_definitions:
     tags:
       - override
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   perp_dau: &perp_dau
     name: perp_dau
     description: "The number of unique traders on Synthetix"
@@ -93,13 +111,7 @@ column_definitions:
 
   staking_fee_allocation: &staking_fee_allocation
     name: staking_fee_allocation
-    description: "Revenue distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
-    tags:
-      - artemis_gaap
-
-  token_fee_allocation: &token_fee_allocation
-    name: token_fee_allocation
-    description: "The share of protocol revenue accrued to token holders of the protocol."
+    description: "Fees distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
     tags:
       - artemis_gaap
 
@@ -130,13 +142,19 @@ column_definitions:
       - artemis_gaap
       - override
 
+  tokenholder_fee_allocation: &tokenholder_fee_allocation
+    name: tokenholder_fee_allocation
+    description: "Fees allocated to token holders of the protocol."
+    tags:
+      - artemis_gaap
+
   treasury: &treasury
     name: treasury
     description: "The USD value in the protocol treasury"
 
   treasury_fee_allocation: &treasury_fee_allocation
     name: treasury_fee_allocation
-    description: "Revenue allocated to the protocol's treasury for future use, including development, growth, or governance."
+    description: "Fees allocated to the protocol's treasury for future use, including development, growth, or governance."
     tags:
       - artemis_gaap
 
@@ -174,7 +192,6 @@ models:
       - *perp_dau
       - *perp_volume
       - *staking_fee_allocation
-      - *token_fee_allocation
       - *token_incentives
       - *treasury
       - *treasury_fee_allocation
@@ -212,7 +229,6 @@ models:
       - *own_token_treasury
       - *own_token_treasury_native
       - *staking_fee_allocation
-      - *token_fee_allocation
       - *treasury
       - *treasury_fee_allocation
       - *treasury_native
@@ -242,6 +258,8 @@ models:
   - name: ez_synthetix_metrics
     description: "This table stores metrics for the SYNTHETIX protocol"
     columns:
+      - *active_revenue
+      - *dao_fee_allocation
       - *earnings
       - *fdmc
       - *fees
@@ -250,6 +268,7 @@ models:
       - *market_cap
       - *net_treasury
       - *own_token_treasury
+      - *passive_revenue
       - *perp_dau
       - *perp_fees
       - *price
@@ -259,6 +278,7 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *tokenholder_fee_allocation
       - *treasury
       - *tvl
     tests:
@@ -277,6 +297,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_synthetix_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_synthetix_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_synthetix_metrics table occurring after consecutive non-null values"
           severity: warn

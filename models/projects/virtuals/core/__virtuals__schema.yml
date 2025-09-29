@@ -34,6 +34,18 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
     description: "The amount of native tokens unlocked from premine"
@@ -119,6 +131,8 @@ models:
       - *fees
       - *market_cap
       - *max_supply_native
+      - *outstanding_supply_native
+      - *passive_revenue
       - *premine_unlocks_native
       - *price
       - *revenue
@@ -146,8 +160,8 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
-      - dbt_utils.expression_is_true: 
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_virtuals_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+      - dbt_utils.expression_is_true:
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_virtuals_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_virtuals_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_virtuals_metrics_by_chain

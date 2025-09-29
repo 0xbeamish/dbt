@@ -156,7 +156,7 @@ SELECT
     --Financial Statement
     , 0 as revenue_native
     , 0 as revenue
-    , coalesce(token_incentives_usd, 0) as token_incentives
+    , coalesce(token_incentives_usd, 0) as e
     , 0 as operating_expenses
     , coalesce(revenue, 0) - coalesce(token_incentives_usd, 0) as earnings
 

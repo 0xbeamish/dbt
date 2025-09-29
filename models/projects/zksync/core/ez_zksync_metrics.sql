@@ -104,6 +104,7 @@ select
     
     -- Financial Statement
     , revenue_data.revenue_native as revenue_native
+    , revenue_data.revenue as passive_revenue
     , revenue_data.revenue as revenue
 
     -- Bridge Metrics

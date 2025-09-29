@@ -91,7 +91,8 @@ select
     , virtuals_fees.tax_usd as treasury_fee_allocation
 
     -- Financial Statement
-    , virtuals_fees.tax_usd as revenue
+    , treasury_fee_allocation as passive_revenue
+    , passive_revenue as revenue
 
     -- Supply Metrics
     , virtuals_supply_data.max_supply_native

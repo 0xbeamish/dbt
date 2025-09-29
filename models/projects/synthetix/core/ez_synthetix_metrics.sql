@@ -143,6 +143,8 @@ SELECT
     , fee_sharing_fee_allocation AS staking_fee_allocation
 
     -- Financial Statements
+    , COALESCE(token_cashflow, 0) + COALESCE(treasury_cashflow, 0) passive_revenue
+    , COALESCE(fee_sharing_fee_allocation, 0) as active_revenue
     , COALESCE(token_cashflow, 0) + COALESCE(treasury_cashflow, 0) + COALESCE(fee_sharing_fee_allocation, 0) AS revenue
     , token_incentives AS token_incentives
     , COALESCE(revenue, 0) - COALESCE(token_incentives,0) AS earnings

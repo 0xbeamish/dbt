@@ -57,15 +57,18 @@ SELECT
     , fees
     , lp_fee_allocation
     , treasury_fee_allocation
+    , interest_fees as staking_fee_allocation
     , other_fee_allocation -- We can coalesce all the fees here as fees aren't expected to be non-zero everyday
     , buybacks_native
     , buybacks_native * market_metrics.price AS buybacks
     
     -- Financial Statements
-    , revenue
+    , staking_fee_allocation as passive_revenue
+    , treasury_fee_allocation as active_revenue
+    , passive_revenue + active_revenue as revenue
     , token_incentives
     , total_expenses
-    , earnings
+    , revenue - (token_incentives + total_expenses) as earnings
 
     -- Treasury Data
     , treasury

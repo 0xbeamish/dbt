@@ -83,14 +83,15 @@ select
     , usd0_metrics.usd0_tvl + usd0pp_metrics.usd0pp_tvl as tvl
 
     -- Fee Data
-    , (usual_fees.usualx_unstake_fees_daily) + (usual_fees.treasury_fee) + (usual_burn_mint.burns_native * market_metrics.price) + (usual_burn_mint.daily_treasury_usualstar * market_metrics.price) + (usual_burn_mint.daily_treasury_usualx * market_metrics.price) as fees
-    , (usual_fees.collateral_yield * market_metrics.price) + (usual_fees.treasury_fee) as treasury_fee_allocation
-    , (usual_burn_mint.burns_native * market_metrics.price) as burned_fee_allocation
-    , (usual_fees.usualx_unstake_fees_daily) + (usual_burn_mint.daily_treasury_usualstar * market_metrics.price) + (usual_burn_mint.daily_treasury_usualx * market_metrics.price) as staking_fee_allocation
+    , coalesce(usual_fees.usualx_unstake_fees_daily, 0) + coalesce(usual_fees.treasury_fee, 0) + coalesce(usual_burn_mint.burns_native * market_metrics.price, 0) + coalesce(usual_burn_mint.daily_treasury_usualstar * market_metrics.price, 0) + coalesce(usual_burn_mint.daily_treasury_usualx * market_metrics.price, 0) as fees
+    , coalesce(usual_fees.collateral_yield * market_metrics.price, 0) + coalesce(usual_fees.treasury_fee, 0) as treasury_fee_allocation
+    , coalesce(usual_burn_mint.burns_native * market_metrics.price, 0) as burned_fee_allocation
+    , coalesce(usual_fees.usualx_unstake_fees_daily, 0) + coalesce(usual_burn_mint.daily_treasury_usualstar * market_metrics.price, 0) + coalesce(usual_burn_mint.daily_treasury_usualx * market_metrics.price, 0) as staking_fee_allocation
 
     -- Financial Statement
-    , usual_fees.fees + (usual_fees.collateral_yield * market_metrics.price) + (usual_burn_mint.burns_native * market_metrics.price) as revenue -- revenue is the sum of fees, collateral yield, and burns
-    , (usual_fees.collateral_yield * market_metrics.price) as staking_revenue
+    , treasury_fee_allocation + burned_fee_allocation as passive_revenue
+    , staking_fee_allocation as active_revenue
+    , passive_revenue + active_revenue as revenue
 
     -- Stablecoin Data
     , usd0_metrics.stablecoin_txns

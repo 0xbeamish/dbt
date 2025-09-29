@@ -94,6 +94,7 @@ select
 
     -- Financial Statement Metrics
     , ton_apps_fundamental_data.fees_native / 2 as revenue_native
+    , (ton_apps_fundamental_data.fees_native * market_metrics.price) / 2 as passive_revenue
     , (ton_apps_fundamental_data.fees_native * market_metrics.price) / 2 as revenue
     
     -- Developer Metrics
