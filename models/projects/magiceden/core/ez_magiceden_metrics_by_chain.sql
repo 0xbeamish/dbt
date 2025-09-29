@@ -54,6 +54,7 @@ SELECT
     , COALESCE(supply_side_fees, 0) AS service_fee_allocation  
     
     -- Financial Metrics
+    , COALESCE(revenue, 0) AS passive_revenue
     , COALESCE(revenue, 0) AS revenue
 
 FROM date_spine

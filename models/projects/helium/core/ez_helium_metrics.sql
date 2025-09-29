@@ -80,7 +80,8 @@ select
     , revenue_data.hnt_burned as burned_fee_allocation_native
 
     -- Financial Metrics
-    , revenue_data.revenue
+    , coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0) as passive_revenue
+    , coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0) as revenue
 
     -- Supply Metrics
     , hnt_supply_metrics.max_supply_native

@@ -55,6 +55,7 @@ with
         , klend_fees_and_revenue.fees
 
         -- Financial Statements
+        , klend_fees_and_revenue.revenue as passive_revenue
         , klend_fees_and_revenue.revenue
     FROM date_spine
     LEFT JOIN kamino_tvl USING (date)

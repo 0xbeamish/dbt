@@ -101,6 +101,7 @@ select
     , expenses_data.l1_data_cost AS l1_fee_allocation
     
     -- Financial Metrics
+    , coalesce(fees, 0) - l1_data_cost as passive_revenue
     , coalesce(fees, 0) - l1_data_cost as revenue
     , coalesce(fees_native, 0) - l1_data_cost_native as revenue_native -- supply side: fees paid to squencer - fees paied to l1 (L2 Revenue)
     

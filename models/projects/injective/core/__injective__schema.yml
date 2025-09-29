@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"
@@ -88,6 +94,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
     description: "The amount of native tokens unlocked from premine"
@@ -138,6 +150,7 @@ models:
   - name: ez_injective_metrics
     description: "This table stores metrics for the INJECTIVE protocol"
     columns:
+      - *active_revenue
       - *burned_fee_allocation
       - *burns_native
       - *chain_avg_txn_fee
@@ -156,6 +169,7 @@ models:
       - *new_users
       - *other_fee_allocation
       - *outstanding_supply_native
+      - *passive_revenue
       - *premine_unlocks_native
       - *price
       - *returning_users
@@ -181,7 +195,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_injective_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_injective_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_injective_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_injective_metrics_by_category_v2

@@ -90,6 +90,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   perp_dau: &perp_dau
     name: perp_dau
     description: "The number of unique traders on Hyperliquid's perps exchange."
@@ -284,6 +290,7 @@ models:
       - *max_supply_native
       - *new_users
       - *outstanding_supply_native
+      - *passive_revenue
       - *perp_dau
       - *perp_fees
       - *perp_txns

@@ -73,6 +73,7 @@ with
         , klend_fees_and_revenue.fees
 
         -- Financial Statements
+        , klend_fees_and_revenue.revenue as passive_revenue
         , klend_fees_and_revenue.revenue
 
         -- Turnover Data

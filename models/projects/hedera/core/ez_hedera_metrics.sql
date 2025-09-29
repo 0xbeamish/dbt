@@ -45,6 +45,7 @@ SELECT
     , market_metrics.fdmc
     , market_metrics.token_volume
     -- Cash Flow Metrics
+    , 0 as passive_revenue
     , 0 as revenue
     -- Issued Supply Metrics
     , issued_supply_metrics.max_supply_native

@@ -66,7 +66,9 @@ select
     , f.revenue AS burned_fee_allocation
 
     -- Financial Metrics
-    , f.revenue
+    , f.fees - f.revenue as active_revenue
+    , f.revenue as passive_revenue
+    , f.revenue as revenue
 
     -- Developer Metrics
     , g.weekly_commits_core_ecosystem

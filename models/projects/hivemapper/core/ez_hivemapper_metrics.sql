@@ -108,6 +108,7 @@ SELECT
     , stats.burn_native as burned_fee_allocation_native
 
     -- Financial Metrics
+    , stats.revenue as passive_revenue
     , stats.revenue as revenue
 
     -- Turnover Metrics

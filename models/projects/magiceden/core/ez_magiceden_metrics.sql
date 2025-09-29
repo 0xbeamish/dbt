@@ -72,6 +72,7 @@ select
     , magiceden_metrics.revenue AS treasury_fee_allocation
     
     -- Financial Statements
+    , magiceden_metrics.revenue AS passive_revenue
     , magiceden_metrics.revenue AS revenue
     
     -- Turnover Metrics

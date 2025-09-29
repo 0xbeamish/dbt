@@ -145,6 +145,7 @@ select
     , fees_revenue_expenses.validator_fee_allocation as validator_fee_allocation
     
     -- Financial Statement
+    , fees_revenue_expenses.protocol_revenue as passive_revenue
     , fees_revenue_expenses.protocol_revenue as revenue
     , token_incentives_cte.token_incentives as token_incentives
     , token_incentives_cte.token_incentives as total_expenses

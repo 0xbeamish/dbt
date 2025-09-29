@@ -107,7 +107,9 @@ select
     , revenue.dapp_fees as other_fee_allocation
     
     -- Financial Metrics
-    , revenue.revenue as revenue
+    , revenue.auction_fees as passive_revenue
+    , fundamental_data.fees as active_revenue
+    , revenue.auction_fees + fundamental_data.fees as revenue
     , revenue.revenue_native as revenue_native
 
     -- Supply Metrics

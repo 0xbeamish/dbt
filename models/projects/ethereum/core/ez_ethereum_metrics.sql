@@ -224,9 +224,11 @@ select
 
     -- Financial Statements
     , revenue_data.revenue_native + COALESCE(da_metrics.blob_fees_native, 0) AS revenue_native
-    , revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0) AS revenue
+    , revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0) as passive_revenue
+    , fundamental_data.fees - revenue_data.revenue as active_revenue
+    , (revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0)) + (fundamental_data.fees - revenue_data.revenue) AS revenue
     , block_rewards_data.block_rewards_native * market_data.price AS token_incentives
-    , revenue_data.revenue - token_incentives AS earnings
+    , (revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0)) + (fundamental_data.fees - revenue_data.revenue) - token_incentives AS earnings
 
     -- Developer Data
     , github_data.weekly_commits_core_ecosystem

@@ -4,15 +4,15 @@
 version: 2
 
 column_definitions:
-  burned_fee_allocation: &burned_fee_allocation
-    name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
     tags:
       - artemis_gaap
 
-  burned_fee_allocation_native: &burned_fee_allocation_native
-    name: burned_fee_allocation_native
-    description: "The amount of native tokens burned"
+  burned_fee_allocation: &burned_fee_allocation
+    name: burned_fee_allocation
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -57,6 +57,12 @@ column_definitions:
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of a token in USD"
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -106,8 +112,8 @@ models:
   - name: ez_gnosis_metrics
     description: "This table stores metrics for the GNOSIS protocol"
     columns:
+      - *active_revenue
       - *burned_fee_allocation
-      - *burned_fee_allocation_native
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
@@ -118,6 +124,7 @@ models:
       - *fdmc
       - *fees
       - *market_cap
+      - *passive_revenue
       - *price
       - *revenue
       - *token_volume
@@ -127,6 +134,20 @@ models:
       - *weekly_developers_sub_ecosystem
     tests:
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_gnosis_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_gnosis_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_gnosis_metrics table occurring after consecutive non-null values"
           severity: warn
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

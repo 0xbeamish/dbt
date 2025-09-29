@@ -60,7 +60,8 @@ select
     , coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0) as burned_fee_allocation
 
     -- Financial Metrics
-    , revenue_data.revenue
+    , coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0)  as passive_revenue
+    , coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0) as revenue
 
     -- Supply Metrics
     , mints_data.mints_native

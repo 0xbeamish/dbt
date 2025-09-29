@@ -83,7 +83,9 @@ select
     , fees_revenue_data.revenue AS burned_fee_allocation
 
     -- Financial Metrics
-    , fees_revenue_data.revenue
+    , fees_revenue_data.revenue as passive_revenue
+    , fees_revenue_data.fees - fees_revenue_data.revenue as active_revenue
+    , fees_revenue_data.fees as revenue
 
     -- Developer Metrics
     , github_data.weekly_commits_core_ecosystem

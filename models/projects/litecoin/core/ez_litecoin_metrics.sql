@@ -92,6 +92,7 @@ select
     transaction_metrics.fees_native * price_data.price as fees,
     transaction_metrics.avg_txn_fee,
     0 as revenue_native,
+    0 as passive_revenue,
     0 as revenue,
     block_metrics.issuance,
     supply_metrics.circulating_supply as circulating_supply_native,

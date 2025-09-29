@@ -55,6 +55,7 @@ select
     , market_metrics.token_volume as token_volume
 
     -- Cashflow Data
+    , coalesce(revenue_metrics.revenue, 0) as passive_revenue
     , coalesce(revenue_metrics.revenue, 0) as revenue
 
     -- Issued Supply Data

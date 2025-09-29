@@ -88,6 +88,7 @@ SELECT
         -- This is cashflow to the DAO-controlled treasury
     
     -- Financial Statements
+    , COALESCE(m.interest_revenue, 0) + COALESCE(m.withdrawal_revenue, 0) AS passive_revenue
     , COALESCE(m.interest_revenue, 0) + COALESCE(m.withdrawal_revenue, 0) AS revenue
     , COALESCE(ti.token_incentives, 0) AS token_incentives
     , COALESCE(revenue, 0) - COALESCE(token_incentives, 0) AS earnings

@@ -10,7 +10,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -68,6 +68,12 @@ column_definitions:
     description: "The total volume of NFTs traded on Magic Eden"
     tags:
       - override
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
 
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
@@ -130,6 +136,7 @@ models:
       - *nft_royalties
       - *nft_txns
       - *nft_volume
+      - *passive_revenue
       - *revenue
       - *service_fee_allocation
       - *treasury_fee_allocation
@@ -164,6 +171,7 @@ models:
       - *nft_dau
       - *nft_txns
       - *nft_volume
+      - *passive_revenue
       - *premine_unlocks_native
       - *price
       - *revenue
@@ -188,6 +196,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_magiceden_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_magiceden_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_magiceden_metrics table occurring after consecutive non-null values"
           severity: warn

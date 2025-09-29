@@ -68,6 +68,7 @@ select
     , icp_burned * price AS burned_fee_allocation
 
     -- Financial Metrics
+    , icp_burned * price as passive_revenue
     , icp_burned * price as revenue
 
     -- Supply Metrics

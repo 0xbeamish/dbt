@@ -99,7 +99,9 @@ select
     , metrics.primary_supply_side_revenue AS validator_fee_allocation
     , metrics.secondary_supply_side_revenue AS service_fee_allocation
     , supply.burn_usd AS burned_fee_allocation
-    , supply.burn_usd as revenue
+    , supply.burn_usd as passive_revenue
+    , metrics.primary_supply_side_revenue as active_revenue
+    , metrics.primary_supply_side_revenue + supply.burn_usd as revenue
 
     -- IOTX Token Supply Data
     , 0 as gross_emissions_native

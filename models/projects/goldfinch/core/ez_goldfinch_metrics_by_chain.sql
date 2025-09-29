@@ -30,6 +30,7 @@ select
         -- This is cashflow to the DAO-controlled treasury
     
     -- Financial Statements
+    , revenue as passive_revenue
     , revenue
     , token_incentives
     , earnings

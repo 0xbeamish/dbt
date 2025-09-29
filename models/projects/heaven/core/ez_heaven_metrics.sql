@@ -63,6 +63,7 @@ SELECT
     , heaven_metrics.buybacks_native * market_metrics.price as buybacks
     , heaven_metrics.burns_native
     , heaven_metrics.burns_native * market_metrics.price as burns
+    , heaven_metrics.burns_native * market_metrics.price as passive_revenue
     , heaven_metrics.burns_native as revenue_native
     , heaven_metrics.burns_native * market_metrics.price as revenue
 

@@ -188,6 +188,7 @@ select
     -- Financial Statements
     , daily_assistance_fund_data.daily_buybacks_native as buybacks_native
     , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price as buybacks
+    , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price + coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) * market_metrics.price as passive_revenue  -- burns + buybacks
     , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price + coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) * market_metrics.price as revenue -- burns + buybacks
 
     -- Supply Data

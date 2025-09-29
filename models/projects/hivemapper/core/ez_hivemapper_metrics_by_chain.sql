@@ -30,6 +30,7 @@ select
     , burned_fee_allocation
 
     -- Financial Metrics
+    , revenue as passive_revenue
     , revenue
 
     -- Timestamp Columns

@@ -84,15 +84,17 @@ select
 
     -- Fee Data
     , fees_and_revenue.fees
-    , (coalesce(fees_and_revenue.primary_supply_side_fees, 0) + 0.005) * (coalesce(fees_and_revenue.revenue, 0) + coalesce(fees_and_revenue.primary_supply_side_fees, 0)) as lp_fee_allocation
-    , (0.145 * coalesce(fees_and_revenue.revenue, 0) + coalesce(fees_and_revenue.primary_supply_side_fees, 0)) as staking_fee_allocation
-    , (0.02 * coalesce(fees_and_revenue.revenue, 0) + coalesce(fees_and_revenue.primary_supply_side_fees, 0)) as treasury_fee_allocation
+    , (0.935 * coalesce(fees_and_revenue.fees, 0)) as lp_fee_allocation
+    , (0.045 * coalesce(fees_and_revenue.fees, 0)) as staking_fee_allocation
+    , (0.02 * coalesce(fees_and_revenue.fees, 0)) as treasury_fee_allocation
     
     -- Financial Statements
-    , fees_and_revenue.revenue
+    , (0.045 * coalesce(fees_and_revenue.fees, 0)) as active_revenue 
+    , (0.02 * coalesce(fees_and_revenue.fees, 0)) as passive_revenue
+    , (0.045 * coalesce(fees_and_revenue.fees, 0)) + (0.02 * coalesce(fees_and_revenue.fees, 0)) as revenue
     , token_incentives.token_incentives
     , token_incentives.token_incentives as expenses
-    , coalesce(fees_and_revenue.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
+    , (0.045 * coalesce(fees_and_revenue.fees, 0)) + (0.02 * coalesce(fees_and_revenue.fees, 0)) - coalesce(token_incentives.token_incentives, 0) as earnings
     
     -- Treasury Data
     , treasury.treasury

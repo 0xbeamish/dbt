@@ -120,7 +120,8 @@ SELECT
     , jito_dau_txns_fees_fee_allocation.validator_fee_allocation as validator_fee_allocation
 
     -- Financial Metrics
-    , tip_revenue as revenue
+    , tip_revenue + withdraw_management_fees as passive_revenue
+    , tip_revenue + withdraw_management_fees as revenue
 
     -- Token Turnover Metrics
     , market_metrics.token_turnover_circulating as token_turnover_circulating
