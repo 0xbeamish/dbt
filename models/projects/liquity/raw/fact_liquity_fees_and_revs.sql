@@ -17,4 +17,10 @@ with agg_fees_and_revs as (
         )
     }}
 )
-select * from agg_fees_and_revs
+select
+    date,
+    chain,
+    token,
+    revenue_native,
+    revenue_usd
+from agg_fees_and_revs

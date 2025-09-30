@@ -55,6 +55,7 @@ select
 
     -- Financial Data
     , burn_data.revenue
+    , burn_data.revenue as passive_revenue
 
     -- Supply Data
     , supply_data.total_supply_native

@@ -50,6 +50,14 @@ with
         union
         select distinct date, chain from token_incentives
     )
+    , active_revenue as (
+        select
+            date,
+            'optimism' as chain,
+            sum(active_revenue) as active_revenue
+        from {{ ref("fact_perpetual_protocol_veperp_fee_distributions") }}
+        group by date
+    )
 
 select
     base.date as date
@@ -67,15 +75,18 @@ select
     , fd.fees as perp_fees
     , fd.fees as fees
     , fd.fees * 0.2 * 0.8 as staking_fee_allocation
-    , fd.fees * 0.8 as service_fee_allocation
+    , fd.fees * 0.8 as lp_fee_allocation
     , fd.fees * 0.2 * 0.2 as treasury_fee_allocation
     
     -- Financial Metrics
     , fd.fees * 0.2 as revenue -- https://support.perp.com/general/legacy-reward-programs#how-it-works search '20%'
+    , fd.fees * 0.2 as passive_revenue -- https://support.perp.com/general/legacy-reward-programs#how-it-works search '20%'
+    , ar.active_revenue as active_revenue
     , ti.token_incentives as token_incentives
     , coalesce(fd.fees, 0) - coalesce(ti.token_incentives, 0) as earnings
 from all_date_chain_combinations base
 left join trading_volume_data tvd on tvd.date = base.date and tvd.chain = base.chain
+left join active_revenue ar on ar.date = base.date and ar.chain = base.chain
 left join unique_traders_data utd on utd.date = base.date and utd.chain = base.chain
 left join fees_data fd on fd.date = base.date and fd.chain = base.chain
 left join tvl_data tvl_data on tvl_data.date = base.date and tvl_data.chain = base.chain

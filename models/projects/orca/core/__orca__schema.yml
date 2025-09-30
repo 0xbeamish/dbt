@@ -4,9 +4,19 @@
 version: 2
 
 column_definitions:
+  buybacks: &buybacks
+    name: buybacks
+    description: "The amount tokens actually bought back by the protocol (USD)."
+
+  buybacks_native: &buybacks_native
+    name: buybacks_native
+    description: "The amount tokens actually bought back by the protocol (USD)."
+    tags:
+      - artemis_gaap
+
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -22,7 +32,7 @@ column_definitions:
 
   lp_fee_allocation: &lp_fee_allocation
     name: lp_fee_allocation
-    description: "Revenue distributed to liquidity providers of the protocol."
+    description: "Fees distributed to liquidity providers of the protocol."
     tags:
       - artemis_gaap
 
@@ -42,6 +52,12 @@ column_definitions:
     tags:
       - artemis_gaap
       - override
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
 
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
@@ -108,6 +124,8 @@ models:
   - name: ez_orca_metrics
     description: "This table stores metrics for the ORCA protocol"
     columns:
+      - *buybacks
+      - *buybacks_native
       - *circulating_supply_native
       - *fdmc
       - *fees
@@ -115,6 +133,7 @@ models:
       - *market_cap
       - *net_supply_change_native
       - *other_fee_allocation
+      - *passive_revenue
       - *premine_unlocks_native
       - *price
       - *revenue
@@ -129,9 +148,23 @@ models:
       - *tvl
     tests:
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_orca_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_orca_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_orca_metrics table occurring after consecutive non-null values"
           severity: warn
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_orca_metrics_by_chain
     description: "This table stores metrics for the ORCA protocol"
     columns:
@@ -139,7 +172,27 @@ models:
       - *lp_fee_allocation
       - *other_fee_allocation
       - *spot_dau
+      - *spot_fees
       - *spot_txns
       - *spot_volume
       - *treasury_fee_allocation
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error

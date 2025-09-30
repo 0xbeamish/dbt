@@ -55,6 +55,7 @@ select
     , chain_fees
     , chain_fees as fees
     , chain_fees as revenue
+    , chain_fees as passive_revenue
     , chain_fees as burned_fee_allocation
     , chain_fees_native as fees_native
     , chain_fees_native as revenue_native

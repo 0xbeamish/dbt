@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   earnings: &earnings
     name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -50,15 +56,9 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  service_fee_allocation: &service_fee_allocation
-    name: service_fee_allocation
-    description: "The share of protocol revenue accrued to service providers of the protocol."
-    tags:
-      - artemis_gaap
-
   staking_fee_allocation: &staking_fee_allocation
     name: staking_fee_allocation
-    description: "Revenue distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
+    description: "Fees distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
     tags:
       - artemis_gaap
 
@@ -88,7 +88,7 @@ column_definitions:
 
   treasury_fee_allocation: &treasury_fee_allocation
     name: treasury_fee_allocation
-    description: "Revenue allocated to the protocol's treasury for future use, including development, growth, or governance."
+    description: "Fees allocated to the protocol's treasury for future use, including development, growth, or governance."
     tags:
       - artemis_gaap
 
@@ -100,19 +100,40 @@ models:
   - name: ez_perpetual_protocol_metrics_by_chain
     description: "This table stores metrics for the PERPETUAL_PROTOCOL protocol"
     columns:
+      - *active_revenue
       - *earnings
+      - *fees
       - *perp_dau
       - *perp_fees
       - *perp_volume
       - *revenue
-      - *service_fee_allocation
       - *staking_fee_allocation
       - *token_incentives
       - *treasury_fee_allocation
       - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
   - name: ez_perpetual_protocol_metrics
     description: "This table stores metrics for the PERPETUAL_PROTOCOL protocol"
     columns:
+      - *active_revenue
       - *earnings
       - *fdmc
       - *fees
@@ -122,7 +143,6 @@ models:
       - *perp_volume
       - *price
       - *revenue
-      - *service_fee_allocation
       - *staking_fee_allocation
       - *token_incentives
       - *token_turnover_circulating
@@ -132,6 +152,20 @@ models:
       - *tvl
     tests:
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_perpetual_protocol_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_perpetual_protocol_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_perpetual_protocol_metrics table occurring after consecutive non-null values"
           severity: warn
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

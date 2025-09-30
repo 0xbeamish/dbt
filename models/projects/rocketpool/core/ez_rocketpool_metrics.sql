@@ -117,6 +117,7 @@ select
 
     --Financial Metrics
     , 0 as revenue
+    , 0 as passive_revenue
     , ti.token_incentives_usd as token_incentives
     , 0 as operating_expenses
     , ti.token_incentives_usd as total_expenses

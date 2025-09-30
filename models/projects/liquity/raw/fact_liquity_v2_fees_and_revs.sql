@@ -28,7 +28,12 @@ with
         from
             ethereum_flipside.core.fact_event_logs
         where 1=1
-            AND topics[0] = lower('0xc7e8309b9b14e7a8561ed352b9fd8733de32417fb7b6a69f5671f79e7bb29ddd')
+            AND topics[0] = lower('0xc7e8309b9b14e7a8561ed352b9fd8733de32417fb7b6a69f5671f79e7bb29ddd') -- RedemptionFeePaidToTrove event, see https://etherscan.io/tx/0xbbd31734cb0034c5e5211815c208088b1d470ed95cf94ceb9ddfbb66ef45a04b
+            AND contract_address in ( -- Must filter contract_address because AsymmetricFinance also emits this event and messes up the data
+                lower('0x7bcb64b2c9206a5b699ed43363f6f98d4776cf5a'),
+                lower('0xa2895d6a3bf110561dfe4b71ca539d84e1928b22'),
+                lower('0xb2b2abeb5c357a234363ff5d180912d319e3e19e')
+            )
 )
     , add_price as (
         select
@@ -110,7 +115,7 @@ with
             all_interest
     )
 select
-    day,
+    day as date,
     'ethereum' as chain,
     'BOLD' as token,
     fee as revenue_native,

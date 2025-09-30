@@ -149,6 +149,7 @@ select
 
     -- Financial Statements
     , coalesce(b.buyback_native * pb.price, 0) + coalesce(t.treasury_fees_native * pt.price, 0) as revenue
+    , coalesce(b.buyback_native * pb.price, 0) + coalesce(t.treasury_fees_native * pt.price, 0) as passive_revenue
 
     -- Supply Metrics
     , supply_data.gross_emissions_native

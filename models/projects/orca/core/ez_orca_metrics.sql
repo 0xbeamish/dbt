@@ -55,6 +55,14 @@ with date_spine as (
         , circulating_supply_native
     from {{ ref("fact_orca_supply_data") }}
 )
+, buybacks as (
+    select
+        date
+        , sum(buyback_native) as buyback_native
+        , sum(buyback) as buyback
+    from {{ ref("fact_orca_buybacks") }}
+    group by 1
+)
 select
     ds.date
     , 'orca' as artemis_id
@@ -84,6 +92,9 @@ select
     
     -- Financial Statement Metrics
     , fees_and_volume.dao_treasury_fees as revenue
+    , fees_and_volume.dao_treasury_fees as passive_revenue
+    , coalesce(buybacks.buyback_native, 0) as buybacks_native
+    , coalesce(buybacks.buyback, 0) as buybacks
 
     -- Supply Metrics
     , coalesce(supply_data.premine_unlocks_native, 0) as premine_unlocks_native
@@ -103,6 +114,7 @@ left join dau_txns using (date)
 left join tvl using (date)
 left join supply_data using (date)
 left join market_data using (date)
+left join buybacks using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())

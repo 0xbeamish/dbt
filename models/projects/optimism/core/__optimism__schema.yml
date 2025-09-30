@@ -182,6 +182,12 @@ column_definitions:
     name: p2p_transfer_volume
     description: "The total volume of P2P transfers on a chain"
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -340,6 +346,7 @@ models:
       - *fees
       - *foundation_fee_allocation
       - *high_sleep_users
+      - *inflow
       - *l1_fee_allocation
       - *low_sleep_users
       - *market_cap
@@ -347,6 +354,7 @@ models:
       - *new_users
       - *non_p2p_stablecoin_transfer_volume
       - *non_sybil_users
+      - *outflow
       - *outstanding_supply_native
       - *p2p_native_transfer_volume
       - *p2p_stablecoin_dau
@@ -355,6 +363,7 @@ models:
       - *p2p_stablecoin_txns
       - *p2p_token_transfer_volume
       - *p2p_transfer_volume
+      - *passive_revenue
       - *price
       - *returning_users
       - *revenue
@@ -391,7 +400,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_optimism_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_optimism_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_optimism_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_optimism_metrics_by_category_v2

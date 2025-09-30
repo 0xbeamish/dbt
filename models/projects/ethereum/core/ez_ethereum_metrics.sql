@@ -6,7 +6,7 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="ETHEREUM",
+        snowflake_warehouse="ANALYTICS_XL",
         database="ethereum",
         schema="core",
         alias="ez_metrics",
@@ -224,9 +224,12 @@ select
 
     -- Financial Statements
     , revenue_data.revenue_native + COALESCE(da_metrics.blob_fees_native, 0) AS revenue_native
-    , revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0) as passive_revenue
-    , fundamental_data.fees - revenue_data.revenue as active_revenue
-    , (revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0)) + (fundamental_data.fees - revenue_data.revenue) AS revenue
+    , CASE
+        WHEN date_spine.date >= '2022-09-15' THEN fundamental_data.fees + COALESCE(da_metrics.blob_fees, 0) -- After the Merge, Ethereum became PoS, so fees go to validators/stakers
+        WHEN date_spine.date >= '2021-08-05' THEN revenue_data.revenue -- Before the Merge, Ethereum was PoW, so fees go to miners, but EIP-1559 was implemented on 2021-08-05, introducing burns
+        END AS revenue
+    , revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0) as passive_revenue -- Burns + Blob fees
+    , CASE WHEN date_spine.date >= '2022-09-15' THEN fundamental_data.fees - revenue_data.revenue ELSE 0 END as active_revenue -- Fees - Burns (the net gain to active ETH)
     , block_rewards_data.block_rewards_native * market_data.price AS token_incentives
     , (revenue_data.revenue + COALESCE(da_metrics.blob_fees, 0)) + (fundamental_data.fees - revenue_data.revenue) - token_incentives AS earnings
 

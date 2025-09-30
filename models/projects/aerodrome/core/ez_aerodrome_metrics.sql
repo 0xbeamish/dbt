@@ -154,7 +154,8 @@ SELECT
     , COALESCE(sm.daily_fees_usd, 0) + COALESCE(third_party_incentives, 0) as active_revenue
     , COALESCE(bb.buybacks, 0) + COALESCE(sm.daily_fees_usd, 0) + COALESCE(third_party_incentives, 0) as revenue
     , ti.token_incentives
-    , COALESCE(bb.buybacks, 0) - COALESCE(ti.token_incentives, 0) as earnings
+    , revenue - COALESCE(ti.token_incentives, 0) as earnings
+    -- NOTE: We do not track bribes as a part of revenue here. 
 
     -- Supply Metrics
     , COALESCE(sp.emissions_native, 0) AS gross_emissions_native

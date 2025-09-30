@@ -25,6 +25,8 @@ WITH
             , sum(perp_dau) as perp_dau
             , sum(fees) as fees
             , sum(revenue) as revenue
+            , sum(active_revenue) as active_revenue
+            , sum(passive_revenue) as passive_revenue
             , sum(tvl) as tvl
             -- standardize metrics
             , sum(perp_volume) as perp_volume
@@ -34,13 +36,19 @@ WITH
             , sum(treasury_fee_allocation) as treasury_fee_allocation
             , sum(staking_fee_allocation) as staking_fee_allocation
             , sum(treasury_fee_allocation) as treasury_fee_allocation
-            , sum(service_fee_allocation) as service_fee_allocation
+            , sum(lp_fee_allocation) as lp_fee_allocation
         FROM {{ ref("ez_perpetual_protocol_metrics_by_chain") }}
         WHERE date < to_date(sysdate())
         GROUP BY 1
     )
     , market_data as ({{ get_coingecko_metrics("perpetual-protocol") }})
-
+    , active_revenue as (
+        select
+            date,
+            sum(active_revenue) as active_revenue
+        from {{ ref("fact_perpetual_protocol_veperp_fee_distributions") }}
+        group by 1
+    )
     , token_incentives as (
         select
             date,
@@ -63,11 +71,13 @@ SELECT
     , perp_data.fees as perp_fees
     , perp_data.fees
     , perp_data.staking_fee_allocation
-    , perp_data.service_fee_allocation
+    , perp_data.lp_fee_allocation
     , perp_data.treasury_fee_allocation
     
     -- Financial Metrics
     , perp_data.revenue
+    , perp_data.passive_revenue 
+    , perp_data.active_revenue as active_revenue
     , token_incentives.token_incentives as token_incentives
     , coalesce(perp_data.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 

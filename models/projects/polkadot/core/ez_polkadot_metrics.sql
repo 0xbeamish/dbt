@@ -30,8 +30,8 @@ with
             fees_native,
             fees_usd as fees,
             burns,
-            fees_usd * .8 as revenue,
-            fees_native * .8 as revenue_native
+            fees_usd as revenue,
+            fees_native as revenue_native
         from {{ ref("fact_polkadot_fundamental_metrics") }}
     ),
     collectives_fundamental_data as (
@@ -140,6 +140,8 @@ select
     --Financial Statements
     , coalesce(fundamental_data.fees_native, 0) + coalesce(collectives_fundamental_data.fees_native, 0) + coalesce(people_fundamental_data.fees_native, 0) + coalesce(coretime_fundamental_data.fees_native, 0) + coalesce(bridgehub_fundamental_data.fees_native, 0) + coalesce(asset_hub_fundamental_data.fees_native, 0) as revenue_native
     , coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0) as revenue
+    , revenue * 0.8 as passive_revenue
+    , revenue * 0.2 as active_revenue
 
     -- Issued Supply Metrics
     , issued_supply_metrics.max_supply_native

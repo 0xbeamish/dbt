@@ -148,8 +148,10 @@ SELECT
     , l1_cost_data.l1_data_cost AS l1_fee_allocation
 
     -- Financial Statements
+    , fundamental_data.fees as revenue
+    , fundamental_data.fees - coalesce(revenue_data.revenue, 0) as active_revenue
     , revenue_data.revenue_native
-    , revenue_data.revenue
+    , revenue_data.revenue as passive_revenue -- Just burns
     , COALESCE(token_incentives.token_incentives, 0) as token_incentives
     , COALESCE(revenue_data.revenue, 0) - COALESCE(token_incentives.token_incentives, 0) AS earnings
 

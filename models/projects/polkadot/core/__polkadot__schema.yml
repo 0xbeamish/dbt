@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"
@@ -16,9 +22,17 @@ column_definitions:
     name: chain_fees
     description: "The total transaction fees paid on a chain"
 
+  chain_mau: &chain_mau
+    name: chain_mau
+    description: "Monthly unique users on a chain"
+
   chain_txns: &chain_txns
     name: chain_txns
     description: "Daily transactions on a chain"
+
+  chain_wau: &chain_wau
+    name: chain_wau
+    description: "Weekly unique users on a chain"
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
@@ -51,6 +65,12 @@ column_definitions:
   outstanding_supply_native: &outstanding_supply_native
     name: outstanding_supply_native
     description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -110,16 +130,20 @@ models:
   - name: ez_polkadot_metrics
     description: "This table stores metrics for the POLKADOT protocol"
     columns:
+      - *active_revenue
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
+      - *chain_mau
       - *chain_txns
+      - *chain_wau
       - *circulating_supply_native
       - *fdmc
       - *fees
       - *market_cap
       - *max_supply_native
       - *outstanding_supply_native
+      - *passive_revenue
       - *price
       - *revenue
       - *total_supply_native
