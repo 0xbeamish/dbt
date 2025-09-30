@@ -1,12 +1,16 @@
+-- Incremental logic for this model is based on the upstream fact_solana_transactions_v2 table
 {{
     config(
-        materialized="table",
-        unique_key="tx_hash",
+        materialized="incremental",
+        unique_key=["date", "app"],
         snowflake_warehouse="SOLANA_XLG",
         database="solana",
         schema="core",
         alias="ez_metrics_by_application_v2",
         tags=["ez_metrics"],
+        incremental_predicates = [
+            "DATE(DBT_INTERNAL_DEST.date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate())"
+        ]
     )
 }}
 with
@@ -28,7 +32,13 @@ with
             count(distinct signers[0]) as low_sleep_users,
             count(*) as tx_n
         from {{ ref('fact_solana_transactions_v2') }}
-        where user_type = 'LOW_SLEEP' and app is not null
+        where
+            user_type = 'LOW_SLEEP' and
+            app is not null
+            {% if is_incremental() %}
+                -- this filter will only be applied on an incremental run
+                and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), max(date)) from {{ this }})
+            {% endif %}
         group by user_type, raw_date, app
     ),
     sybil as (
@@ -38,7 +48,12 @@ with
             count(distinct signers[0]) as sybil_users,
             count(*) as tx_n
         from {{ ref('fact_solana_transactions_v2') }}
-        where engagement_type = 'sybil'
+        where
+            engagement_type = 'sybil'
+            {% if is_incremental() %}
+                -- this filter will only be applied on an incremental run
+                and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), max(date)) from {{ this }})
+            {% endif %}
         group by engagement_type, raw_date, app
     ),
     agg_data as (
@@ -55,7 +70,13 @@ with
             count_if(index = 0 and succeeded = 'TRUE') as txns,
             count(distinct(case when succeeded = 'TRUE' then value else null end)) dau
         from {{ ref('fact_solana_transactions_v2') }}, lateral flatten(input => signers)
-        where not equal_null(category, 'EOA') and app is not null
+        where
+            not equal_null(category, 'EOA') and
+            app is not null
+            {% if is_incremental() %}
+                -- this filter will only be applied on an incremental run
+                and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), max(date)) from {{ this }})
+            {% endif %}
         group by raw_date, app
     ),
     monthly_users as (
@@ -74,12 +95,12 @@ select
     agg_data.friendly_name,
     case when agg_data.category = 'Tokens' then 'Token' else agg_data.category end as category,
     gas,
-    CASE 
+    CASE
         WHEN dau = 0 OR dau IS NULL THEN NULL
         ELSE gas / dau
     END AS avg_gas_per_address,
     gas_usd,
-    CASE 
+    CASE
         WHEN dau = 0 OR dau IS NULL THEN NULL
         ELSE gas_usd / dau
     END AS avg_gas_usd_per_address,
@@ -116,4 +137,3 @@ left join
     {{ ref('fact_solana_application_tvl')}} as tvl
     on equal_null(agg_data.app, tvl.app)
     and agg_data.raw_date = tvl.date
-
