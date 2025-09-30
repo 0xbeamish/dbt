@@ -11,4 +11,10 @@
     )
 }}
 
-{{ get_fundamental_data_for_chain_by_category_v2("tron") }}
+with fundamental_data AS (
+    {{ get_fundamental_data_for_chain_by_category_v2("tron") }}
+)
+select
+    *,
+    gas_usd as revenue
+from fundamental_data
