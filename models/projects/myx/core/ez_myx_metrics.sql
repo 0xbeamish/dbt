@@ -58,6 +58,22 @@ WITH
         WHERE date >= (SELECT MIN(date) FROM {{ ref("fact_myx_trading_volume") }})
         AND date < to_date(sysdate())
     )
+    , ff_tvl AS (
+        WITH tvl_series AS (
+            SELECT
+                date_spine.date
+                , tvl.tvl 
+            FROM date_spine
+            LEFT JOIN tvl USING (date)
+        )
+        SELECT
+            date
+            , LAST_VALUE(tvl IGNORE NULLS) OVER (
+                ORDER BY date
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            ) AS tvl
+        FROM tvl_series
+    )
     SELECT 
         date_spine.date
         , 'myx' AS artemis_id
@@ -71,14 +87,12 @@ WITH
         , market_data.token_volume
 
         -- Usage Data
-        , LAST_VALUE(tvl.tvl IGNORE NULLS) OVER (
-            ORDER BY date_spine.date
-            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-        ) AS tvl
+        , ff_tvl.tvl
         , trading_volume.perp_volume
 
         -- Fee Data
         , trading_fees.perp_fees
+        , trading_fees.perp_fees AS fees
         , trading_fees.lp_fee_allocation
         , trading_fees.treasury_fee_allocation
 
@@ -101,7 +115,7 @@ WITH
     FROM date_spine
     LEFT JOIN trading_volume USING (date)
     LEFT JOIN trading_fees USING (date)
-    LEFT JOIN tvl USING (date)
+    LEFT JOIN ff_tvl USING (date)
     LEFT JOIN market_data USING (date)
     LEFT JOIN supply_data USING (date)
     WHERE true
