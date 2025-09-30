@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   earnings: &earnings
     name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -145,6 +151,7 @@ models:
   - name: ez_sushiswap_metrics
     description: "This table stores metrics for the SUSHISWAP protocol"
     columns:
+      - *active_revenue
       - *earnings
       - *fdmc
       - *fees

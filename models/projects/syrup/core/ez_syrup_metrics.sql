@@ -63,8 +63,8 @@ SELECT
     , buybacks_native * market_metrics.price AS buybacks
     
     -- Financial Statements
-    , staking_fee_allocation as passive_revenue
-    , treasury_fee_allocation as active_revenue
+    , treasury_fee_allocation as passive_revenue
+    , staking_fee_allocation as active_revenue
     , passive_revenue + active_revenue as revenue
     , token_incentives
     , total_expenses

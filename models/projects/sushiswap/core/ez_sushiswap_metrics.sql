@@ -125,8 +125,9 @@ select
     , cashflow_metrics.staking_fee_allocation as staking_fee_allocation
 
     --Financial Statement
-    , cashflow_metrics.staking_fee_allocation as passive_revenue
-    , passive_revenue as revenue
+    , 0 as passive_revenue
+    , cashflow_metrics.staking_fee_allocation as active_revenue
+    , coalesce(active_revenue, 0) + coalesce(passive_revenue, 0) as revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 

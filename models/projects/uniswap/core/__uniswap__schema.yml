@@ -66,6 +66,12 @@ column_definitions:
     name: own_token_treasury_native
     description: "The native value of the protocol's own tokens in the protocol treasury"
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -185,12 +191,14 @@ models:
       - *net_treasury
       - *outstanding_supply_native
       - *own_token_treasury
+      - *passive_revenue
       - *price
       - *revenue
       - *spot_dau
       - *spot_fees
       - *spot_txns
       - *spot_volume
+      - *token_incentives
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
