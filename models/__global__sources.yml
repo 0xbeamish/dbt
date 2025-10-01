@@ -183,3 +183,11 @@ sources:
     tables:
       - name: ez_native_daily_balances
       - name: fact_blocks
+
+# ALEO
+  - name: ALEO_FLIPSIDE
+    schema: core
+    database: aleo_flipside
+    tables:
+      - name: fact_transactions
+      - name: fact_blocks
