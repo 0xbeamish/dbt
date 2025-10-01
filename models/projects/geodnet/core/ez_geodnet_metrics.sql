@@ -51,8 +51,8 @@ SELECT
     , revenue_data.fees * 0.2 AS foundation_fee_allocation
 
     -- Financial Statements
-    , revenue_data.revenue AS passive_revenue
-    , revenue_data.revenue AS revenue
+    , COALESCE(revenue_data.revenue, 0) AS passive_revenue -- There are some days with no revenue events and thus no revenue - it's not NULL as it isn't a lack of data
+    , COALESCE(revenue_data.revenue, 0) AS revenue
 
     -- Turnover Data
     , market_data.token_turnover_circulating

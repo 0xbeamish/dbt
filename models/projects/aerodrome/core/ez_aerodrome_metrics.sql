@@ -150,7 +150,7 @@ SELECT
     , coalesce(bribes, 0) + coalesce(community_launch_incentives, 0) as third_party_incentives
 
     -- Financial Statements
-    , bb.buybacks as passive_revenue
+    , COALESCE(bb.buybacks, 0) as passive_revenue -- There are days with no buybacks and thus no passive revenue - it's not NULL as it isn't a lack of data
     , COALESCE(sm.daily_fees_usd, 0) + COALESCE(third_party_incentives, 0) as active_revenue
     , COALESCE(bb.buybacks, 0) + COALESCE(sm.daily_fees_usd, 0) + COALESCE(third_party_incentives, 0) as revenue
     , ti.token_incentives

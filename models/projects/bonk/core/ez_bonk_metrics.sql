@@ -10,9 +10,12 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        tags=["ez_metrics"]
+        tags=["ez_metrics"],
+        full_refresh=var("full_refresh", false),
     )
  }}
+
+ {% set backfill_date = var("backfill_date", None) %}
 
 with date_spine as (
     select date_spine.date
