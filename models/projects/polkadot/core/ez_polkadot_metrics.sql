@@ -140,8 +140,8 @@ select
     --Financial Statements
     , coalesce(fundamental_data.fees_native, 0) + coalesce(collectives_fundamental_data.fees_native, 0) + coalesce(people_fundamental_data.fees_native, 0) + coalesce(coretime_fundamental_data.fees_native, 0) + coalesce(bridgehub_fundamental_data.fees_native, 0) + coalesce(asset_hub_fundamental_data.fees_native, 0) as revenue_native
     , coalesce(fundamental_data.fees, 0) + coalesce(collectives_fundamental_data.fees, 0) + coalesce(people_fundamental_data.fees, 0) + coalesce(coretime_fundamental_data.fees, 0) + coalesce(bridgehub_fundamental_data.fees, 0) + coalesce(asset_hub_fundamental_data.fees, 0) as revenue
-    , revenue * 0.8 as passive_revenue
-    , revenue * 0.2 as active_revenue
+    , revenue * 0.8 as passive_revenue -- 80% to treasury https://web.archive.org/web/20250825120049/https://wiki.polkadot.com/learn/learn-polkadot-opengov-treasury/
+    , revenue * 0.2 as active_revenue -- 20% to block producers https://web.archive.org/web/20250825120049/https://wiki.polkadot.com/learn/learn-polkadot-opengov-treasury/
 
     -- Issued Supply Metrics
     , issued_supply_metrics.max_supply_native

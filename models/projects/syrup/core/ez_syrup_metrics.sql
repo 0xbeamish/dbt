@@ -65,7 +65,7 @@ SELECT
     -- Financial Statements
     , treasury_fee_allocation as passive_revenue
     , staking_fee_allocation as active_revenue
-    , passive_revenue + active_revenue as revenue
+    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) as revenue
     , token_incentives
     , total_expenses
     , revenue - (token_incentives + total_expenses) as earnings

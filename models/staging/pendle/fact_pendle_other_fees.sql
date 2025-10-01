@@ -17,6 +17,7 @@ FROM
 WHERE
     lower(to_address) = lower('0x3942F7B55094250644cFfDa7160226Caa349A38E')
     {% if is_incremental() %}
-        and block_timestamp::date >= (select max(date) from {{ this }})
+        and block_timestamp::date >= (select dateadd(day, 3, max(date)) from {{ this }})
     {% endif %}
+    and lower(contract_address) <> lower('0xdAC17F958D2ee523a2206206994597C13D831ec7')
 GROUP BY 1, 3
