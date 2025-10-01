@@ -30,5 +30,5 @@ select
     , sysdate() as modified_on
 from {{ ref("fact_plume_fundamental_metrics") }}
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=3) }}
 and date < to_date(sysdate())
