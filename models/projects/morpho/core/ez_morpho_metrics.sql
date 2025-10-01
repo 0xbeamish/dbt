@@ -103,7 +103,9 @@ select
 
     -- Usage Data
     , morpho_fundamental_metrics.dau as lending_dau
+    , morpho_fundamental_metrics.dau as dau
     , morpho_fundamental_metrics.txns as lending_txns
+    , morpho_fundamental_metrics.txns as txns
     , morpho_fundamental_metrics.borrows as lending_loans
     , morpho_fundamental_metrics.supplies as lending_loan_capacity
     , morpho_fundamental_metrics.deposits as lending_deposits

@@ -14,7 +14,7 @@
         coingecko_id,
         DATE(CONVERT_TIMEZONE('UTC', added_date)) as added_date,
         DATE(CONVERT_TIMEZONE('UTC', deleted_date)) as deleted_date,
-     FROM " ~ source('SIGMA', 'dim_outerlands_fundamental_index_assets')
+     FROM " ~ source('MANUAL_STATIC_TABLES', 'outerlands_index_assets_list')
 ) -%}
 
 {{ '\n' }}WITH -- force new line because of how dbt compiles the depends_on comments above

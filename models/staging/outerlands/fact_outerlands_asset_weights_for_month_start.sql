@@ -13,7 +13,7 @@
         DATE(CONVERT_TIMEZONE('UTC', added_date)) as added_date,
         DATE(CONVERT_TIMEZONE('UTC', deleted_date)) as deleted_date,
         sector
-     FROM " ~ source('SIGMA', 'dim_outerlands_fundamental_index_assets')
+     FROM " ~ source('MANUAL_STATIC_TABLES', 'outerlands_index_assets_list')
 ) -%}
 
 {%- set MINIMUM_MCAP = 30000000 -%}
@@ -43,14 +43,9 @@ WITH
         '{{ artemis_id }}' AS artemis_id,
         '{{ coingecko_id }}' AS coingecko_id,
         
-        -- TXNS
-        {{ sector }}_txns as txns,
-
-        -- DAU
-        {{ sector }}_dau as dau,
-
-        -- FEES
-        fees as fees
+        txns,
+        dau,
+        fees
 
         FROM {{ artemis_id }}.prod_core.ez_metrics m
 
@@ -79,7 +74,7 @@ eligible_assets AS (
     JOIN eligible_months_per_asset e 
         ON e.coingecko_id = t.coingecko_id 
         AND DATE_TRUNC('month', DATEADD('day', 1, t.date)) = e.month_start
-    WHERE date(t.date) = DATEADD('day', -1, DATEADD('month', 1, DATE_TRUNC('month', t.date)))
+    WHERE date(t.date) = DATEADD('day', -1, DATEADD('month', 1, DATE_TRUNC('month', t.date))) -- Ensures we only keep the max date, and not an entry for each date
     AND t.trailing_30d_sum_txns is not null
     AND t.trailing_30d_sum_txns >= 0
     AND t.trailing_30d_sum_dau is not null

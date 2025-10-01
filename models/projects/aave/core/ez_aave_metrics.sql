@@ -243,6 +243,16 @@ WITH
         LEFT JOIN gho_treasury_revenue USING (date)
         GROUP BY 1
     )
+
+    , dau_txns as (
+        SELECT
+            date
+            , sum(dau) as dau
+            , sum(txns) as txns
+        FROM {{ ref('fact_aave_dau_txns') }}
+        group by 1
+    )
+    
 SELECT
     date_spine.date
     , 'aave' AS artemis_id
@@ -262,6 +272,8 @@ SELECT
     , aave_outstanding_supply_net_deposits_deposit_revenue.tvl AS lending_tvl
     , aave_outstanding_supply_net_deposits_deposit_revenue.tvl AS tvl 
     , aave_token_holders.token_holder_count
+    , dau_txns.dau as dau -- BAM DAU
+    , dau_txns.txns as txns -- BAM TXNS
 
     -- Fee Data
     , aave_outstanding_supply_net_deposits_deposit_revenue.interest_rate_fees AS interest_rate_fees
@@ -326,6 +338,7 @@ LEFT JOIN market_data USING (date)
 LEFT JOIN issued_supply_metrics USING (date)
 LEFT JOIN monthly_data USING (date)
 LEFT JOIN active_revenue USING (date)
+LEFT JOIN dau_txns USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())

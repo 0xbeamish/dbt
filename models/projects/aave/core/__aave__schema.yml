@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
@@ -86,6 +92,12 @@ column_definitions:
     name: own_token_treasury
     description: "The USD value of the protocol's own tokens in the protocol treasury"
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -154,6 +166,7 @@ models:
   - name: ez_aave_metrics
     description: "This table stores metrics for the AAVE protocol"
     columns:
+      - *active_revenue
       - *circulating_supply_native
       - *dao_fee_allocation
       - *earnings
@@ -168,6 +181,7 @@ models:
       - *max_supply_native
       - *net_treasury
       - *outstanding_supply_native
+      - *passive_revenue
       - *price
       - *revenue
       - *token_incentives

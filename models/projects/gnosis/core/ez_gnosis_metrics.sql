@@ -52,6 +52,7 @@ select
 
     -- Chain Usage Metrics
     , f.txns AS chain_txns
+    , f.txns
     , f.dau AS chain_dau
     , f.dau
     , r.mau AS chain_mau

@@ -131,7 +131,9 @@ select
 
     -- Usage/Sector Metrics
     , v.unique_traders as spot_dau
+    , v.unique_traders as dau
     , v.number_of_swaps as spot_txns
+    , v.number_of_swaps as txns
     , v.trading_volume as spot_volume
 
     , coalesce(tvl.tvl,

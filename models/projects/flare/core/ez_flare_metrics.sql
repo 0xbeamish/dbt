@@ -80,7 +80,9 @@ select
     , market_metrics.token_volume
     -- Usage Metrics
     , daus.dau AS chain_dau
+    , daus.dau AS dau
     , txns.txns AS chain_txns
+    , txns.txns AS txns
     , dune_dex_volumes.dex_volumes AS chain_spot_volume
     , defillama_tvl.tvl AS chain_tvl
 

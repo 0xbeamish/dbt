@@ -1,0 +1,81 @@
+ARTEMIS_ID,COINGECKO_ID,ADDED_DATE,DELETED_DATE,SECTOR
+acala,acala,2013-04-29 17:00:00.000 -0700,,chain
+aerodrome,aerodrome-finance,2025-01-31 16:00:00.000 -0800,,spot
+algorand,algorand,2025-03-30 17:00:00.000 -0700,,chain
+aptos,aptos,2013-04-29 17:00:00.000 -0700,,chain
+arbitrum,arbitrum,2013-04-29 17:00:00.000 -0700,,chain
+avalanche,avalanche-2,2013-04-29 17:00:00.000 -0700,,chain
+axelar,axelar,2013-04-29 17:00:00.000 -0700,,bridge
+balancer,balancer,2025-03-30 17:00:00.000 -0700,,spot
+bananagun,banana-gun,2025-03-30 17:00:00.000 -0700,,aggregator
+beam,beam-2,2013-04-29 17:00:00.000 -0700,,chain
+berachain,berachain-bera,2025-01-31 16:00:00.000 -0800,,chain
+bitcoin,bitcoin,2013-04-29 17:00:00.000 -0700,,chain
+blast,blast,2013-04-29 17:00:00.000 -0700,,chain
+blur,blur,2013-04-29 17:00:00.000 -0700,,nft
+bsc,binancecoin,2013-04-29 17:00:00.000 -0700,,chain
+cardano,cardano,2013-04-29 17:00:00.000 -0700,,chain
+celestia,celestia,2013-04-29 17:00:00.000 -0700,,da
+celo,celo,2013-04-29 17:00:00.000 -0700,,chain
+chainlink,chainlink,2013-04-29 17:00:00.000 -0700,,oracle
+chiliz,chiliz,2013-04-29 17:00:00.000 -0700,,chain
+cosmoshub,cosmos,2013-04-29 17:00:00.000 -0700,,chain
+dexalot,dexalot,2013-04-29 17:00:00.000 -0700,2025-01-31 16:00:00.000 -0800,chain
+ethena,ethena,2024-10-31 17:00:00.000 -0700,,stablecoin
+ethereum,ethereum,2013-04-29 17:00:00.000 -0700,,chain
+fantom,fantom,2013-04-29 17:00:00.000 -0700,2024-08-23 17:00:00.000 -0700,chain
+flare,flare-networks,2013-04-29 17:00:00.000 -0700,,chain
+flow,flow,2013-04-29 17:00:00.000 -0700,,chain
+fuse,fuse-network-token,2013-04-29 17:00:00.000 -0700,,chain
+gnosis,gnosis,2013-04-29 17:00:00.000 -0700,,chain
+hydration,hydration,2025-03-30 17:00:00.000 -0700,,chain
+hyperliquid,hyperliquid,2025-03-30 17:00:00.000 -0700,,perp
+injective,injective-protocol,2013-04-29 17:00:00.000 -0700,,chain
+internet_computer,internet-computer,2013-04-29 17:00:00.000 -0700,2024-12-31 16:00:00.000 -0800,chain
+iotex,iotex,2025-03-30 17:00:00.000 -0700,,chain
+jito,jito-governance-token,2024-10-31 17:00:00.000 -0700,,block_infra
+jupiter,jupiter-exchange-solana,2013-04-29 17:00:00.000 -0700,,aggregator
+layerzero,layerzero,2013-04-29 17:00:00.000 -0700,,bridge
+magiceden,magic-eden,2025-01-31 16:00:00.000 -0800,2025-10-01,nft
+mantle,mantle,2013-04-29 17:00:00.000 -0700,,chain
+metaplex,metaplex,2025-03-30 17:00:00.000 -0700,,nft
+metis,metis-token,2013-04-29 17:00:00.000 -0700,,chain
+moonbeam,moonbeam,2025-03-30 17:00:00.000 -0700,,chain
+morpho,morpho,2025-03-30 17:00:00.000 -0700,,lending
+mythos,mythos,2025-03-30 17:00:00.000 -0700,,chain
+near,near,2013-04-29 17:00:00.000 -0700,,chain
+optimism,optimism,2013-04-29 17:00:00.000 -0700,,chain
+orca,orca,2025-03-30 17:00:00.000 -0700,,spot
+osmosis,osmosis,2013-04-29 17:00:00.000 -0700,,chain
+pendle,pendle,2025-03-30 17:00:00.000 -0700,,spot
+polkadot,polkadot,2013-04-29 17:00:00.000 -0700,,chain
+polygon,polygon-ecosystem-token,2024-10-31 17:00:00.000 -0700,,chain
+polygon,matic-network,2013-04-29 17:00:00.000 -0700,2024-11-30 16:00:00.000 -0800,chain
+polygon_zk,polygon-ecosystem-token,2024-10-31 17:00:00.000 -0700,,chain
+polygon_zk,matic-network,2013-04-29 17:00:00.000 -0700,2024-11-30 16:00:00.000 -0800,chain
+pyth,pyth-network,2025-01-31 16:00:00.000 -0800,,oracle
+quickswap,quickswap,2025-03-30 17:00:00.000 -0700,,spot
+raydium,raydium,2024-10-31 17:00:00.000 -0700,,spot
+ripple,ripple,2025-03-30 17:00:00.000 -0700,,chain
+scroll,scroll,2025-03-30 17:00:00.000 -0700,,chain
+sei,sei-network,2013-04-29 17:00:00.000 -0700,,chain
+solana,solana,2013-04-29 17:00:00.000 -0700,,chain
+sonic,sonic-3,2025-03-30 17:00:00.000 -0700,,chain
+stacks,blockstack,2013-04-29 17:00:00.000 -0700,,chain
+stargate,stargate-finance,2025-03-30 17:00:00.000 -0700,,bridge
+starknet,starknet,2013-04-29 17:00:00.000 -0700,,chain
+stellar,stellar,2025-03-30 17:00:00.000 -0700,,chain
+stride,stride,2013-04-29 17:00:00.000 -0700,,chain
+sui,sui,2013-04-29 17:00:00.000 -0700,,chain
+ton,the-open-network,2013-04-29 17:00:00.000 -0700,,chain
+trader_joe,joe,2013-04-29 17:00:00.000 -0700,,spot
+tron,tron,2013-04-29 17:00:00.000 -0700,,chain
+uniswap,uniswap,2025-03-30 17:00:00.000 -0700,,spot
+usual,usual,2025-03-30 17:00:00.000 -0700,,stablecoin
+worldchain,worldcoin-wld,2025-03-30 17:00:00.000 -0700,,chain
+wormhole,wormhole,2013-04-29 17:00:00.000 -0700,,bridge
+zksync,zksync,2025-03-30 17:00:00.000 -0700,,chain
+zora,zora,2025-03-30 17:00:00.000 -0700,,chain
+maker,sky,2025-09-01,,lending
+aave,aave,2025-09-01,,lending
+lido,lido-dao,2025-09-01,,lst

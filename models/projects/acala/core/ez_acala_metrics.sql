@@ -26,9 +26,14 @@ with
         from {{ ref("fact_acala_fundamental_metrics") }}
     ),
     rolling_metrics as ({{ get_rolling_active_address_metrics("acala") }}),
-    price_data as ({{ get_coingecko_metrics("acala") }})
+    price_data as ({{ get_coingecko_metrics("acala") }}),
+    date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date between '2021-12-18' and to_date(sysdate())
+    )
 select
-    fundamental_data.date
+    d.date
     , 'acala' as artemis_id
 
     --Market Data
@@ -61,10 +66,11 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
+from date_spine d
+left join fundamental_data using(date)
 left join rolling_metrics on fundamental_data.date = rolling_metrics.date
 left join price_data on fundamental_data.date = price_data.date
 where true
-{{ ez_metrics_incremental("fundamental_data.date", backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental("d.date", backfill_date, custom_healing_days=2) }} -- Parity data lands 1-2 days late
+and d.date < to_date(sysdate())
 

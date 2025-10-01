@@ -82,10 +82,21 @@ WITH
         from {{ ref("fact_maker_supply_data")}}
         group by date
     )
-
+    , stablecoin_metrics as (
+        SELECT
+            date
+            , stablecoin_txns
+            , stablecoin_dau
+        FROM {{ ref("fact_maker_stablecoin_txns_dau") }}
+    )
+    , date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date between date '2017-12-19' and to_date(sysdate())
+    )
 
 select
-    date
+    ds.date
     , 'maker' as artemis_id
 
     -- Standardized metrics
@@ -99,6 +110,10 @@ select
     , COALESCE(tvl, 0) AS tvl
     , COALESCE(tvl, 0) AS lending_deposits
     , COALESCE(outstanding_supply, 0) AS lending_loans
+    , COALESCE(stablecoin_metrics.stablecoin_txns, 0) AS stablecoin_txns
+    , COALESCE(stablecoin_metrics.stablecoin_txns, 0) AS txns
+    , COALESCE(stablecoin_metrics.stablecoin_dau, 0) AS stablecoin_dau
+    , COALESCE(stablecoin_metrics.stablecoin_dau, 0) AS dau
 
     -- Fees Metrics
     , COALESCE(fees.stability_fees,0) as lending_fees
@@ -134,7 +149,8 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM token_holder_data
+FROM date_spine ds
+left join token_holder_data using (date)
 left join treasury_usd using (date)
 left join treasury_native using (date)
 left join net_treasury using (date)
@@ -144,6 +160,7 @@ left join token_turnover_metrics turnover using (date)
 left join market_data using (date)
 left join fees_revenue_expenses fees using (date)
 left join token_supply using (date)
+left join stablecoin_metrics using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

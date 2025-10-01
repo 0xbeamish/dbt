@@ -41,8 +41,9 @@ with date_spine as (
     from {{ ref("fact_orca_dau_txns") }}
 )
 , tvl as (
-    select t.date, t.tvl from {{ ref("fact_defillama_protocol_tvls") }} t
+    select t.date, avg(t.tvl) as tvl from {{ ref("fact_defillama_protocol_tvls") }} t
     join {{ ref("fact_defillama_protocols") }} p on p.id = t.defillama_protocol_id and p.name = 'Orca DEX'
+    group by 1
 )
 , market_data as (
     {{ get_coingecko_metrics('orca')}}
@@ -76,7 +77,9 @@ select
 
     -- Usage Metrics
     , coalesce(dau_txns.unique_traders, 0) as spot_dau
+    , coalesce(dau_txns.unique_traders, 0) as dau
     , coalesce(dau_txns.num_swaps, 0) as spot_txns
+    , coalesce(dau_txns.num_swaps, 0) as txns
     , coalesce(fees_and_volume.volume, 0) as spot_volume
     , COALESCE(tvl.tvl, 
         last_value(tvl ignore nulls) over (

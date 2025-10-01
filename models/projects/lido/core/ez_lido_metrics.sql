@@ -113,9 +113,21 @@ with
         LEFT JOIN holder_revenue h USING (date)
         LEFT JOIN market_metrics USING (date)
     )
-
+    , dau_txns as (
+        SELECT
+            date
+            , sum(dau) as dau
+            , sum(txns) as txns
+        FROM {{ ref('fact_lido_dau_txns') }}
+        group by 1
+    )
+    , date_spine as (
+        SELECT date
+        FROM {{ ref('dim_date_spine') }}
+        WHERE date BETWEEN DATE '2020-12-19' AND TO_DATE(SYSDATE())
+    )
 select
-    staked_eth_metrics.date
+    ds.date
     , 'lido' as artemis_id
 
     -- Standardized Metrics
@@ -136,6 +148,8 @@ select
     , fees_revenue_expenses.yield_generated as yield_generated
     , staked_eth_metrics.amount_staked_usd_net_change as amount_staked_usd_net_change
     , staked_eth_metrics.num_staked_eth_net_change as num_staked_eth_net_change
+    , dau_txns.dau as dau -- BAM DAU
+    , dau_txns.txns as txns -- BAM TXNS
     
     -- Fee Data
     , fees_revenue_expenses.mev_priority_fees as mev_priority_fees
@@ -176,7 +190,8 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 
-from staked_eth_metrics
+from date_spine ds
+left join staked_eth_metrics using(date)
 left join fees_revenue_expenses using(date)
 left join treasury_cte using(date)
 left join treasury_native_cte using(date)
@@ -185,7 +200,8 @@ left join token_incentives_cte using(date)
 left join market_metrics using(date)
 left join tokenholder_cte using(date)
 left join supply_data using(date)
-left join net_emissions_holder_revenue on staked_eth_metrics.date = net_emissions_holder_revenue.date
+left join net_emissions_holder_revenue using(date)
+left join dau_txns using(date)
 where true
-{{ ez_metrics_incremental('staked_eth_metrics.date', backfill_date) }}
-and staked_eth_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

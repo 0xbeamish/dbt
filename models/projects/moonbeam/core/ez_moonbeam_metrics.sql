@@ -28,8 +28,14 @@ with
         from {{ ref("fact_moonbeam_fundamental_metrics") }}
     ),
     price_data as ({{ get_coingecko_metrics('moonbeam') }})
+    , date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date between '2021-12-18' and to_date(sysdate())
+    )
+        
 select
-    f.date
+    d.date
     , 'moonbeam' as artemis_id
 
     -- Market Data
@@ -55,8 +61,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data f
-left join price_data using(f.date)
+from date_spine d
+left join fundamental_data f using(date)
+left join price_data using(date)
 where true
-{{ ez_metrics_incremental('f.date', backfill_date) }}
-and f.date < to_date(sysdate())
+{{ ez_metrics_incremental('d.date', backfill_date, custom_healing_days=2) }} -- Parity data lands 1-2 days late
+and d.date < to_date(sysdate())

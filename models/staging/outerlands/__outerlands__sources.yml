@@ -1,6 +1,6 @@
 sources:
-  - name: SIGMA
-    schema: PROD
-    database: SIGMA
+  - name: MANUAL_STATIC_TABLES
+    schema: prod
+    database: pc_dbt_db
     tables:
-      - name: dim_outerlands_fundamental_index_assets
+      - name: outerlands_index_assets_list
