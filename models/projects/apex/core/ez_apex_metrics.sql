@@ -23,6 +23,11 @@ with
         from {{ ref("fact_apex_trading_volume") }}
         group by date
     )
+    , open_interest_data as (
+        select date, sum(open_interest) as open_interest
+        from {{ ref("fact_apex_oi") }}
+        group by date
+    )
     , market_metrics as ({{ get_coingecko_metrics("apex-token-2") }})
 select
     trading_volume_data.date
@@ -39,6 +44,7 @@ select
 
     -- Usage Data
     , trading_volume_data.trading_volume as perp_volume
+    , open_interest_data.open_interest as open_interest
 
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
@@ -49,6 +55,7 @@ select
     , sysdate() as modified_on
 from trading_volume_data
 left join market_metrics using(date)
+left join open_interest_data using(date)
 where true 
 {{ ez_metrics_incremental("trading_volume_data.date", backfill_date) }}
 and trading_volume_data.date < to_date(sysdate())

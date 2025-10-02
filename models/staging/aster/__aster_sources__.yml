@@ -7,3 +7,4 @@ sources:
       - name: raw_aster_ticker_stats
       - name: raw_aster_v2_ticker_stats
       - name: raw_aster_spot_ticker_stats
+      - name: raw_aster_v1_ticker_stats

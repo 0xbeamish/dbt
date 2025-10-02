@@ -38,6 +38,10 @@ WITH
         FROM {{ ref("fact_avantis_unique_traders_silver") }}
         GROUP BY date
     )
+    , open_interest_data AS (
+        SELECT date, open_interest
+        FROM {{ ref("fact_avantis_open_interest") }}
+    )
     
 SELECT
     date_spine.date
@@ -50,12 +54,15 @@ SELECT
     , unique_traders_data.unique_traders as dau
     , trading_volume_data.trading_volume as perp_volume
 
+    , open_interest_data.open_interest as open_interest
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM date_spine
 LEFT JOIN trading_volume_data USING (date)
 LEFT JOIN unique_traders_data USING (date)
+LEFT JOIN open_interest_data USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())

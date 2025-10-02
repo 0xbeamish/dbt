@@ -23,7 +23,8 @@ with
       date,
       case when product = 'perp' then volume else 0 end as perp_volume,
       case when product = 'spot' then volume else 0 end as spot_volume,
-      case when product = 'perp' then total_trades else 0 end as perp_txns
+      case when product = 'perp' then total_trades else 0 end as perp_txns,
+      case when product = 'perp' then open_interest else 0 end as open_interest
     from {{ ref("fact_aster_metrics") }}
   ),
   metrics_daily as (
@@ -31,7 +32,8 @@ with
       date,
       sum(perp_volume) as perp_volume,
       sum(spot_volume) as spot_volume,
-      sum(perp_txns)  as perp_txns
+      sum(perp_txns)  as perp_txns,
+      sum(open_interest) as open_interest
     from metrics
     group by date
   ),
@@ -56,6 +58,7 @@ select
   p.fdmc,
   p.token_volume,
 
+  coalesce(m.open_interest, 0) as open_interest,
   coalesce(m.perp_volume, 0) as perp_volume,
   coalesce(m.perp_txns, 0)  as perp_txns,
   coalesce(m.spot_volume, 0) as spot_volume,
