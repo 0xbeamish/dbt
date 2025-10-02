@@ -37,6 +37,15 @@ with dlmm_metrics as (
         trading_volume,
     from {{ ref('fact_meteora_amm_metrics') }}
 )
+, amm_tvl_metrics as (
+    select
+        date,
+        SUM(tvl) as tvl
+    from {{ ref('fact_meteora_amm_tvl') }}
+    group by 1
+)
+
+
 , spot_metrics as (
     select
         date,
@@ -45,6 +54,23 @@ with dlmm_metrics as (
         trading_volume
     from {{ ref('fact_meteora_spot_swap_metrics') }}
 )
+
+, dbc_metrics as (
+    SELECT
+        date,
+        coins_minted,
+        graduated_tokens as tokens_graduated,
+        aggregated_fdmc_usd as aggregated_fdmc,
+        dau,
+        spot_txns as launchpad_txns,
+        spot_volume as launchpad_volumes,
+        fees as launchpad_fees,
+        trading_fees,
+        protocol_fees,
+        referral_fees
+    from {{ ref('fact_meteora_dbc_metrics') }}
+)
+
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -59,27 +85,40 @@ select
     -- Usage Metrics
     , dlmm_metrics.unique_traders as dlmm_spot_dau
     , amm_metrics.unique_traders as amm_spot_dau
-    , spot_metrics.unique_traders as spot_dau
-    , spot_metrics.unique_traders as dau
+    , dbc_metrics.dau as launchpad_dau
+    , amm_spot_dau + dlmm_spot_dau as spot_dau
+    , spot_metrics.unique_traders + coalesce(dbc_metrics.dau, 0) as dau
     
     , dlmm_metrics.number_of_swaps as dlmm_spot_txns
     , amm_metrics.number_of_swaps as amm_spot_txns
+    , dbc_metrics.launchpad_txns as launchpad_txns
     , spot_metrics.number_of_swaps as spot_txns
-    , spot_metrics.number_of_swaps as txns
+    , spot_metrics.number_of_swaps + coalesce(dbc_metrics.launchpad_txns, 0) as txns
     
     , dlmm_metrics.trading_volume as dlmm_spot_volume
     , amm_metrics.trading_volume as amm_spot_volume
-    , coalesce(dlmm_metrics.trading_volume, 0) + coalesce(amm_metrics.trading_volume, 0) as spot_volume
+    , dbc_metrics.launchpad_volumes as launchpad_volumes
+    , coalesce(dlmm_metrics.trading_volume, 0) + coalesce(amm_metrics.trading_volume, 0) + coalesce(dbc_metrics.launchpad_volumes, 0) as spot_volume
     , dlmm_metrics.tvl as dlmm_tvl
-    , dlmm_metrics.tvl as tvl
+    , amm_tvl_metrics.tvl as amm_tvl
+    , coalesce(dlmm_metrics.tvl, 0) + coalesce(amm_tvl_metrics.tvl, 0) as tvl
 
     -- Fee Metrics
     , amm_metrics.fees as amm_spot_fees
     , dlmm_metrics.dlmm_spot_fees as dlmm_spot_fees
+    , dbc_metrics.launchpad_fees as launchpad_fees
     , coalesce(amm_metrics.fees, 0) + coalesce(dlmm_metrics.dlmm_spot_fees, 0) as spot_fees
-    , coalesce(amm_metrics.fees, 0) + coalesce(dlmm_metrics.dlmm_spot_fees, 0) as fees
-    , (coalesce(dlmm_metrics.dlmm_spot_fees, 0) * .05) + coalesce(amm_metrics.fees, 0) * .20 as treasury_fee_allocation
-    , (coalesce(dlmm_metrics.dlmm_spot_fees, 0) * .95) + coalesce(amm_metrics.fees, 0) * .80 as service_fee_allocation
+    , coalesce(amm_metrics.fees, 0) + coalesce(dlmm_metrics.dlmm_spot_fees, 0) + coalesce(dbc_metrics.launchpad_fees, 0) as fees
+    , (coalesce(dlmm_metrics.dlmm_spot_fees, 0) * .05) + (coalesce(amm_metrics.fees, 0) * .20) + (coalesce(dbc_metrics.protocol_fees, 0)) as treasury_fee_allocation
+    , (coalesce(dlmm_metrics.dlmm_spot_fees, 0) * .95) + (coalesce(amm_metrics.fees, 0) * .80) + (coalesce(dbc_metrics.launchpad_fees - dbc_metrics.protocol_fees, 0)) as service_fee_allocation
+
+    -- Launchpad Metrics
+    , dbc_metrics.coins_minted as coins_minted
+    , dbc_metrics.tokens_graduated as tokens_graduated
+    , dbc_metrics.aggregated_fdmc as aggregated_fdmc
+
+    -- Financial Statements
+    , (coalesce(dlmm_metrics.dlmm_spot_fees, 0) * .05) + (coalesce(amm_metrics.fees, 0) * .20) + (coalesce(dbc_metrics.protocol_fees, 0)) as revenue
 
     -- Timestamp Columns
     , sysdate() as created_on
@@ -88,6 +127,8 @@ from date_spine
 left join dlmm_metrics using(date)
 left join amm_metrics using(date)
 left join spot_metrics using(date)
+left join dbc_metrics using(date)
+left join amm_tvl_metrics using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

@@ -1,0 +1,19 @@
+{{
+  config(
+    materialized="table",
+    table_format="iceberg",
+    database="ARTEMIS_ICEBERG",
+    schema="METEORA",
+    external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+    alias="EZ_METRICS_BY_PROTOCOL",
+    post_hook = "{{ merge_tags_dict({
+      'duckdb': 'true',
+      'order_by': 'date, protocol'
+    }) }}"
+  )
+}}
+
+select
+  * exclude(date),
+  date::timestamp_ntz(6) as date
+from meteora.prod_core.ez_metrics_by_protocol

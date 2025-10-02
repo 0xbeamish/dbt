@@ -20,4 +20,6 @@ sources:
       - name: raw_meteora_lbpairs
       - name: raw_meteora_tvl
       - name: raw_meteora_amm_metrics
+      - name: raw_meteora_dbc_fees
+      - name: raw_meteora_dammv2_fees
     
