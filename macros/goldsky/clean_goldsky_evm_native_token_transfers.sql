@@ -56,11 +56,13 @@ select
     , case 
         -- No pricing for Ethereum Genesis transactions
         when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then value_native::float * coalesce(price, .31) 
+        when '{{chain}}' = 'plasma' and block_timestamp::date <= '2025-09-24' then value_native::float * coalesce(price, .93) 
         else value_native::float * price
     end as amount
     , case 
         -- No pricing for Ethereum Genesis transactions
         when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then coalesce(price, .31) 
+        when '{{chain}}' = 'plasma' and block_timestamp::date <= '2025-09-24' then coalesce(price, .93) 
         else price
     end as price
 from native_transfers
