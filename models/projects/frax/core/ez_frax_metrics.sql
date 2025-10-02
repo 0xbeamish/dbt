@@ -21,14 +21,20 @@ with dex_data as (
     SELECT
         block_timestamp::date as date,
         count(distinct sender) as spot_dau,
-        count(*) as spot_txns,
-        sum(trading_volume) as spot_volume,
         sum(gas_cost_native) as gas_cost_native,
-        sum(trading_fees) as spot_fees
     FROM
         {{ ref("ez_frax_dex_swaps") }}
     GROUP BY
         1
+)
+, dex_volumes as (
+    SELECT
+        date, 
+        SUM(spot_volume) as spot_volume, 
+        SUM(spot_txns) as spot_txns, 
+        SUM(spot_fees) as spot_fees
+    FROM {{ ref("fact_fraxswap_dex_swaps_by_chain") }}
+    GROUP BY 1
 )
 , staked_eth_metrics as (
     select
@@ -128,11 +134,11 @@ SELECT
     , market_metrics.token_volume
 
     -- Usage Metrics
-    , dex_data.spot_txns as spot_txns
+    , dex_volumes.spot_txns as spot_txns
     , dex_data.spot_dau as spot_dau
-    , dex_data.spot_volume as spot_volume
+    , dex_volumes.spot_volume as spot_volume
     , fractal_l2_txns.txns as chain_txns
-    , dex_data.spot_txns + fractal_l2_txns.txns as txns
+    , dex_volumes.spot_txns + fractal_l2_txns.txns as txns
     , dex_data.spot_dau as dau
     , staked_eth_metrics.num_staked_eth as lst_tvl_native
     , staked_eth_metrics.amount_staked_usd as lst_tvl
@@ -145,7 +151,7 @@ SELECT
     , yield_data.yield_generated as yield_generated
 
     --Fee Metrics
-    , dex_data.spot_fees as spot_fees
+    , dex_volumes.spot_fees as spot_fees
     , yield_data.lst_fees as lst_fees
     , spot_fees + lst_fees as fees
 
@@ -175,6 +181,7 @@ left join stablecoin_supply_data using (date)
 left join veFXS_daily_supply_data using (date)
 left join fxs_daily_supply_data using (date)
 left join yield_data using (date)
+left join dex_volumes using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

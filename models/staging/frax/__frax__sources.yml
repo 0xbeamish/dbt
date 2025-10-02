@@ -10,6 +10,7 @@ sources:
       - name: raw_veFXS_supply
       - name: raw_frax_fxs_burned
       - name: raw_frax_txns
+      - name: raw_fraxswap_daily_trading_metrics_by_chain
 # ETHEREUM
   - name: ETHEREUM_FLIPSIDE_CORE
     schema: core
