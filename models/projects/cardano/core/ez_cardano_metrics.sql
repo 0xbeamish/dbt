@@ -87,6 +87,7 @@ select
     , f.revenue AS passive_revenue
     , f.fees - f.revenue AS active_revenue
     , f.fees AS revenue
+    , f.revenue_native AS revenue_native
 
     --Supply Data
     , f.gross_emissions_native
@@ -119,5 +120,5 @@ left join defillama_data d using(date)
 left join github_data g using(date)
 left join nft_metrics n using(date)
 where true
-{{ ez_metrics_incremental('ds.date', backfill_date) }}
+{{ ez_metrics_incremental('ds.date', backfill_date, custom_healing_days=2) }}
 and ds.date < to_date(sysdate())
