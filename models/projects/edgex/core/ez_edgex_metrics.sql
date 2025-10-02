@@ -43,6 +43,8 @@ SELECT
     , edgex_metrics.perp_txns as perp_txns
     , edgex_metrics.tvl as tvl
     , edgex_metrics.perp_fees as perp_fees
+    , edgex_metrics.perp_fees as fees
+    , edgex_metrics.perp_fees as revenue
 
     -- timestamp columns
     , sysdate() as created_on

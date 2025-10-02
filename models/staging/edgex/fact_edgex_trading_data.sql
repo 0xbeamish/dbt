@@ -12,7 +12,7 @@ WITH first_row AS (
 ),
 klines AS (
   SELECT
-      TO_DATE(TO_TIMESTAMP_LTZ(k.value:"klineTime"::number / 1000)) AS date,
+      TO_DATE(TO_TIMESTAMP_NTZ(k.value:"klineTime"::number / 1000)) AS date,
       k.value:"contractName"::string AS contractName,
       k.value:"trades"::number AS trades,
       (k.value:"size"::float * k.value:"close"::float) AS volume,
