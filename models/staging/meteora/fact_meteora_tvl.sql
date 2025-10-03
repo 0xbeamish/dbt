@@ -7,7 +7,7 @@
 
 WITH amm_tvl AS (
     SELECT 
-        date,
+        date::date as date,
         'amm' AS type,
         SUM(tvl) AS tvl
     FROM {{ ref("fact_meteora_amm_tvl") }}
@@ -17,7 +17,7 @@ WITH amm_tvl AS (
     SELECT 
         date,
         'dlmm' AS type,
-        SUM(tvl) AS tvl
+        sum(balance) as tvl
     FROM {{ ref("fact_meteora_dlmm_tvl") }}
     GROUP BY 1, 2
 )
@@ -26,4 +26,9 @@ SELECT
     type,
     tvl
 FROM amm_tvl
-LEFT JOIN dlmm_tvl ON amm_tvl.date = dlmm_tvl.date
+UNION ALL
+SELECT 
+    date,
+    type,
+    tvl
+FROM dlmm_tvl
