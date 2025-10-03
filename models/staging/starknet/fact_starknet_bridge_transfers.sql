@@ -60,7 +60,7 @@ with
         from ethereum_flipside.core.ez_decoded_event_logs
         where
             contract_address = lower('0xc662c410C0ECf747543f5bA90660f6ABeBD9C8c4')
-            and event_name = 'LogMessageToL2'
+            and event_name in ('LogMessageToL2', 'ConsumedMessageToL2')
     ),
 
     erc20_deposits as (

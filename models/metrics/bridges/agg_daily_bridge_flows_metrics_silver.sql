@@ -25,6 +25,7 @@ with
                     ref("fact_worldchain_bridge_flows"),
                     ref("fact_zksync_era_bridge_flows"),
                     ref("fact_usdt0_flows"),
+                    ref("fact_edgex_bridge_flows"),
                 ]
             )
         }}

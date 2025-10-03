@@ -1,28 +1,28 @@
-with
-    dim_contracts as (
-        select distinct address, chain, category
-        from {{ ref("dim_contracts_gold") }} 
-        where category is not null and chain is not null
-    ),
+{{
+    config(
+        materialized='table',
+        snowflake_warehouse='STARKNET',
+    )
+}}
 
-    volume_and_fees_by_chain_and_symbol as (
+with
+    price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
+    , volume_and_fees_by_chain_and_symbol as (
         select
-            date_trunc('hour', block_timestamp) as hour,
-            source_chain,
-            destination_chain,
-            coalesce(c.category, 'Not Categorized') as category,
-            p.symbol,
-            coalesce((amount / power(10, p.decimals)) * price, 0) as amount_usd
+            date_trunc('day', t.block_timestamp) as date
+            , source_chain
+            , destination_chain
+            , case when contains(lower(t.token_address), 'usd') then 'Stablecoin' else 'Token' end as category
+            , p.symbol
+            , coalesce((amount / power(10, p.decimals)) * price, 0) as amount_usd
         from {{ ref("fact_starknet_bridge_transfers") }} t
         left join
-            ethereum_flipside.price.ez_prices_hourly p
-            on date_trunc('hour', t.block_timestamp) = p.hour
-            and t.token_address = p.token_address
-        left join dim_contracts c on lower(t.token_address) = lower(c.address) and c.chain = 'ethereum' --only using l1token
+            price p
+            on date_trunc('day', t.block_timestamp) = p.date
+            and lower(t.token_address) = lower(p.contract_address)
     )
-
 select
-    date_trunc('day', hour) as date,
+    date,
     'starknet' as app,
     source_chain,
     destination_chain,
