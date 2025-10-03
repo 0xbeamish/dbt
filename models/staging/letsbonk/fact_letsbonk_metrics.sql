@@ -6,12 +6,18 @@
     )
 }}
 
+{% set incremental_lookback = 3 %}
 
 with tokens_created as (
     select 
         date,
         count(distinct mint_address) as unique_tokens_created_per_day
     from {{ ref('fact_bonk_coins_minted') }}
+    {% if is_incremental() %}
+      where date >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
+    {% else %}
+      where date >= '2025-04-20'
+    {% endif %}
     group by 1
 ),
 launchpad_metrics as (
@@ -21,6 +27,11 @@ launchpad_metrics as (
         , count(distinct tx_id) as launchpad_txns
         , sum(trade_usd) as launchpad_volume
     from {{ ref('fact_bonk_swaps') }}
+    {% if is_incremental() %}
+      where date >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
+    {% else %}
+      where date >= '2025-04-20'
+    {% endif %}
     group by 1
 ),
 bonk_fees as (
@@ -28,6 +39,11 @@ bonk_fees as (
         date
         , bonk_fees as launchpad_fees
     from {{ ref('fact_bonk_fees') }}
+    {% if is_incremental() %}
+      where date >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
+    {% else %}
+      where date >= '2025-04-20'
+    {% endif %}
 ),
 migrated_tokens AS (
   SELECT
@@ -39,6 +55,11 @@ migrated_tokens AS (
     'BuM6KDpWiTcxvrpXywWFiw45R2RNH8WURdvqoTDV1BW4'
   )
     AND decoded_instruction:name::string = 'migrate_to_cpswap'
+    {% if is_incremental() %}
+      AND migration_day >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
+    {% else %}
+      AND migration_day >= '2025-04-20'
+    {% endif %}
 ),
 daily_migrations AS (
   SELECT
@@ -71,6 +92,11 @@ transfers AS (
   FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t
   WHERE t.MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
     AND t.TX_TO = '6QyD4vG1GNdZWyFBtSUNxvLszm2kxqgH1DtYTE8WZgs1'
+    {% if is_incremental() %}
+      AND t.BLOCK_TIMESTAMP >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
+    {% else %}
+      AND t.BLOCK_TIMESTAMP >= '2025-04-20'
+    {% endif %}
 ),
 
 joined_with_prices AS (
@@ -102,6 +128,11 @@ minted_tokens AS (
     mint_address AS MINT_ADDRESS,
     total_supply AS TOTAL_SUPPLY
   FROM {{ ref('fact_bonk_coins_minted') }}
+  {% if is_incremental() %}
+    WHERE date >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
+  {% else %}
+    WHERE date >= '2025-04-20'
+  {% endif %}
 ),
 
 prices_by_day AS (
@@ -162,7 +193,7 @@ left join migration_metrics mm on d.date = mm.date
 left join daily_buybacks db on d.date = db.date
 left join daily_fdmc df on d.date = df.date
 {% if is_incremental() %}
-where d.date >= dateadd(day, -3, to_date(sysdate()))
+where d.date >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
 {% else %}
 where d.date >= '2025-04-20'
 {% endif %}
