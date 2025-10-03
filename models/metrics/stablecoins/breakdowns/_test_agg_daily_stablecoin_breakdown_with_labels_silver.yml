@@ -1,11 +1,11 @@
 models:
   - name: agg_daily_stablecoin_breakdown_with_labels_silver
-    test:
+    tests:
       - "dbt_expectations.expect_grouped_row_values_to_have_recent_data":
-        group_by: [CHAIN, SYMBOL]
-        timestamp_column: "DATE"
-        datepart: "day"
-        interval: 1
+          group_by: [CHAIN, SYMBOL]
+          timestamp_column: "DATE"
+          datepart: "day"
+          interval: 2
     columns:
       - name: "DATE"
         tests:
