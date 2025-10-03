@@ -1,14 +1,14 @@
 {{
     config(
         materialized="incremental",
-        unique_key="date, swap_from_mint",
+        unique_key="date",
         alias="fact_meteora_dlmm_swap_metrics",
+        snowflake_warehouse="METEORA",
     )
 }}
 
 SELECT
     block_timestamp::date as date,
-    swap_from_mint,
     count(distinct swapper) as unique_traders, 
     count(distinct tx_id) as number_of_swaps,
     sum(swap_from_amount_usd) as amount_in_usd,
@@ -25,4 +25,4 @@ AND (swap_from_mint != '8twuNzMszqWeFbDErwtf4gw13E6MUS4Hsdx5mi3aqXAM' AND swap_t
 {% else %}
     and block_timestamp::date < '2025-05-05'
 {% endif %}
-group by 1, 2
+group by 1

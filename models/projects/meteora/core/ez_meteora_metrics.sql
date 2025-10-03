@@ -86,14 +86,14 @@ select
     , dlmm_metrics.unique_traders as dlmm_spot_dau
     , amm_metrics.unique_traders as amm_spot_dau
     , dbc_metrics.dau as launchpad_dau
-    , amm_spot_dau + dlmm_spot_dau as spot_dau
-    , spot_metrics.unique_traders + coalesce(dbc_metrics.dau, 0) as dau
+    , coalesce(amm_metrics.unique_traders, 0) + coalesce(dlmm_metrics.unique_traders, 0) as spot_dau
+    , coalesce(amm_metrics.unique_traders, 0) + coalesce(dlmm_metrics.unique_traders, 0) + coalesce(dbc_metrics.dau, 0) as dau
     
     , dlmm_metrics.number_of_swaps as dlmm_spot_txns
     , amm_metrics.number_of_swaps as amm_spot_txns
     , dbc_metrics.launchpad_txns as launchpad_txns
-    , spot_metrics.number_of_swaps as spot_txns
-    , spot_metrics.number_of_swaps + coalesce(dbc_metrics.launchpad_txns, 0) as txns
+    , coalesce(amm_metrics.number_of_swaps, 0) + coalesce(dlmm_metrics.number_of_swaps, 0) as spot_txns
+    , coalesce(amm_metrics.number_of_swaps, 0) + coalesce(dlmm_metrics.number_of_swaps, 0) + coalesce(dbc_metrics.launchpad_txns, 0) as txns
     
     , dlmm_metrics.trading_volume as dlmm_spot_volume
     , amm_metrics.trading_volume as amm_spot_volume
