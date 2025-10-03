@@ -1,14 +1,22 @@
 {% macro stablecoin_fees(chain) %}
-with transactions as (
+with deduped_stablecoin_txs as (
+    select distinct tx_hash
+    from {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }}
+    {% if is_incremental() %}
+        where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+    {% endif %}
+), 
+
+transactions as (
     select
         t1.block_timestamp::date as date
         , gas_usd
         , tx_fee
     from {{ ref("fact_" ~ chain ~ "_transactions_v2") }} t1
     {% if chain == "tron" %}
-    inner join {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }} t2 on ('0x' || t2.tx_hash) = t1.tx_hash
+    inner join deduped_stablecoin_txs st on ('0x' || st.tx_hash) = t1.tx_hash
     {% else %}
-    inner join {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }} using(tx_hash)
+    inner join deduped_stablecoin_txs st using(tx_hash)
     {% endif %}
     {% if is_incremental() %}
         where t1.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})

@@ -71,7 +71,7 @@ SELECT
     , metrics.fees_usd AS fees
     , metrics.fees_usd * 0.6 AS treasury_fee_allocation
     , metrics.fees_usd * 0.4 AS tokenholder_fee_allocation
-    , coin_metrics.burns_usd AS burned_fee_allocation
+    , coin_metrics.burns * market_data.price AS burned_fee_allocation
 
     -- Financial Statements
     , COALESCE(metrics.fees_usd, 0) + COALESCE(coin_metrics.burns_usd, 0) AS revenue

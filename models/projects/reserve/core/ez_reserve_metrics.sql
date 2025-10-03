@@ -74,6 +74,35 @@ with date_spine as (
     from {{ ref("fact_reserve_supply_data") }}
 )
 
+, burns as (
+    WITH all_burns AS (
+        SELECT
+            DATE(block_timestamp) AS date
+            , SUM(amount) AS burns_native
+        FROM {{ source("ETHEREUM_FLIPSIDE", "ez_token_transfers") }}
+        WHERE 1=1
+            AND LOWER(contract_address) = LOWER('0x320623b8E4fF03373931769A31Fc52A4E78B5d70')
+            AND (LOWER(to_address) = LOWER('0x000000000000000000000000000000000000dEaD') OR LOWER(to_address) = LOWER('0x0000000000000000000000000000000000000000'))
+        GROUP BY 1 
+
+        UNION ALL 
+
+        SELECT
+            DATE(block_timestamp) AS date
+            , SUM(amount) AS burns_native
+        FROM {{ source("BASE_FLIPSIDE", "ez_token_transfers") }}
+        WHERE 1=1
+            AND LOWER(contract_address) = LOWER('0xaB36452DbAC151bE02b16Ca17d8919826072f64a')
+            AND LOWER(to_address) = LOWER('0x000000000000000000000000000000000000dEaD')
+        GROUP BY 1 
+    )
+    SELECT
+        date
+        , SUM(burns_native) AS burns_native
+    FROM all_burns
+    GROUP BY 1
+)
+
 select
     reserve_fundamental_data.date
     , 'reserve' as artemis_id
@@ -103,7 +132,7 @@ select
     -- Supply Metrics
     , supply_data.premine_unlocks_native
     , supply_data.gross_emissions_native
-    , supply_data.burns_native
+    , burns.burns_native
     , supply_data.net_supply_change_native
     , supply_data.circulating_supply_native
 
@@ -117,6 +146,7 @@ from reserve_fundamental_data
 left join protocol_revenue using (date)
 left join supply_data using (date)
 left join market_metrics using (date)
+left join burns using (date)
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())

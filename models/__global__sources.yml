@@ -40,6 +40,7 @@ sources:
     tables:
       - name: ez_token_transfers
       - name: ez_decoded_event_logs
+      - name: ez_native_transfers
 
 # SOLANA
 

@@ -264,7 +264,7 @@ select
     -- Supply Data
     , block_rewards_data.block_rewards_native AS gross_emissions_native
     , block_rewards_data.block_rewards_native * market_data.price AS gross_emissions
-    , revenue_data.revenue AS burns_native
+    , COALESCE(revenue_data.revenue, 0) / NULLIF(market_data.price, 0) AS burns_native
     , eth_supply.total_supply AS total_supply_native
     , eth_supply.issued_supply AS outstanding_supply_native
     , eth_supply.circulating_supply AS circulating_supply_native

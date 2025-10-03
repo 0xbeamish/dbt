@@ -56,6 +56,15 @@ WITH
         FROM {{ ref("fact_bsc_supply_data") }}
         where date > '2024-10-06'
     )
+    , burns AS (
+        SELECT 
+            DATE(block_timestamp) AS date
+            , SUM(amount) AS burns_native
+            , SUM(COALESCE(amount_usd, 0)) AS burns
+        FROM {{ source("BSC_FLIPSIDE", "ez_native_transfers") }}
+        WHERE LOWER(to_address) = LOWER('0x000000000000000000000000000000000000dEaD')
+        GROUP BY 1
+    )
 SELECT
     date_spine.date
     , 'bsc' AS artemis_id
@@ -128,7 +137,7 @@ SELECT
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Supply Data
-    , fundamental_data.fees_native * .1 AS burns_native
+    , COALESCE(burns.burns_native, 0) AS burns_native
 
     -- Turnover Data
     , market_data.token_turnover_circulating
@@ -158,6 +167,7 @@ LEFT JOIN rolling_metrics USING (date)
 LEFT JOIN bsc_dex_volumes USING (date)
 LEFT JOIN staked_eth_metrics USING (date)
 LEFT JOIN supply_data USING (date)
+LEFT JOIN burns USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

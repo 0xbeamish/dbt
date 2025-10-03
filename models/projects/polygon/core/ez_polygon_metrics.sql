@@ -144,12 +144,13 @@ SELECT
     , fundamental_data.fees_native
     , fundamental_data.fees AS chain_fees
     , fundamental_data.fees 
-    , revenue_data.revenue AS validator_fee_allocation
+    , revenue_data.revenue AS burned_fee_allocation
     , l1_cost_data.l1_data_cost AS l1_fee_allocation
+    , coalesce(fundamental_data.fees, 0) - coalesce(revenue_data.revenue, 0) - coalesce(l1_cost_data.l1_data_cost, 0) AS validator_fee_allocation
 
     -- Financial Statements
     , fundamental_data.fees as revenue
-    , fundamental_data.fees - coalesce(revenue_data.revenue, 0) as active_revenue
+    , coalesce(fundamental_data.fees, 0) - coalesce(revenue_data.revenue, 0) - coalesce(l1_cost_data.l1_data_cost, 0) as active_revenue
     , revenue_data.revenue_native
     , revenue_data.revenue as passive_revenue -- Just burns
     , COALESCE(token_incentives.token_incentives, 0) as token_incentives
