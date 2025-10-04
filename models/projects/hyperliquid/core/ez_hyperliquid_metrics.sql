@@ -145,7 +145,11 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_open_interest") }}
     group by date, chain
 )
-    
+, oi_and_funding_data as (
+    select date, sum(open_interest) as open_interest
+    from {{ ref("fact_hyperliquid_oi_and_funding") }}
+    group by date
+)
 select
     date_spine.date
     , 'hyperliquid' as artemis_id
@@ -205,7 +209,7 @@ select
     , market_metrics.token_turnover_circulating
 
     -- Bespoke Metrics
-    , open_interest_data.open_interest
+    , COALESCE(open_interest_data.open_interest, oi_and_funding_data.open_interest) as open_interest
     , new_users_data.new_users as new_users
     , revenue / dau as average_revenue_per_user
     , volume / revenue as take_rate
@@ -232,6 +236,7 @@ left join perps_tvl_data using(date)
 left join chain_tvl using(date)
 left join new_users_data using(date)
 left join open_interest_data using(date)
+left join oi_and_funding_data using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
