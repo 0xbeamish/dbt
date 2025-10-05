@@ -47,6 +47,9 @@ select
     , yield
     , mints
     , burns
+    -- timestamp columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
 from owned_supply
 left join collateral_supply using (date)
 left join treasury_collateral using (date)
