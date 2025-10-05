@@ -1,0 +1,56 @@
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="M0",
+        database="m0",
+        schema="core",
+        alias="ez_metrics",
+        incremental_strategy="merge",
+        unique_key="date",
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=var("full_refresh", false),
+        tags=["ez_metrics"],
+    )
+}}
+
+{% set backfill_date = var("backfill_date", None) %}
+
+with owned_supply as (
+    select date, amount as curculating_supply
+    from {{ ref("fact_m0_owned_supply") }}
+)
+, collateral_supply as (
+    select 
+        date
+        , eligible_total as reserves
+    from {{ ref("fact_m0_collateral_supply") }}
+)
+, treasury_collateral as (
+    select date, yield_to_maturity as yield
+    from {{ ref("fact_m0_daily_average_yields") }}
+)
+, mints as (
+    select date, amount as mints
+    from {{ ref("fact_m0_mints") }}
+)
+, burns as (
+    select date, amount as burns
+    from {{ ref("fact_m0_burns") }}
+)
+
+select
+    date
+    , curculating_supply
+    , reserves
+    , yield
+    , mints
+    , burns
+from owned_supply
+left join collateral_supply using (date)
+left join treasury_collateral using (date)
+left join mints using (date)
+left join burns using (date)
+where true
+{{ ez_metrics_incremental('date', backfill_date) }}

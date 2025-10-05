@@ -1,0 +1,17 @@
+sources:
+  - name: dlt_landing
+    schema: raw_m0_supply_data
+    database: dlt_landing
+    tables:
+      - name: _dlt_loads
+      - name: m0_supply
+      - name: m0_supply__owed_m
+      - name: m0_supply__collateral_time_series_group_by_type
+      - name: m0_collateral
+      - name: m0_collateral__treasuries_time_series__groups
+      - name: m0_collateral__treasuries_time_series__groups__datapoints
+      - name: m0_collateral__collateral_daily_averages
+      - name: m0_collateral__on_chain_collateral_time_series__groups
+      - name: m0_collateral__on_chain_collateral_time_series__groups__datapoints
+      - name: m0_supply__burn_executeds
+      - name: m0_supply__mint_executeds
