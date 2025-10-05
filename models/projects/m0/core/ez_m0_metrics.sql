@@ -18,13 +18,13 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with owned_supply as (
-    select date, amount as curculating_supply
+    select date, amount as circulating_supply_native
     from {{ ref("fact_m0_owned_supply") }}
 )
 , collateral_supply as (
     select 
         date
-        , eligible_total as reserves
+        , eligible_total as tvl
     from {{ ref("fact_m0_collateral_supply") }}
 )
 , treasury_collateral as (
@@ -42,8 +42,8 @@ with owned_supply as (
 
 select
     date
-    , curculating_supply
-    , reserves
+    , circulating_supply_native
+    , tvl
     , yield
     , mints
     , burns
