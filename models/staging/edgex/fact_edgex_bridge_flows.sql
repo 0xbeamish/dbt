@@ -13,7 +13,7 @@ with
             , destination_chain
             , 'Stablecoin' as category
             , 'usdc' as symbol
-            , amount as amount_usd
+            , amount_usd
         from {{ ref("fact_edgex_transfers") }} t
     )
 
