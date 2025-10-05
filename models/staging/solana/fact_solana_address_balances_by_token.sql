@@ -13,6 +13,7 @@
 with balances as (
     select
         transaction_hash as tx_id,
+        block_number as block_id,
         address,
         contract_address,
         amount,
@@ -22,32 +23,37 @@ with balances as (
         block_timestamp,
         tx_index
     from {{ref('fact_solana_token_balances')}}
-    where block_timestamp::date < to_date(sysdate())
+    where contract_address <> 'So11111111111111111111111111111111111111112'
+        and block_timestamp::date < to_date(sysdate())
         {% if is_incremental() %}
-            and block_timestamp
-            >= (select dateadd('day', -5, max(block_timestamp)) from {{ this }})
+            and block_timestamp >= (
+                select dateadd('day', -5, max(block_timestamp)) 
+                from {{ this }}
+                where contract_address <> 'native_token'
+            )
         {% endif %}
 
-    -- Solana Native Balances
     union all
-    select
-        tx_id,
-        value:"pubkey"::string as address,
+    select  
+        transaction_hash as tx_id,
+        block_number as block_id,
+        address,
         'native_token' as contract_address,
-        post_balances[index]::float / pow(10, 9) as amount,
-        9 as decimals,
-        post_balances[index]::float as amount_unadj,
-        index::string as index,
+        amount,
+        decimals,
+        amount_unadj,
+        index,
         block_timestamp,
         tx_index
-    from solana_flipside.core.fact_transactions, lateral flatten(input => account_keys)
-    where
-        succeeded = 'TRUE'
-        and to_date(block_timestamp) < to_date(sysdate())
-        and post_balances[index] <> pre_balances[index]
+    from {{ref('fact_solana_native_token_balances')}}
+    where block_timestamp::date < to_date(sysdate())
         {% if is_incremental() %}
-            and block_timestamp
-            >= (select dateadd('day', -5, max(block_timestamp)) from {{ this }})
+            and block_timestamp >= (
+                select dateadd('day', -5, max(block_timestamp)) 
+                from {{ this }}
+                where contract_address = 'native_token'
+                    and tx_index <> -1
+            )
         {% endif %}
 
     union all
@@ -56,6 +62,7 @@ with balances as (
         sha2(
             hash(stake_pubkey, block_timestamp, 'native_token', post_balance_sol), 512
         ) as tx_id,
+        block_id,
         stake_pubkey as address,
         'native_token' as contract_address,
         post_balance_sol as amount,
@@ -68,13 +75,18 @@ with balances as (
     where
         to_date(block_timestamp) < to_date(sysdate())
         {% if is_incremental() %}
-            and block_timestamp
-            >= (select dateadd('day', -5, max(block_timestamp)) from {{ this }})
+            and block_timestamp >= (
+                select dateadd('day', -5, max(block_timestamp)) 
+                from {{ this }}
+                where contract_address = 'native_token'
+                    and tx_index = -1
+            )
         {% endif %}
 )
 
 select 
     tx_id,
+    block_id,
     address,
     contract_address,
     amount,
@@ -84,4 +96,4 @@ select
     block_timestamp,
     tx_index
 from balances
-qualify row_number() over (partition by block_timestamp, address, contract_address order by block_timestamp desc, tx_index desc) = 1
+qualify row_number() over (partition by block_timestamp, address, contract_address order by block_id desc, tx_index desc) = 1
