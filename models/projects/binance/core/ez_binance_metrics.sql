@@ -22,6 +22,9 @@ cex_metrics as (
 select
     date
     , spot_volume
+    -- timestamp columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
 from cex_metrics
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
