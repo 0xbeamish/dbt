@@ -2,12 +2,7 @@
 coalesce(
         {{price_feed_name}}.shifted_token_price_usd, 
         case 
-            when {{token_data_name}}.coingecko_id = 'flex-usd' then (
-                select shifted_token_price_usd
-                from {{ ref("fact_coingecko_token_date_adjusted_gold") }}
-                where coingecko_id = 'flex-usd'
-                qualify row_number() over (partition by coingecko_id order by date desc) = 1
-            )
+            when {{token_data_name}}.coingecko_id = 'flex-usd' and {{price_feed_name}}.date > '2025-05-01' then .12
             when {{token_data_name}}.coingecko_id = 'anchored-coins-eur' then (
                 select shifted_token_price_usd
                 from {{ ref("fact_coingecko_token_date_adjusted_gold") }}
@@ -39,6 +34,7 @@ coalesce(
             when {{token_data_name}}.coingecko_id = 'celo-australian-dollar' then ({{ avg_l7d_coingecko_price('celo-australian-dollar') }})
             when {{token_data_name}}.coingecko_id = 'celo-canadian-dollar' then ({{ avg_l7d_coingecko_price('celo-canadian-dollar') }})
             when {{token_data_name}}.coingecko_id = 'celo-south-african-rand' then ({{ avg_l7d_coingecko_price('celo-south-african-rand') }})
+            
             else 1
         end
     )
