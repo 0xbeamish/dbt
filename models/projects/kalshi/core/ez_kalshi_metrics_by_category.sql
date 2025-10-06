@@ -9,7 +9,6 @@
     )
 }}
 
-
 WITH cat AS (
   SELECT DISTINCT
          SERIES_TICKER AS report_ticker,
@@ -17,7 +16,7 @@ WITH cat AS (
   FROM DLT_LANDING.KALSHI_MARKET_METADATA.KALSHI_MARKET_METADATA
   WHERE SERIES_TICKER IS NOT NULL
 ),
-market_data AS (
+market_data_old AS (
   SELECT
     TO_DATE(f.value:date::string)  AS date,
     f.value:report_ticker::string  AS report_ticker,
@@ -27,16 +26,31 @@ market_data AS (
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE f.value:report_ticker IS NOT NULL
 ),
+market_data_new AS (
+    SELECT
+        TO_DATE(t.JSON_RAW:date::STRING)   AS date,
+        t.JSON_RAW:report_ticker::STRING   AS report_ticker,
+        t.JSON_RAW:open_interest::NUMBER   AS open_interest,
+        t.JSON_RAW:daily_volume::NUMBER    AS daily_volume
+    FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t
+    WHERE t.JSON_RAW:date::VARCHAR IS NOT NULL
+    AND t.JSON_RAW:report_ticker IS NOT NULL
+),
+market_data AS (
+    SELECT * FROM market_data_old
+    UNION ALL
+    SELECT * FROM market_data_new
+),
 market_data_agg AS (
   SELECT
     date,
     report_ticker,
     SUM(daily_volume) AS daily_volume,
-    MAX(open_interest) AS open_interest
+    SUM(open_interest) AS open_interest
   FROM market_data
   GROUP BY 1, 2
 ),
-trades AS (
+trades_old AS (
   SELECT 
     TO_DATE(f.value:date::string)         AS date,
     f.value:report_ticker::string         AS report_ticker,
@@ -46,6 +60,22 @@ trades AS (
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE f.value:report_ticker IS NOT NULL
   GROUP BY 1, 2
+),
+trades_new AS (
+  SELECT
+    TO_DATE(t.JSON_RAW:date::STRING)         AS date,
+    t.JSON_RAW:report_ticker::STRING         AS report_ticker,
+    SUM(t.JSON_RAW:contracts_traded::NUMBER) AS contracts_traded,
+    COUNT(*)                                AS spot_txns
+  FROM {{ source("PROD_LANDING", "raw_kalshi_trade_data") }} t
+  WHERE t.JSON_RAW:date::VARCHAR IS NOT NULL
+  AND t.JSON_RAW:report_ticker IS NOT NULL
+  GROUP BY 1, 2
+),
+trades AS (
+  SELECT * FROM trades_old
+  UNION ALL
+  SELECT * FROM trades_new
 ),
 combined AS (
   SELECT
