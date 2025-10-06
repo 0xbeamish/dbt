@@ -36,6 +36,9 @@ supply_data as (
         cumulative_burn
     from {{ref("fact_bitget_supply")}}
 )
+, cex_metrics as (
+    {{ get_cex_metrics("bitget") }}
+)
 select
     price.date
     -- price data
@@ -51,12 +54,17 @@ select
     , supply_data.cumulative_burn as total_burned_native
     , supply_data.issued_supply as outstanding_supply_native
     , supply_data.float_supply as circulating_supply_native
+
+    -- CEX Metrics
+    , cex_metrics.spot_volume
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from price
 left join revenue_data using(date)
 left join supply_data using(date)
+left join cex_metrics using(date)
 where true
 {{ ez_metrics_incremental('price.date', backfill_date) }}
 and price.date > TO_DATE('2024-06-30','YYYY-MM-DD')
