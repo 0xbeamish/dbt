@@ -1,11 +1,12 @@
 {% macro stablecoin_fees(chain) %}
+
 with deduped_stablecoin_txs as (
     select distinct tx_hash
-    from {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }}
+    from {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }} t
     {% if is_incremental() %}
-        where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        where t.block_timestamp::date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
-), 
+),
 
 transactions as (
     select

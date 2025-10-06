@@ -2,6 +2,8 @@
 {{
     config(
         materialized="incremental",
+        incremental_strategy="merge",
+        unique_key="date",
         snowflake_warehouse="TRON_LG",
     )
 }}
