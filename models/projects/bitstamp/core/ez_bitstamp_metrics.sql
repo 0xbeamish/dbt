@@ -14,6 +14,9 @@
         tags=["ez_metrics"],
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
+
 with
 cex_metrics as (
     {{ get_cex_metrics("bitstamp") }}
