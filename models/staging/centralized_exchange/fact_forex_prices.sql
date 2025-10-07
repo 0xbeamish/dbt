@@ -1,7 +1,6 @@
 {{ 
     config(
         materialized="incremental",
-        snowflake_warehouse="ANALYTICS_XL",
         unique_key=["date", "currency_pair_name"],
     )
 }}
