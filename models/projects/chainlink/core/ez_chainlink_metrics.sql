@@ -252,9 +252,11 @@ select
     , coalesce(automation_fees, 0) + coalesce(ccip_fees,0) + coalesce(vrf_fees, 0) + coalesce(direct_fees, 0) + coalesce(fm_fees, 0) + coalesce(ocr_fees, 0) as service_fee_allocation
     
     -- Financial Metrics
-    , coalesce(revenue.amount, 0) as revenue
+    , coalesce(revenue.amount, 0) as passive_revenue
+    , coalesce(automation_fees, 0) + coalesce(ccip_fees,0) + coalesce(vrf_fees, 0) + coalesce(direct_fees, 0) + coalesce(fm_fees, 0) + coalesce(ocr_fees, 0) as active_revenue
+    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) as revenue
     , coalesce(token_incentives, 0) as token_incentives
-    , coalesce(revenue.amount, 0) - coalesce(token_incentives, 0) as earnings -- TODO: add in treasury revenue
+    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) - coalesce(token_incentives, 0) as earnings -- TODO: add in treasury revenue
 
     -- Treasury Metrics
     , treasury_usd as treasury

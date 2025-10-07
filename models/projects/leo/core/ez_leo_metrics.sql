@@ -61,6 +61,7 @@ with
         , coalesce(revenue_native, 0) * price AS buybacks
 
         -- Financial Statement Metrics
+        , coalesce(revenue_native, 0) * price AS passive_revenue
         , coalesce(revenue_native, 0) * price AS revenue
                 
         -- Supply metrics

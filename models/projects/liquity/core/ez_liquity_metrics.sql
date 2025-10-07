@@ -33,9 +33,12 @@ with tvl as (
 )
 , fees_and_revs as (
     select
-        date,
-        sum(revenue_usd) as revenue_usd
-    from {{ ref('fact_liquity_fees_and_revs') }}
+        coalesce(v1.date, v2.date) as date,
+        SUM(v2.revenue_usd) as v2_revenue_usd,
+        SUM(v1.revenue_usd) as v1_revenue_usd,
+        SUM(v2.revenue_usd) + SUM(v1.revenue_usd) as revenue_usd
+    from {{ ref('fact_liquity_v2_fees_and_revs') }} v2
+    FULL JOIN {{ ref('fact_liquity_v1_fees_and_revs') }} v1 using (date)
     group by 1
 )
 , token_incentives as (
@@ -99,6 +102,8 @@ select
 
     --Financial Statements
     , fr.revenue_usd / price as revenue_native
+    , fr.v2_revenue_usd * 0.75 + fr.v1_revenue_usd as active_revenue -- https://www.liquity.org/blog/directing-protocol-incentivized-liquidity-with-lqty
+    , fr.v2_revenue_usd * 0.25 as passive_revenue -- https://www.liquity.org/blog/directing-protocol-incentivized-liquidity-with-lqty
     , fr.revenue_usd as revenue
     , coalesce(ti.token_incentives, 0) as token_incentives
     , coalesce(ti.token_incentives, 0) as expenses
