@@ -184,17 +184,12 @@ models:
       - *earnings
       - *fdmc
       - *fees
-      - *high_sleep_users
-      - *low_sleep_users
       - *lst_tvl
       - *market_cap
       - *new_users
-      - *non_sybil_users
       - *price
       - *returning_users
-      - *revenue
       - *service_fee_allocation
-      - *sybil_users
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
@@ -205,9 +200,23 @@ models:
       - *yield_generated
     tests:
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_stride_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_stride_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_stride_metrics table occurring after consecutive non-null values"
           severity: warn
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_stride_metrics_by_chain
     description: "This table stores metrics for the STRIDE protocol"
     columns:
@@ -217,7 +226,6 @@ models:
       - *chain_mau
       - *chain_txns
       - *chain_wau
-      - *earnings
       - *fees
       - *high_sleep_users
       - *low_sleep_users
@@ -230,6 +238,24 @@ models:
       - *sybil_users
       - *treasury_fee_allocation
       - *tvl
-      - *tvl_net_change
       - *validator_fee_allocation
       - *yield_generated
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
