@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", snowflake_warehouse="UNICHAIN", unique_key=["date"]) }}
+{{ config(materialized="incremental", snowflake_warehouse="WORLDCHAIN", unique_key=["date"]) }}
 
 with 
 eth_l2_cost as (
