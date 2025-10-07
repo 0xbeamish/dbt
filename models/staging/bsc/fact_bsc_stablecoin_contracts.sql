@@ -22,5 +22,6 @@ from
             ('TRYB', '0xC1fdbed7Dac39caE2CcC0748f7a80dC446F6a594', 6, 'bilira', 0),
             ('IDRX', '0x649a2DA7B28E0D54c13D5eFf95d3A660652742cC', 0, 'idrx', 0),
             ('USD1', '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d', 18, 'usd1-wlfi', 0),
-            ('XUSD', '0xf81ac2e1a0373dde1bce01e2fe694a9b7e3bfcb9', 6, 'straitsx-xusd', 0)
+            ('XUSD', '0xf81ac2e1a0373dde1bce01e2fe694a9b7e3bfcb9', 6, 'straitsx-xusd', 0),
+            ('USYC', '0x8D0fA28f221eB5735BC71d3a0Da67EE5bC821311', 6, 'hashnote-usyc', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

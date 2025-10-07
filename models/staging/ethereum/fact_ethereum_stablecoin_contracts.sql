@@ -68,5 +68,6 @@ from
             ('XUSD', '0xc08e7e23c235073c6807c2efe7021304cb7c2815', 6, 'straitsx-xusd', 0),
             ('EURCV', '0x5f7827fdeb7c20b443265fc2f40845b715385ff2', 18, 'societe-generale-forge-eurcv', 0),
             ('GYEN', '0xc08512927d12348f6620a698105e1baac6ecd911', 6, 'gyen', 0),
-            ('mUSD', '0xacA92E438df0B2401fF60dA7E4337B687a2435DA', 6, 'metamask-usd', 0)
+            ('mUSD', '0xacA92E438df0B2401fF60dA7E4337B687a2435DA', 6, 'metamask-usd', 0),
+            ('USYC', '0x136471a34f6ef19fe571effc1ca711fdb8e49f2b', 6, 'hashnote-usyc', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
