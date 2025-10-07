@@ -17,7 +17,7 @@ with a as (
         a.value:sy_address::string as sy_address,
         a.value:totalSupply::string as total_supply,
         a.value:exchangeRate::string as exchange_rate,
-        a.value:yieldToken::string as yield_token,
+        a.value:yieldToken::string as yield_token
     FROM
         {{ source('PROD_LANDING', 'raw_pendle_sy_info') }},
         lateral flatten (input => parse_json(source_json)) a

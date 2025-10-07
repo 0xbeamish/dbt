@@ -9,32 +9,29 @@
     )
 }}
 
-with morpho_data as (
+with morpho_lending_data as (
     select
         date
-        , dau
-        , txns
-        , borrow_amount_usd
-        , supply_amount_usd
-        , coalesce(supply_amount_usd, 0) + coalesce(collat_amount_usd, 0) as deposit_amount_usd
-        , fees_usd
         , chain
-    from {{ ref("fact_morpho_data") }}
+        , sum(borrow) as borrow
+        , sum(supply) as supply
+        , sum(supply) + sum(collateral) as deposit
+        , sum(collateral) as collateral
+        , sum(tvl) as tvl
+        , sum(interest_fees) as interest_fees
+    from {{ ref("fact_morpho_daily_metrics_by_market") }}
+    group by 1, 2
 )
 
-, morpho_fundamental_metrics as (
-    select
-        date
-        , chain
-        , dau
-        , txns
-        , sum(borrow_amount_usd) over (partition by chain order by date rows between unbounded preceding and current row) as borrows
-        , sum(supply_amount_usd) over (partition by chain order by date rows between unbounded preceding and current row) as supplies
-        , sum(deposit_amount_usd) over (partition by chain order by date rows between unbounded preceding and current row) as deposits
-        , fees_usd as fees
-        , sum(fees_usd) over (partition by chain order by date rows between unbounded preceding and current row) as fees_cumulative
-        , sum(coalesce(deposit_amount_usd, 0) - coalesce(borrow_amount_usd, 0)) over (partition by chain order by date rows between unbounded preceding and current row) as tvl
-    from morpho_data
+, morpho_dau_txns_fees as (
+    SELECT
+        block_timestamp::date as date,
+        chain,
+        count(distinct usr) as dau,
+        count(*) as txns
+    FROM {{ ref("fact_morpho_events_agg") }}
+    WHERE collateral_token <> '0xda1c2c3c8fad503662e41e324fc644dc2c5e0ccd'
+    GROUP BY 1, 2
 )
 
 , all_token_incentives as (
@@ -54,7 +51,9 @@ with morpho_data as (
 )
 
 , chains as (
-    select distinct chain from morpho_fundamental_metrics
+    select distinct chain from morpho_dau_txns_fees
+    union
+    select distinct chain from morpho_lending_data
     union
     select distinct chain from morpho_token_incentives
 )
@@ -64,10 +63,7 @@ with morpho_data as (
     from {{ ref("dim_date_spine") }} ds
     cross join chains c
     where ds.date < to_date(sysdate())
-        and ds.date >= least(
-            coalesce((select min(date) from morpho_token_incentives), '2099-12-31'::date),
-            coalesce((select min(date) from morpho_fundamental_metrics), '2099-12-31'::date)
-            )
+        and ds.date >= '2022-07-15'
 )
 
 select
@@ -78,16 +74,17 @@ select
     -- Standardized Metrics
 
     -- Usage Data
-    , morpho_fundamental_metrics.dau as lending_dau
-    , morpho_fundamental_metrics.txns as lending_txns
-    , morpho_fundamental_metrics.borrows as lending_loans
-    , morpho_fundamental_metrics.supplies as lending_loan_capacity
-    , morpho_fundamental_metrics.deposits as lending_deposits
-    , morpho_fundamental_metrics.tvl
+    , morpho_dau_txns_fees.dau as lending_dau
+    , morpho_dau_txns_fees.txns as lending_txns
+    , morpho_lending_data.borrow as lending_loans
+    , morpho_lending_data.supply as lending_loan_capacity
+    , morpho_lending_data.deposit as lending_deposits
+    , morpho_lending_data.collateral as lending_collateral
+    , morpho_lending_data.tvl
     
     -- Fee Metrics
-    , morpho_fundamental_metrics.fees as lending_interest_fees
-    , morpho_fundamental_metrics.fees as fees
+    , morpho_lending_data.interest_fees as lending_interest_fees
+    , morpho_lending_data.interest_fees as fees
     
     -- Financial Statements
     , 0 as revenue
@@ -97,4 +94,5 @@ select
     
 from date_spine 
 left join morpho_token_incentives using (date, chain)
-left join morpho_fundamental_metrics using (date, chain)
+left join morpho_lending_data using (date, chain)
+left join morpho_dau_txns_fees using (date, chain)

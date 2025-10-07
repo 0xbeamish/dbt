@@ -6,7 +6,7 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="ANALYTICS_XL",
+        snowflake_warehouse="ETHEREUM",
         database="ethereum",
         schema="core",
         alias="ez_metrics",

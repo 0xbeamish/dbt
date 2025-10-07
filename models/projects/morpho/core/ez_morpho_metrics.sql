@@ -17,19 +17,27 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with morpho_data as (
+with morpho_lending_data as (
     select
         date
-        , sum(dau) as dau
-        , sum(txns) as txns
-        , sum(borrow_amount_usd) as borrow_amount_usd
-        , sum(supply_amount_usd) as supply_amount_usd
-        , sum(supply_amount_usd) + sum(collat_amount_usd) as deposit_amount_usd
-        , sum(fees_usd) as fees
-    from {{ ref("fact_morpho_data") }}
+        , sum(borrow) as borrow
+        , sum(supply) as supply
+        , sum(supply) + sum(collateral) as deposit
+        , sum(collateral) as collateral
+        , sum(tvl) as tvl
+        , sum(interest_fees) as interest_fees
+    from {{ ref("fact_morpho_daily_metrics_by_market") }}
     group by 1
 )
-
+, morpho_dau_txns_fees as (
+    SELECT
+        block_timestamp::date as date,
+        count(distinct usr) as dau,
+        count(*) as txns
+    FROM {{ ref("fact_morpho_events_agg") }}
+    WHERE collateral_token <> '0xda1c2c3c8fad503662e41e324fc644dc2c5e0ccd' -- Bad token
+    GROUP BY 1
+)
 , all_token_incentives as (
     select date, chain, amount_native, amount_usd from {{ ref('fact_morpho_base_token_incentives') }}
     union all
@@ -44,20 +52,6 @@ with morpho_data as (
     from all_token_incentives
     group by 1
 )
-
-, morpho_fundamental_metrics as (
-    select
-        d.date
-        , coalesce(d.dau, 0) as dau
-        , coalesce(d.txns, 0) as txns
-        , sum(coalesce(d.borrow_amount_usd, 0)) over (order by d.date rows between unbounded preceding and current row) as borrows
-        , sum(coalesce(d.supply_amount_usd, 0)) over (order by d.date rows between unbounded preceding and current row) as supplies
-        , sum(coalesce(d.deposit_amount_usd, 0)) over (order by d.date rows between unbounded preceding and current row) as deposits
-        , coalesce(d.fees, 0) as fees
-        , sum(coalesce(d.fees, 0)) over (order by d.date rows between unbounded preceding and current row) as fees_cumulative
-        , deposits - borrows as tvl
-    from morpho_data d
- )
 
 , market_metrics as (
     {{ get_coingecko_metrics('morpho') }}
@@ -102,18 +96,19 @@ select
     , market_metrics.token_volume
 
     -- Usage Data
-    , morpho_fundamental_metrics.dau as lending_dau
-    , morpho_fundamental_metrics.dau as dau
-    , morpho_fundamental_metrics.txns as lending_txns
-    , morpho_fundamental_metrics.txns as txns
-    , morpho_fundamental_metrics.borrows as lending_loans
-    , morpho_fundamental_metrics.supplies as lending_loan_capacity
-    , morpho_fundamental_metrics.deposits as lending_deposits
-    , morpho_fundamental_metrics.tvl
+    , morpho_dau_txns_fees.dau as lending_dau
+    , morpho_dau_txns_fees.dau as dau
+    , morpho_dau_txns_fees.txns as lending_txns
+    , morpho_dau_txns_fees.txns as txns
+    , morpho_lending_data.borrow as lending_loans
+    , morpho_lending_data.supply as lending_loan_capacity
+    , morpho_lending_data.deposit as lending_deposits
+    , morpho_lending_data.collateral as lending_collateral
+    , morpho_lending_data.tvl
     
     -- Financial Statements (Interest goes to Liquidity Suppliers (Lenders) + Vaults Performance Fees)
-    , morpho_fundamental_metrics.fees as lending_interest_fees
-    , morpho_fundamental_metrics.fees as fees
+    , morpho_lending_data.interest_fees as lending_interest_fees
+    , morpho_lending_data.interest_fees as fees
     
     -- Financial Statements
     , 0 as revenue
@@ -137,7 +132,8 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_spine
-left join morpho_fundamental_metrics using (date)
+left join morpho_lending_data using (date)
+left join morpho_dau_txns_fees using (date)
 left join morpho_supply_data using (date)
 left join morpho_token_incentives using (date)
 left join market_metrics using (date)

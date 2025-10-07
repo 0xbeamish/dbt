@@ -10,3 +10,4 @@
 }}
 
 {{ decode_artemis_events('polygon') }}
+
