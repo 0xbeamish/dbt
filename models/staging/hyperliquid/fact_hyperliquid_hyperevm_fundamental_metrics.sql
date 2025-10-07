@@ -2,7 +2,7 @@
 
 with 
 fundamental_data as (
-    {{ get_goldsky_chain_fundamental_metrics("hyperliquid") }}
+    {{ get_goldsky_chain_fundamental_metrics("hyperevm") }}
 ),
 price as (
     {{ get_coingecko_price_with_latest('hyperliquid') }}

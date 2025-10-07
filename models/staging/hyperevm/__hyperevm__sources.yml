@@ -8,3 +8,4 @@ sources:
       - name: raw_hyperevm_backfill_logs_parquet
       - name: missing_hyperevm_logs
       - name: raw_hyperevm_blocks_parquet
+      - name: raw_hyperevm_traces_parquet
