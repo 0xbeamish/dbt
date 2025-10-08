@@ -4,9 +4,15 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   buyback_fee_allocation: &buyback_fee_allocation
     name: buyback_fee_allocation
-    description: "Portion of revenue allocated to buy back tokens of the protocol."
+    description: "Fees allocated to buy back tokens of the protocol."
     tags:
       - artemis_gaap
 
@@ -16,7 +22,13 @@ column_definitions:
 
   foundation_fee_allocation: &foundation_fee_allocation
     name: foundation_fee_allocation
-    description: "Revenue allocated to a foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
+    description: "Fees allocated to a centralized foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -36,13 +48,13 @@ column_definitions:
 
   staking_fee_allocation: &staking_fee_allocation
     name: staking_fee_allocation
-    description: "Revenue distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
+    description: "Fees distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
     tags:
       - artemis_gaap
 
   treasury_fee_allocation: &treasury_fee_allocation
     name: treasury_fee_allocation
-    description: "Revenue allocated to the protocol's treasury for future use, including development, growth, or governance."
+    description: "Fees allocated to the protocol's treasury for future use, including development, growth, or governance."
     tags:
       - artemis_gaap
 
@@ -78,9 +90,11 @@ models:
   - name: ez_gains_network_metrics
     description: "This table stores metrics for the GAINS_NETWORK protocol"
     columns:
+      - *active_revenue
       - *buyback_fee_allocation
       - *fees
       - *foundation_fee_allocation
+      - *passive_revenue
       - *perp_dau
       - *perp_volume
       - *revenue
@@ -103,6 +117,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_gains_network_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_gains_network_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_gains_network_metrics table occurring after consecutive non-null values"
           severity: warn

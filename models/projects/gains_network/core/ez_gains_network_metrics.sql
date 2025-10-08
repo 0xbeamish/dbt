@@ -87,7 +87,9 @@ select
     , gf.treasury_fee_allocation
     
     -- Financial Metrics
-    , gf.revenue
+    , coalesce(treasury_fee_allocation, 0) + buyback_fee_allocation as passive_revenue
+    , staking_fee_allocation as active_revenue
+    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) as revenue
 
     -- timestamp columns
     , sysdate() as created_on

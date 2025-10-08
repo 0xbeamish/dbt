@@ -55,6 +55,7 @@ select
     , market_metrics.token_volume as token_volume
 
     -- Financial Statement Data
+    , revenue_metrics.revenue as passive_revenue
     , revenue_metrics.revenue
 
     -- Issued Supply Data

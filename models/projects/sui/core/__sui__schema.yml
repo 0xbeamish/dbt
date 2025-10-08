@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   artemis_stablecoin_dau: &artemis_stablecoin_dau
     name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"
@@ -40,6 +46,10 @@ column_definitions:
     name: chain_fees
     description: "The total transaction fees paid on a chain"
 
+  chain_mau: &chain_mau
+    name: chain_mau
+    description: "Monthly unique users on a chain"
+
   chain_spot_volume: &chain_spot_volume
     name: chain_spot_volume
     description: "Total spot dex volume on a chain"
@@ -51,6 +61,10 @@ column_definitions:
   chain_txns: &chain_txns
     name: chain_txns
     description: "Daily transactions on a chain"
+
+  chain_wau: &chain_wau
+    name: chain_wau
+    description: "Weekly unique users on a chain"
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
@@ -115,6 +129,12 @@ column_definitions:
   p2p_stablecoin_txns: &p2p_stablecoin_txns
     name: p2p_stablecoin_txns
     description: "The number of transactions on a chain"
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -220,6 +240,7 @@ models:
   - name: ez_sui_metrics
     description: "This table stores metrics for the SUI protocol"
     columns:
+      - *active_revenue
       - *artemis_stablecoin_dau
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
@@ -227,9 +248,11 @@ models:
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
+      - *chain_mau
       - *chain_spot_volume
       - *chain_tvl
       - *chain_txns
+      - *chain_wau
       - *circulating_supply_native
       - *fdmc
       - *fees
@@ -242,6 +265,7 @@ models:
       - *p2p_stablecoin_tokenholder_count
       - *p2p_stablecoin_transfer_volume
       - *p2p_stablecoin_txns
+      - *passive_revenue
       - *price
       - *returning_users
       - *revenue
@@ -275,7 +299,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_sui_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_sui_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_sui_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_sui_stablecoin_metrics_by_address_with_labels

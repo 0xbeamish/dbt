@@ -52,15 +52,15 @@ column_definitions:
     tags:
       - artemis_gaap
 
-  l1_fee_allocation_native: &l1_fee_allocation_native
-    name: l1_fee_allocation_native
-    description: "The total native value of L1 cash flow on a chain"
-    tags:
-      - artemis_gaap
-
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of a token in USD"
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -91,6 +91,12 @@ column_definitions:
   token_volume: &token_volume
     name: token_volume
     description: "The volume of a token in USD"
+    tags:
+      - artemis_gaap
+
+  tokenholder_fee_allocation: &tokenholder_fee_allocation
+    name: tokenholder_fee_allocation
+    description: "Fees allocated to token holders of the protocol."
     tags:
       - artemis_gaap
 
@@ -145,13 +151,14 @@ models:
       - *fdmc
       - *fees
       - *l1_fee_allocation
-      - *l1_fee_allocation_native
       - *market_cap
+      - *passive_revenue
       - *price
       - *revenue
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *tokenholder_fee_allocation
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
       - *weekly_contract_deployers
@@ -174,6 +181,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_scroll_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_scroll_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_scroll_metrics table occurring after consecutive non-null values"
           severity: warn

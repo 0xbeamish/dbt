@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
     description: "The average transaction fee on Stride"
@@ -91,6 +97,12 @@ column_definitions:
     tags:
       - override
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -176,6 +188,7 @@ models:
   - name: ez_stride_metrics
     description: "This table stores metrics for the STRIDE protocol"
     columns:
+      - *active_revenue
       - *chain_dau
       - *chain_fees
       - *chain_mau
@@ -187,6 +200,7 @@ models:
       - *lst_tvl
       - *market_cap
       - *new_users
+      - *passive_revenue
       - *price
       - *returning_users
       - *service_fee_allocation

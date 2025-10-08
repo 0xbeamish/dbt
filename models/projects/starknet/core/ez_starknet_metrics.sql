@@ -95,7 +95,9 @@ select
     , coalesce(fundamental_data.fees_native, 0) -  coalesce(expenses_data.l1_data_cost_native, 0) as validator_fee_allocation_native
 
     -- Financial Statements
-    , 0 as revenue
+    , validator_fee_allocation as active_revenue
+    , 0 as passive_revenue
+    , active_revenue + passive_revenue as revenue
 
     -- Bridge Metrics
     , bridge_volume_metrics.bridge_volume

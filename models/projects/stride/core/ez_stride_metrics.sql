@@ -61,6 +61,11 @@ select
     , (yield_generated * .9) as service_fee_allocation
     , chain_fees as validator_fee_allocation
 
+    -- Financial Statement Metrics
+    , treasury_fee_allocation as passive_revenue
+    , validator_fee_allocation as active_revenue
+    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) as revenue
+
     --Financial Statement Metrics
     , fundamental_data.protocol_earnings_usd AS earnings
 

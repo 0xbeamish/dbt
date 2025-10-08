@@ -85,8 +85,10 @@ select
     , sei_combined_fundamental_metrics.avg_txn_fee as avg_txn_fee
 
     -- Financial Statements
-    , 0 as revenue_native
-    , 0 as revenue
+    , sei_combined_fundamental_metrics.fees as active_revenue -- 100% goes to centralized validators and delegators (Delegated Proof-of-Stake)
+    , 0 as passive_revenue
+    , sei_combined_fundamental_metrics.fees_native as revenue_native
+    , active_revenue + passive_revenue as revenue
     
     -- Supply Metrics
     , sei_emissions.mints_native as gross_emissions_native
@@ -119,6 +121,8 @@ select
     , sei_evm_fundamental_metrics.evm_avg_tps
     , sei_evm_fundamental_metrics.evm_gas as evm_fees_native
     , sei_evm_fundamental_metrics.evm_gas_usd as evm_fees
+    , wasm_new_users + evm_new_users as new_users
+    , wasm_returning_users + evm_returning_users as returning_users
     , defillama_data.tvl
 
     -- timestamp columns

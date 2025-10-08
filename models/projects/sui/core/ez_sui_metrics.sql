@@ -80,7 +80,9 @@ SELECT
 
     -- Financial Statements
     , fundamental_data.revenue_native
-    , fundamental_data.revenue
+    , fundamental_data.fees as active_revenue
+    , fundamental_data.revenue as passive_revenue
+    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) as revenue
 
     -- Stablecoin Data
     , stablecoin_data.stablecoin_total_supply

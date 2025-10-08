@@ -59,10 +59,27 @@ first_seen AS (
         SUM(daily_active_addresses) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) 
         AS cumulative_active_addresses,
         SUM(token_rewards) AS token_rewards,
-        -- v2 fees (fee allocation breakdown) -veSTG Holders (1/6) of all fees generated & Protocol Treasury (5/6) of all fees generated
+        -- fees (fee allocation breakdown) -veSTG Holders (1/6) of all fees generated, Treasury (4/6), LP (1/6) of all fees generated
+        -- after 2025-08-23 -> LayerZero acquire Stargate, veSTG Holders (1/2) of all fees generated, layerzero buybacks (1/2) of all fees generated
+        -- https://www.linkedin.com/pulse/stargate-stg-layerzero-interface-value-transfer-stargate-finance-tay0e/ 
+        -- (6 months revenue share between veSTG Holders and LayerZero buybacks, all future revenue goes to buying back LayerZero)
         SUM(fees) AS fees,
-        SUM(fees) * 1/6 AS supply_side_fee,
-        SUM(fees) * 5/6 AS revenue,
+        case when 
+            date < '2025-08-23' then SUM(fees) * 1/6
+            else SUM(fees) * 0
+        end as supply_side_fee,
+        case when 
+            date < '2025-08-23' then SUM(fees) * 1/6
+            else SUM(fees) * 0.5
+        end as staking_fee_allocation,
+        case when 
+            date < '2025-08-23' then SUM(fees) * 4/6
+            else SUM(fees) * 0
+        end as treasury_fee_allocation,
+        case when 
+            date >= '2025-08-23' then SUM(fees) * 0.5
+            else SUM(fees) * 0
+        end as layerzero_buybacks,
     FROM {{ ref("fact_stargate_v2_transfers") }} t
     GROUP BY date
 )
@@ -176,7 +193,9 @@ first_seen AS (
         daily_volume,
         daily_active_addresses,
         cumulative_active_addresses,
-        revenue,
+        treasury_fee_allocation,
+        staking_fee_allocation,
+        layerzero_buybacks,
         supply_side_fee,
         fees,
         token_rewards
@@ -262,13 +281,18 @@ SELECT
 
     -- Fee Data
     , daily_growth.fees as fees
-    , daily_growth.supply_side_fee as staking_fee_allocation
-    , daily_growth.revenue as token_fee_allocation
+    , daily_growth.supply_side_fee as lp_fee_allocation
+    , daily_growth.staking_fee_allocation as staking_fee_allocation
+    , daily_growth.treasury_fee_allocation as treasury_fee_allocation
+    , daily_growth.layerzero_buybacks as layerzero_buybacks
+    , staking_fee_allocation + treasury_fee_allocation as token_fee_allocation
     
     -- Financial Statements
-    , daily_growth.revenue as revenue
+    , daily_growth.staking_fee_allocation as active_revenue
+    , daily_growth.treasury_fee_allocation as passive_revenue
+    , coalesce(active_revenue, 0) + coalesce(passive_revenue, 0) as revenue
     , daily_growth.token_rewards as token_incentives
-    , daily_growth.revenue - daily_growth.token_rewards as earnings
+    , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
     
     -- Treasury Data
     , treasury_metrics.treasury_usd as treasury

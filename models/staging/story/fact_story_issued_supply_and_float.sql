@@ -1,8 +1,7 @@
 {{
     config(
         materialized="table"
-
-
+        , snowflake_warehouse="STORY"
     )
 }}
 

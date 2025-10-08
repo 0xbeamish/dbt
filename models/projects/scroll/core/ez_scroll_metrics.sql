@@ -77,6 +77,7 @@ select
 
     -- Financial Statement
     , fundamental_data.revenue_native as revenue_native
+    , fundamental_data.revenue as passive_revenue -- 100% goes to Scroll Vault (https://docs.scroll.io/en/developers/transaction-fees-on-scroll/)
     , fundamental_data.revenue as revenue
     
     -- Developer Metrics

@@ -82,6 +82,7 @@ select
 
     -- Financial Statement Metrics
     , fundamental_data.daily_fees as revenue_native
+    , fundamental_data.daily_fees * market_metrics.price as passive_revenue
     , fundamental_data.daily_fees * market_metrics.price as revenue
     
     -- Stablecoin Metrics

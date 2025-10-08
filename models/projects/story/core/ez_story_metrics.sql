@@ -52,6 +52,7 @@ SELECT
     f.fees,
     
     --Financial Statments
+    i.revenue as passive_revenue,
     i.revenue,
 
     --Supply Data
