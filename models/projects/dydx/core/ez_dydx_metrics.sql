@@ -61,6 +61,14 @@ WITH
             , circulating_supply_native
         FROM {{ ref('fact_dydx_supply_data') }}
     )
+    , dydx_open_interest as (
+        select 
+            date
+            , sum(open_interest_usd) as open_interest_usd
+        from {{ ref('fact_dydx_perps_markets') }}
+        where is_active_market
+        group by date
+    )
     , price_data as (
         {{ get_coingecko_metrics("dydx-chain") }}
     )
@@ -93,6 +101,7 @@ SELECT
     , coalesce(txn_fees, 0) + coalesce(fees, 0) as fees
 
     , case when date_spine.date >= '2022-03-25' then fees * 0.25 else 0 end as buybacks
+    , coalesce(dydx_open_interest.open_interest_usd, 0) as open_interest
 
     --Financial Statements
     , (coalesce(txn_fees, 0) + coalesce(fees, 0)) / price as revenue_native
@@ -116,7 +125,8 @@ left join chain_data_v4 on date_spine.date = chain_data_v4.date
 left join unique_traders_data_v4 on date_spine.date = unique_traders_data_v4.date
 left join dydx_supply_data on date_spine.date = dydx_supply_data.date
 left join price_data on date_spine.date = price_data.date
+left join dydx_open_interest on date_spine.date = dydx_open_interest.date
 LEFT JOIN token_incentives ON date_spine.date = token_incentives.date
 where true
-{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+{{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=3) }}
 and date_spine.date < to_date(sysdate())

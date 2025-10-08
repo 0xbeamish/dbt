@@ -62,6 +62,13 @@ select
         single
     from {{ ref("fact_jupiter_aggregator_metrics") }}
 )
+, daily_open_interest_data as (
+    select
+        date,
+        sum(open_interest_usd) as open_interest
+    from {{ ref("fact_jupiter_perps_markets") }}
+    group by date
+)
 , daily_supply_data as (
     select
         date,
@@ -174,6 +181,7 @@ select
     , tvl.perp_tvl
     , tvl.lst_tvl
     , tvl.tvl
+    , oi.open_interest
 
     -- Fees Metrics
     , f.perp_fees
@@ -231,6 +239,7 @@ left join solana_price sp using (date)
 left join other_revenue using (date)
 left join supply_data using (date)
 left join monthly_jupiter_revenue_data mjrd using (date)
+left join daily_open_interest_data oi using (date)
 where true
-{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+{{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=3) }}
 and date_spine.date < to_date(sysdate())
