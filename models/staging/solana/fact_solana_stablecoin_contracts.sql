@@ -34,5 +34,6 @@ from
             ('VCHF', 'AhhdRu5YZdjVkKR3wbnUDaymVQL2ucjMQ63sZ3LFHsch', 9, 'vnx-swiss-franc', 0),
             ('USD1', 'USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB', 6, 'usd1-wlfi', 0),
             ('USX', '6FrrzDk5mQARGc1TDYoyVnSyRdds1t4PbtohCD6p3tgG', 6, 'usx', 0),
-            ('USYC', '7LWanZteUKtvFjv4MHYgKXXdAuCQYFPJysL9pxxdRQGn', 6, 'hashnote-usyc', 0)
+            ('USYC', '7LWanZteUKtvFjv4MHYgKXXdAuCQYFPJysL9pxxdRQGn', 6, 'hashnote-usyc', 0),
+            ('CASH', 'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH', 6, 'cash-4', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
