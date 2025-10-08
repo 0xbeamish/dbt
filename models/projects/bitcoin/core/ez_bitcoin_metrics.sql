@@ -112,7 +112,9 @@ select
     , fees_native as validator_fee_allocation_native
     
     --Financial Statements
-    , revenue
+    , 0 AS passive_revenue
+    , 0 AS active_revenue
+    , 0 AS revenue
     , coalesce(issuance * price, 0) AS token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) AS earnings
 

@@ -94,6 +94,7 @@ select
     , fundamental_data.fees as burned_fee_allocation
 
     -- Financial Metrics
+    , fundamental_data.revenue  - storage_fees.storage_fee_refund as passive_revenue
     , fundamental_data.revenue  - storage_fees.storage_fee_refund as revenue
     , fundamental_data.revenue_native - storage_fees.storage_fee_refund_native as revenue_native
 

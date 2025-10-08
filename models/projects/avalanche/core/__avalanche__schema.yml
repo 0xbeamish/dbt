@@ -71,7 +71,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -100,12 +100,6 @@ column_definitions:
   inflow: &inflow
     name: inflow
     description: "The amount (in USD) flowing into a chain"
-
-  issued_supply_native: &issued_supply_native
-    name: issued_supply_native
-    description: "The issued supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
 
   low_sleep_users: &low_sleep_users
     name: low_sleep_users
@@ -138,6 +132,12 @@ column_definitions:
   outflow: &outflow
     name: outflow
     description: "The amount (in USD) flowing out of a chain"
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   p2p_native_transfer_volume: &p2p_native_transfer_volume
     name: p2p_native_transfer_volume
@@ -174,6 +174,12 @@ column_definitions:
   p2p_transfer_volume: &p2p_transfer_volume
     name: p2p_transfer_volume
     description: "The total volume of P2P transfers on a chain"
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
 
   price: &price
     name: price
@@ -428,13 +434,15 @@ models:
       - *fees
       - *gross_emissions
       - *high_sleep_users
-      - *issued_supply_native
+      - *inflow
       - *low_sleep_users
       - *market_cap
       - *max_supply_native
       - *new_users
       - *non_p2p_stablecoin_transfer_volume
       - *non_sybil_users
+      - *outflow
+      - *outstanding_supply_native
       - *p2p_native_transfer_volume
       - *p2p_stablecoin_dau
       - *p2p_stablecoin_tokenholder_count
@@ -442,6 +450,7 @@ models:
       - *p2p_stablecoin_txns
       - *p2p_token_transfer_volume
       - *p2p_transfer_volume
+      - *passive_revenue
       - *price
       - *returning_users
       - *revenue
@@ -479,7 +488,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_avalanche_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_avalanche_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_avalanche_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: fact_avalanche_staking_metrics_by_type

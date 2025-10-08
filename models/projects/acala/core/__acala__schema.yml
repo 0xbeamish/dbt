@@ -46,6 +46,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -71,6 +77,7 @@ models:
       - *fdmc
       - *fees
       - *market_cap
+      - *passive_revenue
       - *price
       - *revenue
     tests:

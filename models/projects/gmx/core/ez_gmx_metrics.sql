@@ -184,6 +184,7 @@ select
     , coalesce(spot_data.spot_treasury_fee_allocation, 0) + coalesce(perp_data.perp_treasury_fee_allocation, 0) as treasury_fee_allocation
     
     -- Financial Metrics
+    , coalesce(fees_data.revenue, 0) as passive_revenue
     , coalesce(fees_data.revenue, 0) as revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(fees_data.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings

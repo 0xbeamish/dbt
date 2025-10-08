@@ -74,7 +74,9 @@ SELECT
     , coin_metrics.burns * market_data.price AS burned_fee_allocation
 
     -- Financial Statements
-    , COALESCE(metrics.fees_usd, 0) + COALESCE(coin_metrics.burns_usd, 0) AS revenue
+    , metrics.fees_usd * 0.6 AS passive_revenue
+    , metrics.fees_usd * 0.4 AS active_revenue
+    , COALESCE(metrics.fees_usd, 0) AS revenue
 
     -- Supply Metrics
     , coin_metrics.circulating_supply AS circulating_supply_native

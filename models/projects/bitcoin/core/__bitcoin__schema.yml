@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"
@@ -34,7 +40,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -80,6 +86,12 @@ column_definitions:
     name: net_etf_flow_native
     description: "The net flow of ETFs on a chain"
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   price: &price
     name: price
     description: "The price of a token in USD"
@@ -101,6 +113,12 @@ column_definitions:
   tvl: &tvl
     name: tvl
     description: "The total value locked in a protocol"
+
+  validator_fee_allocation_native: &validator_fee_allocation_native
+    name: validator_fee_allocation_native
+    description: "Fees allocated to validators, sequencers, or provers who secure or operate the protocol in native tokens."
+    tags:
+      - artemis_gaap
 
   weekly_commits_core_ecosystem: &weekly_commits_core_ecosystem
     name: weekly_commits_core_ecosystem
@@ -130,6 +148,7 @@ models:
   - name: ez_bitcoin_metrics
     description: "This table stores metrics for the BITCOIN protocol"
     columns:
+      - *active_revenue
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees
@@ -147,16 +166,32 @@ models:
       - *market_cap
       - *net_etf_flow
       - *net_etf_flow_native
+      - *passive_revenue
       - *price
       - *revenue
       - *token_incentives
       - *tvl
+      - *validator_fee_allocation_native
       - *weekly_commits_core_ecosystem
       - *weekly_commits_sub_ecosystem
       - *weekly_developers_core_ecosystem
       - *weekly_developers_sub_ecosystem
     tests:
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bitcoin_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bitcoin_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_bitcoin_metrics table occurring after consecutive non-null values"
           severity: warn
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

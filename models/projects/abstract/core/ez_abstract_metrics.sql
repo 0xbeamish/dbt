@@ -38,8 +38,9 @@ select
     , f.revenue_native as foundation_fee_allocation_native
 
     -- Financial Metrics
-    , f.revenue
-    , f.revenue_native
+    , f.revenue as passive_revenue 
+    , f.revenue as revenue
+    , f.revenue_native as revenue_native
 
     -- timestamp columns
     , sysdate() as created_on

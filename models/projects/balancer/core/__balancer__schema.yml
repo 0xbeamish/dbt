@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   earnings: &earnings
     name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -22,13 +28,13 @@ column_definitions:
 
   foundation_fee_allocation: &foundation_fee_allocation
     name: foundation_fee_allocation
-    description: "Revenue allocated to a foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
+    description: "Fees allocated to a centralized foundation affiliated with the protocol, used for grants, partnerships, operations, or legal."
     tags:
       - artemis_gaap
 
   lp_fee_allocation: &lp_fee_allocation
     name: lp_fee_allocation
-    description: "Revenue distributed to liquidity providers of the protocol."
+    description: "Fees distributed to liquidity providers of the protocol."
     tags:
       - artemis_gaap
 
@@ -45,6 +51,12 @@ column_definitions:
   own_token_treasury: &own_token_treasury
     name: own_token_treasury
     description: "The USD value of the protocol's own tokens in the protocol treasury"
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
 
   price: &price
     name: price
@@ -233,6 +245,7 @@ models:
   - name: ez_balancer_metrics
     description: "This table stores metrics for the BALANCER protocol"
     columns:
+      - *active_revenue
       - *earnings
       - *fdmc
       - *fees
@@ -241,6 +254,7 @@ models:
       - *market_cap
       - *net_treasury
       - *own_token_treasury
+      - *passive_revenue
       - *price
       - *revenue
       - *spot_dau
@@ -270,6 +284,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_balancer_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_balancer_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_balancer_metrics table occurring after consecutive non-null values"
           severity: warn

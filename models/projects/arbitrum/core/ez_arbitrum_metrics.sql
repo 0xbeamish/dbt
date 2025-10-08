@@ -145,8 +145,9 @@ select
     , timeboost_fees as timeboost_fees
 
     -- Financial Statements
-    , coalesce(revenue_native, 0) + 0.97 * coalesce(timeboost_fees_native, 0) as revenue_native
+    , coalesce(revenue, 0) + 0.97 * coalesce(timeboost_fees, 0) as passive_revenue
     , coalesce(revenue, 0) + 0.97 * coalesce(timeboost_fees, 0) as revenue
+    , coalesce(revenue_native, 0) + 0.97 * coalesce(timeboost_fees_native, 0) as revenue_native
 
     -- Stablecoin metrics
     , stablecoin_total_supply

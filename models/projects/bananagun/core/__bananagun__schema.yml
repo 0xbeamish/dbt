@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   aggregator_dau: &aggregator_dau
     name: aggregator_dau
     description: "The number of daily active traders using the BananaGun bot"
@@ -67,6 +73,12 @@ column_definitions:
     tags:
       - override
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
     description: "The amount of $BANANA native tokens unlocked from premine"
@@ -114,6 +126,12 @@ column_definitions:
       - artemis_gaap
       - override
 
+  tokenholder_fee_allocation: &tokenholder_fee_allocation
+    name: tokenholder_fee_allocation
+    description: "Fees allocated to token holders of the protocol."
+    tags:
+      - artemis_gaap
+
   treasury_fee_allocation: &treasury_fee_allocation
     name: treasury_fee_allocation
     description: "60% of the total fees collected by the aggregator as the revenue flows into the treasury"
@@ -125,6 +143,7 @@ models:
   - name: ez_bananagun_metrics
     description: "This table stores metrics for the BANANAGUN protocol"
     columns:
+      - *active_revenue
       - *aggregator_dau
       - *aggregator_txns
       - *burned_fee_allocation
@@ -135,12 +154,14 @@ models:
       - *gross_emissions_native
       - *market_cap
       - *net_supply_change_native
+      - *passive_revenue
       - *premine_unlocks_native
       - *price
       - *revenue
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *tokenholder_fee_allocation
       - *treasury_fee_allocation
     tests:
       - not_null:
@@ -158,7 +179,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bananagun_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_bananagun_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_bananagun_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_bananagun_metrics_by_chain

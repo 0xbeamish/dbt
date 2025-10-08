@@ -62,8 +62,9 @@ select
     , supply_data.burns_native as burned_fee_allocation_native
 
     --Financial Statements
-    , supply_data.burns_native as revenue_native
+    , supply_data.burns_native * price_data.price as passive_revenue
     , supply_data.burns_native * price_data.price as revenue
+    , supply_data.burns_native as revenue_native
 
     --Supply Data
     , supply_data.premine_unlocks_native

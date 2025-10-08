@@ -113,8 +113,10 @@ select
     , swap_metrics.vebal_fee_allocation as staking_fee_allocation
 
     --Financial Statements
-    , swap_metrics.revenue / price as revenue_native
+    , swap_metrics.treasury_fee_allocation as passive_revenue
+    , swap_metrics.vebal_fee_allocation as active_revenue
     , swap_metrics.revenue as revenue
+    , swap_metrics.revenue / price as revenue_native
     , coalesce(token_incentives.token_incentives_usd, 0) as token_incentives
     , coalesce(swap_metrics.revenue, 0) - coalesce(token_incentives.token_incentives_usd, 0) as earnings
 

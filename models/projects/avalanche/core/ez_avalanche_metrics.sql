@@ -125,8 +125,9 @@ select
     , case when fees is null then fees_native * price else fees end as burned_fee_allocation
 
     --Financial Statements
-    , fees_native as revenue_native
+    , fees as passive_revenue -- All fees are burned (https://build.avax.network/docs/api-reference/guides/txn-fees)
     , fees as revenue
+    , fees_native as revenue_native
 
     --Supply Data
     , issuance * price AS gross_emissions

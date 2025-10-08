@@ -104,7 +104,8 @@ SELECT
     , avg.avg_tx_value AS average_transaction_value
 
     -- Financial Statements
-    , COALESCE(fundamental_data.fees, 0) - COALESCE(expenses_data.l1_data_cost, 0) AS revenue
+    , revenue as passive_revenue
+    , revenue as revenue
     , revenue AS earnings
 
     -- Developer Metrics

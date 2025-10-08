@@ -22,7 +22,7 @@ column_definitions:
 
   lp_fee_allocation: &lp_fee_allocation
     name: lp_fee_allocation
-    description: "Revenue distributed to liquidity providers of the protocol."
+    description: "Fees distributed to liquidity providers of the protocol."
     tags:
       - artemis_gaap
 
@@ -38,13 +38,19 @@ column_definitions:
 
   other_fee_allocation: &other_fee_allocation
     name: other_fee_allocation
-    description: "Revenue distributed to other parties of the protocol."
+    description: "Fees allocated to recipients or purposes that do not fall under the standard categories (e.g., liquidity providers, validators, stakers, foundation, DAO, tokenholders, burns, or L1 fees)"
     tags:
       - artemis_gaap
 
   own_token_treasury: &own_token_treasury
     name: own_token_treasury
     description: "The USD value of the protocol's own tokens in the protocol treasury"
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
 
   perp_dau: &perp_dau
     name: perp_dau
@@ -92,7 +98,7 @@ column_definitions:
 
   staking_fee_allocation: &staking_fee_allocation
     name: staking_fee_allocation
-    description: "Revenue distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
+    description: "Fees distributed to users who commit tokens (e.g., stake, lock, vote-escrow) to receive a share of protocol fees."
     tags:
       - artemis_gaap
 
@@ -126,7 +132,7 @@ column_definitions:
 
   treasury_fee_allocation: &treasury_fee_allocation
     name: treasury_fee_allocation
-    description: "Revenue allocated to the protocol's treasury for future use, including development, growth, or governance."
+    description: "Fees allocated to the protocol's treasury for future use, including development, growth, or governance."
     tags:
       - artemis_gaap
 
@@ -145,7 +151,6 @@ models:
       - *spot_fees
       - *spot_volume
       - *staking_fee_allocation
-      - *token_incentives
       - *treasury_fee_allocation
       - *tvl
     tests:
@@ -207,6 +212,7 @@ models:
       - *net_treasury
       - *other_fee_allocation
       - *own_token_treasury
+      - *passive_revenue
       - *perp_dau
       - *perp_fees
       - *perp_txns
@@ -227,6 +233,20 @@ models:
       - *tvl
     tests:
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_gmx_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_gmx_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_gmx_metrics table occurring after consecutive non-null values"
           severity: warn
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

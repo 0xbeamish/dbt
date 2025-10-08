@@ -58,8 +58,9 @@ select
     , fundamental_data.revenue AS burned_fee_allocation
 
     --Financial Statements
-    , fundamental_data.revenue_native AS revenue_native 
+    , fundamental_data.revenue as passive_revenue -- ACA is burned 
     , fundamental_data.revenue AS revenue
+    , fundamental_data.revenue_native AS revenue_native 
 
     -- timestamp columns
     , sysdate() as created_on

@@ -66,6 +66,10 @@ column_definitions:
     name: chain_wau
     description: "Weekly unique users on a chain"
 
+  dau_over_100_balance: &dau_over_100_balance
+    name: dau_over_100_balance
+    description: "The number of users on a chain who have made over 100 transactions"
+
   earnings: &earnings
     name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -146,6 +150,12 @@ column_definitions:
     name: p2p_transfer_volume
     description: "The total volume of P2P transfers on a chain"
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   returning_users: &returning_users
     name: returning_users
     description: "The number of returning users on a chain"
@@ -196,7 +206,7 @@ column_definitions:
 
   treasury_fee_allocation: &treasury_fee_allocation
     name: treasury_fee_allocation
-    description: "Revenue allocated to the protocol's treasury for future use, including development, growth, or governance."
+    description: "Fees allocated to the protocol's treasury for future use, including development, growth, or governance."
     tags:
       - artemis_gaap
 
@@ -215,14 +225,6 @@ column_definitions:
     description: "The number of contracts deployed on a chain"
     tags:
       - artemis_gaap
-
-  capital_efficiency: &capital_efficiency
-    name: capital_efficiency
-    description: "The capital efficiency of a protocol"
-
-  spot_volume: &spot_volume
-    name: spot_volume
-    description: "The total volume of spot trading on a protocol"
 
 models:
   - name: ez_base_metrics_by_chain
@@ -266,6 +268,7 @@ models:
       - *chain_tvl
       - *chain_txns
       - *chain_wau
+      - *dau_over_100_balance
       - *earnings
       - *fees
       - *high_sleep_users
@@ -281,6 +284,7 @@ models:
       - *p2p_stablecoin_txns
       - *p2p_token_transfer_volume
       - *p2p_transfer_volume
+      - *passive_revenue
       - *returning_users
       - *revenue
       - *settlement_volume
@@ -310,7 +314,7 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_base_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_base_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_base_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_base_stablecoin_metrics_by_address_with_labels
@@ -421,18 +425,4 @@ models:
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-  - name: ez_base_metrics_by_protocol
-    columns:
-      - *tvl
-      - *spot_volume
-      - *fees
-      - *capital_efficiency
-    tests:
-      - not_null:
-          column_name: [date, protocol]
-          description: "Ensures that the date and protocol columns are not null"
-          severity: error
-      - dbt_expectations.expect_column_to_exist:
-          column_name: protocol
           severity: error
