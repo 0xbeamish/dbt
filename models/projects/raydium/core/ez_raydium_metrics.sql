@@ -72,7 +72,7 @@ with buyback_from_pair as (
         t.date, 
         avg(t.tvl) as tvl
     from pc_dbt_db.prod.fact_defillama_protocol_tvls t
-    join pc_dbt_db.prod.fact_defillama_protocols p on p.id = t.DEFILLAMA_PROTOCOL_ID and p.name ilike '%raydium%'
+    join pc_dbt_db.prod.fact_defillama_protocols p on p.id = try_cast(t.DEFILLAMA_PROTOCOL_ID as int) and p.name ilike '%raydium%'
     group by 1  -- duplicate entry in source tvl table causing issues with incremental merge
 )
 

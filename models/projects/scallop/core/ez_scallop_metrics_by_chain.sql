@@ -15,7 +15,7 @@ WITH
             date, 
             SUM(tvl) AS tvl
         FROM {{ ref("fact_defillama_protocol_tvls") }}
-        WHERE defillama_protocol_id = 1961 OR defillama_protocol_id = 5087
+        WHERE try_cast(defillama_protocol_id AS int) = 1961 OR try_cast(defillama_protocol_id AS int) = 5087
             -- This includes Scallop Lending and Scallop DEX Aggregator
         GROUP BY 1
     )

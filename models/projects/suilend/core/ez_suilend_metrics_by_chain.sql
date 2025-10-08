@@ -13,7 +13,7 @@ WITH
     defillama_tvl AS (
         SELECT * 
         FROM {{ ref("fact_defillama_protocol_tvls") }}
-        WHERE defillama_protocol_id = 4274
+        WHERE try_cast(defillama_protocol_id AS int) = 4274
     )
 
     , date_spine AS (

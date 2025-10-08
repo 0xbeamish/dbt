@@ -6,7 +6,7 @@ with tvl as (
     from
         {{ref('fact_defillama_protocol_tvls')}}
     where
-        defillama_protocol_id = 5258
+        try_cast(defillama_protocol_id as int) = 5258
 )
 select
     date,

@@ -23,7 +23,7 @@ WITH
             date, 
             SUM(tvl) AS tvl
         FROM {{ ref("fact_defillama_protocol_tvls") }}
-        WHERE defillama_protocol_id = 3489 OR defillama_protocol_id = 5967 OR defillama_protocol_id = 5784
+        WHERE try_cast(defillama_protocol_id AS int) = 3489 OR try_cast(defillama_protocol_id AS int) = 5967 OR try_cast(defillama_protocol_id AS int) = 5784
             -- This includes Haedal Protocol (Liquid Staking), Haedal AMM, and Haedal Vault (Farming)
         GROUP BY 1
     )

@@ -39,7 +39,7 @@ with date_spine as (
         date,
         avg(tvl) as tvl
     from {{ ref("fact_defillama_protocol_tvls") }}
-    where defillama_protocol_id = 2537
+    where try_cast(defillama_protocol_id as int) = 2537
     group by 1
 )
 , supply as (

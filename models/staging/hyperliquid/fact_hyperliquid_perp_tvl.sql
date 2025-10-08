@@ -9,7 +9,7 @@ with base_date as (
 , defillama_backfill as (
     select date, tvl
     from {{ ref('fact_defillama_protocol_tvls') }}
-    where defillama_protocol_id = 5448
+    where try_cast(defillama_protocol_id as int) = 5448
       and date < '2025-04-08'
 )
 

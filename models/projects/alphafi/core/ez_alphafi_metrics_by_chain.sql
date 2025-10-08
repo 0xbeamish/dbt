@@ -15,7 +15,7 @@ WITH
             date, 
             SUM(tvl) AS tvl
         FROM {{ ref("fact_defillama_protocol_tvls") }}
-        WHERE defillama_protocol_id = 5511 OR defillama_protocol_id = 4848
+        WHERE try_cast(defillama_protocol_id as int) = 5511 OR try_cast(defillama_protocol_id as int) = 4848
             -- This includes AlphaFi Liquid Staking and AlphaFi Yield Aggregator
         GROUP BY 1
     )

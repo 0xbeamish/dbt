@@ -11,7 +11,7 @@ with liquid as (
     FROM
         {{ref('fact_defillama_protocol_tvls')}}
     WHERE
-        defillama_protocol_id = 4429
+        try_cast(defillama_protocol_id as int) = 4429
 ),
 stake as (
     SELECT
@@ -19,7 +19,7 @@ stake as (
     FROM
         {{ref('fact_defillama_protocol_tvls')}}
     WHERE
-        defillama_protocol_id = 2626
+        try_cast(defillama_protocol_id as int) = 2626
 )
 SELECT
     coalesce(s.date, l.date) as date,

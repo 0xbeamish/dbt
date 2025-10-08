@@ -15,7 +15,7 @@ WITH
             date, 
             SUM(tvl) AS tvl
         FROM {{ ref("fact_defillama_protocol_tvls") }}
-        WHERE defillama_protocol_id = 3206 OR defillama_protocol_id = 5530
+        WHERE try_cast(defillama_protocol_id AS int) = 3206 OR try_cast(defillama_protocol_id AS int) = 5530
             -- This includes Bucket CDP and Bucket Farm
         GROUP BY 1
     )
