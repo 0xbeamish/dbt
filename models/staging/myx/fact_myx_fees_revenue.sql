@@ -43,10 +43,10 @@ SELECT
     , ed.referral_rebate
     , ed.trading_fee
     , ed.vip_trading_fee
-    , ed.trading_fee + ed.vip_trading_fee AS fees
-    , fees * 0.25 AS treasury_fee_allocation
-    , fees * 0.4 AS lp_fee_allocation
-    , treasury_fee_allocation AS revenue
+    , ed.trading_fee + ed.vip_trading_fee AS cumulative_fees
+    , cumulative_fees * 0.25 AS cumulative_treasury_fee_allocation
+    , cumulative_fees * 0.4 AS cumulative_lp_fee_allocation
+    , cumulative_treasury_fee_allocation AS cumulative_revenue
 FROM extracted_data ed 
 LEFT JOIN extracted_pools ep
     ON ed.chain_id = ep.chain_id AND ed.pair_id = ep.pair_id

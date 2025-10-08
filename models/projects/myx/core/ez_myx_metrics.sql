@@ -26,21 +26,23 @@ WITH
         GROUP BY 1
     )
     , trading_fees AS (
+        WITH cumulative_metrics AS (
+            SELECT
+                date
+                , SUM(cumulative_fees) AS cumulative_fees
+                , SUM(cumulative_revenue) AS cumulative_revenue
+                , SUM(cumulative_lp_fee_allocation) AS cumulative_lp_fee_allocation
+                , SUM(cumulative_treasury_fee_allocation) AS cumulative_treasury_fee_allocation
+            FROM {{ ref("fact_myx_fees_revenue") }}
+            GROUP BY 1
+        )
         SELECT 
             date
-            , SUM(fees) AS perp_fees
-            , SUM(revenue) AS revenue
-            , SUM(lp_fee_allocation) AS lp_fee_allocation
-            , SUM(treasury_fee_allocation) AS treasury_fee_allocation
-        FROM {{ ref("fact_myx_fees_revenue") }}
-        GROUP BY 1
-    )
-    , tvl AS (
-        SELECT 
-            date
-            , SUM(tvl) AS tvl
-        FROM {{ ref("fact_myx_tvl") }}
-        GROUP BY 1  
+            , cumulative_fees - LAG(cumulative_fees) OVER (ORDER BY date) AS perp_fees
+            , cumulative_revenue - LAG(cumulative_revenue) OVER (ORDER BY date) AS revenue
+            , cumulative_lp_fee_allocation - LAG(cumulative_lp_fee_allocation) OVER (ORDER BY date) AS lp_fee_allocation
+            , cumulative_treasury_fee_allocation - LAG(cumulative_treasury_fee_allocation) OVER (ORDER BY date) AS treasury_fee_allocation
+        FROM cumulative_metrics
     )
     , market_data AS ({{ get_coingecko_metrics("myx-finance") }})
     , supply_data AS (
@@ -59,20 +61,20 @@ WITH
         AND date < to_date(sysdate())
     )
     , ff_tvl AS (
-        WITH tvl_series AS (
-            SELECT
-                date_spine.date
-                , tvl.tvl 
-            FROM date_spine
-            LEFT JOIN tvl USING (date)
-        )
+        WITH 
+            tvl_series AS (
+                SELECT
+                    date
+                    , SUM(tvl) AS tvl
+                FROM pc_dbt_db.prod.fact_myx_tvl
+                GROUP BY 1
+                ORDER BY 1 DESC
+            )
         SELECT
-            date
-            , LAST_VALUE(tvl IGNORE NULLS) OVER (
-                ORDER BY date
-                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-            ) AS tvl
-        FROM tvl_series
+            ds.date
+            , LAST_VALUE(ts.tvl IGNORE NULLS) OVER (ORDER BY ds.date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS tvl
+        FROM date_spine ds
+        LEFT JOIN tvl_series ts USING (date)
     )
     SELECT 
         date_spine.date
@@ -102,7 +104,7 @@ WITH
 
         -- Supply Data
         , supply_data.total_supply_native
-        , supply_data.issued_supply_native
+        , supply_data.issued_supply_native AS outstanding_supply_native
         , supply_data.circulating_supply_native
 
         -- Turnover Metrics

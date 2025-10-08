@@ -5,10 +5,10 @@
 
 ## Testing
 
-- [ ] `dbt build model_name+` screenshot (must include downstream models)
+- [ ] `dbt build model_name+` screenshot (must include downstream models which can be done using `build_dev_schema_target` which updates prod tables; backfill must be done separately)
 - [ ] Successful RETL screenshot
 - [ ] Ran make generate schema for changed assets
-- [ ] Screenshots of changed data **in local frontend**
+- [ ] Screenshots of changed data **in local frontend** or **Snowflake if asset isn't in backend yet**
 
 
 Tick the following only after PR has been approved and before it is merged: 
