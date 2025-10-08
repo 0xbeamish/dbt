@@ -7,7 +7,7 @@ with defillama_meteora_amm_fees as (
     FROM
         {{ref('fact_defillama_protocol_fees')}}
     WHERE
-        defillama_protocol_id = 385
+        try_cast(defillama_protocol_id as int) = 385
 )
 
 SELECT
