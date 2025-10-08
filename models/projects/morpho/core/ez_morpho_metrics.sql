@@ -112,6 +112,7 @@ select
     
     -- Financial Statements
     , 0 as revenue
+    , 0 as passive_revenue
     , morpho_token_incentives.token_incentives_native
     , morpho_token_incentives.token_incentives
     , coalesce(revenue, 0) - coalesce(morpho_token_incentives.token_incentives, 0) as earnings

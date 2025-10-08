@@ -82,9 +82,12 @@ select
     , f.fees as chain_fees
     , f.fees as fees
     , f.revenue as treasury_fee_allocation
+    , f.fees * 0.98 as validator_fee_allocation
+    
 
     -- Financial Metrics
-    , f.revenue
+    , f.fees as revenue
+    , f.revenue as passive_revenue
 
     -- Crypto Metrics
     , defillama_data.tvl

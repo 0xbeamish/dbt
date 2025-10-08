@@ -6,7 +6,7 @@ version: 2
 column_definitions:
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
-    description: "The USD value of tokens burned"
+    description: "Fees allocated to the burning of tokens"
     tags:
       - artemis_gaap
 
@@ -39,6 +39,12 @@ column_definitions:
   market_cap: &market_cap
     name: market_cap
     description: "The market cap of a token in USD"
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -84,6 +90,7 @@ models:
       - *fdmc
       - *fees
       - *market_cap
+      - *passive_revenue
       - *price
       - *revenue
       - *token_turnover_circulating
@@ -105,6 +112,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_mythos_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_mythos_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_mythos_metrics table occurring after consecutive non-null values"
           severity: warn

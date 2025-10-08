@@ -87,6 +87,7 @@ select
 
     -- Financial Statement Metrics
     , 0 as revenue
+    , 0 as passive_revenue
 
     -- Supply Metrics
     ,coalesce(supply.premine_unlocks_native, 0) as premine_unlocks_native

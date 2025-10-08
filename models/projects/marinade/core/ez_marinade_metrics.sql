@@ -101,6 +101,7 @@ select
 
     -- Financial Statements
     , treasury_fee_allocation as revenue
+    , treasury_fee_allocation as passive_revenue
 
     -- Supply Metrics
     , marinade_circulating_supply.circulating_supply as circulating_supply_native

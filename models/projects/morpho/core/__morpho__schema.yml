@@ -52,6 +52,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
+    tags:
+      - artemis_gaap
+
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
     description: "The amount of native tokens unlocked from premine"
@@ -110,6 +116,7 @@ models:
       - *lending_loans
       - *lending_txns
       - *market_cap
+      - *passive_revenue
       - *premine_unlocks_native
       - *price
       - *revenue
@@ -168,4 +175,24 @@ models:
       - not_null:
           column_name: chain
           description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
+  - name: ez_morpho_metrics_by_token_type
+    description: "This table stores metrics for the MORPHO protocol"
+    columns:
+      - *lending_loan_capacity
+      - *lending_loans
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error

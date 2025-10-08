@@ -62,6 +62,7 @@ SELECT
     -- Financial Statements
         -- All fees are burned
     , fundamental_data.fees AS revenue
+    , fundamental_data.fees AS passive_revenue
 
     -- Supply Data
     , fundamental_data.fees_native AS burns_native 

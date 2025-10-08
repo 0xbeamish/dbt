@@ -167,6 +167,7 @@ SELECT
 
     -- Fees
     , revenues.revenue AS revenue
+    , revenues.revenue AS passive_revenue
     , COALESCE(token_incentives.token_incentives, 0) AS token_incentives
     , COALESCE(token_incentives.token_incentives, 0) AS total_expenses
     , COALESCE(revenue, 0) - COALESCE(token_incentives.token_incentives, 0) AS earnings

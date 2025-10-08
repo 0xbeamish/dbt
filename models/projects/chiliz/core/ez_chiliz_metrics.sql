@@ -91,10 +91,14 @@ SELECT
     , fees.fees_native
     , fees.fees
     , fees.fees AS chain_fees
+    , fees.fees * 0.65 as validator_fee_allocation -- https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
+    , fees.fees * 0.35 as foundation_fee_allocation -- https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
+
     , burns.revenue AS burned_fee_allocation
 
     -- Financial Statements
-    , burns.revenue 
+    , fees.fees * 0.65 AS revenue -- 65%  of fees goes to validators/delegators and 35% goes to "growing the Chiliz Chain network" https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
+    , burns.revenue * 0.65 AS passive_revenue -- 65%  of burns goes to validators/delegators and 35% goes to "growing the Chiliz Chain network" https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
     
     -- Treasury Data
     , treasury.usd_balance AS treasury

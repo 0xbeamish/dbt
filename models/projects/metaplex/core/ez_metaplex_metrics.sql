@@ -112,6 +112,7 @@ SELECT
 
     -- Financial Statements
     , revenue.revenue_usd as revenue -- Fees & Revenue are same - 50% fees go to buybacks | the other 50% goes to dao treasury.
+    , revenue.revenue_usd as passive_revenue
 
     -- Supply Data
     , mints.daily_mints as gross_emissions_native

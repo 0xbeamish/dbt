@@ -94,7 +94,8 @@ select
 
     -- Financial Statements
     , revenue_data.revenue_native as revenue_native
-    , revenue_data.revenue as revenue
+    , revenue_data.revenue as revenue -- 70% of txn fees are burned, rest distributed to smart contract devs
+    , revenue_data.revenue as passive_revenue  -- 70% of txn fees are burned, rest distributed to smart contract devs
 
     -- Supply Data
     , near_supply_data.total_supply as total_supply_native

@@ -48,6 +48,7 @@ SELECT
 
     -- Financial Statements
     , footballdotfun_metrics.fees as revenue
+    , footballdotfun_metrics.fees as passive_revenue
 
     -- timestamp columns
     , sysdate() as created_on
