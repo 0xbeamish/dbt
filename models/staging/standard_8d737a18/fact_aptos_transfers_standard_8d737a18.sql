@@ -1,4 +1,4 @@
-{{config(materialized="incremental", snowflake_warehouse="ANALYTICS_XL", unique_key=["transaction_hash", "transfer_index"])}}
+{{config(materialized="incremental", snowflake_warehouse="APTOS_LG", unique_key=["transaction_hash", "transfer_index"])}}
 
 
 with 
@@ -79,14 +79,15 @@ select
     , events.transaction_position
     , events.transfer_index
     , events.transaction_timestamp::date as date_day
-    , events.block_number
+    , events.block_number::number as block_number
 
     , events.from_address
     , events.to_address
 
-    , events.amount as amount_asset_raw
+    , events.amount::float as amount_asset_raw
     , events.amount / pow(10, ctm.decimals) AS amount_asset
     , amount_asset * p.price as amount_asset_usd
+    , p.price
 from events
 left join {{ ref("chain_agnostic_ids") }} ca
     on 'aptos' = ca.chain

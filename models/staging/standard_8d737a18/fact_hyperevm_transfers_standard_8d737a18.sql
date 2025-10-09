@@ -2,7 +2,7 @@
 
  select
     ca.chain_agnostic_id as chain_id
-    , 'celo' as chain_name
+    , 'hyperevm' as chain_name
     , case 
         when st.contract_address = 'eip155:999:native' then 'eip155:999:native'
         when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(st.contract_address, '0x', ''), '0:', '')) 
@@ -40,7 +40,7 @@
     
 from {{ ref('fact_hyperevm_transfers') }} st
 left join {{ ref("chain_agnostic_ids") }} ca
-    on 'celo' = ca.chain
+    on 'hyperevm' = ca.chain
 left join {{ ref('dim_coingecko_token_map')}} ctm
     on lower(st.contract_address) = lower(ctm.contract_address)
     and ctm.chain = 'hyperevm'
