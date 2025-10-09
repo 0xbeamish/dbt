@@ -10,14 +10,27 @@ with price_data as (
     from {{ ref("fact_equities_realtime_price") }}
     where lower(ticker) = lower('{{ ticker }}')
 )
+, date_spine as (
+    select ds.date
+    from {{ ref('dim_date_spine') }} ds
+    where ds.date between (select min(date) from price_data) and to_date(sysdate())
+)
+
+, price_ff as (
+    select
+        s.date,
+        last_value(r.price ignore nulls) over (order by s.date rows between unbounded preceding and current row) as price,
+        volume
+    from date_spine s
+    left join price_data r using (date)
+)
 , daily_returns as (
     select 
         date,
         price,
         volume,
-        lag(price) over (order by date) as prev_price,
         ln(price / lag(price) over (order by date)) as daily_return
-    from price_data
+    from price_ff
 )
 , rolling_volatility as (
     select
@@ -49,23 +62,16 @@ with price_data as (
     where daily_return is not null
     order by date desc
 )
-, data_spine as (
-        SELECT
-            ds.date
-        FROM {{ ref('dim_date_spine') }} ds
-        WHERE ds.date >= (select min(date) from price_data)
-        and ds.date <= to_date(sysdate())
-)
 select 
     ds.date,
-    lag(price) ignore nulls over (order by ds.date) as price,
+    price,
     volume * price as volume,
-    lag(daily_return) ignore nulls over (order by ds.date) as daily_return,
-    lag(l252_historical_volatility) ignore nulls over (order by ds.date) as l252_historical_volatility,
-    lag(l21d_historical_volatility) ignore nulls over (order by ds.date) as l21d_historical_volatility,
-    lag(observations_all_time) ignore nulls over (order by ds.date) as observations_all_time,
-    lag(historical_volatility) ignore nulls over (order by ds.date) as all_time_historical_volatility,
-    lag(l21d_historical_volatility) ignore nulls over (order by ds.date) as historical_volatility
-from data_spine ds
+    daily_return,
+    last_value(l252_historical_volatility) ignore nulls over (order by rv.date rows between unbounded preceding and current row) as l252_historical_volatility,
+    last_value(l21d_historical_volatility) ignore nulls over (order by rv.date rows between unbounded preceding and current row) as l21d_historical_volatility,
+    last_value(observations_all_time) ignore nulls over (order by rv.date rows between unbounded preceding and current row) as observations_all_time,
+    last_value(historical_volatility) ignore nulls over (order by rv.date rows between unbounded preceding and current row) as all_time_historical_volatility,
+    last_value(l21d_historical_volatility) ignore nulls over (order by rv.date rows between unbounded preceding and current row) as historical_volatility
+from date_spine ds
 left join rolling_volatility rv on ds.date = rv.date
 {% endmacro %}
