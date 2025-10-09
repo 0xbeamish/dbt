@@ -8,8 +8,8 @@ column_definitions:
     name: chain
     description: "The chain of the tokenized product"
 
-  tokenized_mcap: &tokenized_mcap
-    name: tokenized_mcap
+  tokenized_market_cap: &tokenized_market_cap 
+    name: tokenized_market_cap
     description: "The market cap of the tokenized product"
 
 models:
@@ -17,7 +17,7 @@ models:
     description: "This table stores metrics for the OUSG tokenized product"
     columns:
       - *chain
-      - *tokenized_mcap
+      - *tokenized_market_cap
     tests:
       - not_null:
           column_name: date

@@ -29,8 +29,8 @@ with date_spine as (
 , tvl as (
     select
         date,
-        sum(tokenized_mcap_change) as tokenized_mcap_change,
-        sum(tokenized_mcap) as tokenized_mcap,
+        sum(tokenized_market_cap_net_change) as tokenized_market_cap_net_change,
+        sum(tokenized_market_cap) as tokenized_market_cap,
     from {{ ref("ez_ondo_metrics_by_chain") }}
     group by 1
 )
@@ -74,8 +74,8 @@ select
     ,market_data.token_volume
 
     -- Usage Metrics
-    ,tvl.tokenized_mcap_change as tokenized_mcap_change
-    ,tvl.tokenized_mcap as tokenized_mcap -- NOTE: this already includes Ondo GM TVL
+    ,tvl.tokenized_market_cap_net_change as tokenized_market_cap_net_change
+    ,tvl.tokenized_market_cap as tokenized_market_cap -- NOTE: this already includes Ondo GM TVL
     ,ff_defillama_metrics.tvl as lending_tvl -- Flux Finance TVL
     ,ff_defillama_metrics.tvl as tvl
     ,ondo_gm_fundamentals.spot_volume as spot_volume -- Ondo GM tokenized stock volume

@@ -34,7 +34,7 @@ WITH tvl AS (
 SELECT 
     t.date 
     , t.symbol AS symbol
-    , COALESCE(t.rwa_supply_usd, 0) AS tokenized_mcap
+    , COALESCE(t.rwa_supply_usd, 0) AS tokenized_market_cap
     , COALESCE(f.spot_volume, 0) AS spot_volume
     , COALESCE(f.spot_txns, 0) AS spot_txns
     , COALESCE(f.spot_dau, 0) AS spot_dau

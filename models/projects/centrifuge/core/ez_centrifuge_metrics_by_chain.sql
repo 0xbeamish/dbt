@@ -13,8 +13,8 @@ tokenized_metrics AS (
         SELECT
             date
             , chain
-            , sum(tokenized_mcap) as tokenized_mcap
-            , sum(tokenized_mcap_change) as tokenized_mcap_change
+            , sum(tokenized_market_cap) as tokenized_market_cap
+            , sum(tokenized_market_cap_net_change) as tokenized_market_cap_net_change
         FROM {{ ref("fact_centrifuge_tokenized_metrics") }}
         group by 1, 2
     )
@@ -23,6 +23,6 @@ SELECT
     , 'centrifuge' AS artemis_id 
     , chain
     -- Tokenized Metrics
-    , tokenized_metrics.tokenized_mcap
-    , tokenized_metrics.tokenized_mcap_change
+    , tokenized_metrics.tokenized_market_cap
+    , tokenized_metrics.tokenized_market_cap_net_change
 FROM tokenized_metrics

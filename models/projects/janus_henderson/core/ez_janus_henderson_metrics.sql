@@ -22,9 +22,9 @@ SELECT
     , 'janus_henderson' as artemis_id
 
     -- Standardized Metrics
-    , sum(tokenized_mcap_change) as tokenized_mcap_change
+    , sum(tokenized_market_cap_net_change) as tokenized_market_cap_net_change
     , sum(token_holder_count) as token_holder_count
-    , sum(tokenized_mcap) as tokenized_mcap
+    , sum(tokenized_market_cap) as tokenized_market_cap
 
     -- Timestamp columns
     , sysdate() as created_on

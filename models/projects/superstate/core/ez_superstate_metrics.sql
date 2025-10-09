@@ -19,8 +19,8 @@
 
 SELECT
     date,
-    sum(tokenized_mcap_change) as tokenized_mcap_change,
-    sum(tokenized_mcap) as tokenized_mcap,
+    sum(tokenized_market_cap_net_change) as tokenized_market_cap_net_change,
+    sum(tokenized_market_cap) as tokenized_market_cap,
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on

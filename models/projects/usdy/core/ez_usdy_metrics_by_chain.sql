@@ -12,7 +12,7 @@
 SELECT 
     date 
     , chain
-    , SUM(rwa_supply_usd) AS tokenized_mcap
+    , SUM(rwa_supply_usd) AS tokenized_market_cap
 FROM {{ ref("agg_rwa_by_product_and_chain") }}
 WHERE issuer_id = 'ondo'
 AND symbol = 'USDY'

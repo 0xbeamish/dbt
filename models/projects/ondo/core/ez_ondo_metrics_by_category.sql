@@ -19,7 +19,7 @@ WITH max_stock_date AS (
 SELECT 
     date 
     , product_type AS category
-    , SUM(rwa_supply_usd) AS tokenized_mcap
+    , SUM(rwa_supply_usd) AS tokenized_market_cap
 FROM {{ ref("agg_rwa_by_product_and_chain") }}
 WHERE issuer_id = 'ondo'
     AND date <= (SELECT max_date FROM max_stock_date) -- because some Ondo GM data from their API lags by one day, ensure we only include data up to the max stock date
