@@ -113,7 +113,6 @@ select
     
     --Financial Statements
     , 0 AS passive_revenue
-    , 0 AS active_revenue
     , 0 AS revenue
     , coalesce(issuance * price, 0) AS token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) AS earnings
