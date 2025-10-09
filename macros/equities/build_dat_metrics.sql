@@ -8,7 +8,8 @@ with source_data as (
         warrents,
         warrent_shares,
         num_of_shares,
-        num_of_tokens
+        num_of_tokens,
+        latest_cash
     from {{ ref(ticker ~ '_datadump') }}
 )
 , share_price_volume as (
@@ -30,7 +31,8 @@ with source_data as (
         warrents,
         warrent_shares,
         num_of_shares,
-        num_of_tokens
+        num_of_tokens,
+        latest_cash
     from data_spine ds
     left join source_data sd on ds.date = sd.report_date
 )
@@ -45,6 +47,7 @@ with source_data as (
         coalesce(non_convertible_debt, lag(non_convertible_debt) ignore nulls over (order by date)) as non_convertible_debt,
         coalesce(warrents, lag(warrents) ignore nulls over (order by date)) as warrents,
         coalesce(warrent_shares, lag(warrent_shares) ignore nulls over (order by date)) as warrent_shares,
+        coalesce(latest_cash, lag(latest_cash) ignore nulls over (order by date)) as latest_cash,
         share_price_volume.price as share_price,
         share_price_volume.volume as share_volume,
         share_price_volume.historical_volatility as historical_volatility,
@@ -53,6 +56,7 @@ with source_data as (
     left join share_price_volume using (date)
     left join token_price using (date)
 )
+
 select
     date
     , num_of_shares * share_price as market_cap
@@ -70,6 +74,9 @@ select
     , token_price
     , historical_volatility
     , share_volume
+    , latest_cash
+    , ((num_of_shares * share_price) - coalesce(convertible_debt, 0) - coalesce(non_convertible_debt, 0) + coalesce(latest_cash, 0)) / nav as ev_mNav
+    , (share_price * (num_of_shares + coalesce(warrent_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nav as fd_ev_mNav
     , market_cap / nav as m_nav
     , fully_diluted_market_cap / nav as fdm_nav
 from forward_fill_data
