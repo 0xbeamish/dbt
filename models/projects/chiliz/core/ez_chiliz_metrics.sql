@@ -97,8 +97,9 @@ SELECT
     , burns.revenue AS burned_fee_allocation
 
     -- Financial Statements
-    , fees.fees * 0.65 AS revenue -- 65%  of fees goes to validators/delegators and 35% goes to "growing the Chiliz Chain network" https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
-    , burns.revenue * 0.65 AS passive_revenue -- 65%  of burns goes to validators/delegators and 35% goes to "growing the Chiliz Chain network" https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
+    , fees.fees * 0.65 AS active_revenue -- 65%  of fees goes to validators/delegators and 35% goes to "growing the Chiliz Chain network" https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
+    , burns.revenue AS passive_revenue -- burns are more one-off but derived from protocol fees and usage so considered passive revenue. Also they really only occured in 2021
+    , active_revenue AS revenue -- 65%  of fees goes to validators/delegators and 35% goes to "growing the Chiliz Chain network" https://web.archive.org/web/20250812213153/https://docs.chiliz.com/learn/about-staking
     
     -- Treasury Data
     , treasury.usd_balance AS treasury

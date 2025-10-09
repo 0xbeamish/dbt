@@ -100,12 +100,14 @@ SELECT
     , txn_fees as chain_fees
     , coalesce(txn_fees, 0) + coalesce(fees, 0) as fees
 
-    , case when date_spine.date >= '2022-03-25' then fees * 0.25 else 0 end as buybacks
+    , case when date_spine.date >= '2025-03-25' then fees * 0.25 else 0 end as buybacks
     , coalesce(dydx_open_interest.open_interest_usd, 0) as open_interest
 
     --Financial Statements
     , (coalesce(txn_fees, 0) + coalesce(fees, 0)) / price as revenue_native
     , coalesce(txn_fees, 0) + coalesce(fees, 0) as revenue
+    , coalesce(txn_fees, 0) + coalesce(fees, 0) as active_revenue
+    , buybacks as passive_revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , (coalesce(txn_fees, 0) + coalesce(fees, 0)) - coalesce(token_incentives.token_incentives, 0) AS earnings     
             

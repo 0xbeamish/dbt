@@ -4,6 +4,12 @@
 version: 2
 
 column_definitions:
+  active_revenue: &active_revenue
+    name: active_revenue
+    description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
+    tags:
+      - artemis_gaap
+
   burned_fee_allocation: &burned_fee_allocation
     name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"
@@ -112,6 +118,7 @@ models:
   - name: ez_chiliz_metrics
     description: "This table stores metrics for the CHILIZ protocol"
     columns:
+      - *active_revenue
       - *burned_fee_allocation
       - *burns_native
       - *chain_dau
