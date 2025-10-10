@@ -1,62 +1,81 @@
-{{ config(materialized='table', snowflake_warehouse='PYUSD') }}
-
-{% set chains = ['ethereum', 'solana', 'arbitrum'] %}
-
+{{ config(
+    materialized='incremental', 
+    snowflake_warehouse='AVALANCHE_MD', 
+    tags=["realtime"], 
+    unique_key=["date", "chain"]
+) }}
 
 with
-    dates AS (
-        {% for chain in chains %}
-        select date, '{{ chain }}' as chain
-        from {{ref('dim_date_spine')}}
-        where date >= (
-            select min(date) 
-            from {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }} 
-            where symbol = 'PYUSD'
-        )
-            and date <= to_date(sysdate())
-        {% if not loop.last %}union all{% endif %}
-        {% endfor %}
-    )
-    , pyusd_transfers as (
-        {% for chain in chains %}
-            select 
-                block_timestamp
-                , date
-                , '{{ chain }}' as chain
-                , is_mint
-                , is_burn
-                , amount
-                , transfer_volume
-                , inflow
-            from {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }}
-            where symbol = 'PYUSD'
-            {% if not loop.last %}union all{% endif %}
-        {% endfor %}
-    )
-    , group_by_chain as (
+    pyusd_transfers as (
         select 
-            date
-            , chain
-            , sum(transfer_volume) as transfer_volume
-            , sum(inflow) as inflow
-        from pyusd_transfers
+            block_timestamp::date as date,  -- Add date column
+            'ethereum' as chain,
+            sum(amount_raw/1e6) as amount_native,
+            sum(case 
+                when from_address = '0x0000000000000000000000000000000000000000' then amount_native
+                when to_address = '0x0000000000000000000000000000000000000000' then -amount_native  -- Burns should be negative
+                else 0
+            end) as inflow
+        from {{ ref("fact_ethereum_token_transfers") }}
+        where lower(contract_address) = lower('0x6c3ea9036406852006290770BEdFcAbA0e23A0e8')
+        {% if is_incremental() %}
+            and block_timestamp >= (select dateadd('day', -1, max(date)) from {{ this }})
+        {% endif %}
+        group by 1, 2
+        union all
+        select 
+            block_timestamp::date as date,
+            'solana' as chain,
+            sum(amount_native) as amount_native,
+            sum(case 
+                when from_address = '1nc1nerator11111111111111111111111111111111' then amount_native
+                when to_address = '1nc1nerator11111111111111111111111111111111' then -amount_native
+                else 0
+            end) as inflow
+        from {{ ref("fact_solana_token_transfers") }}
+        where contract_address = '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo'
+        {% if is_incremental() %}
+            and block_timestamp >= (select dateadd('day', -1, max(date)) from {{ this }})
+        {% endif %}
+        group by 1, 2
+        union all
+        select 
+            block_timestamp::date as date,
+            'arbitrum' as chain,
+            sum(amount_raw/1e6) as amount_native,
+            sum(case 
+                when from_address = '0x0000000000000000000000000000000000000000' then amount_native
+                when to_address = '0x0000000000000000000000000000000000000000' then -amount_native
+                else 0
+            end) as inflow
+        from {{ ref("fact_arbitrum_token_transfers") }}
+        where lower(contract_address) = lower('0x46850aD61C2B7d64d08c9C754F45254596696984')
+        {% if is_incremental() %}
+            and block_timestamp >= (select dateadd('day', -1, max(date)) from {{ this }})
+        {% endif %}
         group by 1, 2
     )
-    , metrics as (
-            select 
-                dates.date
-                , dates.chain
-                , coalesce(group_by_chain.transfer_volume, 0) as stablecoin_transfer_volume
-                , coalesce(group_by_chain.inflow, 0) as inflow
-            from dates
-            left join group_by_chain 
-                on dates.date = group_by_chain.date
-            and dates.chain = group_by_chain.chain
+    {% if is_incremental() %}
+    -- Get the most recent supply data for forward filling
+    , stale_supply as (
+        select 
+            date,
+            chain,
+            stablecoin_transfer_volume,
+            stablecoin_total_supply
+        from {{ this }}
+        where date = (select dateadd('day', -1, max(date)) from {{ this }})
     )
+    {% endif %}
     
 select
-    date
-    , chain
-    , stablecoin_transfer_volume
-    , sum(inflow) over (partition by chain order by date) as stablecoin_total_supply
-from metrics
+    date,
+    chain,
+    amount_native as stablecoin_transfer_volume,
+    sum(inflow) over (partition by chain order by date) + 
+    {% if is_incremental() %}
+        coalesce((select max(stablecoin_total_supply) from stale_supply where stale_supply.chain = pyusd_transfers.chain), 0)
+    {% else %}
+        0
+    {% endif %} as stablecoin_total_supply
+from pyusd_transfers

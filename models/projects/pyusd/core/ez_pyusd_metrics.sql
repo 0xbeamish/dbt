@@ -5,6 +5,7 @@
         database="pyusd",
         schema="core",
         alias="ez_metrics",
+        tags=["realtime"],
     )
 }}
 
