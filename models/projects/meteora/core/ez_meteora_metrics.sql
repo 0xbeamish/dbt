@@ -98,7 +98,7 @@ select
     , dlmm_metrics.trading_volume as dlmm_spot_volume
     , amm_metrics.trading_volume as amm_spot_volume
     , dbc_metrics.launchpad_volumes as launchpad_volumes
-    , coalesce(dlmm_metrics.trading_volume, 0) + coalesce(amm_metrics.trading_volume, 0) + coalesce(dbc_metrics.launchpad_volumes, 0) as spot_volume
+    , coalesce(dlmm_metrics.trading_volume, 0) + coalesce(amm_metrics.trading_volume, 0) as spot_volume
     , dlmm_metrics.tvl as dlmm_tvl
     , amm_tvl_metrics.tvl as amm_tvl
     , coalesce(dlmm_metrics.tvl, 0) + coalesce(amm_tvl_metrics.tvl, 0) as tvl
