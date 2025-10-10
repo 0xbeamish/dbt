@@ -23,7 +23,8 @@ WITH valid_apps AS (
     'fact_solana_address_balances_forward_filled_2024_h2',
     'fact_solana_address_balances_forward_filled_2025_q1',
     'fact_solana_address_balances_forward_filled_2025_q2',
-    'fact_solana_address_balances_forward_filled_2025_q3'
+    'fact_solana_address_balances_forward_filled_2025_q3',
+    'fact_solana_address_balances_forward_filled_2025_q4'
 ] %}
 
 -- For incremental runs, only scan the table for the latest quarter

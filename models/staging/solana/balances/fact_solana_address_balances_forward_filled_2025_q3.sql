@@ -2,10 +2,7 @@
     config(
         materialized="incremental",
         unique_key=["date", "contract_address", "address"],
-        snowflake_warehouse="SOLANA_4XLG_COMP_OPT",
-        incremental_predicates = [
-            "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
-        ]
+        snowflake_warehouse="SOLANA_4XLG_COMP_OPT"
     )
 }}
 
