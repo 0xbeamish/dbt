@@ -38,7 +38,7 @@ SELECT
         END
     ) AS timeboost_fees_usd
 FROM decoded_table AS dt
-JOIN {{ source('ARBITRUM_FLIPSIDE', 'ez_prices_hourly') }} AS eph
+JOIN {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} AS eph
     ON DATE_TRUNC('hour', dt.block_timestamp) = eph.hour AND LOWER(eph.token_address) = LOWER('0x82aF49447D8a07e3bd95BD0d56f35241523fBab1')
 GROUP BY 1
 ORDER BY 1 DESC
