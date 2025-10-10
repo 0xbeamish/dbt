@@ -10,7 +10,7 @@ WITH
         SELECT
             date
             , unvested_supply
-            , foundation_owned_supply
+            , max(foundation_owned_supply) over () as foundation_owned_supply
             , premine_unlocks_native
         FROM {{ ref("matic_monthly_unlocks") }}
     )
@@ -19,7 +19,7 @@ WITH
         FROM {{ref("dim_date_spine")}}
         WHERE date >= (SELECT MIN(date) FROM monthly_unlocks) AND date < to_date(sysdate())
     )
-    , matic_mints AS (
+    , matic_mints AS ( -- There is only a single mint event
         SELECT
             DATE(block_timestamp) AS date
             , SUM(amount) AS matic_mints
@@ -32,10 +32,17 @@ WITH
     , matic_migration AS (
         SELECT
             DATE(block_timestamp) AS date
-            , SUM(amount) AS matic_migration
+            , SUM(
+                CASE 
+                    WHEN LOWER(to_address) = LOWER('0x29e7DF7b6A1B2b07b731457f499E1696c60E2C4e') 
+                        THEN amount
+                    WHEN LOWER(from_address) = LOWER('0x29e7DF7b6A1B2b07b731457f499E1696c60E2C4e')
+                        THEN -amount
+                    END) AS matic_migration
         FROM {{source("ETHEREUM_FLIPSIDE", "ez_token_transfers")}}
         WHERE 1=1
-            AND LOWER(to_address) = LOWER('0x29e7DF7b6A1B2b07b731457f499E1696c60E2C4e')
+            AND
+                (LOWER(to_address) = LOWER('0x29e7DF7b6A1B2b07b731457f499E1696c60E2C4e') OR LOWER(from_address) = LOWER('0x29e7DF7b6A1B2b07b731457f499E1696c60E2C4e'))
             AND LOWER(contract_address) = LOWER('0x7D1AfA7B718fb893dB30A3aBc0Cfc608AaCfeBB0')
         GROUP BY 1
     )
@@ -100,15 +107,25 @@ WITH
     )
 SELECT 
     date
+
     , premine_unlocks_native
     , gross_emissions_native
-    , CASE
-        WHEN date < '2024-09-04' THEN cumulative_matic_mints - cumulative_matic_migration - burns_native
-        ELSE cumulative_pol_mints - pol_migration_balances - burns_native
-    END AS total_supply_native
-    , total_supply_native - foundation_owned_supply AS outstanding_supply_native
-    , outstanding_supply_native - unvested_supply AS circulating_supply_native
+    , cumulative_matic_mints
+    , cumulative_matic_migration
+    , cumulative_pol_mints
+    , pol_migration_balances
+    , burns_native
+    , sum(burns_native) OVER (ORDER BY date ASC) as cumulative_burns_native
+    , foundation_owned_supply
+    , unvested_supply
+
+    -- MATIC Supply
+    , cumulative_matic_mints - cumulative_matic_migration - CASE WHEN date <= '2024-09-04' THEN cumulative_burns_native ELSE 0 END as total_supply_native_matic
+    , total_supply_native_matic - case when date < '2024-09-04' then foundation_owned_supply else 0 end AS outstanding_supply_native_matic -- case when for foundation balances to avoid negative values
+    , outstanding_supply_native_matic - unvested_supply AS circulating_supply_native_matic
+
+    -- POL Supply, migration contract deployed on 2023-10-25
+    , CASE WHEN date >= '2023-10-25' THEN cumulative_pol_mints - pol_migration_balances - CASE WHEN date > '2024-09-04' THEN cumulative_burns_native ELSE 0 END END as total_supply_native_pol
+    , CASE WHEN date >= '2023-10-25' THEN total_supply_native_pol - case when date >= '2024-09-04' then foundation_owned_supply else 0 end END AS outstanding_supply_native_pol
+    , CASE WHEN date >= '2023-10-25' THEN outstanding_supply_native_pol - unvested_supply END AS circulating_supply_native_pol
 FROM final
-
-
-

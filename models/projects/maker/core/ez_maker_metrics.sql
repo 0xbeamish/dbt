@@ -67,7 +67,7 @@ WITH
             , token_volume
         from {{ ref("fact_maker_fdv_and_turnover")}}
     )
-    , market_data as ({{ get_coingecko_metrics("maker") }})
+    , market_data as ({{ get_coingecko_metrics("sky") }})
     , token_holder_data as (
         select
             date

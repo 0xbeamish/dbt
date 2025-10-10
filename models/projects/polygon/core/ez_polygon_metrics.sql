@@ -79,9 +79,9 @@ with
     , supply_data AS (
         SELECT 
             date
-            , outstanding_supply_native
-            , circulating_supply_native
-            , total_supply_native
+            , outstanding_supply_native_pol
+            , circulating_supply_native_pol
+            , total_supply_native_pol
             , gross_emissions_native
             , premine_unlocks_native
         FROM {{ ref("fact_polygon_supply") }}
@@ -151,7 +151,9 @@ SELECT
     -- Financial Statements
     , fundamental_data.fees as revenue
     , coalesce(fundamental_data.fees, 0) - coalesce(revenue_data.revenue, 0) - coalesce(l1_cost_data.l1_data_cost, 0) as active_revenue
+
     , revenue_data.revenue_native
+    , fundamental_data.fees - coalesce(revenue_data.revenue, 0) as active_revenue
     , revenue_data.revenue as passive_revenue -- Just burns
     , COALESCE(token_incentives.token_incentives, 0) as token_incentives
     , COALESCE(revenue_data.revenue, 0) - COALESCE(token_incentives.token_incentives, 0) AS earnings
@@ -185,9 +187,9 @@ SELECT
     -- Supply Data
     , supply_data.gross_emissions_native
     , supply_data.premine_unlocks_native
-    , supply_data.total_supply_native
-    , supply_data.outstanding_supply_native
-    , supply_data.circulating_supply_native
+    , supply_data.total_supply_native_pol as total_supply_native
+    , supply_data.outstanding_supply_native_pol as outstanding_supply_native
+    , supply_data.circulating_supply_native_pol as circulating_supply_native
 
     -- Turnover Data
     , case
