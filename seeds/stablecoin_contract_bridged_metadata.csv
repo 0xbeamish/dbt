@@ -23,3 +23,6 @@ polygon,USDT.e,USDT,0xc2132D05D31c914a87C6611C10748AEb04B58e8F,6,tether,bridged
 sonic,USDT.e,USDT,0x6047828dc181963ba44974801FF68e538dA5eaF9,6,tether,bridged
 katana,vbUSDC,USDC,0x203A662b0BD271A6ed5a60EdFbd04bFce608FD36,6,usd-coin,bridged
 katana,vbUSDT,USDT,0x2dca96907fde857dd3d816880a0df407eeb2d2f2,6,tether,bridged
+plasma,USDT0,USDT,0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb,6,tether,bridged
+plasma,USDe0,USDe,0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34,6,ethena-usde,bridged
+plasma,USDai0,USDai,0x0A1a1A107E45b7Ced86833863f482BC5f4ed82EF,6,tether,bridged
