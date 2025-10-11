@@ -34,7 +34,7 @@ with
         SELECT 
             date, 
             max_supply_native,
-            cumulative_burns_native
+            cumulative_burns_native,
             total_supply_native,
             outstanding_supply_native,
             circulating_supply_native,
