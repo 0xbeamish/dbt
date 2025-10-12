@@ -2,10 +2,11 @@
     config(
         materialized="incremental",
         snowflake_warehouse="EDGEX",
-        unique_key=["block_timestamp", "source_chain", "destination_chain", "address"]
+        unique_key=["block_timestamp", "source_chain", "destination_chain", "address", "types"]
     )
 }}
-  
+
+with edgex_x_transfers as (
 SELECT
     BLOCK_TIMESTAMP,
     CASE
@@ -162,3 +163,14 @@ SELECT
     {% if is_incremental() %}
         AND BLOCK_TIMESTAMP > (select dateadd('day', -3, max(BLOCK_TIMESTAMP)) from {{ this }})
     {% endif %}
+)
+SELECT
+    BLOCK_TIMESTAMP,
+    source_chain,
+    destination_chain,
+    types,
+    address,
+    max_by(amount, BLOCK_TIMESTAMP) as amount,
+    max_by(amount_usd, BLOCK_TIMESTAMP) as amount_usd
+FROM edgex_x_transfers
+GROUP BY BLOCK_TIMESTAMP, source_chain, destination_chain, address, types
