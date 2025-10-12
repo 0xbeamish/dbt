@@ -15,7 +15,7 @@ from (
         from {{ ref("fact_" ~ chain ~ "_stablecoin_transfers") }}
         where (is_mint or is_burn) and date > '2024-01-01'
         {% if is_incremental() %}
-            where date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+            and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
         {% endif %}
         group by 1, 2
        

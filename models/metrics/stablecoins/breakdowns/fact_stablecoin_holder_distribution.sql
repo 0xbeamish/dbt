@@ -18,7 +18,7 @@ WITH ranked_balances AS (
     FROM {{ ref("agg_daily_stablecoin_balances") }}
     where symbol IN ('USDC', 'USDT', 'PYUSD', 'USDG', 'FDUSD', 'AUSD', 'USDP', 'USD1', 'USDtb') and date > '2025-01-01' and STABLECOIN_SUPPLY > 100
     {% if is_incremental() %}
-        where date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+        and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
     {% endif %}
     QUALIFY RANK() OVER (PARTITION BY DATE, SYMBOL ORDER BY STABLECOIN_SUPPLY DESC) <= 10
 ),
@@ -38,7 +38,7 @@ totals AS (
     FROM {{ ref("agg_daily_stablecoin_balances") }}
     where symbol IN ('USDC', 'USDT', 'PYUSD', 'USDG', 'FDUSD', 'AUSD', 'USDP', 'USD1', 'USDtb') and date > '2025-01-01'
     {% if is_incremental() %}
-        where date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+        and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
     {% endif %}
     GROUP BY DATE, SYMBOL
 )
