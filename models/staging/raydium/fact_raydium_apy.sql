@@ -44,3 +44,4 @@ select
   link,
   extraction_date as extraction_timestamp
 from extracted
+where (power(1 + ((apr / 100) / 365), 365) - 1) < 1E20
