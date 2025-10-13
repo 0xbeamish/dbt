@@ -5,3 +5,9 @@ sources:
     tables:
       - name: fact_datahub_metrics_silver
       - name: fact_datahub_metrics_by_chain_silver
+  - name: DLT_LANDING
+    schema: kalshi_market_metadata
+    database: dlt_landing
+    tables:
+      - name: kalshi_market_metadata
+      - name: kalshi_market_metadata__markets

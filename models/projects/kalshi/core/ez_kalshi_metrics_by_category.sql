@@ -13,7 +13,7 @@ WITH cat AS (
   SELECT DISTINCT
          SERIES_TICKER AS report_ticker,
          CATEGORY AS category
-  FROM DLT_LANDING.KALSHI_MARKET_METADATA.KALSHI_MARKET_METADATA
+  FROM {{ source("DLT_LANDING", "kalshi_market_metadata") }}
   WHERE SERIES_TICKER IS NOT NULL
 ),
 market_data_old AS (
@@ -22,7 +22,7 @@ market_data_old AS (
     f.value:report_ticker::string  AS report_ticker,
     f.value:open_interest::number  AS open_interest,
     f.value:daily_volume::number   AS daily_volume
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t,
+  FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE f.value:report_ticker IS NOT NULL
 ),
@@ -32,7 +32,7 @@ market_data_new AS (
         t.JSON_RAW:report_ticker::STRING   AS report_ticker,
         t.JSON_RAW:open_interest::NUMBER   AS open_interest,
         t.JSON_RAW:daily_volume::NUMBER    AS daily_volume
-    FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t
+    FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t
     WHERE t.JSON_RAW:date::VARCHAR IS NOT NULL
     AND t.JSON_RAW:report_ticker IS NOT NULL
 ),
@@ -56,7 +56,7 @@ trades_old AS (
     f.value:report_ticker::string         AS report_ticker,
     SUM(f.value:contracts_traded::number) AS contracts_traded,
     COUNT(*)                              AS spot_txns
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_TRADE_DATA t,
+  FROM {{ source("PROD_LANDING", "raw_kalshi_trade_data") }} t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE f.value:report_ticker IS NOT NULL
   GROUP BY 1, 2
