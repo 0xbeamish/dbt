@@ -1,4 +1,4 @@
-{{ config(materialized="table", snowflake_warehouse='microstrategy') }}
+{{ config(materialized="table", snowflake_warehouse='microstrategy', tags=["dat_fundamental_metrics"]) }}
 
 with source_data as (
     select

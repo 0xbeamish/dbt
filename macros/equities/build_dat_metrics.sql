@@ -19,8 +19,9 @@ with source_data as (
     SELECT
         ds.date
     FROM {{ ref('dim_date_spine') }} ds
-    WHERE ds.date >= (select min(date) from share_price_volume)
+    WHERE ds.date >= (select min(report_date) from source_data) -- start from earliest data
     and ds.date <= to_date(sysdate())
+    and dayofweek(ds.date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 )
 ,data_with_date_spine as (
     select 
@@ -40,14 +41,38 @@ with source_data as (
 , forward_fill_data as (
     select
         date,
-        coalesce(num_of_shares, lag(num_of_shares) ignore nulls over (order by date)) as num_of_shares,
-        coalesce(num_of_tokens, lag(num_of_tokens) ignore nulls over (order by date)) as num_of_tokens,
-        coalesce(convertible_debt, lag(convertible_debt) ignore nulls over (order by date)) as convertible_debt,
-        coalesce(convertible_debt_shares, lag(convertible_debt_shares) ignore nulls over (order by date)) as convertible_debt_shares,
-        coalesce(non_convertible_debt, lag(non_convertible_debt) ignore nulls over (order by date)) as non_convertible_debt,
-        coalesce(warrents, lag(warrents) ignore nulls over (order by date)) as warrents,
-        coalesce(warrent_shares, lag(warrent_shares) ignore nulls over (order by date)) as warrent_shares,
-        coalesce(latest_cash, lag(latest_cash) ignore nulls over (order by date)) as latest_cash,
+        case 
+            when num_of_shares = 0 then 0
+            else coalesce(num_of_shares, lag(num_of_shares) ignore nulls over (order by date)) 
+        end as num_of_shares,
+        case 
+            when num_of_tokens = 0 then 0
+            else coalesce(num_of_tokens, lag(num_of_tokens) ignore nulls over (order by date)) 
+        end as num_of_tokens,
+        case 
+            when convertible_debt = 0 then 0
+            else coalesce(convertible_debt, lag(convertible_debt) ignore nulls over (order by date)) 
+        end as convertible_debt,
+        case 
+            when convertible_debt_shares = 0 then 0
+            else coalesce(convertible_debt_shares, lag(convertible_debt_shares) ignore nulls over (order by date)) 
+        end as convertible_debt_shares,
+        case 
+            when non_convertible_debt = 0 then 0
+            else coalesce(non_convertible_debt, lag(non_convertible_debt) ignore nulls over (order by date)) 
+        end as non_convertible_debt,
+        case 
+            when warrents = 0 then 0
+            else coalesce(warrents, lag(warrents) ignore nulls over (order by date)) 
+        end as warrents,
+        case 
+            when warrent_shares = 0 then 0
+            else coalesce(warrent_shares, lag(warrent_shares) ignore nulls over (order by date)) 
+        end as warrent_shares,
+        case 
+            when latest_cash = 0 then 0
+            else coalesce(latest_cash, lag(latest_cash) ignore nulls over (order by date)) 
+        end as latest_cash,
         share_price_volume.price as share_price,
         share_price_volume.volume as share_volume,
         share_price_volume.historical_volatility as historical_volatility,
@@ -59,25 +84,25 @@ with source_data as (
 
 select
     date
-    , num_of_shares * share_price as market_cap
-    , num_of_tokens * token_price as nav
-    , num_of_shares + coalesce(convertible_debt_shares, 0) + coalesce(warrent_shares, 0) as fully_diluted_shares
-    , fully_diluted_shares * share_price as fully_diluted_market_cap
-    , convertible_debt
-    , convertible_debt_shares
-    , non_convertible_debt
-    , warrents
-    , warrent_shares
-    , num_of_tokens
-    , num_of_shares
-    , share_price
-    , token_price
-    , historical_volatility
-    , share_volume
-    , latest_cash
-    , ((num_of_shares * share_price) - coalesce(convertible_debt, 0) - coalesce(non_convertible_debt, 0) + coalesce(latest_cash, 0)) / nav as ev_mNav
-    , (share_price * (num_of_shares + coalesce(warrent_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nav as fd_ev_mNav
-    , market_cap / nav as m_nav
-    , fully_diluted_market_cap / nav as fdm_nav
+    , coalesce(num_of_shares, 0) * coalesce(share_price, 0) as market_cap
+    , coalesce(num_of_tokens, 0) * coalesce(token_price, 0) as nav
+    , coalesce(num_of_shares, 0) + coalesce(convertible_debt_shares, 0) + coalesce(warrent_shares, 0) as fully_diluted_shares
+    , coalesce(fully_diluted_shares, 0) * coalesce(share_price, 0) as fully_diluted_market_cap
+    , coalesce(convertible_debt, 0) as convertible_debt
+    , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
+    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , coalesce(warrents, 0) as warrents
+    , coalesce(warrent_shares, 0) as warrent_shares
+    , coalesce(num_of_tokens, 0) as num_of_tokens
+    , coalesce(num_of_shares, 0) as num_of_shares
+    , coalesce(share_price, 0) as share_price
+    , coalesce(token_price, 0) as token_price
+    , coalesce(historical_volatility, 0) as historical_volatility
+    , coalesce(share_volume, 0) as share_volume
+    , coalesce(latest_cash, 0) as latest_cash
+    , coalesce(((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) - coalesce(convertible_debt, 0) - coalesce(non_convertible_debt, 0) + coalesce(latest_cash, 0)) / nullif(nav, 0), 0) as ev_mNav
+    , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(warrent_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as fd_ev_mNav
+    , coalesce(market_cap / nullif(nav, 0), 0) as m_nav
+    , coalesce(fully_diluted_market_cap / nullif(nav, 0), 0) as fdm_nav
 from forward_fill_data
 {% endmacro %}

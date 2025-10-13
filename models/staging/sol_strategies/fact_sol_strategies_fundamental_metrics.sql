@@ -1,3 +1,7 @@
-{{ config(materialized="table", snowflake_warehouse='SOL_STRATEGIES') }}
+{{ config(
+    materialized="table", 
+    snowflake_warehouse='SOL_STRATEGIES',
+    tags=["dat_fundamental_metrics"]
+) }}
 
 {{ build_dat_metrics('hodl', 'solana') }}

@@ -1,3 +1,7 @@
-{{ config(materialized="table", snowflake_warehouse='UPXI') }}
+{{ config(
+    materialized="table", 
+    snowflake_warehouse='UPXI',
+    tags=["dat_fundamental_metrics"]
+) }}
 
 {{ build_dat_metrics('upxi', 'solana') }}

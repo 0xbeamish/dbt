@@ -1,3 +1,7 @@
-{{ config(materialized="table", snowflake_warehouse='ETHM') }}
+{{ config(
+    materialized="table", 
+    snowflake_warehouse='ETHM',
+    tags=["dat_fundamental_metrics"]
+) }}
 
-{{ build_dat_metrics('ethm', 'ethereum') }}
+{{ build_dat_metrics('ethz', 'ethereum') }}

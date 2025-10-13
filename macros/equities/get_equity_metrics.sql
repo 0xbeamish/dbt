@@ -10,10 +10,11 @@ with price_data as (
     from {{ ref("fact_equities_realtime_price") }}
     where lower(ticker) = lower('{{ ticker }}')
 )
-, date_spine as (
+,  date_spine as (
     select ds.date
     from {{ ref('dim_date_spine') }} ds
     where ds.date between (select min(date) from price_data) and to_date(sysdate())
+    and dayofweek(ds.date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 )
 
 , price_ff as (

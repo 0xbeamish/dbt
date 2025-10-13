@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", tags=["dat_fundamental_metrics"]) }}
 
 with parsed_data as (
     select 
