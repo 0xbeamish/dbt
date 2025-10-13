@@ -11,7 +11,7 @@
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
         full_refresh=false,
-        tags=["ez_metrics"],
+        tags=["dat_ez_metrics"],
     )
 }}
 
@@ -34,7 +34,7 @@ select
     , historical_volatility
     , m_nav
     , fdm_nav
-    , num_of_tokens / num_of_shares as token_per_share
+    , num_of_tokens / nullif(num_of_shares, 0) as token_per_share
      -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
