@@ -4,3 +4,4 @@ sources:
     database: SNOWPIPE_DB
     tables:
       - name: fact_ccdata_spot_ohlcv_v2
+      - name: fact_ccdata_futures_ohlcv_v2

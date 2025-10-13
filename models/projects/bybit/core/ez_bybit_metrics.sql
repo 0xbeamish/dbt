@@ -23,13 +23,19 @@ cex_metrics as (
     {{ get_cex_metrics("bybit") }}
 )
 
+, perp_metrics as (
+    {{ get_cex_futures_metrics("bybit") }}
+)
+
 select
     date
     , spot_volume
+    , perp_volume
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from cex_metrics
+left join perp_metrics using(date)
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())
