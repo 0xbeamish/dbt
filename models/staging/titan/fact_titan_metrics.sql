@@ -1,52 +1,33 @@
 {{
     config(
-        materialized="incremental",
-        unique_key=["date","swap_program", "token"],
+        materialized="table",
         snowflake_warehouse="TITAN",
     )
 }}
 
-
-WITH titan AS (
-    SELECT 
-        tx_id,
-        block_timestamp::date AS date,
-        signers
-    FROM {{ source('SOLANA_FLIPSIDE', 'fact_events') }}
-    WHERE lower(program_id) = lower('T1TANpTeScyeqVzzgNViGDNrkQ6qHz9KrSBS4aNXvGT')
-    {% if is_incremental() %}
-        and block_timestamp::date > (select dateadd('day', -3, max(date)) from {{ this }})
-    {% endif %}
+WITH latest AS (
+  SELECT
+    extraction_date,
+    source_json
+  FROM LANDING_DATABASE.prod_landing.raw_titan_volume
+  QUALIFY ROW_NUMBER() OVER (ORDER BY extraction_date DESC) = 1
 ),
-titan_signers AS (
-    SELECT
-        t.tx_id,
-        t.date,                         
-        TRIM(s.value::string) AS signer
-    FROM titan t,
-         LATERAL FLATTEN(input => t.signers) s
-),
-swaps AS (
-    SELECT 
-        block_timestamp::date AS date, 
-        tx_id, 
-        swap_program,
-        COALESCE(SWAP_FROM_SYMBOL, SWAP_TO_SYMBOL) as token,
-        COALESCE(swap_from_amount_usd, swap_to_amount_usd) AS amount
-    FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-    {% if is_incremental() %}
-        where block_timestamp::date > (select dateadd('day', -3, max(date)) from {{ this }})
-    {% endif %}
+flattened AS (
+SELECT 
+    TO_DATE(f.value:"date"::string) AS date,
+    f.value:"project"::string as category,
+    f.value:"symbol"::string as token,
+    f.value:"dau"::INT as dau,
+    f.value:"txns"::INT as txns,
+    f.value:"volume_usd"::FLOAT as volume,
+FROM latest l,
+       LATERAL FLATTEN(input => PARSE_JSON(l.source_json)) f
 )
-SELECT
-    s.date,
-    s.swap_program,
-    s.token,
-    COUNT(DISTINCT ts.signer) AS dau,
-    SUM(s.amount) AS volume,
-    COUNT(DISTINCT s.tx_id) AS txns
-FROM swaps s
-JOIN titan_signers ts
-  ON s.tx_id = ts.tx_id
-GROUP BY 1, 2, 3
-ORDER BY 1, 2, 3
+SELECT 
+    date,
+    category,
+    token,
+    dau,
+    txns,
+    volume
+ FROM flattened
