@@ -1,8 +1,39 @@
 
 {% macro combine_l1_l2_transfers(chain) %}
-
 WITH 
 price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
+, l2_withdrawals AS (
+    SELECT 
+        contract_address as dst_messaging_contract_address,
+        block_timestamp as l2_block_timestamp,
+        tx_hash as l2_tx_hash,
+        event_index as l2_event_index,
+        depositor,
+        recipient,
+        amount_native,
+        src_token_address,
+        dst_token_address,
+        action,
+        event_name as l2_event_name
+    FROM {{ ref('fact_' ~ chain ~ '_l2_bridge_transfers') }}
+    WHERE action = 'withdrawal'
+)
+, l1_withdrawals AS (
+    SELECT 
+        contract_address as src_messaging_contract_address,
+        block_timestamp as l1_block_timestamp,
+        tx_hash as l1_tx_hash,
+        event_index as l1_event_index,
+        depositor,
+        recipient,
+        amount_native,
+        src_token_address,
+        dst_token_address,
+        action,
+        event_name as l1_event_name
+    FROM {{ ref('fact_' ~ chain ~ '_l1_bridge_transfers') }}
+    WHERE action = 'withdrawal'
+)
 , l1_deposits AS (
     SELECT 
         contract_address as src_messaging_contract_address,
@@ -35,8 +66,8 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
     FROM {{ ref('fact_' ~ chain ~ '_l2_bridge_transfers') }}
     WHERE action = 'deposit'
 )
-, -- Bridge mapping logic - matches L1 deposits to L2 deposits
-bridge_mapping AS (
+-- Bridge mapping logic - matches L1 deposits to L2 deposits
+, bridge_deposit_mapping AS (
     SELECT 
         src_messaging_contract_address,
         dst_messaging_contract_address,
@@ -85,8 +116,89 @@ bridge_mapping AS (
         )
     )
 )
-
-SELECT
+-- Bridge mapping logic - matches L1 deposits to L2 deposits
+, bridge_withdrawal_mapping AS (
+    SELECT 
+        src_messaging_contract_address,
+        dst_messaging_contract_address,
+        l1.l1_tx_hash,
+        l1.l1_event_index,
+        l1.l1_block_timestamp,
+        l1.depositor,
+        l1.recipient,
+        l1.amount_native,
+        l1.dst_token_address as l1_token_address,
+        l1.src_token_address as l2_token_address,
+        l1.l1_event_name,
+        
+        -- L2 transaction details
+        l2.l2_tx_hash,
+        l2.l2_event_index,
+        l2.l2_block_timestamp,
+        l2.l2_event_name,
+        
+        -- Time difference (deposits usually complete within minutes)
+        DATEDIFF('second', l1.l1_block_timestamp, l2.l2_block_timestamp) as time_diff_seconds,
+        
+        -- Ranking to handle potential duplicates (closest time match wins)
+        ROW_NUMBER() OVER (
+            PARTITION BY l1.l1_tx_hash, l1.l1_event_index 
+            ORDER BY ABS(DATEDIFF('second', l1.l1_block_timestamp, l2.l2_block_timestamp))
+        ) as mapping_rank
+        
+    FROM l1_withdrawals l1
+    LEFT JOIN l2_withdrawals l2 ON (
+        -- Core matching criteria (same as SDK logic)
+        lower(l1.depositor) = lower(l2.depositor)
+        AND lower(l1.recipient) = lower(l2.recipient)
+        AND l1.amount_native = l2.amount_native
+        AND l1.dst_token_address = l2.dst_token_address  -- L1 dst = L2 src for deposits
+        
+        -- Time window constraint (deposits typically complete within 10 minutes)
+        AND l2.l2_block_timestamp <= DATEADD('day', 10, l1.l1_block_timestamp) 
+        AND l1.l1_block_timestamp >= l2.l2_block_timestamp 
+                -- Token type consistency check
+        AND (
+            (l1.l1_event_name = 'ETHWithdrawalFinalized' AND l2.l2_event_name = 'WithdrawalInitiated' AND l2.src_token_address = '0x4200000000000000000000000000000000000006')
+            OR 
+            (l1.l1_event_name = 'ERC20WithdrawalFinalized' AND l2.l2_event_name = 'WithdrawalInitiated' AND l2.src_token_address != '0x4200000000000000000000000000000000000006')
+        )
+    )
+)
+, deposits AS (
+    SELECT
+        l1_block_timestamp as block_timestamp
+        , src_messaging_contract_address
+        , dst_messaging_contract_address
+        , l1_block_timestamp as src_block_timestamp
+        , l2_block_timestamp as dst_block_timestamp
+        , l1_tx_hash as transaction_hash
+        , l1_tx_hash as src_transaction_hash
+        , l2_tx_hash as dst_transaction_hash
+        , l1_event_index as event_index
+        , l1_event_index as src_event_index
+        , l2_event_index as dst_event_index
+        , depositor
+        , recipient
+        , amount_native
+        , amount_native / POW(10, decimals) as amount_adjusted
+        , amount_native / POW(10, decimals) * coalesce(prices.price, 0) as amount_usd
+        , null as fee
+        , l1_token_address as origin_token
+        , l2_token_address as destination_token
+        , l1_token_address as token_address
+        , 'ethereum' as source_chain
+        , '{{ chain }}' as destination_chain
+        , coalesce(prices.price, 0) as price_usd
+        , symbol as source_token_symbol
+        , symbol as destination_token_symbol
+        , decimals
+    FROM bridge_deposit_mapping
+    left join price as prices on bridge_deposit_mapping.l1_token_address = prices.contract_address and to_date(bridge_deposit_mapping.l1_block_timestamp) = prices.date
+    WHERE mapping_rank = 1  -- Only keep the best match per L1 transaction
+)
+, withdrawals as (
+    SELECT
     l1_block_timestamp as block_timestamp
     , src_messaging_contract_address
     , dst_messaging_contract_address
@@ -104,16 +216,55 @@ SELECT
     , amount_native / POW(10, decimals) as amount_adjusted
     , amount_native / POW(10, decimals) * coalesce(prices.price, 0) as amount_usd
     , null as fee
-    , l1_token_address as origin_token
-    , l2_token_address as destination_token
+    , l2_token_address as origin_token
+    , l1_token_address as destination_token
     , l1_token_address as token_address
-    , 'ethereum' as source_chain
-    , '{{ chain }}' as destination_chain
+    , '{{ chain }}' as source_chain 
+    , 'ethereum' as destination_chain
     , coalesce(prices.price, 0) as price_usd
     , symbol as source_token_symbol
     , symbol as destination_token_symbol
     , decimals
-FROM bridge_mapping
-left join price as prices on bridge_mapping.l1_token_address = prices.contract_address and to_date(bridge_mapping.l1_block_timestamp) = prices.date
+FROM bridge_withdrawal_mapping
+left join price as prices on bridge_withdrawal_mapping.l1_token_address = prices.contract_address and to_date(bridge_withdrawal_mapping.l1_block_timestamp) = prices.date
 WHERE mapping_rank = 1  -- Only keep the best match per L1 transaction
+),
+all_transfers AS (
+    SELECT * FROM deposits
+    UNION ALL
+    SELECT * FROM withdrawals
+)
+SELECT
+    block_timestamp,
+    max_by(src_messaging_contract_address, block_timestamp) as src_messaging_contract_address,
+    max_by(dst_messaging_contract_address, block_timestamp) as dst_messaging_contract_address,
+    max(src_block_timestamp) as src_block_timestamp,
+    max(dst_block_timestamp) as dst_block_timestamp,
+    transaction_hash,
+    max_by(src_transaction_hash, block_timestamp) as src_transaction_hash,
+    max_by(dst_transaction_hash, block_timestamp) as dst_transaction_hash,
+    event_index,
+    max_by(src_event_index, block_timestamp) as src_event_index,
+    max_by(dst_event_index, block_timestamp) as dst_event_index,
+    max_by(depositor, block_timestamp) as depositor,
+    max_by(recipient, block_timestamp) as recipient,
+    max(amount_native) as amount_native,
+    max(amount_adjusted) as amount_adjusted,
+    max(amount_usd) as amount_usd,
+    max(fee) as fee,
+    max_by(origin_token, block_timestamp) as origin_token,
+    max_by(destination_token, block_timestamp) as destination_token,
+    max_by(token_address, block_timestamp) as token_address,
+    max_by(source_chain, block_timestamp) as source_chain,
+    max_by(destination_chain, block_timestamp) as destination_chain,
+    max(price_usd) as price_usd,
+    max_by(source_token_symbol, block_timestamp) as source_token_symbol,
+    max_by(destination_token_symbol, block_timestamp) as destination_token_symbol,
+    max(decimals) as decimals
+FROM
+    all_transfers
+GROUP BY 
+transaction_hash
+, block_timestamp
+, event_index
 {% endmacro %}
