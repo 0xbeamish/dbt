@@ -69,7 +69,7 @@ select
     -- Financial Metrics
     , f.fees - f.revenue as active_revenue
     , f.revenue as passive_revenue
-    , f.revenue as revenue
+    , f.fees as revenue
 
     -- Developer Metrics
     , g.weekly_commits_core_ecosystem
