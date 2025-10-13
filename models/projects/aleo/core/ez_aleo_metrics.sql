@@ -18,23 +18,23 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with
-aleo_metrics as (
-    select
-        date,
-        txns,
-        dau,
-        fees,
-        gross_emissions
-    from {{ ref("fact_aleo_metrics") }}
+    aleo_metrics as (
+        select
+            parquet_raw:date::date AS date
+            , parquet_raw:txns::int AS txns
+            , parquet_raw:dau::int AS dau
+            , parquet_raw:fees_native::float AS fees_native
+            , parquet_raw:token_incentives_native::float AS token_incentives_native
+        from {{ source('PROD_LANDING', 'raw_aleo_ez_aleo_metrics_parquet') }}
 
-),
-market_data as ({{ get_coingecko_metrics("aleo") }}),
-date_spine as (
-    select
-        date
-    from {{ ref("dim_date_spine") }}
-    where date >= (select min(date) from aleo_metrics) and date < to_date(sysdate())
-)
+    )
+    , market_data as ({{ get_coingecko_metrics("aleo") }})
+    , date_spine as (
+        select
+            date
+        from {{ ref("dim_date_spine") }}
+        where date >= (select min(date) from aleo_metrics) and date < to_date(sysdate())
+    )
 
 select
     date_spine.date
@@ -53,15 +53,26 @@ select
     , aleo_metrics.dau
 
     -- Fee Data
-    , aleo_metrics.fees as chain_fees_native
-    , aleo_metrics.fees as fees_native
-    , aleo_metrics.fees * market_data.price as chain_fees
-    , aleo_metrics.fees * market_data.price as fees
-    , (aleo_metrics.fees * market_data.price) / NULLIF(aleo_metrics.txns, 0) as chain_avg_txn_fee
+    , aleo_metrics.fees_native as chain_fees_native
+    , aleo_metrics.fees_native as fees_native
+    , aleo_metrics.fees_native * market_data.price as chain_fees
+    , aleo_metrics.fees_native * market_data.price as fees
+    , (aleo_metrics.fees_native * market_data.price) / NULLIF(aleo_metrics.txns, 0) as chain_avg_txn_fee
 
+    -- Financial Statements
+    , 0 as passive_revenue
+    , aleo_metrics.fees_native * market_data.price as active_revenue
+    , aleo_metrics.fees_native * market_data.price as revenue
+    , aleo_metrics.token_incentives_native * market_data.price as token_incentives
+    , revenue - token_incentives as earnings
 
-    , aleo_metrics.gross_emissions as gross_emissions_native
-    , aleo_metrics.gross_emissions * market_data.price as gross_emissions
+    -- Emissions Data
+    , aleo_metrics.token_incentives_native as gross_emissions_native
+    , aleo_metrics.token_incentives_native * market_data.price as gross_emissions
+
+    -- Supply Data
+    , 1500000000 + SUM(aleo_metrics.token_incentives_native) OVER (ORDER BY date ASC) as total_supply_native
+    , market_data.market_cap / market_data.price as circulating_supply_native
 
     -- Timestamp Columns
     , sysdate() as created_on
