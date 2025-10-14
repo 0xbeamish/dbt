@@ -18,6 +18,13 @@ WITH defillama_fees AS (
   FROM
     {{ref('fact_meteora_amm_api_metrics')}}
 )
+, api_v2_fees as (
+  SELECT
+    date,
+    fees
+  FROM
+    {{ref('fact_meteora_amm_api_v2_metrics')}}
+)
 , swap_metrics as (
     select
         date,
@@ -34,7 +41,7 @@ select
   swap_metrics.trading_volume as trading_volume,
 from defillama_fees
 left join swap_metrics using(date)
-where date < '2025-05-01'
+where date < '2025-05-01' OR (date BETWEEN '2025-10-12' and '2025-10-13')
 union all 
 select
   api_fees.date,
@@ -44,4 +51,14 @@ select
   swap_metrics.trading_volume as trading_volume,
 from api_fees
 left join swap_metrics using(date)
-where api_fees.date >= '2025-05-01'
+where api_fees.date >= '2025-05-01' and api_fees.date < '2025-10-12'
+union all
+select
+  api_v2_fees.date,
+  api_v2_fees.fees as fees,
+  swap_metrics.unique_traders as unique_traders,
+  swap_metrics.number_of_swaps as number_of_swaps,
+  swap_metrics.trading_volume as trading_volume,
+from api_v2_fees
+left join swap_metrics using(date)
+where api_v2_fees.date >= '2025-10-14'

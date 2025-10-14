@@ -22,4 +22,4 @@ sources:
       - name: raw_meteora_amm_metrics
       - name: raw_meteora_dbc_fees
       - name: raw_meteora_dammv2_fees
-    
+      - name: raw_meteora_amm_metrics_v2
