@@ -167,7 +167,8 @@ select
     , coalesce(hyperevm_data.daa, 0) as chain_dau
     , coalesce(unique_traders_data.unique_traders, 0)::string + coalesce(hyperevm_data.daa, 0) as dau
     , daily_transactions_data.trades as perp_txns
-    , daily_transactions_data.trades as txns
+    , hyperevm_data.txns as chain_txns
+    , coalesce(daily_transactions_data.trades, 0) + coalesce(hyperevm_data.txns, 0) as txns
     , perp_volume_data.perp_volume
     , spot_trading_volume_data.spot_trading_volume as spot_volume
     , coalesce(perp_volume_data.perp_volume, 0) + coalesce(spot_trading_volume_data.spot_trading_volume, 0) as volume
@@ -185,6 +186,7 @@ select
     , hyperevm_data.hyperevm_burns_native * market_metrics.price as chain_fees -- A portion of HyperEVM fees are burned
     , nullif(coalesce(fees_data.trading_fees, 0) + coalesce(chain_fees, 0) + coalesce(auction_fees_data.auction_fees, 0), 0) as fees -- trading fees = (spot + perp) + auction fees
     , fees * 0.03 as service_fee_allocation
+    , chain_fees / nullif(chain_txns, 0) as chain_avg_txn_fee
     , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) as burned_fees_allocation_native
     , coalesce(hypercore_spot_burns_data.hypercore_burns_native,0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) * market_metrics.price as burned_fees_allocation
     , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price as buyback_fee_allocation -- 97% of trading fees are bought back to the Assistance Fund
@@ -212,7 +214,7 @@ select
     , COALESCE(open_interest_data.open_interest, oi_and_funding_data.open_interest) as open_interest
     , new_users_data.new_users as new_users
     , revenue / dau as average_revenue_per_user
-    , volume / revenue as take_rate
+    , revenue / volume as take_rate
     , txns / dau as transactions_per_user
 
     -- timestamp columns
