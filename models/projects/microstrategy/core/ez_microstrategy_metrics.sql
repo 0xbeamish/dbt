@@ -15,6 +15,8 @@
     )
 }}
 
+{% set backfill_date = var("backfill_date", none) %}
+
 with 
 mstr_price as ({{get_equity_data_with_latest('MSTR')}})
 select 
@@ -44,4 +46,5 @@ select
 from {{ ref('fact_microstrategy_fundamental_metrics') }}
 left join mstr_price using(date)
 where true
+    and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 {{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

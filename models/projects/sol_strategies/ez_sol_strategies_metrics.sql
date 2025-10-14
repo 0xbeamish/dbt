@@ -15,9 +15,12 @@
     )
 }}
 
+{% set backfill_date = var("backfill_date", none) %}
+
+
 select 
     date
-    , market_cap
+    , market_cap as mc
     , nav
     , fully_diluted_shares
     , fully_diluted_market_cap
@@ -34,8 +37,14 @@ select
     , historical_volatility
     , m_nav
     , fdm_nav
-    , num_of_tokens / nullif(num_of_shares, 0) as token_per_share
+    , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
+    , coalesce(latest_cash, 0) as latest_cash
+    , ev_mNav
+    , fd_ev_mNav
      -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_sol_strategies_fundamental_metrics') }}
+where true
+    and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

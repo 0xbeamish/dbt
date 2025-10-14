@@ -15,6 +15,8 @@
     )
 }}
 
+{% set backfill_date = var("backfill_date", None) %}
+
 select 
     date
     , market_cap as fully_diluted_market_cap
@@ -29,4 +31,5 @@ select
     , sysdate() as modified_on
 from {{ ref('fact_strd_fundamental_metrics') }}
 where true
+    and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 {{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

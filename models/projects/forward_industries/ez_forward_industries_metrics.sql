@@ -15,6 +15,8 @@
     )
 }}
 
+{% set backfill_date = var("backfill_date", none) %}
+
 select 
     date
     , market_cap as mc
@@ -42,3 +44,6 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_forward_industries_fundamental_metrics') }}
+where true
+    and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}
