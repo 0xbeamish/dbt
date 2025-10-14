@@ -7,7 +7,6 @@
         database="solana",
         schema="core",
         alias="ez_metrics_by_application_v2",
-        tags=["ez_metrics"],
         incremental_predicates = [
             "DATE(DBT_INTERNAL_DEST.date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate())"
         ]
