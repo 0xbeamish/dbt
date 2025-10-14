@@ -26,6 +26,14 @@ WITH titan_metrics AS (
     FROM {{ ref('fact_titan_metrics') }}
     GROUP BY 1
 )
+, titan_txn_info AS (
+    SELECT
+        date,
+        success_pct,
+        failed_txns,
+        success_txns
+    FROM {{ ref('fact_titan_txn_info') }}
+)
 , date_spine AS (
     select * 
     from {{ ref('dim_date_spine') }} 
@@ -41,6 +49,7 @@ SELECT
     , titan_metrics.dau as dau
     , titan_metrics.volume as aggregator_volume
     , titan_metrics.txns as aggregator_txns
+    , titan_txn_info.success_pct as txn_success_percentage
 
     , 0 as aggregator_fees
     , 0 as revenue
@@ -50,6 +59,7 @@ SELECT
     , sysdate() as modified_on
 FROM date_spine
 left join titan_metrics using (date)
+left join titan_txn_info using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=3) }}
 and date_spine.date < to_date(sysdate())

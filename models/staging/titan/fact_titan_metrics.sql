@@ -9,7 +9,7 @@ WITH latest AS (
   SELECT
     extraction_date,
     source_json
-  FROM LANDING_DATABASE.prod_landing.raw_titan_volume
+  FROM {{ source("PROD_LANDING", "raw_titan_volume") }}
   QUALIFY ROW_NUMBER() OVER (ORDER BY extraction_date DESC) = 1
 ),
 flattened AS (
