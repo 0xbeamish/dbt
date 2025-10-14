@@ -493,3 +493,5 @@ column_definitions:
       description: "The median deposit for a project"
     - name: median_withdrawal
       description: "The median withdrawal for a project"
+    - name: private_txns
+      description: "The number of transactions where the details are hidden"

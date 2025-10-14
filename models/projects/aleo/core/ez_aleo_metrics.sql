@@ -22,6 +22,7 @@ with
         select
             parquet_raw:date::date AS date
             , parquet_raw:txns::int AS txns
+            , parquet_raw:private_txns::int AS private_txns
             , parquet_raw:dau::int AS dau
             , parquet_raw:fees_native::float AS fees_native
             , parquet_raw:token_incentives_native::float AS token_incentives_native
@@ -48,7 +49,6 @@ select
     -- Usage Data
     , aleo_metrics.txns as chain_txns
     , aleo_metrics.txns
-
     , aleo_metrics.dau as chain_dau
     , aleo_metrics.dau
 
@@ -73,6 +73,9 @@ select
     -- Supply Data
     , 1500000000 + SUM(aleo_metrics.token_incentives_native) OVER (ORDER BY date ASC) as total_supply_native
     , market_data.market_cap / market_data.price as circulating_supply_native
+
+    -- Bespoke Data
+    , aleo_metrics.private_txns as private_txns
 
     -- Timestamp Columns
     , sysdate() as created_on
