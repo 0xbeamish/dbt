@@ -1,0 +1,26 @@
+models:
+  - name: agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18
+    tests:
+      - unique:
+          column_name: "date_day || '-' || chain_name || '-' || contract_address"
+    columns:
+      - name: "date_day"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: "CHAIN_NAME"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: "CHAIN_ID"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: "ASSET_ID"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: "ASSET_SYMBOL"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
