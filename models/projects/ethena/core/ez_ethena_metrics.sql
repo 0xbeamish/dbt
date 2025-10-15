@@ -128,6 +128,28 @@ WITH
         FROM {{ ref("fact_susde_supply_tvl") }} susde
         GROUP BY 1
     )
+    , fed_funds_rates AS (
+        WITH 
+            latest_base AS (
+                SELECT
+                    source_json,
+                    extraction_date
+                FROM {{ source("PROD_LANDING", "raw_fedfunds") }}
+                WHERE extraction_date = (SELECT max(extraction_date) FROM {{ source("PROD_LANDING", "raw_fedfunds") }})
+            )
+            , flattened AS (
+                SELECT
+                    value:"date"::string as date,
+                    value:"value"::string as value,
+                    latest_base.extraction_date
+                FROM latest_base,
+                    lateral flatten(input => parse_json(latest_base.source_json):observations) as value
+            )
+        SELECT
+            date AS date,
+            value / 100 as apy
+        FROM flattened
+    )
 
 SELECT
     date_spine.date
@@ -179,6 +201,9 @@ SELECT
     -- Bespoke Data
     , susde_metrics.apy_7d AS apy_7day
     , susde_metrics.apy_30d AS apy_30day
+    , LAST_VALUE(fed_funds_rates.apy IGNORE NULLS) OVER (ORDER BY date_spine.date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS fed_funds_rate
+    , (susde_metrics.apy_30d - LAST_VALUE(fed_funds_rates.apy IGNORE NULLS) 
+        OVER (ORDER BY date_spine.date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) AS fed_funds_rate_spread
 
     -- Timestamp Columns
     , sysdate() as created_on
@@ -195,6 +220,7 @@ LEFT JOIN susde_metrics USING (date)
 LEFT JOIN adjusted_stablecoin_supply USING (date)
 LEFT JOIN net_deposits USING (date)
 LEFT JOIN susde_revenue USING (date)
+LEFT JOIN fed_funds_rates USING (date)
 WHERE true 
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())

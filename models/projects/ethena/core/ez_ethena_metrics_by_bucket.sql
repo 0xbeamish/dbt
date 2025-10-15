@@ -11,6 +11,6 @@
 SELECT 
     date
     , name AS bucket
-    , balance AS token_holdings
+    , SUM(balance_native) AS token_holdings
 FROM {{ ref("fact_usde_supply_by_holder") }}
-WHERE LEFT(name, 6) <> 'Ethena'
+GROUP BY 1, 2
