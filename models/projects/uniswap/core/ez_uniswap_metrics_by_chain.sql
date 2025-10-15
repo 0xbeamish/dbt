@@ -95,13 +95,55 @@ with
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_polygon_tvl_by_pool') }}
     )
-    , tvl_by_chain as (
-        select
-            tvl_by_pool.date,
-            tvl_by_pool.chain,
-            sum(tvl_by_pool.tvl) as tvl
-        from tvl_by_pool
-        group by tvl_by_pool.date, tvl_by_pool.chain
+    , tvl_v2v3 AS (
+        SELECT date, LOWER(chain) AS chain, SUM(tvl) AS tvl
+        FROM tvl_by_pool
+        GROUP BY 1,2
+    )
+    , tvl_v4 AS (
+        SELECT date, LOWER(chain) AS chain, tvl
+        FROM {{ ref('fact_uniswap_v4_tvl') }}
+    )
+    , tvl_by_chain AS (
+        SELECT 
+            date, 
+            CASE 
+                WHEN LOWER(chain) IN ('bsc', 'binance') THEN 'bsc'
+                WHEN LOWER(chain) IN ('avalanche_c') THEN 'avalanche'
+                WHEN LOWER(chain) = 'world chain' THEN 'worldchain'
+                ELSE LOWER(chain)
+            END AS chain,
+            SUM(tvl) AS tvl
+        FROM (
+            SELECT * FROM tvl_v2v3
+            UNION ALL
+            SELECT * FROM tvl_v4
+        )
+        GROUP BY 1,2
+    )
+    , metrics_union AS (
+        SELECT date, LOWER(chain) AS chain, SUM(trading_volume) AS volume, SUM(trading_fees) AS fees, SUM(unique_traders) AS dau
+        FROM trading_volume_by_chain
+        GROUP BY 1,2
+        UNION ALL
+        SELECT date, LOWER(chain) AS chain, SUM(volume) AS volume, SUM(fees) AS fees, SUM(dau) AS dau
+        FROM {{ ref('fact_uniswap_v4_volume_and_fees') }}
+        GROUP BY 1,2
+    )
+    , metrics_by_chain AS (
+        SELECT 
+            date, 
+            CASE 
+                WHEN LOWER(chain) IN ('bsc', 'binance') THEN 'bsc'
+                WHEN LOWER(chain) IN ('avalanche_c') THEN 'avalanche'
+                WHEN LOWER(chain) = 'world chain' THEN 'worldchain'
+                ELSE LOWER(chain)
+            END AS chain, 
+            SUM(volume) AS volume, 
+            SUM(fees) AS fees, 
+            SUM(dau) AS dau
+        FROM metrics_union
+        GROUP BY 1,2
     )
 select
     tvl_by_chain.date
@@ -109,17 +151,17 @@ select
     , tvl_by_chain.chain
 
     --Usage Data
-    , trading_volume_by_chain.unique_traders as spot_dau
-    , trading_volume_by_chain.unique_traders as dau
-    , tvl_by_chain.tvl
-    , trading_volume_by_chain.trading_volume as spot_volume
+    , metrics_by_chain.dau as spot_dau
+    , metrics_by_chain.dau as dau
+    , tvl_by_chain.tvl as tvl
+    , metrics_by_chain.volume as spot_volume
 
     --Fee Data
-    , trading_volume_by_chain.trading_fees as spot_fees
-    , trading_volume_by_chain.trading_fees as fees
+    , metrics_by_chain.fees as spot_fees
+    , metrics_by_chain.fees as fees
 
     --Fee Allocation
-    , trading_volume_by_chain.trading_fees as lp_fee_allocation
+    , metrics_by_chain.fees as lp_fee_allocation
 
     --Financial Statements
     , 0 as revenue_native
@@ -131,13 +173,13 @@ select
     --Treasury Data
     , treasury_value as treasury
     , net_treasury_value as net_treasury
-    , own_token_treasury
+    , own_token_treasury as own_token_treasury
 
 from tvl_by_chain
 left join token_incentives_cte using(date, chain)
-left join trading_volume_by_chain using(date, chain)
 left join treasury_cte using(date, chain)
 left join treasury_native_cte using(date, chain)
 left join net_treasury_cte using(date, chain)
+left join metrics_by_chain using(date, chain)
 where tvl_by_chain.date < to_date(sysdate())
 order by 1 desc
