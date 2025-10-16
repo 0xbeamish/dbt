@@ -10,7 +10,10 @@
 
 SELECT 
     date
-    , name AS bucket
+    , CASE 
+        WHEN LEFT(LOWER(name), 6) = 'ethena' THEN 'Ethena'
+        ELSE name
+    END AS bucket
     , SUM(balance_native) AS token_holdings
 FROM {{ ref("fact_usde_supply_by_holder") }}
 GROUP BY 1, 2
