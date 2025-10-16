@@ -1,5 +1,4 @@
 {% macro get_superchain_l1_native_bridges(contract_address, chain) %}
-
 select
     block_timestamp
     , tx_hash
@@ -50,5 +49,58 @@ where
         and block_timestamp
         >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 
+    {% endif %}
+{% endmacro %}
+
+{% macro get_superchain_l1_portal_bridges(contract_address, chain) %}
+select
+    block_timestamp
+    , tx_hash
+    , trace_index as event_index
+    , origin_to_address::string as depositor
+    , origin_to_address::string as recipient
+    , amount_precise_raw::bigint as amount_native
+    , null as fee
+    , case
+        when (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e') or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')) 
+        then '0x4200000000000000000000000000000000000006'
+        else '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'
+    end as src_token_address
+    , case 
+        when (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e') or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')) 
+        then '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'
+        else '0x4200000000000000000000000000000000000006'
+    end as dst_token_address
+    , case 
+        when (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e') or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')) 
+        then '{{chain}}'
+        else 'ethereum'
+    end as source_chain
+    , case 
+        when (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e') or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')) 
+        then 'ethereum'
+        else '{{chain}}'
+    end as destination_chain
+    , null as decoded_log
+    , 'transfer' as event_name
+    , '0x49048044d57e1c92a77f79988d21fa8faf74e97e' as contract_address
+    , case 
+        when (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e') or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')) 
+        then 'withdrawal' 
+        else 'deposit'
+    end as action
+from ethereum_flipside.core.ez_native_transfers
+where
+    (to_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
+    or origin_to_address
+    = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e'))
+    or 
+    (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
+    or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e'))
+    {% if is_incremental() %}
+        and block_timestamp >= (
+            select dateadd('day', -3, max(block_timestamp))
+            from {{ this }}
+        )
     {% endif %}
 {% endmacro %}

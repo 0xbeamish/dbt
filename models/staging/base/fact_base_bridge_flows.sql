@@ -14,7 +14,7 @@ with
             , case when contains(coalesce(lower(t.source_token_symbol), lower(t.destination_token_symbol)), 'usd') then 'Stablecoin' else 'Token' end as category
             , amount_usd
             , coalesce(t.source_token_symbol, t.destination_token_symbol) as symbol
-        from {{ ref("fact_base_bridge_transfers") }} t
+        from {{ ref("fact_base_bridge_complete_transfers") }} t
     )
 
 select

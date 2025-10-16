@@ -5,7 +5,7 @@ with
         {{
             dbt_utils.union_relations(
                 relations=[
-                    ref("fact_base_bridge_transfers"),
+                    ref("fact_base_bridge_complete_transfers"),
                     ref('fact_ink_bridge_complete_transfers'),
                     ref("fact_optimism_bridge_complete_transfers"),
                     ref("fact_soneium_bridge_complete_transfers"),
