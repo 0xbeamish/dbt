@@ -54,8 +54,8 @@ select
     , market_data.token_volume
 
     -- Financial Data
-    , burn_data.revenue
-    , burn_data.revenue as passive_revenue
+    , COALESCE(burn_data.revenue, 0) as revenue
+    , COALESCE(burn_data.revenue, 0) as passive_revenue
 
     -- Supply Data
     , supply_data.total_supply_native
