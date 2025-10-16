@@ -239,8 +239,7 @@ with
     )
 select
     aave_outstanding_supply_net_deposits_deposit_revenue.date
-    , upper(symbol) as token
-
+    , upper(coalesce(symbol, 'Other')) as token -- some tokens don't have a symbol in coingecko
     -- Standardized metrics
     , coalesce(interest_rate_fees_nominal, 0) as interest_rate_fees_native
     , coalesce(interest_rate_fees, 0) as interest_rate_fees
