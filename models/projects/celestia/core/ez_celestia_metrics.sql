@@ -51,6 +51,14 @@ with
         select *
         from {{ ref("fact_celestia_supply_data") }}
     ),
+    outstanding_supply_data as (
+        select 
+            date
+            , total_supply_native
+            , outstanding_supply_native
+            , circulating_supply_native
+        from {{ ref("fact_celestia_outstanding_supply_and_float") }}
+    ),
     price_data as ({{ get_coingecko_metrics("celestia") }})
 
 select
@@ -82,10 +90,17 @@ select
     , coalesce(fundamental_data.fees_for_blobs_native, 0) + coalesce(fundamental_data.fees_native, 0) as validator_fee_allocation_native
     , coalesce(fundamental_data.fees, 0) + coalesce(blob_fees, 0) as validator_fee_allocation
 
+    -- Financial Statements
+    , coalesce(fundamental_data.fees, 0) + coalesce(blob_fees, 0) as active_revenue
+    , 0 as passive_revenue
+    , coalesce(fundamental_data.fees, 0) + coalesce(blob_fees, 0) as revenue
+
     -- Supply Data
+    , outstanding_supply_data.total_supply_native as total_supply_native
+    , outstanding_supply_data.outstanding_supply_native as outstanding_supply_native
+    , outstanding_supply_data.circulating_supply_native as circulating_supply_native
     , coalesce(supply_data.premine_unlocks_native, 0) as premine_unlocks_native
     , coalesce(fundamental_data.mints, 0) as gross_emissions_native
-    , supply_data.circulating_supply_native as circulating_supply_native
 
     --Token Turnover/Other Data
     , price_data.token_turnover_circulating as token_turnover_circulating
@@ -103,6 +118,7 @@ select
 from fundamental_data
 left join price_data on fundamental_data.date = price_data.date
 left join supply_data on fundamental_data.date = supply_data.date
+left join outstanding_supply_data on fundamental_data.date = outstanding_supply_data.date
 where true
 {{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
 and fundamental_data.date < to_date(sysdate())
