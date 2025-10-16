@@ -34,6 +34,9 @@ with
     , perp_metrics as (
         {{ get_cex_futures_metrics("coinbase") }}
     )
+    , oi_metrics as (
+        {{ get_cex_futures_oi_metrics("coinbase") }}
+    )
 select
     date
     , 'coinbase' as app
@@ -51,12 +54,14 @@ select
     -- CEX Metrics
     , cex_metrics.spot_volume
     , perp_metrics.perp_volume
+    , oi_metrics.open_interest
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from staked_eth_metrics
 full join cex_metrics using(date)
 full join perp_metrics using(date)
+full join oi_metrics using(date)
 where true 
 {{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())

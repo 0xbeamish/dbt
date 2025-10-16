@@ -5,3 +5,4 @@ sources:
     tables:
       - name: fact_ccdata_spot_ohlcv_v2
       - name: fact_ccdata_futures_ohlcv_v2
+      - name: fact_ccdata_futuresoi_ohlcv_v2
