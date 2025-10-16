@@ -31,12 +31,12 @@
         from stellar_contracts 
         group by contract_address
     {% elif chain == "sei" %}
-        select min(block_timestamp) as block_timestamp, to_address as contract_address
-        from {{ chain }}_flipside.core_evm.fact_traces
-        where type in ('CREATE', 'CREATE2')
-            and contract_address is not null --if the deploy fails the to address will be null
+        select min(block_time) as block_timestamp, address_hex as contract_address
+        from zksync_dune.{{ chain }}.traces 
+        where type in ('create', 'create2')
+            and address is not null --if the deploy fails the to address will be null
             {% if is_incremental() %}
-                and block_timestamp
+                and block_time
                 >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
             {% endif %}
         group by contract_address
