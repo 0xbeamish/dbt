@@ -120,10 +120,10 @@ select
     , reserve_fundamental_data.tvl as tvl
 
     -- Fee Data
-    , protocol_revenue.revenue as fees
+    , COALESCE(protocol_revenue.revenue, 0) as fees
 
     -- Financial Statements
-    , protocol_revenue.revenue as revenue
+    , COALESCE(protocol_revenue.revenue, 0) as revenue
     
     -- Turnover Metrics
     , market_metrics.token_turnover_circulating
