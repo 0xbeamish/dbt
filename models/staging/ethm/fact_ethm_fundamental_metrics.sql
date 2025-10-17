@@ -4,4 +4,4 @@
     tags=["dat_fundamental_metrics"]
 ) }}
 
-{{ build_dat_metrics('ethz', 'ethereum') }}
+{{ build_dat_metrics('ethm', 'ethereum') }}

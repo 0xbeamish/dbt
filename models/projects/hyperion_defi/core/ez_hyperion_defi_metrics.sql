@@ -1,8 +1,8 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="HYPERION_DEFI",
-        database="HYPERION_DEFI",
+        snowflake_warehouse="hyperion_defi",
+        database="hyperion_defi",
         schema="core",
         alias="ez_metrics",
         incremental_strategy="merge",
@@ -11,24 +11,39 @@
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
         full_refresh=false,
-        tags=["ez_metrics"],
+        tags=["dat_ez_metrics"],
     )
 }}
 
+{% set backfill_date = var("backfill_date", none) %}
+
 select 
     date
+    , market_cap as mc
+    , nav
+    , fully_diluted_shares
+    , fully_diluted_market_cap
+    , coalesce(convertible_debt, 0) as convertible_debt
+    , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
+    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , coalesce(warrents, 0) as warrents
+    , coalesce(warrent_shares, 0) as warrent_shares
     , num_of_tokens
     , num_of_shares
-    , share_price as price
+    , share_price
     , token_price
-    , nav
     , share_volume
-    , debt
-    , cash
-    , enterprise_value as ev
-    , market_cap as mc
+    , historical_volatility
     , m_nav
+    , fdm_nav
+    , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
+    , coalesce(latest_cash, 0) as latest_cash
+    , ev_mNav
+    , fd_ev_mNav
      -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_hyperion_defi_fundamental_metrics') }}
+where true
+    and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

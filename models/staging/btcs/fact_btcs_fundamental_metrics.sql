@@ -1,7 +1,7 @@
 {{ config(
     materialized="table", 
-    snowflake_warehouse='BTBT',
+    snowflake_warehouse='BTCS',
     tags=["dat_fundamental_metrics"]
 ) }}
 
-{{ build_dat_metrics('btbt', 'ethereum') }}
+{{ build_dat_metrics('btcs', 'ethereum') }}
