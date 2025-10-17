@@ -16,7 +16,9 @@
     )
 }}
 
-{% set backfill_date = var("backfill_date", None) %}
+-- fact_solana_issuance_silver depends on solana_flipside.gov.fact_rewards_voting and solana_flipside.gov.fact_rewards_staking which appear to be
+-- 2-3 days behind so hardcoding a longer lookback window here
+{% set backfill_date = var("backfill_date", modules.datetime.date.today() - modules.datetime.timedelta(days=4)) %}
 
 WITH
     date_spine AS (
