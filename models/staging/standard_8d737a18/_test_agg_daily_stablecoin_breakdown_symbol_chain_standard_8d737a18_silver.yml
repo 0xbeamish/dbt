@@ -1,5 +1,5 @@
 models:
-  - name: agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18
+  - name: agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18_silver
     tests:
       - unique:
           column_name: "date_day || '-' || chain_name || '-' || contract_address"
