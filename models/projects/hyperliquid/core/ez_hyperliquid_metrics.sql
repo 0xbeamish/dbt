@@ -150,6 +150,11 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_oi_and_funding") }}
     group by date
 )
+, liquidation_data as (
+    select date, sum(liquidation) as liquidation
+    from {{ ref("fact_hyperliquid_liquidation") }}
+    group by date
+)
 select
     date_spine.date
     , 'hyperliquid' as artemis_id
@@ -178,6 +183,7 @@ select
     , hype_staked_data.num_stakers
     , hype_staked_data.staked_hype as total_staked_native
     , hype_staked_data.staked_hype * market_metrics.price as total_staked
+    , liquidation_data.liquidation as perp_liquidation
     
     -- Fee Data
     , fees_data.perp_fees
@@ -239,6 +245,7 @@ left join chain_tvl using(date)
 left join new_users_data using(date)
 left join open_interest_data using(date)
 left join oi_and_funding_data using(date)
+left join liquidation_data using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

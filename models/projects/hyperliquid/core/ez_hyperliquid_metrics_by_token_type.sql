@@ -40,6 +40,10 @@ with
         select date, total_unique_traders, token
         from {{ ref("fact_hyperliquid_perp_dau") }}
     )
+    , liquidation_data as (
+        select date, token, liquidation
+        from {{ ref("fact_hyperliquid_liquidation") }}
+    )
     , volume_by_base_asset_and_trade_type as (
         select date, token, trade_type, volume
         from {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type' )}}
@@ -47,17 +51,23 @@ with
     , combined_data as (
         select
             ds.date
-            , ds.token
-            , sv.volume as spot_volume
+            , case when 
+                ds.token in ('USOL', 'UPUMP', 'UXPL', 'UFART', 'UBTC', 'UETH', 'UBONK') 
+                then substr(ds.token, 2)  -- removes the first char ("U")
+                else ds.token
+            end as token
+            , volume as spot_volume
             , perp_volume
             , open_interest
             , trades
             , total_unique_traders
+            , liquidation
         from date_token_spine ds
         left join open_interest_data using (date, token)
         left join daily_transactions_data using (date, token)
         left join perp_dau_data using (date, token)
         left join perp_volume_data using (date, token)
+        left join liquidation_data using (date, token)
         left join volume_by_base_asset_and_trade_type sv
             on ds.date = sv.date
             and ds.token = sv.token
@@ -66,7 +76,7 @@ with
     , token_groups as (
         select
             token,
-            case 
+            case
                 when token in ('ETH','BTC','SOL','HYPE') then token
                 when token in (
                     'DOGE','FARTCOIN','kPEPE','kSHIB','kBONK','CHILLGUY','WIF','kFLOKI','kDOGS','PURR',
@@ -86,9 +96,10 @@ with
             , sum(open_interest) as open_interest
             , sum(trades) as perp_txns
             , max(total_unique_traders) as perp_dau
+            , sum(liquidation) as liquidation
         from combined_data
         left join token_groups using (token)
-        group by date, token_grouped
+        group by date, token_type
     )
 
 select
@@ -99,5 +110,6 @@ select
     , open_interest
     , perp_txns
     , perp_dau
+    , liquidation as perp_liquidation
 from combined_data_by_token_group
 order by date, token_type

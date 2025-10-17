@@ -51,6 +51,10 @@ with distinct_tokens as (
     select date, token, holder_dau
     from {{ ref('fact_hyperliquid_holders_by_token') }}
 )
+, liquidation_data as (
+    select date, token, liquidation
+    from {{ ref("fact_hyperliquid_liquidation") }}
+)
 
 select
     ds.date
@@ -60,24 +64,26 @@ select
     -- Usage data
     , unique_traders_data.total_unique_traders as perp_dau
     , daily_transactions_data.trades as perp_txns
+    , liquidation_data.liquidation as perp_liquidation
     -- for usdc and usdt0, need to use quote asset volume
     , case
         when ds.token IN ('USDC', 'USDT0') then pv.volume
         else perp_volume_data.perp_volume 
     end as perp_volume
     , sv.volume as spot_volume
-
     -- Financial Metrics
     , trading_fees.fees as fees
 
     -- Bespoke Metrics
     , open_interest_data.open_interest
     , holders.holder_dau as token_holder_count
+    
 from date_spine ds
 left join unique_traders_data using (date, token)
 left join perp_volume_data using (date, token)
 left join open_interest_data using (date, token)
 left join daily_transactions_data using (date, token)
+left join liquidation_data using (date, token)
 left join trading_fees using (date, token)
 left join holders using (date, token)
 left join volume_by_base_asset_and_trade_type sv
