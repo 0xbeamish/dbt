@@ -1,3 +1,10 @@
-{{ config(materialized="table", snowflake_warehouse="ETHEREUM_LG", unique_key=["transaction_hash", "event_index"]) }}
+{{ config(
+    materialized="incremental",
+    snowflake_warehouse="ETHEREUM_LG",
+    unique_key=["transaction_hash", "event_index"],
+    incremental_predicates = [
+        "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -3, sysdate())"
+    ]
+) }}
 
 {{ decode_artemis_events("worldchain") }}
