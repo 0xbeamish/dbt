@@ -60,7 +60,7 @@ with latest_source_json as (
     select
         date
         , max_supply as max_supply_native
-        , total_supply as total_supply_native
+        , max_supply as total_supply_native
         , ecosystem_growth + strategic_reserve + community_development as total_protocol_holdings
         , total_supply - total_protocol_holdings as outstanding_supply_native
         , investors + core_contributors as locked_tokens

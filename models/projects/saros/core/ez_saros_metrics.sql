@@ -77,7 +77,8 @@ select
 
     -- Revenue Data
     , saros_dlmm_data.fees * 0.2 as passive_revenue
-    , saros_dlmm_data.fees * 0.2 as revenue
+    , saros_dlmm_data.fees * 0.8 + saros_amm_data.fees active_revenue
+    , saros_data.fees as revenue
 
     -- Supply Data
     , max_supply_native

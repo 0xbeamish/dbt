@@ -39,7 +39,7 @@ SELECT
     ds.date,
     42000000000 AS max_supply_native,
     42000000000 AS total_supply_native,
-    COALESCE(sd.circulating_supply_native, 0) AS outstanding_supply_native,
+    42000000000 - 6300000000 AS outstanding_supply_native, -- Total supply minus entire ecosystem allocation
     COALESCE(sd.circulating_supply_native, 0) AS circulating_supply_native,
     COALESCE(rd.revenue, 0) AS revenue
 FROM date_spine ds
