@@ -54,9 +54,6 @@ WITH claim_rewards_events AS (
             , amount_usd / amount AS price_usd
         FROM {{ source('DUNE_DEX_VOLUMES', 'trades') }}
         WHERE 1=1
-            {% if is_incremental() %}
-                AND block_time > (SELECT MAX(this.block_timestamp) FROM {{ this }} as this)
-            {% endif %}
             AND blockchain = 'base'
             AND project = 'aerodrome'
             AND (token_bought_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}) OR token_sold_symbol IN (SELECT symbol FROM {{ ref('fact_aerodrome_community_launch_tokens')}}))

@@ -1,7 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="AVALANCHE",
+        unique_key=["date"],
+        incremental_strategy="merge"
     )
 }}
 

@@ -20,6 +20,9 @@
             COUNT(*) OVER (PARTITION BY block_date::date, tx_hash_hex, tx_from_hex) AS tx_count
         FROM {{ source("DUNE_DEX_VOLUMES", "trades") }}
         WHERE blockchain = '{{ chain }}'
+        {% if is_incremental() %}
+            AND block_date::date >= (SELECT MAX(this.date) FROM {{ this }} AS this)
+        {% endif %}
     )
 
     SELECT 

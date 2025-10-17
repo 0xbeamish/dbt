@@ -1,6 +1,8 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["date"],
+        incremental_strategy="merge",
         snowflake_warehouse="CELO",
     )
 }}
