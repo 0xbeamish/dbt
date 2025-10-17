@@ -64,13 +64,21 @@ with
         GROUP BY 1
     )
     , tvl as (
-        SELECT
-            date
-            , SUM(tvl_usd) as tvl
-            , SUM(tvl_usd) as net_deposits
-        FROM
-            {{ref('fact_pendle_tvl_by_token_and_chain')}}
-        GROUP BY 1
+        WITH aggregated_tvl as (
+            SELECT
+                date
+                , SUM(tvl_usd) as tvl
+                , SUM(tvl_usd) as net_deposits
+            FROM
+                {{ref('fact_pendle_tvl_by_token_and_chain')}}
+            GROUP BY 1
+        )
+        SELECT 
+            date 
+            , tvl
+            , net_deposits
+            , {{ daily_pct_change('tvl') }} as tvl_pct_change
+        FROM aggregated_tvl
     )
     , treasury_value_cte as (
         select
@@ -135,7 +143,7 @@ SELECT
     , d.daily_txns as txns
     , f.swap_volume as spot_volume
     , t.tvl as tvl
-    , {{ daily_pct_change('t.tvl') }} as tvl_pct_change
+    , t.tvl_pct_change
 
     -- Fee Metrics
     , coalesce(yf.yield_revenue, 0) as yield_fees
