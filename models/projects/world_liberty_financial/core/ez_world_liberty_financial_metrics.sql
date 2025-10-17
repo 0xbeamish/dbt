@@ -17,14 +17,27 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with date_spine as (
-    select date
-    from {{ ref("dim_date_spine") }}
-    where date between '2025-08-30' and to_date(sysdate())
-)
-
-
-, market_metrics as ({{ get_coingecko_metrics("world-liberty-financial") }})
+with 
+    revenue as (
+        select
+            date
+            , revenue
+        from {{ ref("fact_world_liberty_financial_revenue") }}
+    )
+    , supply_data as (
+        select
+            date
+            , total_supply_native
+            , outstanding_supply_native
+            , circulating_supply_native
+        from {{ ref("fact_world_liberty_financial_supply_data") }}
+    )
+    , market_metrics as ({{ get_coingecko_metrics("world-liberty-financial") }})
+    , date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date >= '2025-08-25' and date < to_date(sysdate())
+    )
 
 select
     date_spine.date as date
@@ -38,6 +51,15 @@ select
     , market_metrics.fdmc as fdmc
     , market_metrics.token_volume as token_volume
 
+    -- Financial Statements
+    , coalesce(revenue.revenue, 0) as passive_revenue
+    , coalesce(revenue.revenue, 0) as revenue
+
+    -- Supply Data
+    , supply_data.total_supply_native
+    , supply_data.outstanding_supply_native
+    , supply_data.circulating_supply_native
+
     -- Turnover Data
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , market_metrics.token_turnover_fdv as token_turnover_fdv
@@ -46,7 +68,9 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_spine
+left join supply_data using(date)
 left join market_metrics using(date)
+left join revenue using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

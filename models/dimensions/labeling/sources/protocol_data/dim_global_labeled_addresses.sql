@@ -40,6 +40,8 @@ with unioned_labels as (
                 ref("fact_raydium_clmm_pool_tags"),
                 ref("fact_ethena_reserve_contract"),
                 ref("fact_myx_foundation_wallets"),
+                ref("fact_world_liberty_financial_foundation_wallets"),
+                ref("fact_world_liberty_financial_vesting_wallet"),
             ]
         )
     }}
