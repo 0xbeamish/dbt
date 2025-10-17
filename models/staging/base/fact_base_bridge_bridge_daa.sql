@@ -6,12 +6,12 @@ with
         from
             (
                 select block_timestamp, depositor as user
-                from {{ ref("fact_base_bridge_transfers") }}
+                from {{ ref("fact_base_bridge_complete_transfers") }}
 
                 union
 
                 select block_timestamp, recipient as user
-                from {{ ref("fact_base_bridge_transfers") }}
+                from {{ ref("fact_base_bridge_complete_transfers") }}
             ) t
         group by 1
         order by 1 asc
