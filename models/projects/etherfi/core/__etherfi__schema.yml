@@ -20,7 +20,7 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."
+    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
     tags:
       - artemis_gaap
 
@@ -57,6 +57,12 @@ column_definitions:
   net_supply_change_native: &net_supply_change_native
     name: net_supply_change_native
     description: "The net change in the circulating supply of a token in native tokens"
+
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
 
   premine_unlocks_native: &premine_unlocks_native
     name: premine_unlocks_native
@@ -144,6 +150,7 @@ models:
       - *lrt_tvl
       - *market_cap
       - *net_supply_change_native
+      - *outstanding_supply_native
       - *premine_unlocks_native
       - *price
       - *revenue
@@ -168,6 +175,6 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_etherfi_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_etherfi_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_etherfi_metrics table occurring after consecutive non-null values"
           severity: warn

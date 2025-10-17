@@ -30,24 +30,18 @@ with restaked_eth_metrics as (
 , daily_supply_data as (
     select
         date,
-        emissions_native,
-        premine_unlocks_native,
-        burns_native,
-        net_supply_change_native,
-        circulating_supply
+        daily_insider_unlocked_native,
+        outstanding_supply_native,
+        circulating_supply_native
     from {{ ref('fact_etherfi_daily_supply_data') }}
 )
-, liquidity_pool_fees as (
-    select
-        date,
-        fees_usd
-    from {{ ref('fact_etherfi_liquidity_pool_fees') }}
-)
-, auction_fees as (
-    select
-        date,
-        fees_usd
-    from {{ ref('fact_etherfi_auction_fees') }}
+, fees as (
+    SELECT
+        block_timestamp::date as date,
+        sum(amount_usd) as fees
+    FROM {{ ref('fact_etherfi_all_fees_revenue') }}
+    group by date
+    
 )
 , defillama_tvl as (
     select
@@ -93,10 +87,7 @@ SELECT
     , restaked_eth_metrics.amount_restaked_usd as tvl
 
     --Cash Flow Metrics
-    , coalesce(liquidity_pool_fees.fees_usd, 0) as liquidity_pool_fees
-    , coalesce(auction_fees.fees_usd, 0) as auction_fees
-    , coalesce(defillama_tvl.liquid_fees_usd, 0) as strategy_fees
-    , coalesce(liquidity_pool_fees.fees_usd, 0) + coalesce(auction_fees.fees_usd, 0) + coalesce(defillama_tvl.liquid_fees_usd, 0) as fees
+    , coalesce(fees.fees, 0) as fees
     , coalesce(defillama_tvl.liquid_fees_usd, 0)  as equity_fee_allocation
 
     --Buyback Metrics
@@ -108,19 +99,19 @@ SELECT
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , market_metrics.token_turnover_fdv as token_turnover_fdv
     --ETHFI Token Supply Data
-    , daily_supply_data.emissions_native as gross_emissions_native
-    , daily_supply_data.premine_unlocks_native
-    , daily_supply_data.burns_native
-    , daily_supply_data.net_supply_change_native
-    , daily_supply_data.circulating_supply as circulating_supply_native
+    , 0 as gross_emissions_native
+    , daily_supply_data.daily_insider_unlocked_native as premine_unlocks_native
+    , 0 as burns_native
+    , daily_supply_data.daily_insider_unlocked_native as net_supply_change_native
+    , daily_supply_data.outstanding_supply_native
+    , daily_supply_data.circulating_supply_native
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_spine
 left join restaked_eth_metrics using(date)
-left join liquidity_pool_fees using(date)
-left join auction_fees using(date)
+left join fees using(date)
 left join defillama_tvl using(date)
 left join daily_supply_data using(date)
 left join market_metrics using(date)
