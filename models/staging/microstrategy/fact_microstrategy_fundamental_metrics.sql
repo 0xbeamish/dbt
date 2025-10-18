@@ -109,6 +109,9 @@ realtime_bitcoin_kpi as (
         , share_volume
         , m_nav
         , fdm_nav
+        , latest_cash
+        , ev_mNav
+        , fd_ev_mNav
     from {{ref('fact_mstr_fundamental_metrics')}}
 )
 SELECT
@@ -130,6 +133,9 @@ SELECT
     , warrent_shares
     , num_of_shares
     , fdm_nav
+    , latest_cash
+    , ev_mNav
+    , fd_ev_mNav
 FROM date_spine as ds
 LEFT JOIN mstr_data using (date)
 LEFT JOIN mstr_source_data using (date)
