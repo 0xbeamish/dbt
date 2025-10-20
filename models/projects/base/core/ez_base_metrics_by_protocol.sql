@@ -4,7 +4,6 @@
         database='base',
         schema='core',
         warehouse='BASE',
-        tags=['ez_metrics']
     )
 }}
 

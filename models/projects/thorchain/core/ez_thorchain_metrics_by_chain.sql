@@ -4,7 +4,6 @@
         snowflake_warehouse='THORCHAIN',
         database='THORCHAIN',
         schema='core',
-        tags=["ez_metrics"],
         alias='ez_metrics_by_chain'
     )
 }}
