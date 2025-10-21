@@ -1,11 +1,10 @@
 {{ config(
     snowflake_warehouse="BASE_MD",
-    materialized="incremental", 
+    materialized="incremental",
     unique_key=["transaction_hash", "event_index"],
-    tags=["realtime"],
     incremental_predicates = [
-        "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -3, sysdate())"
+        "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
     ]
 ) }}
 
-{{ decode_artemis_events('base', realtime=True) }}
+{{ decode_artemis_events('base') }}
