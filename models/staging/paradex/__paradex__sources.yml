@@ -1,0 +1,14 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_paradex_tvl
+      - name: raw_paradex_daily_volumes
+      - name: raw_paradex_dau
+      - name: raw_paradex_fees
+      - name: raw_paradex_trades
+      - name: raw_paradex_orders
+      - name: raw_paradex_liquidations
+      - name: raw_paradex_open_interest
+      - name: raw_paradex_market_summary
