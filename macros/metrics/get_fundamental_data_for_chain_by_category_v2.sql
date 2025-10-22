@@ -21,6 +21,9 @@
             from {{ ref(model_name) }}
             where user_type = 'LOW_SLEEP'
             and raw_date < to_date(sysdate())
+            {% if is_incremental() %}
+                and raw_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+            {% endif %}
             group by user_type, raw_date, category
         ),
         sybil as (
@@ -32,6 +35,9 @@
             from {{ ref(model_name) }}
             where engagement_type = 'sybil'
             and raw_date < to_date(sysdate())
+            {% if is_incremental() %}
+                and raw_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+            {% endif %}
             group by engagement_type, raw_date, category
         ),
         real_users AS (
@@ -42,7 +48,7 @@
             FROM {{ ref(model_name) }}
             WHERE raw_date < TO_DATE(SYSDATE())
             GROUP BY from_address, group_key
-            HAVING COUNT(*) >= 2 
+            HAVING COUNT(*) >= 2
             AND SUM(gas_usd) > 0.0001
         ),
         real_contracts as (
@@ -64,7 +70,12 @@
             from {{ ref(model_name) }} m
             left join real_contracts rc
                 on m.contract_address = rc.contract_address
-            where raw_date < to_date(sysdate())
+            where
+                1=1
+            {% if is_incremental() %}
+                and raw_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+            {% endif %}
+            and raw_date < to_date(sysdate())
         ),
         agg_data as (
             select

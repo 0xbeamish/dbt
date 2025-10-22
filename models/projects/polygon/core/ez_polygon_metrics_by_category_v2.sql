@@ -1,11 +1,15 @@
 -- depends_on {{ ref("ez_polygon_metrics_by_subcategory") }}
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["date", "category"],
         snowflake_warehouse="polygon",
         database="polygon",
         schema="core",
         alias="ez_metrics_by_category_v2",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
+        ]
     )
 }}
 

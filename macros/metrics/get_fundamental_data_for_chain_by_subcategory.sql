@@ -22,6 +22,9 @@
             from {{ ref(model_name) }}
             where user_type = 'LOW_SLEEP'
             and raw_date < to_date(sysdate())
+            {% if is_incremental() %}
+                and raw_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+            {% endif %}
             group by user_type, raw_date, category, sub_category
         ),
         sybil as (
@@ -34,6 +37,9 @@
             from {{ ref(model_name) }}
             where engagement_type = 'sybil'
             and raw_date < to_date(sysdate())
+            {% if is_incremental() %}
+                and raw_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+            {% endif %}
             group by engagement_type, raw_date, category, sub_category
         ),
         real_users as (
