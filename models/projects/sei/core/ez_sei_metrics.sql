@@ -49,7 +49,7 @@ with
         from {{ ref("fact_sei_daily_dex_volumes") }}
     )
     , sei_supply as (
-        select date, premine_unlocks_native, net_supply_change_native, burns_native, circulating_supply_native, foundation_cumulative_supply
+        select date, premine_unlocks_native, net_supply_change_native, burns_native, circulating_supply_native, total_supply_native, foundation_cumulative_supply
         from {{ ref("fact_sei_supply_data") }}
     )
 select
@@ -94,8 +94,7 @@ select
     , sei_emissions.mints_native as gross_emissions_native
     , sei_supply.premine_unlocks_native
     , sei_supply.burns_native
-    , 1000000000 as total_supply_native
-    , total_supply_native - sei_supply.foundation_cumulative_supply as outstanding_supply_native
+    , coalesce(coalesce(sei_supply.total_supply_native, 0), 0) - coalesce(coalesce(sei_supply.foundation_cumulative_supply, 0), 0) as outstanding_supply_native
     , coalesce(sei_supply.circulating_supply_native, 0) + coalesce(sei_emissions.mints_native, 0) as circulating_supply_native
 
     -- Token Turnover/Other Data
