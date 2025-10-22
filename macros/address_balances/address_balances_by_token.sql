@@ -23,7 +23,7 @@
                 {% endif %}
             {% endif %}
             {% if chain in ('tron') %}
-            -- TRON USDT supply for the address below is negative to begin with, this means its first transfer is out 
+            -- TRON USDT supply for the address below is negative to begin with, this means its first transfer is out
             -- not in, the data at the beginning of tron is pretty iffy and the block explorer seems to fail the closer you
             -- get to the genesis block. it is only max negative by $10 over its history so I am giving it an inital supply of 10000000/1e6 USDT
             -- THPvaUhoh2Qn2y9THCZML3H815hhFhn5YC is the contract creator
@@ -43,7 +43,7 @@
                     where block_timestamp > (select max(block_timestamp) from {{ this }})
                 {% endif %}
             {% endif %}
-            
+
         ),
         credit_debits_and_latest_balances as (
             select address, contract_address, block_timestamp, flow
@@ -51,7 +51,7 @@
             {% if is_incremental() %}
                 union all
                 select address, contract_address, block_timestamp, token_balance as flow
-                from prod.dim_{{ chain }}_current_balances
+                from pc_dbt_db.prod.dim_{{ chain }}_current_balances
             {% endif %}
         )
     select
@@ -68,9 +68,9 @@
 
 {% macro address_balances_with_flipside_ez(chain) %}
 -- Maker does not use ERC20 DAI tokens in the protocol, instead the amount associated with an addresses is stored in the VAT contract
--- This amount can be transfered to the POT contract(0x197e90f9fad81970ba7976f33cbd77088e5d7cf7) to earn yield on your DAI. 
+-- This amount can be transfered to the POT contract(0x197e90f9fad81970ba7976f33cbd77088e5d7cf7) to earn yield on your DAI.
     {% if chain in ('ethereum') %}
-        with 
+        with
             ethereum_maker_vat_dai_debit as (
                 select
                     lower('0x197e90f9fad81970ba7976f33cbd77088e5d7cf7') AS address
@@ -121,7 +121,7 @@
                     group by address, contract_address
                 {% endif %}
             )
-    {% endif %} 
+    {% endif %}
     select
         user_address as address,
         case

@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 
@@ -34,6 +40,17 @@ with
             contract.last_updated
         from {{ ref("dim_all_addresses_labeled_silver") }} as contract
         where chain = 'tron'
+    ), transactions AS (
+        SELECT
+            *
+        FROM tron_allium.raw.transactions AS t
+        WHERE
+            1=1
+        {% if is_incremental() %}
+            -- this filter will only be applied on an incremental run
+            AND block_timestamp
+            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        {% endif %}
     ),
     transactions_with_contracts as (
         select
@@ -47,6 +64,7 @@ with
             new_contracts.app,
             new_contracts.friendly_name,
             new_contracts.sub_category,
+            new_contracts.last_updated as contract_last_updated_timestamp,
             case
                 when t.input = '0x' and t.value::double > 0
                 then 'EOA'
@@ -59,11 +77,11 @@ with
             fees.gas_usd::double as gas_usd,
             t.input,
             t.value
-        from tron_allium.raw.transactions as t
+        from transactions t
         left join tron_fees as fees on t.hash = fees.tx_hash
         left join new_contracts on lower(t.to_address) = lower(new_contracts.address)
         {% if is_incremental() %}
-            -- this filter will only be applied on an incremental run 
+            -- this filter will only be applied on an incremental run
             where
                 block_timestamp
                 >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
@@ -72,10 +90,10 @@ with
 
     {% if is_incremental() %}
     new_contracts_incremental as (
-        select * from new_contracts 
+        select * from new_contracts
         where last_updated
                 >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
-    ), 
+    ),
     updated_contract_transactions as (
         select
             t.tx_hash,
@@ -88,6 +106,7 @@ with
             c.app,
             c.friendly_name,
             c.sub_category,
+            c.last_updated AS contract_last_updated_timestamp,
             case
                 when t.input = '0x' and t.value::double > 0
                 then 'EOA'
@@ -109,17 +128,17 @@ with
         select * from transactions_with_contracts
         {% if is_incremental() %}
             union all
-            select u.* 
+            select u.*
             from updated_contract_transactions u
             where not exists (
-                select 1 
-                from transactions_with_contracts t 
+                select 1
+                from transactions_with_contracts t
                 where t.tx_hash = u.tx_hash
             )
         {% endif %}
     )
 
-select 
+select
     *,
     null as balance_usd, -- got from balances table for sybil model
     null as native_token_balance, -- got from balances table for sybil model

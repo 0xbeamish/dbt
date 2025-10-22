@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 
@@ -27,9 +33,21 @@ with
         where
             date < to_date(sysdate())
             {% if is_incremental() %}
-                -- this filter will only be applied on an incremental run 
+                -- this filter will only be applied on an incremental run
                 and date >= (select dateadd('day', -3, max(raw_date)) from {{ this }})
             {% endif %}
+    ), transactions AS (
+        SELECT
+            *
+        from avalanche_flipside.core.fact_transactions as t
+        where
+            1=1
+        {% if is_incremental() %}
+            -- this filter will only be applied on an incremental run
+            AND
+            block_timestamp
+            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        {% endif %}
     )
 select
     tx_hash,
@@ -60,8 +78,9 @@ select
     bal.balance_usd,
     bal.native_token_balance,
     bal.stablecoin_balance,
-    CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
-from avalanche_flipside.core.fact_transactions as t
+    CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp,
+    new_contracts.last_updated AS contract_last_updated_timestamp
+from transactions t
 left join new_contracts on lower(t.to_address) = lower(new_contracts.address)
 left join prices on raw_date = prices.date
 left join
@@ -71,10 +90,10 @@ left join balances as bal on t.from_address = bal.address and raw_date = bal.dat
 where
     raw_date < to_date(sysdate())
     {% if is_incremental() %}
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         and (block_timestamp
         >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-        or 
+        or
         new_contracts.last_updated
             >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }}))
     {% endif %}

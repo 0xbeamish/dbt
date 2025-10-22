@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_SM",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 
@@ -12,14 +18,25 @@ with
             address,
             contract.name,
             contract.chain,
-            contract.category,
-            contract.sub_category,
-            contract.app,
-            contract.friendly_name
-        from {{ ref("dim_contracts_gold") }} as contract
+            contract.artemis_category_id as category,
+            contract.artemis_sub_category_id as sub_category,
+            contract.artemis_application_id as app,
+            contract.friendly_name,
+            contract.last_updated
+        from {{ ref("dim_all_addresses_labeled_silver") }} as contract
         where chain = 'blast'
     ),
     prices as ({{ get_coingecko_price_with_latest("ethereum") }}),
+    transactions_base AS (
+        SELECT
+            *
+        from {{ source("PROD_LANDING", "raw_blast_transactions_parquet") }}
+        where
+            1=1
+        {% if is_incremental() %}
+            and parquet_raw:block_timestamp::timestamp_ntz >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        {% endif %}
+    ),
     raw_receipt_transactions as (
         SELECT
             parquet_raw:transaction_hash::string as transaction_hash
@@ -73,7 +90,7 @@ with
                 else 0
             end as receipt_l1_fee_scalar
             , parquet_raw:receipt_root_hash::string as receipt_root_hash
-        from {{ source("PROD_LANDING", "raw_blast_transactions_parquet") }}
+        from transactions_base
         where
             lower(from_address) <> lower('0xdeaddeaddeaddeaddeaddeaddeaddeaddead0001')
         {% if is_incremental() %}
@@ -109,7 +126,8 @@ select
     receipt_effective_gas_price,
     receipt_gas_used,
     receipt_l1_fee,
-    receipt_l1_fee_scalar
+    receipt_l1_fee_scalar,
+    new_contracts.last_updated AS contract_last_updated_timestamp
     -- sybil.user_type,
     -- sybil.address_life_span,
     -- sybil.cur_total_txns,

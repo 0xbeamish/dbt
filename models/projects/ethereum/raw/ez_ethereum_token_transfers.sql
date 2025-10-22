@@ -6,10 +6,13 @@
         database="ethereum",
         schema="raw",
         alias="ez_token_transfers",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+        ]
     )
 }}
 
-{{ 
+{{
     get_token_transfer_filtered(
         'ethereum'
         , limit_number=300
@@ -42,5 +45,5 @@
             "0x853d955acef822db058eb8505911ed77f175b99e"
         )
         , include_full_history="TRUE"
-    ) 
+    )
 }}

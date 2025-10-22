@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 
@@ -21,7 +27,18 @@ with
         where chain = 'sei'
     ),
     prices as ({{ get_coingecko_price_with_latest("sei-network") }}),
-    sei_transactions as ( 
+    transactions AS (
+        select *
+        from sei_flipside.core_evm.fact_transactions as t
+        where
+            1=1
+        {% if is_incremental() %}
+            -- this filter will only be applied on an incremental run
+            and inserted_timestamp
+            >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+        {% endif %}
+    ),
+    sei_transactions as (
         select
             tx_hash,
             tx_succeeded,
@@ -35,6 +52,7 @@ with
             new_contracts.app,
             new_contracts.friendly_name,
             new_contracts.sub_category,
+            new_contracts.last_updated AS contract_last_updated_timestamp,
             inserted_timestamp,
             case
                 when t.input_data = '0x' and t.value > 0
@@ -44,24 +62,24 @@ with
                 else null
             end as category,
             CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
-        from sei_flipside.core_evm.fact_transactions as t
+        from transactions t
         left join new_contracts on lower(t.to_address) = lower(new_contracts.address)
         left join prices on raw_date = prices.date
         {% if is_incremental() %}
         where
-            -- this filter will only be applied on an incremental run 
+            -- this filter will only be applied on an incremental run
             inserted_timestamp
             >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
 
-            or 
+            or
             new_contracts.last_updated
             >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
         {% endif %}
     )
-    select 
+    select
         tx_hash,
         max(
-            case 
+            case
                 when tx_succeeded = TRUE
                 then 'SUCCESS'
                 else 'FAIL'
@@ -89,6 +107,7 @@ with
         null as balance_usd,
         null as native_token_balance,
         null as stablecoin_balance,
-        max(last_updated_timestamp) as last_updated_timestamp
+        max(last_updated_timestamp) as last_updated_timestamp,
+        max(contract_last_updated_timestamp) AS contract_last_updated_timestamp
     from sei_transactions
     group by tx_hash

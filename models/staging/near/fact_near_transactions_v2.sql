@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 
@@ -33,7 +39,7 @@ with
         select price_date, max(price) as price from prices group by price_date
     ),
     near_transactions as (
-        select 
+        select
             tx_hash
             , case when tx:"actions"[0]:"Delegate" is not null then tx_signer else tx_receiver end as contract_address
             , block_timestamp
@@ -46,7 +52,14 @@ with
             , case when (tx:"actions"[0]:"Transfer":"deposit" / pow(10, 24) > .02) then 'EOA' end as category
         from near_flipside.core.fact_transactions as t
         left join collapsed_prices on raw_date = collapsed_prices.price_date
-        where raw_date < to_date(sysdate()) and inserted_timestamp < to_date(sysdate())
+        where
+            raw_date < to_date(sysdate())
+            -- inserted_timestamp < to_date(sysdate())
+                {% if is_incremental() %}
+                -- this filter will only be applied on an incremental run
+                and block_timestamp
+                >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+            {% endif %}
     )
 select distinct
     tx_hash,
@@ -78,15 +91,16 @@ select distinct
     null as stablecoin_balance,
     null as probability,
     null as engagement_type,
-    CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
+    CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp,
+    new_contracts.last_updated AS contract_last_updated_timestamp
 from near_transactions as t
 left join new_contracts on lower(t.contract_address) = lower(new_contracts.address)
 left join {{ ref("dim_near_bots") }} as bots on t.from_address = bots.from_address
 {% if is_incremental() %}
-    -- this filter will only be applied on an incremental run 
+    -- this filter will only be applied on an incremental run
     where block_timestamp
     >= (select DATEADD('day', -3, max(block_timestamp)) from {{ this }})
-    or 
+    or
     new_contracts.last_updated
         >= (select DATEADD('day', -3, max(last_updated_timestamp)) from {{ this }})
 {% endif %}

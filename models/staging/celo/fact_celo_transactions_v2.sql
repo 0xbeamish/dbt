@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="CELO_LG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 
@@ -35,8 +41,16 @@ with
             '0xd8763cba276a3738e6de85b4b3bf5fded6d6ca73' as fee_currency,
             price as price
         from ({{ get_coingecko_price_with_latest("celo-euro") }})
-    )
-    , transactions as (
+    ), transactions_base AS (
+        select
+            *
+        from {{ ref("fact_celo_transactions") }} as t
+        where
+            1=1
+        {% if is_incremental() %}
+            and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        {% endif %}
+    ), transactions as (
         select
             transaction_hash as tx_hash,
             coalesce(to_address, t.from_address) as contract_address,
@@ -65,8 +79,9 @@ with
             null as cur_distinct_to_address_count,
             null as probability,
             null as engagement_type,
-            CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
-        from {{ ref("fact_celo_transactions") }} as t
+            CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp,
+            new_contracts.last_updated AS contract_last_updated_timestamp
+        from transactions_base t
         left join new_contracts on lower(t.to_address) = lower(new_contracts.address)
         {% if is_incremental() %}
             where (block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
@@ -94,6 +109,7 @@ select
     cur_distinct_to_address_count,
     probability,
     engagement_type,
-    last_updated_timestamp
+    last_updated_timestamp,
+    contract_last_updated_timestamp
 from transactions
 left join prices on raw_date = prices.date and lower(transactions.fee_currency) = lower(prices.fee_currency)

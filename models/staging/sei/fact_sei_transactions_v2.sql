@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="SEI_LG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 WITH transaction_data as (
@@ -30,14 +36,15 @@ WITH transaction_data as (
         balance_usd,
         native_token_balance,
         stablecoin_balance,
-        last_updated_timestamp
+        last_updated_timestamp,
+        contract_last_updated_timestamp
     FROM {{ ref("fact_sei_evm_transactions_v2") }}
     {% if is_incremental() %}
     where
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         inserted_timestamp
         >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
-        or 
+        or
         last_updated_timestamp
         >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
     {% endif %}
@@ -66,14 +73,15 @@ WITH transaction_data as (
         balance_usd,
         native_token_balance,
         stablecoin_balance,
-        last_updated_timestamp
+        last_updated_timestamp,
+        contract_last_updated_timestamp
     FROM {{ ref("fact_sei_wasm_transactions_v2") }}
     {% if is_incremental() %}
     where
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         inserted_timestamp
         >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
-        or 
+        or
         last_updated_timestamp
         >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
     {% endif %}
@@ -103,7 +111,8 @@ SELECT
     max(balance_usd) as balance_usd,
     max(native_token_balance) as native_token_balance,
     max(stablecoin_balance) as stablecoin_balance,
-    max(last_updated_timestamp) as last_updated_timestamp
+    max(last_updated_timestamp) as last_updated_timestamp,
+    max(contract_last_updated_timestamp) as contract_last_updated_timestamp
 FROM transaction_data
 WHERE block_timestamp <= date_trunc('day', sysdate())
 GROUP BY tx_hash

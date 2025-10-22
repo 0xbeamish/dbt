@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 
@@ -20,7 +26,19 @@ with
         from {{ ref("dim_all_addresses_labeled_silver") }} as contract
         where chain = 'mantle'
     ),
-    prices as ({{ get_coingecko_price_with_latest("mantle") }})
+    prices as ({{ get_coingecko_price_with_latest("mantle") }}),
+    transactions AS (
+        select
+            *
+        from zksync_dune.mantle.transactions as t
+        where
+            1=1
+        {% if is_incremental() %}
+            -- this filter will only be applied on an incremental run
+            and block_time
+            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        {% endif %}
+    )
 select
     hash_hex as tx_hash,
     coalesce(to_hex, t.from_hex) as contract_address,
@@ -47,17 +65,18 @@ select
     null as stablecoin_balance,
     null as probability,
     null as engagement_type,
-    CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
-from zksync_dune.mantle.transactions as t
+    CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp,
+    new_contracts.last_updated AS contract_last_updated_timestamp
+from transactions t
 left join new_contracts on lower(t.to_hex) = lower(new_contracts.address)
 left join prices on raw_date = prices.date
 where
     lower(t.from_hex) <> lower('0xdeaddeaddeaddeaddeaddeaddeaddeaddead0001')
     {% if is_incremental() %}
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         and (block_time
         >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-        or 
+        or
             new_contracts.last_updated
         >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }}))
     {% endif %}

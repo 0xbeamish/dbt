@@ -3,6 +3,12 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="SEI_LG",
+        incremental_predicates = [
+            "
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
+        ]
     )
 }}
 with
@@ -18,11 +24,23 @@ with
             contract.last_updated
         from {{ ref("dim_all_addresses_labeled_silver") }} as contract
         where chain = 'sei'
-    ),
-    evm_txs AS (
-        select 
-            distinct tx_id from sei_flipside.core.fact_msg_attributes 
-        where 
+    ), msg_attributes AS (
+        select
+            tx_id,
+            msg_type,
+            attribute_key,
+            attribute_value
+        from sei_flipside.core.fact_msg_attributes
+        where
+            1=1
+        {% if is_incremental() %}
+            AND inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+        {% endif %}
+    ), evm_txs AS (
+        select
+            distinct tx_id
+        from msg_attributes
+        where
             msg_type ='message' and attribute_key = 'action' and ATTRIBUTE_VALUE = '/seiprotocol.seichain.evm.MsgEVMTransaction'
     ),
     prices as (
@@ -45,7 +63,7 @@ with
             tx_id,
             max (case when attribute_key in ('_contract_address', 'contract_address') then attribute_value else null end) as contract_address_1,
             max (
-                case 
+                case
                     when msg_type = 'transfer' then 'sei_token_transfer'
                     when msg_type = 'ibc_transfer' then 'sei_ibc_transfer'
                     when msg_type = 'message' AND attribute_key = 'action' AND attribute_value = '/seiprotocol.seichain.oracle.MsgAggregateExchangeRateVote'
@@ -64,6 +82,11 @@ with
             max(inserted_timestamp) as inserted_timestamp
         FROM
             sei_flipside.core.fact_msg_attributes
+        WHERE
+            1=1
+        {% if is_incremental() %}
+            AND inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+        {% endif %}
         GROUP BY tx_id
     ),
     transaction_contract_data as (
@@ -78,7 +101,7 @@ with
             msg_atts_base
     ),
     incremental_transaction_contract_data as (
-        SELECT 
+        SELECT
             t1.*
             , t3.name
             , t3.app
@@ -86,20 +109,29 @@ with
             , t3.sub_category
             , t3.category
             , t3.last_updated
-        FROM 
+        FROM
             transaction_contract_data t1
-        LEFT JOIN 
+        LEFT JOIN
             new_contracts as t3
             ON LOWER(t1.contract_address) = LOWER(t3.address)
         {% if is_incremental() %}
             WHERE inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
-            or 
+            or
             t3.last_updated
                 >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
         {% endif %}
-    ),
-    sei_transactions as (
-        SELECT 
+    ), sei_transactions_base AS (
+        SELECT
+            *
+        FROM sei_flipside.core.fact_transactions as t2
+        WHERE
+            1=1
+            {% if is_incremental() %}
+                AND
+                    t2.inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+            {% endif %}
+    ), sei_transactions as (
+        SELECT
             t1.tx_hash
             , t1.block_timestamp
             , t1.raw_date
@@ -115,26 +147,27 @@ with
             , (split(t2.fee, 'usei')[0] / pow(10, 6)) * t4.price as gas_usd
             , t1.inserted_timestamp
             , CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
-        FROM 
+            , t1.last_updated AS contract_last_updated_timestamp
+        FROM
             incremental_transaction_contract_data as t1
-        LEFT JOIN 
-            sei_flipside.core.fact_transactions as t2
+        LEFT JOIN
+            sei_transactions_base t2
             ON t1.tx_hash = t2.tx_id
-        LEFT JOIN 
+        LEFT JOIN
             prices as t4
             ON t1.raw_date = t4.price_date
         WHERE
             t1.block_timestamp < date(sysdate())
             {% if is_incremental() %}
-            AND 
+            AND
             (t2.inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
-                or 
+                or
                 t1.last_updated
                 >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }}))
             {% endif %}
             AND tx_id NOT IN (
                 SELECT tx_id
-                FROM evm_txs e 
+                FROM evm_txs e
             )
     )
     SELECT
@@ -163,5 +196,6 @@ with
         , null as native_token_balance
         , null as stablecoin_balance
         , max(last_updated_timestamp) as last_updated_timestamp
+        , max(contract_last_updated_timestamp) AS contract_last_updated_timestamp
     FROM sei_transactions
     group by tx_hash
