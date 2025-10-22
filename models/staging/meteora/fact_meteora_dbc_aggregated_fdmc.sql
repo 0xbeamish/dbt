@@ -9,7 +9,14 @@ WITH minted_raw AS (
   SELECT
     block_timestamp::date as date,
     coins_minted_address as mint_address,
-    supply as total_supply,
+    CASE 
+      WHEN type = 'Believe' THEN 1000000000 
+      WHEN type = 'Moonshot' THEN 1000000000 
+      WHEN type = 'Bags' THEN 1000000000 
+      WHEN type = 'Jup' THEN 100000000 
+      WHEN type = 'Time.fun' THEN 100000 
+      ELSE 1000000000
+    END as total_supply,
     type
   FROM {{ ref("fact_meteora_dbc_coins_minted") }}
   WHERE coins_minted_address <> 'NJxAmP4tJZyRVaU5i2jG2ZmfguXzDjCQ67ZqRyBh111'

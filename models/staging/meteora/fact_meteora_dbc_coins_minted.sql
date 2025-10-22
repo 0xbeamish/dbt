@@ -36,7 +36,8 @@ type as (
           WHEN a.value::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H'
             OR ai.value::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H' THEN 'Time.fun'
           ELSE 'Other'
-        END AS type
+        END AS type,
+        ROW_NUMBER() OVER (PARTITION BY tx_id ORDER BY CASE WHEN type = 'Other' THEN 1 ELSE 0 END, type) as rn
         FROM {{ source('SOLANA_FLIPSIDE', 'fact_events') }} AS fe,
              LATERAL FLATTEN(input => fe.instruction:accounts) a,
              LATERAL FLATTEN(input => fe.inner_instruction:instructions) ii,
@@ -60,3 +61,4 @@ SELECT
 FROM mint m
 LEFT JOIN type t
   ON lower(m.tx_hash) = lower(t.tx_hash)
+  AND t.rn = 1
