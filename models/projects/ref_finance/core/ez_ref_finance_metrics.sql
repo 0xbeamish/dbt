@@ -27,9 +27,22 @@ with dau_txns_volume as(
 ), price as (
     {{ get_coingecko_metrics('ref-finance') }}
 )
-
+, defillama_tvl as (
+    with base as (
+        SELECT t.date, name, avg(tvl) as tvl FROM {{ ref('fact_defillama_protocol_tvls') }} t -- Use AVG to ensure we get one entry per date per protocol
+        JOIN {{ ref('fact_defillama_protocols') }} p ON t.DEFILLAMA_PROTOCOL_ID = p.id
+        WHERE name ilike '%rhea%'
+        and chain = 'Near'
+        GROUP  BY 1, 2
+    )
+    select date, sum(tvl) as tvl from base group by date -- Use SUM because defillama provides TVL separetely for Rhea DEX and Rhea Lend
+)
+, date_spine as (
+    SELECT date FROM {{ ref('dim_date_spine') }}
+    where date between (select min(date) from dau_txns_volume) and to_date(sysdate())
+)
 select
-    d.date,
+    ds.date,
 
     -- Standardized Metrics
     -- Market Metrics
@@ -39,9 +52,10 @@ select
     p.token_volume,
     
     -- Usage Metrics
-    d.unique_traders as spot_dau,
-    d.daily_swaps as spot_txns,
-    d.volume as spot_volume,
+    dau_txns_volume.unique_traders as spot_dau,
+    dau_txns_volume.daily_swaps as spot_txns,
+    dau_txns_volume.volume as spot_volume,
+    defillama_tvl.tvl as tvl,
 
     -- Other Metrics
     p.token_turnover_circulating,
@@ -50,8 +64,10 @@ select
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on
-from dau_txns_volume d
-left join price p on d.date = p.date   
+from date_spine ds
+left join price p using(date)
+left join defillama_tvl using(date)
+left join dau_txns_volume using(date)
 where true     
-{{ ez_metrics_incremental('d.date', backfill_date) }}
-and d.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

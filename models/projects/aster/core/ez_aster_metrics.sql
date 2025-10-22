@@ -44,7 +44,18 @@ with
     from {{ ref("fact_aster_fees") }}
   ),
   price_data as ({{ get_coingecko_metrics("aster-2") }}),
-  date_spine as (
+  defillama_tvl as (
+    with base as (
+      SELECT t.date, name, avg(tvl) as tvl FROM {{ ref('fact_defillama_protocol_tvls') }} t -- Use AVG to ensure we get one entry per date per protocol
+      JOIN {{ ref('fact_defillama_protocols') }} p ON t.DEFILLAMA_PROTOCOL_ID = p.id
+      WHERE TRUE
+          AND name ilike 'aster%'
+          AND chain in ('Multi-Chain', 'Binance')
+      GROUP  BY 1, 2
+    )
+    select date, sum(tvl) as tvl from base group by date -- Use SUM because defillama provides TVL separetely for Rhea DEX and Rhea Lend
+  )
+  , date_spine as (
     select date
     from {{ ref("dim_date_spine") }}
     where date >= '2025-09-17' and date < to_date(sysdate())
@@ -53,19 +64,24 @@ select
   d.date,
   'aster' as artemis_id,
 
+  -- Market Data
   p.price,
   p.market_cap,
   p.fdmc,
   p.token_volume,
 
+  -- Usage Data
   coalesce(m.open_interest, 0) as open_interest,
   coalesce(m.perp_volume, 0) as perp_volume,
   coalesce(m.perp_txns, 0)  as perp_txns,
   coalesce(m.spot_volume, 0) as spot_volume,
   coalesce(m.perp_volume, 0) + coalesce(m.spot_volume, 0) as volume,
+  defillama_tvl.tvl as tvl,
 
+  -- Financial Data
   coalesce(f.fees, 0) as fees,
 
+  -- Turnover Data
   p.token_turnover_circulating,
   p.token_turnover_fdv,
 
@@ -75,6 +91,7 @@ from date_spine d
 left join price_data p using(date)
 left join metrics_daily m using(date)
 left join fees f using(date)
+left join defillama_tvl using(date)
 where true
 {{ ez_metrics_incremental("d.date", backfill_date) }}
 and d.date < to_date(sysdate())

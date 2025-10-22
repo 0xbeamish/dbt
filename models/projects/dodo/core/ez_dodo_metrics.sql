@@ -41,6 +41,9 @@ with swap_metrics as (
 , market_metrics as (
     {{ get_coingecko_metrics("dodo") }}
 )
+, defillama_tvl as (
+    {{ get_defillama_protocol_tvl("DODO AMM") }}
+)
 
 select
     date_spine.date
@@ -60,6 +63,7 @@ select
     , swap_metrics.dau as spot_dau
     , swap_metrics.dau
     , swap_metrics.volume_usd as spot_volume
+    , defillama_tvl.tvl as tvl
 
     -- Financial Statements
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
@@ -75,7 +79,7 @@ from date_spine
 left join market_metrics using (date)
 left join swap_metrics using (date)
 left join token_incentives using (date)
+left join defillama_tvl using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
-and date_spine.date <= to_date(sysdate())
-    
+and date_spine.date < to_date(sysdate())

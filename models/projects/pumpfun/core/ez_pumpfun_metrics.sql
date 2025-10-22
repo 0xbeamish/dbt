@@ -71,7 +71,16 @@ with date_spine as (
         circulating_supply as circulating_supply_native
     from {{ ref('fact_pumpfun_issued_supply_and_float') }}
 )
-
+, defillama_tvl as (
+    with base as (
+        SELECT t.date, name, avg(tvl) as tvl FROM {{ ref('fact_defillama_protocol_tvls') }} t -- Use AVG to ensure we get one entry per date per protocol
+        JOIN {{ ref('fact_defillama_protocols') }} p ON t.DEFILLAMA_PROTOCOL_ID = p.id
+        WHERE name ilike '%pump%'
+        AND chain = 'Solana'
+        GROUP  BY 1, 2
+    )
+    select date, sum(tvl) as tvl from base group by date -- Use SUM because defillama provides TVL separetely for protocols (currently only PumpSwap but we want to protect against future protocols)
+)
 
 , market_metrics as ( {{ get_coingecko_metrics("pump-fun") }})
 -- Final combined query with one row per day
@@ -97,6 +106,7 @@ select
     , pumpfun_metrics.tokens_graduated
     , pumpfun_metrics.graduation_percentage
     , pumpfun_metrics.aggregated_fdmc
+    , defillama_tvl.tvl as tvl
     
     --Cashflow Metrics
     , pumpswap_metrics.spot_protocol_fees
@@ -135,6 +145,7 @@ left join pumpswap_metrics using(date)
 left join market_metrics using(date)
 left join pumpfun_buybacks using(date)
 left join issued_supply_and_float using(date)
+left join defillama_tvl using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
