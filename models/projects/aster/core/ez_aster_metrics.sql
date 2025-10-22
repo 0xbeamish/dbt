@@ -53,12 +53,12 @@ with
           AND chain in ('Multi-Chain', 'Binance')
       GROUP  BY 1, 2
     )
-    select date, sum(tvl) as tvl from base group by date -- Use SUM because defillama provides TVL separetely for Rhea DEX and Rhea Lend
+    select date, sum(tvl) as tvl from base group by date -- Use SUM because defillama provides TVL separetely for different Aster products
   )
   , date_spine as (
     select date
     from {{ ref("dim_date_spine") }}
-    where date >= '2025-09-17' and date < to_date(sysdate())
+    where date >= '2024-07-05' and date < to_date(sysdate()) -- 2024-07-05 is earliest date at which defillama provides TVL data since Aster was formed from the merger between Astherus and APX which operated back in 2024
   )
 select
   d.date,

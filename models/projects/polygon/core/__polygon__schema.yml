@@ -32,6 +32,12 @@ column_definitions:
     name: bridge_volume
     description: "The total volume on a bridge"
 
+  burned_fee_allocation: &burned_fee_allocation
+    name: burned_fee_allocation
+    description: "Fees allocated to the burning of tokens"
+    tags:
+      - artemis_gaap
+
   chain_avg_txn_fee: &chain_avg_txn_fee
     name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"
@@ -426,6 +432,7 @@ models:
       - *artemis_stablecoin_transfer_volume
       - *artemis_stablecoin_txns
       - *bridge_volume
+      - *burned_fee_allocation
       - *chain_avg_txn_fee
       - *chain_dau
       - *chain_fees

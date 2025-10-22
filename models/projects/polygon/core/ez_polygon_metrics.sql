@@ -149,11 +149,9 @@ SELECT
     , coalesce(fundamental_data.fees, 0) - coalesce(revenue_data.revenue, 0) - coalesce(l1_cost_data.l1_data_cost, 0) AS validator_fee_allocation
 
     -- Financial Statements
+    , revenue_data.revenue_native
     , fundamental_data.fees as revenue
     , coalesce(fundamental_data.fees, 0) - coalesce(revenue_data.revenue, 0) - coalesce(l1_cost_data.l1_data_cost, 0) as active_revenue
-
-    , revenue_data.revenue_native
-    , fundamental_data.fees - coalesce(revenue_data.revenue, 0) as active_revenue
     , revenue_data.revenue as passive_revenue -- Just burns
     , COALESCE(token_incentives.token_incentives, 0) as token_incentives
     , COALESCE(revenue_data.revenue, 0) - COALESCE(token_incentives.token_incentives, 0) AS earnings
