@@ -28,6 +28,21 @@ with supply_data as (
     from {{ ref("fact_maker_supply_data")}}
     group by date
 )
+, mkr_flap_burns as (
+    select
+        date
+        , sum(mkr_burned) as mkr_flap_burns -- Burns from Flap Auctions
+    from {{ ref("fact_maker_mkr_flap_burns")}}
+    group by date
+)
+, mkr_burns as (
+    select
+        date
+        , sum(mkr_minted) as mkr_total_minted
+        , sum(mkr_burned) as mkr_total_burned -- Burns from Flap Auctions and (primarily) from the conversion of MKR to SKY
+    from {{ ref("fact_mkr_total_supply")}}
+    group by date
+)
 , price_data as (
     {{ get_coingecko_metrics("maker") }}
 )
@@ -50,6 +65,11 @@ select
     -- Usage Metrics
     , mkr_outstanding_supply as outstanding_supply_native
     , mkr_circulating_supply as circulating_supply_native 
+    , mkr_burns.mkr_total_burned as burns_native
+    , mkr_burns.mkr_total_minted as mints_native
+
+    -- Bespoke Metrics
+    , mkr_flap_burns.mkr_flap_burns as mkr_flap_burns_native
 
     -- timestamp columns
     , sysdate() as created_on
@@ -57,6 +77,8 @@ select
 from date_spine d
 left join supply_data using (date)
 left join price_data using (date)
+left join mkr_flap_burns using (date)
+left join mkr_burns using (date)
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
 

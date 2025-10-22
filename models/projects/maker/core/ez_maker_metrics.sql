@@ -89,6 +89,14 @@ WITH
             , stablecoin_dau
         FROM {{ ref("fact_maker_stablecoin_txns_dau") }}
     )
+    , maker_sky_buybacks as (
+        select
+            date
+            , sum(amount_native) as buybacks_native
+            , sum(amount) as buybacks
+        from {{ ref("fact_maker_sky_buybacks")}}
+        group by 1
+    )
     , date_spine as (
         select date
         from {{ ref("dim_date_spine") }}
@@ -131,6 +139,9 @@ select
     , COALESCE(fees.total_expenses, 0) AS total_expenses
     , COALESCE(fees.protocol_revenue - fees.total_expenses, 0) AS earnings
     
+    -- Buybacks
+    , maker_sky_buybacks.buybacks_native AS buybacks_native
+    , maker_sky_buybacks.buybacks AS buybacks
 
     -- Treasury Metrics
     , COALESCE(treasury_usd, 0) AS treasury
@@ -161,6 +172,7 @@ left join market_data using (date)
 left join fees_revenue_expenses fees using (date)
 left join token_supply using (date)
 left join stablecoin_metrics using (date)
+left join maker_sky_buybacks using (date)
 where true
-{{ ez_metrics_incremental('ds.date', backfill_date) }}
+{{ ez_metrics_incremental('ds.date', backfill_date, custom_healing_days=7) }} -- Added custom healing days to account for stablecoin pipeline which is fairly brittle (at the time of writingthe latest data is from 4 days ago)
 and ds.date < to_date(sysdate())
