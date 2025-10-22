@@ -21,7 +21,7 @@
     with date_spine AS (
         SELECT date
             FROM {{ ref("dim_date_spine") }}
-            WHERE date >= '2024-03-15'
+            WHERE date >= '2023-02-14' -- Chain genesis
         AND date < to_date(sysdate())
     ),
     fundamental_data as (
