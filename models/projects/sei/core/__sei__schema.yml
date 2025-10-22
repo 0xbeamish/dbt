@@ -98,6 +98,12 @@ column_definitions:
     name: non_sybil_users
     description: "The number of non-sybil users on a chain"
 
+  outstanding_supply_native: &outstanding_supply_native
+    name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
   p2p_stablecoin_transfer_volume: &p2p_stablecoin_transfer_volume
     name: p2p_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"
@@ -155,6 +161,12 @@ column_definitions:
   token_volume: &token_volume
     name: token_volume
     description: "The volume of a token in USD"
+    tags:
+      - artemis_gaap
+
+  total_supply_native: &total_supply_native
+    name: total_supply_native
+    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
     tags:
       - artemis_gaap
 
@@ -243,6 +255,7 @@ models:
       - *gross_emissions_native
       - *market_cap
       - *new_users
+      - *outstanding_supply_native
       - *passive_revenue
       - *premine_unlocks_native
       - *price
@@ -251,6 +264,7 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *total_supply_native
       - *tvl
       - *weekly_contract_deployers
       - *weekly_contracts_deployed
