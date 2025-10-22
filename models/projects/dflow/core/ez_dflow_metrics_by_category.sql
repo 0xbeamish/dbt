@@ -1,0 +1,20 @@
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="DFLOW",
+        database="DFLOW",
+        schema="core",
+        alias="ez_metrics_by_category",
+        tags=["ez_metrics"]
+    )
+}}
+
+
+SELECT 
+    date,
+    category,
+    SUM(txns) AS txns,
+    SUM(volume) AS volume,
+    SUM(dau) AS dau
+FROM {{ ref('fact_dflow_metrics') }}
+GROUP BY 1, 2
