@@ -1,41 +1,62 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="METEORA",
+        unique_key="block_timestamp,coins_minted_address",
     )
 }}
 
-WITH base AS (
-  SELECT
-      e.block_timestamp
-    , e.signers
-    , mint_acc.value:pubkey::string AS coins_minted_address
-  FROM solana_flipside.core.ez_events_decoded AS e,
-       LATERAL FLATTEN(input => e.decoded_instruction:accounts) AS mint_auth,
-       LATERAL FLATTEN(input => e.decoded_instruction:accounts) AS mint_acc
-  WHERE e.program_id = 'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s'
-    AND mint_auth.value:name::string = 'mintAuthority'
-    AND mint_auth.value:pubkey::string = 'FhVo3mqL8PW5pH5U2CN4XE33DokiyZnUwuGpH2hmHLuM' -- Meteora
-    AND mint_acc.value:name::string = 'mint'
+With mint AS (
+     SELECT 
+        block_timestamp,
+        tx_id as tx_hash,
+        mint as mint,
+        mint_amount / POW(10, decimal) as amount,
+      FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_mint_actions') }} 
+      where mint_authority = 'FhVo3mqL8PW5pH5U2CN4XE33DokiyZnUwuGpH2hmHLuM'
+      and mint_amount IS NOT NULL
+      {% if is_incremental() %}
+        and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+      {% else %}
+        and block_timestamp >= '2025-04-25'
+      {% endif %}
+),
+type as (
+    SELECT 
+        tx_id as tx_hash,
+        CASE
+          WHEN a.value::string = '5qWya6UjwWnGVhdSBL3hyZ7B45jbk6Byt1hwd7ohEGXE' 
+            OR ai.value::string = '5qWya6UjwWnGVhdSBL3hyZ7B45jbk6Byt1hwd7ohEGXE' THEN 'Believe'
+          WHEN a.value::string = '7rtiKSUDLBm59b1SBmD9oajcP8xE64vAGSMbAN5CXy1q'
+            OR ai.value::string = '7rtiKSUDLBm59b1SBmD9oajcP8xE64vAGSMbAN5CXy1q' THEN 'Moonshot'
+          WHEN a.value::string = 'BAGSB9TpGrZxQbEsrEznv5jXXdwyP6AXerN8aVRiAmcv'
+            OR ai.value::string = 'BAGSB9TpGrZxQbEsrEznv5jXXdwyP6AXerN8aVRiAmcv' THEN 'Bags'
+          WHEN a.value::string = '8rE9CtCjwhSmbwL5fbJBtRFsS3ohfMcDFeTTC7t4ciUA'
+            OR ai.value::string = '8rE9CtCjwhSmbwL5fbJBtRFsS3ohfMcDFeTTC7t4ciUA' THEN 'Jup' 
+          WHEN a.value::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H'
+            OR ai.value::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H' THEN 'Time.fun'
+          ELSE 'Other'
+        END AS type
+        FROM {{ source('SOLANA_FLIPSIDE', 'fact_events') }} AS fe,
+             LATERAL FLATTEN(input => fe.instruction:accounts) a,
+             LATERAL FLATTEN(input => fe.inner_instruction:instructions) ii,
+             LATERAL FLATTEN(input => ii.value:accounts) ai  
+        WHERE (
+          LOWER(fe.program_id) = LOWER('dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN')
+          OR ai.value::string = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN'
+        )
+      and a.value IS NOT NULL
+      {% if is_incremental() %}
+        and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+      {% else %}
+        and block_timestamp >= '2025-04-25'
+      {% endif %}
 )
-SELECT
-    block_timestamp
-  , coins_minted_address
-  , CASE
-      WHEN signers[0]::string = '5qWya6UjwWnGVhdSBL3hyZ7B45jbk6Byt1hwd7ohEGXE' THEN 1000000000
-      WHEN signers[0]::string = '7rtiKSUDLBm59b1SBmD9oajcP8xE64vAGSMbAN5CXy1q' THEN 1000000000
-      WHEN signers[0]::string = 'BAGSB9TpGrZxQbEsrEznv5jXXdwyP6AXerN8aVRiAmcv' THEN 1000000000
-      WHEN signers[3]::string = '8rE9CtCjwhSmbwL5fbJBtRFsS3ohfMcDFeTTC7t4ciUA' THEN 100000000
-      WHEN signers[0]::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H' THEN 100000
-      ELSE 1000000000
-    END AS supply
-  , CASE
-      WHEN signers[0]::string = '5qWya6UjwWnGVhdSBL3hyZ7B45jbk6Byt1hwd7ohEGXE' THEN 'Believe'
-      WHEN signers[0]::string = '7rtiKSUDLBm59b1SBmD9oajcP8xE64vAGSMbAN5CXy1q' THEN 'Moonshot'
-      WHEN signers[0]::string = 'BAGSB9TpGrZxQbEsrEznv5jXXdwyP6AXerN8aVRiAmcv' THEN 'Bags'
-      WHEN signers[3]::string = '8rE9CtCjwhSmbwL5fbJBtRFsS3ohfMcDFeTTC7t4ciUA' THEN 'Jup' 
-      WHEN signers[0]::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H' THEN 'Time.fun'
-      ELSE 'Other'
-    END AS type
-FROM base
-ORDER BY block_timestamp DESC
+SELECT 
+    DISTINCT
+    block_timestamp,
+    t.type,
+    m.mint as coins_minted_address
+FROM mint m
+LEFT JOIN type t
+  ON lower(m.tx_hash) = lower(t.tx_hash)

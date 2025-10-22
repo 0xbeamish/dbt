@@ -5,7 +5,25 @@
     )
 }}
 
-WITH amm_metrics AS (
+WITH tvl_agg AS (
+    SELECT 
+        date, 
+        SUM(tvl) AS tvl
+    FROM {{ ref('fact_meteora_amm_tvl') }}
+    GROUP BY date
+),
+fees_agg AS (
+    SELECT 
+        date, 
+        SUM(total_fee_usd) AS total_fee_usd,
+        SUM(protocol_fee_usd) AS protocol_fee_usd,
+        SUM(partner_fee_usd) AS partner_fee_usd,
+        SUM(lp_fee_usd) AS lp_fee_usd,
+        SUM(referral_fee_usd) AS referral_fee_usd
+    FROM {{ ref('fact_meteora_dammv2_fees') }}
+    GROUP BY date
+),
+amm_metrics AS (
     SELECT
         v1.date AS date,
         'AMM' AS type,
@@ -13,21 +31,21 @@ WITH amm_metrics AS (
         v1.number_of_swaps AS spot_txns,
         v1.trading_volume AS spot_volume,
         v1.trading_volume AS volume,
-        tvl.tvl AS tvl,
+        tvl_agg.tvl AS tvl,
         NULL AS coins_minted,
         NULL AS graduated_tokens,
         NULL AS aggregated_fdmc_usd,
         NULL AS launchpad_txns,
         NULL AS launchpad_volumes,
-        v1.fees + dammv2_fees.total_fee_usd AS fees,
+        v1.fees + fees_agg.total_fee_usd AS fees,
         NULL AS trading_fees,
-        v1.fees * 0.20 + dammv2_fees.protocol_fee_usd AS protocol_fees,
-        dammv2_fees.partner_fee_usd AS partner_fees,
-        dammv2_fees.lp_fee_usd + v1.fees * 0.80 AS lp_fees,
-        dammv2_fees.referral_fee_usd AS referral_fees
+        v1.fees * 0.20 + fees_agg.protocol_fee_usd AS protocol_fees,
+        fees_agg.partner_fee_usd AS partner_fees,
+        fees_agg.lp_fee_usd + v1.fees * 0.80 AS lp_fees,
+        fees_agg.referral_fee_usd AS referral_fees
     FROM {{ ref('fact_meteora_amm_metrics') }} v1
-    LEFT JOIN {{ ref('fact_meteora_amm_tvl') }} tvl USING (date)
-    LEFT JOIN {{ ref('fact_meteora_dammv2_fees') }} dammv2_fees USING (date)
+    LEFT JOIN tvl_agg USING (date)
+    LEFT JOIN fees_agg USING (date)
 ),
 dbc_metrics AS (
     SELECT
@@ -98,8 +116,6 @@ SELECT
     SUM(um.aggregated_fdmc_usd) AS aggregated_fdmc_usd,
     SUM(um.launchpad_txns) AS launchpad_txns,
     SUM(um.launchpad_volumes) AS launchpad_volumes,
-
-    -- Fee Metrics
     SUM(um.fees) AS fees,
     SUM(um.trading_fees) AS trading_fees,
     SUM(um.protocol_fees) AS protocol_fees,
@@ -112,10 +128,3 @@ LEFT JOIN unified_metrics um
 WHERE um.type IS NOT NULL
 GROUP BY ds.date, um.type
 ORDER BY ds.date, um.type
-
-
-
-
-
-
-
