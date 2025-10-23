@@ -8,7 +8,8 @@
 with base as (
     SELECT 
         a.value:dt::date as date,
-        a.value:burn_mkr_amount::number as mkr_burned
+        a.value:burn_mkr_amount::number as mkr_burned,
+        extraction_date
     FROM {{ source('PROD_LANDING', 'raw_maker_mkr_burns') }},
     lateral flatten (input => parse_json(source_json)) a
 )
