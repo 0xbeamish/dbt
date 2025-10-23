@@ -49,6 +49,7 @@ WITH
     , supply_data AS (
         SELECT
             date
+            , daily_burned as burned_tokens
             , max_supply_native
             , total_supply_native
             , outstanding_supply_native
@@ -137,7 +138,7 @@ SELECT
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Supply Data
-    , COALESCE(burns.burns_native, 0) AS burns_native
+    , supply_data.burned_tokens as burns_native
 
     -- Turnover Data
     , market_data.token_turnover_circulating
