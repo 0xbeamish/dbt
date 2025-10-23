@@ -1,11 +1,4 @@
 {{
-    config( 
-        materialized="table",
-        snowflake_warehouse="PENDLE"
-    )
-}}
-
-{{
     config(
         materialized="table",
         snowflake_warehouse="PENDLE",
@@ -51,7 +44,7 @@ with
   FROM {{ ref("fact_pendle_sy_info") }} s
 )
 , prices as (
-    {{ get_coingecko_prices_on_chains(['arbitrum', 'bsc', 'base', 'ethereum', 'optimism', 'hyperevm']) }}
+    {{ get_coingecko_prices_on_chains(['arbitrum', 'bsc', 'base', 'ethereum', 'optimism', 'hyperevm', 'plasma']) }}
 )
 
 -- Sum up the amounts by asset and prepare for price join
@@ -85,3 +78,4 @@ LEFT JOIN prices p_native
     AND na.asset_address = '0x0000000000000000000000000000000000000000'
     AND p_native.contract_address LIKE '%native'
 WHERE COALESCE(p_regular.price, p_native.price) IS NOT NULL
+AND tvl_usd < 1e11 -- Filter out TVL above 100 billion USD (per asset)

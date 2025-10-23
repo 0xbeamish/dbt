@@ -8,7 +8,11 @@
                 DECODED_LOG:market::STRING as market_address,
                 block_timestamp
             FROM
-                {{ chain }}_flipside.core.ez_decoded_event_logs
+                {% if chain == 'plasma' %}
+                    {{ ref('fact_' ~ chain ~ '_decoded_events') }}
+                {% else %}
+                    {{ chain }}_flipside.core.ez_decoded_event_logs
+                {% endif %}
             WHERE
                 event_name = 'CreateNewMarket'
                 {% if is_incremental() %}
@@ -24,7 +28,11 @@
                 '0x' || SUBSTR(input, 35, 40) as sy_address,
                 '0x' || SUBSTR(OUTPUT, 27, 40) as pt_address
             FROM
-                {{ chain }}_flipside.core.fact_traces
+                {% if chain == 'plasma' %}
+                    {{ ref('fact_' ~ chain ~ '_traces') }}
+                {% else %}
+                    {{ chain }}_flipside.core.fact_traces
+                {% endif %}
             WHERE
                 SUBSTR(input, 0, 10) = '0xe28a68b6'
                 AND SUBSTR(input, 35, 40) is not null
