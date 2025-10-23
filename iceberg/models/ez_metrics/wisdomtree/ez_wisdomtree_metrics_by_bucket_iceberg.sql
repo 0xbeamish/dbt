@@ -1,0 +1,19 @@
+{{
+    config(
+        materialized="table",
+        table_format="iceberg",
+        database="ARTEMIS_ICEBERG",
+        schema="WISDOMTREE",
+        external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+        alias="EZ_METRICS_BY_BUCKET",
+        post_hook = "{{ merge_tags_dict({
+            'duckdb': 'true',
+            'order_by': 'date, bucket'
+        }) }}"
+    )
+}}
+
+select
+  * exclude(date),
+  date::timestamp_ntz(6) as date
+from wisdomtree.prod_core.ez_metrics_by_bucket

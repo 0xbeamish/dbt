@@ -16,6 +16,13 @@ sources:
     tables:
       - name: fact_staking_rewards
 
+# AVALANCHE
+
+  - name: AVALANCHE_FLIPSIDE
+    schema: core
+    database: avalanche_flipside
+    tables:
+      - name: ez_token_transfers
 
 # BASE
 

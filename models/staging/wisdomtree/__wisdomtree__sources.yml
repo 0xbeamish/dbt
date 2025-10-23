@@ -1,0 +1,8 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_wisdomtree_tokenized_funds_daily
+      - name: raw_wisdomtree_backfill_data
+      - name: raw_stellar_fact_stellar_wisdomtree_rwas_parquet
