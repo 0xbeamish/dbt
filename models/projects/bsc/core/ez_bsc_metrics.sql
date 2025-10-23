@@ -57,6 +57,12 @@ WITH
         FROM {{ ref("fact_bsc_supply_data") }}
         where date > '2024-10-06'
     )
+    , burns_supply_data AS (
+        SELECT
+            date
+            , daily_burned AS burns_native
+        FROM {{ ref("fact_bsc_supply_data") }}
+    )
     , burns AS (
         SELECT 
             DATE(block_timestamp) AS date
@@ -138,7 +144,7 @@ SELECT
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
     -- Supply Data
-    , supply_data.burned_tokens as burns_native
+    , burns_supply_data.burns_native as burns_native
 
     -- Turnover Data
     , market_data.token_turnover_circulating
@@ -169,6 +175,7 @@ LEFT JOIN bsc_dex_volumes USING (date)
 LEFT JOIN staked_eth_metrics USING (date)
 LEFT JOIN supply_data USING (date)
 LEFT JOIN burns USING (date)
+LEFT JOIN burns_supply_data USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
