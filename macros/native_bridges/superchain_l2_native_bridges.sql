@@ -5,7 +5,7 @@
         , event_index
         , coalesce(decoded_log:"from"::string, decoded_log:"_from"::string) as depositor
         , coalesce(decoded_log:"to"::string, decoded_log:"_to"::string) as recipient
-        , TO_NUMERIC(coalesce(decoded_log:"amount", decoded_log:"_amount")) as amount_native
+        , coalesce(decoded_log:"amount"::bigint, decoded_log:"_amount"::bigint) as amount_native
         , null as fee
         , case 
             when event_name = 'WithdrawalInitiated' and  lower(coalesce(decoded_log:"_l2Token", decoded_log:"l2Token")) = '0xdeaddeaddeaddeaddeaddeaddeaddeaddead0000' then '0x4200000000000000000000000000000000000006'
@@ -36,6 +36,7 @@
             when event_name = 'WithdrawalInitiated' then 'withdrawal'
             when event_name = 'DepositFinalized' then 'deposit' 
         end as action
+        , null as amount_adjusted
     from {{chain}}_flipside.core.ez_decoded_event_logs
     where
         contract_address = lower('0x4200000000000000000000000000000000000010')
@@ -84,6 +85,7 @@
             when event_name = 'WithdrawalInitiated' then 'withdrawal'
             when event_name = 'DepositFinalized' then 'deposit' 
         end as action
+        , null as amount_adjusted
     from {{ ref('fact_' ~ chain ~ '_decoded_events') }}
     where
         contract_address = lower('0x4200000000000000000000000000000000000010')

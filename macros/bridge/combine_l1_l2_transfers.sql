@@ -14,7 +14,8 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         src_token_address,
         dst_token_address,
         action,
-        event_name as l2_event_name
+        event_name as l2_event_name,
+        amount_adjusted as artemis_amount_adjusted
     FROM {{ ref('fact_' ~ chain ~ '_l2_bridge_transfers') }}
     WHERE action = 'withdrawal'
 )
@@ -30,7 +31,8 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         src_token_address,
         dst_token_address,
         action,
-        event_name as l1_event_name
+        event_name as l1_event_name,
+        amount_adjusted as artemis_amount_adjusted
     FROM {{ ref('fact_' ~ chain ~ '_l1_bridge_transfers') }}
     WHERE action = 'withdrawal'
 )
@@ -46,7 +48,8 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         src_token_address,
         dst_token_address,
         action,
-        event_name as l1_event_name
+        event_name as l1_event_name,
+        amount_adjusted as artemis_amount_adjusted
     FROM {{ ref('fact_' ~ chain ~ '_l1_bridge_transfers') }}
     WHERE action = 'deposit'
 )
@@ -62,7 +65,8 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         src_token_address,
         dst_token_address,
         action,
-        event_name as l2_event_name
+        event_name as l2_event_name,
+        amount_adjusted as artemis_amount_adjusted
     FROM {{ ref('fact_' ~ chain ~ '_l2_bridge_transfers') }}
     WHERE action = 'deposit'
 )
@@ -77,6 +81,7 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         l1.depositor,
         l1.recipient,
         l1.amount_native,
+        coalesce(l1.artemis_amount_adjusted, l2.artemis_amount_adjusted) as artemis_amount_adjusted,
         l1.src_token_address as l1_token_address,
         l1.dst_token_address as l2_token_address,
         l1.l1_event_name,
@@ -127,6 +132,7 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         l1.depositor,
         l1.recipient,
         l1.amount_native,
+        coalesce(l1.artemis_amount_adjusted, l2.artemis_amount_adjusted) as artemis_amount_adjusted,
         l1.dst_token_address as l1_token_address,
         l1.src_token_address as l2_token_address,
         l1.l1_event_name,
@@ -181,8 +187,8 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         , depositor
         , recipient
         , amount_native
-        , amount_native / POW(10, decimals) as amount_adjusted
-        , amount_native / POW(10, decimals) * coalesce(prices.price, 0) as amount_usd
+        , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) as amount_adjusted
+        , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price as amount_usd
         , null as fee
         , l1_token_address as origin_token
         , l2_token_address as destination_token
@@ -213,8 +219,8 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
     , depositor
     , recipient
     , amount_native
-    , amount_native / POW(10, decimals) as amount_adjusted
-    , amount_native / POW(10, decimals) * coalesce(prices.price, 0) as amount_usd
+    , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) as amount_adjusted
+    , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals))  * prices.price as amount_usd
     , null as fee
     , l2_token_address as origin_token
     , l1_token_address as destination_token

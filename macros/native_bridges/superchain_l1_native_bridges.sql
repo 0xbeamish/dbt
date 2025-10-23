@@ -1,11 +1,11 @@
 {% macro get_superchain_l1_native_bridges(contract_address, chain) %}
 select
     block_timestamp
-    , tx_hash
+    , transaction_hash as tx_hash
     , event_index
     , coalesce(decoded_log:"from"::string, decoded_log:"_from"::string) as depositor
     , coalesce(decoded_log:"to"::string, decoded_log:"_to"::string) as recipient
-    , TO_NUMERIC(coalesce(decoded_log:"amount", decoded_log:"_amount")) as amount_native
+    , coalesce(decoded_log:"amount"::bigint, decoded_log:"_amount"::bigint) as amount_native
     , null as fee
     , case 
         when event_name = 'ERC20DepositInitiated' then coalesce(decoded_log:"_l1Token", decoded_log:"l1Token", decoded_log:"localToken")::string
@@ -40,7 +40,8 @@ select
         when event_name = 'ERC20WithdrawalFinalized' then 'withdrawal' 
         when event_name = 'ETHWithdrawalFinalized' then 'withdrawal'
     end as action
-from ethereum_flipside.core.ez_decoded_event_logs
+    , null as amount_adjusted
+from {{ ref('fact_ethereum_decoded_events') }}
 where
     contract_address = lower('{{ contract_address }}')
     and event_name in ('ETHDepositInitiated', 'ETHWithdrawalFinalized', 'ERC20DepositInitiated', 'ERC20WithdrawalFinalized')
@@ -89,14 +90,12 @@ select
         then 'withdrawal' 
         else 'deposit'
     end as action
+    , amount_precise as amount_adjusted
 from ethereum_flipside.core.ez_native_transfers
 where
-    (to_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
-    or origin_to_address
-    = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e'))
+    lower(to_address) = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
     or 
-    (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
-    or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e'))
+    lower(from_address) = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
     {% if is_incremental() %}
         and block_timestamp >= (
             select dateadd('day', -3, max(block_timestamp))
