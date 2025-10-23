@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         snowflake_warehouse="METEORA",
-        unique_key="block_timestamp,coins_minted_address",
+        unique_key= ["block_timestamp","coins_minted_address"]
     )
 }}
 
