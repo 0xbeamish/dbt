@@ -73,11 +73,11 @@ select
 
     -- Financial Data
     , saros_data.fees as fees
-    , saros_dlmm_data.fees * 0.8 + saros_amm_data.fees as validator_fee_allocation
+    , coalesce(saros_dlmm_data.fees * 0.8, 0) + coalesce(saros_amm_data.fees, 0) as validator_fee_allocation
 
     -- Revenue Data
-    , saros_dlmm_data.fees * 0.2 as passive_revenue
-    , saros_dlmm_data.fees * 0.8 + saros_amm_data.fees active_revenue
+    , coalesce(saros_dlmm_data.fees * 0.2, 0) as passive_revenue
+    , coalesce(saros_dlmm_data.fees * 0.8, 0) + coalesce(saros_amm_data.fees, 0) as active_revenue
     , saros_data.fees as revenue
 
     -- Supply Data
