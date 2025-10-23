@@ -18,7 +18,7 @@ params_dates as (
 
 staker_addresses as (
     select distinct keys[1]::string as staker_address
-    from {{ source('zksync_dune', 'events') }}, params
+    from {{ source('starknet_dune', 'events') }}, params
     where
     (
         lower(keys[0]::string) = lower('03b6a16ebac4a58ecc46138572e7504c85945e683548d467ce638a4b177a09c1')
@@ -39,7 +39,7 @@ stake_updates as (
         , event_index
         , cast(try_to_decimal(pc_dbt_db.prod.varbinary_to_uint256(to_binary(data[2]::string, 'hex'))) / 1e18 as decimal(38,18)) as self_stake
         , cast(try_to_decimal(pc_dbt_db.prod.varbinary_to_uint256(to_binary(data[3]::string, 'hex'))) / 1e18 as decimal(38,18)) as delegate_stake
-    from {{ source('zksync_dune', 'events') }}, params
+    from {{ source('starknet_dune', 'events') }}, params
     where
     (
         lower(keys[0]::string) = lower('00f50c8912e3b0f3100f29764ee3f9d7bf03d10292b5f44832090fa7666b9ab9')

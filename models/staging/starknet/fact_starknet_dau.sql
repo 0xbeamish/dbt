@@ -10,7 +10,7 @@ WITH outside_execution AS (
         BLOCK_TIME,
         CONTRACT_ADDRESS_HEX AS address,
         TRANSACTION_HASH_HEX AS tx_hash
-    FROM {{ source("zksync_dune", "calls") }}
+    FROM {{ source("starknet_dune", "calls") }}
     WHERE ENTRY_POINT_SELECTOR_HEX IN (
         '0x007ec457cd7ed1630225a8328f826a29a327b19486f6b2882b4176545ebdbe3d',
         '0x034cc13b274446654ca3233ed2c1620d4c5d1d32fd20b47146a3371064bdc57d',
@@ -25,7 +25,7 @@ senders AS (
         BLOCK_TIME,
         SENDER_ADDRESS_HEX AS address,
         HASH_HEX AS tx_hash
-    FROM {{ source("zksync_dune", "transactions") }}
+    FROM {{ source("starknet_dune", "transactions") }}
     WHERE DATE_TRUNC('DAY', BLOCK_TIME) >= DATE('2024-01-01')
     AND HASH_HEX NOT IN (SELECT tx_hash FROM outside_execution)
 ),

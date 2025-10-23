@@ -14,3 +14,10 @@ sources:
     database: pc_dbt_db
     tables:
       - name: sei_daily_supply_data
+  - name: sei_dune
+    schema: sei
+    database: zksync_dune
+    tables:
+      - name: transactions
+      - name: blocks
+      - name: cosmos_message_events

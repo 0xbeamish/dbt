@@ -51,7 +51,7 @@ WITH transaction_data as (
     UNION ALL
     SELECT
         tx_hash,
-        success,
+        'SUCCESS' as success,
         block_timestamp,
         raw_date,
         signer as from_address,
@@ -86,13 +86,23 @@ WITH transaction_data as (
         >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
     {% endif %}
 )
+, chain_median_txn_fee as (
+    select
+        raw_date
+        , percentile_cont(0.5) within group (order by tx_fee) as chain_median_txn_fee
+        , percentile_cont(0.5) within group (order by gas_usd) as chain_median_gas_usd
+    from transaction_data
+    group by raw_date
+)
 SELECT
     tx_hash,
     max(success) as success,
     max(block_timestamp) as block_timestamp,
-    max(raw_date) as raw_date,
+    max(transaction_data.raw_date) as raw_date,
     max(from_address) as from_address,
     max(tx_fee) as tx_fee,
+    max(chain_median_txn_fee) as chain_median_txn_fee,
+    max(chain_median_gas_usd) as chain_median_gas_usd,
     max(gas_usd) as gas_usd,
     'sei' as chain,
     max(contract_address) as contract_address,
@@ -114,5 +124,6 @@ SELECT
     max(last_updated_timestamp) as last_updated_timestamp,
     max(contract_last_updated_timestamp) as contract_last_updated_timestamp
 FROM transaction_data
+LEFT JOIN chain_median_txn_fee ON transaction_data.raw_date = chain_median_txn_fee.raw_date
 WHERE block_timestamp <= date_trunc('day', sysdate())
 GROUP BY tx_hash

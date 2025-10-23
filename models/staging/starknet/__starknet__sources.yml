@@ -4,7 +4,7 @@ sources:
     database: pc_dbt_db
     tables:
       - name: starknet_daily_supply_data
-  - name: zksync_dune
+  - name: starknet_dune
     schema: starknet
     database: zksync_dune
     tables:

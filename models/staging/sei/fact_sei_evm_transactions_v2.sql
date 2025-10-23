@@ -29,74 +29,73 @@ with
     prices as ({{ get_coingecko_price_with_latest("sei-network") }}),
     transactions AS (
         select *
-        from sei_flipside.core_evm.fact_transactions as t
+        from {{ source("sei_dune", "transactions") }} as t
         where
             1=1
         {% if is_incremental() %}
             -- this filter will only be applied on an incremental run
-            and inserted_timestamp
-            >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+            and block_time
+            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     ),
     sei_transactions as (
         select
-            tx_hash,
-            tx_succeeded,
-            block_timestamp,
-            date_trunc('day', block_timestamp) raw_date,
-            t.from_address,
-            tx_fee,
-            (tx_fee * price) gas_usd,
-            new_contracts.address as contract_address,
-            new_contracts.name,
-            new_contracts.app,
-            new_contracts.friendly_name,
-            new_contracts.sub_category,
-            new_contracts.last_updated AS contract_last_updated_timestamp,
-            inserted_timestamp,
-            case
-                when t.input_data = '0x' and t.value > 0
+            hash_hex
+            , success
+            , block_time
+            , date_trunc('day', block_time) raw_date
+            , t.from_hex
+            , (gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0) as tx_fee
+            , ((gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0) * price) as evm_gas_usd
+            , new_contracts.address as contract_address
+            , new_contracts.name
+            , new_contracts.app
+            , new_contracts.friendly_name
+            , new_contracts.sub_category
+            , block_time as contract_last_updated_timestamp
+            , case
+                when t.data_hex = '0x' and t.value > 0
                 then 'EOA'
                 when new_contracts.category is not null
                 then new_contracts.category
                 else null
-            end as category,
-            CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
-        from transactions t
-        left join new_contracts on lower(t.to_address) = lower(new_contracts.address)
+            end as category
+            , CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
+        from {{ source("sei_dune", "transactions") }} as t
+        left join new_contracts on lower(t.to_hex) = lower(new_contracts.address)
         left join prices on raw_date = prices.date
         {% if is_incremental() %}
         where
             -- this filter will only be applied on an incremental run
-            inserted_timestamp
-            >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+            block_time
+            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 
             or
             new_contracts.last_updated
-            >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
+            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
-    select
-        tx_hash,
+    select 
+        hash_hex as tx_hash,
         max(
-            case
-                when tx_succeeded = TRUE
+            case 
+                when success = TRUE
                 then 'SUCCESS'
                 else 'FAIL'
             end
         ) as status,
-        max(block_timestamp) as block_timestamp,
+        max(block_time) as block_timestamp,
         max(raw_date) as raw_date,
-        max(from_address) as from_address,
+        max(from_hex) as from_address,
         max(tx_fee) as tx_fee,
-        max(gas_usd) as gas_usd,
+        max(evm_gas_usd) as gas_usd,
         'sei' as chain,
         max(contract_address) as contract_address,
         max(name) as name,
         max(app) as app,
         max(friendly_name) as friendly_name,
         max(sub_category) as sub_category,
-        max(inserted_timestamp) as inserted_timestamp,
+        max(block_time) as inserted_timestamp,
         max(category) as category,
         null as user_type,
         null as address_life_span,

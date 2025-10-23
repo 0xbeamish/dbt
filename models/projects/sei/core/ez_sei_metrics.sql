@@ -81,6 +81,7 @@ select
     , sei_combined_fundamental_metrics.fees_native as fees_native
     , sei_combined_fundamental_metrics.fees as chain_fees
     , sei_combined_fundamental_metrics.fees as fees
+    , sei_combined_fundamental_metrics.chain_median_txn_fee as chain_median_txn_fee
     , sei_combined_fundamental_metrics.avg_txn_fee as chain_avg_txn_fee
     , sei_combined_fundamental_metrics.avg_txn_fee as avg_txn_fee
 

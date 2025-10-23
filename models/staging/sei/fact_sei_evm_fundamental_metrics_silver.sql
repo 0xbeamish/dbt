@@ -7,54 +7,53 @@
 
 with 
 min_date as (
-    select min(block_timestamp) as start_timestamp, from_address
-    from sei_flipside.core_evm.fact_transactions as t
-    group by from_address
+    select min(block_time) as start_timestamp, from_hex as from_address
+    from {{ source("sei_dune", "transactions") }}
+    group by from_hex
 ),
 new_users as (
     select
-        count(distinct from_address) as evm_new_users,
-        date_trunc('day', start_timestamp) as start_date
+        date_trunc('day', start_timestamp) as start_date,
+        count(distinct from_address) as evm_new_users
     from min_date
-    group by start_date
+    group by 1
 ),
 daa_txns as (
     select 
-        date_trunc('day', block_timestamp) as date,
-        count(DISTINCT tx_hash) as txns,
-        count(DISTINCT tx_hash) / 86400 as avg_tps,
-        count(distinct from_address) as daa
-    from sei_flipside.core_evm.fact_transactions as t
-    where date < date(sysdate()) and tx_succeeded = TRUE
+        date_trunc('day', block_time) as date,
+        count(distinct hash_hex) as txns,
+        count(distinct hash_hex) / 86400 as avg_tps,
+        count(distinct from_hex) as daa
+    from {{ source("sei_dune", "transactions") }}
+    where date < date(sysdate()) and success = TRUE
     {% if is_incremental() %}
-        and t.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
+        and block_time::date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
     group by date
 ),
 tx_fee as (
     select 
-        date_trunc('day', block_timestamp) as date,
-        sum(tx_fee) as gas
-    from sei_flipside.core_evm.fact_transactions as t
+        date_trunc('day', block_time) as date
+        , sum((gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0)) / 1e18 as gas
+        from {{ source("sei_dune", "transactions") }}
     where date < date(sysdate())
     {% if is_incremental() %}
-        and t.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
+        and block_time::date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
     group by date
 ),
 prices as ({{ get_coingecko_price_with_latest("sei-network") }})
 select
-    daa_txns.date,
-    txns as evm_txns, 
-    daa as evm_daa,
-    avg_tps as evm_avg_tps,
-    gas as evm_gas,
-    gas * price as evm_gas_usd,
-    (daa - evm_new_users) as evm_returning_users,
-    evm_new_users
-from daa_txns 
+    daa_txns.date
+    , txns as evm_txns
+    , daa as evm_daa
+    , avg_tps as evm_avg_tps
+    , gas as evm_gas
+    , gas * price as evm_gas_usd
+    , (daa - coalesce(evm_new_users, 0)) as evm_returning_users
+    , evm_new_users
+from daa_txns
 left join new_users on daa_txns.date = new_users.start_date
 left join tx_fee on daa_txns.date = tx_fee.date
 left join prices on daa_txns.date = prices.date
 where daa_txns.date < date(sysdate())
-order by date desc

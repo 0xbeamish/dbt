@@ -4,15 +4,16 @@
         unique_key="date",
     )
 }}
-select 
-    date(a.block_timestamp) as date, 
-    avg(datediff(second,a.block_timestamp, b.block_timestamp)) as evm_avg_block_time
-from sei_flipside.core_evm.fact_blocks a, sei_flipside.core_evm.fact_blocks b
-where a.block_number = b.block_number-1 
-and date(a.block_timestamp) < date(sysdate())
-and date(b.block_timestamp) < date(sysdate())
+select
+    date(a.time) as date
+    , avg(datediff(second, a.time, b.time)) as evm_avg_block_time
+from {{ source("sei_dune", "blocks") }} a
+join {{ source("sei_dune", "blocks") }} b
+  on a.number = b.number - 1
+where date(a.time) < date(sysdate())
+  and date(b.time) < date(sysdate())
 {% if is_incremental() %}
-    and a.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
-    and b.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
+    and a.time >= (select dateadd('day', -3, max(date)) from {{ this }})
+    and b.time >= (select dateadd('day', -3, max(date)) from {{ this }})
 {% endif %}
 group by 1

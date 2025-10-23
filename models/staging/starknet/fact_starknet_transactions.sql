@@ -48,8 +48,8 @@ select
     new_contracts.sub_category,
     new_contracts.category --EOA Transfers are more complicated on Starknet
 
-from zksync_dune.starknet.transactions t1
-left join zksync_dune.starknet.calls t2 
+from {{ source("starknet_dune", "transactions") }} t1
+left join {{ source("starknet_dune", "calls") }} t2 
     on t1.transaction_hash_hex = t2.transaction_hash_hex
     and t1.sender_address_hex = t2.caller_address_hex
     and callstack_index = [0]
