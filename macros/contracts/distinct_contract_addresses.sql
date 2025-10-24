@@ -42,8 +42,8 @@
         group by contract_address
         union all
         select min(block_timestamp) as block_timestamp, attribute_value as contract_address
-        from {{ chain }}_flipside.core.fact_msg_attributes
-        where substr(msg_type, 1, 4) = 'wasm'
+        from {{ref("fact_sei_message_events")}}
+        where substr(event_type, 1, 4) = 'wasm'
         and substr(attribute_value, 1, 4) = 'sei1'
             {% if is_incremental() %}
                 and block_timestamp

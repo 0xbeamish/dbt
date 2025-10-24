@@ -9,44 +9,43 @@ with
             symbol,
             decimals
         from prices
-    ), token_transfers as (
-        select
-            ft.block_timestamp,
-            ft.block_id as block_number,
-            ft.tx_id as transaction_hash,
-            lower(ft.currency) as contract_address,
-            case 
-                when lower(transfer_type) = 'ibc_transfer_in' then '0x0000000000000000000000000000000000000000'
-                else ft.sender
-            end as from_address,
-            case 
-                when lower(transfer_type) = 'ibc_transfer_out' then '0x0000000000000000000000000000000000000000'
-                else ft.receiver
-            end as to_address,
-            ft.amount as amount_raw,
-            ft.fact_transfers_id as unique_id
-        from sei_flipside.core.fact_transfers ft
-        where tx_succeeded = true
+    )
+    , token_transfers AS (
+        select 
+            block_number
+            , block_timestamp
+            , transaction_hash
+            , message_index as transaction_index
+            , event_index
+            , event_type
+            , case when ibc_in_transfers.transaction_hash is null then coalesce(from_address, '0x0000000000000000000000000000000000000000') else '0x0000000000000000000000000000000000000000' end as from_address
+            , case when ibc_out_transfers.transaction_hash is null then coalesce(to_address, '0x0000000000000000000000000000000000000000') else '0x0000000000000000000000000000000000000000' end as to_address
+            , amount_raw
+            , contract_address
+        from {{ref("fact_sei_wasm_decoded_transfers")}}
+        left join {{ref("fact_sei_ibc_transfers_in")}} ibc_in_transfers using(transaction_hash, message_index)
+        left join {{ref("fact_sei_ibc_transfers_out")}} ibc_out_transfers using(transaction_hash, message_index)
         {% if is_incremental() %}
-            and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+            where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
-)
-select
+    )
+SELECT
     block_timestamp
     , block_number
-    , row_number() over (partition by transaction_hash order by unique_id) as event_index
     , transaction_hash
-    , token_transfers.contract_address
+    , transaction_index
+    , event_index
     , from_address
     , to_address
+    , token_transfers.contract_address
     , amount_raw
     , amount_raw / pow(10, contract_addresses.decimals) as amount_native
     , amount_native * prices.price as amount
-    , prices.price
-from token_transfers
+    , prices.price as price
+FROM token_transfers
+left join contract_addresses
+    on token_transfers.contract_address = contract_addresses.contract_address
 left join prices
     on token_transfers.block_timestamp::date = prices.date
-    and lower(token_transfers.contract_address) = lower(prices.contract_address)
-left join contract_addresses
-    on lower(token_transfers.contract_address) = lower(contract_addresses.contract_address)
+    and token_transfers.contract_address = prices.contract_address
 where amount_raw > 0
