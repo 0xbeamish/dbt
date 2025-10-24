@@ -1,0 +1,99 @@
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="BACKED_FINANCE",
+        database="BACKED_FINANCE",
+        schema="core",
+        alias="ez_metrics",
+        incremental_strategy="merge",
+        unique_key="date",
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=var("full_refresh", false),
+        tags=["ez_metrics"],
+    )
+}}
+
+{% set backfill_date = var("backfill_date", None) %}
+
+WITH 
+    tokenized_market_cap AS (
+        SELECT 
+            date
+            , SUM(balance) AS tokenized_market_cap
+        FROM {{ ref("fact_xstocks_balances") }}
+        GROUP BY 1
+    )
+    , unique_holders AS (
+        SELECT
+            date
+            , SUM(unique_holders) AS unique_holders
+        FROM {{ ref("fact_xstocks_holder_count") }}
+        GROUP BY 1
+    )
+    , dex_volumes AS (
+        SELECT
+            date
+            , SUM(dex_volumes) AS dex_volumes
+            , SUM(COALESCE(dex_volumes_native, 0)) / NULLIF(SUM(COALESCE(equity_volumes_native, 0)), 0) AS dex_to_equity_volume_ratio
+        FROM {{ ref("fact_xstocks_agg_volumes") }}
+        GROUP BY 1
+    )
+    , net_flows AS (
+        SELECT
+            date
+            , SUM(mints - burns) AS net_supply_change
+            , SUM(mints_native - burns_native) AS net_supply_change_native
+        FROM {{ ref("fact_xstocks_net_flows") }}
+        GROUP BY 1
+    )
+    , arb_opportunities AS (
+        SELECT
+            date
+            , AVG(equity_close - tokenized_close) AS arbitrage_opportunity
+        FROM {{ ref("fact_xstocks_arbitrage_metrics") }}
+        GROUP BY 1
+    )
+    , kamino_tvl AS (
+        SELECT
+            date
+            , SUM(balance_native) AS balance_native
+            , SUM(balance) AS balance
+        FROM {{ ref("fact_xstocks_kamino_tvl") }}
+        GROUP BY 1
+    )
+    , date_spine AS (
+        SELECT
+            date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= (SELECT MIN(date) FROM tokenized_market_cap)
+          AND date < TO_DATE(SYSDATE())
+    )
+SELECT
+    ds.date
+    , 'backed_finance' AS artemis_id
+    , tm.tokenized_market_cap
+    , tm.tokenized_market_cap - LAG(tm.tokenized_market_cap) OVER (ORDER BY ds.date) AS tokenized_market_cap_net_change
+    , uh.unique_holders AS token_holder_count
+    , dv.dex_volumes
+    , dv.dex_to_equity_volume_ratio
+    , nf.net_supply_change
+    , nf.net_supply_change_native
+    , ao.arbitrage_opportunity
+    , k.balance_native AS lending_supply_native
+    , k.balance AS lending_supply
+
+    -- timestamp columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
+FROM date_spine ds
+LEFT JOIN tokenized_market_cap tm ON ds.date = tm.date
+LEFT JOIN unique_holders uh ON ds.date = uh.date
+LEFT JOIN dex_volumes dv ON ds.date = dv.date
+LEFT JOIN net_flows nf ON ds.date = nf.date
+LEFT JOIN arb_opportunities ao ON ds.date = ao.date
+LEFT JOIN kamino_tvl k ON ds.date = k.date
+WHERE true
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+AND ds.date < TO_DATE(SYSDATE())

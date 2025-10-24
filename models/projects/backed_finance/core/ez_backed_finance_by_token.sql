@@ -1,0 +1,115 @@
+{{
+    config(
+        materialized = 'table',
+        snowflake_warehouse = 'BACKED_FINANCE',
+        database = 'BACKED_FINANCE',
+        schema = 'core',
+        tags=["ez_metrics"],
+        alias = 'ez_metrics_by_token'
+    )
+}}
+
+WITH 
+    tokenized_market_cap AS (
+        SELECT 
+            date
+            , LOWER(token) AS token
+            , SUM(balance) AS tokenized_market_cap
+        FROM {{ ref("fact_xstocks_balances") }}
+        GROUP BY 1, 2
+    )
+    , unique_holders AS (
+        SELECT
+            date
+            , LOWER(token) AS token
+            , SUM(unique_holders) AS token_holder_count
+        FROM {{ ref("fact_xstocks_holder_count") }}
+        GROUP BY 1, 2
+    )
+    , dex_volumes AS (
+        SELECT
+            date
+            , LOWER(token) AS token
+            , AVG(dex_volumes_native) / AVG(equity_volumes_native) AS dex_to_equity_volume_ratio
+            , SUM(dex_volumes) AS dex_volumes 
+        FROM {{ ref("fact_xstocks_agg_volumes") }}
+        GROUP BY 1, 2
+    )
+    , net_flows AS (
+        SELECT
+            date
+            , LOWER(token) AS token
+            , SUM(mints - burns) AS net_supply_change
+            , SUM(mints_native - burns_native) AS net_supply_change_native
+        FROM {{ ref("fact_xstocks_net_flows") }}
+        GROUP BY 1, 2
+    )
+    , arb_opportunities AS (
+        SELECT
+            date
+            , LOWER(token) AS token
+            , AVG(tokenized_close - equity_close) AS arbitrage_opportunity
+        FROM {{ ref("fact_xstocks_arbitrage_metrics") }}
+        GROUP BY 1, 2
+    )
+    , kamino_tvl AS (
+        SELECT
+            date
+            , LOWER(token) AS token
+            , SUM(balance_native) AS balance_native
+            , SUM(balance) AS balance
+        FROM {{ ref("fact_xstocks_kamino_tvl") }}
+        GROUP BY 1, 2
+    )
+    , date_ticker_spine AS (
+        SELECT
+            date,
+            LOWER(token) AS token
+        FROM {{ ref("dim_date_spine") }}
+        CROSS JOIN (
+            SELECT DISTINCT LOWER(token) AS token
+            FROM (
+                SELECT LOWER(token) AS token FROM tokenized_market_cap
+                UNION
+                SELECT LOWER(token) AS token FROM unique_holders
+                UNION
+                SELECT LOWER(token) AS token FROM dex_volumes
+                UNION
+                SELECT LOWER(token) AS token FROM net_flows
+                UNION
+                SELECT LOWER(token) AS token FROM arb_opportunities
+                UNION
+                SELECT LOWER(token) AS token FROM kamino_tvl
+            )
+        )
+        WHERE date >= (SELECT MIN(date) FROM net_flows)
+        AND date < TO_DATE(SYSDATE())
+    )
+    , tokenized_market_cap_net_change AS (
+        SELECT
+            date
+            , token
+            , tokenized_market_cap - LAG(tokenized_market_cap) OVER (PARTITION BY token ORDER BY date) AS tokenized_market_cap_net_change
+        FROM tokenized_market_cap
+    )
+SELECT
+    dts.date
+    , dts.token
+    , tm.tokenized_market_cap
+    , tmc.tokenized_market_cap_net_change
+    , uh.token_holder_count
+    , k.balance_native AS lending_supply_native
+    , k.balance AS lending_supply
+    , dv.dex_volumes
+    , dv.dex_to_equity_volume_ratio
+    , nf.net_supply_change
+    , nf.net_supply_change_native
+    , ao.arbitrage_opportunity
+FROM date_ticker_spine dts
+LEFT JOIN tokenized_market_cap tm ON dts.date = tm.date AND dts.token = tm.token
+LEFT JOIN tokenized_market_cap_net_change tmc ON dts.date = tmc.date AND dts.token = tmc.token
+LEFT JOIN unique_holders uh ON dts.date = uh.date AND dts.token = uh.token
+LEFT JOIN kamino_tvl k ON dts.date = k.date AND dts.token = k.token
+LEFT JOIN dex_volumes dv ON dts.date = dv.date AND dts.token = dv.token
+LEFT JOIN net_flows nf ON dts.date = nf.date AND dts.token = nf.token
+LEFT JOIN arb_opportunities ao ON dts.date = ao.date AND dts.token = ao.token

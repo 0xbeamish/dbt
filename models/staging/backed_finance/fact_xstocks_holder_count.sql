@@ -1,0 +1,30 @@
+{{ 
+    config(
+        materialized="incremental",
+        incremental_strategy="merge",
+        unique_key=["date", "token"],
+        snowflake_warehouse="BACKED_FINANCE",
+    )
+}}
+
+WITH token_account_balances AS (
+    SELECT
+        b.date
+        , b.token
+        , b.address AS token_account
+        , b.balance_native
+        , f.owner AS owner
+    FROM {{ ref("fact_xstocks_balances") }} b
+    INNER JOIN {{ source("SOLANA_FLIPSIDE", "fact_token_account_owners") }} f
+        ON LOWER(b.address) = LOWER(f.account_address)
+    {% if is_incremental() %}
+        where b.date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
+)
+SELECT
+    date
+    , token
+    , COUNT(DISTINCT owner) as unique_holders
+FROM token_account_balances
+WHERE balance_native > 0
+GROUP BY 1, 2
