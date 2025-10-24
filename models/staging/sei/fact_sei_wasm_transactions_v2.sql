@@ -69,7 +69,7 @@ with
                         then 'sei_oracle_votes'
                     when event_type = 'instantiate' AND attribute_key = 'contract_address' then 'sei_create_contract'
                     when event_type = 'message' AND attribute_key = 'action' AND attribute_value = '/cosmos.gov.v1beta1.MsgVote' then 'sei_governance_votes'
-                    when event_type = 'message' and attribute_key = 'module' and attribute_key = 'staking' then 'sei_staking'
+                    when event_type = 'message' and attribute_key = 'module' and attribute_value = 'staking' then 'sei_staking'
                     when event_type = 'message' and attribute_key = 'module' and attribute_value = 'oracle' then 'sei_oracle'
                     when event_type = 'withdraw_rewards' then 'sei_staking_withdraw'
                     when event_type = 'aggregate_vote' then 'sei_voting'
@@ -169,6 +169,7 @@ with
     )
     SELECT
         tx_hash
+        , 'TRUE' as success
         , max(block_timestamp) as block_timestamp
         , max(raw_date) as raw_date
         , max(signer) as signer

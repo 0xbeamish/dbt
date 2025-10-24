@@ -33,7 +33,7 @@ with
             count(DISTINCT hash_hex) as txns,
             count(distinct from_hex) as daa,
             sum(tx_fee) as gas,
-            count(DISTINCT tx_id) / 86400 as avg_tps
+            count(DISTINCT hash_hex) / 86400 as avg_tps
         from sei_raw_data
         group by date
     ),

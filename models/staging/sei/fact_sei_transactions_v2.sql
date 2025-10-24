@@ -51,7 +51,7 @@ WITH transaction_data as (
     UNION ALL
     SELECT
         tx_hash,
-        'TRUE' as success,
+        success,
         block_timestamp,
         raw_date,
         signer as from_address,
