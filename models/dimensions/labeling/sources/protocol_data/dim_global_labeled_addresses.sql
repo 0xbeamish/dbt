@@ -12,6 +12,7 @@ with unioned_labels as (
     {{ dbt_utils.union_relations(
         relations=[
                 ref("fact_jitosol_stake_accounts"),
+                ref("dim_nodeops_tagged_addresses"),
                 ref("fact_orca_treasury_accounts"),
                 ref("fact_maple_treasury_accounts"),
                 ref("fact_jupitersol_stake_accounts"),
