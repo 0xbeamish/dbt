@@ -54,6 +54,7 @@ with
             , total_supply_native
             , issued_supply_native AS outstanding_supply_native
             , circulating_supply_native
+            , emissions_native as gross_emissions_native
         from {{ ref("fact_aptos_supply") }}
     )   
     , date_spine as (
@@ -108,6 +109,7 @@ select
     , supply_metrics.total_supply_native
     , supply_metrics.outstanding_supply_native
     , supply_metrics.circulating_supply_native
+    , supply_metrics.gross_emissions_native
 
     -- Turnover Metrics
     , market_metrics.token_turnover_circulating
