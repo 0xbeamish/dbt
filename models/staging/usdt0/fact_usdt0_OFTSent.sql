@@ -6,10 +6,12 @@
             ref("fact_usdt0_berachain_event_OFTSent"),
             ref("fact_usdt0_ethereum_event_OFTSent"),
             ref("fact_usdt0_hyperevm_event_OFTSent"),
-            ref("fact_usdt0_optimism_event_OFTSent"),
-            ref("fact_usdt0_unichain_event_OFTSent"),
             ref("fact_usdt0_ink_event_OFTSent"),
             ref("fact_usdt0_plasma_event_OFTSent"),
+            ref("fact_usdt0_polygon_event_OFTSent"),
+            ref("fact_usdt0_optimism_event_OFTSent"),
+            ref("fact_usdt0_sei_event_OFTSent"),
+            ref("fact_usdt0_unichain_event_OFTSent"),
         ],
     )
 }}
