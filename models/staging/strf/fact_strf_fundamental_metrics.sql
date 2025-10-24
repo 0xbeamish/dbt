@@ -24,6 +24,7 @@ with source_data as (
     FROM {{ ref('dim_date_spine') }} ds
     WHERE ds.date >= (select min(date) from share_price_volume)
     and ds.date <= to_date(sysdate())
+    and dayofweek(ds.date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 )
 , data_with_date_spine as (
     select 

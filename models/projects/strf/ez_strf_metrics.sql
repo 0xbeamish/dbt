@@ -26,7 +26,6 @@ select
     , historical_volatility
     , yield
     , notional_value
-    , num_of_shares_issued
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
