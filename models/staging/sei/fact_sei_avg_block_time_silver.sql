@@ -1,14 +1,14 @@
 {{ config(materialized="incremental", unique_key="date") }}
 
 select 
-    date(a.block_timestamp) as date, 
-    avg(datediff(second,a.block_timestamp, b.block_timestamp)) as wasm_avg_block_time
-from sei_flipside.core.fact_blocks a, sei_flipside.core.fact_blocks b
-where a.block_id = b.block_id-1 
-and date(a.block_timestamp) < date(sysdate()) 
-and date(b.block_timestamp) < date(sysdate())
+    date(a.time) as date, 
+    avg(datediff(second,a.time, b.time)) as wasm_avg_block_time
+from {{ source("sei_dune", "blocks") }} a, {{ source("sei_dune", "blocks") }} b
+where a.number = b.number-1 
+and date(a.time) < date(sysdate()) 
+and date(b.time) < date(sysdate())
 {% if is_incremental() %}
-    and a.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
-    and b.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
+    and a.time >= (select dateadd('day', -3, max(date)) from {{ this }})
+    and b.time >= (select dateadd('day', -3, max(date)) from {{ this }})
 {% endif %}
 group by 1
