@@ -83,6 +83,14 @@ with bme_reward_types_cte as (
         where date between '2022-12-20' and to_date(sysdate())
     )
 , market_metrics as ({{ get_coingecko_metrics("hivemapper") }})
+, supply_transform as (
+    select
+        ds.date
+        , sum(coalesce(stats.mints_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(stats.burn_native, 0)) over (order by ds.date) as circulating_supply_native
+    from date_spine ds
+    left join stats on ds.date = stats.date
+    left join daily_supply_data on ds.date = daily_supply_data.date
+)
 
 SELECT
     date_spine.date
@@ -120,7 +128,7 @@ SELECT
     , daily_supply_data.premine_unlocks_native as premine_unlocks_native
     , coalesce(stats.burn_native, 0) as burns_native
     , coalesce(stats.mints_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(stats.burn_native, 0) as net_supply_change_native
-    , sum(coalesce(stats.mints_native, 0) + coalesce(daily_supply_data.premine_unlocks_native, 0) - coalesce(stats.burn_native, 0)) over (order by daily_supply_data.date) as circulating_supply_native
+    , supply_transform.circulating_supply_native
 
     -- Timestamp Columns
     , sysdate() as created_on
@@ -130,6 +138,7 @@ left join market_metrics on date_spine.date = market_metrics.date
 left join stats on date_spine.date = stats.date
 left join km_data on date_spine.date = km_data.date
 left join daily_supply_data on date_spine.date = daily_supply_data.date
+left join supply_transform on date_spine.date = supply_transform.date
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
