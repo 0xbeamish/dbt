@@ -26,22 +26,22 @@ with
         where chain = 'sei'
     ), msg_attributes AS (
         select
-            tx_id
-            , event_type
-            , attribute_key
-            , attribute_value
-        from {{ source("sei_dune", "cosmos_message_events") }}
+            tx_id,
+            msg_type,
+            attribute_key,
+            attribute_value
+        from sei_flipside.core.fact_msg_attributes
         where
             1=1
         {% if is_incremental() %}
-            AND _ingested_at >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+            AND inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
         {% endif %}
     ), evm_txs AS (
         select
             distinct tx_id
         from msg_attributes
         where
-            event_type ='message' and attribute_key = 'action' and ATTRIBUTE_VALUE = '/seiprotocol.seichain.evm.MsgEVMTransaction'
+            msg_type ='message' and attribute_key = 'action' and ATTRIBUTE_VALUE = '/seiprotocol.seichain.evm.MsgEVMTransaction'
     ),
     prices as (
         select date as price_date, shifted_token_price_usd as price
@@ -59,32 +59,33 @@ with
         SELECT
             max(block_timestamp) as block_timestamp,
             max(date(block_timestamp)) as raw_date,
+            max(tx_succeeded) as tx_succeeded,
             tx_id,
             max (case when attribute_key in ('_contract_address', 'contract_address') then attribute_value else null end) as contract_address_1,
             max (
                 case
-                    when event_type = 'transfer' then 'sei_token_transfer'
-                    when event_type = 'ibc_transfer' then 'sei_ibc_transfer'
-                    when event_type = 'message' AND attribute_key = 'action' AND attribute_value = '/seiprotocol.seichain.oracle.MsgAggregateExchangeRateVote'
+                    when msg_type = 'transfer' then 'sei_token_transfer'
+                    when msg_type = 'ibc_transfer' then 'sei_ibc_transfer'
+                    when msg_type = 'message' AND attribute_key = 'action' AND attribute_value = '/seiprotocol.seichain.oracle.MsgAggregateExchangeRateVote'
                         then 'sei_oracle_votes'
-                    when event_type = 'instantiate' AND attribute_key = 'contract_address' then 'sei_create_contract'
-                    when event_type = 'message' AND attribute_key = 'action' AND attribute_value = '/cosmos.gov.v1beta1.MsgVote' then 'sei_governance_votes'
-                    when event_type = 'message' and attribute_key = 'module' and attribute_value = 'staking' then 'sei_staking'
-                    when event_type = 'message' and attribute_key = 'module' and attribute_value = 'oracle' then 'sei_oracle'
-                    when event_type = 'withdraw_rewards' then 'sei_staking_withdraw'
-                    when event_type = 'aggregate_vote' then 'sei_voting'
-                    when event_type = 'coin_spent' then 'sei_staking_coin_spent'
-                    when event_type in ('delegate','redelegate','unbond','create_validator') then 'sei_staking'
+                    when msg_type = 'instantiate' AND attribute_key = 'contract_address' then 'sei_create_contract'
+                    when msg_type = 'message' AND attribute_key = 'action' AND attribute_value = '/cosmos.gov.v1beta1.MsgVote' then 'sei_governance_votes'
+                    when msg_type = 'message' and attribute_key = 'module' and attribute_key = 'staking' then 'sei_staking'
+                    when msg_type = 'message' and attribute_key = 'module' and attribute_value = 'oracle' then 'sei_oracle'
+                    when msg_type = 'withdraw_rewards' then 'sei_staking_withdraw'
+                    when msg_type = 'aggregate_vote' then 'sei_voting'
+                    when msg_type = 'coin_spent' then 'sei_staking_coin_spent'
+                    when msg_type in ('delegate','redelegate','unbond','create_validator') then 'sei_staking'
                     else null
                 end
             ) as contract_address_2,
-            max(_ingested_at) as _ingested_at
+            max(inserted_timestamp) as inserted_timestamp
         FROM
-            {{ source("sei_dune", "cosmos_message_events") }}
+            sei_flipside.core.fact_msg_attributes
         WHERE
             1=1
         {% if is_incremental() %}
-            AND _ingested_at >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+            AND inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
         {% endif %}
         GROUP BY tx_id
     ),
@@ -93,8 +94,9 @@ with
             tx_id as tx_hash
             , block_timestamp
             , raw_date
+            , tx_succeeded
             , coalesce(contract_address_1, contract_address_2) as contract_address
-            , _ingested_at
+            , inserted_timestamp
         FROM
             msg_atts_base
     ),
@@ -113,7 +115,7 @@ with
             new_contracts as t3
             ON LOWER(t1.contract_address) = LOWER(t3.address)
         {% if is_incremental() %}
-            WHERE _ingested_at >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
+            WHERE inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
             or
             t3.last_updated
                 >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
@@ -121,35 +123,36 @@ with
     ), sei_transactions_base AS (
         SELECT
             *
-        FROM {{ source("sei_dune", "transactions") }} as t2
+        FROM sei_flipside.core.fact_transactions as t2
         WHERE
             1=1
             {% if is_incremental() %}
                 AND
-                    t2.block_time >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+                    t2.inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
             {% endif %}
     ), sei_transactions as (
         SELECT
             t1.tx_hash
             , t1.block_timestamp
             , t1.raw_date
+            , t1.tx_succeeded as success
             , t1.contract_address
             , t1.name
             , t1.app
             , t1.friendly_name
             , t1.sub_category
             , t1.category
-            , t2.from_hex as signer
-            , (gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0) as tx_fee
-            , tx_fee * t4.price as gas_usd
-            , t1._ingested_at
+            , t2.tx_from as signer
+            , (split(t2.fee, 'usei')[0] / pow(10, 6)) as tx_fee
+            , (split(t2.fee, 'usei')[0] / pow(10, 6)) * t4.price as gas_usd
+            , t1.inserted_timestamp
             , CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
             , t1.last_updated AS contract_last_updated_timestamp
         FROM
             incremental_transaction_contract_data as t1
         LEFT JOIN
             sei_transactions_base t2
-            ON t1.tx_hash = t2.hash_hex
+            ON t1.tx_hash = t2.tx_id
         LEFT JOIN
             prices as t4
             ON t1.raw_date = t4.price_date
@@ -157,19 +160,19 @@ with
             t1.block_timestamp < date(sysdate())
             {% if is_incremental() %}
             AND
-            (t2.block_time >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+            (t2.inserted_timestamp >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
                 or
-                t1._ingested_at
+                t1.last_updated
                 >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }}))
             {% endif %}
-            AND hash_hex NOT IN (
+            AND tx_id NOT IN (
                 SELECT tx_id
                 FROM evm_txs e
             )
     )
     SELECT
         tx_hash
-        , 'TRUE' as success
+        , max(success) as success
         , max(block_timestamp) as block_timestamp
         , max(raw_date) as raw_date
         , max(signer) as signer
@@ -181,7 +184,7 @@ with
         , max(app) as app
         , max(friendly_name) as friendly_name
         , max(sub_category) as sub_category
-        , max(_ingested_at) as inserted_timestamp
+        , max(inserted_timestamp) as inserted_timestamp
         , max(category) as category
         , null as user_type
         , null as address_life_span

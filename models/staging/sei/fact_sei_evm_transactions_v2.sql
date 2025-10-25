@@ -45,8 +45,8 @@ with
             , block_time
             , date_trunc('day', block_time) raw_date
             , t.from_hex
-            , (gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0) as tx_fee
-            , ((gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0) * price) as evm_gas_usd
+            , (gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18 AS tx_fee
+            , ((gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18) * price AS evm_gas_usd
             , new_contracts.address as contract_address
             , new_contracts.name
             , new_contracts.app
