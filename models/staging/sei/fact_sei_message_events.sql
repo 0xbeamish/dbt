@@ -1,6 +1,6 @@
 {{
     config(
-        snowflake_warehouse="SEI",
+        snowflake_warehouse="SEI_LG",
         materialized="incremental",
         unique_key=["transaction_hash", "message_index", "event_index", 'attribute_index'],
         incremental_predicates = [

@@ -1,4 +1,4 @@
-{{ config(snowflake_warehouse="SEI", materialized="incremental", unique_key=["transaction_hash", "event_index"]) }}
+{{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "event_index"]) }}
 
 with evm_transfers as (
     select
