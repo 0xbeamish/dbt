@@ -43,6 +43,15 @@ with fees_revenue_data as (
         circulating_supply
     from {{ ref('fact_flow_daily_supply_data') }}
 )
+
+, outstanding_supply_data as (
+    select
+        date,
+        total_supply_native,
+        outstanding_supply_native,
+        circulating_supply_native
+    from {{ ref("fact_flow_outstanding_supply_data") }}
+)
 , date_spine as (
     select
         ds.date
@@ -94,11 +103,13 @@ select
     , github_data.weekly_developers_sub_ecosystem
 
     -- Supply Metrics
+    , outstanding_supply_data.total_supply_native
+    , outstanding_supply_data.outstanding_supply_native
+    , outstanding_supply_data.circulating_supply_native
     , daily_supply_data.emissions_native
     , daily_supply_data.premine_unlocks_native
     , daily_supply_data.burns_native
     , daily_supply_data.net_supply_change_native
-    , daily_supply_data.circulating_supply as circulating_supply_native
 
     -- Timestamp Columns
     , sysdate() as created_on
@@ -111,6 +122,7 @@ left join daily_supply_data on date_spine.date = daily_supply_data.date
 left join defillama_data on date_spine.date = defillama_data.date
 left join github_data on date_spine.date = github_data.date
 left join nft_metrics on date_spine.date = nft_metrics.date
+left join outstanding_supply_data on date_spine.date = outstanding_supply_data.date
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
