@@ -1,4 +1,4 @@
-{{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "message_index"]) }}
+{{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "message_index", "event_index"]) }}
 WITH base_atts AS (
 
     SELECT
@@ -55,6 +55,8 @@ WITH base_atts AS (
     WHERE all_packets.event_type = 'send_packet'
 )
 SELECT
+    A.block_number,
+    A.block_timestamp,
     A.transaction_hash,
     A.message_index,
     A.event_index,
@@ -70,6 +72,8 @@ JOIN successful_sends b
     AND A.message_index = b.message_index
 WHERE A.event_type = 'ibc_transfer'
 GROUP BY
+    A.block_number,
+    A.block_timestamp,
     A.transaction_hash,
     A.message_index,
     A.event_index

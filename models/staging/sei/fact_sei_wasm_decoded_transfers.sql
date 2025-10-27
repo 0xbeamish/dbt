@@ -1,4 +1,4 @@
-{{ config(snowflake_warehouse="SEI", materialized="incremental", unique_key=["transaction_hash", "message_index"]) }}
+{{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "message_index", "wasm_event_index"]) }}
 WITH base_atts AS (
 
     SELECT

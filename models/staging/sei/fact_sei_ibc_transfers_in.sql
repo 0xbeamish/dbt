@@ -1,4 +1,4 @@
-{{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "message_index"]) }}
+{{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "message_index", "event_index"]) }}
 WITH base_atts AS (
     SELECT
         block_number,
@@ -22,6 +22,8 @@ WITH base_atts AS (
     {% endif %}
 )
 SELECT
+    block_number,
+    block_timestamp,
     transaction_hash,
     message_index,
     event_index,
@@ -39,6 +41,8 @@ FROM base_atts
 WHERE event_type = 'write_acknowledgement'
     AND attribute_key = 'packet_data'
 GROUP BY
+    block_number,
+    block_timestamp,
     transaction_hash,
     event_index,
     message_index
