@@ -1,4 +1,9 @@
-{{ config(materialized="incremental", unique_key="unique_id", snowflake_warehouse="STABLECOIN_V2_LG") }}
+{{ config(
+    materialized="incremental"
+    , unique_key="unique_id"
+    , snowflake_warehouse="STABLECOIN_V2_LG"
+    , cluster_by=["date", "chain", "symbol", "artemis_category_id"]
+) }}
 
 {% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma'] %}
 {% set list_stablecoin_address = var('list_stablecoin_address', []) %}
