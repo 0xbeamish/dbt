@@ -45,8 +45,8 @@ column_definitions:
     description: "The total value locked in a protocol"
 
 models:
-  - name: ez_figure_heloc_metrics
-    description: "This table stores metrics for the FIGURE_HELOC protocol"
+  - name: ez_figr_heloc_metrics
+    description: "This table stores metrics for the FIGR_HELOC protocol"
     columns:
       - *fdmc
       - *market_cap
