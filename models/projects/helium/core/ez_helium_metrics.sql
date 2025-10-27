@@ -43,6 +43,10 @@ with
         select date, mints_native
         from {{ ref("fact_helium_mints") }}
     ),
+    buyback_data as (
+        select date, buybacks, buybacks_native
+        from {{ ref("fact_helium_buybacks") }}
+    ),
     daily_supply_data as (
         select * from {{ ref("fact_helium_daily_supply_data") }}
     )
@@ -88,6 +92,10 @@ select
     , hnt_supply_metrics.total_supply_native
     , hnt_supply_metrics.outstanding_supply_native
     , hnt_supply_metrics.circulating_supply_native
+
+    -- Buyback Metrics
+    , buyback_data.buybacks
+    , buyback_data.buybacks_native
     
     -- Other Metrics
     , price_data.token_turnover_circulating
@@ -105,6 +113,7 @@ left join new_hotspot_onboards_data using (date)
 left join mints_data using (date)
 left join daily_supply_data using (date)
 left join hnt_supply_metrics using (date)
+left join buyback_data using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
