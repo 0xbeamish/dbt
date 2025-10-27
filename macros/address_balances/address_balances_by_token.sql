@@ -50,8 +50,13 @@
             from credit_debit
             {% if is_incremental() %}
                 union all
-                select address, contract_address, block_timestamp, token_balance as flow
-                from pc_dbt_db.prod.dim_{{ chain }}_current_balances
+                select cb.address, cb.contract_address, cb.block_timestamp, cb.token_balance as flow
+                from pc_dbt_db.prod.dim_{{ chain }}_current_balances cb
+                -- should only need to get current balances for addresses that had a recent credit or debit
+                where exists (
+                    select 1 from credit_debit cd
+                    where cd.address = cb.address
+                )
             {% endif %}
         )
     select
@@ -60,7 +65,8 @@
         block_timestamp,
         sum(flow) over (
             partition by contract_address, address order by block_timestamp
-        ) as balance_token
+        ) as balance_token,
+        LEFT(address, 5) as address_prefix
     from credit_debits_and_latest_balances
 
 {% endmacro %}

@@ -5,6 +5,7 @@
     config(
         materialized="table",
         snowflake_warehouse="TON_MD",
+        incremental_predicates = ["DBT_INTERNAL_DEST.address_prefix = DBT_INTERNAL_SOURCE.address_prefix"]
     )
 }}
 

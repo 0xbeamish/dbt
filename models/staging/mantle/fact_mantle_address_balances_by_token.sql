@@ -6,6 +6,7 @@
         materialized="incremental",
         unique_key=["address", "contract_address", "block_timestamp"],
         snowflake_warehouse="MANTLE",
+        incremental_predicates = ["DBT_INTERNAL_DEST.address_prefix = DBT_INTERNAL_SOURCE.address_prefix"]
     )
 }}
 
