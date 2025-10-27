@@ -27,7 +27,7 @@ with metrics as (
         , loan_payments_count
         , loan_payments
         , circulating_supply
-    from {{ ref("fact_figure_heloc_fundamental_metrics") }}
+    from {{ ref("fact_figr_heloc_fundamental_metrics") }}
 )
 , date_spine as (
     select date
