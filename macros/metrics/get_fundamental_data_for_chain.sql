@@ -52,7 +52,7 @@
                 count(*) txns,
                 sum(gas_usd) / count(*) as avg_txn_fee,
                 count(distinct from_address) dau,
-                median(gas_usd) as median_txn_fee
+                median(case when gas_usd is not null and gas_usd > 0 then gas_usd else null end) as median_txn_fee
             from {{ ref(model_name) }} as t
             where raw_date::date < to_date(sysdate())
             group by t.raw_date
