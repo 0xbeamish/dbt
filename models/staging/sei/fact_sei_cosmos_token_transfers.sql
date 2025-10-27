@@ -1,4 +1,4 @@
-{{ config(snowflake_warehouse="SEI", materialized="incremental", unique_key=["transaction_hash", "event_index"]) }}
+{{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "event_index"]) }}
 
 with 
     prices as ({{get_multiple_coingecko_price_with_latest('sei')}})
@@ -20,7 +20,7 @@ with
             , event_type
             , case when ibc_in_transfers.transaction_hash is null then coalesce(from_address, '0x0000000000000000000000000000000000000000') else '0x0000000000000000000000000000000000000000' end as from_address
             , case when ibc_out_transfers.transaction_hash is null then coalesce(to_address, '0x0000000000000000000000000000000000000000') else '0x0000000000000000000000000000000000000000' end as to_address
-            , amount_raw
+            , amount_raw::float as amount_raw
             , contract_address
         from {{ref("fact_sei_wasm_decoded_transfers")}}
         left join {{ref("fact_sei_ibc_transfers_in")}} ibc_in_transfers using(transaction_hash, message_index)

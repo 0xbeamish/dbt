@@ -2,9 +2,6 @@
     config(
         materialized="incremental",
         unique_key=["date", "symbol"],
-        incremental_predicates = [
-            "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
-        ],
         snowflake_warehouse="STABLECOIN_V2_LG"
     )
 }}
