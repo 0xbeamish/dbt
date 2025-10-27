@@ -4,12 +4,14 @@
         unique_key="tx_hash",
         snowflake_warehouse="SOLANA_3XLG",
         incremental_predicates = [
-            "DATE(DBT_INTERNAL_DEST.raw_date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate())"
+            "
+                DATE(DBT_INTERNAL_DEST.raw_date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate()) OR
+                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+            "
         ]
     )
 }}
 -- Does a 30-day refresh on a normal day, and does a 90-day refresh every Saturday (for labels)
-
 with
     app_contracts as (
         select distinct
@@ -19,7 +21,8 @@ with
             contract.artemis_category_id as category,
             contract.artemis_sub_category_id as sub_category,
             contract.artemis_application_id as app,
-            contract.friendly_name
+            contract.friendly_name,
+            contract.last_updated
         from {{ ref("dim_all_addresses_labeled_gold") }} as contract
         where chain = 'solana'
     ),
@@ -68,36 +71,61 @@ with
                     ,'3AVi9Tg9Uo68tJfuvoKvqKNWKkC5wPdSSdeBnizKZ6jT')
         and mint = 'So11111111111111111111111111111111111111111'
         group by tx_id
-    ),
-    solana_transfers as (
+    ), transfers_and_instructions AS (
         select
             tx_id,
             min_by(value:"programId"::string, index) as program_id,
-            array_agg(value:"parsed":"info":"destination"::string) as destinations
+            array_agg(value:"parsed":"info":"destination"::string) as destinations,
+            ANY_VALUE(
+                IFF(
+                    (
+                        value:"programId"::string in (
+                            '11111111111111111111111111111111',
+                            'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
+                        ) and ARRAY_SIZE(instructions) <= 3
+                    ),
+                    'transfer',
+                    'instruction'
+                )
+            ) AS type
         from incremental_solana_rows, lateral flatten(instructions)
         where
-            value:"programId"::string in ('11111111111111111111111111111111', 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA') and ARRAY_SIZE(instructions) <= 3
+            (
+                value:"programId"::string in (
+                    '11111111111111111111111111111111',
+                    'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
+                ) and ARRAY_SIZE(instructions) <= 3
+            ) OR (
+                value:"programId"::string not in (
+                    'ComputeBudget111111111111111111111111111111',
+                    'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
+                    'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr',
+                    'Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo',
+                    '11111111111111111111111111111111',
+                    'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+                    'Ed25519SigVerify111111111111111111111111111'
+                )
+            )
         group by tx_id
+    ), solana_transfers as (
+        select
+            tx_id,
+            program_id,
+            destinations
+        from transfers_and_instructions
+        where
+            type = 'transfer'
     ),
     instruction_data as (
         select
             tx_id,
-            min_by(value:"programId"::string, index) as program_id,
-        from incremental_solana_rows, lateral flatten(instructions)
+            program_id
+        from transfers_and_instructions
         where
-            value:"programId"::string not in (
-                'ComputeBudget111111111111111111111111111111',
-                'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
-                'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr',
-                'Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo',
-                '11111111111111111111111111111111',
-                'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
-                'Ed25519SigVerify111111111111111111111111111'
-            )
-        group by tx_id
+            type = 'instruction'
     ),
     chain_transactions as (
-        select 
+        select
             t.tx_id,
             block_timestamp,
             signers,
@@ -171,7 +199,8 @@ with
             null as engagement_type,
             null as balance_usd,
             null as native_token_balance,
-            null as stablecoin_balance
+            null as stablecoin_balance,
+            app_contracts.last_updated AS contract_last_updated_timestamp
         from chain_transactions as t
         left join app_contracts on lower(t.program_id) = lower(app_contracts.address)
         left join app_contracts as token on lower(token_address) = lower(token.address)
@@ -205,6 +234,7 @@ select
     max(native_token_balance) as native_token_balance,
     max(stablecoin_balance) as stablecoin_balance,
     max(probability) AS probability,
-    max(engagement_type) AS engagement_type
+    max(engagement_type) AS engagement_type,
+    max(contract_last_updated_timestamp) AS contract_last_updated_timestamp
 from tagged_transactions
 group by tx_hash

@@ -1,7 +1,7 @@
 {{
     config(
-        materialized="table",
-        snowflake_warehouse="BAM_TRANSACTION_XLG",
+        materialized="view",
+        snowflake_warehouse="BAM_TRANSACTION_XLG"
     )
 }}
 -- This table is used for 30-day onchain explorer metric recalculation
