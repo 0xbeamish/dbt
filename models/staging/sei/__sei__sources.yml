@@ -21,3 +21,4 @@ sources:
       - name: transactions
       - name: blocks
       - name: cosmos_message_events
+      - name: cosmos_transactions
