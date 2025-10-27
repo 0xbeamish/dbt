@@ -729,7 +729,4 @@ metamask_card,payments,cards,,,,,,,,Metamask Card,A card integrated with MetaMas
 cypher_card,payments,cards,,,,,,,,Cypher Card,A privacy-focused payments card designed for anonymous or pseudonymous crypto transactions.,,,,,,,,,
 solayer_pay,payments,cards,,,,,,,,Solayer Card,A Solana-native card enabling instant on-chain payments through the Solayer ecosystem.,,,,,,,,,
 payy_card,payments,cards,,,,,,,,Payy Card,"A modern payment card that converts crypto to fiat at the point of sale for easy, everyday purchases.",,,,,,,,,
-nodeops,depin,compute,nodeops,node-2,,,TRUE,node,https://assets.coingecko.com/coins/images/66913/standard/NODE_%281%29.png?1751026714,NodeOps,"NodOps is a DePIN platform streamlining the deployment, management, and orchestration of blockchain and general compute nodes.",https://nodeops.network/,,https://x.com/NodeOpsHQ,,,,,,
-,,,,,,,,,,,,,,,,,,,,
-,,,,,,,,,,,,,,,,,,,,
-,,, ,,,,,,,,,,,,,,,,,
+nodeops,depin,digital_resource_network,nodeops,node-2,,,TRUE,node,https://assets.coingecko.com/coins/images/66913/standard/NODE_%281%29.png?1751026714,NodeOps,"NodOps is a DePIN platform streamlining the deployment, management, and orchestration of blockchain and general compute nodes.",https://nodeops.network/,,https://x.com/NodeOpsHQ,,,,,,
