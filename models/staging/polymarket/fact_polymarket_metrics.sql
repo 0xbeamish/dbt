@@ -42,7 +42,7 @@ volume AS (
   SELECT
       date,
       SUM(
-        CASE
+        CASE  
           WHEN taker_address IN (
             '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
             '0xc5d563a36ae78145c45a50134d48a1215220f80a'
@@ -77,9 +77,9 @@ trades AS (
 
 oi AS (
   SELECT
-    CAST(day AS date) AS date,
-    MAX(open_interest) AS open_interest
-  FROM {{ ref("fact_polymarket_oi") }}
+    date,
+    SUM(open_interest) AS open_interest
+  FROM {{ ref("fact_polymarket_oi_by_category") }}
   GROUP BY 1
 )
 

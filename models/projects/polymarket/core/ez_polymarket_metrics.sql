@@ -25,11 +25,12 @@ WITH metrics as (
         open_interest
      FROM {{ ref("fact_polymarket_metrics") }}
 ), 
-volume_without_sports as (
+metrics_without_sports as (
     SELECT
         date,
-        sum(spot_volume) as spot_volume_without_sports
-    FROM {{ ref("fact_polymarket_volume_without_sports") }}
+        sum(spot_volume) as spot_volume_without_sports,
+        sum(open_interest) as open_interest_without_sports
+    FROM {{ ref("fact_polymarket_metrics_without_sports") }}
     GROUP BY 1
 ),
 
@@ -51,13 +52,14 @@ SELECT
     , metrics.open_interest
 
     -- Bespoke Metrics
-    , volume_without_sports.spot_volume_without_sports as spot_volume_without_sports
+    , metrics_without_sports.spot_volume_without_sports as spot_volume_without_sports
+    , metrics_without_sports.open_interest_without_sports as open_interest_without_sports
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM date_spine
 left join metrics using (date)
-left join volume_without_sports using (date)
+left join metrics_without_sports using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}
