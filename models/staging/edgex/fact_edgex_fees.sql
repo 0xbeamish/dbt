@@ -13,7 +13,8 @@ WITH raw AS (
 flattened AS (
     SELECT 
         TO_DATE(TO_TIMESTAMP_NTZ(f.value:"dayTimestamp"::number / 1000)) AS date,
-        f.value:"fee"::float AS fees
+        f.value:"fee"::float AS fees,
+        f.value:"revenue"::float AS revenue
     FROM raw,
          LATERAL FLATTEN(input => j:data) f
 )

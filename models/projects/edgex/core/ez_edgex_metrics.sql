@@ -23,6 +23,7 @@ WITH edgex_metrics AS (
         SUM(perp_volume) as perp_volume,
         SUM(perp_txns) as perp_txns,
         SUM(perp_fees) as perp_fees,
+        SUM(perp_revenue) as revenue,
         SUM(tvl) as tvl
     FROM {{ ref('fact_edgex_metrics') }}
     GROUP BY 1
@@ -44,7 +45,7 @@ SELECT
     , edgex_metrics.tvl as tvl
     , edgex_metrics.perp_fees as perp_fees
     , edgex_metrics.perp_fees as fees
-    , edgex_metrics.perp_fees as revenue
+    , edgex_metrics.revenue as revenue
 
     -- timestamp columns
     , sysdate() as created_on

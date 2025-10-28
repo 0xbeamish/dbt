@@ -8,7 +8,8 @@
 WITH fees AS (
     SELECT
         date,
-        sum(fees) as fees
+        sum(fees) as fees,
+        sum(revenue) as revenue
     FROM {{ ref('fact_edgex_fees') }}
     GROUP BY 1
 ),
@@ -37,6 +38,7 @@ tvl AS (
 SELECT
     date,
     sum(fees) as perp_fees,
+    sum(revenue) as perp_revenue,
     sum(trades) as perp_txns,
     sum(volume) as perp_volume,
     sum(open_interest) as open_interest,
