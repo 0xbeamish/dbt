@@ -5,7 +5,11 @@ with decoded_logs as (
         , contract_address 
         , event_name 
         , decoded_log
+    {% if chain == 'plasma' %}
+    from {{ ref('fact_' ~ chain ~ '_decoded_events') }}
+    {% else %}
     from {{ chain }}_flipside.core.ez_decoded_event_logs
+    {% endif %}
     where 1=1
         and contract_address IN (lower('{{ contract_address }}'), lower('{{ reserve_factor_address }}'))
         and event_name IN ('ReserveDataUpdated', 'ReserveFactorChanged')

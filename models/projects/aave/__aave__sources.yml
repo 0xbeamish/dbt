@@ -14,3 +14,4 @@ sources:
       - name: raw_aave_v3_base_borrows_deposits_revenue
       - name: raw_aave_v3_gnosis_borrows_deposits_revenue
       - name: raw_aave_v3_bsc_borrows_deposits_revenue
+      - name: raw_aave_v3_plasma_borrows_deposits_revenue
