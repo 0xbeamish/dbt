@@ -1,4 +1,4 @@
-{{ config(snowflake_warehouse="ETHEREUM_XS", materialized="table") }}
+{{ config(snowflake_warehouse="ETHEREUM", materialized="table") }}
 
 with daily_block_rewards as (
     select
@@ -37,4 +37,3 @@ select
     date,
     daily_issuance as block_rewards_native
 from issuance
-where date < to_date(sysdate())

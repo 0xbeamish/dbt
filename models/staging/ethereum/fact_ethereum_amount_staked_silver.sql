@@ -1,18 +1,16 @@
-{{ config(snowflake_warehouse="ETHEREUM_XS", materialized="table") }}
+{{ 
+    config(
+        snowflake_warehouse="ETHEREUM", 
+        materialized="table",
+    ) 
+}}
+
 with
-    min_date as (
-        select min(to_date(slot_timestamp)) as start_date
-        from ethereum_flipside.beacon_chain.fact_blocks
-    ),
     date_spine as (
-        select
-            dateadd(
-                day,
-                row_number() over (order by seq4()) - 1,
-                (select start_date from min_date)
-            ) as date
-        from table(generator(rowcount => 10000))
-        qualify date <= dateadd(day, -1, current_date())
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date >= DATE('2020-12-01') -- min slot_timestamp in ethereum_flipside.beacon_chain.fact_blocks
+        and date <= to_date(sysdate())
     ),
     prices as ({{ get_coingecko_price_with_latest("ethereum") }}),
     staking_data as (
@@ -45,4 +43,3 @@ select
     total_staked_native * price as total_staked_usd
 from amount_staked
 left join prices on amount_staked.date = prices.date
-where amount_staked.date < to_date(sysdate())
