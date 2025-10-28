@@ -9,4 +9,4 @@
 }}
 
 
-{{ flipside_lending_flashloan_fees('optimism', 'Aave V3')}}
+{{ flipside_lending_flashloan_fees('optimism', 'aave-v3')}}

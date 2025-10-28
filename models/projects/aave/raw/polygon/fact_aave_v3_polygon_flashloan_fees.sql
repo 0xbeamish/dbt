@@ -9,4 +9,4 @@
 }}
 
 
-{{ flipside_lending_flashloan_fees('polygon', 'Aave V3')}}
+{{ flipside_lending_flashloan_fees('polygon', 'aave-v3')}}

@@ -9,4 +9,4 @@
 }}
 
 
-{{ flipside_lending_flashloan_fees('gnosis', 'Aave V3')}}
+{{ flipside_lending_flashloan_fees('gnosis', 'aave-v3')}}

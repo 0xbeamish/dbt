@@ -9,4 +9,4 @@
 }}
 
 
-{{ flipside_lending_flashloan_fees('ethereum', 'Aave V3')}}
+{{ flipside_lending_flashloan_fees('ethereum', 'aave-v3')}}
