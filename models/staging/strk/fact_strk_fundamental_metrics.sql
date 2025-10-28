@@ -39,9 +39,9 @@ with source_data as (
 , forward_fill_data as (
     select
         date,
-        lag(strk) ignore nulls over (order by date) as notional_value,
-        lag(strk_shares) ignore nulls over (order by date) as num_of_shares,
-        lag(strk_issued) ignore nulls over (order by date) as num_of_shares_issued,
+        coalesce(strk, lag(strk) ignore nulls over (order by date)) as notional_value,
+        coalesce(strk_shares, lag(strk_shares) ignore nulls over (order by date)) as num_of_shares,
+        coalesce(strk_issued, lag(strk_issued) ignore nulls over (order by date)) as num_of_shares_issued,  -- ← FIXED
         share_price_volume.price as share_price,
         share_price_volume.volume as share_volume,
         share_price_volume.historical_volatility as historical_volatility

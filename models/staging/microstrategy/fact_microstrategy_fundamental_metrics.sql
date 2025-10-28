@@ -116,14 +116,14 @@ realtime_bitcoin_kpi as (
 )
 SELECT
     ds.date
-    , lag(mstr_data.num_of_tokens) ignore nulls over (order by ds.date) as num_of_tokens
-    , lag(btc_nav) ignore nulls over (order by ds.date) as btc_nav
-    , lag(trading_volume) ignore nulls over (order by ds.date) as trading_volume
-    , lag(debt) ignore nulls over (order by ds.date) as debt
-    , lag(enterprise_value) ignore nulls over (order by ds.date) as enterprise_value
-    , lag(market_cap) ignore nulls over (order by ds.date) as market_cap
-    , lag(debt_by_nav) ignore nulls over (order by ds.date) as debt_by_nav
-    , lag(m_nav) ignore nulls over (order by ds.date) as m_nav
+    , coalesce(mstr_data.num_of_tokens, lag(mstr_data.num_of_tokens) ignore nulls over (order by ds.date)) as num_of_tokens
+    , coalesce(btc_nav, lag(btc_nav) ignore nulls over (order by ds.date)) as btc_nav
+    , coalesce(trading_volume, lag(trading_volume) ignore nulls over (order by ds.date)) as trading_volume
+    , coalesce(debt, lag(debt) ignore nulls over (order by ds.date)) as debt
+    , coalesce(enterprise_value, lag(enterprise_value) ignore nulls over (order by ds.date)) as enterprise_value
+    , coalesce(market_cap, lag(market_cap) ignore nulls over (order by ds.date)) as market_cap
+    , coalesce(debt_by_nav, lag(debt_by_nav) ignore nulls over (order by ds.date)) as debt_by_nav
+    , coalesce(m_nav, lag(m_nav) ignore nulls over (order by ds.date)) as m_nav
     , fully_diluted_shares
     , fully_diluted_market_cap
     , convertible_debt
