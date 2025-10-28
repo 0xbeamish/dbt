@@ -6,7 +6,7 @@ models:
           timestamp_column: "DATE"
           datepart: "day"
           interval: 2
-          row_condition: "(SYMBOL != 'USYC' AND CHAIN != 'solana') or (CHAIN != 'sei')"
+          row_condition: "SYMBOL != 'USYC' AND CHAIN != 'solana'"
     columns:
       - name: "DATE"
         tests:
