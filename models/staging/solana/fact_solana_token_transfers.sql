@@ -1,6 +1,6 @@
 {{ config(
-    snowflake_warehouse="SOLANA_XLG", 
-    materialized="incremental", 
+    snowflake_warehouse="SOLANA_XLG",
+    materialized="incremental",
     unique_key=["transaction_hash", "event_index"],
     incremental_predicates = [
         "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -2, sysdate())"
@@ -24,7 +24,7 @@ with prices as ({{get_multiple_coingecko_price_with_latest("solana")}})
         where block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
     {% endif %}
     union all
-     select 
+     select
         block_timestamp
         , block_id as block_number
         , tx_id as transaction_hash
@@ -40,7 +40,7 @@ with prices as ({{get_multiple_coingecko_price_with_latest("solana")}})
         and block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
     {% endif %}
     union all
-    select 
+    select
         block_timestamp
         , block_id as block_number
         , tx_id as transaction_hash
@@ -74,4 +74,9 @@ left join solana_flipside.core.fact_transactions transactions
     on token_transfers.transaction_hash = transactions.tx_id
 left join prices
     on token_transfers.block_timestamp::date = prices.date
-    and lower(token_transfers.contract_address) = lower(prices.contract_address) 
+    and lower(token_transfers.contract_address) = lower(prices.contract_address)
+where
+    1=1
+    {% if is_incremental() %}
+        and transactions.block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
+    {% endif %}
