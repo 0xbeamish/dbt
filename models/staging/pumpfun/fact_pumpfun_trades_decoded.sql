@@ -40,14 +40,14 @@ with encoded_data as (
 , decoded_data AS (
   SELECT 
     encoded_data.*,
-    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION(pump_idl.idl::STRING, encoded_data)) AS decoded_data
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl.idl::STRING, encoded_data)) AS decoded_data
   FROM encoded_data, pump_idl
   where encoded_data.block_id < 373986961
 )
 , decoded_data_v2 AS (
   SELECT 
     encoded_data.*,
-    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION(pump_idl_v2.idl::STRING, encoded_data)) AS decoded_data
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl_v2.idl::STRING, encoded_data)) AS decoded_data
   FROM encoded_data, pump_idl_v2
   WHERE encoded_data.block_id >= 373986961
 )

@@ -6,7 +6,7 @@
         full_refresh=false,
         incremental_strategy='microbatch',
         event_time='block_timestamp',
-        begin='2025-08-10', 
+        begin='2025-08-10',
         batch_size='day',
         concurrent_batches=true,
     )
@@ -24,7 +24,7 @@ with swaps as (
     {% endif %}
 )
 , meteora_dbc_idl AS (
-  SELECT 
+  SELECT
     PARSE_JSON(idls.parquet_raw::STRING) AS idl
   FROM {{ source('SNOWPIPE_DB', 'FACT_ARTEMIS_ABIS') }} idls
   WHERE contract_address = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN_v5'
@@ -32,5 +32,5 @@ with swaps as (
 )
 SELECT
     swaps.*
-    , PARSE_JSON(pc_dbt_db.prod.DECODE_SOLANA_INNER_INSTRUCTION_V2(idl::STRING, encoded_data)) as decoded_data
+    , PARSE_JSON(pc_dbt_db.prod.DECODE_SOLANA_INNER_INSTRUCTION_BATCH(idl::STRING, encoded_data)) as decoded_data
 FROM swaps, meteora_dbc_idl

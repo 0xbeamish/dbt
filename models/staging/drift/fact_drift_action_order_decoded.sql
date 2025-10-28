@@ -16,7 +16,7 @@
 {% set end_date = var('end_date', '') %}
 
 with encoded_data as (
-    select * 
+    select *
     from {{ ref('fact_drift_action_order_encoded') }}
     WHERE
     {% if start_date and end_date %}
@@ -30,14 +30,14 @@ with encoded_data as (
     {% endif %}
 )
 , drift_idl AS (
-    SELECT 
-        PARSE_JSON(idls.parquet_raw::STRING) AS idl 
+    SELECT
+        PARSE_JSON(idls.parquet_raw::STRING) AS idl
     FROM {{ source('SNOWPIPE_DB', 'FACT_ARTEMIS_ABIS') }} idls
     WHERE contract_address = 'dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH'
     LIMIT 1
 ),
 decoded_data_cte as (
-    SELECT 
+    SELECT
         tx_id
         , signers
         , index
@@ -45,7 +45,7 @@ decoded_data_cte as (
         , block_timestamp
         , log_message
         , encoded_data
-        , PARSE_JSON(PC_DBT_DB.PROD.DECODE_SOLANA_INNER_INSTRUCTION(drift_idl.idl::STRING, encoded_data)) AS decoded_data
+        , PARSE_JSON(PC_DBT_DB.PROD.DECODE_SOLANA_INNER_INSTRUCTION_BATCH(drift_idl.idl::STRING, encoded_data)) AS decoded_data
     FROM encoded_data, drift_idl
 )
 SELECT
