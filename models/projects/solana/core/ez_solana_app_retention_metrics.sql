@@ -5,7 +5,6 @@
         database="solana",
         schema="core",
         alias="ez_app_cohort_retention",
-        tags=["ez_metrics"],
     )
  }}
 
