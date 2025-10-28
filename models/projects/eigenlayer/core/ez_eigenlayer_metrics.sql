@@ -103,6 +103,8 @@ SELECT
     -- Financial Metrics
     , token_incentives.token_incentives
     , token_incentives.token_incentives_native
+    , 0 as revenue
+    , 0 as passive_revenue
 
     -- Supply Metrics
     , supply.circulating_supply as circulating_supply_native

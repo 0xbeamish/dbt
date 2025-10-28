@@ -46,10 +46,11 @@ with restaked_eth_metrics as (
 , defillama_tvl as (
     select
         date,
-        stake_tvl,
-        liquid_tvl,
-        liquid_tvl * 0.000055 as liquid_fees_usd
+        avg(stake_tvl) as stake_tvl,
+        avg(liquid_tvl) as liquid_tvl,
+        avg(liquid_tvl) * 0.000055 as liquid_fees_usd
     from {{ ref('fact_etherfi_tvl') }}
+    group by 1
 )
 , date_spine as (
     select

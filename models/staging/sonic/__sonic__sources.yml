@@ -4,3 +4,11 @@ sources:
     database: pc_dbt_db
     tables:
       - name: sonic_daily_supply_data
+
+  - name: PROD_LANDING
+    schema: prod_landing
+    database: landing_database
+    tables:
+      - name: raw_sonic_constants
+
+    

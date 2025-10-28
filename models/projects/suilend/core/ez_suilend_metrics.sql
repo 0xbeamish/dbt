@@ -19,15 +19,16 @@
 
 WITH 
     defillama_tvl AS (
-        SELECT * 
+        SELECT date, avg(tvl) as tvl
         FROM {{ ref("fact_defillama_protocol_tvls") }}
         WHERE try_cast(defillama_protocol_id AS int) = 4274
+        group by 1
     )
 
     , date_spine AS (
         SELECT date
         FROM {{ ref("dim_date_spine") }}
-        WHERE date >= (SELECT MIN(date) FROM defillama_tvl)
+        WHERE date >= '2024-03-11' -- min date from defillama_tvl
           AND date < to_date(sysdate())
     )
 

@@ -29,7 +29,7 @@ with
             , hash_hex as transaction_hash
             , index as transaction_index
             , -1 as trace_index
-            , coalesce(fee_payer_hex, from_hex) as from_address
+            , {% if chain not in ('sonic') %} coalesce(fee_payer_hex, from_hex) {% else %} from_hex {% endif %} as from_address
             , '0x0000000000000000000000000000000000000000' as to_address
             , gas_used::float * gas_price::float as value_raw  
             , gas_used::float * gas_price::float / 1e18 as value_native

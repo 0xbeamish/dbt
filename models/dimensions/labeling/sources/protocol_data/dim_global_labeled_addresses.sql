@@ -44,6 +44,7 @@ with unioned_labels as (
                 ref("fact_etherfi_treasury_addresses"),
                 ref("fact_world_liberty_financial_foundation_wallets"),
                 ref("fact_world_liberty_financial_vesting_wallet"),
+                ref("dim_thesandbox_treasury_insider_addresses")
             ]
         )
     }}

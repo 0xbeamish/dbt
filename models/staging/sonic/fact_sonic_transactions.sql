@@ -34,6 +34,9 @@ select
     t.from_hex as from_address,
     gas_price * gas_used/1E18 as tx_fee,
     (tx_fee * price) gas_usd,
+    VALUE as value_raw,
+    VALUE / pow(10, 18) as value_native,
+    value_native * price as value_usd,
     'sonic' as chain
 from zksync_dune.sonic.transactions as t
 left join prices on raw_date = prices.date
