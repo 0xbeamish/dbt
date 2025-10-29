@@ -1,7 +1,7 @@
 {{ config(materialized="table") }}
 
 with
-    matic_prices as ({{ get_coingecko_price_with_latest("matic-network") }}),
+    matic_prices as ({{ get_coingecko_price_with_latest("polygon-ecosystem-token") }}),
     pol_prices as ({{ get_coingecko_price_with_latest("polygon-ecosystem-token") }}),
     chain_rev as (
         select

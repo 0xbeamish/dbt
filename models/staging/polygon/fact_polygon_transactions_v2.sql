@@ -29,11 +29,11 @@ with
     prices as (
         select date as date, shifted_token_price_usd as price
         from pc_dbt_db.prod.fact_coingecko_token_date_adjusted_gold
-        where coingecko_id = 'matic-network'
+        where coingecko_id = 'polygon-ecosystem-token'
         union
         select dateadd('day', -1, date) as date, token_current_price as price
         from pc_dbt_db.prod.fact_coingecko_token_realtime_data
-        where token_id = 'matic-network'
+        where token_id = 'polygon-ecosystem-token'
     ),
     collapsed_prices as (select date, max(price) as price from prices group by date),
     balances as (

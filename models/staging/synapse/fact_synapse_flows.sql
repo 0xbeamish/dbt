@@ -161,7 +161,7 @@ with
                 when destination_token_symbol = 'JEWEL'
                 then 'defi-kingdoms'
                 when destination_token_symbol = 'MATIC'
-                then 'matic-network'
+                then 'polygon-ecosystem-token'
                 when destination_token_symbol = 'USDC'
                 then 'usd-coin'
                 else ''

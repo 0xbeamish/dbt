@@ -25,7 +25,7 @@ with
         WHERE date >= '2020-05-30' AND date < to_date(sysdate())
     )
     , fundamental_data AS ({{ get_fundamental_data_for_chain("polygon", "v2") }})
-    , matic_market_data AS ({{ get_coingecko_metrics("matic-network") }})
+    , matic_market_data AS ({{ get_coingecko_metrics("polygon-ecosystem-token") }})
     , pol_market_data AS ({{ get_coingecko_metrics("polygon-ecosystem-token") }})
     , defillama_data AS ({{ get_defillama_metrics("polygon") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("polygon", backfill_date) }})

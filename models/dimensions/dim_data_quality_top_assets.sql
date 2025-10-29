@@ -19,7 +19,7 @@ from
             (null, 'cardano', null, 'cardano', 'cardano', null, 'High'),
             (null, 'avalanche', null, 'avalanche-2', 'avalanche', null, 'High'),
             (null, 'tron', null, 'tron', 'tron', null, 'High'),
-            (null, 'polygon', null, 'matic-network', 'polygon', null, 'High'),
+            (null, 'polygon', null, 'polygon-ecosystem-token', 'polygon', null, 'High'),
             (null, 'cosmoshub', null, 'cosmos', 'cosmos', null, 'High'),
             (null, 'near', null, 'near', 'near', null, 'High'),
             (null, 'aptos', null, 'aptos', 'aptos', null, 'High'),
@@ -53,7 +53,7 @@ from
             ('1inch', null, 'DeFi', null, null, null, 'High'),
             ('compound', null, 'DeFi', 'compound-governance-token', null, null, 'High'),
             (null, 'zksync', null, null, 'zksync era', null, 'High'),
-            (null, 'polygon_zk', null, 'matic-network', 'polygon zkevm', null, 'High')
+            (null, 'polygon_zk', null, 'polygon-ecosystem-token', 'polygon zkevm', null, 'High')
     ) as results(
         app,
         chain,

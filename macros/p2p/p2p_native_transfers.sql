@@ -3,7 +3,7 @@
         {% if chain == "avalanche" %}
             prices as ({{ get_coingecko_price_with_latest("avalanche-2") }}),
         {% elif chain == "polygon" %}
-            prices as ({{ get_coingecko_price_with_latest("matic-network") }}),
+            prices as ({{ get_coingecko_price_with_latest("polygon-ecosystem-token") }}),
         {% elif chain == "tron" %}
             prices as ({{ get_coingecko_price_with_latest("tron") }}),
         {% elif chain == "solana" %}

@@ -28,7 +28,7 @@ with supply_data as (
     from {{ ref("fact_polygon_supply") }}
 )
 , price_data as (
-    {{ get_coingecko_metrics("matic-network") }}
+    {{ get_coingecko_metrics("polygon-ecosystem-token") }}
 )
 select 
     price_data.date

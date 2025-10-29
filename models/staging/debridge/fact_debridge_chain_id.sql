@@ -7,7 +7,7 @@ from
             (43114, 'avalanche', 'avalanche-2', 18),
             (56, 'bsc', 'binancecoin', 18),
             (1, 'ethereum', 'ethereum', 18),
-            (137, 'polygon', 'matic-network', 18),
+            (137, 'polygon', 'polygon-ecosystem-token', 18),
             (250, 'fantom', 'fantom', 18),
             (7565164, 'solana', 'solana', 9),
             (59144, 'linea', 'ethereum', 18),

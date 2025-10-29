@@ -59,7 +59,7 @@ with
     {% elif chain == 'bsc' %}
     , native_price as ({{ get_coingecko_price_with_latest('binancecoin') }})
     {% elif chain == 'polygon' %}
-    , native_price as ({{ get_coingecko_price_with_latest('matic-network') }})
+    , native_price as ({{ get_coingecko_price_with_latest('polygon-ecosystem-token') }})
     {% else %}
     , native_price as ({{ get_coingecko_price_with_latest('ethereum') }})
     {% endif %}
