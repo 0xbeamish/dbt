@@ -154,5 +154,6 @@
         sum(balance_usd) as tvl
     from with_price
     where date < to_date(sysdate())
+    and balance_usd > 0
     group by date, pool
 {% endmacro %}

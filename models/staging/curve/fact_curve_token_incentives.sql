@@ -1,5 +1,9 @@
-{{ config(materialized="table") }}
-
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="CURVE"
+    )
+}}
 select
     date(block_timestamp) as date,
     'ethereum' as chain,

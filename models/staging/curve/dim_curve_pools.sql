@@ -1,6 +1,13 @@
+
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="CURVE"
+    )
+}}
 with
     latest_entry as (
-        select
+    select
             flat_json.value:"chain"::string as chain,
             flat_json.value:"protocol"::string as app,
             flat_json.value:"pool_type"::string as pool_type,
@@ -22,15 +29,12 @@ with
             flat_json.value:"underlying_coin_1"::string as underlying_coin_1,
             flat_json.value:"underlying_coin_2"::string as underlying_coin_2,
             flat_json.value:"underlying_coin_3"::string as underlying_coin_3
-        from
-            {{ source("PROD_LANDING", "raw_dim_curve_pools") }},
-            lateral flatten(input => parse_json(source_json)) as flat_json
-        where
-            extraction_date = (
-                select max(extraction_date)
-                from {{ source("PROD_LANDING", "raw_dim_curve_pools") }}
-            )
-    )
+    from
+        {{ source("PROD_LANDING", "raw_dim_curve_pools") }},
+        lateral flatten(input => parse_json(source_json)) as flat_json
+    QUALIFY
+        row_number() over (partition by chain, registration_address, pool_address order by extraction_date desc) = 1
+)
 
 select
     chain,
