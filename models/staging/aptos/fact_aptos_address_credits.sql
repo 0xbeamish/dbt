@@ -10,8 +10,8 @@ SELECT
     -1 as trace_index,
     amount AS credit_raw,
     amount / pow(10, decimals) AS credit_native
-FROM aptos_flipside.core.fact_transfers
-left join aptos_flipside.core.dim_tokens using (token_address)
+FROM {{ source('APTOS_FLIPSIDE', 'fact_transfers') }}
+left join {{ source('APTOS_FLIPSIDE', 'dim_tokens') }} using (token_address)
 WHERE transfer_event = 'DepositEvent'
     and block_timestamp::date < to_date(sysdate())
     {% if is_incremental() %}

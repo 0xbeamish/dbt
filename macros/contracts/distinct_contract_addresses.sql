@@ -92,7 +92,7 @@
         group by contract_address
     {% elif chain == "aptos" %}
         select min(block_timestamp) as block_timestamp, event_address as contract_address, min(event_module) as type
-        from aptos_flipside.core.fact_events 
+        from {{ source('APTOS_FLIPSIDE', 'fact_events') }}
         where tx_type = 'user_transaction' 
             {% if is_incremental() %}
                 and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})

@@ -1,21 +1,21 @@
 with thala_volume as (
     with thala_v1 as (
         select
-            date(block_timestamp) as date, 
+            date(block_timestamp) as date,
             greatest(sum(amount_in_usd), sum(amount_out_usd)) as volume_usd
-        from {{ source('APTOS_FLIPSIDE', 'ez_dex_swaps') }}
+        from {{ source('APTOS_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
         where platform ILIKE 'thala'
         group by date
-        order by date desc 
-    ) 
-    select 
-        coalesce(v2.date, v1.date) as date, 
+        order by date desc
+    )
+    select
+        coalesce(v2.date, v1.date) as date,
         coalesce(v2.thalaswap_volume, 0) + coalesce(v1.volume_usd, 0) as volume_usd
     from {{ ref('fact_aptos_extracted_dex_volumes') }} as v2
     full join thala_v1 as v1
-        on v2.date = v1.date 
+        on v2.date = v1.date
     order by date desc
-), 
+),
 
 hyperion_volume as (
     select
@@ -23,64 +23,64 @@ hyperion_volume as (
       coalesce(lag(hyperion_volume, 1) over (order by date desc), 0) as volume_usd
     from {{ ref('fact_aptos_extracted_dex_volumes') }}
     order by date desc
-), 
+),
 
 liquidswap_volume as (
     with daily_volume as (
         select
             date(block_timestamp) as date,
             greatest(sum(amount_in_usd), sum(amount_out_usd)) as volume_usd
-        from {{ source('APTOS_FLIPSIDE', 'ez_dex_swaps') }}
+        from {{ source('APTOS_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
         where platform ILIKE 'liquidswap'
         group by date
-        order by date desc 
+        order by date desc
     )
-    select 
-        date, 
+    select
+        date,
         coalesce(lag(volume_usd, 1) over (order by date desc), 0) as volume_usd
     from daily_volume
     order by date desc
-), 
+),
 
 sushi_volume as (
     with daily_volume as (
         select
             date(block_timestamp) as date,
             least(sum(amount_in_usd), sum(amount_out_usd)) as volume_usd
-        from {{ source('APTOS_FLIPSIDE', 'ez_dex_swaps') }}
+        from {{ source('APTOS_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
         where platform ILIKE 'sushi'
         group by date
-        order by date desc 
+        order by date desc
     )
-    select 
-        date, 
+    select
+        date,
         coalesce(lag(volume_usd, 1) over (order by date desc), 0) as volume_usd
     from daily_volume
     order by date desc
-), 
+),
 
 pancake_volume as (
     with daily_volume as (
         select
             date(block_timestamp) as date,
             least(sum(amount_in_usd), sum(amount_out_usd)) as volume_usd
-        from {{ source('APTOS_FLIPSIDE', 'ez_dex_swaps') }}
+        from {{ source('APTOS_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
         where platform ILIKE 'pancake'
         group by date
-        order by date desc 
+        order by date desc
     )
-    select 
-        date, 
+    select
+        date,
         coalesce(lag(volume_usd, 1) over (order by date desc), 0) as volume_usd
     from daily_volume
     order by date desc
-), 
+),
 
 cellana_volume as (
     select date, cellana_volume as volume_usd
     from {{ ref('fact_aptos_extracted_dex_volumes') }}
     order by date desc
-), 
+),
 
 -- Build a list of all dates across our CTEs
 all_dates as (
@@ -97,7 +97,7 @@ all_dates as (
     select date from cellana_volume
 )
 
-select 
+select
     d.date,
     coalesce(tv.volume_usd, 0) +
     coalesce(hv.volume_usd, 0) +

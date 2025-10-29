@@ -1,20 +1,55 @@
 sources:
 
+# ALEO
+  - name: ALEO_FLIPSIDE
+    schema: core
+    database: aleo_flipside
+    tables:
+      - name: fact_transactions
+      - name: fact_blocks
+
 # APTOS
 
   - name: APTOS_FLIPSIDE
+    schema: core
+    database: APTOS_FLIPSIDE
+    tables:
+      - name: dim_tokens
+      - name: fact_events
+      - name: fact_transactions
+      - name: fact_transfers
+
+  - name: APTOS_FLIPSIDE_DEFI
     schema: DEFI
     database: APTOS_FLIPSIDE
     tables:
       - name: ez_dex_swaps
 
-# AXELAR
-
-  - name: AXELAR_FLIPSIDE_GOV
-    schema: GOV
-    database: AXELAR_FLIPSIDE
+  - name: APTOS_FLIPSIDE_PRICE
+    schema: price
+    database: APTOS_FLIPSIDE
     tables:
-      - name: fact_staking_rewards
+      - name: ez_hourly_token_prices
+
+# ARBITRUM
+
+  - name: ARBITRUM_FLIPSIDE
+    schema: core
+    database: arbitrum_flipside
+    tables:
+      - name: ez_decoded_event_logs
+      - name: fact_event_logs
+      - name: fact_blocks
+      - name: ez_token_transfers
+      - name: ez_native_transfers
+      - name: fact_traces
+      - name: dim_contracts
+
+  - name: ARBITRUM_FLIPSIDE_PRICE
+    schema: price
+    database: arbitrum_flipside
+    tables:
+      - name: ez_prices_hourly
 
 # AVALANCHE
 
@@ -23,6 +58,14 @@ sources:
     database: avalanche_flipside
     tables:
       - name: ez_token_transfers
+
+# AXELAR
+
+  - name: AXELAR_FLIPSIDE_GOV
+    schema: GOV
+    database: AXELAR_FLIPSIDE
+    tables:
+      - name: fact_staking_rewards
 
 # BASE
 
@@ -49,42 +92,12 @@ sources:
       - name: ez_decoded_event_logs
       - name: ez_native_transfers
 
-# SOLANA
-
-  - name: SOLANA_FLIPSIDE_NFT
-    schema: NFT
-    database: SOLANA_FLIPSIDE
+# DUNE
+  - name: DUNE_DEX_VOLUMES
+    schema: dex
+    database: zksync_dune
     tables:
-      - name: fact_nft_mints
-      - name: ez_nft_sales
-
-  - name: SOLANA_FLIPSIDE
-    schema: CORE
-    database: SOLANA_FLIPSIDE
-    tables:
-      - name: fact_transfers
-      - name: fact_events
-      - name: fact_transactions
-      - name: fact_token_balances
-      - name: fact_decoded_instructions
-      - name: fact_events_inner
-      - name: fact_sol_balances
-      - name: fact_token_account_owners
-
-  - name: SOLANA_FLIPSIDE_PRICE
-    schema: PRICE
-    database: SOLANA_FLIPSIDE
-    tables:
-      - name: ez_prices_hourly
-      - name: ez_asset_metadata
-
-  - name: SOLANA_FLIPSIDE_DEFI
-    schema: DEFI
-    database: SOLANA_FLIPSIDE
-    tables:
-      - name: ez_dex_swaps
-      - name: fact_token_mint_actions
-      - name: fact_token_burn_actions
+      - name: trades
 
 # ETHEREUM
   - name: ETHEREUM_FLIPSIDE
@@ -103,13 +116,6 @@ sources:
       - name: fact_traces
       - name: fact_token_balances
 
-
-  - name: ETHEREUM_FLIPSIDE_PRICE
-    schema: price
-    database: ethereum_flipside
-    tables:
-      - name: ez_prices_hourly
-
 # ETHEREUM BEACON CHAIN
   - name: ETHEREUM_FLIPSIDE_BEACON
     schema: beacon_chain
@@ -118,59 +124,13 @@ sources:
       - name: fact_validators
       - name: fact_blocks
 
-# DUNE
-  - name: DUNE_DEX_VOLUMES
-    schema: dex
-    database: zksync_dune
-    tables:
-      - name: trades
-
-# ARBITRUM
-
-  - name: ARBITRUM_FLIPSIDE_PRICE
+  - name: ETHEREUM_FLIPSIDE_PRICE
     schema: price
-    database: arbitrum_flipside
+    database: ethereum_flipside
     tables:
       - name: ez_prices_hourly
-
-  - name: ARBITRUM_FLIPSIDE
-    schema: core
-    database: arbitrum_flipside
-    tables:
-      - name: ez_decoded_event_logs
-      - name: fact_event_logs
-      - name: fact_blocks
-      - name: ez_token_transfers
-      - name: ez_native_transfers
-      - name: fact_traces
-      - name: dim_contracts
-
-
-# POLYGON
-
-  - name: POLYGON_FLIPSIDE_PRICE
-    schema: price
-    database: polygon_flipside
-    tables:
-      - name: ez_prices_hourly
-
-  - name: POLYGON_FLIPSIDE
-    schema: core
-    database: polygon_flipside
-    tables:
-      - name: ez_decoded_event_logs
-      - name: fact_event_logs
-      - name: fact_blocks
-      - name: ez_token_transfers
-      - name: ez_native_transfers
 
 # GNOSIS
-
-  - name: GNOSIS_FLIPSIDE_PRICE
-    schema: price
-    database: gnosis_flipside
-    tables:
-      - name: ez_prices_hourly
 
   - name: GNOSIS_FLIPSIDE
     schema: core
@@ -184,6 +144,12 @@ sources:
       - name: fact_traces
       - name: dim_contracts
 
+  - name: GNOSIS_FLIPSIDE_PRICE
+    schema: price
+    database: gnosis_flipside
+    tables:
+      - name: ez_prices_hourly
+
 # NEAR
   - name: NEAR_FLIPSIDE
     schema: core
@@ -192,10 +158,57 @@ sources:
       - name: ez_native_daily_balances
       - name: fact_blocks
 
-# ALEO
-  - name: ALEO_FLIPSIDE
+# POLYGON
+
+  - name: POLYGON_FLIPSIDE
     schema: core
-    database: aleo_flipside
+    database: polygon_flipside
     tables:
-      - name: fact_transactions
+      - name: ez_decoded_event_logs
+      - name: fact_event_logs
       - name: fact_blocks
+      - name: ez_token_transfers
+      - name: ez_native_transfers
+
+  - name: POLYGON_FLIPSIDE_PRICE
+    schema: price
+    database: polygon_flipside
+    tables:
+      - name: ez_prices_hourly
+
+# SOLANA
+
+  - name: SOLANA_FLIPSIDE
+    schema: CORE
+    database: SOLANA_FLIPSIDE
+    tables:
+      - name: fact_transfers
+      - name: fact_events
+      - name: fact_transactions
+      - name: fact_token_balances
+      - name: fact_decoded_instructions
+      - name: fact_events_inner
+      - name: fact_sol_balances
+      - name: fact_token_account_owners
+
+  - name: SOLANA_FLIPSIDE_DEFI
+    schema: DEFI
+    database: SOLANA_FLIPSIDE
+    tables:
+      - name: ez_dex_swaps
+      - name: fact_token_mint_actions
+      - name: fact_token_burn_actions
+
+  - name: SOLANA_FLIPSIDE_NFT
+    schema: NFT
+    database: SOLANA_FLIPSIDE
+    tables:
+      - name: fact_nft_mints
+      - name: ez_nft_sales
+
+  - name: SOLANA_FLIPSIDE_PRICE
+    schema: PRICE
+    database: SOLANA_FLIPSIDE
+    tables:
+      - name: ez_prices_hourly
+      - name: ez_asset_metadata

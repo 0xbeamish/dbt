@@ -6,8 +6,8 @@ WITH
             DATE(fe.block_timestamp) AS date
             , SUM(fe.event_data:storage_fee_octas::float / 1e8) AS storage_fee_native
             , SUM(fe.event_data:storage_fee_refund_octas::float / 1e8) AS storage_fee_refund_native
-        FROM APTOS_FLIPSIDE.CORE.FACT_EVENTS fe
-        JOIN APTOS_FLIPSIDE.CORE.FACT_TRANSACTIONS ft
+        FROM {{ source('APTOS_FLIPSIDE', 'fact_events') }} fe
+        JOIN {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} ft
             ON fe.tx_hash = ft.tx_hash
         WHERE fe.event_type = '0x1::transaction_fee::FeeStatement'
             AND fe.block_timestamp = ft.block_timestamp

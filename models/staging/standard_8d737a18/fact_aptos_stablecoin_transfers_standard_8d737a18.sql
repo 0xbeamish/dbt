@@ -25,5 +25,5 @@ select
     stablecoin_transfers.chain_name,
     stablecoin_transfers.chain_id
 from stablecoin_transfers
-left join  aptos_flipside.core.fact_transactions transactions
+left join {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} transactions
     on stablecoin_transfers.transaction_hash = transactions.tx_hash

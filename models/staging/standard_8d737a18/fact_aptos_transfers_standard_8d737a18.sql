@@ -7,7 +7,7 @@ token_meta AS (
       LOWER(token_address) AS token_address,
       COALESCE(decimals, 6) AS decimals,    
       symbol
-  FROM aptos_flipside.core.dim_tokens   
+  FROM {{ source('APTOS_FLIPSIDE', 'dim_tokens') }}
 )
 , prices as ({{get_multiple_coingecko_price_with_latest('aptos')}})
 , events AS (
@@ -22,8 +22,8 @@ token_meta AS (
         , t.amount
         , t.token_address as contract_address
         , t.transfer_event
-    from aptos_flipside.core.fact_transfers t   
-    left join aptos_flipside.core.fact_transactions transactions using (tx_hash)
+    from {{ source('APTOS_FLIPSIDE', 'fact_transfers') }} t   
+    left join {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} transactions using (tx_hash)
     where transfer_event = 'DepositEvent'
         {% if is_incremental() %}
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
@@ -40,8 +40,8 @@ token_meta AS (
         , t.amount
         , t.token_address as contract_address
         , t.transfer_event
-    from aptos_flipside.core.fact_transfers t
-    left join aptos_flipside.core.fact_transactions transactions using (tx_hash)
+    from {{ source('APTOS_FLIPSIDE', 'fact_transfers') }} t
+    left join {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} transactions using (tx_hash)
     where transfer_event = 'WithdrawEvent'
         {% if is_incremental() %}
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
@@ -58,7 +58,7 @@ token_meta AS (
         , gas_unit_price as amount
         , '0x1::aptos_coin::AptosCoin' as contract_address
         , 'fee' as transfer_event
-    from aptos_flipside.core.fact_transactions
+    from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
     {% if is_incremental() %}
         where block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
     {% endif %}

@@ -16,7 +16,7 @@ with deposit_events AS (
         , amount
         , token_address
         , transfer_event
-    from aptos_flipside.core.fact_transfers
+    from {{ source('APTOS_FLIPSIDE', 'fact_transfers') }}
     where transfer_event = 'DepositEvent'
         {% if is_incremental() %}
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
@@ -33,7 +33,7 @@ with deposit_events AS (
         , amount
         , token_address
         , transfer_event
-    from aptos_flipside.core.fact_transfers
+    from {{ source('APTOS_FLIPSIDE', 'fact_transfers') }}
     where transfer_event = 'WithdrawEvent'
         {% if is_incremental() %}
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
@@ -68,7 +68,7 @@ join {{ref("fact_aptos_stablecoin_contracts")}} contracts
         on lower(u.token_address) = lower(contracts.contract_address)
 left join {{ ref("chain_agnostic_ids") }} ca
     on 'aptos' = ca.chain
-left join aptos_flipside.core.fact_transactions transactions
+left join {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} transactions
     on u.tx_hash = transactions.tx_hash
 where lower(u.token_address) in (
     select lower(contract_address)

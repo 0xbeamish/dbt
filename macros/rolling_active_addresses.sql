@@ -236,7 +236,7 @@
     {% elif chain == 'aptos' %}
         single_signed_transactions as (
             select block_timestamp::date as date, parse_json(signature):public_key as signer
-            from aptos_flipside.core.fact_transactions
+            from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
             where
                 tx_type = 'user_transaction'
                 and success = 'true'
@@ -249,7 +249,7 @@
             select
                 block_timestamp::date as date,
                 parse_json(signature):sender:public_key as signer
-            from aptos_flipside.core.fact_transactions
+            from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
             where
                 tx_type = 'user_transaction'
                 and success = 'true'
@@ -262,7 +262,7 @@
             select
                 block_timestamp,
                 parse_json(signature):secondary_signers as secondary_signers
-            from aptos_flipside.core.fact_transactions
+            from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
             where
                 tx_type = 'user_transaction'
                 and success = 'true'

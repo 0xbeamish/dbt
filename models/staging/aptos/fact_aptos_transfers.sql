@@ -11,7 +11,7 @@ token_meta AS (
       LOWER(token_address) AS token_address,
       COALESCE(decimals, 6) AS decimals,    
       symbol
-  FROM aptos_flipside.core.dim_tokens   
+  FROM {{ source('APTOS_FLIPSIDE', 'dim_tokens') }}
 ),
 
 base AS (
@@ -40,8 +40,8 @@ gas_fee_transfers AS (
     tx.gas_unit_price,
     tx.gas_used,
     tx.max_gas_amount
-  FROM aptos_flipside.core.fact_transactions tx
-  LEFT JOIN aptos_flipside.price.ez_hourly_token_prices p
+  FROM {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} tx
+  LEFT JOIN {{ source('APTOS_FLIPSIDE_PRICE', 'ez_hourly_token_prices') }} p
     ON DATE_TRUNC('hour', tx.block_timestamp) = p.hour
     AND LOWER(p.token_address) = '0xa'
   WHERE tx.tx_type = 'user_transaction'
@@ -72,7 +72,7 @@ all_transfers AS (
     tx.gas_used,
     tx.max_gas_amount
   FROM base b
-  LEFT JOIN aptos_flipside.core.fact_transactions tx
+  LEFT JOIN {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} tx
     ON b.transaction_hash = tx.TX_HASH
 
   UNION ALL

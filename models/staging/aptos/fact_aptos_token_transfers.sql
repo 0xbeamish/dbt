@@ -11,7 +11,7 @@ token_meta AS (
       LOWER(token_address)        AS token_address,
       COALESCE(decimals, 6)       AS decimals,    
       symbol
-  FROM aptos_flipside.core.dim_tokens   
+  FROM {{ source('APTOS_FLIPSIDE', 'dim_tokens') }}
 ),
 
 base_transfers AS (
@@ -24,7 +24,7 @@ base_transfers AS (
       amount,
       token_address,
       transfer_event
-  FROM aptos_flipside.core.fact_transfers
+  FROM {{ source('APTOS_FLIPSIDE', 'fact_transfers') }}
   WHERE transfer_event IN ('DepositEvent','WithdrawEvent')
     AND amount > 0 AND amount < 1000000000000000000
     {% if is_incremental() %}
@@ -379,9 +379,9 @@ SELECT
 FROM ranked r
 LEFT JOIN token_meta m
        ON LOWER(r.token_address) = m.token_address
-LEFT JOIN aptos_flipside.price.ez_hourly_token_prices p
+LEFT JOIN {{ source('APTOS_FLIPSIDE_PRICE', 'ez_hourly_token_prices') }} p
        ON DATE_TRUNC('hour', r.block_timestamp) = p.hour
       AND LOWER(r.token_address) = LOWER(p.token_address)
-LEFT JOIN aptos_flipside.core.fact_transactions t
+LEFT JOIN {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} t
        ON r.tx_hash = t.tx_hash
 WHERE r.rn = 1

@@ -3,7 +3,7 @@ with
     apt_prices as ({{ get_coingecko_price_with_latest("aptos") }}),
     single_signed_transactions as (
         select block_timestamp::date as date, parse_json(signature):public_key as signer
-        from aptos_flipside.core.fact_transactions
+        from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
         where
             tx_type = 'user_transaction'
             and success = 'true'
@@ -16,7 +16,7 @@ with
         select
             block_timestamp::date as date,
             parse_json(signature):sender:public_key as signer
-        from aptos_flipside.core.fact_transactions
+        from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
         where
             tx_type = 'user_transaction'
             and success = 'true'
@@ -29,7 +29,7 @@ with
         select
             block_timestamp,
             parse_json(signature):secondary_signers as secondary_signers
-        from aptos_flipside.core.fact_transactions
+        from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
         where
             tx_type = 'user_transaction'
             and success = 'true'
@@ -76,7 +76,7 @@ with
             block_timestamp::date as date,
             sum(case when success = 'true' then 1 else 0 end) as txns,
             sum(gas_used * gas_unit_price) / 1E8 as gas
-        from aptos_flipside.core.fact_transactions
+        from {{ source('APTOS_FLIPSIDE', 'fact_transactions') }}
         where tx_type = 'user_transaction'
         {% if is_incremental() %}
             and block_timestamp::date > (select dateadd('day', -3, max(date)) from {{ this }})
