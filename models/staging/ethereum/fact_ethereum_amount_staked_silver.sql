@@ -43,3 +43,4 @@ select
     total_staked_native * price as total_staked_usd
 from amount_staked
 left join prices on amount_staked.date = prices.date
+where amount_staked.date < to_date(sysdate())
