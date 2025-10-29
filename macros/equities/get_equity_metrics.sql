@@ -4,7 +4,7 @@ with price_data as (
     from {{ ref("fact_equities_price") }}
     where
         lower(ticker) = lower('{{ ticker }}')
-        and date < dateadd(day, -1, to_date(sysdate()))
+        and date <= dateadd(day, -1, to_date(sysdate()))
     union
     select to_date(sysdate()) as date, close as price, volume
     from {{ ref("fact_equities_realtime_price") }}
