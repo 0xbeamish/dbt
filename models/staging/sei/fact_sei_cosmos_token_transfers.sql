@@ -37,7 +37,7 @@ SELECT
     , event_index
     , from_address
     , to_address
-    , token_transfers.contract_address
+    , lower(token_transfers.contract_address) as contract_address
     , amount_raw
     , amount_raw / pow(10, contract_addresses.decimals) as amount_native
     , amount_native * prices.price as amount
