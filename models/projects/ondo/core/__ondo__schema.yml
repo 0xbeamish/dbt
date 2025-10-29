@@ -103,6 +103,8 @@ models:
     description: "This table stores metrics for the ONDO protocol"
     columns:
       - *price
+      - *tokenized_market_cap
+      - *tokenized_market_cap_net_change
     tests:
       - not_null:
           column_name: date
@@ -124,6 +126,7 @@ models:
       - *spot_dau
       - *spot_txns
       - *spot_volume
+      - *tokenized_market_cap
     tests:
       - not_null:
           column_name: date
@@ -185,6 +188,8 @@ models:
       - *spot_txns
       - *spot_volume
       - *token_volume
+      - *tokenized_market_cap
+      - *tokenized_market_cap_net_change
       - *tvl
     tests:
       - not_null:
@@ -205,8 +210,31 @@ models:
           expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_ondo_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_ondo_metrics table occurring after consecutive non-null values"
           severity: warn
+  - name: ez_ondo_metrics_by_token
+    description: "This table stores metrics for the ONDO protocol"
+    columns:
+      - *tokenized_market_cap
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error
   - name: ez_ondo_metrics_by_pool_type
-    description: "This table breaks down metrics by pool type (ie: ondo_gm, dex)"
+    description: "This table breaks down metrics by pool type (i.e. Ondo GM, DEX, etc.)"
     columns:
       - *spot_dau
       - *spot_txns

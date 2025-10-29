@@ -1,0 +1,112 @@
+{{
+    config(
+        materialized='table',
+        database='ondo',
+        schema='core',
+        snowflake_warehouse='ONDO',
+        tags=['ez_metrics'],
+        alias='ez_metrics_by_token',
+    )
+}}
+
+WITH tvl AS (
+    SELECT 
+        date 
+        , LOWER(symbol) AS token
+        , SUM(rwa_supply_usd) AS rwa_supply_usd
+    FROM {{ ref("agg_rwa_by_product_and_chain") }}
+    WHERE product_type = 'Stock'
+        AND issuer_id = 'ondo'
+    GROUP BY 1, 2
+)
+
+, fundamentals AS (
+    SELECT 
+        DATE_TRUNC(DAY, block_timestamp) AS date 
+        , LOWER(symbol) AS token
+        , SUM(volume_usd) AS spot_volume 
+        , COUNT(DISTINCT(execution_id)) AS spot_txns
+        , COUNT(DISTINCT(origin_from_address)) AS spot_dau
+    FROM {{ ref("fact_ondo_gm_stock_trades") }}
+    GROUP BY 1, 2 
+)
+, date_token_spine AS (
+    SELECT
+        ds.date
+        , LOWER(ta.token) AS token
+    FROM {{ ref("dim_date_spine") }} ds
+    CROSS JOIN {{ ref("dim_ondo_token_addresses") }} ta
+)
+,  unique_holders as (
+    select
+        date,
+        LOWER(token) AS token,
+        sum(gm_token_holder) as token_holder_count
+    from {{ ref("fact_ondo_gm_token_holders") }}
+    group by 1, 2
+)
+, dex_to_equity_volume_ratio as (
+    with stock_trades as (
+        select 
+            date(block_timestamp) as date
+            , LOWER(symbol) AS token 
+            , sum(quantity) as quantity
+        from {{ ref("fact_ondo_gm_stock_trades") }}
+        group by 1, 2
+    )
+    select
+        dts.date
+        , LOWER(dts.token) AS token
+        , SUM(st.quantity) / NULLIF(SUM(md.underlying_volume), 0) AS dex_to_equity_volume_ratio
+    from date_token_spine dts  
+    left join stock_trades st on dts.date = st.date and LOWER(dts.token) = LOWER(st.token)
+    left join {{ ref("fact_ondo_gm_market_data") }} md on dts.date = DATE(md.timestamp) and LOWER(dts.token) = LOWER(md.symbol)
+    group by 1, 2
+)
+, gm_token_supply_data AS (
+    select
+        date
+        , LOWER(token) AS token
+        , sum(net_supply_change_native) as net_supply_change_native
+        , sum(net_supply_change) as net_supply_change 
+        , sum(net_shares_tokenized) as net_shares_tokenized
+    from {{ ref("fact_ondo_mints_burns") }}
+    group by 1, 2
+)
+, arbitrage_opportunity as (
+    select
+        date
+        , LOWER(token) AS token
+        , avg(arbitrage_opportunity) as arbitrage_opportunity
+    from {{ ref("fact_ondo_arbitrage_opportunity") }}
+    group by 1, 2
+)
+, lending_supply as (
+    select
+        date
+        , LOWER(token) AS token
+        , sum(balance) as lending_supply
+    from {{ ref("fact_ondo_lending_supply") }}
+    group by 1, 2
+)
+
+SELECT 
+    t.date 
+    , t.token
+    , COALESCE(t.rwa_supply_usd, 0) AS tokenized_market_cap
+    , COALESCE(t.rwa_supply_usd - LAG(t.rwa_supply_usd) OVER (PARTITION BY t.token ORDER BY t.date), 0) AS tokenized_market_cap_change
+    , COALESCE(f.spot_volume, 0) AS tokenized_shares_trading_volume
+    , COALESCE(uh.token_holder_count, 0) AS token_holder_count --check dimension type
+    , COALESCE(dv.dex_to_equity_volume_ratio, 0) AS dex_to_equity_volume_ratio
+    , COALESCE(nf.net_supply_change_native, 0) AS net_shares_added
+    , COALESCE(nf.net_supply_change, 0) AS net_tokenization
+    , COALESCE(nf.net_shares_tokenized, 0) AS net_shares_tokenized
+    , COALESCE(ao.arbitrage_opportunity, 0) AS avg_tokenization_parity_gap
+    , COALESCE(k.lending_supply, 0) AS lending_supply
+FROM tvl t
+LEFT JOIN fundamentals f USING (date, token)
+LEFT JOIN unique_holders uh USING (date, token)
+LEFT JOIN dex_to_equity_volume_ratio dv USING (date, token)
+LEFT JOIN gm_token_supply_data nf USING (date, token)
+LEFT JOIN arbitrage_opportunity ao USING (date, token)
+LEFT JOIN lending_supply k USING (date, token)

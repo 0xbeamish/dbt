@@ -61,6 +61,52 @@ with date_spine as (
         spot_dau
     from {{ ref("fact_ondo_gm_fundamentals") }}
 )
+,  unique_holders as (
+    select
+        date,
+        sum(gm_token_holder) as token_holder_count
+    from {{ ref("fact_ondo_gm_token_holders") }}
+    group by 1
+)
+, dex_to_equity_volume_ratio as (
+    with stock_trades as (
+        select 
+            date(block_timestamp) as date
+            , sum(quantity) as quantity
+        from {{ ref("fact_ondo_gm_stock_trades") }}
+        group by 1
+    )
+    select
+        ds.date
+        , SUM(st.quantity) / NULLIF(SUM(md.underlying_volume), 0) AS dex_to_equity_volume_ratio
+    from date_spine ds  
+    left join stock_trades st on ds.date = st.date
+    left join {{ ref("fact_ondo_gm_market_data") }} md on ds.date = DATE(md.timestamp)
+    group by 1
+)
+, gm_token_supply_data AS (
+    select
+        date
+        , sum(net_supply_change_native) as net_supply_change_native
+        , sum(net_supply_change) as net_supply_change 
+        , sum(net_shares_tokenized) as net_shares_tokenized
+    from {{ ref("fact_ondo_mints_burns") }}
+    group by 1
+)
+, arbitrage_opportunity as (
+    select
+        date
+        , avg(arbitrage_opportunity) as arbitrage_opportunity
+    from {{ ref("fact_ondo_arbitrage_opportunity") }}
+    group by 1
+)
+, lending_supply as (
+    select
+        date
+        , sum(balance) as lending_supply
+    from {{ ref("fact_ondo_lending_supply") }}
+    group by 1
+)
 
 select
     ds.date
@@ -79,24 +125,33 @@ select
     ,ff_defillama_metrics.tvl as lending_tvl -- Flux Finance TVL
     ,ff_defillama_metrics.tvl as tvl
     ,ondo_gm_fundamentals.spot_volume as spot_volume -- Ondo GM tokenized stock volume
+    ,ondo_gm_fundamentals.spot_volume as tokenized_shares_trading_volume -- Ondo GM tokenized stock volume
     ,ondo_gm_fundamentals.spot_txns as spot_txns -- Ondo GM tokenized stock trades
     ,ondo_gm_fundamentals.spot_dau as spot_dau -- Ondo GM tokenized stock traders
 
+    , unique_holders.token_holder_count as token_holder_count
+    , dex_to_equity_volume_ratio.dex_to_equity_volume_ratio as dex_to_equity_volume_ratio
+    , gm_token_supply_data.net_supply_change_native as net_shares_added
+    , gm_token_supply_data.net_supply_change as net_tokenization
+    , gm_token_supply_data.net_shares_tokenized as net_shares_tokenized
+    , arbitrage_opportunity.arbitrage_opportunity as avg_tokenization_parity_gap
+    , lending_supply.lending_supply as lending_supply
+
     -- Fee Metrics
-    ,fees.fees as fees
+    , fees.fees as fees
 
     -- Financial Statement Metrics
     , 0 as revenue
     , 0 as passive_revenue
 
     -- Supply Metrics
-    ,coalesce(supply.premine_unlocks_native, 0) as premine_unlocks_native
-    ,coalesce(supply.net_supply_change_native, 0) as net_supply_change_native
-    ,coalesce(supply.circulating_supply_native, 0) as circulating_supply_native
+    , coalesce(supply.premine_unlocks_native, 0) as premine_unlocks_native
+    , coalesce(supply.net_supply_change_native, 0) as net_shares_added
+    , coalesce(supply.circulating_supply_native, 0) as circulating_supply_native
 
     -- timestamp columns
-    ,sysdate() as created_on
-    ,sysdate() as modified_on
+    , sysdate() as created_on
+    , sysdate() as modified_on
 from date_spine ds
 left join fees using (date)
 left join tvl using (date)
@@ -104,6 +159,11 @@ left join ff_defillama_metrics using (date)
 left join supply using (date)
 left join market_data using (date)
 left join ondo_gm_fundamentals using (date)
+left join unique_holders using (date)
+left join dex_to_equity_volume_ratio using (date)
+left join gm_token_supply_data using (date)
+left join arbitrage_opportunity using (date)
+left join lending_supply using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())

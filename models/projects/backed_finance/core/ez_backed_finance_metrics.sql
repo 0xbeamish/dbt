@@ -51,7 +51,7 @@ WITH
     , arb_opportunities AS (
         SELECT
             date
-            , AVG(equity_close - tokenized_close) AS arbitrage_opportunity
+            , AVG(ABS(equity_close - tokenized_close)) AS arbitrage_opportunity
         FROM {{ ref("fact_xstocks_arbitrage_metrics") }}
         GROUP BY 1
     )
@@ -76,11 +76,11 @@ SELECT
     , tm.tokenized_market_cap
     , tm.tokenized_market_cap - LAG(tm.tokenized_market_cap) OVER (ORDER BY ds.date) AS tokenized_market_cap_net_change
     , uh.unique_holders AS token_holder_count
-    , dv.dex_volumes
+    , dv.dex_volumes AS tokenized_shares_trading_volume
     , dv.dex_to_equity_volume_ratio
-    , nf.net_supply_change
-    , nf.net_supply_change_native
-    , ao.arbitrage_opportunity
+    , nf.net_supply_change AS net_tokenization
+    , nf.net_supply_change_native AS net_shares_added
+    , ao.arbitrage_opportunity AS avg_tokenization_parity_gap
     , k.balance_native AS lending_supply_native
     , k.balance AS lending_supply
 

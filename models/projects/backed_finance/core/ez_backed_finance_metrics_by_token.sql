@@ -100,11 +100,11 @@ SELECT
     , uh.token_holder_count
     , k.balance_native AS lending_supply_native
     , k.balance AS lending_supply
-    , dv.dex_volumes
+    , dv.dex_volumes AS tokenized_shares_trading_volume
     , dv.dex_to_equity_volume_ratio
-    , nf.net_supply_change
-    , nf.net_supply_change_native
-    , ao.arbitrage_opportunity
+    , nf.net_supply_change AS net_tokenization
+    , nf.net_supply_change_native AS net_shares_added
+    , ao.arbitrage_opportunity AS avg_tokenization_parity_gap
 FROM date_ticker_spine dts
 LEFT JOIN tokenized_market_cap tm ON dts.date = tm.date AND dts.token = tm.token
 LEFT JOIN tokenized_market_cap_net_change tmc ON dts.date = tmc.date AND dts.token = tmc.token
