@@ -5,7 +5,8 @@
         snowflake_warehouse="SOLANA_XLG",
         on_schema_change="append_new_columns",
         incremental_predicates = [
-            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())",
+            "DBT_INTERNAL_DEST.address_prefix = DBT_INTERNAL_SOURCE.address_prefix"
         ]
     )
 }}
@@ -94,6 +95,7 @@ select
     amount_unadj,
     index,
     block_timestamp,
-    tx_index
+    tx_index,
+    left(address, 2) as address_prefix
 from balances
 qualify row_number() over (partition by block_timestamp, address, contract_address order by block_id desc, tx_index desc) = 1
