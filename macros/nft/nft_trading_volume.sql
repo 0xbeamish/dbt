@@ -16,11 +16,11 @@
             block_timestamp::date as date,
             '{{ chain }}' as chain,
             sum(coalesce(t1.price * t2.price, 0)) nft_trading_volume
-        from flow_flipside.nft.ez_nft_sales t1
+        from {{ source('FLOW_FLIPSIDE_NFT', 'ez_nft_sales') }} t1
         left join
             (
                 select hour::date as date, token_address as token_contract, avg(price) as price
-                from flow_flipside.price.ez_prices_hourly
+                from {{ source('FLOW_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 group by date, token_contract
             ) t2
             on block_timestamp::date = t2.date
