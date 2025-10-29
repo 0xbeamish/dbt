@@ -17,7 +17,7 @@ with
             to_date(block_timestamp) as date,
             sum(regexp_substr(fee, '^[0-9]+')::number) as gas,
             substring(fee, length(regexp_substr(fee, '^[0-9]+')) + 1) as currency
-        from osmosis_flipside.core.fact_transactions
+        from {{ source('OSMOSIS_FLIPSIDE', 'fact_transactions') }}
         {% if is_incremental() %}
             where to_date(block_timestamp) >= (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
@@ -33,8 +33,8 @@ with
                 when currency = 'factory/osmo1k6c8jln7ejuqwtqmay3yvzrg3kueaczl96pk067ldg8u835w0yhsw27twm/alloyed/allETH' then 18
                 else decimal
             end as decimal
-        from osmosis_flipside.price.ez_prices
-        inner join osmosis_flipside.core.dim_tokens on lower(currency) = lower(address)
+        from {{ source('OSMOSIS_FLIPSIDE_PRICE', 'ez_prices') }}
+        inner join {{ source('OSMOSIS_FLIPSIDE', 'dim_tokens') }} on lower(currency) = lower(address)
         group by currency, date, decimal
     ),
     by_token as (

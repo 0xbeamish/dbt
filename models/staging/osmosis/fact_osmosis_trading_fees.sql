@@ -17,7 +17,7 @@ with
             block_date::date as date,
             sum(fees) as gas,
             currency
-        from osmosis_flipside.defi.fact_pool_fee_day
+        from {{ source('OSMOSIS_FLIPSIDE_DEFI', 'fact_pool_fee_day') }}
         WHERE currency NOT IN (
             'ibc/A23E590BA7E0D808706FB5085A449B3B9D6864AE4DDE7DAF936243CEBB2A3D43'
             , 'ibc/5F5B7DA5ECC80F6C7A8702D525BB0B74279B1F7B8EFAE36E423D68788F7F39FF'
@@ -45,8 +45,8 @@ with
                 when currency = 'factory/osmo1k6c8jln7ejuqwtqmay3yvzrg3kueaczl96pk067ldg8u835w0yhsw27twm/alloyed/allETH' then 18
                 else decimal
             end as decimal
-        from osmosis_flipside.price.ez_prices
-        inner join osmosis_flipside.core.dim_tokens on lower(currency) = lower(address)
+        from {{ source('OSMOSIS_FLIPSIDE_PRICE', 'ez_prices') }}
+        inner join {{ source('OSMOSIS_FLIPSIDE', 'dim_tokens') }} on lower(currency) = lower(address)
         group by currency, date, decimal
     ),
     by_token as (
