@@ -61,6 +61,12 @@ sources:
 
 # AXELAR
 
+  - name: AXELAR_FLIPSIDE
+    schema: core
+    database: axelar_flipside
+    tables:
+      - name: fact_transactions
+
   - name: AXELAR_FLIPSIDE_GOV
     schema: GOV
     database: AXELAR_FLIPSIDE
