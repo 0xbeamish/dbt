@@ -1,9 +1,4 @@
 sources:
-  - name: BSC_FLIPSIDE_DEFI
-    schema: defi
-    database: bsc_flipside
-    tables:
-      - name: ez_dex_swaps
   - name: ARBITRUM_FLIPSIDE_DEFI
     schema: defi
     database: arbitrum_flipside

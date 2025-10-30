@@ -24,7 +24,7 @@ with
                 from {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 union
                 select *
-                from bsc_flipside.price.ez_prices_hourly
+                from {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             )
         group by 1, 2, 3
     ),

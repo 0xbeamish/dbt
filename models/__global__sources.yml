@@ -117,9 +117,26 @@ sources:
     schema: CORE
     database: BSC_FLIPSIDE
     tables:
-      - name: ez_token_transfers
+      - name: dim_contracts
+      - name: dim_labels
       - name: ez_decoded_event_logs
       - name: ez_native_transfers
+      - name: ez_token_transfers
+      - name: fact_event_logs
+      - name: fact_transactions
+      - name: fact_traces
+
+  - name: BSC_FLIPSIDE_DEFI
+    schema: defi
+    database: bsc_flipside
+    tables:
+      - name: ez_dex_swaps
+
+  - name: BSC_FLIPSIDE_PRICE
+    schema: price
+    database: bsc_flipside
+    tables:
+      - name: ez_prices_hourly
 
 # DUNE
   - name: DUNE_DEX_VOLUMES

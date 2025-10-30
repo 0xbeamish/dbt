@@ -24,7 +24,7 @@ bsc_burns AS (
     SELECT 
         block_timestamp::date AS date,
         SUM(amount) AS amount
-    FROM BSC_FLIPSIDE.CORE.EZ_NATIVE_TRANSFERS
+    FROM {{ source('BSC_FLIPSIDE', 'ez_native_transfers') }}
     WHERE to_address = LOWER('0x000000000000000000000000000000000000dead')
     GROUP BY block_timestamp::date
 ),
@@ -90,7 +90,7 @@ daily_net_per_account AS (
       WHEN t.to_address   IN (SELECT account_id FROM foundation_accounts) THEN  t.amount
       WHEN t.from_address IN (SELECT account_id FROM foundation_accounts) THEN -t.amount
     END AS signed_amount_bnb
-  FROM BSC_FLIPSIDE.CORE.EZ_NATIVE_TRANSFERS t
+  FROM {{ source('BSC_FLIPSIDE', 'ez_native_transfers') }} t
   WHERE t.to_address   IN (SELECT account_id FROM foundation_accounts)
      OR t.from_address IN (SELECT account_id FROM foundation_accounts)
 ),

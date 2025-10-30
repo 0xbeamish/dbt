@@ -48,7 +48,7 @@ with
     ), transactions AS (
         SELECT
             *
-        from bsc_flipside.core.fact_transactions as t
+        from {{ source('BSC_FLIPSIDE', 'fact_transactions') }} as t
         where
             1=1
         {% if is_incremental() %}

@@ -11,8 +11,8 @@ with venus_token_incentives as (
                 when lower(contract_address) = lower('0xcf6bb5389c92bdda8a3747ddb454cb7a64626c63') then (raw_amount/1e18)*eph.price
                 else 0 end
         ) as token_incentives
-    from bsc_flipside.core.ez_token_transfers as tt
-    join bsc_flipside.price.ez_prices_hourly as eph
+    from {{ source('BSC_FLIPSIDE', 'ez_token_transfers') }} as tt
+    join {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }} as eph
         on lower(eph.symbol) = lower('XVS') and eph.hour = date_trunc('hour', tt.block_timestamp)
     where lower(from_address) = lower('0xfD36E2c2a6789Db23113685031d7F16329158384')
     AND tx_hash NOT IN (

@@ -765,7 +765,7 @@ with
             , avg(decoded_log:stableBorrowRate::float / 1e27) as stable_borrow_rate
             , avg(decoded_log:variableBorrowIndex::float / 1e27) as borrow_index
             , avg(decoded_log:liquidityIndex::float / 1e27) as liquidity_index
-        from bsc_flipside.core.ez_decoded_event_logs
+        from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x6807dc923806fE8Fd134338EABCA509979a7e0cB')
             and event_name = 'ReserveDataUpdated'
         group by 1, 2
@@ -776,14 +776,14 @@ with
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from bsc_flipside.core.ez_decoded_event_logs 
+        from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }} 
         where contract_address = lower('0x67bdF23C7fCE7C65fF7415Ba3F2520B45D6f9584')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
     )
     , dates as (
         select distinct block_timestamp::date as date
-        from bsc_flipside.core.ez_decoded_event_logs
+        from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
@@ -2305,7 +2305,7 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from bsc_flipside.core.ez_decoded_event_logs 
+    from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }} 
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x6807dc923806fE8Fd134338EABCA509979a7e0cB')
     
@@ -2325,10 +2325,10 @@ select
     , debt_amount_nominal * debt_price.price as debt_amount_usd
     , collateral_amount_usd - debt_amount_usd as liquidation_revenue
 from liquidator_events
-left join bsc_flipside.price.ez_prices_hourly collateral_price
+left join {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }} collateral_price
     on lower(collateral_asset) = lower(collateral_price.token_address)
         and date_trunc(hour, block_timestamp) = hour
-left join bsc_flipside.price.ez_prices_hourly debt_price
+left join {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
     on lower(debt_asset) = lower(debt_price.token_address)
         and date_trunc(hour, block_timestamp) = debt_price.hour
 
@@ -2754,7 +2754,7 @@ event_logs as(
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
-    from bsc_flipside.core.ez_decoded_event_logs
+    from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0xC206C2764A9dBF27d599613b8F9A63ACd1160ab4')
         and event_name = 'RewardsClaimed'
 )
@@ -2765,7 +2765,7 @@ event_logs as(
         , amount / pow(10, decimals) as amount_nominal
         , amount_nominal * price as amount_usd
     from  event_logs
-    left join bsc_flipside.price.ez_prices_hourly p
+    left join {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on date_trunc(hour, block_timestamp) = hour
         and lower(asset) = lower(token_address)
 )
