@@ -12,7 +12,7 @@ with
                 ),
                 block_timestamp
             ) as hours_last_seen
-        from near_flipside.core.fact_transactions
+        from {{ source('NEAR_FLIPSIDE', 'fact_transactions') }}
         {% if is_incremental() %}
             where block_timestamp >= dateadd(day, -3, to_date(sysdate()))
         {% endif %}
@@ -31,7 +31,7 @@ with
             max(block_timestamp) as last_day_transactions,
             datediff('hour', last_day_transactions, tmw_date) as hour_till_midnight,
             datediff('hour', raw_date, first_day_transactions) as hour_since_midnight
-        from near_flipside.core.fact_transactions
+        from {{ source('NEAR_FLIPSIDE', 'fact_transactions') }}
         {% if is_incremental() %}
             where block_timestamp >= dateadd(day, -3, to_date(sysdate()))
         {% endif %}

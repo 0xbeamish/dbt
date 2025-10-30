@@ -4,9 +4,9 @@ with
     deployed_contracts as (
         select ea.tx_signer as address,
         max(ft.modified_timestamp) as modified_timestamp
-        from near_flipside.core.ez_actions ea
+        from {{ source('NEAR_FLIPSIDE', 'ez_actions') }} ea
         join
-            near_flipside.core.fact_transactions ft
+            {{ source('NEAR_FLIPSIDE', 'fact_transactions') }} ft
             on ea.tx_hash
             = ft.tx_hash
         where ea.action_name = 'DeployContract' and ft.tx_receiver = ft.tx_signer
@@ -38,7 +38,7 @@ with
                 else null
             end as category,
             contracts.modified_timestamp
-        from near_flipside.core.dim_address_labels as labels
+        from {{ source('NEAR_FLIPSIDE', 'dim_address_labels') }} as labels
         full join deployed_contracts as contracts on labels.address = contracts.address
     )
 select

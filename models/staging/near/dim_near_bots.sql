@@ -12,7 +12,7 @@ with
             min(block_timestamp) as first_transaction_timestamp,
             count(*) as cur_total_txns,
             count(distinct tx_receiver) as cur_distinct_to_address_count
-        from near_flipside.core.fact_transactions
+        from {{ source('NEAR_FLIPSIDE', 'fact_transactions') }}
         group by tx_signer
     )
 select

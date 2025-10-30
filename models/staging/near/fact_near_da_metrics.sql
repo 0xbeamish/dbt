@@ -12,7 +12,7 @@ with
             block_timestamp::date as date,
             receipt_signer_id as submitter,
             len(action_data:args::VARCHAR) * 6 / 8 as bytes
-        from near_flipside.core.ez_actions
+        from {{ source('NEAR_FLIPSIDE', 'ez_actions') }}
         --Will need to scale out as more l2s use nearDA, right now just one tho
         where receipt_signer_id = 'vsl-submitter.near'
             and action_data:method_name::VARCHAR = 'submit'
@@ -23,7 +23,7 @@ with
             sum(transaction_fee / 1e24) as blob_fees_native,
             sum(bytes) / pow(1024, 2) as blob_size_mib,
             count(distinct submitter) as submitters
-        from near_flipside.core.fact_transactions
+        from {{ source('NEAR_FLIPSIDE', 'fact_transactions') }}
         inner join blob_transactions using(tx_hash)
         group by blob_transactions.date
     )

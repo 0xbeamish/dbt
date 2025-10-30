@@ -19,7 +19,7 @@ with
         select
             date_trunc('day', block_timestamp) as date,
             sum(value:"balance_burnt"::number) / pow(10, 24) as revenue_native
-        from near_flipside.core.fact_blocks, lateral flatten(chunks)
+        from {{ source('NEAR_FLIPSIDE', 'fact_blocks') }}, lateral flatten(chunks)
         group by date
     )
 select

@@ -8,7 +8,7 @@
 
 WITH source_data AS (
     SELECT tx_receiver, tx_signer, modified_timestamp as last_updated
-    FROM near_flipside.core.fact_transactions
+    FROM {{ source('NEAR_FLIPSIDE', 'fact_transactions') }}
     {% if is_incremental() %}
         WHERE modified_timestamp > (SELECT MAX(last_updated) FROM {{ this }})
     {% endif %}

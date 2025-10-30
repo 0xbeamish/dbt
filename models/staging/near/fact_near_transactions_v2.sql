@@ -50,7 +50,7 @@ with
             , ((transaction_fee / pow(10, 24)) * price) gas_usd
             , 'near' as chain
             , case when (tx:"actions"[0]:"Transfer":"deposit" / pow(10, 24) > .02) then 'EOA' end as category
-        from near_flipside.core.fact_transactions as t
+        from {{ source('NEAR_FLIPSIDE', 'fact_transactions') }} as t
         left join collapsed_prices on raw_date = collapsed_prices.price_date
         where
             raw_date < to_date(sysdate())

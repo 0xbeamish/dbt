@@ -204,8 +204,24 @@ sources:
     schema: core
     database: near_flipside
     tables:
+      - name: dim_address_labels
+      - name: ez_actions
       - name: ez_native_daily_balances
+      - name: ez_token_transfers
       - name: fact_blocks
+      - name: fact_transactions
+
+  - name: NEAR_FLIPSIDE_DEFI
+    schema: defi
+    database: near_flipside
+    tables:
+      - name: ez_bridge_activity
+
+  - name: NEAR_FLIPSIDE_PRICE
+    schema: price
+    database: near_flipside
+    tables:
+      - name: ez_prices_hourly
 
 # OSMOSIS
 
