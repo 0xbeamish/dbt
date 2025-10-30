@@ -287,43 +287,7 @@
         where
             mint
             in (select distinct contract_address from fact_solana_stablecoin_contracts)
-    {% elif chain in ("near") %}
-        select
-            block_timestamp,
-            trunc(block_timestamp, 'day') as date,
-            block_id as block_number,
-            tx_hash,
-            ez_token_transfers_id as index,
-            from_address,
-            to_address,
-            from_address = 'system' or from_address is null as is_mint,
-            to_address = 'system' or to_address is null as is_burn,
-            amount_raw_precise / pow(10, num_decimals) as amount,
-            case
-                when is_mint then 1 * amount
-                when is_burn then -1 * amount
-                else 0
-            end as inflow,
-            case
-                when not is_burn and not is_burn then amount else 0
-            end as transfer_volume,
-            t1.contract_address,
-            fact_{{ chain }}_stablecoin_contracts.symbol,
-            sysdate() as created_on,
-            sysdate() as modified_on
-        from {{ source('NEAR_FLIPSIDE', 'ez_token_transfers') }} t1
-        join
-            fact_{{ chain }}_stablecoin_contracts
-            on lower(t1.contract_address)
-            = lower(fact_{{ chain }}_stablecoin_contracts.contract_address)
-        where
-            lower(t1.contract_address) in (
-                select lower(contract_address)
-                from fact_{{ chain }}_stablecoin_contracts
-            )
-            and transfer_type = 'nep141'
-
-    {% elif chain in ("celo", "kaia", "aptos", 'sei', 'katana') %}
+    {% elif chain in ("celo", "kaia", "aptos", 'sei', 'katana', 'near') %}
         select
             block_timestamp,
             block_timestamp::date as date,
@@ -332,13 +296,13 @@
             transaction_hash as tx_hash,
             from_address,
             to_address,
-            from_address = '0x0000000000000000000000000000000000000000'
+            from_address in ('0x0000000000000000000000000000000000000000', 'system')
                 or lower(from_address) in (
                     select distinct (lower(premint_address))
                     from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
                 )
             as is_mint,
-            to_address = '0x0000000000000000000000000000000000000000'
+            to_address in ('0x0000000000000000000000000000000000000000', 'system')
                 or lower(to_address) in (
                     select distinct (lower(premint_address))
                     from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
@@ -371,8 +335,8 @@
             , transaction_hash as tx_hash
             , from_address
             , to_address
-            , from_address = '0x0000000000000000000000000000000000000000' as is_mint
-            , to_address = '0x0000000000000000000000000000000000000000' as is_burn
+            , from_address in ('0x0000000000000000000000000000000000000000') as is_mint
+            , to_address in ('0x0000000000000000000000000000000000000000') as is_burn
             , amount_raw / pow(10, num_decimals) as amount
             , case
                 when is_mint then amount_raw / pow(10, num_decimals) when is_burn then -1 * amount_raw / pow(10, num_decimals) else 0
