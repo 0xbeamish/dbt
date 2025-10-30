@@ -7,7 +7,7 @@
 
 WITH gmx_v2_arbitrum_market_addresses AS (
     SELECT full_decoded_log:data[4]:value[0][0][0][1]::STRING AS market_address
-    FROM arbitrum_flipside.core.ez_decoded_event_logs  
+    FROM {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}  
     WHERE contract_address = LOWER('0xC8ee91A54287DB53897056e12D9819156D3822Fb')
     AND event_name = 'EventLog1' 
     AND topic_1 = LOWER('0xad5d762f1fc581b3e684cf095d93d3a2c10754f60124b09bec8bf3d76473baaf')

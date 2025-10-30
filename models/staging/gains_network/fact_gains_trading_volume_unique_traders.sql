@@ -7,7 +7,7 @@ with
             full_decoded_log:data[1]:value[7]::number as leverage,
             positionsizedai * leverage as volume,
             full_decoded_log:data[1]:value[0] as trader
-        from arbitrum_flipside.core.ez_decoded_event_logs
+        from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             lower(contract_address)
             = lower('0x298a695906e16aeA0a184A2815A76eAd1a0b7522')
@@ -23,7 +23,7 @@ with
             positionsizedai * leverage as volume,
             full_decoded_log:data[0]:value[0] as trader
 
-        from arbitrum_flipside.core.ez_decoded_event_logs
+        from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             lower(contract_address)
             = lower('0x298a695906e16aeA0a184A2815A76eAd1a0b7522')

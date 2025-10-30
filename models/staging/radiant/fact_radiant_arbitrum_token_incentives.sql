@@ -12,7 +12,7 @@ with v1_arbi_logs as (
             end
         ) as from_address
     from
-        arbitrum_flipside.core.ez_decoded_event_logs
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where
         contract_address = lower('0xc2054a8c33bfce28de8af4af548c48915c455c13')
         and event_name = 'RewardPaid'
@@ -52,7 +52,7 @@ with v1_arbi_logs as (
         , 'arbitrumV2' as chain
         , sum(amount) as amount_native
         , sum(amount_usd) as amount_usd
-    from arbitrum_flipside.core.ez_token_transfers
+    from {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
     where contract_address = lower('0x3082CC23568eA640225c2467653dB90e9250AaA0')
       and from_address in (lower('0xebc85d44cefb1293707b11f707bd3cec34b4d5fa'))
       -- moving RDNT from the incentives contract to a multisig wallet (not token incentives)

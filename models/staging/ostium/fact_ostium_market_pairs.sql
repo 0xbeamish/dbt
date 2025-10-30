@@ -8,7 +8,7 @@ with community_market_pairs as (
     HEX_TO_UTF8(decoded_log:to::STRING) as to_symbol,
     from_symbol || ' - ' || to_symbol as market_pair
   from
-    arbitrum_flipside.core.ez_decoded_event_logs
+    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE
     1 = 1
     AND contract_address = lower('0x260e349f643f12797fdc6f8c9d3df211d5577823') --pairsStorageAddress https://ostium-labs.gitbook.io/ostium-docs/security/smart-contract-audits

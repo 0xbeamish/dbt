@@ -111,7 +111,7 @@ with
 
     arbitrum_one_gateways as (
         select distinct decoded_log:"gateway" as contract_address
-        from arbitrum_flipside.core.ez_decoded_event_logs
+        from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         -- L2 Gateway Router
         where
             contract_address = lower('0x5288c571fd7ad117bea99bf60fe0846c4e84f933')
@@ -142,7 +142,7 @@ with
             decoded_log:"l1Token" as token_address,
             'arbitrum' as source_chain,
             'ethereum' as destination_chain
-        from arbitrum_flipside.core.ez_decoded_event_logs
+        from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address in (
                 -- exclude WETH Gateway

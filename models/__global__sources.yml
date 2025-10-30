@@ -37,19 +37,34 @@ sources:
     schema: core
     database: arbitrum_flipside
     tables:
-      - name: ez_decoded_event_logs
-      - name: fact_event_logs
-      - name: fact_blocks
-      - name: ez_token_transfers
-      - name: ez_native_transfers
-      - name: fact_traces
       - name: dim_contracts
+      - name: dim_labels
+      - name: ez_decoded_event_logs
+      - name: ez_native_transfers
+      - name: ez_token_transfers
+      - name: fact_blocks
+      - name: fact_event_logs
+      - name: fact_traces
+      - name: fact_transactions
+
+  - name: ARBITRUM_FLIPSIDE_DEFI
+    schema: defi
+    database: arbitrum_flipside
+    tables:
+      - name: ez_dex_swaps
+      - name: ez_lending_flashloans
 
   - name: ARBITRUM_FLIPSIDE_PRICE
     schema: price
     database: arbitrum_flipside
     tables:
       - name: ez_prices_hourly
+
+  - name: ARBITRUM_FLIPSIDE_VERTEX
+    schema: vertex
+    database: arbitrum_flipside
+    tables:
+      - name: ez_perp_trades
 
 # AVALANCHE
 
@@ -281,7 +296,6 @@ sources:
     tables:
       - name: ez_prices_hourly
 
-
 # Movement
   - name: MOVEMENT_FLIPSIDE
     schema: CORE
@@ -385,6 +399,7 @@ sources:
     database: polygon_flipside
     tables:
       - name: ez_lending_flashloans
+      - name: ez_dex_swaps
 
   - name: POLYGON_FLIPSIDE_PRICE
     schema: price

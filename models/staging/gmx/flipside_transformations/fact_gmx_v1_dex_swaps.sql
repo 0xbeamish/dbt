@@ -14,7 +14,7 @@ with GMXSwapEvents_arbitrum_v1 as (
         full_decoded_log:data[4].value::NUMBER AS amountOut,
         full_decoded_log:data[5].value::NUMBER AS amountOutAfterFees,
         full_decoded_log:data[4].value::NUMBER - full_decoded_log:data[5].value::NUMBER AS amount_fees
-    from arbitrum_flipside.core.ez_decoded_event_logs
+    from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x489ee077994B6658eAfA855C308275EAd8097C4A')
     and event_name = 'Swap'
 ), GMXSwapEventsUSD_arbitrum_v1 as (
@@ -43,10 +43,10 @@ with GMXSwapEvents_arbitrum_v1 as (
         swaps.amount_fees / POW(10, token_out_price.decimals) AS amount_fees_nominal,
         amount_fees_nominal * token_out_price.price AS amount_fees_usd
     FROM GMXSwapEvents_arbitrum_v1 swaps
-    LEFT JOIN arbitrum_flipside.price.ez_prices_hourly token_in_price
+    LEFT JOIN {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} token_in_price
         ON LOWER(swaps.tokenIn) = LOWER(token_in_price.token_address)
         AND date_trunc('hour', swaps.block_timestamp) = token_in_price.hour
-    LEFT JOIN arbitrum_flipside.price.ez_prices_hourly token_out_price
+    LEFT JOIN {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} token_out_price
         ON LOWER(swaps.tokenOut) = LOWER(token_out_price.token_address)
         AND date_trunc('hour', swaps.block_timestamp) = token_out_price.hour
     WHERE token_in_price.price IS NOT NULL 

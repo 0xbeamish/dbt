@@ -22,7 +22,7 @@ with
             , decimals
             , price
             , symbol
-        from arbitrum_flipside.price.ez_prices_hourly
+        from {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         where token_address in (select * from distinct_tokens)
     ),
 

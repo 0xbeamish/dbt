@@ -7,7 +7,7 @@ WITH claimed AS (
     SUM(
       TRY_CAST(PARSE_JSON(FULL_DECODED_LOG):data[1]:value::STRING AS DECIMAL(38, 0))
     ) / 1e18 AS total_esgmx_claimed
-  FROM arbitrum_flipside.core.ez_decoded_event_logs
+  FROM {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE CONTRACT_ADDRESS = LOWER('0xa75287d2f8b217273e7fcd7e86ef07d33972042e')
     AND EVENT_NAME = 'Claim'
   GROUP BY 1, 2
@@ -31,7 +31,7 @@ arb_transfers AS (
     'arbitrum' AS chain,
     DATE_TRUNC('day', block_timestamp) AS claim_date,
     SUM(decoded_log:"value"::FLOAT / 1e18) AS arb_amount
-  FROM arbitrum_flipside.core.ez_decoded_event_logs
+  FROM {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE 
     CONTRACT_ADDRESS = LOWER('0x912ce59144191c1204e64559fe8253a0e49e6548')
     AND ORIGIN_TO_ADDRESS = LOWER('0x5384e6cad96b2877b5b3337a277577053bd1941d')
@@ -44,7 +44,7 @@ gmx_prices AS (
     'arbitrum' AS chain,
     DATE_TRUNC('day', hour) AS price_date,
     AVG(price) AS gmx_price
-  FROM arbitrum_flipside.price.ez_prices_hourly
+  FROM {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE TOKEN_ADDRESS = LOWER('0xfc5A1A6EB076a2C7aD06eD22C90d7E710E35ad0a')
   GROUP BY 1, 2
 
@@ -64,7 +64,7 @@ arb_prices AS (
     'arbitrum' AS chain,
     DATE_TRUNC('day', hour) AS price_date,
     AVG(price) AS arb_price
-  FROM arbitrum_flipside.price.ez_prices_hourly
+  FROM {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE TOKEN_ADDRESS = LOWER('0x912ce59144191c1204e64559fe8253a0e49e6548')
   GROUP BY 1, 2
 ),

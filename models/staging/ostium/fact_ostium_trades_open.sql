@@ -7,7 +7,7 @@ with opening_fees as (
     COALESCE(MAX(CASE WHEN event_name = 'VaultOpeningFeeCharged' THEN DECODED_LOG:amount / 1e6 ELSE 0 END), 0) AS vault_open_fee,
     COALESCE(MAX(CASE WHEN event_name = 'OracleFeeCharged' THEN DECODED_LOG:amount / 1e6 ELSE 0 END), 0) AS oracle_fee
   FROM
-    arbitrum_flipside.core.ez_decoded_event_logs
+    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE
     contract_address = LOWER('0x7720fc8c8680bf4a1af99d44c6c265a74e9742a9')
     AND event_name IN ('DevFeeCharged', 'VaultOpeningFeeCharged', 'OracleFeeCharged')
@@ -27,7 +27,7 @@ with opening_fees as (
       NULL AS tp,
       NULL AS sl
     FROM
-      arbitrum_flipside.core.ez_decoded_event_logs
+      {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE
       EVENT_NAME = 'TopUpCollateralExecuted'
       AND contract_address = LOWER('0x6d0ba1f9996dbd8885827e1b2e8f6593e7702411')
@@ -53,7 +53,7 @@ with opening_fees as (
         TOPIC_2,
         REGEXP_SUBSTR_ALL(SUBSTR(data, 3), '.{64}') AS segmented_data
       FROM
-        arbitrum_flipside.core.fact_event_logs
+        {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
       WHERE
         contract_address = LOWER('0x7720fc8c8680bf4a1af99d44c6c265a74e9742a9')
         AND TOPIC_0 = LOWER('0xd182bace90998b7a07a54165b7beb87743756042148ff3dceb8181dd446533f4')
@@ -111,7 +111,7 @@ with opening_fees as (
     a.latest_tp,
     a.latest_sl
   FROM
-    arbitrum_flipside.core.ez_decoded_event_logs l
+    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }} l
     CROSS JOIN LATERAL (SELECT DECODED_LOG:"t" AS tuple)
     LEFT JOIN pc_dbt_db.prod.fact_ostium_market_pairs mp ON l.DECODED_LOG:"t":"pairIndex" = mp.pair_index
     LEFT JOIN opening_fees f ON l.DECODED_LOG:"orderId" = f.trade_id

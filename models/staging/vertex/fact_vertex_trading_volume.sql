@@ -4,7 +4,7 @@ with
         select
             date_trunc('day', block_timestamp) as date,
             sum(amount_usd) as trading_volume
-        from arbitrum_flipside.vertex.ez_perp_trades
+        from {{ source('ARBITRUM_FLIPSIDE_VERTEX', 'ez_perp_trades') }}
         where is_taker = 'TRUE'
         group by 1
         order by 1

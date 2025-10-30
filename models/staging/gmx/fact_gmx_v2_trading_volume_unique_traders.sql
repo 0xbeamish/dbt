@@ -8,7 +8,7 @@ with
             'arbitrum' as chain,
             'gmx_v2' as app,
             'DeFi' as category
-        from arbitrum_flipside.core.ez_decoded_event_logs
+        from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             lower(contract_address)
             = lower('0xC8ee91A54287DB53897056e12D9819156D3822Fb')

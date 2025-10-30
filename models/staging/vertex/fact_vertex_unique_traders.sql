@@ -4,7 +4,7 @@ with
         select
             date_trunc('day', block_timestamp) as date,
             count(distinct(trader)) as unique_traders
-        from arbitrum_flipside.vertex.ez_perp_trades
+        from {{ source('ARBITRUM_FLIPSIDE_VERTEX', 'ez_perp_trades') }}
         group by 1
         order by 1
     ),

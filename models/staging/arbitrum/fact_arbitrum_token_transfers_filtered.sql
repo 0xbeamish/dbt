@@ -18,7 +18,7 @@ WITH transfers as (
         amount_precise as amount,
         contract_address as token_address,
         amount_usd
-    from arbitrum_flipside.core.ez_token_transfers
+    from {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
     where to_address != from_address 
         and lower(from_address) != lower('0x0000000000000000000000000000000000000000')
         and lower(to_address) != lower('0x0000000000000000000000000000000000000000')

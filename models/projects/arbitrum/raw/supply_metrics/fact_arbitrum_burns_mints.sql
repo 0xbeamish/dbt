@@ -35,7 +35,7 @@ mints_and_burns AS (
             WHEN LOWER(from_address) = LOWER('0x0000000000000000000000000000000000000000') THEN amount_usd
             ELSE 0
         END AS mints, 
-    FROM arbitrum_flipside.core.ez_token_transfers t
+    FROM {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }} t
     WHERE LOWER(contract_address) = LOWER('0x912ce59144191c1204e64559fe8253a0e49e6548') 
         AND (LOWER(to_address) = LOWER('0x0000000000000000000000000000000000000000') 
             OR LOWER(from_address) = LOWER('0x0000000000000000000000000000000000000000')

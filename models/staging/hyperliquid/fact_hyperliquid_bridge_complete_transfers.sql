@@ -6,9 +6,9 @@
     )
 }}
 
-WITH 
+WITH
 hyperliquid_transfers AS (
-    SELECT 
+    SELECT
         block_number,
         block_timestamp,
         tx_hash,
@@ -31,7 +31,7 @@ hyperliquid_transfers AS (
         origin_from_address,
         origin_to_address,
         ez_token_transfers_id
-    FROM ARBITRUM_FLIPSIDE.CORE.EZ_TOKEN_TRANSFERS  -- Replace with actual source table
+    FROM {{ 'ARBITRUM_FLIPSIDE', 'EZ_TOKEN_TRANSFERS' }}
     WHERE lower(contract_address) = lower('0xaf88d065e77c8cC2239327C5EDb3A432268e5831')
       AND (
           lower(from_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7')  -- withdrawals

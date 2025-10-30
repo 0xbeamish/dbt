@@ -8,7 +8,7 @@ WITH closure_fees AS (
     COALESCE(MAX(CASE WHEN EVENT_NAME = 'FeesCharged' THEN DECODED_LOG:fundingFees / 1e6 ELSE 0 END), 0) AS funding_fees,
     COALESCE(MAX(CASE WHEN EVENT_NAME = 'VaultLiqFeeCharged' THEN DECODED_LOG:amount / 1e6 ELSE 0 END), 0) AS vault_liq_fees
   FROM
-    arbitrum_flipside.core.ez_decoded_event_logs
+    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE
     ((EVENT_NAME = 'FeesCharged' AND contract_address = LOWER('0x3890243a8fc091c626ed26c087a028b46bc9d66c'))
      OR (EVENT_NAME = 'VaultLiqFeeCharged' AND contract_address = LOWER('0x7720fc8c8680bf4a1af99d44c6c265a74e9742a9')))
@@ -39,7 +39,7 @@ trade_closures AS (
     funding_fees,
     vault_liq_fees
   FROM
-    arbitrum_flipside.core.ez_decoded_event_logs l
+    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }} l
     LEFT JOIN closure_fees f ON l.DECODED_LOG:"tradeId" = f.trade_id
   WHERE
     contract_address = LOWER('0x7720fc8c8680bf4a1af99d44c6c265a74e9742a9')
@@ -77,7 +77,7 @@ trade_closures AS (
       f.funding_fees,
       f.vault_liq_fees
     FROM
-      arbitrum_flipside.core.fact_event_logs l
+      {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }} l
       LEFT JOIN closure_fees f ON TO_NUMERIC(hex_to_int(TOPIC_2)) = f.trade_id
     WHERE
       contract_address = LOWER('0x7720fc8c8680bf4a1af99d44c6c265a74e9742a9')

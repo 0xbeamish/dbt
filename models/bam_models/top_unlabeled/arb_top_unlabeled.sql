@@ -6,7 +6,7 @@ with
         where chain = 'arbitrum'
     )
 select t.to_address address
-from arbitrum_flipside.core.fact_transactions as t
+from {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }} as t
 left join contracts on lower(t.to_address) = lower(contracts.address)
 where
     t.block_timestamp > dateadd(day, -3, current_date())

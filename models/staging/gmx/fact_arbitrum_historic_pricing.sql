@@ -11,13 +11,13 @@ WITH hours_needed AS (
 ),
 -- Use a recursive CTE to generate the sequence
 date_series AS (
-  SELECT 
+  SELECT
     '2022-01-01 05:00:00.000'::TIMESTAMP AS hour,
     1 AS seq
   FROM hours_needed
-  
+
   UNION ALL
-  
+
   SELECT
     DATEADD(hour, 1, hour),
     seq + 1
@@ -41,13 +41,13 @@ usdc_historic_prices as (
       NULL AS ez_prices_hourly_id,
       CURRENT_TIMESTAMP() AS inserted_timestamp,
       CURRENT_TIMESTAMP() AS modified_timestamp,
-    FROM 
+    FROM
       date_series
-    ORDER BY 
+    ORDER BY
       hour
 ),
 updated_pricing as (
-    SELECT * FROM ARBITRUM_FLIPSIDE.PRICE.EZ_PRICES_HOURLY
+    SELECT * FROM {{ 'ARBITRUM_FLIPSIDE_PRICE', 'EZ_PRICES_HOURLY' }}
     UNION ALL
     SELECT * FROM usdc_historic_prices
 )

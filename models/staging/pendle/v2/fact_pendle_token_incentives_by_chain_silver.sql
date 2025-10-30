@@ -50,8 +50,8 @@ with eth_incentives as (
         , sum(raw_amount_precise::number / 1e18) as amt_pendle
         , SUM(raw_amount_precise::number / 1e18 * p.price) as amt_usd
     from
-        arbitrum_flipside.core.ez_token_transfers
-        left join arbitrum_flipside.price.ez_prices_hourly p ON p.hour = date_trunc('hour', block_timestamp)
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
+        left join {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p ON p.hour = date_trunc('hour', block_timestamp)
         AND p.token_address = lower('0x0c880f6761F1af8d9Aa9C466984b80DAb9a8c9e8')
     where
         from_address = lower('0x1e56299ebc8a1010cec26005d12e3e5c5cc2db00') and -- GaugeController

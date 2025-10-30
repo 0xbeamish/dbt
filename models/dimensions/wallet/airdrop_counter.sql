@@ -39,7 +39,7 @@ with
     arbitrum_airdrop as (
         select
             from_address, date(block_timestamp) as received_date, 'arbitrum' as airdrop
-        from arbitrum_flipside.core.fact_transactions
+        from {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
         where
             to_address like '0x67a24ce4321ab3af51c2d0a4801c3e111d88c9d9'
             and origin_function_signature = '0x4e71d92d'

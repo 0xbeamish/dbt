@@ -40,7 +40,7 @@ with
     ), transactions AS (
         SELECT
             *
-        from arbitrum_flipside.core.fact_transactions as t
+        from {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }} as t
         where
             1=1
         {% if is_incremental() %}

@@ -9,7 +9,7 @@ with
                 from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 union
                 select *
-                from arbitrum_flipside.price.ez_prices_hourly
+                from {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 union
                 select *
                 from {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
