@@ -26,6 +26,9 @@ with
             , parquet_raw:dau::int AS dau
             , parquet_raw:fees_native::float AS fees_native
             , parquet_raw:token_incentives_native::float AS token_incentives_native
+            , parquet_raw:new_users::int AS new_users
+            , parquet_raw:new_returning_users_ratio::float AS new_returning_users_ratio
+            , parquet_raw:private_transfer_volume_native::float AS private_transfer_volume_native
         from {{ source('PROD_LANDING', 'raw_aleo_ez_aleo_metrics_parquet') }}
 
     )
@@ -76,6 +79,9 @@ select
 
     -- Bespoke Data
     , aleo_metrics.private_txns as private_txns
+    , aleo_metrics.private_transfer_volume_native * market_data.price as private_transfer_volume
+    , aleo_metrics.new_users as new_users
+    , aleo_metrics.new_returning_users_ratio as new_returning_users_ratio
 
     -- Timestamp Columns
     , sysdate() as created_on

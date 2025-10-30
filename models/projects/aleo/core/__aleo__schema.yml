@@ -62,6 +62,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  new_users: &new_users
+    name: new_users
+    description: "The number of new users on a chain"
+
   passive_revenue: &passive_revenue
     name: passive_revenue
     description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
@@ -118,6 +122,7 @@ models:
       - *gross_emissions
       - *gross_emissions_native
       - *market_cap
+      - *new_users
       - *passive_revenue
       - *price
       - *private_txns
