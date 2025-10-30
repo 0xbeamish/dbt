@@ -7,9 +7,9 @@
 
 SELECT
   DATE_TRUNC(DAY, BLOCK_TIMESTAMP) as date,
-  SUM(AMOUNT) / 1e6 as rewards_amount 
+  SUM(AMOUNT) / 1e6 as rewards_amount
 FROM
-    {{ source('SEI_FLIPSIDE', 'fact_staking_rewards') }}
+    {{ source('SEI_FLIPSIDE_GOV', 'fact_staking_rewards') }}
 GROUP BY
   1
 ORDER BY

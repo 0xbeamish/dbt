@@ -1,7 +1,7 @@
 {{ config(materialized="table", snowflake_warehouse="NEAR") }}
 
 with flipside_near_dex_volumes as (
-    select 
+    select
         date_trunc('day', block_timestamp) as date,
         sum(
             case
@@ -11,20 +11,20 @@ with flipside_near_dex_volumes as (
                 else 0
             end
         ) as volume_usd
-    from {{ source("NEAR_FLIPSIDE", "ez_dex_swaps") }}
+    from {{ source("NEAR_FLIPSIDE_DEFI", "ez_dex_swaps") }}
     where platform <> 'ref-finance.near' and platform <> 'v2.ref-finance.near'
     group by date
     order by date asc
-), 
+),
 
 rhea_near_dex_volumes as (
-    select 
+    select
         date as date,
         volume as volume_usd
     from {{ ref('fact_near_rhea_finance_volumes') }}
 )
 
-select 
+select
     coalesce(flipside.date, rhea.date) as date,
     sum(coalesce(flipside.volume_usd,0) + coalesce(rhea.volume_usd,0)) as volume_usd
 from flipside_near_dex_volumes as flipside

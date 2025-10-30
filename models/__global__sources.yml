@@ -326,6 +326,7 @@ sources:
     database: near_flipside
     tables:
       - name: ez_bridge_activity
+      - name: ez_dex_swaps
 
   - name: NEAR_FLIPSIDE_PRICE
     schema: price
@@ -424,6 +425,12 @@ sources:
       - name: ez_native_transfers
       - name: ez_token_transfers
       - name: fact_transactions
+
+  - name: SEI_FLIPSIDE_GOV
+    schema: GOV
+    database: SEI_FLIPSIDE
+    tables:
+      - name: fact_staking_rewards
 
 # SOLANA
 

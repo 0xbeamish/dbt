@@ -15,7 +15,7 @@ WITH base AS (
         *,
         DATE(block_timestamp) AS block_date,
         log_messages.value::VARCHAR AS log_message
-    FROM {{ source("SOLANA_FLIPSIDE", "FACT_TRANSACTIONS") }} tx
+    FROM {{ source("SOLANA_FLIPSIDE", "fact_transactions") }} tx
     CROSS JOIN LATERAL FLATTEN(input => tx.log_messages) log_messages
     WHERE
         1=1
@@ -27,11 +27,11 @@ WITH base AS (
             AND block_date >= (select dateadd('day', -2, max(block_date)) from {{ this }})
         {% endif %}
 )
-SELECT 
+SELECT
     *,
     base_64_to_base_58(SPLIT_PART(log_message, ' ', 3)) AS encoded_data,
 FROM base
-WHERE 
+WHERE
     ARRAY_SIZE(SPLIT(log_message, ' ')) = 3
     AND log_message LIKE '%Program data:%'
     AND SUBSTR(BASE64_DECODE_BINARY(SPLIT_PART(log_message, ' ', 3)), 1, 8) = TO_BINARY('b4f1dacf66872c86', 'HEX')

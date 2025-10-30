@@ -7,7 +7,7 @@ with
             , tx_hash
             , cast(raw_amount_precise as string)::float / 1e18 as amount_native
             , contract_address
-        from {{ source('ethereum_flipside', 'ez_token_transfers') }}
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         where 1=1
             and lower(from_address) in (lower('0x3B14E5C73e0A56D607A8688098326fD4b4292135'),
                                         lower('0x60345417a227ad7E312eAa1B5EC5CD1Fe5E2Cdc6'))
@@ -50,7 +50,7 @@ with
             , to_address
             , contract_address
             , cast(raw_amount_precise as string)::float / 1e18 as amount_native
-        from {{ source('ethereum_flipside', 'ez_token_transfers') }}
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         where 1=1
             and lower(from_address) = lower('0x330eefa8a787552DC5cAd3C3cA644844B1E61Ddb')
             and lower(contract_address) = lower('0x58D97B57BB95320F9a05dC918Aef65434969c2B2')            

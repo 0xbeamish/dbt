@@ -1,9 +1,4 @@
 sources:
-  - name: SEI_FLIPSIDE
-    schema: GOV
-    database: SEI_FLIPSIDE
-    tables:
-      - name: fact_staking_rewards
   - name: BALANCES
     schema: PROD
     database: PC_DBT_DB

@@ -14,5 +14,5 @@ select
         WHEN amount_out_usd >= amount_in_usd * 10 THEN amount_in_usd
         ELSE amount_out_usd
     END) AS volume
-from {{ source('NEAR_FLIPSIDE', 'ez_dex_swaps') }}
+from {{ source('NEAR_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
 group by 1

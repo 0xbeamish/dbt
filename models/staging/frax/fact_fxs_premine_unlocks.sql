@@ -4,7 +4,7 @@ SELECT
   DATE_TRUNC('DAY', block_timestamp) as date,
   sum(amount) as premine_unlocks
 FROM
-  {{ source("ETHEREUM_FLIPSIDE_CORE", "ez_token_transfers") }}
+  {{ source("ETHEREUM_FLIPSIDE", "ez_token_transfers") }}
 WHERE
   contract_address = lower('0x3432B6A60D23Ca0dFCa7761B7ab56459D9C964D0')
   AND from_address in (

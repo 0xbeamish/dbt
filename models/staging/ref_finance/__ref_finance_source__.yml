@@ -1,10 +1,4 @@
 sources:
-  - name: NEAR_FLIPSIDE
-    schema: DEFI
-    database: NEAR_FLIPSIDE
-    tables:
-      - name: ez_dex_swaps
-
   - name: DEFILLAMA
     schema: PROD
     database: PC_DBT_DB
