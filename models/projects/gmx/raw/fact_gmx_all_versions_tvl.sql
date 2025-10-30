@@ -9,7 +9,7 @@
 }}
 
 WITH gmx_pool_balances AS (
-    SELECT 
+    SELECT
         MAX(block_timestamp) as block_timestamp,
         date,
         chain,
@@ -18,7 +18,7 @@ WITH gmx_pool_balances AS (
         token_address,
         MAX(token_balance) as token_balance
     FROM (
-        SELECT 
+        SELECT
             block_timestamp,
             block_timestamp::date as date,
             chain,
@@ -30,7 +30,7 @@ WITH gmx_pool_balances AS (
     )
     GROUP BY date, chain, version, pool_address, token_address
 ), token_info AS (
-    SELECT 
+    SELECT
         'arbitrum' AS chain,
         hour,
         token_address,
@@ -39,20 +39,20 @@ WITH gmx_pool_balances AS (
         decimals
     FROM PC_DBT_DB.PROD.FACT_ARBITRUM_HISTORIC_PRICING
 
-    UNION ALL 
+    UNION ALL
 
-    SELECT 
+    SELECT
         'avalanche' AS chain,
         hour,
         token_address,
         price,
         symbol,
         decimals
-    FROM AVALANCHE_FLIPSIDE.PRICE.ez_prices_hourly
+    FROM {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 ),
 
 tvl_calculations AS (
-    SELECT 
+    SELECT
         pb.block_timestamp,
         pb.date,
         EXTRACT(HOUR FROM pb.block_timestamp) as hour,
@@ -67,14 +67,14 @@ tvl_calculations AS (
         t.price as token_price,
         (pb.token_balance / POW(10, t.decimals)) * t.price AS token_value_usd
     FROM gmx_pool_balances pb
-    LEFT JOIN token_info t 
-        ON lower(t.token_address) = lower(pb.token_address) 
+    LEFT JOIN token_info t
+        ON lower(t.token_address) = lower(pb.token_address)
         AND t.chain = pb.chain
         and t.hour = pb.date
        -- AND t.hour = TIMESTAMPADD(HOUR, 23, pb.date)
 ),
 latest_tvl_per_token AS (
-    SELECT 
+    SELECT
         tvl.block_timestamp,
         tvl.date,
         tvl.hour,
@@ -95,7 +95,7 @@ latest_tvl_per_token AS (
     -- pb.block_timestamps
 ),
 tvl_aggregated_by_token AS (
-    SELECT 
+    SELECT
         date,
         hour,
         chain,
@@ -112,8 +112,8 @@ tvl_aggregated_by_token AS (
 ),
 
 dates AS (
-    SELECT 
-        date 
+    SELECT
+        date
     FROM pc_dbt_db.prod.dim_date_spine
     WHERE date BETWEEN '2020-02-27' AND TO_DATE(SYSDATE())
 ),
@@ -128,7 +128,7 @@ pool_token_combinations AS (
 ),
 
 date_pool_token_combinations AS (
-    SELECT 
+    SELECT
         d.date,
         ptc.chain,
         ptc.version,
@@ -139,7 +139,7 @@ date_pool_token_combinations AS (
 ),
 
 final_result AS (
-    SELECT 
+    SELECT
         dpt.date,
         dpt.chain,
         dpt.version,
@@ -174,7 +174,7 @@ backfilled_tvl AS (
         COALESCE(
             tvl_token,
             LAST_VALUE(tvl_token) IGNORE NULLS OVER (
-                PARTITION BY chain, version, pool_address, token_address 
+                PARTITION BY chain, version, pool_address, token_address
                 ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
             ),
             0 -- If no historic record exists, set tvl_token to 0
@@ -201,7 +201,7 @@ adjusted_tvl AS (
     FROM backfilled_tvl
 )
 
-SELECT 
+SELECT
     date,
     chain,
     version,

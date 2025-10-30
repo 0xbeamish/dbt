@@ -87,7 +87,7 @@ arbitrum_liquidations as (
         decoded_log:fee::NUMBER / 1e30 as fees,
         decoded_log:sizeDelta::NUMBER / 1e30 as volume,
         decoded_log:account::STRING as trader
-    from avalanche_flipside.core.ez_decoded_event_logs
+    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x9ab2de34a33fb459b538c43f251eb825645e8595')
     and event_name = 'IncreasePosition' 
 
@@ -106,7 +106,7 @@ arbitrum_liquidations as (
         decoded_log:fee::NUMBER / 1e30 as fees,
         decoded_log:sizeDelta::NUMBER / 1e30 as volume,
         decoded_log:account::STRING as trader
-    from avalanche_flipside.core.ez_decoded_event_logs
+    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x9ab2de34a33fb459b538c43f251eb825645e8595')
     and event_name = 'DecreasePosition'
 ),
@@ -118,7 +118,7 @@ avalanche_liquidations as (
         , decoded_log:account::STRING as trader
         , decoded_log:size::NUMBER / 1e30 AS volume
         , 0 AS fees
-    FROM avalanche_flipside.core.ez_decoded_event_logs
+    FROM {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x9ab2de34a33fb459b538c43f251eb825645e8595')
     and event_name = 'LiquidatePosition'
     
@@ -130,7 +130,7 @@ avalanche_liquidations as (
         , NULL AS trader
         , 0 AS volume
         , decoded_log:feeUsd::NUMBER / 1e30  AS fees
-    FROM avalanche_flipside.core.ez_decoded_event_logs
+    FROM {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x9ab2de34a33fb459b538c43f251eb825645e8595')
     and event_name = 'CollectMarginFees'
     

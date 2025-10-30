@@ -72,7 +72,7 @@ v2_trade_fees_avalanche AS (
         coalesce(decoded_log:eventData[1][0][27][1]::NUMBER, 0) as trader_discount_amount,
         decoded_log:eventData[1][0][20][1]::NUMBER as total_cost_amount,
         decoded_log:eventData[4][0][0][1]::STRING as order_key,
-    FROM avalanche_flipside.core.ez_decoded_event_logs, LATERAL FLATTEN(input => decoded_log:eventData[1][0]) as pos
+    FROM {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}, LATERAL FLATTEN(input => decoded_log:eventData[1][0]) as pos
     where pos.value[0]::STRING = 'positionFeeAmount'
     and contract_address = lower('0xDb17B211c34240B014ab6d61d4A31FA0C0e20c26')
     and decoded_log:eventName::STRING = 'PositionFeesCollected'
@@ -104,7 +104,7 @@ v2_trade_fees_usd_avalanche as (
         (g.position_fee_amount / POW(10, t.decimals) * t.price) + g.borrowing_fee_usd as fees,
         (((g.position_fee_amount - coalesce(g.trader_discount_amount, 0)) / POW(10, t.decimals)) * t.price) + g.borrowing_fee_usd as total_cost_fees
     from v2_trade_fees_avalanche g
-    left join avalanche_flipside.price.ez_prices_hourly t
+    left join {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} t
         on t.token_address = g.collateral_token
         and t.hour = g.date
     where symbol is not null

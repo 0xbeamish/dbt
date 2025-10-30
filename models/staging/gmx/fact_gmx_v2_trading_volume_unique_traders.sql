@@ -25,7 +25,7 @@ with
             'avalanche' as chain,
             'gmx_v2' as app,
             'DeFi' as category
-        from avalanche_flipside.core.ez_decoded_event_logs
+        from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             lower(contract_address)
             = lower('0xDb17B211c34240B014ab6d61d4A31FA0C0e20c26')

@@ -107,7 +107,7 @@ v2_trade_fees_avalanche AS (
         COALESCE(fe.value[1]::NUMBER, 0) as liquidation_fee_raw,
         --coalesce(decoded_log:eventData[1][0][29][1]::NUMBER, 0) as liquidation_fee_raw,
         decoded_log:eventData[4][0][0][1]::STRING as order_key,
-    FROM avalanche_flipside.core.ez_decoded_event_logs, LATERAL FLATTEN(input => decoded_log:eventData[1][0]) as fe 
+    FROM {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}, LATERAL FLATTEN(input => decoded_log:eventData[1][0]) as fe 
     WHERE fe.value[0]::STRING = 'liquidationFeeAmount'
     and contract_address = lower('0xDb17B211c34240B014ab6d61d4A31FA0C0e20c26')
     and decoded_log:eventName::STRING = 'PositionFeesCollected'
@@ -140,7 +140,7 @@ v2_trade_fees_usd_avalanche as (
         ((g.liquidation_fee_raw / POW(10, t.decimals)) * t.price) as fees,
         (((g.liquidation_fee_raw - g.trader_discount_amount) / POW(10, t.decimals)) * t.price) as total_cost_fees
     from v2_trade_fees_avalanche g
-    left join avalanche_flipside.price.ez_prices_hourly t
+    left join {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} t
         on t.token_address = g.collateral_token
         and t.hour = date_trunc('hour',g.block_timestamp)
     where symbol is not null
@@ -156,7 +156,7 @@ v2_trade_fees_usd_avalanche as (
         decoded_log:eventData[1][0][16][1]::NUMBER as order_type,
         decoded_log,
         tx_hash
-    FROM avalanche_flipside.core.ez_decoded_event_logs
+    FROM {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE contract_address = lower('0xDb17B211c34240B014ab6d61d4A31FA0C0e20c26')
     AND decoded_log:eventName::STRING = 'PositionDecrease'
     AND decoded_log:eventData[1][0][16][1]::NUMBER = 7 -- Exclude liquidation order types

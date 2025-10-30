@@ -66,7 +66,7 @@ with GMXSwapEvents_arbitrum_v2 as (
         decoded_log:eventData[1][0][3][1]::NUMBER AS amountInAfterFees,
         decoded_log:eventData[1][0][2][1]::NUMBER - decoded_log:eventData[1][0][3][1]::NUMBER AS amount_fees,
         decoded_log:eventData[1][0][4][1]::NUMBER AS amountOut
-    from avalanche_flipside.core.ez_decoded_event_logs
+    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0xDb17B211c34240B014ab6d61d4A31FA0C0e20c26')
     and decoded_log:eventName::STRING = 'SwapInfo' 
 ), GMXSwapEventsUSD_avalanche_v2 as (
@@ -95,10 +95,10 @@ with GMXSwapEvents_arbitrum_v2 as (
         swaps.amount_fees / POW(10, token_in_price.decimals) AS amount_fees_nominal,
         amount_fees_nominal * token_in_price.price AS amount_fees_usd
     FROM GMXSwapEvents_avalanche_v2 swaps
-    LEFT JOIN avalanche_flipside.price.ez_prices_hourly token_in_price
+    LEFT JOIN {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} token_in_price
         ON LOWER(swaps.tokenIn) = LOWER(token_in_price.token_address)
         AND date_trunc('hour', swaps.block_timestamp) = token_in_price.hour
-    LEFT JOIN avalanche_flipside.price.ez_prices_hourly token_out_price
+    LEFT JOIN {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} token_out_price
         ON LOWER(swaps.tokenOut) = LOWER(token_out_price.token_address)
         AND date_trunc('hour', swaps.block_timestamp) = token_out_price.hour
     WHERE token_in_price.price IS NOT NULL 

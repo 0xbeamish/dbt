@@ -57,7 +57,25 @@ sources:
     schema: core
     database: avalanche_flipside
     tables:
+      - name: dim_contracts
+      - name: dim_labels
+      - name: ez_decoded_event_logs
       - name: ez_token_transfers
+      - name: fact_event_logs
+      - name: fact_transactions
+      - name: fact_traces
+
+  - name: AVALANCHE_FLIPSIDE_DEFI
+    schema: defi
+    database: avalanche_flipside
+    tables:
+      - name: ez_lending_flashloans
+
+  - name: AVALANCHE_FLIPSIDE_PRICE
+    schema: price
+    database: avalanche_flipside
+    tables:
+      - name: ez_prices_hourly
 
 # AXELAR
 

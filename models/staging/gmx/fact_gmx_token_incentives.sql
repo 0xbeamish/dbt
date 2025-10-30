@@ -20,7 +20,7 @@ WITH claimed AS (
     SUM(
       TRY_CAST(PARSE_JSON(FULL_DECODED_LOG):data[1]:value::STRING AS DECIMAL(38, 0))
     ) / 1e18 AS total_esgmx_claimed
-  FROM avalanche_flipside.core.ez_decoded_event_logs
+  FROM {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE CONTRACT_ADDRESS = LOWER('0x62331a7bd1dfb3a7642b7db50b5509e57ca3154a')
     AND EVENT_NAME = 'Claim'
   GROUP BY 1, 2
@@ -54,7 +54,7 @@ gmx_prices AS (
     'avalanche' AS chain,
     DATE_TRUNC('day', hour) AS price_date,
     AVG(price) AS gmx_price
-  FROM avalanche_flipside.price.ez_prices_hourly
+  FROM {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE TOKEN_ADDRESS = LOWER('0x62edc0692bd897d2295872a9ffcac5425011c661')
   GROUP BY 1, 2
 ),

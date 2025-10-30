@@ -14,7 +14,7 @@ WITH gmx_v2_arbitrum_market_addresses AS (
 ),
 gmx_v2_avalanche_market_addresses AS (
     SELECT full_decoded_log:data[4]:value[0][0][0][1]::STRING AS market_address
-    FROM avalanche_flipside.core.ez_decoded_event_logs  
+    FROM {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}  
     WHERE contract_address = LOWER('0xDb17B211c34240B014ab6d61d4A31FA0C0e20c26')
     AND event_name = 'EventLog1' 
     AND topic_1 = LOWER('0xad5d762f1fc581b3e684cf095d93d3a2c10754f60124b09bec8bf3d76473baaf')

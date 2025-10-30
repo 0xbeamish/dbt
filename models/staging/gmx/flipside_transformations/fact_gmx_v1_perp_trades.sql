@@ -52,7 +52,7 @@ with arbitrum_trades as (
         decoded_log:fee::NUMBER / 1e30 as fees,
         decoded_log:sizeDelta::NUMBER / 1e30 as volume,
         decoded_log:account::STRING as trader
-    from avalanche_flipside.core.ez_decoded_event_logs
+    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x9ab2de34a33fb459b538c43f251eb825645e8595')
     and event_name = 'IncreasePosition' 
 
@@ -71,7 +71,7 @@ with arbitrum_trades as (
         decoded_log:fee::NUMBER / 1e30 as fees,
         decoded_log:sizeDelta::NUMBER / 1e30 as volume,
         decoded_log:account::STRING as trader
-    from avalanche_flipside.core.ez_decoded_event_logs
+    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x9ab2de34a33fb459b538c43f251eb825645e8595')
     and event_name = 'DecreasePosition' 
 ) 
