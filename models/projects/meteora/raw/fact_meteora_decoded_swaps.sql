@@ -24,5 +24,5 @@ with swaps as (
 SELECT
     swaps.*,
     PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(idl::STRING, encoded_data)) as decoded_data
-FROM SOLANA_FLIPSIDE.CORE.dim_idls idls, swaps
+FROM {{ source('SOLANA_FLIPSIDE', 'dim_idls') }} idls, swaps
 WHERE lower(idls.program_id) = lower('LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo')

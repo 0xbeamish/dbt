@@ -10,7 +10,7 @@ buybacks AS (
        date_trunc('day', block_timestamp) as date
        , max(amount) as amount
        , max(mint) as token_address
-    from solana_flipside.core.fact_transfers 
+    from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} 
     where tx_to = 'E7Hzc1cQwx5BgJa8hJGVuDF2G2f2penLrhiKU6nU53gK' and tx_from = 'BBcPaj5v95nFFbXfgTebYyJDSY5HBCpARuRCLynVWimp'
     and mint = 'METAewgxyPbgwsseH8T16a39CQ5VyVxZi9zXiDPY18m'
     {% if is_incremental() %}

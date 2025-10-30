@@ -16,7 +16,7 @@ with daily_net as (
                 else 0
             end
     ) as net_stake_amount
-    from solana_flipside.core.ez_events_decoded
+    from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
     where 
         lower(program_id) = lower('MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD')
         {% if is_incremental() %}
@@ -80,7 +80,7 @@ sol_staked_by_epoch as (
                 else 0 
             end
         ) as tvl
-    from solana_flipside.gov.fact_stake_accounts s
+    from {{ source('SOLANA_FLIPSIDE_GOV', 'fact_stake_accounts') }} s
     where s.authorized_staker in (
         '4bZ6o3eUUNXhKuqjdCnCoPAoLgWiuLYixKaxoa8PpiKk', 
         'stWirqFCf2Uts1JBL1Jsd3r6VBWhgnpdPxCTe1MFjrq'
@@ -91,8 +91,8 @@ epoch_to_timestamp as (
     select
         e.epoch,
         min(fb.block_timestamp) as epoch_start_timestamp
-    from solana_flipside.gov.dim_epoch e
-    left join solana_flipside.core.fact_blocks fb 
+    from {{ source('SOLANA_FLIPSIDE_GOV', 'dim_epoch') }} e
+    left join {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }} fb 
         on fb.block_id between e.start_block and e.end_block
     where e.epoch >= 330
     group by e.epoch

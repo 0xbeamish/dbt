@@ -11,7 +11,7 @@ with marinade_unstake_txns as (
         , signers[0]::string as burn_sol_authority
         , signers[1]::string as ticket_account
         , decoded_args:msolAmount / 1e9 as msol_burn_native
-    from solana_flipside.core.ez_events_decoded
+    from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
     where 1=1
         {% if is_incremental() %}
             and date(block_timestamp) > (select max(date) from {{ this }})
@@ -28,8 +28,8 @@ with marinade_unstake_txns as (
         , decoded_events.signers[0]::string as to_address
         , instruction:parsed:info:lamports::float / 1e9 as claim_sol_native
         , decoded_accounts[2]:pubkey::string as ticket_account
-    from solana_flipside.core.ez_events_decoded decoded_events
-    left join solana_flipside.core.fact_events_inner inner_events on decoded_events.tx_id = inner_events.tx_id
+    from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} decoded_events
+    left join {{ source('SOLANA_FLIPSIDE', 'fact_events_inner') }} inner_events on decoded_events.tx_id = inner_events.tx_id
     where 1=1
         {% if is_incremental() %}
             and date(decoded_events.block_timestamp) > (select max(date) from {{ this }})
@@ -68,7 +68,7 @@ with marinade_unstake_txns as (
     select
         date(block_timestamp) as date
         , sum(decoded_args:msolAmount::numeric / 1e9) as msol_native
-    from solana_flipside.core.ez_events_decoded
+    from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
     where 
         program_id = 'MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD' 
         and event_type = 'liquidUnstake' and succeeded = true
@@ -88,7 +88,7 @@ with marinade_unstake_txns as (
                 else 0 
             end
         ) as net_liquidity
-    from solana_flipside.marinade.ez_liquidity_pool_actions
+    from {{ source('SOLANA_FLIPSIDE_MARINADE', 'ez_liquidity_pool_actions') }}
     where pool_address in ('EGyhb2uLAsRUbRx9dNFBjMVYnFaASWMvD6RE1aEf2LxL' -- Raydium (mSOL-WSOL) Market
                             , 'B89LeajR1xkMd2JmrESB5c6VRwLpm24miPE7JTvFkTqa' -- Raydium (MNDE-WSOL) Market
                             , 'B1BbVGNjkt98FQZBhe26auV8fGMqwt6s4VRm6iwNJXvD' -- Meteora (mSOL-WSOL) Market

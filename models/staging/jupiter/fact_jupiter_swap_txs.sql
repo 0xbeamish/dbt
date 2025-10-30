@@ -91,7 +91,7 @@ WITH deduplicated AS (
             e.SUCCEEDED
 
         FROM 
-            SOLANA_FLIPSIDE.CORE.EZ_EVENTS_DECODED e
+            {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} e
 
         -- Join to get `source_mint` using `user_source_token_account`
         LEFT JOIN pc_dbt_db.prod.fact_solana_token_account_to_mint tam
@@ -109,7 +109,7 @@ WITH deduplicated AS (
                 END)::string  -- user_source_token_account
 
 
-        LEFT JOIN solana_flipside.price.ez_prices_hourly p_in
+        LEFT JOIN {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p_in
             ON p_in.TOKEN_ADDRESS = COALESCE(
                 -- Use `source_mint` from instruction if it exists
                 CASE 
@@ -124,7 +124,7 @@ WITH deduplicated AS (
             AND p_in.HOUR = DATE_TRUNC('hour', e.BLOCK_TIMESTAMP)
 
 
-        LEFT JOIN solana_flipside.price.ez_prices_hourly p_out
+        LEFT JOIN {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p_out
             ON p_out.TOKEN_ADDRESS =
                 CASE 
                     WHEN e.EVENT_TYPE like 'shared_accounts_%' or e.EVENT_TYPE like 'sharedAccounts%'

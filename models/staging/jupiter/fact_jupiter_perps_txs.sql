@@ -12,7 +12,7 @@ with hex_cte as (
         tx_id,
         {{ base58_to_hex("f.value:data") }} as hex_data,
         f.value:data as base58_data
-    FROM solana_flipside.core.fact_events,
+    FROM {{ source('SOLANA_FLIPSIDE', 'fact_events') }},
     LATERAL FLATTEN(input => get_path(inner_instruction, 'instructions')) AS f
     where
     {% if is_incremental() %}

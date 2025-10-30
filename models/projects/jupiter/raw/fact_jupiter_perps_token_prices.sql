@@ -17,4 +17,4 @@ SELECT
     price,
     mint as token_address
 FROM {{ ref('fact_jupiter_perps_txs') }} t
-LEFT JOIN solana_flipside.price.ez_asset_metadata m ON m.token_address = t.mint
+LEFT JOIN {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_asset_metadata') }} m ON m.token_address = t.mint

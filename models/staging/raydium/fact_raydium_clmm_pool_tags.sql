@@ -19,7 +19,7 @@ with cp as (
       max(iff(lower(a.value:name::string) in ('tokenvault0','token_vault0','token_vault_0'), a.value:pubkey::string, null)) as token_vault_0,
       max(iff(lower(a.value:name::string) in ('tokenvault1','token_vault1','token_vault_1'), a.value:pubkey::string, null)) as token_vault_1,
       max(iff(lower(a.value:name::string) in ('ammconfig','amm_config'), a.value:pubkey::string, null)) as amm_config
-  from SOLANA_FLIPSIDE.CORE.EZ_EVENTS_DECODED as t,
+  from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} as t,
        lateral flatten(input => t.DECODED_ACCOUNTS) a
   where t.PROGRAM_ID = 'CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK'
     and lower(t.EVENT_TYPE) = 'createpool'

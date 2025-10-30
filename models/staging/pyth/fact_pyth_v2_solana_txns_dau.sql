@@ -12,7 +12,7 @@ select
     block_timestamp::date as date, 
     count(distinct signers) as dau, 
     count(*) as txns
-from solana_flipside.core.fact_events_inner
+from {{ source('SOLANA_FLIPSIDE', 'fact_events_inner') }}
 where program_id = 'rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ'
 {% if is_incremental() %}
     and block_timestamp > (select max(date) from {{ this }})

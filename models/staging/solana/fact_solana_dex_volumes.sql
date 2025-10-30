@@ -6,7 +6,7 @@
 WITH raydium_volume AS (
     WITH all_marginfi_flash_loans AS (
         SELECT *
-        FROM solana_flipside.core.ez_events_decoded
+        FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
         WHERE program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA' and event_type = 'lendingAccountStartFlashloan'
     )
 
@@ -18,7 +18,7 @@ WITH raydium_volume AS (
                 ELSE COALESCE(swap_from_amount_usd, swap_to_amount_usd)
             END
         ) AS trading_volume
-    FROM solana_flipside.defi.ez_dex_swaps
+    FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
     WHERE
     CASE
         WHEN swap_to_amount_usd IS NOT NULL AND swap_from_amount_usd IS NOT NULL AND swap_from_amount_usd > 0 THEN swap_to_amount_usd / swap_from_amount_usd BETWEEN 0.6 AND 1.6
@@ -37,7 +37,7 @@ WITH raydium_volume AS (
 orca_volume AS (
     WITH all_marginfi_flash_loans AS (
         SELECT *
-        FROM solana_flipside.core.ez_events_decoded
+        FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
         WHERE program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA' and event_type = 'lendingAccountStartFlashloan'
     )
 
@@ -49,7 +49,7 @@ orca_volume AS (
                 ELSE COALESCE(swap_from_amount_usd, swap_to_amount_usd)
             END
         ) AS trading_volume
-    FROM solana_flipside.defi.ez_dex_swaps
+    FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
     WHERE
     CASE
         WHEN swap_to_amount_usd IS NOT NULL AND swap_from_amount_usd IS NOT NULL AND swap_from_amount_usd > 0 THEN swap_to_amount_usd / swap_from_amount_usd BETWEEN 0.6 AND 1.6
@@ -67,7 +67,7 @@ orca_volume AS (
 other_volume AS (
     WITH all_marginfi_flash_loans AS (
         SELECT *
-        FROM solana_flipside.core.ez_events_decoded
+        FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
         WHERE program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA' and event_type = 'lendingAccountStartFlashloan'
     )
 
@@ -79,7 +79,7 @@ other_volume AS (
                 ELSE COALESCE(swap_from_amount_usd, swap_to_amount_usd)
             END
         ) AS trading_volume
-    FROM solana_flipside.defi.ez_dex_swaps
+    FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
     WHERE
     CASE
         WHEN swap_to_amount_usd IS NOT NULL AND swap_from_amount_usd IS NOT NULL AND swap_from_amount_usd > 0 THEN swap_to_amount_usd / swap_from_amount_usd BETWEEN 0.6 AND 1.6
@@ -104,7 +104,7 @@ pump_fun_volume as (
                 ELSE COALESCE(swap_from_amount_usd, swap_to_amount_usd)
             END
         ) AS trading_volume
-    FROM solana_flipside.defi.ez_dex_swaps
+    FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
     WHERE swap_program IN ('pump.fun')
     GROUP BY 1
     ORDER BY 1 ASC
@@ -113,7 +113,7 @@ pump_fun_volume as (
 pumpswap_volume as (
     WITH included_pump_txs AS (
         SELECT DISTINCT tx_id
-        FROM SOLANA_FLIPSIDE.CORE.EZ_EVENTS_DECODED e,
+        FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} e,
         LATERAL FLATTEN(input => e.decoded_instruction:accounts) AS flattened
         WHERE
         LOWER(e.program_id) = LOWER('pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA')
@@ -137,7 +137,7 @@ pumpswap_volume as (
                 ELSE 0
             END
         ) AS trading_volume
-    FROM solana_flipside.defi.ez_dex_swaps AS ez
+    FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }} AS ez
     INNER JOIN included_pump_txs AS ipt 
         ON LOWER(ez.tx_id) = LOWER(ipt.tx_id)
     WHERE swap_program IN ('pumpswap')

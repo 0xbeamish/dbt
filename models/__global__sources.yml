@@ -398,33 +398,56 @@ sources:
     schema: CORE
     database: SOLANA_FLIPSIDE
     tables:
-      - name: fact_transfers
-      - name: fact_events
-      - name: fact_transactions
-      - name: fact_token_balances
+      - name: dim_idls
+      - name: dim_labels
+      - name: ez_events_decoded
+      - name: ez_signers
+      - name: fact_blocks
       - name: fact_decoded_instructions
+      - name: fact_events
       - name: fact_events_inner
       - name: fact_sol_balances
       - name: fact_token_account_owners
+      - name: fact_token_balances
+      - name: fact_transactions
+      - name: fact_transfers
 
   - name: SOLANA_FLIPSIDE_DEFI
     schema: DEFI
     database: SOLANA_FLIPSIDE
     tables:
       - name: ez_dex_swaps
-      - name: fact_token_mint_actions
+      - name: fact_swaps
       - name: fact_token_burn_actions
+      - name: fact_token_mint_actions
+
+  - name: SOLANA_FLIPSIDE_GOV
+    schema: GOV
+    database: SOLANA_FLIPSIDE
+    tables:
+      - name: dim_epoch
+      - name: fact_rewards_staking
+      - name: fact_rewards_voting
+      - name: fact_stake_accounts
+      - name: fact_votes_agg_block
+
+  - name: SOLANA_FLIPSIDE_MARINADE
+    schema: MARINADE
+    database: SOLANA_FLIPSIDE
+    tables:
+      - name: ez_liquidity_pool_actions
 
   - name: SOLANA_FLIPSIDE_NFT
     schema: NFT
     database: SOLANA_FLIPSIDE
     tables:
-      - name: fact_nft_mints
+      - name: dim_nft_metadata
       - name: ez_nft_sales
+      - name: fact_nft_mints
 
   - name: SOLANA_FLIPSIDE_PRICE
     schema: PRICE
     database: SOLANA_FLIPSIDE
     tables:
-      - name: ez_prices_hourly
       - name: ez_asset_metadata
+      - name: ez_prices_hourly

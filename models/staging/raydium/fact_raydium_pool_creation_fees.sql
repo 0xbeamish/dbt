@@ -9,7 +9,7 @@
 select date_trunc('day', block_timestamp) as date
     , 'So11111111111111111111111111111111111111112' as token_mint_address -- replace native SOL for WSOL mint address to match price later
     , sum(amount) as amount_raw -- SOL amount 
-from SOLANA_FLIPSIDE.CORE.FACT_TRANSFERS
+from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
 where 1=1
     and mint = 'So11111111111111111111111111111111111111111' -- SOL
     and tx_to in (

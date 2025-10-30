@@ -17,7 +17,7 @@ swap_pricing_data as (
         , swap_from_amount as token_amount
         , swap_to_amount as priced_asset_amount
         , swapper
-        from solana_flipside.defi.fact_swaps
+        from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_swaps') }}
     where swap_to_mint in ('So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB')
     and succeeded
     {% if is_incremental() %}
@@ -34,7 +34,7 @@ swap_pricing_data as (
         , swap_to_amount as token_amount
         , swap_from_amount as priced_asset_amount
         , swapper
-    from solana_flipside.defi.fact_swaps
+    from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_swaps') }}
     where swap_from_mint in ('So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB')
     and succeeded
     {% if is_incremental() %}

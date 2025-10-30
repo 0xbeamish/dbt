@@ -11,7 +11,7 @@ SELECT
     mint,
     sum(amount * price) as withdraw_management_fees
 FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t
-LEFT JOIN solana_flipside.price.ez_prices_hourly p on p.token_address = t.mint and p.hour = t.block_timestamp::date
+LEFT JOIN {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on p.token_address = t.mint and p.hour = t.block_timestamp::date
 WHERE 1=1
     AND tx_to = '5eosrve6LktMZgVNszYzebgmmC7BjLK8NoWyRQtcmGTF'
     AND mint = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn'

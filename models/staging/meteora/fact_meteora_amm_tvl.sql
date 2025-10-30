@@ -13,7 +13,7 @@ WITH events AS (
     e.succeeded,
     a.value:name::STRING AS account_name,
     a.value:pubkey::STRING AS pubkey
-  FROM solana_flipside.core.ez_events_decoded e,
+  FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} e,
        LATERAL FLATTEN(input => e.decoded_accounts) a
   WHERE LOWER(e.program_id) IN (
           LOWER('MERLuDFBMmsHnsBPZw2sDQZHvXFMwp8EdjudcU2HKky'),
@@ -55,7 +55,7 @@ balances_daily AS (
         PARTITION BY DATE_TRUNC('day', block_timestamp), LOWER(owner), LOWER(mint)
         ORDER BY block_timestamp DESC
       ) AS rn
-  FROM solana_flipside.core.fact_token_balances
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_token_balances') }}
   WHERE LOWER(owner) IN (SELECT owner FROM targets)
   {% if is_incremental() %}
         and block_timestamp::date > (select dateadd('day', -3, max(date)) from {{ this }})
@@ -82,7 +82,7 @@ prices_daily AS (
         PARTITION BY DATE_TRUNC('day', hour), LOWER(token_address)
         ORDER BY hour DESC, IFF(is_verified,1,0) DESC, IFF(is_imputed,1,0) ASC
       ) AS rn
-  FROM solana_flipside.price.ez_prices_hourly
+  FROM {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE LOWER(blockchain) = 'solana'
     AND COALESCE(is_deprecated, FALSE) = FALSE
 ),

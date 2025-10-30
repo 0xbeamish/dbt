@@ -13,7 +13,7 @@ with hex_cte as(
       f.value:data as base58_data,
       tx_id
     FROM
-      solana_flipside.core.fact_events,
+      {{ source('SOLANA_FLIPSIDE', 'fact_events') }},
     LATERAL FLATTEN(input => get_path(inner_instruction, 'instructions')) AS f
     where program_id = 'DCA265Vj8a9CEuX1eb1LWRnDT7uK6q1xMipnNyatn23M'
     {% if is_incremental() %}
@@ -44,7 +44,7 @@ SELECT
   COUNT(distinct ic.tx_id) as txns
 FROM
   processed_ic ic
-left join solana_flipside.price.ez_prices_hourly p -- missing PUPS data
+left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p -- missing PUPS data
       on p.token_address = ic.mint
       and p.hour = date_trunc('hour',ic.date)
 where p.decimals is not null

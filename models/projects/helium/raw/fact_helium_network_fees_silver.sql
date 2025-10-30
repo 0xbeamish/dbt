@@ -4,7 +4,7 @@ with program as
    SELECT
       *
     FROM
-      solana_flipside.core.fact_events
+      {{ source('SOLANA_FLIPSIDE', 'fact_events') }}
     WHERE
      program_id = 'credMBJhYFzfn7NxBMdU4aUqFggAjgztaCcv2Fo6fPT'
      AND SUCCEEDED = 'TRUE'

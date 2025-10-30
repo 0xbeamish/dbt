@@ -8,7 +8,7 @@
 -- Marginfi TVL vault token accounts (Solana)
 WITH base AS (
   SELECT *
-  FROM SOLANA_FLIPSIDE.CORE.EZ_EVENTS_DECODED t
+  FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} t
   WHERE t.program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA'
     AND t.succeeded = TRUE
 ),

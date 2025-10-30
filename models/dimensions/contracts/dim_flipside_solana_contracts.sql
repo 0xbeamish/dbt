@@ -37,7 +37,7 @@ with
             end as category,
             label_subtype as sub_category,
             modified_timestamp
-        from solana_flipside.core.dim_labels as labels
+        from {{ source('SOLANA_FLIPSIDE', 'dim_labels') }} as labels
     ),
     manual_filter as (
         select

@@ -25,7 +25,7 @@ select
     , swap_to_amount
     , coalesce(swap_from_amount * from_price.price, 0) as swap_from_amount_usd
     , coalesce(swap_to_amount * to_price.price, 0) as swap_to_amount_usd
-    from solana_flipside.defi.fact_swaps as swaps
+    from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_swaps') }} as swaps
     left join price as from_price on from_price.date = date_trunc('day', swaps.block_timestamp) and swap_from_mint = from_price.token_address
     left join price as to_price on to_price.date = date_trunc('day', swaps.block_timestamp) and swap_to_mint = to_price.token_address
 where succeeded and lower(swap_program) like '%raydium%'

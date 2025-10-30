@@ -20,7 +20,7 @@ select
     index::string as index,
     block_timestamp,
     tx_index
-from solana_flipside.core.fact_transactions, lateral flatten(input => account_keys)
+from {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }}, lateral flatten(input => account_keys)
 where succeeded = 'TRUE'
     and to_date(block_timestamp) < to_date(sysdate())
     and post_balances[index] <> pre_balances[index]

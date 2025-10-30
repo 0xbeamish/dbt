@@ -13,7 +13,7 @@ WITH transfers as (
                 hour::date as date,
                 token_address,
                 avg(price) as price
-            from solana_flipside.price.ez_prices_hourly
+            from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             group by date, token_address
         )
         
@@ -27,8 +27,8 @@ WITH transfers as (
             t1.amount,
             mint as token_address,
             coalesce(amount * price, 0) as amount_usd
-        from solana_flipside.core.fact_transfers t1
-        inner join solana_flipside.core.fact_blocks t2 using(block_id)
+        from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t1
+        inner join {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }} t2 using(block_id)
         left join token_prices t5 on t1.mint = t5.token_address and t2.block_timestamp::date = t5.date
         where mint <> 'So11111111111111111111111111111111111111112'
             and t1.tx_from != t1.tx_to

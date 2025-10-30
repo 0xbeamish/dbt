@@ -11,7 +11,7 @@ SELECT DISTINCT
     instr.value:parsed:info:mint::string AS mint_address,
     instr.value:parsed:info:amount::number as total_supply,
     instr.value
-FROM solana_flipside.core.fact_events f,
+FROM {{ source('SOLANA_FLIPSIDE', 'fact_events') }} f,
     LATERAL FLATTEN(input => PARSE_JSON(f.inner_instruction):instructions) instr,
     LATERAL FLATTEN(input => PARSE_JSON(f.instruction):accounts) acc,
     LATERAL FLATTEN(input => f.signers, outer => TRUE) s

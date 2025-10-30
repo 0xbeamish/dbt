@@ -10,7 +10,7 @@ SELECT
         then f.value:pubkey::string
     end as token_vault_pubkey
 FROM
-    solana_flipside.core.ez_events_decoded,
+    {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }},
 LATERAL FLATTEN(input => decoded_accounts) AS f
 
 where

@@ -18,7 +18,7 @@ raw_prices AS (
     HOUR::date AS day,
     TOKEN_ADDRESS AS mint,
     AVG(PRICE) AS price_usd
-  FROM SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY
+  FROM {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE BLOCKCHAIN = 'solana'
   GROUP BY 1,2
 ),
@@ -30,7 +30,7 @@ base AS (
     f.TX_TO,
     f.MINT,
     f.AMOUNT
-  FROM solana_flipside.core.fact_transfers f, player_addrs a
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} f, player_addrs a
   WHERE f.TX_FROM = a.casino_treasury OR f.TX_TO = a.casino_treasury
 ),
 
@@ -119,7 +119,7 @@ base_balances AS (
       PARTITION BY BLOCK_TIMESTAMP::date, owner, mint
       ORDER BY BLOCK_TIMESTAMP DESC
     ) AS rn
-  FROM solana_flipside.core.fact_token_balances
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_token_balances') }}
   WHERE owner IN (SELECT owner FROM balance_addresses)
 ),
 

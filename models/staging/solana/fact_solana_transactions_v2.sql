@@ -27,7 +27,7 @@ with
         where chain = 'solana'
     ),
     incremental_solana_rows as (
-        select * from solana_flipside.core.fact_transactions
+        select * from {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }}
         -- Chunking required here for backfills
         {% if is_incremental() %}
             where block_timestamp
@@ -42,7 +42,7 @@ with
         {% endif %}
     ),
     incremental_solana_transfer_rows as (
-        select * from solana_flipside.core.fact_transfers
+        select * from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
         -- Chunking required here for backfills
         {% if is_incremental() %}
             where block_timestamp

@@ -8,7 +8,7 @@
 
 WITH ev AS (
       SELECT DISTINCT f.tx_id
-      FROM solana_flipside.core.fact_events f
+      FROM {{ source('SOLANA_FLIPSIDE', 'fact_events') }} f
       CROSS JOIN TABLE(FLATTEN(INPUT => PARSE_JSON(f.instruction):accounts)) acc
       WHERE f.succeeded = TRUE
         AND acc.value::string IN (
@@ -42,7 +42,7 @@ t AS (
         amount, 0
         )
     ) AS sol_out
-    FROM solana_flipside.core.fact_transfers
+    FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
     WHERE (tx_from = 'WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh'
             OR tx_to   = 'WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh')
     {% if is_incremental() %}

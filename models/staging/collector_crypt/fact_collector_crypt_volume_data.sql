@@ -14,7 +14,7 @@ WITH base_transfers AS (
     TX_TO AS to_owner,
     MINT AS token_mint_address,
     AMOUNT
-  FROM solana_flipside.core.fact_transfers
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
   WHERE BLOCK_TIMESTAMP >= DATEADD(year, -1, SYSDATE())
     AND MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 ),

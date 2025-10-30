@@ -12,7 +12,7 @@ WITH gacha_in AS (
     MINT AS token_mint_address,
     TX_TO AS to_owner,
     SUM(AMOUNT) AS inflow
-  FROM solana_flipside.core.fact_transfers
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
   WHERE TX_TO = 'GachazZscHZ5bn3vnq1yEC4zpYdhAYJBzuKJwSJksc9z'
     AND TX_FROM NOT IN ('BAxTk97HsaJqbnbFmTiQTaL4KSRvJ8Y65ArZCsP6vA5M',
                             '21KhtC7y2JGYvwc8dcGqTdbrudbM8fgMPJsVwxRQqdY8',
@@ -33,7 +33,7 @@ fees AS (
     MINT AS token_mint_address,
     TX_TO AS to_owner,
     SUM(AMOUNT) AS inflow
-  FROM solana_flipside.core.fact_transfers
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
   WHERE TX_TO = 'DQPERZ9e86pNJ4mhUnCEP8V75yxZofsipoVrRWT5Wdxd'
     AND MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
   GROUP BY 1, 2, 3
@@ -44,7 +44,7 @@ buyback AS (
     MINT AS token_mint_address,
     TX_FROM AS from_owner,
     SUM(AMOUNT) AS buyback
-  FROM solana_flipside.core.fact_transfers
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
   WHERE TX_FROM = 'GachazZscHZ5bn3vnq1yEC4zpYdhAYJBzuKJwSJksc9z'
     AND TX_TO NOT IN (
       'BAxTk97HsaJqbnbFmTiQTaL4KSRvJ8Y65ArZCsP6vA5M',

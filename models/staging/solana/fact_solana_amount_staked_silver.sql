@@ -7,13 +7,13 @@ with
             sum(
                 case when deactivation_epoch > epoch then active_stake else 0 end
             ) as total_staked
-        from solana_flipside.gov.fact_stake_accounts
+        from {{ source('SOLANA_FLIPSIDE_GOV', 'fact_stake_accounts') }}
         where epoch >= 450
         group by epoch
         order by epoch
     ),
     max_block_on_sol as (
-        select max(block_id) as max_block from solana_flipside.core.fact_blocks
+        select max(block_id) as max_block from {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }}
     ),
     epoch_to_timestamp_data as (
         select
@@ -22,9 +22,9 @@ with
             min(block_id) as first_block_in_epoch,
             min(block_timestamp) as first_timestamp_in_epoch,
             to_date(min(block_timestamp)) as first_day_in_epoch
-        from solana_flipside.gov.dim_epoch t1
+        from {{ source('SOLANA_FLIPSIDE_GOV', 'dim_epoch') }} t1
         left join
-            solana_flipside.core.fact_blocks t2
+            {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }} t2
             on t2.block_id >= t1.start_block
             and t2.block_id <= end_block
         right join max_block_on_sol on max_block >= t2.block_id

@@ -13,7 +13,7 @@ with init as (
       t.block_timestamp,
       t.tx_id,
       t.decoded_accounts
-  from SOLANA_FLIPSIDE.CORE.EZ_EVENTS_DECODED t
+  from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} t
   where t.program_id = 'CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C' -- RAYDIUM_CPMM
     and t.succeeded = true
     and lower(t.event_type) = 'initialize'

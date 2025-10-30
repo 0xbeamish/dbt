@@ -33,9 +33,9 @@ select
     amount_native,
     amount_native * p.price as amount_usd
 from {{ref('fact_hivemapper_mints_burns_transfers')}}
-left join solana_flipside.core.fact_token_account_owners o1 on o1.account_address = tx_to_account
-left join solana_flipside.core.fact_token_account_owners o2 on o2.account_address = tx_from_account
-left join solana_flipside.price.ez_prices_hourly p on p.hour = date_trunc('hour', block_timestamp) and p.token_address = '4vMsoUT2BWatFweudnQM1xedRLfJgJ7hswhcpz4xgBTy'
+left join {{ source('SOLANA_FLIPSIDE', 'fact_token_account_owners') }} o1 on o1.account_address = tx_to_account
+left join {{ source('SOLANA_FLIPSIDE', 'fact_token_account_owners') }} o2 on o2.account_address = tx_from_account
+left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on p.hour = date_trunc('hour', block_timestamp) and p.token_address = '4vMsoUT2BWatFweudnQM1xedRLfJgJ7hswhcpz4xgBTy'
 where 1=1
     and (
         not(action = 'transfer' AND reward_type is null)

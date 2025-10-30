@@ -10,7 +10,7 @@ with
         select
             block_timestamp
             , signers[1]::string as coins_minted_address
-        from solana_flipside.core.ez_events_decoded e,
+        from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} e,
             lateral flatten(input => e.decoded_instruction:accounts) as account
         where 
             e.program_id = 'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s'

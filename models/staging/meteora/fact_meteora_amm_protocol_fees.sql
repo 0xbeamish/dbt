@@ -8,7 +8,7 @@
 
 WITH addr AS (
   SELECT DISTINCT LOWER(a.value:"pubkey"::STRING) AS fee_account
-  FROM solana_flipside.core.ez_events_decoded e,
+  FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} e,
        LATERAL FLATTEN(input => e.decoded_accounts) a
   WHERE LOWER(e.program_id) = LOWER('Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB')
     AND e.succeeded = TRUE

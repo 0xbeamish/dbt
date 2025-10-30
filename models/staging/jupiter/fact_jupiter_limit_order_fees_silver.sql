@@ -14,12 +14,12 @@ with all_transfers as(
       tr.mint,
       coalesce(p.price, sol.price) as price,
     FROM
-      solana_flipside.core.fact_transfers tr
-    left join solana_flipside.price.ez_prices_hourly p on (
+      {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tr
+    left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on (
         p.token_address = tr.mint 
         and p.hour = date_trunc('hour',tr.block_timestamp)
     )
-    left join solana_flipside.price.ez_prices_hourly sol on (
+    left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} sol on (
         sol.is_native 
         and tr.mint = 'So11111111111111111111111111111111111111111' 
         and sol.hour = date_trunc('hour',tr.block_timestamp)

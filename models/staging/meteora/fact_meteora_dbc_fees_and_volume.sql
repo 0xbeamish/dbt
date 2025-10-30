@@ -20,7 +20,7 @@ prices_daily AS (
     MAX(SYMBOL)                                  AS symbol,
     MAX(DECIMALS)                                AS decimals,
     AVG(PRICE)                                   AS price_usd
-  FROM solana_flipside.price.ez_prices_hourly
+  FROM {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE TOKEN_ADDRESS IN (
     'So11111111111111111111111111111111111111112',
     'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 

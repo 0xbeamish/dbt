@@ -13,7 +13,7 @@ WITH migrated_tokens_raw AS (
   SELECT
     decoded_instruction:accounts[1]:"pubkey"::string AS mint_address,
     DATE_TRUNC('day', block_timestamp)::date AS migration_day
-  FROM solana_flipside.core.fact_decoded_instructions
+  FROM {{ source('SOLANA_FLIPSIDE', 'fact_decoded_instructions') }}
   WHERE decoded_instruction:name::string = 'migrate_to_cpswap'
     AND decoded_instruction:accounts[3]:"pubkey"::string IN (
       'FfYek5vEz23cMkWsdJwG2oa6EphsvXSHrGpdALN4g6W1',
@@ -55,7 +55,7 @@ daily_price_base AS (
     DATE_TRUNC('day', hour)::date AS date,
     price,
     ROW_NUMBER() OVER (PARTITION BY token_address, DATE_TRUNC('day', hour) ORDER BY hour DESC) AS rn
-  FROM solana_flipside.price.ez_prices_hourly
+  FROM {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE blockchain = 'solana'
 ),
 daily_close AS (

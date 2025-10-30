@@ -15,10 +15,10 @@ select
     owner,
     mint
 from
-    solana_flipside.core.fact_token_balances
+    {{ source('SOLANA_FLIPSIDE', 'fact_token_balances') }}
 where 1=1
     and owner is not null -- some duplicates in source table where owner is null
     {% if is_incremental() %}
         and block_timestamp
-        >= (select dateadd('day', -3, max(block_timestamp)) from solana_flipside.core.fact_token_balances) -- 3 day lookback on source table
+        >= (select dateadd('day', -3, max(block_timestamp)) from {{ source('SOLANA_FLIPSIDE', 'fact_token_balances') }}) -- 3 day lookback on source table
     {% endif %}

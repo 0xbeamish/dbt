@@ -28,7 +28,7 @@ with amm_pool_creation AS ( -- special treatment for AMM v4 as the buyback event
                     ed.tx_id,
                     ed.event_type,
                     ed.decoded_instruction
-                FROM SOLANA_FLIPSIDE.CORE.EZ_EVENTS_DECODED ed 
+                FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} ed 
                 WHERE 1=1
                     and ed.program_id = '675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8' -- Raydium Liquidity Pool V4
                     AND ed.event_type = 'initialize2' 
@@ -83,7 +83,7 @@ with amm_pool_creation AS ( -- special treatment for AMM v4 as the buyback event
                         ed.tx_id,
                         ed.event_type,
                         ed.decoded_instruction
-                    FROM SOLANA_FLIPSIDE.CORE.EZ_EVENTS_DECODED ed 
+                    FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }} ed 
                     WHERE 1=1
                         and (
             (ed.program_id = 'CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK' and event_type = 'collectProtocolFee') -- CLMM
@@ -104,15 +104,15 @@ with amm_pool_creation AS ( -- special treatment for AMM v4 as the buyback event
         left join amm_pool_creation apc on apc.pool_address = i.pool_address
     
     ) b
-    left join SOLANA_FLIPSIDE.PRICE.EZ_ASSET_METADATA m0 on m0.token_address = b.token0_mint_address
-    left join SOLANA_FLIPSIDE.PRICE.EZ_ASSET_METADATA m1 on m1.token_address = b.token1_mint_address
+    left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_asset_metadata') }} m0 on m0.token_address = b.token0_mint_address
+    left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_asset_metadata') }} m1 on m1.token_address = b.token1_mint_address
 )
 
 , prices_data as (
     select date_trunc('day', hour) as day
         , TOKEN_ADDRESS
         , MEDIAN(price) as price
-    from SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY
+    from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     where blockchain = 'solana' 
         {% if is_incremental() %}
             AND hour::date >= (select dateadd('day', -2, max(date)) from {{ this }})
@@ -128,8 +128,8 @@ select date_trunc('day', b.block_timestamp) as date
     , b.program
     , sum(t.amount * p.price) as buyback-- amount_usd
 from buyback_event b 
-left join SOLANA_FLIPSIDE.CORE.FACT_TRANSFERS t on t.block_id = b.block_id and t.tx_id = b.tx_id
-left join SOLANA_FLIPSIDE.PRICE.EZ_ASSET_METADATA m on m.token_address = t.mint
+left join {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t on t.block_id = b.block_id and t.tx_id = b.tx_id
+left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_asset_metadata') }} m on m.token_address = t.mint
 left join prices_data p on p.token_address = t.mint
         and p.day = date_trunc('day', t.block_timestamp)
 where date_trunc('day', b.block_timestamp) < to_date(sysdate())

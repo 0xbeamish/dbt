@@ -22,7 +22,7 @@ SELECT
     e.amount_native / 1e9 as amount_native
 from
     events e
-    join solana_flipside.core.fact_transactions tx on e.tx_id = tx.tx_id
+    join {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }} tx on e.tx_id = tx.tx_id
 where
     1 = 1
     {% if is_incremental() %}

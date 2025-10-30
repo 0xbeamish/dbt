@@ -7,7 +7,7 @@
 SELECT
     mint,
     count(*) as total_transfers
-FROM solana_flipside.core.fact_transfers
+FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
 where
     block_timestamp > date('2023-01-01')
 group by 1

@@ -9,7 +9,7 @@ with prices as (
     SELECT
         date(hour) as date
         , avg(price) as price
-    FROM solana_flipside.price.ez_prices_hourly
+    FROM {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     where is_native = 'True'
     GROUP BY 1
 )

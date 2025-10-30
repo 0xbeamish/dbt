@@ -12,7 +12,7 @@ with stake_auction_marketplace_bid_flows as (
         , (decoded_args:claimSettlementArgs:claim / 1e9) as fees_native
         , (decoded_args:claimSettlementArgs:stakeAccountStaker::string) as stakeAccountStaker
         , (decoded_args:claimSettlementArgs:stakeAccountWithdrawer::string) as stakeAccountWithdrawer
-    from solana_flipside.core.ez_events_decoded
+    from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
     where 1=1
         and succeeded = true
         and program_id = 'vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4'

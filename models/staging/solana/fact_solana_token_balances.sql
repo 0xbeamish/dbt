@@ -18,8 +18,8 @@ select
     , balances.inserted_timestamp
     , balances.modified_timestamp
     , balances.succeeded
-from solana_flipside.core.fact_token_balances balances
-left join solana_flipside.core.fact_transactions transactions using(tx_id)
+from {{ source('SOLANA_FLIPSIDE', 'fact_token_balances') }} balances
+left join {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }} transactions using(tx_id)
 where balances.succeeded = 'TRUE'
 {% if is_incremental() %}
     and balances.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})

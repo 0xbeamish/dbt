@@ -72,7 +72,7 @@ with balances as (
         '0' as index,
         block_timestamp,
         -1 as tx_index
-    from solana_flipside.gov.fact_rewards_staking
+    from {{ source('SOLANA_FLIPSIDE_GOV', 'fact_rewards_staking') }}
     where
         to_date(block_timestamp) < to_date(sysdate())
         {% if is_incremental() %}

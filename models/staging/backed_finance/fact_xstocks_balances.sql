@@ -110,7 +110,7 @@ with
     )
     , prices as (
         select hour::date as date, token_address as contract_address, symbol, avg(price) as price 
-        from solana_flipside.price.ez_prices_hourly p
+        from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         where token_address in (select address from {{ ref("xstocks_tokens") }})
         group by 1, 2, 3
     )

@@ -19,7 +19,7 @@ with prices as ({{get_multiple_coingecko_price_with_latest("solana")}})
         , tx_to as to_address
         , null as amount_raw
         , amount as amount_native
-    from solana_flipside.core.fact_transfers
+    from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
     {% if is_incremental() %}
         where block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
     {% endif %}
@@ -34,7 +34,7 @@ with prices as ({{get_multiple_coingecko_price_with_latest("solana")}})
         , token_account as to_address
         , mint_amount as amount_raw
         , mint_amount / pow(10, decimal) as amount_native
-    from solana_flipside.defi.fact_token_mint_actions
+    from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_mint_actions') }}
     where succeeded = TRUE
     {% if is_incremental() %}
         and block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
@@ -50,7 +50,7 @@ with prices as ({{get_multiple_coingecko_price_with_latest("solana")}})
         , '1nc1nerator11111111111111111111111111111111' as to_address
         , burn_amount as amount_raw
         , burn_amount /pow(10, decimal) as amount_native
-    from solana_flipside.defi.fact_token_burn_actions
+    from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}
     where succeeded = TRUE
     {% if is_incremental() %}
         and block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
@@ -70,7 +70,7 @@ select
     , amount_native * prices.price as amount
     , prices.price
 from token_transfers
-left join solana_flipside.core.fact_transactions transactions
+left join {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }} transactions
     on token_transfers.transaction_hash = transactions.tx_id
 left join prices
     on token_transfers.block_timestamp::date = prices.date

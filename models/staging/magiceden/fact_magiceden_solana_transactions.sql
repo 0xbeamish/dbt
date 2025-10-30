@@ -38,13 +38,13 @@ WITH transaction_data AS (
             0
         ) AS price_sol
     FROM 
-        solana_flipside.core.fact_transactions t
+        {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }} t
     JOIN 
-        solana_flipside.nft.ez_nft_sales n
+        {{ source('SOLANA_FLIPSIDE_NFT', 'ez_nft_sales') }} n
     ON 
         t.tx_id = n.tx_id
     LEFT JOIN 
-        solana_flipside.nft.dim_nft_metadata m
+        {{ source('SOLANA_FLIPSIDE_NFT', 'dim_nft_metadata') }} m
     ON 
         n.mint = m.mint
     WHERE 
@@ -79,7 +79,7 @@ converted_data AS (
     FROM 
         transaction_data td
     LEFT JOIN 
-         solana_flipside.price.ez_prices_hourly sr
+         {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} sr
     ON 
         DATE_TRUNC('HOUR', td.date) = sr.HOUR
     WHERE 

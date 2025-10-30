@@ -9,14 +9,14 @@ with
         group by from_address
     ),
     from_address_agg_metrics as (
-        -- Use EZ_SIGNERS from flipside instead of solana_flipside.core.fact_transactions directly
+        -- Use EZ_SIGNERS from flipside instead of {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }} directly
         SELECT
             signer AS from_address,
             last_tx_date::TIMESTAMP AS latest_transaction_timestamp,
             first_tx_date::TIMESTAMP AS first_transaction_timestamp,
             num_txs AS cur_total_txns,
             ARRAY_SIZE(programs_used) AS cur_distinct_to_address_count
-        from solana_flipside.core.ez_signers
+        from {{ source('SOLANA_FLIPSIDE', 'ez_signers') }}
     )
 select
     agg_metrics.from_address,

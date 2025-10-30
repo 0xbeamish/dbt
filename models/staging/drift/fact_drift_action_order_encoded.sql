@@ -22,7 +22,7 @@ WITH base AS (
         DATE(block_timestamp) AS block_date,
         log_messages.value::VARCHAR AS log_message
     -- TODO: source macro
-    FROM solana_flipside.core.fact_transactions tx
+    FROM {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }} tx
     CROSS JOIN LATERAL FLATTEN(input => tx.log_messages) log_messages
     WHERE 1=1
         AND succeeded = TRUE 

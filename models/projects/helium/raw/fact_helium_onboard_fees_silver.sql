@@ -3,7 +3,7 @@ with events as(
     SELECT
         *
     FROM
-      solana_flipside.core.fact_events e
+      {{ source('SOLANA_FLIPSIDE', 'fact_events') }} e
     WHERE program_id = 'hemjuPXBpNvggtaUnN1MwT3wrdhttKEfosTcc2P9Pg8'
     AND SUCCEEDED = 'TRUE'
     AND (

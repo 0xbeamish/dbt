@@ -56,7 +56,7 @@ with agg_data as (
             null as returning_users,
             null as new_users
         from
-            solana_flipside.core.fact_transactions,
+            {{ source('SOLANA_FLIPSIDE', 'fact_transactions') }},
             lateral flatten(input => signers)
         where
             date_trunc('day', block_timestamp)
@@ -82,7 +82,7 @@ with agg_data as (
     select
         date_trunc('day', block_timestamp) as date,
         sum(num_votes * 5000) / pow(10, 9) as vote_tx_fee_native
-    from solana_flipside.gov.fact_votes_agg_block
+    from {{ source('SOLANA_FLIPSIDE_GOV', 'fact_votes_agg_block') }}
     {% if is_incremental() %}
         where
             date_trunc('day', block_timestamp)

@@ -10,7 +10,7 @@ WITH metrics as (
         DATE_TRUNC('day', BLOCK_TIMESTAMP) AS day,
         COUNT(*) as txns,
         COUNT(DISTINCT TX_FROM) as dau
-    FROM solana_flipside.core.fact_transfers
+    FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
     WHERE TX_TO = 'GachazZscHZ5bn3vnq1yEC4zpYdhAYJBzuKJwSJksc9z'
     AND TX_FROM NOT IN ('BAxTk97HsaJqbnbFmTiQTaL4KSRvJ8Y65ArZCsP6vA5M',
                             '21KhtC7y2JGYvwc8dcGqTdbrudbM8fgMPJsVwxRQqdY8',

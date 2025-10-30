@@ -128,7 +128,7 @@ SELECT
     END as quote_asset,
     sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
     count(distinct tx_id) as trades
-  FROM solana_flipside.defi.ez_dex_swaps
+  FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
   {% if is_incremental() %}
     where block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
   {% endif %}

@@ -1,17 +1,4 @@
 sources:
-  - name: SOLANA_FLIPSIDE_DEFI
-    schema: DEFI
-    database: SOLANA_FLIPSIDE
-    tables:
-      - name: raw_moonbeam_fees_parquet
-      - name: raw_moonbeam_transactions_parquet
-      - name: raw_moonbeam_evm_transactions_parquet
-      - name: raw_moonbeam_evm_transactions_fees_parquet
-    name: SOLANA_FLIPSIDE
-    schema: CORE
-    database: SOLANA_FLIPSIDE
-    tables:
-      - name: dim_idls
   - name: PROD_LANDING
     schema: prod_landing
     database: landing_database

@@ -16,7 +16,7 @@ with src as (
       program_id,
       event_type,
       decoded_accounts
-  from solana_flipside.core.ez_events_decoded
+  from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
   where program_id = 'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc'
     and lower(event_type) like '%initialize%pool%'
 ),

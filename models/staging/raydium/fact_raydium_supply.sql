@@ -12,7 +12,7 @@ with agg as (
         account_address,
         SUM(balance - pre_balance) AS difference
     FROM
-        solana_flipside.core.fact_token_balances
+        {{ source('SOLANA_FLIPSIDE', 'fact_token_balances') }}
     WHERE
         account_address in (
             'fArUAncZwVbMimiWv5cPUfFsapdLd8QMXZE4VXqFagR'

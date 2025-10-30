@@ -180,11 +180,11 @@ left join tvl using (date)
 left join buyback_from_pair as bfp using (date)
 left join treasury t using (date) 
 left join pool_creation c using (date) 
-left join SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY pb on pb.token_address = b.token_mint_address
+left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} pb on pb.token_address = b.token_mint_address
         and pb.hour = b.date and pb.blockchain = 'solana'
-left join SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY pt on pt.token_address = t.token_mint_address
+left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} pt on pt.token_address = t.token_mint_address
         and pt.hour = t.date and pt.blockchain = 'solana'
-left join SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY pc on pc.token_address = c.token_mint_address
+left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} pc on pc.token_address = c.token_mint_address
         and pc.hour = c.date and pc.blockchain = 'solana'
 left join supply_data using (date)
 left join issued_supply using (date)

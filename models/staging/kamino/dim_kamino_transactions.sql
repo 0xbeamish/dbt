@@ -5,7 +5,7 @@ with expanded_signers AS (
         date_trunc('day', block_timestamp) AS date,
         tx_id,
         s.value::string AS signer
-from solana_flipside.core.ez_events_decoded,
+from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }},
     lateral flatten(input => signers) as s
 where program_id = 'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD'
 )

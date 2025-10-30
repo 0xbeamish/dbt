@@ -14,7 +14,7 @@ with
             , tx_id
             , instruction:parsed:info:tokenAmount:amount::STRING as raw_amount
             , instruction:parsed:info:tokenAmount:uiAmount::STRING as amount_native
-        from solana_flipside.core.fact_events_inner
+        from {{ source('SOLANA_FLIPSIDE', 'fact_events_inner') }}
         where
             instruction:parsed:info:destination = '9koN38T5C8k4GBLmZkU95XGNH2UEcnvKjK9v7XpkgQAR' -- Referral Address
             and event_type = 'transferChecked' -- Event Type for Transfer Checked
@@ -49,7 +49,7 @@ with
             , signers[0]::string as signer
             , event_type
             , program_id
-        from solana_flipside.core.ez_events_decoded
+        from {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
         where 1=1
             and event_type in ('migrate_meteora_damm', 'migration_damm_v2') -- Event Types for Graduating Tokens into Meteora Pools
             and program_id = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN' -- Meteora Dynamic Bonding Curve Program ID
@@ -66,8 +66,8 @@ with
             , instruction_program_id
             , swap_to_amount_usd / swap_from_amount as token_conversion_price
             , amount_native * token_conversion_price as amount_usd
-        from solana_flipside.core.fact_events_inner fei
-        left join solana_flipside.defi.ez_dex_swaps eds on fei.tx_id = eds.tx_id and instruction_program_id = eds.program_id
+        from {{ source('SOLANA_FLIPSIDE', 'fact_events_inner') }} fei
+        left join {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }} eds on fei.tx_id = eds.tx_id and instruction_program_id = eds.program_id
         where 1=1
             and instruction_index = 4 and inner_index = 0 -- Instructions Index for Graduating Tokens Fees
             and eds.program_id = 'Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB' -- Meteora Pools Program ID

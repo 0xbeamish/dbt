@@ -13,7 +13,7 @@ WITH source_data AS (
         programs_used, 
         modified_timestamp AS last_updated
     FROM 
-        solana_flipside.core.ez_signers
+        {{ source('SOLANA_FLIPSIDE', 'ez_signers') }}
     {% if is_incremental() %}
         WHERE modified_timestamp > (SELECT MAX(last_updated) FROM {{ this }})
     {% endif %}

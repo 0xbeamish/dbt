@@ -16,7 +16,7 @@ WITH events_data AS (
         e.program_id,
         flattened_signers.value AS signer -- Access the `value` field from FLATTEN
     FROM
-        solana_flipside.core.fact_events e,
+        {{ source('SOLANA_FLIPSIDE', 'fact_events') }} e,
         LATERAL FLATTEN(input => e.signers) AS flattened_signers -- Alias for the FLATTEN operation
     where program_id = 'FsJ3A3u2vn5cTVofAjvy6y5kwABJAqYWpe4975bi2epH'
     {% if is_incremental() %}
