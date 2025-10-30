@@ -3,7 +3,7 @@ with
 liquidator_events as (
     select 
         block_timestamp
-        , {% if chain == 'plasma' %}transaction_hash as tx_hash{% else %}tx_hash{% endif %}
+        , {% if chain in ['plasma', 'linea'] %}transaction_hash as tx_hash{% else %}tx_hash{% endif %}
         , event_index
         , decoded_log:liquidator::string as liquidator
         , decoded_log:user::string as user
@@ -11,7 +11,7 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    {% if chain == 'plasma' %}
+    {% if chain in ['plasma', 'linea'] %}
     from {{ ref('fact_' ~ chain ~ '_decoded_events')}}
     {% else %}
     from {{chain}}_flipside.core.ez_decoded_event_logs 
@@ -22,7 +22,7 @@ liquidator_events as (
         and block_timestamp >= (select max(block_timestamp) from {{ this }})
     {% endif %}
 )
-{% if chain == 'plasma' %}
+{% if chain in ['plasma', 'linea'] %}
 , prices as (
     {{ get_multiple_coingecko_price_with_latest(chain) }}
 )
@@ -43,7 +43,7 @@ select
     , collateral_amount_usd - debt_amount_usd as liquidation_revenue
 from liquidator_events
 
-{% if chain == 'plasma' %}
+{% if chain in ['plasma', 'linea'] %}
 
 left join prices collateral_price
     on lower(collateral_asset) = lower(collateral_price.contract_address)

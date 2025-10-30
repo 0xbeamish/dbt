@@ -5,7 +5,7 @@ with decoded_logs as (
         , contract_address 
         , event_name 
         , decoded_log
-    {% if chain == 'plasma' %}
+    {% if chain in ['plasma', 'linea'] %}
     from {{ ref('fact_' ~ chain ~ '_decoded_events') }}
     {% else %}
     from {{ chain }}_flipside.core.ez_decoded_event_logs

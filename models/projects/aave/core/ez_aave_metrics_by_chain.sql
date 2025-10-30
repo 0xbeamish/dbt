@@ -34,6 +34,8 @@ with
         select * from {{ref("fact_aave_v3_polygon_deposits_borrows_lender_revenue")}}
         union all
         select * from {{ref("fact_aave_v3_plasma_deposits_borrows_lender_revenue")}}
+        union all
+        select * from {{ref("fact_aave_v3_linea_deposits_borrows_lender_revenue")}}
     )
     , aave_outstanding_supply_net_deposits_deposit_revenue as (
         select
@@ -101,6 +103,8 @@ with
         select * from {{ref("fact_aave_v3_polygon_liquidation_revenue")}}
         union all
         select * from {{ref("fact_aave_v3_plasma_liquidation_revenue")}}
+        union all
+        select * from {{ref("fact_aave_v3_linea_liquidation_revenue")}}
     )
     , aave_liquidation_supply_side_revenue as (
         select 
