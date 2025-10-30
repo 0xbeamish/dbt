@@ -40,8 +40,8 @@ with
         from {{ ref("fact_helium_new_hotspot_onboards") }}
     ),
     mints_data as (
-        select date, mints_native
-        from {{ ref("fact_helium_mints") }}
+        select date, daily_hnt_mints
+        from {{ ref("fact_helium_mints_and_burns") }}
     ),
     buyback_data as (
         select date, buybacks, buybacks_native
@@ -92,6 +92,8 @@ select
     , hnt_supply_metrics.total_supply_native
     , hnt_supply_metrics.outstanding_supply_native
     , hnt_supply_metrics.circulating_supply_native
+    , mints_data.daily_hnt_mints as gross_emissions_native
+    , mints_data.daily_hnt_mints * coalesce(price_data.price, 0) as gross_emissions
 
     -- Buyback Metrics
     , buyback_data.buybacks
