@@ -6,7 +6,7 @@ with
         where chain = 'optimism'
     )
 select t.to_address address
-from optimism_flipside.core.fact_transactions as t
+from {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }} as t
 left join contracts on lower(t.to_address) = lower(contracts.address)
 where
     t.block_timestamp > dateadd(day, -3, current_date())

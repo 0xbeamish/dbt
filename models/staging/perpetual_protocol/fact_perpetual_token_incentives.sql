@@ -7,8 +7,8 @@ WITH perp_v2_staking_rewards AS (
         SUM(
             TRY_CAST(decoded_log:"amount"::STRING AS FLOAT) / 1e18 * eph.price
         ) AS token_incentives
-    FROM optimism_flipside.core.ez_decoded_event_logs AS tt
-    JOIN optimism_flipside.price.ez_prices_hourly AS eph
+    FROM {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }} AS tt
+    JOIN {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} AS eph
         ON LOWER(eph.symbol) = LOWER('PERP') AND eph.hour = DATE_TRUNC('hour', tt.block_timestamp)
     WHERE LOWER(contract_address) IN ( 
         LOWER('0xe6410Ef478F3BA4A9d983d205226ACC6cC794b07'),
@@ -43,8 +43,8 @@ pool_party AS (
         SUM(
             TRY_CAST(decoded_log:"_balance"::STRING AS FLOAT) / 1e18 * eph.price
         ) AS token_incentives
-    FROM optimism_flipside.core.ez_decoded_event_logs AS tt
-    JOIN optimism_flipside.price.ez_prices_hourly AS eph
+    FROM {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }} AS tt
+    JOIN {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} AS eph
         ON LOWER(eph.symbol) = LOWER('PERP') AND eph.hour = DATE_TRUNC('hour', tt.block_timestamp)
     WHERE LOWER(contract_address) = LOWER('0x3230Cbb08C64d0804BE5b7f4cE43834291490a91')
       AND event_name = 'Claimed'

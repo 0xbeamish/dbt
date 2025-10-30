@@ -263,6 +263,31 @@ sources:
     tables:
       - name: ez_prices_hourly
 
+# OPTIMISM
+
+  - name: OPTIMISM_FLIPSIDE
+    schema: core
+    database: optimism_flipside
+    tables:
+      - name: dim_contracts
+      - name: dim_labels
+      - name: ez_decoded_event_logs
+      - name: ez_token_transfers
+      - name: fact_event_logs
+      - name: fact_transactions
+
+  - name: OPTIMISM_FLIPSIDE_DEFI
+    schema: defi
+    database: optimism_flipside
+    tables:
+      - name: ez_lending_flashloans
+
+  - name: OPTIMISM_FLIPSIDE_PRICE
+    schema: price
+    database: optimism_flipside
+    tables:
+      - name: ez_prices_hourly
+
 # OSMOSIS
 
   - name: OSMOSIS_FLIPSIDE

@@ -39,7 +39,7 @@ optimism_fee_sharing as (
         'Optimism' as chain, 
         symbol as token,
         sum(amount_usd) as fee_sharing_fee_allocation
-    from optimism_flipside.core.ez_token_transfers
+    from {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(to_address) = lower('0xfD49C7EE330fE060ca66feE33d49206eB96F146D')
         and lower(from_address) = lower('0x9644A6920bd0a1923C2C6C1DddF691b7a42e8A65')
         and amount_usd is not null

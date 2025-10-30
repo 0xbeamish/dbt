@@ -57,7 +57,7 @@ treasury_data as (
                 else -decoded_log:amount::float
             end
         ) as supply_change
-    from optimism_flipside.core.ez_decoded_event_logs
+    from {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x661b82D574a72ee82dE95E5Ed854441d8202cb7F')
         and (event_name = 'Deposit' or event_name = 'Withdraw')
     group by 1

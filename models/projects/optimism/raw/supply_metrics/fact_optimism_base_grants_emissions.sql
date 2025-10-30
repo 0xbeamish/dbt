@@ -14,7 +14,7 @@ SELECT
     sum(amount_precise) as amount,
     'https://optimism.mirror.xyz/Luegue9qIbTO_NZlNVOsj25O1k4NBNKkNadp2d0MsTI' as source_url
 FROM
-    optimism_flipside.core.ez_token_transfers
+    {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
 WHERE 1=1 
     AND contract_address = lower('0x4200000000000000000000000000000000000042') AND amount_precise = 4473924
     AND from_address in (

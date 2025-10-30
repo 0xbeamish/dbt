@@ -19,7 +19,7 @@ optimism_service_cashflow as (
         'Optimism' as chain,
         symbol as token,
         sum(amount_usd) as service_cashflow
-    from optimism_flipside.core.ez_token_transfers
+    from {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(origin_function_signature) in (lower('0x34c7fec9'))                                        
         and lower(symbol) = lower('SNX')
     group by 1, 2, 3
