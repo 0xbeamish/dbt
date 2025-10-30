@@ -88,6 +88,29 @@ sources:
     tables:
       - name: ez_prices_hourly
 
+# BITCOIN
+
+  - name: BITCOIN_FLIPSIDE
+    schema: core
+    database: bitcoin_flipside
+    tables:
+      - name: fact_blocks
+      - name: fact_inputs
+      - name: fact_outputs
+      - name: fact_transactions
+
+  - name: BITCOIN_FLIPSIDE_GOV
+    schema: gov
+    database: bitcoin_flipside
+    tables:
+      - name: ez_miner_rewards
+
+  - name: BITCOIN_FLIPSIDE_PRICE
+    schema: price
+    database: bitcoin_flipside
+    tables:
+      - name: ez_prices_hourly
+
 # BSC
 
   - name: BSC_FLIPSIDE

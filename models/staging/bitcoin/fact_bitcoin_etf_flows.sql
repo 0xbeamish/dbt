@@ -90,7 +90,7 @@ WITH unaggregated AS (
     SELECT
         date(hour) as date,
         avg(price) as price
-    FROM bitcoin_flipside.price.ez_prices_hourly
+    FROM {{ source('BITCOIN_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE is_native = True
     GROUP BY 1
 )

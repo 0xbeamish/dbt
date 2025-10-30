@@ -5,6 +5,6 @@ select
     sum(block_reward) block_reward,
     sum(fees) fees,
     'bitcoin' as chain
-from bitcoin_flipside.gov.ez_miner_rewards
+from {{ source('BITCOIN_FLIPSIDE_GOV', 'ez_miner_rewards') }}
 group by 1
 order by 1 asc
