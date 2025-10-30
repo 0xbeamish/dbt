@@ -21,7 +21,7 @@ with
                 from base_flipside.price.ez_prices_hourly
                 union
                 select *
-                from polygon_flipside.price.ez_prices_hourly
+                from {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 union
                 select *
                 from bsc_flipside.price.ez_prices_hourly

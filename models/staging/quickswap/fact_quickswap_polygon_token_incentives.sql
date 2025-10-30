@@ -13,7 +13,7 @@ WITH farming_rewards AS (
     TRY_CAST(decoded_log:"reward"::string AS NUMBER) AS reward,
     TRY_CAST(decoded_log:"bonusReward"::string AS NUMBER) AS bonus_reward,
     decoded_log:"rewardAddress" AS reward_token
-  FROM polygon_flipside.core.ez_decoded_event_logs
+  FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE lower(contract_address) IN (
     lower('0x8a26436e41d0b5fc4c6ed36c1976fafbe173444e'),
     lower('0x9923f42a02A82dA63EE0DbbC5f8E311e3DD8A1f8')
@@ -41,7 +41,7 @@ usd_rewards_raw AS (
     ep.price AS raw_price_usd,
     (cr.total_reward / 1e18) * ep.price AS reward_usd
   FROM combined_rewards cr
-  LEFT JOIN polygon_flipside.price.ez_prices_hourly ep
+  LEFT JOIN {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }} ep
     ON lower(ep.token_address) = lower('0xb5c064f955d8e7f38fe0460c556a72987494ee17')
     AND ep.hour = DATE_TRUNC('hour', cr.block_timestamp)
 ),
@@ -50,7 +50,7 @@ burn_data AS (
   SELECT
     DATE_TRUNC('day', BLOCK_TIMESTAMP) AS day,
     SUM(AMOUNT_USD) AS daily_usd_burned
-  FROM polygon_flipside.core.ez_token_transfers
+  FROM {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }}
   WHERE LOWER(CONTRACT_ADDRESS) = LOWER('0xb5c064f955d8e7f38fe0460c556a72987494ee17')
     AND LOWER(TO_ADDRESS) = LOWER('0x000000000000000000000000000000000000dead')
   GROUP BY 1
@@ -60,7 +60,7 @@ buyback_data AS (
   SELECT
     DATE_TRUNC('day', BLOCK_TIMESTAMP) AS day,
     SUM(AMOUNT_USD) AS daily_usd_buyback
-  FROM polygon_flipside.core.ez_token_transfers
+  FROM {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }}
   WHERE LOWER(CONTRACT_ADDRESS) = LOWER('0xb5c064f955d8e7f38fe0460c556a72987494ee17')
     AND LOWER(FROM_ADDRESS) IN (
         LOWER('0xbd098dB9AD3dbaF2bDAF581340B2662d9A3CA8D2'),
@@ -109,8 +109,8 @@ quickswap_staking_rewards AS (
     DATE(tt.block_timestamp) AS date,
     SUM(tt.decoded_log:"amount"::FLOAT / 1e18) AS rewards,
     SUM((tt.decoded_log:"amount"::FLOAT / 1e18) * eph.price) AS token_incentives
-  FROM polygon_flipside.core.ez_decoded_event_logs AS tt
-  JOIN polygon_flipside.price.ez_prices_hourly AS eph
+  FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }} AS tt
+  JOIN {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }} AS eph
     ON LOWER(eph.token_address) = LOWER('0xb5c064f955d8e7f38fe0460c556a72987494ee17')
     AND eph.hour = DATE_TRUNC('hour', tt.block_timestamp)
   WHERE LOWER(tt.contract_address) IN (
@@ -134,8 +134,8 @@ quick_transfers AS (
   SELECT
     DATE(tt.block_timestamp) AS date,
     SUM((tt.decoded_log:"amount"::FLOAT / 1e18) * eph.price) AS quick_amount_usd
-  FROM polygon_flipside.core.ez_decoded_event_logs tt
-  JOIN polygon_flipside.price.ez_prices_hourly eph
+  FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }} tt
+  JOIN {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }} eph
     ON eph.token_address = LOWER('0xb5c064f955d8e7f38fe0460c556a72987494ee17')
     AND eph.hour = DATE_TRUNC('hour', tt.block_timestamp)
   WHERE LOWER(tt.contract_address) = LOWER('0xb5c064f955d8e7f38fe0460c556a72987494ee17')

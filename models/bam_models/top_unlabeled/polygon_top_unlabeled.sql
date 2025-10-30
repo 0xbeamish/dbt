@@ -6,7 +6,7 @@ with
         where chain = 'polygon'
     )
 select t.to_address address
-from polygon_flipside.core.fact_transactions as t
+from {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }} as t
 left join contracts on lower(t.to_address) = lower(contracts.address)
 where
     t.block_timestamp > dateadd(day, -3, current_date())

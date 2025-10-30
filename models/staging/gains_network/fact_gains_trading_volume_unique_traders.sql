@@ -40,7 +40,7 @@ with
             full_decoded_log:data[1]:value[7]::number as leverage,
             positionsizedai * leverage as volume,
             full_decoded_log:data[1]:value[0] as trader
-        from polygon_flipside.core.ez_decoded_event_logs
+        from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             lower(contract_address)
             = lower('0x82e59334da8c667797009bbe82473b55c7a6b311')
@@ -55,7 +55,7 @@ with
             full_decoded_log:data[0]:value[7]::number as leverage,
             positionsizedai * leverage as volume,
             full_decoded_log:data[0]:value[0] as trader
-        from polygon_flipside.core.ez_decoded_event_logs
+        from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             lower(contract_address)
             = lower('0x82e59334da8c667797009bbe82473b55c7a6b311')

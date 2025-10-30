@@ -14,7 +14,7 @@ WITH
     SELECT
       evt_transfer.from_address as admin_address,
       MAX(amount) as token_value
-    FROM polygon_flipside.core.ez_token_transfers evt_transfer
+    FROM {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} evt_transfer
     LEFT JOIN {{ ref('dim_chainlink_polygon_ocr_operator_admin_meta') }} ocr_operator_admin_meta ON ocr_operator_admin_meta.admin_address = evt_transfer.from_address
     WHERE
       evt_transfer.block_timestamp >= '2023-10-16'
@@ -39,7 +39,7 @@ WITH
     SELECT
       evt_transfer.from_address as admin_address,
       MAX(amount) as token_value
-    FROM polygon_flipside.core.ez_token_transfers evt_transfer
+    FROM {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} evt_transfer
     LEFT JOIN {{ ref('dim_chainlink_polygon_ocr_operator_admin_meta') }} ocr_operator_admin_meta ON ocr_operator_admin_meta.admin_address = evt_transfer.from_address
     WHERE
       evt_transfer.block_timestamp >= '2023-10-16'

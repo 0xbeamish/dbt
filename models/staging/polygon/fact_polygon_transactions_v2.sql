@@ -48,7 +48,7 @@ with
     ), transactions AS (
     select
         *
-    from polygon_flipside.core.fact_transactions as t
+    from {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }} as t
     where
         1=1
         {% if is_incremental() %}
