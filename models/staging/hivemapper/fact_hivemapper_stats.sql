@@ -6,40 +6,64 @@
     )
 }}
 
-select
-    block_timestamp,
+with data as(
+    select
+        block_timestamp,
+        tx_id,
+        index,
+        inner_index,
+        log_messages,
+        action,
+        case 
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 12): "Map Coverage"%' then 'Map Coverage'
+            when ARRAY_TO_STRING(log_messages, ',') like 'Program log: Memo (len 20): \"Map Coverage (Fleet)\"' then 'Map Coverage (Fleet)'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 6): "Bounty"%' then 'Bounty'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 4): "Buzz"%' then 'Buzz'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 18): "Map Editing and QA"%' then 'Map Editing and QA'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 15): "Map Consumption"%' then 'Map Consumption'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 23): "Map Consumption (fleet)"%' then 'Map Consumption (fleet)'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 17): "Foundation Reward"%' then 'FTM'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 11): "Honey Burst"%' then 'Honey Burst'
+            when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 19): "Honey Burst (fleet)"%' then 'Honey Burst (fleet)'
+            else null
+        end as reward_type,
+        tx_to_account,
+        o1.owner as tx_to_owner,
+        o1.start_block_id as tx_to_start_block_id,
+        tx_from_account,
+        o2.owner as tx_from_owner,
+        o2.start_block_id as tx_from_start_block_id,
+        amount_native,
+        amount_native * p.price as amount_usd
+    from {{ref('fact_hivemapper_mints_burns_transfers')}}
+    left join solana_flipside.core.fact_token_account_owners o1 on o1.account_address = tx_to_account
+    left join solana_flipside.core.fact_token_account_owners o2 on o2.account_address = tx_from_account
+    left join solana_flipside.price.ez_prices_hourly p on p.hour = date_trunc('hour', block_timestamp) and p.token_address = '4vMsoUT2BWatFweudnQM1xedRLfJgJ7hswhcpz4xgBTy'
+    where 1=1
+        and (
+            not(action = 'transfer' AND reward_type is null)
+        )
+    {% if is_incremental() %}
+        and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+    {% endif %}
+)
+SELECT
+    max(block_timestamp) as block_timestamp
+    , tx_id
+    , index
+    , inner_index
+    , ANY_VALUE(log_messages) as log_messages
+    , action
+    , max(reward_type) as reward_type
+    , max(tx_to_account) as tx_to_account
+    , max_by(tx_to_owner, tx_to_start_block_id) as tx_to_owner
+    , max(tx_from_account) as tx_from_account
+    , max_by(tx_from_owner, tx_from_start_block_id) as tx_from_owner
+    , max(amount_native) as amount_native
+    , max(amount_usd) as amount_usd
+FROM data
+GROUP BY
     tx_id,
-    index,
-    inner_index,
-    log_messages,
     action,
-    case 
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 12): "Map Coverage"%' then 'Map Coverage'
-        when ARRAY_TO_STRING(log_messages, ',') like 'Program log: Memo (len 20): \"Map Coverage (Fleet)\"' then 'Map Coverage (Fleet)'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 6): "Bounty"%' then 'Bounty'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 4): "Buzz"%' then 'Buzz'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 18): "Map Editing and QA"%' then 'Map Editing and QA'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 15): "Map Consumption"%' then 'Map Consumption'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 23): "Map Consumption (fleet)"%' then 'Map Consumption (fleet)'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 17): "Foundation Reward"%' then 'FTM'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 11): "Honey Burst"%' then 'Honey Burst'
-        when ARRAY_TO_STRING(log_messages, ',') like '%Program log: Memo (len 19): "Honey Burst (fleet)"%' then 'Honey Burst (fleet)'
-        else null
-    end as reward_type,
-    tx_to_account,
-    o1.owner as tx_to_owner,
-    tx_from_account,
-    o2.owner as tx_from_owner,
-    amount_native,
-    amount_native * p.price as amount_usd
-from {{ref('fact_hivemapper_mints_burns_transfers')}}
-left join {{ source('SOLANA_FLIPSIDE', 'fact_token_account_owners') }} o1 on o1.account_address = tx_to_account
-left join {{ source('SOLANA_FLIPSIDE', 'fact_token_account_owners') }} o2 on o2.account_address = tx_from_account
-left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on p.hour = date_trunc('hour', block_timestamp) and p.token_address = '4vMsoUT2BWatFweudnQM1xedRLfJgJ7hswhcpz4xgBTy'
-where 1=1
-    and (
-        not(action = 'transfer' AND reward_type is null)
-    )
-{% if is_incremental() %}
-    and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-{% endif %}
+    index,
+    inner_index
