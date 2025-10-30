@@ -12,7 +12,7 @@ SELECT
     block_timestamp AS ts,
     tx_hash AS hash,
     SUM(CAST(rad AS DOUBLE)) AS value
-FROM ethereum_flipside.maker.fact_vat_move
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
 WHERE 
     dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466'  -- vow
     AND src_address NOT IN (SELECT contract_address FROM {{ ref('dim_maker_contracts') }})

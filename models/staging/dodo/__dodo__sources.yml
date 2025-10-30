@@ -9,8 +9,3 @@ sources:
     database: polygon_flipside
     tables:
       - name: ez_dex_swaps
-  - name: ETHEREUM_FLIPSIDE_DEFI
-    schema: defi
-    database: ethereum_flipside
-    tables:
-      - name: ez_dex_swaps

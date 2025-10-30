@@ -15,7 +15,7 @@ WITH lusd AS (
         decoded_log:_LUSDFee / 1e18 as revenue_native,
         decoded_log:_LUSDFee / 1e18 as revenue_usd
     from
-        ethereum_flipside.core.ez_decoded_event_logs
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where
         1 = 1
         AND contract_address = lower('0x24179cd81c9e782a4096035f7ec97fb8b783e007')
@@ -28,8 +28,8 @@ eth AS (
         e.decoded_log:_ETHFee / 1e18 as revenue_native,
         e.decoded_log:_ETHFee / 1e18 * p.price as revenue_usd
     from
-        ethereum_flipside.core.ez_decoded_event_logs e
-        left join ethereum_flipside.price.ez_prices_hourly p on p.hour = e.block_timestamp::date and is_native
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} e
+        left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on p.hour = e.block_timestamp::date and is_native
     where
         1 = 1
         AND contract_address = lower('0xa39739ef8b0231dbfa0dcda07d7e29faabcf4bb2')

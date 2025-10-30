@@ -13,7 +13,7 @@ with
     prices as ({{ get_coingecko_price_with_latest("ethereum") }}),
     expenses as (
         select block_timestamp::date as date, sum(gas_used * gas_price) / 1e9 as gas
-        from ethereum_flipside.core.fact_transactions
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
         where
             -- https://l2beat.com/scaling/projects/scroll#permissions
             lower(to_address) = lower('0xa13BAF47339d63B743e7Da8741db5456DAc1E556')

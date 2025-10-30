@@ -26,7 +26,7 @@ with emissions as (
         block_timestamp::date as date,
         sum(amount) as minted_amount
     FROM
-        ethereum_flipside.core.ez_token_transfers
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE 
         FROM_ADDRESS = lower('0x0000000000000000000000000000000000000000')
         AND contract_address = lower('0x808507121B80c02388fAd14726482e061B8da827')

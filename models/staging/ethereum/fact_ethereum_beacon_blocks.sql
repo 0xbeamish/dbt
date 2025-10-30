@@ -16,4 +16,4 @@ select
     withdrawable_epoch,
     withdrawal_credentials,
     sysdate() as inserted_timestamp
-from ethereum_flipside.beacon_chain.fact_validators
+from {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_validators') }}

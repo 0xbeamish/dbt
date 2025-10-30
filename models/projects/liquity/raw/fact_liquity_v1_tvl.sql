@@ -18,7 +18,7 @@ WITH traces AS (
             END
         ) AS val
     FROM
-        ethereum_flipside.core.fact_traces
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
     WHERE 1=1
         AND tx_succeeded = true
         AND (
@@ -65,7 +65,7 @@ SELECT
     val * p.price AS tvl_usd
 FROM
     filled t
-    LEFT JOIN ethereum_flipside.price.ez_prices_hourly p ON p.hour = t.date
+    LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p ON p.hour = t.date
 WHERE
     1 = 1
     AND is_native

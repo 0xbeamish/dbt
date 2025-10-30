@@ -21,7 +21,7 @@ SELECT
     p.hour AS ts,
     tt.token,
     CASE WHEN tt.token = 'DAI' THEN 1 ELSE p.price END AS price
-FROM ethereum_flipside.price.ez_prices_hourly p
+FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
 INNER JOIN treasury_tokens tt ON p.token_address = tt.price_address
 WHERE p.hour >= '2019-11-01'
   AND EXTRACT(HOUR FROM p.hour) = 23

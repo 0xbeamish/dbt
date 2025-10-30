@@ -16,7 +16,7 @@ with base_rewards as (
             else 0
         end as base_reward,
         array_size(uncle_blocks) as num_uncles
-    from ethereum_flipside.core.fact_blocks
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_blocks') }}
 )
 , validators_per_slot as (
     SELECT

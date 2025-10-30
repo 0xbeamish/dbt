@@ -14,7 +14,7 @@ with steth_prices as (
         hour,
         price as price
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE token_address = lower('0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84')
 )
 , fees_revs_expenses as (
@@ -28,7 +28,7 @@ with steth_prices as (
         , AVG(f.insurance_fee_pct) as insurance_fee_pct
         , AVG(f.operators_fee_pct) as operators_fee_pct
     from
-        ethereum_flipside.core.ez_token_transfers t
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }} t
     left join steth_prices p on date_trunc('hour', t.block_timestamp) = p.hour
     left join {{ref('fact_lido_fee_split')}} f on t.block_timestamp::date = f.date
     where
@@ -47,8 +47,8 @@ with steth_prices as (
         , COALESCE(pc_dbt_db.prod.HEX_TO_INT(data)::number,0) / 1e18 as mev_priority_fees_amount_eth
         , COALESCE(pc_dbt_db.prod.HEX_TO_INT(data)::number,0) / 1e18 * COALESCE(p.price, 0) as mev_priority_fees_amount_usd
     FROM
-        ethereum_flipside.core.fact_event_logs l
-        LEFT JOIN ethereum_flipside.price.ez_prices_hourly p ON p.hour = date_trunc('hour', l.block_timestamp)
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }} l
+        LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p ON p.hour = date_trunc('hour', l.block_timestamp)
         AND p.symbol = 'ETH' AND is_native = True
     WHERE
         topics [0] = '0xd27f9b0c98bdee27044afa149eadcd2047d6399cb6613a45c5b87e6aca76e6b5'

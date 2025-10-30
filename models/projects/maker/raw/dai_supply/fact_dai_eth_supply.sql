@@ -16,7 +16,7 @@ with eth_raw as(
             WHEN lower(TO_ADDRESS) = lower('0x0000000000000000000000000000000000000000') THEN - AMOUNT
         END AS amount
     from
-        ethereum_flipside.core.ez_token_transfers
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where
         lower(contract_address) = lower('0x6B175474E89094C44Da98b954EedeAC495271d0F')
         and (

@@ -45,7 +45,7 @@ WITH
             , ez.contract_address
             , ez.origin_from_address AS withdrawer
             , SUM(((ez.decoded_log:assets_::float)/POW(10,ca.decimals))) AS withdrawal_native
-        FROM ethereum_flipside.core.ez_decoded_event_logs ez 
+        FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} ez 
         JOIN {{source('MANUAL_STATIC_TABLES', 'maple_contract_addresses')}} ca ON LOWER(ez.contract_address) = LOWER(ca.pool_id)
         WHERE 1=1 
             AND ez.contract_name IN ('AQRU Maple Pool USDC1',

@@ -11,7 +11,7 @@ WITH
             block_timestamp
             , to_address
             , amount_usd
-        FROM ethereum_flipside.core.ez_token_transfers
+        FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         WHERE 1=1
             AND LOWER(from_address) IN (
                                         LOWER('0x71e4f98e8f20c88112489de3dded4489802a3a87') --USDe Payout Multisig

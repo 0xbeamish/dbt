@@ -24,7 +24,7 @@ select
     , decoded_log:"amount"::number as amount_native
     , decoded_log:"amount"::number / POW(10, decimals) as amount_adjusted
     , decoded_log:"amount"::number / POW(10, decimals) * prices.price as amount
-from ethereum_flipside.core.ez_decoded_event_logs as logs
+from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} as logs
 left join prices on lower(prices.contract_address) = lower(logs.decoded_log:"token"::string) and prices.date = date_trunc('day', logs.block_timestamp)
 where lower(logs.contract_address) = lower('0xa1E2481a9CD0Cb0447EeB1cbc26F1b3fff3bec20') and event_name in ('Deposit', 'Claim')
 {% if is_incremental() %}

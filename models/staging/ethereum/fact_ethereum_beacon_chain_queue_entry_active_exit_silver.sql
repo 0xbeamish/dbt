@@ -2,9 +2,9 @@
 with
     grouped_validator_info as (
         select to_date(t2.slot_timestamp) as date, pubkey, validator_status
-        from ethereum_flipside.beacon_chain.fact_validators t1
+        from {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_validators') }} t1
         left join
-            ethereum_flipside.beacon_chain.fact_blocks t2
+            {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_blocks') }} t2
             on t1.slot_number = t2.slot_number
         where
             validator_status in (

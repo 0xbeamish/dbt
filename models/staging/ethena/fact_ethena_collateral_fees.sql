@@ -8,7 +8,7 @@
 SELECT
     DATE(block_timestamp) AS date
     , SUM(decoded_log:usde_amount::float/1e21) AS collateral_fees
-FROM ethereum_flipside.core.ez_decoded_event_logs
+FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
 WHERE 1=1
     AND LOWER(contract_address) IN (
                                     LOWER('0x2cc440b721d2cafd6d64908d6d8c4acc57f8afc3') --MintAndRedeemV1

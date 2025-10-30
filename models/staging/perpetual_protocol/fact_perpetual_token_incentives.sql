@@ -25,8 +25,8 @@ perp_v1_token_incentives AS (
         SUM(
             TRY_CAST(decoded_log:"_balance"::STRING AS FLOAT) / 1e18 * eph.price
         ) AS token_incentives
-    FROM ethereum_flipside.core.ez_decoded_event_logs AS tt
-    JOIN ethereum_flipside.price.ez_prices_hourly AS eph
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} AS tt
+    JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} AS eph
         ON LOWER(eph.symbol) = LOWER('PERP') AND eph.hour = DATE_TRUNC('hour', tt.block_timestamp)
     WHERE LOWER(contract_address) IN (
         LOWER('0x49a4B8431Fc24BE4b22Fb07D1683E2c52bC56088'),

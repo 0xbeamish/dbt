@@ -4,7 +4,7 @@ with flattened_logs as (
     select 
         logs.block_timestamp,
         flat.value::number as supply_minted
-    from ethereum_flipside.core.ez_decoded_event_logs as logs,
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} as logs,
         lateral flatten(input => logs.decoded_log) as flat
     where 
         logs.event_name = 'SupplyMinted'
@@ -22,7 +22,7 @@ select
 from 
     flattened_logs f
 join 
-    ethereum_flipside.price.ez_prices_hourly as eph
+    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} as eph
     on lower(eph.symbol) = lower('SNX')
     and eph.hour = date_trunc('hour', f.block_timestamp)
 group by date

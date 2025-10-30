@@ -23,7 +23,7 @@ WITH revenue_share AS (
         contract_address, 
         tx_hash, 
         decoded_log:amount::number/1e18 AS optimismFeeShare
-    FROM ethereum_flipside.core.ez_decoded_event_logs
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE LOWER(decoded_log:to::string) IN (LOWER('0xa3d596eafab6b13ab18d40fae1a962700c84adea'), 
                                             LOWER('0x391716d440c151c42cdf1c95c1d83a5427bca52c')
                                             )

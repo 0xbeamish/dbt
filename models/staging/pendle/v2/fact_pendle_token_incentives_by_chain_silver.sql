@@ -11,7 +11,7 @@ with eth_incentives as (
         SELECT
             distinct to_address as pendle_distributor_address
         FROM
-            ethereum_flipside.core.ez_token_transfers
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         WHERE 
             FROM_ADDRESS = lower('0X8119EC16F0573B7DAC7C0CB94EB504FB32456EE1')
             AND contract_address = lower('0x808507121B80c02388fAd14726482e061B8da827')
@@ -28,7 +28,7 @@ with eth_incentives as (
         sum(amount) as amt_pendle,
         sum(amount_usd) as amt_usd,
     FROM
-        ethereum_flipside.core.ez_token_transfers
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE 
         FROM_ADDRESS in (SELECT pendle_distributor_address FROM eth_pendle_distribution_addresses)
         AND contract_address = lower('0x808507121B80c02388fAd14726482e061B8da827')

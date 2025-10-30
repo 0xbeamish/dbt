@@ -17,7 +17,7 @@ with token_balances as (
         END AS token,
         MAX_BY(balance, block_timestamp)::number / 1e18 as balance
     FROM
-        ethereum_flipside.core.fact_token_balances
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     WHERE
         user_address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
         AND contract_address in (
@@ -34,7 +34,7 @@ prices as (
         MAX_BY(price, hour) as price,
         symbol
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         token_address in (
             lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2'),

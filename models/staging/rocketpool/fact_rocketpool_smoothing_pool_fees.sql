@@ -9,7 +9,7 @@ WITH prices AS (
         hour,
         price
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         is_native = True
 ),
@@ -23,7 +23,7 @@ cte AS (
         sum(value) AS el_fees_smoothingpool_accrued_eth,
         sum(value * p.price) AS el_fees_smoothingpool_accrued_usd
     FROM
-        ethereum_flipside.core.fact_transactions
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
         LEFT JOIN prices p ON p.hour = date_trunc('hour', block_timestamp)
     WHERE
         to_address = lower('0xd4E96eF8eee8678dBFf4d535E033Ed1a4F7605b7')
@@ -59,7 +59,7 @@ cte AS (
         NULL AS el_fees_smoothingpool_accrued_eth,
         NULL AS el_fees_smoothingpool_accrued_usd
     FROM
-        ethereum_flipside.core.fact_traces
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
         LEFT JOIN prices p ON p.hour = date_trunc('hour', block_timestamp)
     WHERE
         from_address = lower('0xd4E96eF8eee8678dBFf4d535E033Ed1a4F7605b7')

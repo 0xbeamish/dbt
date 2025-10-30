@@ -13,13 +13,13 @@ with daily as (
                 then amount
         END) as daily_change
     from
-    ethereum_flipside.core.ez_token_transfers
+    {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE contract_address = lower('0xae78736cd615f374d3085123a210448e74fc6393')
     GROUP BY 1
 )
 , dates as (
     SELECT distinct date(hour) as date
-    FROM ethereum_flipside.price.ez_prices_hourly
+    FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE hour > (SELECT MIN(date) FROM daily)
 )
 , running_sum AS (

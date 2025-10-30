@@ -11,7 +11,7 @@
 SELECT DISTINCT ilk
 FROM (
     SELECT ilk
-    FROM ethereum_flipside.maker.fact_vat_frob
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }}
 
     UNION
 

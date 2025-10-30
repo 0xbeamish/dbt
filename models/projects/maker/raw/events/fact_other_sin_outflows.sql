@@ -13,7 +13,7 @@ WITH other_sin_outflows_raw AS (
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS value
-    FROM ethereum_flipside.maker.fact_vat_suck
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }}
     WHERE u_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- Vow
       AND v_address NOT IN (
         '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7', -- Pot (DSR)

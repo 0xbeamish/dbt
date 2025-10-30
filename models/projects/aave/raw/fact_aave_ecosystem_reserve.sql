@@ -17,7 +17,7 @@ base AS (
         block_timestamp::date as date,
         amount_precise,
         min(block_timestamp::date) OVER() as min_date
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9')
 )
 ,  date_range AS (

@@ -10,7 +10,7 @@ with outflows_data as (
         DATE_TRUNC('day', block_timestamp) as date,
         SUM(amount) as outflows
     FROM 
-        ethereum_flipside.core.ez_token_transfers
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE 
         LOWER(contract_address) = LOWER('0xe28b3B32B6c345A34Ff64674606124Dd5Aceca30') -- INJ ERC20 Contract Address
         AND LOWER(from_address) IN (

@@ -150,32 +150,57 @@ sources:
     schema: core
     database: ethereum_flipside
     tables:
-      - name: ez_native_transfers
-      - name: fact_transactions
+      - name: dim_contracts
+      - name: dim_dates
+      - name: dim_labels
       - name: ez_decoded_event_logs
-      - name: fact_event_logs
+      - name: ez_decoded_traces
+      - name: ez_native_transfers
+      - name: ez_token_transfers
       - name: fact_blocks
       - name: fact_decoded_traces
-      - name: ez_token_transfers
-      - name: ez_decoded_traces
-      - name: dim_contracts
-      - name: fact_traces
+      - name: fact_event_logs
       - name: fact_token_balances
+      - name: fact_traces
+      - name: fact_transactions
 
-# ETHEREUM BEACON CHAIN
   - name: ETHEREUM_FLIPSIDE_BEACON
     schema: beacon_chain
     database: ethereum_flipside
     tables:
-      - name: fact_validators
+      - name: fact_blob_sidecars
       - name: fact_blocks
+      - name: fact_validator_balances
+      - name: fact_validators
+
+  - name: ETHEREUM_FLIPSIDE_DEFI
+    schema: defi
+    database: ethereum_flipside
+    tables:
+      - name: ez_dex_swaps
+      - name: ez_lending_flashloans
+
+  - name: ETHEREUM_FLIPSIDE_MAKER
+    schema: maker
+    database: ethereum_flipside
+    tables:
+      - name: fact_vat_fold
+      - name: fact_vat_frob
+      - name: fact_vat_move
+      - name: fact_vat_suck
+
+  - name: ETHEREUM_FLIPSIDE_NFT
+    schema: nft
+    database: ethereum_flipside
+    tables:
+      - name: ez_nft_sales
 
   - name: ETHEREUM_FLIPSIDE_PRICE
     schema: price
     database: ethereum_flipside
     tables:
-      - name: ez_prices_hourly
       - name: ez_asset_metadata
+      - name: ez_prices_hourly
 
 # FLOW
 

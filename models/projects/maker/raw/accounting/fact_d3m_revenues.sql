@@ -17,7 +17,7 @@ WITH d3m_revenues_preunion AS (
             WHEN src_address = '0x621fe4fde2617ea8ffade08d0ff5a862ad287ec2' THEN 'DIRECT-COMPV2-DAI'
         END AS ilk,
         SUM(CAST(rad AS DOUBLE)) AS value
-    FROM ethereum_flipside.maker.fact_vat_move
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE src_address IN (
         '0xa13c0c8eb109f5a13c6c90fc26afb23beb3fb04a',  -- aave d3m
         '0x621fe4fde2617ea8ffade08d0ff5a862ad287ec2'   -- compound v2 d3m

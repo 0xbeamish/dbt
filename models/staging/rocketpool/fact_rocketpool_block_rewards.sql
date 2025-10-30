@@ -11,7 +11,7 @@ WITH dim_minipools_nodes AS (
         DECODED_LOG:minipool::string AS minipool_address,
         DECODED_LOG:node::string AS node_address
     FROM
-        ethereum_flipside.core.ez_decoded_event_logs
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE 
         event_name = 'MinipoolCreated'
 ),
@@ -20,7 +20,7 @@ prices AS (
         hour,
         price
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         is_native = True
 ),
@@ -38,7 +38,7 @@ block_rewards_to_users AS (
             block_timestamp,
             DECODED_LOG:amount::number / 1e18 AS total_amount_transferred
         FROM
-            ethereum_flipside.core.ez_decoded_event_logs
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         WHERE
             event_name = 'EtherDeposited'
             AND contract_address = LOWER('0xae78736Cd615f374D3085123A210448E74Fc6393') 
@@ -60,7 +60,7 @@ block_rewards_to_nodes AS (
             block_timestamp,
             DECODED_LOG:amount::number / 1e18 AS total_amount_transferred
         FROM
-            ethereum_flipside.core.ez_decoded_event_logs
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         WHERE
             event_name = 'EtherWithdrawn'
             AND contract_address IN (SELECT DISTINCT minipool_address FROM dim_minipools_nodes)

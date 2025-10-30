@@ -19,7 +19,7 @@ with
             '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' as token_address,
             'ethereum' as source_chain,
             'polygon' as destination_chain
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address = lower('0x8484Ef722627bf18ca5Ae6BcF031c23E6e922B30')
             and event_name = 'LockedEther'
@@ -43,7 +43,7 @@ with
             '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' as token_address,
             'polygon' as source_chain,
             'ethereum' as destination_chain
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address = lower('0x8484Ef722627bf18ca5Ae6BcF031c23E6e922B30')
             and event_name = 'ExitedEther'
@@ -67,7 +67,7 @@ with
             contract_address as token_address,
             'ethereum' as source_chain,
             'polygon' as destination_chain
-        from ethereum_flipside.core.ez_token_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         where
             to_address = lower('0x40ec5B33f54e0E8A33A975908C5BA1c14e5BbbDf')
             {% if is_incremental() %}
@@ -90,7 +90,7 @@ with
             contract_address as token_address,
             'polygon' as source_chain,
             'ethereum' as destination_chain
-        from ethereum_flipside.core.ez_token_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         where
             from_address = lower('0x40ec5B33f54e0E8A33A975908C5BA1c14e5BbbDf')
             {% if is_incremental() %}

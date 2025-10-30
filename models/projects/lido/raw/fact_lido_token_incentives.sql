@@ -14,7 +14,7 @@ with ldo_prices as (
         , price
         , token_address
         , symbol
-    FROM ethereum_flipside.price.ez_prices_hourly
+    FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE token_address in (
                         lower('0x5A98FcBEA516Cf06857215779Fd812CA3beF1B32'),
                         lower('0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84')
@@ -26,7 +26,7 @@ select
     , sum(coalesce(t.raw_amount_precise::number / 1e18,0)) as amount_native
     , sum(coalesce(t.raw_amount_precise::number / 1e18 * p.price,0)) as amount_usd
 from ldo_prices p
-LEFT JOIN ethereum_flipside.core.ez_token_transfers t 
+LEFT JOIN {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }} t 
     ON p.hour = DATE_TRUNC('hour', t.block_timestamp)
     AND p.token_address = t.contract_address
     AND t.from_address IN (

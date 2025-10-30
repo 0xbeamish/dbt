@@ -31,7 +31,7 @@ with
             uncle_blocks,
             withdrawals,
             withdrawals_root
-        from ethereum_flipside.core.fact_blocks t1
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_blocks') }} t1
         left join
             {{ ref("dim_builder_contracts_tagged") }} t2
             on lower(t1.miner) = lower(t2.address)

@@ -8,7 +8,7 @@ WITH v2_rewards_raw AS (
   SELECT
     DATE_TRUNC('day', block_timestamp) AS day,
     SUM(TRY_CAST(decoded_log:"compDelta"::string AS FLOAT)) / 1e18 AS total_comp
-  FROM ethereum_flipside.core.ez_decoded_event_logs
+  FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE
     contract_address = LOWER('0x3d9819210a31b4961b30ef54be2aed79b9c9cd3b')
     AND event_name IN ('DistributedSupplierComp', 'DistributedBorrowerComp')
@@ -19,7 +19,7 @@ v2_prices AS (
   SELECT
     DATE_TRUNC('day', hour) AS day,
     AVG(price) AS comp_price
-  FROM ethereum_flipside.price.ez_prices_hourly
+  FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE token_address = LOWER('0xc00e94cb662c3520282e6f5717214004a7f26888')
   GROUP BY 1
 ),
@@ -57,7 +57,7 @@ v3_rewards_transfers AS (
   SELECT
     DATE_TRUNC('day', block_timestamp) AS day,
     SUM(TRY_CAST(decoded_log:"amount"::string AS FLOAT)) / 1e18 AS total_comp
-  FROM ethereum_flipside.core.ez_decoded_event_logs
+  FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE
     ORIGIN_TO_ADDRESS = LOWER('0x1b0e765f6224c21223aea2af16c1c46e38885a40')
     AND CONTRACT_ADDRESS = LOWER('0xc00e94cb662c3520282e6f5717214004a7f26888')
@@ -70,7 +70,7 @@ v3_rewards_claimed AS (
   SELECT
     DATE_TRUNC('day', block_timestamp) AS day,
     SUM(TRY_CAST(decoded_log:"amount"::string AS FLOAT)) / 1e18 AS total_comp
-  FROM ethereum_flipside.core.ez_decoded_event_logs
+  FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE
     contract_address = LOWER('0x1b0e765f6224c21223aea2af16c1c46e38885a40')
     AND event_name = 'RewardClaimed'
@@ -96,7 +96,7 @@ v3_prices AS (
   SELECT
     DATE_TRUNC('day', hour) AS day,
     AVG(price) AS comp_price
-  FROM ethereum_flipside.price.ez_prices_hourly
+  FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE token_address = LOWER('0xc00e94cb662c3520282e6f5717214004a7f26888')
   GROUP BY 1
 ),

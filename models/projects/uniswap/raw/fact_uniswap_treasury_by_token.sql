@@ -12,7 +12,7 @@ WITH dates AS (
     SELECT
         DISTINCT DATE(hour) AS date
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         symbol = 'UNI'
 ),
@@ -43,7 +43,7 @@ tokens AS (
     SELECT
         DISTINCT LOWER(contract_address) AS token_address
     FROM
-        ethereum_flipside.core.ez_token_transfers
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE
         LOWER(to_address) IN (
             SELECT
@@ -59,7 +59,7 @@ sparse_balances AS (
         contract_address,
         MAX_BY(balance, block_timestamp) / 1e18 AS balance_daily
     FROM
-        ethereum_flipside.core.fact_token_balances
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     WHERE
         LOWER(contract_address) IN (
             SELECT
@@ -109,7 +109,7 @@ daily_prices AS (
         AVG(price) AS avg_daily_price,
         MAX(decimals) as decimals
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         token_address IN (
             SELECT

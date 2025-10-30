@@ -13,7 +13,7 @@ WITH team_dai_burns_preunioned AS (
            vat.tx_hash AS hash,
            tx.is_keeper,
            SUM(vat.rad) AS value
-    FROM ethereum_flipside.maker.fact_vat_move vat
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
     JOIN {{ ref('fact_team_dai_burns_tx') }} tx
         ON vat.tx_hash = tx.tx_hash
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- vow

@@ -9,7 +9,7 @@ WITH premium_updates AS (
   SELECT
     block_timestamp::DATE AS update_date,
     decoded_log:newFlashloanPremiumToProtocol::INT AS protocol_bps
-  FROM ethereum_flipside.core.ez_decoded_event_logs
+  FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
   WHERE event_name = 'FlashloanPremiumToProtocolUpdated'
     AND contract_address = lower('0x64b761d848206f447fe2dd461b0c635ec39ebb27')
 ),

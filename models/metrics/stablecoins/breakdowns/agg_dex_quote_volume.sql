@@ -63,7 +63,7 @@ SELECT
     END as quote_asset,
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
-  FROM ethereum_flipside.defi.ez_dex_swaps
+  FROM {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
   where symbol_in in (select symbol from coingecko_ids)
   {% if is_incremental() %}
     and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})

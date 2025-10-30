@@ -16,7 +16,7 @@ WITH base AS (
         TO_DATE(block_timestamp) as date,
         amount_precise,
         MIN(TO_DATE(block_timestamp)) OVER() as min_date
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0x514910771AF9Ca656af840dff83E8264EcF986CA')
 ),  date_range AS (
     SELECT *
@@ -43,7 +43,7 @@ prices as(
     SELECT
         date(hour) as date,
         AVG(price) as price
-    FROM ethereum_flipside.price.ez_prices_hourly
+    FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     where lower(token_address) = lower('0x514910771AF9Ca656af840dff83E8264EcF986CA')
     group by 1
 )

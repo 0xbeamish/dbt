@@ -25,7 +25,7 @@ SELECT
     p.hour AS ts,
     t.token,
     p.price
-FROM ethereum_flipside.price.ez_prices_hourly p
+FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
 INNER JOIN tokens t ON lower(p.token_address) = lower(t.price_address)
 WHERE p.hour >= '2019-11-01'
 

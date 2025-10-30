@@ -39,7 +39,7 @@ with
             decoded_log:"depositData":"instantRelayFeePct"::integer / 1e18
             + decoded_log:"depositData":"slowRelayFeePct"::integer
             / 1e18 as relayer_fee_pct
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address in (select contract_address from v1_contracts)
             and event_name = 'DepositRelayed'
@@ -57,7 +57,7 @@ with
             to_address,
             concat('0x', substr(output, 27)) as token_address,
             count(*) as count
-        from ethereum_flipside.core.fact_traces
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
         where
             to_address in (select contract_address from v1_contracts)
             and input = '0xc01e1bd6'  -- l1Token call 

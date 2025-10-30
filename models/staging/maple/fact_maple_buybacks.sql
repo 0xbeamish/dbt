@@ -15,7 +15,7 @@ UNION ALL
 SELECT 
     DATE(block_timestamp) AS date
     , SUM(amount) AS buybacks_native
-FROM ethereum_flipside.core.ez_token_transfers
+FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
 WHERE 1=1 
     AND LOWER(from_address) = LOWER('0xd6d4Bcde6c816F17889f1Dd3000aF0261B03a196') 
     AND LOWER(to_address) = LOWER('0xc7E8b36E0766D9B04c93De68A9D47dD11f260B45')

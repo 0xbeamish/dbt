@@ -13,7 +13,7 @@ with
 dates as (
     SELECT
         DISTINCT date(hour) as date
-    FROM ethereum_flipside.price.ez_prices_hourly
+    FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE symbol = 'MKR'
 )
 , treasury_balance as (
@@ -21,7 +21,7 @@ dates as (
         date(block_timestamp) as date,
         MAX(balance)::number / 1e18 as treasury_lp_balance
     from
-        ethereum_flipside.core.fact_token_balances
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     where
         contract_address = LOWER('0x517F9dD285e75b599234F7221227339478d0FcC8')
         and user_address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')

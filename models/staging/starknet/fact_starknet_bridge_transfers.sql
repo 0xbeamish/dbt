@@ -19,7 +19,7 @@ with
             '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' as token_address,
             'ethereum' as source_chain,
             'starknet' as destination_chain
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address = lower('0xae0Ee0A63A2cE6BaeEFFE56e7714FB4EFE48D419')
             and event_name = 'LogDeposit'
@@ -43,7 +43,7 @@ with
             '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' as token_address,
             'starknet' as source_chain,
             'ethereum' as destination_chain
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address = lower('0xae0Ee0A63A2cE6BaeEFFE56e7714FB4EFE48D419')
             and event_name = 'LogWithdrawal'
@@ -57,7 +57,7 @@ with
 
     erc20_bridges as (
         select distinct decoded_log:"fromAddress"::string as bridge_address
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address = lower('0xc662c410C0ECf747543f5bA90660f6ABeBD9C8c4')
             and event_name in ('LogMessageToL2', 'ConsumedMessageToL2')
@@ -75,7 +75,7 @@ with
             contract_address as token_address,
             'ethereum' as source_chain,
             'starknet' as destination_chain
-        from ethereum_flipside.core.ez_token_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         where
             to_address in (select * from erc20_bridges)
             {% if is_incremental() %}
@@ -98,7 +98,7 @@ with
             contract_address as token_address,
             'starknet' as source_chain,
             'ethereum' as destination_chain
-        from ethereum_flipside.core.ez_token_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         where
             from_address in (select * from erc20_bridges)
             {% if is_incremental() %}

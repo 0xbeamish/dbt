@@ -36,7 +36,7 @@ daily_prices_raw AS (
     SELECT 
         DATEADD(seconds, decoded_log:updatedAt, '1970-01-01'::timestamp_ntz)::date AS date,
         AVG(decoded_log:price / 1e8) AS price
-    FROM ethereum_flipside.core.ez_decoded_event_logs
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE event_name = 'BalanceReported'
       AND lower(contract_address) = lower('0x4c48bcb2160F8e0aDbf9D4F3B034f1e36d1f8b3e')
     GROUP BY 1
@@ -76,7 +76,7 @@ usd0pp_unstaking_fees AS (
     SELECT
         DATE(block_timestamp) AS date,
         (CAST(decoded_log:"usd0ppAmount" AS NUMERIC) - CAST(decoded_log:"usd0Amount" AS NUMERIC)) / 1e18 AS treasury_fee
-    FROM ethereum_flipside.core.ez_decoded_event_logs
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE event_name = 'Usd0ppUnlockedFloorPrice'
 ),
 
@@ -94,7 +94,7 @@ usualx_deposits_raw AS (
         tx_hash, 
         decoded_log:"assets"/1e18 AS assets,
         decoded_log:"shares"/1e18 AS shares
-    FROM ethereum_flipside.core.ez_decoded_event_logs
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE event_name = 'Deposit'
       AND LOWER(contract_address) = LOWER('0x06B964d96f5dCF7Eae9d7C559B09EDCe244d4B8E')
 ),
@@ -105,7 +105,7 @@ usualx_withdraws_raw AS (
         tx_hash,
         decoded_log:"assets"/1e18 AS assets,
         decoded_log:"shares"/1e18 AS shares
-    FROM ethereum_flipside.core.ez_decoded_event_logs
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE event_name = 'Withdraw'
       AND LOWER(contract_address) = LOWER('0x06B964d96f5dCF7Eae9d7C559B09EDCe244d4B8E')
 ),

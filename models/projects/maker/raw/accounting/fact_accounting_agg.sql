@@ -15,7 +15,7 @@ with
     periods as (
         select
             distinct(date(hour)) as date
-        from ethereum_flipside.price.ez_prices_hourly
+        from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         where symbol = 'MKR'
     ),
     accounting as (

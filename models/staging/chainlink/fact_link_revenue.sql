@@ -6,7 +6,7 @@
 SELECT 
     block_timestamp::date AS date,
     SUM(amount_usd) as amount
-FROM ETHEREUM_FLIPSIDE.CORE.EZ_TOKEN_TRANSFERS
+FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
 WHERE lower(to_address) IN (
     lower('0x9A709B7B69EA42D5eeb1ceBC48674C69E1569eC6')
     )

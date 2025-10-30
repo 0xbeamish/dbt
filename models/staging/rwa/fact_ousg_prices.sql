@@ -5,6 +5,6 @@
     )
 }}
 
-select date(hour) as date, avg(price) as price from ethereum_flipside.price.ez_prices_hourly
+select date(hour) as date, avg(price) as price from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 where symbol = 'OUSG'
 group by 1

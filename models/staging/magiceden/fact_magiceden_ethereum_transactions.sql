@@ -15,7 +15,7 @@ SELECT
     SUM(platform_fee_usd) AS total_platform_fees,
     SUM(creator_fee_usd) AS total_creator_fees
 FROM
-    ethereum_flipside.nft.ez_nft_sales
+    {{ source('ETHEREUM_FLIPSIDE_NFT', 'ez_nft_sales') }}
 WHERE 
     platform_name ilike 'magic eden%'
     AND total_fees_usd != 0

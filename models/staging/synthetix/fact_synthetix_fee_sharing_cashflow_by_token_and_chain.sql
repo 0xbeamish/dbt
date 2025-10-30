@@ -6,7 +6,7 @@ with ethereum_fee_sharing as (
         'Ethereum' as chain,
         symbol as token,
         sum(amount_usd) as fee_sharing_fee_allocation
-    from ethereum_flipside.core.ez_token_transfers
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
             -- DAO Addresses
     where lower(from_address) in (lower('0xeb3107117fead7de89cd14d463d340a2e6917769'), --ProtocolDAO
                                 lower('0x49BE88F0fcC3A8393a59d3688480d7D253C37D2A') --sDAO

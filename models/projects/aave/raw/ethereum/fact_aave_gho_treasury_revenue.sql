@@ -14,7 +14,7 @@ event_logs as (
         block_timestamp
         , '0x' || substr(topics[2]::string, 27, 40) as asset
         , pc_dbt_db.prod.hex_to_int(data) as amount
-    from ethereum_flipside.core.fact_event_logs 
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }} 
     where contract_address = lower('0x00907f9921424583e7ffBfEdf84F92B7B2Be4977')
         and topics[0]::string = '0xb29fcda740927812f5a71075b62e132bead3769a455319c29b9a1cc461a65475'
 )
@@ -25,7 +25,7 @@ event_logs as (
         , amount / pow(10, decimals) as amount_nominal
         , amount_nominal * price as amount_usd
     from event_logs
-    left join ethereum_flipside.price.ez_prices_hourly
+    left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         on date_trunc(hour, block_timestamp) = hour
         and lower(asset) = lower(token_address)
 )

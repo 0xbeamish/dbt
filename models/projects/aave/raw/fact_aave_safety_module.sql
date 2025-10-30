@@ -23,7 +23,7 @@ stkAAVE as (
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
-    from ethereum_flipside.core.ez_token_transfers
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0x4da27a545c0c5b758a6ba100e3a049001de870f5')
         and (
             to_address = '0x0000000000000000000000000000000000000000'
@@ -38,7 +38,7 @@ stkAAVE as (
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
-    from ethereum_flipside.core.ez_token_transfers
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0xa1116930326d21fb917d5a27f1e9943a9595fb47')
         and (
             to_address = '0x0000000000000000000000000000000000000000'
@@ -53,7 +53,7 @@ stkAAVE as (
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
-    from ethereum_flipside.core.ez_token_transfers
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0x1a88df1cfe15af22b3c4c783d4e6f7f9e0c1885d')
         and (
             to_address = '0x0000000000000000000000000000000000000000'

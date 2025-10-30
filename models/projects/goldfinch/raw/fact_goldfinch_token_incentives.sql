@@ -15,7 +15,7 @@ select
     amount_usd,
     tx_hash
 from 
-ethereum_flipside.core.ez_token_transfers
+{{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
 where from_address in (
     lower('0x384860F14B39CcD9C89A73519c70cD5f5394D0a6'),
     lower('0x0Cd73c18C085dEB287257ED2307eC713e9Af3460'),

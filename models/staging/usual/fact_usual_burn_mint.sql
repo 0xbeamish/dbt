@@ -9,7 +9,7 @@ WITH usualBurned AS (
     SELECT 
         DATE(block_timestamp) AS date
         , SUM(TRY_CAST(raw_amount_precise AS numeric) / 1e18) AS daily_burned
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE 
         lower(contract_address) = lower('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
         AND lower(to_address) = '0x0000000000000000000000000000000000000000'
@@ -19,7 +19,7 @@ usualToTreasury AS (
     SELECT
         DATE(block_timestamp) AS date
         , SUM(TRY_CAST(raw_amount_precise AS numeric) / 1e18) AS daily_treasury
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE
         lower(contract_address) = lower('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
         AND lower(to_address) = lower('0x81ad394c0fa87e99ca46e1aca093bee020f203f4')
@@ -45,7 +45,7 @@ net_balance AS (
             THEN -decoded_log:"value" / 1e18
             ELSE 0
         END) AS tokens_mint
-    FROM ethereum_flipside.core.ez_decoded_event_logs
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE 
         LOWER(contract_address) = LOWER('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
         AND event_name = 'Transfer'
@@ -66,7 +66,7 @@ net_balance AS (
         , max(user_address) as user_address
         , max(contract_address) as contract_address
         , max_by(balance / 1e18, date) as balance
-    from ethereum_flipside.core.fact_token_balances
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     where
         lower(contract_address) = lower('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
         and lower(user_address) = lower('0xa55AF35E5F4bb6A82E0A290570BcE38Ce2757d37')

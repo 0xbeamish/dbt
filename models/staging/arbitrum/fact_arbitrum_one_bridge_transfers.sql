@@ -18,7 +18,7 @@ with
             '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' as token_address,
             'ethereum' as source_chain,
             'arbitrum' as destination_chain
-        from ethereum_flipside.core.ez_native_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_native_transfers') }}
         where
             to_address = lower('0x8315177aB297bA92A06054cE80a67Ed4DBd7ed3a')
             {% if is_incremental() %}
@@ -41,7 +41,7 @@ with
             '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' as token_address,
             'arbitrum' as source_chain,
             'ethereum' as destination_chain
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address = lower('0x8315177aB297bA92A06054cE80a67Ed4DBd7ed3a')
             and event_name = 'BridgeCallTriggered'
@@ -57,7 +57,7 @@ with
 
     mainnet_gateways as (
         select distinct decoded_log:"gateway" as contract_address
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         -- L1 Gateway Router
         where
             contract_address = lower('0x72Ce9c846789fdB6fC1f34aC4AD25Dd9ef7031ef')
@@ -88,7 +88,7 @@ with
             decoded_log:"l1Token" as token_address,
             'ethereum' as source_chain,
             'arbitrum' as destination_chain
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where
             contract_address in (
                 -- exclude WETH Gateway

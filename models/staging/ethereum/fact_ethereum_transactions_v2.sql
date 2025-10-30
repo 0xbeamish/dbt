@@ -39,7 +39,7 @@ with
     ), transactions AS (
         select
             *
-        from ethereum_flipside.core.fact_transactions as t
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }} as t
         where
             1=1
         {% if is_incremental() %}

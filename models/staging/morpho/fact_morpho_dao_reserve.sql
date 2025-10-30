@@ -15,7 +15,7 @@ with date_spine as (
         , contract_address
         , balance / 1e18 as balance
         , 'ethereum' as chain
-    from ethereum_flipside.core.fact_token_balances
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     where
         lower(contract_address) = lower('0x58D97B57BB95320F9a05dC918Aef65434969c2B2')
         and lower(user_address) = lower('0xcBa28b38103307Ec8dA98377ffF9816C164f9AFa')

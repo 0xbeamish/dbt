@@ -30,7 +30,7 @@ tokens as (
         block_timestamp::date as date,
         amount_precise,
         min(block_timestamp::date) OVER() as min_date
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) in (select address from tokens)
 )
 ,  date_range AS (
@@ -57,7 +57,7 @@ tokens as (
         hour::date as date
         , token_address
         , avg(price) as price
-    from ethereum_flipside.price.ez_prices_hourly
+    from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     where token_address in (select address from tokens)
     group by 1, 2
 )

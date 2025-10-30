@@ -13,7 +13,7 @@ with daily_block_rewards as (
     -- pre-merge reward
     when block_number >= 7280000 and block_number < 15537393 then 2
     else 0 end) as block_rewards
-    from ethereum_flipside.core.fact_blocks
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_blocks') }}
     group by 1
 ),
 validators as (

@@ -13,8 +13,8 @@ with
         select
             t.block_timestamp::date as date
             , sum(amount) as link
-        from ethereum_flipside.core.ez_token_transfers t
-        left join ethereum_flipside.core.ez_decoded_event_logs l on t.tx_hash = l.tx_hash
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }} t
+        left join {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} l on t.tx_hash = l.tx_hash
         where lower(t.from_address) = lower('0x996913c8c08472f584ab8834e925b06D0eb1D813') --rewards vault contract address
             and l.topics[0]::string = '0x106f923f993c2149d49b4255ff723acafa1f2d94393f561d3eda32ae348f7241'
             and lower(l.contract_address) = lower('0x996913c8c08472f584ab8834e925b06D0eb1D813')
@@ -29,7 +29,7 @@ with
             , decoded_log:"principal"::number as principal
             , decoded_log:"baseReward"::number as base_reward
             , decoded_log:"delegationReward"::number as delegate_reward
-        from ethereum_flipside.core.ez_decoded_event_logs 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
         where topics[0]::string = '0x667838b33bdc898470de09e0e746990f2adc11b965b7fe6828e502ebc39e0434'
     )
     , all_rewards as (

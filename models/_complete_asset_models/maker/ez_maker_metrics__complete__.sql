@@ -64,7 +64,7 @@ SELECT
     block_timestamp,
     tx_hash,
     from_address as usr
-FROM ethereum_flipside.core.ez_token_transfers
+FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
 where to_address = '0x0000000000000000000000000000000000000000'
 and lower(contract_address) = lower('0x6B175474E89094C44Da98b954EedeAC495271d0F')
 ),  __dbt__cte__dim_dao_wallet as (
@@ -158,7 +158,7 @@ WITH team_dai_burns_preunioned AS (
            vat.tx_hash AS hash,
            tx.is_keeper,
            SUM(vat.rad) AS value
-    FROM ethereum_flipside.maker.fact_vat_move vat
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
     JOIN __dbt__cte__fact_team_dai_burns_tx tx
         ON vat.tx_hash = tx.tx_hash
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- vow
@@ -195,7 +195,7 @@ SELECT * FROM (VALUES
 
 
 SELECT DISTINCT t.tx_hash
-FROM ethereum_flipside.core.fact_traces t
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }} t
 JOIN __dbt__cte__dim_maker_contracts c
     ON t.from_address = c.contract_address
     AND c.contract_type IN ('FlapFlop')
@@ -232,7 +232,7 @@ SELECT
     block_timestamp AS ts,
     tx_hash AS hash,
     SUM(CAST(rad AS DOUBLE)) AS value
-FROM ethereum_flipside.maker.fact_vat_move
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
 WHERE 
     dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466'  -- vow
     AND src_address NOT IN (SELECT contract_address FROM __dbt__cte__dim_maker_contracts)
@@ -252,7 +252,7 @@ SELECT
     block_timestamp,
     pc_dbt_db.prod.hex_to_int(topics[2])::double/1e45 as tab,
     tx_hash
-FROM ethereum_flipside.core.fact_event_logs
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
 where topics[0] = '0x697efb7800000000000000000000000000000000000000000000000000000000'
 and contract_address = lower('0xA950524441892A31ebddF91d3cEEFa04Bf454466')
 ),  __dbt__cte__fact_liquidation_expenses as (
@@ -308,7 +308,7 @@ FROM __dbt__cte__fact_liquidation_expenses
 SELECT DISTINCT
     u_address as psm_address,
     ilk
-FROM ethereum_flipside.maker.fact_vat_frob
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }}
 WHERE ilk LIKE 'PSM-%'
 ),  __dbt__cte__fact_trading_revenues as (
 
@@ -319,7 +319,7 @@ WITH trading_revenues_preunion AS (
         vat.tx_hash AS hash,
         psms.ilk,
         SUM(CAST(vat.rad AS DOUBLE)) AS value
-    FROM ethereum_flipside.maker.fact_vat_move vat
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
     INNER JOIN __dbt__cte__dim_psms psms
         ON vat.src_address = psms.psm_address
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- Vow
@@ -351,7 +351,7 @@ WITH mkr_mints_preunioned AS (
         vat.block_timestamp AS ts,
         vat.tx_hash AS hash,
         SUM(vat.rad) AS value
-    FROM ethereum_flipside.maker.fact_vat_move vat
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
     JOIN __dbt__cte__fact_liquidation_excluded_tx tx
         ON vat.tx_hash = tx.tx_hash
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- vow
@@ -382,7 +382,7 @@ WITH mkr_burns_preunioned AS (
         block_timestamp AS ts,
         tx_hash AS hash,
         SUM(CAST(rad AS DOUBLE)) AS value
-    FROM ethereum_flipside.maker.fact_vat_move
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE src_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- vow
     GROUP BY block_timestamp, tx_hash
 )
@@ -409,7 +409,7 @@ with logs as (
     SELECT
         *
     FROM
-        ethereum_flipside.core.fact_event_logs
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
     WHERE
         topics [0] in (
             '0x85258d09e1e4ef299ff3fc11e74af99563f022d21f3f940db982229dc2a3358c',
@@ -518,7 +518,7 @@ SELECT
     tx_hash AS hash,
     dart,
     CAST(NULL AS NUMBER) AS rate
-FROM ethereum_flipside.maker.fact_vat_frob
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }}
 WHERE dart != 0
 
 UNION ALL
@@ -540,7 +540,7 @@ SELECT
     tx_hash AS hash,
     CAST(NULL AS NUMBER) AS dart,
     rate
-FROM ethereum_flipside.maker.fact_vat_fold
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_fold') }}
 WHERE rate != 0
 ),  __dbt__cte__fact_interest_accruals_2 as (
 
@@ -577,7 +577,7 @@ SELECT
     block_timestamp,
     pc_dbt_db.prod.HEX_TO_UTF8(rtrim(topics[2], 0)) as ilk,
     tx_hash
-FROM ethereum_flipside.core.fact_event_logs
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
 where topics[0] = '0x1a0b287e00000000000000000000000000000000000000000000000000000000'
 and contract_address ilike '0x65C79fcB50Ca1594B025960e539eD7A9a6D434A3'
 ),  __dbt__cte__fact_jug_file as (
@@ -588,7 +588,7 @@ SELECT
     block_timestamp,
     pc_dbt_db.prod.HEX_TO_UTF8(rtrim(topics[2],0)) as ilk,
     tx_hash
-FROM ethereum_flipside.core.fact_event_logs
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
 where topics[0] = '0x29ae811400000000000000000000000000000000000000000000000000000000'
 and contract_address ilike '0x19c0976f590D67707E62397C87829d896Dc0f1F1'
 ),  __dbt__cte__fact_ilk_list as (
@@ -597,7 +597,7 @@ and contract_address ilike '0x19c0976f590D67707E62397C87829d896Dc0f1F1'
 SELECT DISTINCT ilk
 FROM (
     SELECT ilk
-    FROM ethereum_flipside.maker.fact_vat_frob
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }}
 
     UNION
 
@@ -695,14 +695,14 @@ SELECT
     tx_hash,
     to_address as usr,
     raw_amount_precise as wad
-FROM ethereum_flipside.core.ez_token_transfers
+FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
 where from_address = '0x0000000000000000000000000000000000000000'
 and lower(contract_address) = lower('0x6B175474E89094C44Da98b954EedeAC495271d0F')
 ),  __dbt__cte__fact_opex_suck_hashes as (
 
 
 SELECT suck.tx_hash
-FROM ethereum_flipside.maker.fact_vat_suck suck
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }} suck
 WHERE suck.u_address = '0xa950524441892a31ebddf91d3ceefa04bf454466'
   AND suck.v_address IN (
     '0xbe8e3e3618f7474f8cb1d074a26affef007e98fb',
@@ -730,7 +730,7 @@ WITH opex_preunion AS (
         ON mints.tx_hash = opex.tx_hash
     LEFT JOIN __dbt__cte__dim_dao_wallet dao_wallet
         ON mints.usr = dao_wallet.wallet_address
-    LEFT JOIN ethereum_flipside.maker.fact_vat_frob AS frobs
+    LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }} AS frobs
         ON mints.tx_hash = frobs.tx_hash
         AND mints.wad::number/1e18 = frobs.dart
     WHERE frobs.tx_hash IS NULL --filtering out draws from psm that happened in the same tx as expenses
@@ -759,7 +759,7 @@ WITH dsr_expenses_raw AS (
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS value
-    FROM ethereum_flipside.maker.fact_vat_suck
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }}
     WHERE u_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- Vow
       AND v_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7' -- Pot
 )
@@ -787,7 +787,7 @@ WITH other_sin_outflows_raw AS (
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS value
-    FROM ethereum_flipside.maker.fact_vat_suck
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }}
     WHERE u_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- Vow
       AND v_address NOT IN (
         '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7', -- Pot (DSR)
@@ -820,7 +820,7 @@ WITH sin_inflows_raw AS (
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS value
-    FROM ethereum_flipside.maker.fact_vat_suck
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }}
     WHERE v_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- Vow
 )
 
@@ -847,7 +847,7 @@ WITH dsr_flows_preunioned AS (
         block_timestamp AS ts,
         tx_hash AS hash,
         -CAST(rad AS DOUBLE) AS dsr_flow
-    FROM ethereum_flipside.maker.fact_vat_move
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE src_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7' -- Pot (DSR) contract
 
     UNION ALL
@@ -856,7 +856,7 @@ WITH dsr_flows_preunioned AS (
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS dsr_flow
-    FROM ethereum_flipside.maker.fact_vat_move
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE dst_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7' -- Pot (DSR) contract
 )
 
@@ -893,7 +893,7 @@ WITH treasury_flows_preunioned AS (
         evt.tx_hash AS hash,
         t.token,
         SUM(evt.RAW_AMOUNT_PRECISE / POW(10, t.decimals)) AS value
-    FROM ethereum_flipside.core.ez_token_transfers evt
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }} evt
     JOIN __dbt__cte__dim_treasury_erc20s t
         ON evt.contract_address = t.contract_address
     WHERE evt.to_address = '0xbe8e3e3618f7474f8cb1d074a26affef007e98fb'
@@ -906,7 +906,7 @@ WITH treasury_flows_preunioned AS (
         evt.tx_hash AS hash,
         t.token,
         -SUM(evt.RAW_AMOUNT_PRECISE / POW(10, t.decimals)) AS value
-    FROM ethereum_flipside.core.ez_token_transfers evt
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }} evt
     JOIN __dbt__cte__dim_treasury_erc20s t
         ON evt.contract_address = t.contract_address
     WHERE evt.from_address = '0xbe8e3e3618f7474f8cb1d074a26affef007e98fb'
@@ -982,7 +982,7 @@ WITH d3m_revenues_preunion AS (
             WHEN src_address = '0x621fe4fde2617ea8ffade08d0ff5a862ad287ec2' THEN 'DIRECT-COMPV2-DAI'
         END AS ilk,
         SUM(CAST(rad AS DOUBLE)) AS value
-    FROM ethereum_flipside.maker.fact_vat_move
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE src_address IN (
         '0xa13c0c8eb109f5a13c6c90fc26afb23beb3fb04a',  -- aave d3m
         '0x621fe4fde2617ea8ffade08d0ff5a862ad287ec2'   -- compound v2 d3m
@@ -1028,7 +1028,7 @@ WITH psm_yield_preunioned AS (
         vat.tx_hash AS hash,
         tx.ilk,
         SUM(vat.rad) AS value
-    FROM ethereum_flipside.maker.fact_vat_move vat
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
     INNER JOIN __dbt__cte__fact_psm_yield_tx tx
         ON vat.tx_hash = tx.tx_hash
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- vow
@@ -1061,7 +1061,7 @@ WITH rwa_yield_preunioned AS (
         vat.tx_hash AS hash,
         tx.ilk,
         SUM(vat.rad) AS value
-    FROM ethereum_flipside.maker.fact_vat_move vat
+    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
     JOIN __dbt__cte__fact_rwa_yield_tx tx
         ON vat.tx_hash = tx.tx_hash
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- vow
@@ -1098,7 +1098,7 @@ SELECT
     block_timestamp,
     tx_hash,
     SUBSTR(input, 11) as raw_input_data
-FROM ethereum_flipside.core.fact_traces
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
 where to_address = lower('0x6D635c8d08a1eA2F1687a5E46b666949c977B7dd')
 and left(input, 10) = '0xdb64ff8f'
 )
@@ -1133,7 +1133,7 @@ SELECT
     block_timestamp,
     tx_hash,
     SUBSTR(input, 11) as raw_input_data
-FROM ethereum_flipside.core.fact_traces
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
 where to_address = lower('0x6D635c8d08a1eA2F1687a5E46b666949c977B7dd')
 and left(input, 10) in ('0x509aaa1d', '0x26e027f1')
 )
@@ -1227,7 +1227,7 @@ SELECT
     tx_hash AS hash,
     CAST(raw_amount_precise AS DOUBLE) AS expense,
     to_address AS address
-FROM ethereum_flipside.core.ez_token_transfers
+FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
 WHERE contract_address = '0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2' -- MKR token address
   AND from_address = '0xbe8e3e3618f7474f8cb1d074a26affef007e98fb' -- pause proxy
   AND to_address != '0xbe8e3e3618f7474f8cb1d074a26affef007e98fb' -- excluding transfers to itself
@@ -1239,7 +1239,7 @@ SELECT
     tx_hash AS hash,
     -CAST(raw_amount_precise AS DOUBLE) AS expense,
     from_address AS address
-FROM ethereum_flipside.core.ez_token_transfers
+FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
 WHERE contract_address = '0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2' -- MKR token address
   AND to_address = '0xbe8e3e3618f7474f8cb1d074a26affef007e98fb' -- pause proxy
     AND from_address NOT IN ('0x8ee7d9235e01e6b42345120b5d270bdb763624c7', '0xbe8e3e3618f7474f8cb1d074a26affef007e98fb') -- excluding initial transfers in and transfers from itself
@@ -1252,7 +1252,7 @@ SELECT
     tx_hash,
     PC_DBT_DB.PROD.HEX_TO_INT(topics[1]) as _id,
     PC_DBT_DB.PROD.HEX_TO_INT(data) as _max_amt
-FROM ethereum_flipside.core.fact_event_logs
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
 where contract_address = lower('0x6D635c8d08a1eA2F1687a5E46b666949c977B7dd')
 and topics[0] = '0xa2906882572b0e9dfe893158bb064bc308eb1bd87d1da481850f9d17fc293847'
 ),  __dbt__cte__fact_mkr_vest_tx as (
@@ -1310,7 +1310,7 @@ SELECT
     p.hour AS ts,
     tt.token,
     CASE WHEN tt.token = 'DAI' THEN 1 ELSE p.price END AS price
-FROM ethereum_flipside.price.ez_prices_hourly p
+FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
 INNER JOIN treasury_tokens tt ON p.token_address = tt.price_address
 WHERE p.hour >= '2019-11-01'
   AND EXTRACT(HOUR FROM p.hour) = 23
@@ -1334,7 +1334,7 @@ SELECT
     p.hour AS ts,
     t.token,
     p.price
-FROM ethereum_flipside.price.ez_prices_hourly p
+FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
 INNER JOIN tokens t ON lower(p.token_address) = lower(t.price_address)
 WHERE p.hour >= '2019-11-01'
 
@@ -1491,7 +1491,7 @@ with
     periods as (
         select
             distinct(date(hour)) as date
-        from ethereum_flipside.price.ez_prices_hourly
+        from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         where symbol = 'MKR'
     ),
     accounting as (
@@ -1644,7 +1644,7 @@ with prices as (
     SELECT
         date(hour) as date,
         AVG(price) as price
-    FROM ethereum_flipside.price.ez_prices_hourly
+    FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE symbol = 'MKR'
     GROUP BY 1
 ),
@@ -1653,7 +1653,7 @@ mkr_balance_cte as (
         date(block_timestamp) as date,
         MAX_BY(balance,date(block_timestamp))/1e18 as mkr_balance,
         user_address
-    FROM ethereum_flipside.core.fact_token_balances
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     where user_address in (lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB'), lower('0x8EE7D9235e01e6B42345120b5d270bdB763624C7'))
     and contract_address = '0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2'
     GROUP BY 1, 3
@@ -1723,7 +1723,7 @@ WITH token_transfers AS (
         from_address,
         to_address,
         raw_amount_precise::number / 1e18 AS amount
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE contract_address = LOWER('0x517F9dD285e75b599234F7221227339478d0FcC8')
 ),
 daily_mints AS (
@@ -1748,7 +1748,7 @@ daily_net_supply AS (
         COALESCE(m.daily_minted, 0) AS daily_minted,
         COALESCE(b.daily_burned, 0) AS daily_burned,
         COALESCE(m.daily_minted, 0) - COALESCE(b.daily_burned, 0) AS daily_net
-    FROM ethereum_flipside.core.dim_dates d
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'dim_dates') }} d
     LEFT JOIN daily_mints m ON d.date_day = m.date
     LEFT JOIN daily_burns b ON d.date_day = b.date
     WHERE date_day < to_date(sysdate())
@@ -1782,7 +1782,7 @@ with token_balances as (
         END AS token,
         MAX_BY(balance, block_timestamp)::number / 1e18 as balance
     FROM
-        ethereum_flipside.core.fact_token_balances
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     WHERE
         user_address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
         AND contract_address in (
@@ -1799,7 +1799,7 @@ prices as (
         MAX_BY(price, hour) as price,
         symbol
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         token_address in (
             lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2'),
@@ -1834,7 +1834,7 @@ with
 dates as (
     SELECT
         DISTINCT date(hour) as date
-    FROM ethereum_flipside.price.ez_prices_hourly
+    FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE symbol = 'MKR'
 )
 , treasury_balance as (
@@ -1842,7 +1842,7 @@ dates as (
         date(block_timestamp) as date,
         MAX(balance)::number / 1e18 as treasury_lp_balance
     from
-        ethereum_flipside.core.fact_token_balances
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     where
         contract_address = LOWER('0x517F9dD285e75b599234F7221227339478d0FcC8')
         and user_address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')
@@ -1951,7 +1951,7 @@ with join_addresses as (
         '0x' || SUBSTR(topics [1], 27) as join_address,
         *
     from
-        ethereum_flipside.core.fact_event_logs
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
     where
         topics [0] = lower(
             '0x65fae35e00000000000000000000000000000000000000000000000000000000'
@@ -1963,7 +1963,7 @@ with join_addresses as (
         address as join_address,
         created_tx_hash
     from
-        ethereum_flipside.core.dim_contracts
+        {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
     where
         address in (SELECT lower(join_address) FROM join_addresses)
 )
@@ -1972,7 +1972,7 @@ SELECT
     h.join_address
 FROM
      contract_creation_hashes h
-LEFT JOIN ethereum_flipside.core.fact_traces t ON h.created_tx_hash = t.tx_hash
+LEFT JOIN {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }} t ON h.created_tx_hash = t.tx_hash
 ),  __dbt__cte__fact_maker_tvl_by_asset as (
 
 
@@ -1985,7 +1985,7 @@ WITH weth AS (
         m.decimals
     FROM
         __dbt__cte__dim_gem_join_addresses g
-        LEFT JOIN ethereum_flipside.price.ez_asset_metadata m ON g.gem_address = m.token_address
+        LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_asset_metadata') }} m ON g.gem_address = m.token_address
     WHERE
         symbol IS NOT NULL
 ),
@@ -1998,13 +1998,13 @@ daily_balances AS (
         w.decimals,
         AVG(t.balance / POWER(10, w.decimals)) AS amount_native
     FROM
-        ethereum_flipside.core.fact_token_balances t
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }} t
         JOIN weth w ON t.user_address = w.join_address AND t.contract_address = w.gem_address
     GROUP BY 1, 2, 3, 4, 5
 ),
 date_series AS (
     SELECT date_day as date 
-    FROM ethereum_flipside.core.dim_dates
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'dim_dates') }}
     WHERE date_day < to_date(sysdate())
 ),
 all_combinations AS (
@@ -2060,7 +2060,7 @@ usd_values AS (
         ) AS amount_usd
     FROM
         forward_filled_balances ffb
-        LEFT JOIN ethereum_flipside.price.ez_prices_hourly p 
+        LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p 
             ON p.hour = DATE_TRUNC('day', ffb.date) 
             AND p.token_address = ffb.contract_address
     WHERE
@@ -2096,7 +2096,7 @@ with eth_raw as(
             WHEN lower(TO_ADDRESS) = lower('0x0000000000000000000000000000000000000000') THEN - AMOUNT
         END AS amount
     from
-        ethereum_flipside.core.ez_token_transfers
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where
         lower(contract_address) = lower('0x6B175474E89094C44Da98b954EedeAC495271d0F')
         and (
@@ -2128,7 +2128,7 @@ WITH
       DATE(block_timestamp) AS dt,
       CAST(rad AS DOUBLE) AS delta,
     FROM
-      ethereum_flipside.maker.fact_VAT_move
+      {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE dst_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7'
     UNION ALL
     SELECT
@@ -2136,7 +2136,7 @@ WITH
       DATE(block_timestamp) AS dt,
       - CAST(rad AS DOUBLE) AS delta
     FROM
-      ethereum_flipside.maker.fact_VAT_move
+      {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE src_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7'
     UNION ALL
     SELECT
@@ -2144,7 +2144,7 @@ WITH
         DATE(block_timestamp) as dt,
       CAST(rad AS DOUBLE) AS delta
     FROM
-      ethereum_flipside.maker.fact_VAT_suck
+      {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }}
     WHERE v_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7'
 )
 , daily_supply as (

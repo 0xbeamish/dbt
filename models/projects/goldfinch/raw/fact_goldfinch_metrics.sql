@@ -12,7 +12,7 @@ with dates as (
     SELECT
         distinct(date(hour)) as date
     FROM
-        ethereum_flipside.price.ez_prices_hourly
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         date > '2020-01-01'
 ),

@@ -946,7 +946,7 @@ with
             , avg(decoded_log:stableBorrowRate::float / 1e27) as stable_borrow_rate
             , avg(decoded_log:variableBorrowIndex::float / 1e27) as borrow_index
             , avg(decoded_log:liquidityIndex::float / 1e27) as liquidity_index
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x7d2768dE32b0b80b7a3454c06BdAc94A69DDc7A9')
             and event_name = 'ReserveDataUpdated'
         group by 1, 2
@@ -957,14 +957,14 @@ with
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from ethereum_flipside.core.ez_decoded_event_logs 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
         where contract_address = lower('0x311Bb771e4F8952E6Da169b425E7e92d6Ac45756')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
     )
     , dates as (
         select distinct block_timestamp::date as date
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
@@ -1126,7 +1126,7 @@ with
             , avg(decoded_log:stableBorrowRate::float / 1e27) as stable_borrow_rate
             , avg(decoded_log:variableBorrowIndex::float / 1e27) as borrow_index
             , avg(decoded_log:liquidityIndex::float / 1e27) as liquidity_index
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2')
             and event_name = 'ReserveDataUpdated'
         group by 1, 2
@@ -1137,14 +1137,14 @@ with
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from ethereum_flipside.core.ez_decoded_event_logs 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
         where contract_address = lower('0x64b761D848206f447Fe2dd461b0c635Ec39EbB27')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
     )
     , dates as (
         select distinct block_timestamp::date as date
-        from ethereum_flipside.core.ez_decoded_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
@@ -2034,7 +2034,7 @@ select
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from ethereum_flipside.defi.ez_lending_flashloans 
+from {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
 where platform = 'Aave V2'
 group by 1, 2, 3, 4
 
@@ -2050,7 +2050,7 @@ select
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from ethereum_flipside.defi.ez_lending_flashloans 
+from {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
 where platform = 'Aave V3'
 group by 1, 2, 3, 4
 
@@ -2349,7 +2349,7 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from ethereum_flipside.core.ez_decoded_event_logs 
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x7d2768dE32b0b80b7a3454c06BdAc94A69DDc7A9')
     
@@ -2369,10 +2369,10 @@ select
     , debt_amount_nominal * debt_price.price as debt_amount_usd
     , collateral_amount_usd - debt_amount_usd as liquidation_revenue
 from liquidator_events
-left join ethereum_flipside.price.ez_prices_hourly collateral_price
+left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} collateral_price
     on lower(collateral_asset) = lower(collateral_price.token_address)
         and date_trunc(hour, block_timestamp) = hour
-left join ethereum_flipside.price.ez_prices_hourly debt_price
+left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
     on lower(debt_asset) = lower(debt_price.token_address)
         and date_trunc(hour, block_timestamp) = debt_price.hour
 
@@ -2392,7 +2392,7 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from ethereum_flipside.core.ez_decoded_event_logs 
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2')
     
@@ -2412,10 +2412,10 @@ select
     , debt_amount_nominal * debt_price.price as debt_amount_usd
     , collateral_amount_usd - debt_amount_usd as liquidation_revenue
 from liquidator_events
-left join ethereum_flipside.price.ez_prices_hourly collateral_price
+left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} collateral_price
     on lower(collateral_asset) = lower(collateral_price.token_address)
         and date_trunc(hour, block_timestamp) = hour
-left join ethereum_flipside.price.ez_prices_hourly debt_price
+left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
     on lower(debt_asset) = lower(debt_price.token_address)
         and date_trunc(hour, block_timestamp) = debt_price.hour
 
@@ -2640,7 +2640,7 @@ event_logs as (
             else '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
         end as asset
         , decoded_log:amount::float as amount
-    from ethereum_flipside.core.ez_decoded_event_logs
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x01D83Fe6A10D2f2B7AF17034343746188272cAc9')
         and event_name = 'RewardsClaimed'
 )
@@ -2794,7 +2794,7 @@ event_logs as (
             else '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
         end as asset
         , decoded_log:amount::float as amount
-    from ethereum_flipside.core.ez_decoded_event_logs
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0xd784927Ff2f95ba542BfC824c8a8a98F3495f6b5')
         and event_name = 'RewardsClaimed'
 )
@@ -2839,7 +2839,7 @@ event_logs as(
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
-    from ethereum_flipside.core.ez_decoded_event_logs
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x8164Cc65827dcFe994AB23944CBC90e0aa80bFcb')
         and event_name = 'RewardsClaimed'
 )
@@ -2850,7 +2850,7 @@ event_logs as(
         , amount / pow(10, decimals) as amount_nominal
         , amount_nominal * price as amount_usd
     from  event_logs
-    left join ethereum_flipside.price.ez_prices_hourly p
+    left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on date_trunc(hour, block_timestamp) = hour
         and lower(asset) = lower(token_address)
 )
@@ -2948,7 +2948,7 @@ event_logs as (
             else '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
         end as asset
         , decoded_log:amount::float as amount
-    from ethereum_flipside.core.ez_decoded_event_logs
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x357D51124f59836DeD84c8a1730D72B749d8BC23')
         and event_name = 'RewardsClaimed'
 )
@@ -3043,7 +3043,7 @@ tokens as (
         block_timestamp::date as date,
         amount_precise,
         min(block_timestamp::date) OVER() as min_date
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) in (select address from tokens)
 )
 ,  date_range AS (
@@ -3070,7 +3070,7 @@ tokens as (
         hour::date as date
         , token_address
         , avg(price) as price
-    from ethereum_flipside.price.ez_prices_hourly
+    from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     where token_address in (select address from tokens)
     group by 1, 2
 )
@@ -3158,7 +3158,7 @@ tokens as (
         block_timestamp::date as date,
         amount,
         min(block_timestamp::date) OVER() as min_date
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     inner join tokens on lower(contract_address) = lower(a_token)
 )
 ,  date_range AS (
@@ -3185,7 +3185,7 @@ tokens as (
         hour::date as date
         , token_address
         , avg(price) as price
-    from ethereum_flipside.price.ez_prices_hourly
+    from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     where token_address in (select distinct priced_token from tokens)
     group by 1, 2
 )
@@ -3220,7 +3220,7 @@ stkAAVE as (
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
-    from ethereum_flipside.core.ez_token_transfers
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0x4da27a545c0c5b758a6ba100e3a049001de870f5')
         and (
             to_address = '0x0000000000000000000000000000000000000000'
@@ -3235,7 +3235,7 @@ stkAAVE as (
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
-    from ethereum_flipside.core.ez_token_transfers
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0xa1116930326d21fb917d5a27f1e9943a9595fb47')
         and (
             to_address = '0x0000000000000000000000000000000000000000'
@@ -3250,7 +3250,7 @@ stkAAVE as (
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
-    from ethereum_flipside.core.ez_token_transfers
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0x1a88df1cfe15af22b3c4c783d4e6f7f9e0c1885d')
         and (
             to_address = '0x0000000000000000000000000000000000000000'
@@ -3377,7 +3377,7 @@ base AS (
         block_timestamp::date as date,
         amount_precise,
         min(block_timestamp::date) OVER() as min_date
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     where lower(contract_address) = lower('0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9')
 )
 ,  date_range AS (
@@ -3430,7 +3430,7 @@ swaps as (
         block_timestamp
         , decoded_log:tokenIn::string as token_address
         , decoded_log:tokenAmountIn::float * 0.001 as amount
-    from ethereum_flipside.core.ez_decoded_event_logs 
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
     where contract_address = lower('0xC697051d1C6296C24aE3bceF39acA743861D9A81') 
         and event_name = 'LOG_SWAP'
 )
@@ -3441,7 +3441,7 @@ swaps as (
         , coalesce(amount / pow(10, decimals), 0) as amount_nominal
         , coalesce(amount_nominal * price, 0) as amount_usd
     from swaps
-    left join ethereum_flipside.price.ez_prices_hourly p
+    left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on date_trunc(hour, block_timestamp) = hour 
         and lower(swaps.token_address) = lower(p.token_address)
 )
@@ -3464,7 +3464,7 @@ with
         select 
             block_timestamp
             , decoded_log:amount::float / 1E18 as amount_nominal
-        from ethereum_flipside.core.ez_decoded_event_logs 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
         where contract_address = lower('0x4da27a545c0c5B758a6BA100e3a049001de870f5')
             and event_name = 'RewardsClaimed'
     )
@@ -3506,7 +3506,7 @@ event_logs as (
         block_timestamp
         , '0x' || substr(topics[2]::string, 27, 40) as asset
         , pc_dbt_db.prod.hex_to_int(data) as amount
-    from ethereum_flipside.core.fact_event_logs 
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }} 
     where contract_address = lower('0x00907f9921424583e7ffBfEdf84F92B7B2Be4977')
         and topics[0]::string = '0xb29fcda740927812f5a71075b62e132bead3769a455319c29b9a1cc461a65475'
 )
@@ -3517,7 +3517,7 @@ event_logs as (
         , amount / pow(10, decimals) as amount_nominal
         , amount_nominal * price as amount_usd
     from event_logs
-    left join ethereum_flipside.price.ez_prices_hourly
+    left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         on date_trunc(hour, block_timestamp) = hour
         and lower(asset) = lower(token_address)
 )

@@ -13,7 +13,7 @@ with
             , decimals
             , price
             , symbol
-        from ethereum_flipside.price.ez_prices_hourly
+        from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         where token_address in (select * from distinct_tokens)
         union
         select 

@@ -13,7 +13,7 @@ with
         select 
             block_timestamp
             , decoded_log:amount::float / 1E18 as amount_nominal
-        from ethereum_flipside.core.ez_decoded_event_logs 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
         where contract_address = lower('0x4da27a545c0c5B758a6BA100e3a049001de870f5')
             and event_name = 'RewardsClaimed'
     )

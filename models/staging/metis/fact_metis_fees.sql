@@ -3,7 +3,7 @@ with prices as (
     select
         date(hour) as date,
         avg(price) as price
-    from ethereum_flipside.price.ez_prices_hourly
+    from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     where lower(token_address) = lower('0x9e32b13ce7f2e80a01932b42553652e053d6ed8e')
     group by 1
 )

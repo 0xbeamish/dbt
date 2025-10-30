@@ -14,7 +14,7 @@ SELECT
     tx_hash AS hash,
     dart,
     CAST(NULL AS NUMBER) AS rate
-FROM ethereum_flipside.maker.fact_vat_frob
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }}
 WHERE dart != 0
 
 UNION ALL
@@ -36,5 +36,5 @@ SELECT
     tx_hash AS hash,
     CAST(NULL AS NUMBER) AS dart,
     rate
-FROM ethereum_flipside.maker.fact_vat_fold
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_fold') }}
 WHERE rate != 0

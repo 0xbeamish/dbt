@@ -9,14 +9,14 @@ with
     date_spine as (
         select date
         from {{ ref("dim_date_spine") }}
-        where date >= DATE('2020-12-01') -- min slot_timestamp in ethereum_flipside.beacon_chain.fact_blocks
+        where date >= DATE('2020-12-01') -- min slot_timestamp in {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_blocks') }}
         and date <= to_date(sysdate())
     ),
     prices as ({{ get_coingecko_price_with_latest("ethereum") }}),
     staking_data as (
         select t1.slot_number, t2.slot_timestamp, sum(balance) as balance
-        from ethereum_flipside.beacon_chain.fact_validator_balances t1
-        left join ethereum_flipside.beacon_chain.fact_blocks t2
+        from {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_validator_balances') }} t1
+        left join {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_blocks') }} t2
             on t1.slot_number = t2.slot_number
         group by t1.slot_number, t2.slot_timestamp
     ),

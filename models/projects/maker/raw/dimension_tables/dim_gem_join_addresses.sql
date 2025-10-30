@@ -13,7 +13,7 @@ with join_addresses as (
         '0x' || SUBSTR(topics [1], 27) as join_address,
         *
     from
-        ethereum_flipside.core.fact_event_logs
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
     where
         topics [0] = lower(
             '0x65fae35e00000000000000000000000000000000000000000000000000000000'
@@ -25,7 +25,7 @@ with join_addresses as (
         address as join_address,
         created_tx_hash
     from
-        ethereum_flipside.core.dim_contracts
+        {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
     where
         address in (SELECT lower(join_address) FROM join_addresses)
 )
@@ -34,5 +34,5 @@ SELECT
     h.join_address
 FROM
      contract_creation_hashes h
-LEFT JOIN ethereum_flipside.core.fact_traces t ON h.created_tx_hash = t.tx_hash
+LEFT JOIN {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }} t ON h.created_tx_hash = t.tx_hash
 HAVING length(gem_address) = 42

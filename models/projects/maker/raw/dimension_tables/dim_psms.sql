@@ -11,5 +11,5 @@
 SELECT DISTINCT
     u_address as psm_address,
     ilk
-FROM ethereum_flipside.maker.fact_vat_frob
+FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }}
 WHERE ilk LIKE 'PSM-%'

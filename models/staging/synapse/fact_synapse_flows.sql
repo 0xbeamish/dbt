@@ -6,7 +6,7 @@ with
         from
             (
                 select *
-                from ethereum_flipside.price.ez_prices_hourly
+                from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 union
                 select *
                 from arbitrum_flipside.price.ez_prices_hourly

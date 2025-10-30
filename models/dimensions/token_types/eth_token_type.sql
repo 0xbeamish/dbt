@@ -19,12 +19,12 @@ with
                 else 'Token'
             end as token_standard,
             modified_timestamp
-        from ethereum_flipside.core.fact_event_logs
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
         where
             lower(topics[0]) in (
                 -- ERC20 and ERC721 Transfer Topic
                 '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',
-                -- ERC1155 TransferSingle Topic       
+                -- ERC1155 TransferSingle Topic
                 '0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62'
             )
             -- this filter will only be applied on an incremental run
@@ -41,10 +41,10 @@ with
             coalesce(a.modified_timestamp, l.modified_timestamp, c.modified_timestamp, null) modified_timestamp
         from contract_standard a
         left join
-            ethereum_flipside.core.dim_contracts c
+            {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }} c
             on lower(a.address) = lower(c.address)
         left join
-            ethereum_flipside.core.dim_labels l on lower(a.address) = lower(l.address)
+            {{ source('ETHEREUM_FLIPSIDE', 'dim_labels') }} l on lower(a.address) = lower(l.address)
     )
 select address, max(name) name, max(namespace) namespace, max(category) category, max(modified_timestamp) as last_updated
 from flipside_labels

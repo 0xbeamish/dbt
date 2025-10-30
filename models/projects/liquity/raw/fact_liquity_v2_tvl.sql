@@ -75,7 +75,7 @@ with
             from_address,
             amount as value
         from
-            ethereum_flipside.core.ez_token_transfers,
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }},
             constants
         where
             block_timestamp >= bold_deployment_date
@@ -143,7 +143,7 @@ with
         end as tvl_usd
     from
         cume
-        left join ethereum_flipside.price.ez_prices_hourly price on (
+        left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} price on (
             cume.token_address = price.token_address
             and cume.date = price.hour
         )

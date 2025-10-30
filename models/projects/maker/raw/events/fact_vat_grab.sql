@@ -12,7 +12,7 @@ with logs as (
     SELECT
         *
     FROM
-        ethereum_flipside.core.fact_event_logs
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
     WHERE
         topics [0] in (
             '0x85258d09e1e4ef299ff3fc11e74af99563f022d21f3f940db982229dc2a3358c',

@@ -16,7 +16,7 @@ SELECT
     block_timestamp,
     tx_hash,
     SUBSTR(input, 11) as raw_input_data
-FROM ethereum_flipside.core.fact_traces
+FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
 where to_address = lower('0x6D635c8d08a1eA2F1687a5E46b666949c977B7dd')
 and left(input, 10) = '0xdb64ff8f'
 )

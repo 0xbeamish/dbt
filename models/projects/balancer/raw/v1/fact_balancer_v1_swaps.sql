@@ -32,10 +32,10 @@ WITH SWAP_DETAILS AS (
         t3.decimals AS tokenOutDecimals,
     FROM {{ ref('fact_balancer_v1_ethereum_Bpool_swaps') }} AS swaps
     LEFT JOIN
-        {{ source("ETHEREUM_FLIPSIDE_PRICE", "ez_prices_hourly")}} t2 --ethereum_flipside.price.ez_prices_hourly t2
+        {{ source("ETHEREUM_FLIPSIDE_PRICE", "ez_prices_hourly")}} t2 --{{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} t2
         on (lower(swaps.tokenIn) = lower(t2.token_address) and t2.hour = swaps.hour)
     LEFT JOIN
-        {{ source("ETHEREUM_FLIPSIDE_PRICE", "ez_prices_hourly")}} t3 --ethereum_flipside.price.ez_prices_hourly t3
+        {{ source("ETHEREUM_FLIPSIDE_PRICE", "ez_prices_hourly")}} t3 --{{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} t3
         on (lower(swaps.tokenOut) = lower(t3.token_address) and t3.hour = swaps.hour)
     ORDER BY block_date ASC -- Sorts the results by date in ascending order
 ),
@@ -74,7 +74,7 @@ SWAPS_USD_RAW AS (
         swapFee * tokenAmountInNative as swapFeeNative,
         ROW_NUMBER() OVER (PARTITION BY source_fees.to_address, swap.tx_hash, swap.event_index ORDER BY source_fees.block_number DESC NULLS FIRST) AS row_num
     FROM SWAP_DETAILS swap
-    LEFT JOIN {{ source("ETHEREUM_FLIPSIDE", "ez_decoded_traces")}} source_fees --ethereum_flipside.core.ez_decoded_traces source_fees 
+    LEFT JOIN {{ source("ETHEREUM_FLIPSIDE", "ez_decoded_traces")}} source_fees --{{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_traces') }} source_fees 
         ON lower(source_fees.to_address) = lower(swap.pool)
         AND source_fees.block_number < swap.block_number
     WHERE FUNCTION_NAME = 'setSwapFee' 

@@ -14,7 +14,7 @@ with date_spine as (
         , max(user_address) as user_address
         , max(contract_address) as contract_address
         , max_by(balance / 1e18, date) as balance
-    from ethereum_flipside.core.fact_token_balances
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     where
         lower(contract_address) = lower('0x58D97B57BB95320F9a05dC918Aef65434969c2B2')
         and lower(user_address) = lower('0x6ABfd6139c7C3CC270ee2Ce132E309F59cAaF6a2')

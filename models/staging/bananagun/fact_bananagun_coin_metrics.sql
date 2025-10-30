@@ -26,7 +26,7 @@ transfers AS (
             WHEN lower(FROM_ADDRESS) = lower('0xECC6c8C7EdA9C600773F0D133549d9933a91dBFB') THEN 'reward'
             ELSE 'other'
         END as transfer_type
-    FROM ethereum_flipside.core.ez_token_transfers
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
     WHERE lower(CONTRACT_ADDRESS) = lower('0x38E68A37E401F7271568CecaAc63c6B1e19130B4') -- BANANA V2
         AND BLOCK_NUMBER >= 18135851
 ),
@@ -37,7 +37,7 @@ daily_burns AS (
         SUM(amount) as burn_amount,
         SUM(amount * p.price) as burn_amount_usd
     FROM transfers
-    LEFT JOIN ethereum_flipside.price.ez_prices_hourly p on p.hour = date and p.token_address = contract_address
+    LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on p.hour = date and p.token_address = contract_address
     WHERE transfer_type = 'burn'
     GROUP BY date
 ),

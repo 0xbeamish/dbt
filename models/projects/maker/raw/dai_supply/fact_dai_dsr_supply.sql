@@ -16,7 +16,7 @@ WITH
       DATE(block_timestamp) AS dt,
       CAST(rad AS DOUBLE) AS delta,
     FROM
-      ethereum_flipside.maker.fact_VAT_move
+      {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE dst_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7'
     UNION ALL
     SELECT
@@ -24,7 +24,7 @@ WITH
       DATE(block_timestamp) AS dt,
       - CAST(rad AS DOUBLE) AS delta
     FROM
-      ethereum_flipside.maker.fact_VAT_move
+      {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
     WHERE src_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7'
     UNION ALL
     SELECT
@@ -32,7 +32,7 @@ WITH
         DATE(block_timestamp) as dt,
       CAST(rad AS DOUBLE) AS delta
     FROM
-      ethereum_flipside.maker.fact_VAT_suck
+      {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }}
     WHERE v_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7'
 )
 , daily_supply as (

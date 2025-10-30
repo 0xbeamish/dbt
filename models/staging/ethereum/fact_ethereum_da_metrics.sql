@@ -12,7 +12,7 @@ with
             (blob_gas_used * blob_gas_price) as blob_fees_gas,
             blob_fees_gas / 1e9 as blob_fees_native,
             blob_fees_native * price as blob_fees
-        from ethereum_flipside.core.fact_transactions 
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }} 
         left join prices on block_timestamp::date = prices.date
         where tx_type = '3'
     ),
@@ -30,8 +30,8 @@ with
         select 
             slot_timestamp::date as date,
             sum((len(blob) - 2) / 2) as bytes,
-        from ethereum_flipside.beacon_chain.fact_blob_sidecars 
-        left join ethereum_flipside.beacon_chain.fact_blocks using(slot_number)
+        from {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_blob_sidecars') }} 
+        left join {{ source('ETHEREUM_FLIPSIDE_BEACON', 'fact_blocks') }} using(slot_number)
         group by date
     )
 select

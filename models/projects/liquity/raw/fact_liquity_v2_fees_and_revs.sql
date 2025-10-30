@@ -26,7 +26,7 @@ with
             tx_hash,
             PC_DBT_DB.PROD.HEX_TO_INT(data)::number /1e18 as fee
         from
-            ethereum_flipside.core.fact_event_logs
+            {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
         where 1=1
             AND topics[0] = lower('0xc7e8309b9b14e7a8561ed352b9fd8733de32417fb7b6a69f5671f79e7bb29ddd') -- RedemptionFeePaidToTrove event, see https://etherscan.io/tx/0xbbd31734cb0034c5e5211815c208088b1d470ed95cf94ceb9ddfbb66ef45a04b
             AND contract_address in ( -- Must filter contract_address because AsymmetricFinance also emits this event and messes up the data
@@ -44,7 +44,7 @@ with
             fee * p.price as fee_usd
         from
             eth_fee ef
-            left join ethereum_flipside.price.ez_prices_hourly p on ef.date = p.hour
+            left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on ef.date = p.hour
             and p.symbol = 'WETH'
     )
     , interest_rewards as (
@@ -58,7 +58,7 @@ with
             date_trunc('day', block_timestamp) as day,
             sum(amount) as bold_amount
         from
-            ethereum_flipside.core.ez_token_transfers
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         where
             to_address in (
                 '0xcf46dab575c364a8b91bda147720ff4361f4627f',

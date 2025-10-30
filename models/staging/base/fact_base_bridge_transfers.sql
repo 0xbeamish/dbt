@@ -39,7 +39,7 @@ with
             , 'weth' as source_token_symbol
             , 'weth' as destination_token_symbol
             , 18 as decimals
-        from ethereum_flipside.core.ez_native_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_native_transfers') }}
         left join eth_prices on date_trunc('day', block_timestamp) = eth_prices.date
         where
             to_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
@@ -81,7 +81,7 @@ with
             , 'weth' as source_token_symbol
             , 'weth' as destination_token_symbol
             , 18 as decimals
-        from ethereum_flipside.core.ez_native_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_native_transfers') }}
         left join eth_prices on date_trunc('day', block_timestamp) = eth_prices.date
         where
             (origin_from_address

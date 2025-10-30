@@ -15,7 +15,7 @@ WITH
                     WHEN LOWER(to_address) = '0x0000000000000000000000000000000000000000' THEN -amount
                     ELSE 0
                 END) AS net_change
-        FROM ethereum_flipside.core.ez_token_transfers
+        FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         WHERE LOWER(contract_address) = LOWER('0xc7E8b36E0766D9B04c93De68A9D47dD11f260B45')
         GROUP BY 1
     )

@@ -15,8 +15,8 @@ select
     sum(raw_amount_precise::number / 1e18) as amount_native,
     sum(raw_amount_precise::number / 1e18 * p.price) as amount_usd
 from
-    ethereum_flipside.core.ez_token_transfers t
-    left join ethereum_flipside.price.ez_prices_hourly p on p.token_address = t.contract_address
+    {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }} t
+    left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on p.token_address = t.contract_address
     and p.hour = t.block_timestamp::date
 where 1=1
     and from_address = '0x6d19b2bf3a36a61530909ae65445a906d98a2fa8'

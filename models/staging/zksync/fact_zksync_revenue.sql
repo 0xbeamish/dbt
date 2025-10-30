@@ -7,7 +7,7 @@ with
     ),
     prices as (
         select date_trunc('day', hour) as price_date, avg(price) as price
-        from ethereum_flipside.price.ez_prices_hourly
+        from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         where
             token_address = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'
             and hour >= dateadd(day, -3, (select min(date) from gas))
@@ -15,7 +15,7 @@ with
     ),
     expenses as (
         select block_timestamp::date as date, sum(gas_used * gas_price) / 1e9 as gas
-        from ethereum_flipside.core.fact_transactions
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
         where
             lower(to_address) in (
                 lower('0x3dB52cE065f728011Ac6732222270b3F2360d919'),
