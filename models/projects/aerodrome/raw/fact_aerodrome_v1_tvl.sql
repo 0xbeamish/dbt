@@ -13,7 +13,7 @@ WITH pools AS (
         DECODED_LOG:pool::string AS pool,
         DECODED_LOG:token0::string AS token0,
         DECODED_LOG:token1::string AS token1
-    FROM BASE_FLIPSIDE.core.ez_decoded_event_logs 
+    FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }} 
     WHERE LOWER(contract_address) = '0x420dd381b31aef6683db6b902084cb0ffece40da'
       AND event_name = 'PoolCreated'
 ),
@@ -28,7 +28,7 @@ daily_reserves AS (
             PARTITION BY CONTRACT_ADDRESS, DATE_TRUNC('day', block_timestamp)
             ORDER BY block_timestamp DESC
         ) as rn
-    FROM BASE_FLIPSIDE.core.ez_decoded_event_logs
+    FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE CONTRACT_ADDRESS IN (SELECT pool FROM pools)
     AND EVENT_NAME = 'Sync'
 )
@@ -51,8 +51,8 @@ daily_reserves AS (
     FROM pools p
     LEFT JOIN daily_reserves r 
         ON p.pool = r.pool_address
-    LEFT JOIN base_flipside.price.ez_prices_hourly t0 ON r.date = t0.hour AND p.token0 = t0.token_address
-    LEFT JOIN base_flipside.price.ez_prices_hourly t1 ON r.date = t1.hour AND p.token1 = t1.token_address
+    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} t0 ON r.date = t0.hour AND p.token0 = t0.token_address
+    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} t1 ON r.date = t1.hour AND p.token1 = t1.token_address
     WHERE r.rn = 1
     AND ((r.token0_reserve / POW(10, COALESCE(t0.DECIMALS, 18))) * COALESCE(t0.price, 0)) +
         ((r.token1_reserve / POW(10, COALESCE(t1.DECIMALS, 18))) * COALESCE(t1.price, 0)) < 1e11

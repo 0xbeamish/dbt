@@ -19,7 +19,7 @@ WITH pools AS (
     SELECT
         DISTINCT DATE(hour) AS date
     FROM
-        base_flipside.price.ez_prices_hourly
+        {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     WHERE
         hour > date('2024-04-01')
 )
@@ -32,7 +32,7 @@ WITH pools AS (
         MAX_BY(balance_token / pow(10, coalesce(decimals_adj,18)), block_timestamp) AS balance_daily
     FROM
         PC_DBT_DB.PROD.fact_base_address_balances_by_token b
-        LEFT JOIN base_flipside.price.ez_asset_metadata t on t.token_address = b.contract_address
+        LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_asset_metadata') }} t on t.token_address = b.contract_address
     WHERE 1=1
         AND LOWER(address) in (SELECT pool FROM pools)
     GROUP BY
@@ -84,13 +84,13 @@ WITH pools AS (
         fb.balance_daily * COALESCE(price_adj, 0) AS usd_balance
     FROM
         full_balances fb
-        LEFT JOIN base_flipside.price.ez_prices_hourly p ON 
+        LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p ON 
                 (
                     p.hour = fb.date
                     AND fb.contract_address = p.token_address
                 )
         -- left join native token price
-        LEFT JOIN base_flipside.price.ez_prices_hourly native_token ON
+        LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} native_token ON
                 (
                     native_token.hour = fb.date 
                     AND (lower(native_token.token_address) is null AND fb.contract_address = 'native_token')

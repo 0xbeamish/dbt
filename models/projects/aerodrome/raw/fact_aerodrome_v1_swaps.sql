@@ -14,7 +14,7 @@ WITH aerodrome_pools AS (
         DECODED_LOG:token0::string as token0_address,
         DECODED_LOG:token1::string as token1_address,
         DECODED_LOG:stable::boolean as is_stable_pool
-    FROM BASE_FLIPSIDE.core.ez_decoded_event_logs 
+    FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE CONTRACT_ADDRESS ILIKE '0x420DD381b31aEf6683db6B902084cB0FFECe40Da'
     AND EVENT_NAME ILIKE 'PoolCreated'
 ),
@@ -25,7 +25,7 @@ pool_fees AS (
            DECODED_LOG:fee::integer / 100000 AS fee_rate,
            block_timestamp,
            ROW_NUMBER() OVER (PARTITION BY DECODED_LOG:pool::string ORDER BY block_timestamp DESC) as rn
-       FROM BASE_FLIPSIDE.core.ez_decoded_event_logs
+       FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
        WHERE LOWER(contract_address) = '0x420dd381b31aef6683db6b902084cb0ffece40da'
        AND event_name = 'SetCustomFee'
    )
@@ -75,7 +75,7 @@ swap_events AS (
         END as amount_out_native,
         f.fee_rate as swap_fee_pct,
         f.is_stable_pool
-    FROM BASE_FLIPSIDE.core.ez_decoded_event_logs e
+    FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }} e
     INNER JOIN aerodrome_pools p
         ON e.CONTRACT_ADDRESS = p.pool_address
     LEFT JOIN pool_fees f 
@@ -92,11 +92,11 @@ prices_and_decimals AS (
         tout.PRICE as token_out_price,
         tout.SYMBOL as token_out_symbol
     FROM swap_events se
-    LEFT JOIN base_flipside.price.ez_prices_hourly tin 
+    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} tin 
         ON se.token_in_address = tin.TOKEN_ADDRESS
         AND DATE_TRUNC('hour', se.BLOCK_TIMESTAMP) = tin.HOUR
         AND tin.blockchain = 'base'
-    LEFT JOIN base_flipside.price.ez_prices_hourly tout
+    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} tout
         ON se.token_out_address = tout.TOKEN_ADDRESS
         AND DATE_TRUNC('hour', se.BLOCK_TIMESTAMP) = tout.HOUR
         AND tout.blockchain = 'base'

@@ -17,7 +17,7 @@ tx AS (
       WHEN LOWER(t.from_address) = p.addr THEN -COALESCE(t.amount_usd, 0)
       ELSE 0
     END AS signed_amount_usd
-  FROM BASE_FLIPSIDE.CORE.EZ_TOKEN_TRANSFERS t
+  FROM {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }} t
   CROSS JOIN params p
   WHERE t.symbol = 'USDC'
     AND (LOWER(t.to_address) = p.addr OR LOWER(t.from_address) = p.addr)

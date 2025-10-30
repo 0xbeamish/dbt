@@ -5,4 +5,4 @@
 ) }}
 
 select *
-from base_flipside.core.ez_token_transfers
+from {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }}

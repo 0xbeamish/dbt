@@ -20,7 +20,7 @@ SELECT
     END as quote_asset,
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
-  FROM base_flipside.defi.ez_dex_swaps
+  FROM {{ source('BASE_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
   --Filter out High volume MEV address: 0xf14149bde6f7e2573f38aceda6220d7dfff66592
   where origin_from_address not in ('0xf14149bde6f7e2573f38aceda6220d7dfff66592')
   {% if is_incremental() %}

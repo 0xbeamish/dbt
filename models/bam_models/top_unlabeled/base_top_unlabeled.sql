@@ -4,7 +4,7 @@ with
         select address, name from {{ ref("dim_contracts_gold") }} where chain = 'base'
     )
 select t.to_address address
-from base_flipside.core.fact_transactions as t
+from {{ source('BASE_FLIPSIDE', 'fact_transactions') }} as t
 left join contracts on lower(t.to_address) = lower(contracts.address)
 where
     t.block_timestamp > dateadd(day, -3, current_date())

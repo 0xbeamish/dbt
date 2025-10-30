@@ -79,13 +79,26 @@ sources:
     schema: CORE
     database: BASE_FLIPSIDE
     tables:
-      - name: ez_token_transfers
+      - name: dim_contracts
+      - name: dim_labels
       - name: ez_decoded_event_logs
+      - name: ez_token_transfers
+      - name: fact_event_logs
+      - name: fact_traces
+      - name: fact_transactions
+
+  - name: BASE_FLIPSIDE_DEFI
+    schema: defi
+    database: base_flipside
+    tables:
+      - name: ez_dex_swaps
+      - name: ez_lending_flashloans
 
   - name: BASE_FLIPSIDE_PRICE
     schema: PRICE
     database: BASE_FLIPSIDE
     tables:
+      - name: ez_asset_metadata
       - name: ez_prices_hourly
 
 # BITCOIN

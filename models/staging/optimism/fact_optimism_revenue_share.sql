@@ -12,7 +12,7 @@ WITH revenue_share AS (
         contract_address, 
         tx_hash, 
         decoded_log:_paidToOptimism::number/1e18 AS optimismFeeShare
-    FROM base_flipside.core.ez_decoded_event_logs
+    FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
     WHERE event_name = 'FeesDisbursed'
 
     UNION ALL 

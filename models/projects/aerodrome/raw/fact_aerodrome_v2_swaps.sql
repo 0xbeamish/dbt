@@ -57,7 +57,7 @@ swap_events AS (
             ELSE ABS(TRY_CAST(DECODED_LOG:amount1::string AS DECIMAL(38,0)))
         END as amount_out_native,
         pf.fee as swap_fee_pct
-    FROM BASE_FLIPSIDE.core.ez_decoded_event_logs e
+    FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }} e
     INNER JOIN pools p
         ON e.CONTRACT_ADDRESS = p.pool_address
     LEFT JOIN pool_types f 
@@ -77,11 +77,11 @@ prices_and_decimals AS (
         tout.PRICE as token_out_price,
         tout.SYMBOL as token_out_symbol
     FROM swap_events se
-    LEFT JOIN base_flipside.price.ez_prices_hourly tin 
+    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} tin 
         ON se.token_in_address = tin.TOKEN_ADDRESS
         AND DATE_TRUNC('hour', se.BLOCK_TIMESTAMP) = tin.HOUR
         AND tin.blockchain = 'base'
-    LEFT JOIN base_flipside.price.ez_prices_hourly tout
+    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} tout
         ON se.token_out_address = tout.TOKEN_ADDRESS
         AND DATE_TRUNC('hour', se.BLOCK_TIMESTAMP) = tout.HOUR
         AND tout.blockchain = 'base'
