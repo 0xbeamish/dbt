@@ -12,7 +12,7 @@ mints_and_burns as (
                 else -raw_amount / power(10, t1.decimals)
             end
         ) as amount_native
-    from sei_flipside.core_evm.ez_token_transfers
+    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_token_transfers') }}
     inner join {{ref('dim_stargate_v2_sei_assets')}} t1 on lower(token_address) = lower(contract_address)
     where (
             from_address = '0x0000000000000000000000000000000000000000'

@@ -16,7 +16,7 @@ with debit_by_token as (
         tx_hash,
         -1 as trace_index,
         -1 as event_index
-    from sei_flipside.core_evm.fact_transactions as t
+    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_transactions') }} as t
     where
         to_date(block_timestamp) < to_date(sysdate())
         and from_address <> lower('0x0000000000000000000000000000000000000000')
@@ -35,7 +35,7 @@ with debit_by_token as (
         tx_hash,
         -1 as trace_index,
         event_index
-    from sei_flipside.core_evm.ez_token_transfers
+    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_token_transfers') }}
     where
         to_date(block_timestamp) < to_date(sysdate())
         and from_address <> lower('0x0000000000000000000000000000000000000000')
@@ -54,7 +54,7 @@ with debit_by_token as (
         tx_hash,
         trace_index,
         -1 as event_index
-    from sei_flipside.core_evm.ez_native_transfers
+    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_native_transfers') }}
     where
         to_date(block_timestamp) < to_date(sysdate())
         and from_address <> lower('0x0000000000000000000000000000000000000000')

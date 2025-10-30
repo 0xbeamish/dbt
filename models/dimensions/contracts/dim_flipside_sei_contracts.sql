@@ -45,7 +45,7 @@ with filtered_address as (
             else null
         end as sub_category,
         modified_timestamp
-    from sei_flipside.core.dim_labels as labels
+    from {{ source('SEI_FLIPSIDE', 'dim_labels') }} as labels
     union all 
     select
         address,
@@ -72,7 +72,7 @@ with filtered_address as (
         end as category,
         null as sub_category,
         modified_timestamp
-    from sei_flipside.core_evm.dim_contracts
+    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'dim_contracts') }}
 )
 select 
     address,

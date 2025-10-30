@@ -262,6 +262,23 @@ sources:
     tables:
       - name: ez_prices_hourly
 
+# SEI
+
+  - name: SEI_FLIPSIDE
+    schema: core
+    database: sei_flipside
+    tables:
+      - name: dim_labels
+
+  - name: SEI_FLIPSIDE_CORE_EVM
+    schema: core_evm
+    database: sei_flipside
+    tables:
+      - name: dim_contracts
+      - name: ez_native_transfers
+      - name: ez_token_transfers
+      - name: fact_transactions
+
 # SOLANA
 
   - name: SOLANA_FLIPSIDE

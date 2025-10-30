@@ -15,7 +15,7 @@ select
     tx_hash,
     -1 as trace_index,
     event_index
-from sei_flipside.core_evm.ez_token_transfers
+from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_token_transfers') }}
 where
     to_address <> lower('0x0000000000000000000000000000000000000000')
     and to_date(block_timestamp) < to_date(sysdate())
@@ -35,7 +35,7 @@ select
     tx_hash,
     trace_index,
     -1 as event_index
-from sei_flipside.core_evm.ez_native_transfers
+from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_native_transfers') }}
 where
     to_date(block_timestamp) < to_date(sysdate())
     and to_address <> lower('0x0000000000000000000000000000000000000000')
