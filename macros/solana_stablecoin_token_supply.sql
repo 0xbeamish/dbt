@@ -5,11 +5,11 @@
     with
         stablecoin_mint as (
             select block_timestamp, mint_amount as amount, mint, decimal
-            from solana_flipside.core.fact_token_mint_actions
+            from {{ source('SOLANA_FLIPSIDE', 'fact_token_mint_actions') }}
             where mint = '{{ stablecoin_contract_address }}' and succeeded = 'TRUE'
             union all
             select block_timestamp, burn_amount * -1 as amount, mint, decimal
-            from solana_flipside.core.fact_token_burn_actions
+            from {{ source('SOLANA_FLIPSIDE', 'fact_token_burn_actions') }}
             where mint = '{{ stablecoin_contract_address }}' and succeeded = 'TRUE'
         ),
         stablecoin_mint_current as (

@@ -15,7 +15,7 @@
         ),
         prices as (
             select date_trunc('day', hour) as price_date, avg(price) as price
-            from ethereum_flipside.price.fact_hourly_token_prices
+            from {{ source('ETHEREUM_FLIPSIDE_PRICE', 'fact_hourly_token_prices') }}
             where
             {% if var(chain) == "arbitrum" %}
                 where

@@ -83,7 +83,7 @@
                     , lower('0x6B175474E89094C44Da98b954EedeAC495271d0F') AS contract_address
                     , block_timestamp
                     , rad::double * 1e18 AS delta
-                from ethereum_flipside.maker.fact_VAT_move
+                from {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
                 where dst_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7'
                 {% if is_incremental() %}
                     and block_timestamp > (select max(block_timestamp) from {{ this }})
@@ -94,7 +94,7 @@
                     , lower('0x6B175474E89094C44Da98b954EedeAC495271d0F') AS contract_address
                     , block_timestamp
                     , - rad::double * 1e18 AS delta
-                from ethereum_flipside.maker.fact_VAT_move
+                from {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
                 where lower(src_address) = lower('0x197e90f9fad81970ba7976f33cbd77088e5d7cf7')
                 {% if is_incremental() %}
                     and block_timestamp > (select max(block_timestamp) from {{ this }})
@@ -105,7 +105,7 @@
                     , lower('0x6B175474E89094C44Da98b954EedeAC495271d0F') AS contract_address
                     , block_timestamp
                     , rad::double * 1e18 AS delta
-                from ethereum_flipside.maker.fact_VAT_suck
+                from {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_suck') }}
                 where lower(v_address) = lower('0x197e90f9fad81970ba7976f33cbd77088e5d7cf7')
                 {% if is_incremental() %}
                     and block_timestamp > (select max(block_timestamp) from {{ this }})

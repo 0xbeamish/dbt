@@ -45,7 +45,7 @@ event_logs as (
             else '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
         end as asset
         , decoded_log:amount::float as amount
-    from ethereum_flipside.core.ez_decoded_event_logs
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('{{contract_address}}')
         and event_name = 'RewardsClaimed'
 )

@@ -6,7 +6,7 @@ with
                 hour::date as date,
                 token_address,
                 avg(price) as price
-            from solana_flipside.price.ez_prices_hourly
+            from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             group by date, token_address
         ),
         distinct_peer_address as (
@@ -24,8 +24,8 @@ with
                 t1.amount,
                 mint as token_address,
                 coalesce(amount * price, 0) as amount_usd
-            from solana_flipside.core.fact_transfers t1
-            inner join solana_flipside.core.fact_blocks t2 using(block_id)
+            from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t1
+            inner join {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }} t2 using(block_id)
             inner join distinct_peer_address t3 on lower(to_address) = lower(t3.address)
             inner join distinct_peer_address t4 on lower(from_address) = lower(t4.address)
             left join token_prices t5 on t1.mint = t5.token_address and t2.block_timestamp::date = t5.date
@@ -56,7 +56,7 @@ with
                 coalesce(amount_raw_precise/pow(10, t5.decimals), 0) as amount,
                 t1.contract_address as token_address,
                 coalesce((amount_raw_precise/pow(10, t5.decimals)) * price, 0) as amount_usd
-            from near_flipside.core.ez_token_transfers t1
+            from {{ source('NEAR_FLIPSIDE', 'ez_token_transfers') }} t1
             inner join distinct_peer_address t2 on lower(to_address) = lower(t2.address)
             inner join distinct_peer_address t3 on lower(from_address) = lower(t3.address)
             inner join (
@@ -65,7 +65,7 @@ with
                     token_address,
                     max(decimals) as decimals,
                     avg(price) as price
-                from near_flipside.price.ez_prices_hourly 
+                from {{ source('NEAR_FLIPSIDE_PRICE', 'ez_prices_hourly') }} 
                 group by 1, 2
             ) t5 on t5.token_address = t1.contract_address and block_timestamp::date = t5.date
             where from_address != to_address and transfer_type = 'nep141'

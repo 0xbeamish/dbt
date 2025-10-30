@@ -28,8 +28,8 @@
                     t1.tx_from as from_address,
                     t1.tx_to as to_address,
                     t1.amount
-                from solana_flipside.core.fact_transfers t1
-                inner join solana_flipside.core.fact_blocks t2 using(block_id)
+                from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t1
+                inner join {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }} t2 using(block_id)
                 inner join distinct_peer_address t3 on lower(t1.tx_to) = lower(t3.address)
                 inner join distinct_peer_address t4 on lower(t1.tx_from) = lower(t4.address)
                 where mint = 'So11111111111111111111111111111111111111112'
@@ -57,7 +57,7 @@
                     from_address,
                     to_address,
                     amount_raw_precise / 1E24 as amount
-                from near_flipside.core.ez_token_transfers t1
+                from {{ source('NEAR_FLIPSIDE', 'ez_token_transfers') }} t1
                 inner join distinct_peer_address t2 on lower(t1.to_address) = lower(t2.address)
                 inner join distinct_peer_address t3 on lower(t1.from_address) = lower(t3.address)
                 where from_address != to_address and transfer_type = 'native'

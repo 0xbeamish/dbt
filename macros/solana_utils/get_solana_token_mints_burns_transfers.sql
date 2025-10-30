@@ -14,7 +14,7 @@
         m.mint_authority as token_authority,
         fact_token_mint_actions_id as unique_id
     from
-        solana_flipside.defi.fact_token_mint_actions m
+        {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_mint_actions') }} m
     where
         1 = 1
         and mint = '{{ token_address }}'
@@ -42,7 +42,7 @@
         null as token_authority,
         fact_transfers_id as unique_id
     from
-        solana_flipside.core.fact_transfers tf
+        {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tf
     where
         1 = 1
         and mint = '{{ token_address }}' 
@@ -69,7 +69,7 @@
         b.burn_authority as token_authority,
         fact_token_burn_actions_id as unique_id
     from
-        solana_flipside.defi.fact_token_burn_actions b
+        {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }} b
     where
         1 = 1
         and mint = '{{ token_address }}' 

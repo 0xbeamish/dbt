@@ -6,7 +6,7 @@ With
                 t1.swap_from_mint as token_in, 
                 t1.swap_to_mint as token_out,
                 sum(swap_from_amount_usd) as amount_in_usd
-            from solana_flipside.defi.ez_dex_swaps t1
+            from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t1
             where (swap_from_amount_usd is not null and swap_to_amount_usd is not null) 
                 and (swap_from_amount_usd > 0 and swap_to_amount_usd > 0)
                 and abs(
@@ -20,11 +20,11 @@ With
         )
         , tokens as (
             select distinct swap_from_mint as token
-            from solana_flipside.defi.ez_dex_swaps
+            from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
             where lower(swap_from_mint) in (select lower(token_in) from dex_swap_liquidity_pairs)
             union
             select distinct swap_to_mint as token
-            from solana_flipside.defi.ez_dex_swaps
+            from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
             where lower(swap_to_mint) in (select lower(token_out) from dex_swap_liquidity_pairs)
             {% if whitelist is string %}
                 union 
@@ -40,7 +40,7 @@ With
                 hour::date as date,
                 token_address,
                 avg(price) as price
-            from solana_flipside.price.ez_prices_hourly
+            from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             group by date, token_address
         ) 
         select 
@@ -53,8 +53,8 @@ With
             t1.amount,
             mint as token_address,
             coalesce(amount * price, 0) as amount_usd
-        from solana_flipside.core.fact_transfers t1
-        inner join solana_flipside.core.fact_blocks t2 using(block_id)
+        from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t1
+        inner join {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }} t2 using(block_id)
         left join token_prices t5 on t1.mint = t5.token_address and t2.block_timestamp::date = t5.date
         where mint <> 'So11111111111111111111111111111111111111112'
             {% if include_full_history=="FALSE" %}

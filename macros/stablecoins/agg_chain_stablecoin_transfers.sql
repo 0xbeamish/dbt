@@ -183,10 +183,10 @@
             fact_solana_stablecoin_contracts.symbol,
             sysdate() as created_on,
             sysdate() as modified_on
-        from solana_flipside.defi.fact_token_mint_actions
+        from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_mint_actions') }}
         join
             fact_solana_stablecoin_contracts
-            on lower(solana_flipside.defi.fact_token_mint_actions.mint)
+            on lower({{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_mint_actions') }}.mint)
             = lower(fact_solana_stablecoin_contracts.contract_address)
         where
             mint
@@ -217,10 +217,10 @@
             fact_solana_stablecoin_contracts.symbol,
             sysdate() as created_on,
             sysdate() as modified_on
-        from solana_flipside.defi.fact_token_burn_actions
+        from {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}
         join
             fact_solana_stablecoin_contracts
-            on lower(solana_flipside.defi.fact_token_burn_actions.mint)
+            on lower({{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }}.mint)
             = lower(fact_solana_stablecoin_contracts.contract_address)
         where
             mint
@@ -279,10 +279,10 @@
             t1.symbol,
             sysdate() as created_on,
             sysdate() as modified_on
-        from solana_flipside.core.fact_transfers
+        from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
         join
             fact_{{ chain }}_stablecoin_contracts t1
-            on lower(solana_flipside.core.fact_transfers.mint)
+            on lower({{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}.mint)
             = lower(t1.contract_address)
         where
             mint
@@ -311,7 +311,7 @@
             fact_{{ chain }}_stablecoin_contracts.symbol,
             sysdate() as created_on,
             sysdate() as modified_on
-        from near_flipside.core.ez_token_transfers t1
+        from {{ source('NEAR_FLIPSIDE', 'ez_token_transfers') }} t1
         join
             fact_{{ chain }}_stablecoin_contracts
             on lower(t1.contract_address)

@@ -73,7 +73,7 @@ with
         {% if decoding_type == 'artemis' %}
             from {{ ref('fact_ethereum_decoded_events') }} 
         {% else %}
-            from ethereum_flipside.core.ez_decoded_event_logs
+            from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
         where contract_address = lower('{{ bridge_contract_address }}')
         and event_name = 'ETHDepositInitiated'
@@ -120,7 +120,7 @@ with
         {% if decoding_type == 'artemis' %}
             from {{ ref('fact_ethereum_decoded_events') }} 
         {% else %}
-            from ethereum_flipside.core.ez_decoded_event_logs
+            from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
         where
             contract_address
@@ -168,7 +168,7 @@ with
         {% if decoding_type == 'artemis' %}
             from {{ ref('fact_ethereum_decoded_events') }} 
         {% else %}
-            from ethereum_flipside.core.ez_decoded_event_logs
+            from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
         where
             contract_address = lower('{{ bridge_contract_address }}')
@@ -212,7 +212,7 @@ with
         {% if decoding_type == 'artemis' %}
             from {{ ref('fact_ethereum_decoded_events') }} 
         {% else %}
-            from ethereum_flipside.core.ez_decoded_event_logs
+            from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
         where
             contract_address = lower('{{ bridge_contract_address }}')

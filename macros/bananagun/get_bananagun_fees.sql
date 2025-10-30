@@ -7,11 +7,11 @@
             PRICE as token_price
         FROM
             {% if chain == 'solana' %}
-                SOLANA_FLIPSIDE.PRICE.EZ_PRICES_HOURLY
+                {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 WHERE 1=1
                 AND BLOCKCHAIN = 'solana'
             {% else %}
-                ETHEREUM_FLIPSIDE.PRICE.EZ_PRICES_HOURLY
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 WHERE SYMBOL = 'ETH'
                 AND BLOCKCHAIN = 'ethereum'
                 AND IS_NATIVE = TRUE
@@ -27,7 +27,7 @@
                 BLOCK_TIMESTAMP,
                 fee_amount * tp.token_price as fee_usd
             FROM
-                SOLANA_FLIPSIDE.CORE.FACT_TRANSFERS ft
+                {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} ft
                 LEFT JOIN token_prices tp 
                     ON DATE_TRUNC('hour', ft.BLOCK_TIMESTAMP) = tp.price_hour
                     AND ft.mint = tp.token_address

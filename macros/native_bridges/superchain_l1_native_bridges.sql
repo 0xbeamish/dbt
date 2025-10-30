@@ -91,7 +91,7 @@ select
         else 'deposit'
     end as action
     , amount_precise as amount_adjusted
-from ethereum_flipside.core.ez_native_transfers
+from {{ source('ETHEREUM_FLIPSIDE', 'ez_native_transfers') }}
 where
     lower(to_address) = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')
     or 

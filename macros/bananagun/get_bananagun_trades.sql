@@ -25,10 +25,10 @@
                 ELSE 'Other'
             END as trade_type
         FROM
-            SOLANA_FLIPSIDE.DEFI.EZ_DEX_SWAPS s
+            {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }} s
         WHERE EXISTS (
             SELECT 1
-            FROM SOLANA_FLIPSIDE.CORE.FACT_TRANSFERS ft
+            FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} ft
             WHERE ft.TX_ID = s.TX_ID
             AND ft.TX_TO IN (
                 '47hEzz83VFR23rLTEeVm9A7eFzjJwjvdupPPmX3cePqF',

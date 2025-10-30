@@ -75,7 +75,7 @@
             tx_hash,
             -1 as trace_index,
             -1 as event_index
-        from ethereum_flipside.core.ez_native_transfers
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_native_transfers') }}
         where to_address = lower('0x011B6E24FfB0B5f5fCc564cf4183C5BBBc96D515')
 
     {% endif %}

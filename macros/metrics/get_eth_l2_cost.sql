@@ -1,6 +1,6 @@
 {% macro get_eth_l2_cost(addresses, start_date) %}
     select block_timestamp::date as date, sum(gas_used * gas_price) / 1e9 as gas
-    from ethereum_flipside.core.fact_transactions
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
     where
         -- https://l2beat.com/scaling/projects/scroll#permissions
         lower(to_address) in (

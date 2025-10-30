@@ -26,8 +26,8 @@ native_transfers as (
                 t1.tx_from as from_address,
                 t1.tx_to as to_address,
                 t1.amount
-            from solana_flipside.core.fact_transfers t1
-            inner join solana_flipside.core.fact_blocks t2 using(block_id)
+            from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} t1
+            inner join {{ source('SOLANA_FLIPSIDE', 'fact_blocks') }} t2 using(block_id)
             where mint = 'So11111111111111111111111111111111111111112'
                 and t1.tx_from != t1.tx_to
                 and lower(t1.tx_from) != lower('1nc1nerator11111111111111111111111111111111') -- Burn address of solana
@@ -49,7 +49,7 @@ native_transfers as (
                 from_address,
                 to_address,
                 amount_raw_precise / 1E24 as amount
-            from near_flipside.core.ez_token_transfers t1
+            from {{ source('NEAR_FLIPSIDE', 'ez_token_transfers') }} t1
             where from_address != to_address and transfer_type = 'native'
                 and from_address is not null and to_address is not null
                 {% if is_incremental() %} 

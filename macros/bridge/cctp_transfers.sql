@@ -12,7 +12,7 @@
             PC_DBT_DB.PROD.hex_to_base58(SUBSTRING(PC_DBT_DB.PROD.BASE58_TO_HEX(f.value:data),49,64)) as burn_token,
             {{ source_domain_id }} as source_domain_id,
             PC_DBT_DB.PROD.BIG_ENDIAN_HEX_TO_DECIMAL(SUBSTRING(PC_DBT_DB.PROD.BASE58_TO_HEX(f.value:data),257,8)) as destination_domain_id,
-        from solana_flipside.core.fact_events,
+        from {{ source('SOLANA_FLIPSIDE', 'fact_events') }},
         lateral flatten(input => get_path(inner_instruction, 'instructions')) AS f
         where program_id = '{{ contract_address }}'
         and SUBSTRING(PC_DBT_DB.PROD.BASE58_TO_HEX(f.value:data),17,16) = '90fc9192064aa7eb'

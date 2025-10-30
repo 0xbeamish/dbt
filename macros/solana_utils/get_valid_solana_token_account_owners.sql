@@ -2,7 +2,7 @@
     SELECT 
         owner,
         account_address
-    FROM solana_flipside.core.fact_token_account_owners
+    FROM {{ source('SOLANA_FLIPSIDE', 'fact_token_account_owners') }}
     WHERE owner NOT IN (
         '11111111111111111111111111111111',
         'Vote111111111111111111111111111111111111111',

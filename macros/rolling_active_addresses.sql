@@ -111,7 +111,7 @@
         distinct_dates as (
             select distinct
                 block_timestamp::date as raw_date
-            from bitcoin_flipside.core.fact_transactions
+            from {{ source('BITCOIN_FLIPSIDE', 'fact_transactions') }}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -120,7 +120,7 @@
             select distinct
                 block_timestamp::date as raw_date
                 , value:scriptPubKey:address::string as from_address
-            from bitcoin_flipside.core.fact_transactions,
+            from {{ source('BITCOIN_FLIPSIDE', 'fact_transactions') }},
             lateral flatten(input => outputs)
             where from_address is not null
         ),
@@ -128,7 +128,7 @@
         distinct_dates as (
             select distinct
                 block_timestamp::date as raw_date
-            from gnosis_flipside.core.fact_transactions
+            from {{ source('GNOSIS_FLIPSIDE', 'fact_transactions') }}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -137,14 +137,14 @@
             select distinct
                 block_timestamp::date as raw_date
                 , from_address as from_address
-            from gnosis_flipside.core.fact_transactions
+            from {{ source('GNOSIS_FLIPSIDE', 'fact_transactions') }}
             where from_address is not null
         ),
     {% elif chain == 'sei_evm' %}
         distinct_dates as (
             select 
                 block_timestamp::date as raw_date
-            from sei_flipside.core_evm.fact_transactions
+            from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_transactions') }}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -153,14 +153,14 @@
             select distinct
                 block_timestamp::date as raw_date
                 , from_address as from_address
-            from sei_flipside.core_evm.fact_transactions
+            from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_transactions') }}
             where from_address is not null
         ),
     {% elif chain == 'sei_wasm' %}
         distinct_dates as (
             select 
                 block_timestamp::date as raw_date
-            from sei_flipside.core.fact_transactions
+            from {{ source('SEI_FLIPSIDE', 'fact_transactions') }}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -169,7 +169,7 @@
             select distinct
                 block_timestamp::date as raw_date
                 , tx_from as from_address
-            from sei_flipside.core.fact_transactions
+            from {{ source('SEI_FLIPSIDE', 'fact_transactions') }}
             where tx_from is not null
         ),
     {% elif chain == 'starknet' %}

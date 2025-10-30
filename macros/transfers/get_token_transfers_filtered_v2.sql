@@ -6,7 +6,7 @@
                         t1.swap_from_mint as token_in, 
                         t1.swap_to_mint as token_out,
                         sum(swap_from_amount_usd) as amount_in_usd
-                    from solana_flipside.defi.ez_dex_swaps t1
+                    from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t1
                     where (swap_from_amount_usd is not null and swap_to_amount_usd is not null) 
                         and (swap_from_amount_usd > 0 and swap_to_amount_usd > 0)
                         and abs(
@@ -20,11 +20,11 @@
                 ),
                 tokens as (
                     select distinct swap_from_mint as token
-                    from solana_flipside.defi.ez_dex_swaps
+                    from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
                     where lower(swap_from_mint) in (select lower(token_in) from dex_swap_liquidity_pairs)
                     union
                     select distinct swap_to_mint as token
-                    from solana_flipside.defi.ez_dex_swaps
+                    from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
                     where lower(swap_to_mint) in (select lower(token_out) from dex_swap_liquidity_pairs)
                 )
             {% elif chain == "near" %}

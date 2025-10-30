@@ -7,10 +7,9 @@ with optimism_fees as (
         'Optimism' as chain,
         sum(coalesce(tt.amount, 0) * eph.price) as fees_usd,
         sum(coalesce(tt.amount, 0)) as fees_native
-    from optimism_flipside.core.ez_token_transfers as tt
-    join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} as eph
     from {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }} as tt
-        on hour = date_trunc('hour', tt.block_timestamp) and lower(tt.symbol) = lower(eph.symbol)
+    join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} as eph
+        on eph.hour = date_trunc('hour', tt.block_timestamp) and lower(tt.symbol) = lower(eph.symbol)
     where lower(to_address) = lower('0xfeefeefeefeefeefeefeefeefeefeefeefeefeef')
     group by 1, 2, 3
     order by 1, 2, 3

@@ -247,6 +247,7 @@ sources:
     tables:
       - name: ez_asset_metadata
       - name: ez_prices_hourly
+      - name: fact_hourly_token_prices
 
 # FLOW
 
@@ -416,6 +417,7 @@ sources:
     database: sei_flipside
     tables:
       - name: dim_labels
+      - name: fact_transactions
 
   - name: SEI_FLIPSIDE_CORE_EVM
     schema: core_evm
@@ -449,6 +451,8 @@ sources:
       - name: fact_sol_balances
       - name: fact_token_account_owners
       - name: fact_token_balances
+      - name: fact_token_burn_actions
+      - name: fact_token_mint_actions
       - name: fact_transactions
       - name: fact_transfers
 
