@@ -58,8 +58,8 @@ select
     block_timestamp
     , tx_hash
     , trace_index as event_index
-    , origin_to_address::string as depositor
-    , origin_to_address::string as recipient
+    , origin_from_address as depositor
+    , origin_from_address as recipient
     , amount_precise_raw::bigint as amount_native
     , null as fee
     , case
@@ -83,7 +83,10 @@ select
         else '{{chain}}'
     end as destination_chain
     , null as decoded_log
-    , 'transfer' as event_name
+    ,  case
+        when (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e') or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')) 
+        then 'ETHDepositInitiated'
+        else 'ETHWithdrawalFinalized' end as event_name
     , '0x49048044d57e1c92a77f79988d21fa8faf74e97e' as contract_address
     , case 
         when (origin_from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e') or from_address = lower('0x49048044d57e1c92a77f79988d21fa8faf74e97e')) 
