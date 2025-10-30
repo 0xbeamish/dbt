@@ -36,7 +36,7 @@ WITH
         SELECT
             date
             , SUM(dex_volumes) AS dex_volumes
-            , SUM(COALESCE(dex_volumes_native, 0)) / NULLIF(SUM(COALESCE(equity_volumes_native, 0)), 0) AS dex_to_equity_volume_ratio
+            , SUM(COALESCE(dex_volumes_native, 0)) / NULLIF(AVG(COALESCE(equity_volumes_native, 0)), 0) AS dex_to_equity_volume_ratio --have to take avg as if TSLAx trades on multiple DEXes then you get duplicate equity volumes for individual DEXes
         FROM {{ ref("fact_xstocks_agg_volumes") }}
         GROUP BY 1
     )

@@ -13,7 +13,27 @@ column_definitions:
     description: "The net change in the market cap of a tokenized asset in USD."
 
 models:
-  - name: ez_backed_finance_by_token
+  - name: ez_backed_finance_metrics
+    description: "This table stores metrics for the BACKED_FINANCE protocol"
+    columns:
+      - *tokenized_market_cap
+      - *tokenized_market_cap_net_change
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+  - name: ez_backed_finance_metrics_by_token
     description: "This table stores metrics for the BACKED_FINANCE protocol"
     columns:
       - *tokenized_market_cap
@@ -37,11 +57,7 @@ models:
           column_name: token
           description: "Ensures that the token column is not null for by_token tables"
           severity: error
-  - name: ez_backed_finance_metrics
-    description: "This table stores metrics for the BACKED_FINANCE protocol"
-    columns:
-      - *tokenized_market_cap
-      - *tokenized_market_cap_net_change
+  - name: ez_backed_finance_metrics_by_bucket
     tests:
       - not_null:
           column_name: date

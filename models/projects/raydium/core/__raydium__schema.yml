@@ -227,3 +227,26 @@ models:
           expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_raydium_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_raydium_metrics table occurring after consecutive non-null values"
           severity: warn
+  - name: ez_raydium_metrics_by_token
+    description: "This table stores metrics for the RAYDIUM protocol"
+    columns:
+      - *spot_volume
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error

@@ -3,6 +3,7 @@
         materialized="incremental",
         incremental_strategy="merge",
         unique_key="unique_id",
+        on_schema_change="append_new_columns",
         snowflake_warehouse="BACKED_FINANCE",
     )
 }}
