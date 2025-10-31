@@ -26,7 +26,7 @@ with
         left join near_flipside.core.fact_transactions using(tx_hash)
         where transfer_action in ('ft_transfer', 'ft_mint', 'ft_burn')
         {% if is_incremental() %}
-            and t.block_timestamp >= (select dateadd('day', -3, max(t.block_timestamp)) from {{ this }})
+            and t.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
 select
