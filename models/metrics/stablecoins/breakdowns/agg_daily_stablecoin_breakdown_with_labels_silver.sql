@@ -5,7 +5,7 @@
     , cluster_by=["date", "chain", "symbol", "artemis_category_id"]
 ) }}
 
-{% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma'] %}
+{% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near'] %}
 {% set list_stablecoin_address = var('list_stablecoin_address', []) %}
 {% set stablecoin_models = [] %}
 {% for chain in chain_list %}

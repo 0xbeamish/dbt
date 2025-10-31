@@ -1,7 +1,7 @@
 {{ config(materialized="incremental", unique_key=["date", "chain_name","asset_id"], snowflake_warehouse="STANDARD_8D737A18") }}
 
 
-{% set premint_chains = ['aptos', 'avalanche', 'celo', 'ethereum', 'kaia', 'polygon', 'solana', 'sui', 'ton', 'tron', 'katana'] %}
+{% set premint_chains = ['aptos', 'avalanche', 'celo', 'ethereum', 'kaia', 'polygon', 'solana', 'sui', 'ton', 'tron', 'katana', 'near'] %}
 {% set bridge_chains = ['ethereum', 'tron', 'arbitrum'] %}
 
 with
