@@ -3,7 +3,10 @@
         materialized="incremental",
         unique_key=["tx_hash", "index"],
         snowflake_warehouse="ETHEREUM_LG",
-        incremental_strategy="merge"
+        incremental_strategy="merge",
+        incremental_predicates = [
+            "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+        ]
     )
 }}
 
@@ -60,7 +63,9 @@ filtered_transfers as (
             "0x82698aecc9e28e9bb27608bd52cf57f704bd1b83",
             "0xae37d54ae477268b9997d4161b96b8200755935c",
             "0x3449fc1cd036255ba1eb19d65ff4ba2b8903a69a",
-            "0xab167e816e4d76089119900e941befdfa37d6b32"
+            "0xab167e816e4d76089119900e941befdfa37d6b32",
+            "0xda2e903b0b67f30bf26bd3464f9ee1a383bbbe5f",
+            "0x40fd72257597aa14c7231a7b1aaa29fce868f677"
         )
     )
     }}
