@@ -47,7 +47,7 @@ usdc_historic_prices as (
       hour
 ),
 updated_pricing as (
-    SELECT * FROM {{ 'ARBITRUM_FLIPSIDE_PRICE', 'EZ_PRICES_HOURLY' }}
+    SELECT * FROM {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     UNION ALL
     SELECT * FROM usdc_historic_prices
 )
