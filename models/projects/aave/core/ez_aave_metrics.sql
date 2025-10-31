@@ -292,12 +292,8 @@ SELECT
     , aave_liquidation_supply_side_revenue.liquidation_revenue AS liquidator_fees
     , aave_outstanding_supply_net_deposits_deposit_revenue.reserve_factor_revenue AS reserve_factor_fees
     , COALESCE(aave_outstanding_supply_net_deposits_deposit_revenue.interest_rate_fees, 0) 
-        + COALESCE(aave_outstanding_supply_net_deposits_deposit_revenue.supply_side_deposit_revenue, 0)
         + COALESCE(aave_flashloan_fees.flashloan_fees, 0) 
         + COALESCE(gho_treasury_revenue.gho_revenue, 0) 
-        + COALESCE(dao_trading_revenue.trading_fees, 0) 
-        + COALESCE(aave_liquidation_supply_side_revenue.liquidation_revenue, 0) 
-        + COALESCE(aave_outstanding_supply_net_deposits_deposit_revenue.reserve_factor_revenue, 0)
     AS fees
     , COALESCE(aave_outstanding_supply_net_deposits_deposit_revenue.supply_side_deposit_revenue, 0) + COALESCE(aave_flashloan_fees.flashloan_fees, 0) AS lp_fee_allocation
     , dao_trading_revenue.trading_fees AS dao_fee_allocation
