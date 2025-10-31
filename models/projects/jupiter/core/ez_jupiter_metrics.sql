@@ -101,14 +101,24 @@ select
     where balance_native > 2 and balance_native is not null
     group by date
 )
+, lend_metrics as (
+    select
+        date,
+        tvl,
+        supply,
+        borrow
+    from {{ ref("fact_jupiter_lend_metrics") }}
+)   
 , tvl as (
     select
         date,
         perp_tvl,
         lst_tvl,
-        coalesce(perp_tvl, 0) + (coalesce(lst_tvl, 0)) as tvl
+        lend_metrics.tvl as lend_tvl,
+        coalesce(perp_tvl, 0) + (coalesce(lst_tvl, 0)) + (coalesce(lend_metrics.tvl, 0)) as tvl
     from perps_tvl
     left join lst_tvl using (date)
+    left join lend_metrics using (date)
 )
 , market_metrics as ({{ get_coingecko_metrics("jupiter-exchange-solana") }}
 )
@@ -178,6 +188,10 @@ select
     , f.aggregator_unique_traders as aggregator_dau
     , aggregator_dau + perp_dau as dau
 
+    , lm.supply as lending_loan_capacity
+    , lm.borrow as lending_loans
+
+    , tvl.lend_tvl as lend_tvl
     , tvl.perp_tvl
     , tvl.lst_tvl
     , tvl.tvl
@@ -240,6 +254,7 @@ left join other_revenue using (date)
 left join supply_data using (date)
 left join monthly_jupiter_revenue_data mjrd using (date)
 left join daily_open_interest_data oi using (date)
+left join lend_metrics lm using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=3) }}
 and date_spine.date < to_date(sysdate())

@@ -55,6 +55,14 @@ column_definitions:
     name: launchpad_fees
     description: "The total fees on a launchpad"
 
+  lending_loan_capacity: &lending_loan_capacity
+    name: lending_loan_capacity
+    description: "The total amount of loans available (in USD) on a lending protocol, including outstanding loans"
+
+  lending_loans: &lending_loans
+    name: lending_loans
+    description: "The total outstanding loans (in USD) on a lending protocol"
+
   lp_fee_allocation: &lp_fee_allocation
     name: lp_fee_allocation
     description: "Fees distributed to liquidity providers of the protocol."
@@ -91,6 +99,12 @@ column_definitions:
   outstanding_supply_native: &outstanding_supply_native
     name: outstanding_supply_native
     description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    tags:
+      - artemis_gaap
+
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
 
@@ -182,6 +196,8 @@ models:
       - *fdmc
       - *fees
       - *launchpad_fees
+      - *lending_loan_capacity
+      - *lending_loans
       - *lp_fee_allocation
       - *lst_tvl
       - *market_cap
@@ -189,6 +205,7 @@ models:
       - *net_supply_change_native
       - *other_fee_allocation
       - *outstanding_supply_native
+      - *passive_revenue
       - *perp_dau
       - *perp_fees
       - *perp_txns

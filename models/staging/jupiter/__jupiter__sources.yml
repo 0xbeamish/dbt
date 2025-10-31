@@ -12,3 +12,4 @@ sources:
       - name: raw_jupiter_aggregator_volume
       - name: raw_jupiter_studio_fees_revs
       - name: raw_jupiter_open_interest
+      - name: raw_jupiter_lend_data
