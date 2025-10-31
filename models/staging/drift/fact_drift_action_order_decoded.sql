@@ -23,7 +23,7 @@ with encoded_data as (
         DATE(block_timestamp) >= to_date('{{ start_date }}')
         AND DATE(block_timestamp) < to_date('{{ end_date }}')
     {% elif is_incremental() %}
-        DATE(block_timestamp) >= (select dateadd('day', -1, max(block_date)) from {{ this }})
+        DATE(block_timestamp) > (SELECT MAX(block_timestamp) FROM {{ this }})
     {% else %}
         -- this is expected to break. We don't want to full refresh without start + end date range
         WHERE 1=1
