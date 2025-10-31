@@ -14,7 +14,11 @@ with agg as (
                 ref("fact_morpho_katana_events_agg"),
                 ref("fact_morpho_unichain_events_agg"),
                 ref("fact_morpho_hyperevm_events_agg"),
-                ref("fact_morpho_polygon_events_agg")
+                ref("fact_morpho_polygon_events_agg"),
+                ref("fact_morpho_arbitrum_events_agg"),
+                ref("fact_morpho_plasma_events_agg"),
+                ref("fact_morpho_plume_events_agg"),
+                ref("fact_morpho_worldchain_events_agg"),
             ]
         )
     }}

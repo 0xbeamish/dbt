@@ -1,6 +1,6 @@
 {% macro morpho_events_agg(chain) %}
 
-{% set no_pendle_chains = ['katana', 'polygon', 'unichain'] %}
+{% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'plume', 'worldchain'] %}
 
 WITH prices AS (
   {{ get_multiple_coingecko_price_with_latest(chain=chain) }}

@@ -1,6 +1,6 @@
 {% macro morpho_daily_metrics_by_market(chain) %}
 
-{% set no_pendle_chains = ['katana', 'polygon', 'unichain'] %}
+{% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'plume', 'worldchain'] %}
 
 with prices_daily as (
     {{ get_multiple_coingecko_price_with_latest(chain=chain) }}

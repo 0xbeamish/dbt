@@ -14,7 +14,11 @@ with unioned as (
                 ref("fact_morpho_katana_daily_metrics_by_market"),
                 ref("fact_morpho_unichain_daily_metrics_by_market"),
                 ref("fact_morpho_hyperevm_daily_metrics_by_market"),
-                ref("fact_morpho_polygon_daily_metrics_by_market")
+                ref("fact_morpho_polygon_daily_metrics_by_market"),
+                ref("fact_morpho_arbitrum_daily_metrics_by_market"),
+                ref("fact_morpho_plasma_daily_metrics_by_market"),
+                ref("fact_morpho_plume_daily_metrics_by_market"),
+                ref("fact_morpho_worldchain_daily_metrics_by_market"),
             ]
         )
     }}

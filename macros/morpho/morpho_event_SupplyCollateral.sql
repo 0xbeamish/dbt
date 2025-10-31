@@ -1,6 +1,6 @@
 {% macro morpho_event_SupplyCollateral(chain, morpho_blue_contract) %}
 
-{% set no_pendle_chains = ['katana', 'polygon', 'unichain'] %}
+{% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'worldchain','plume'] %}
 
 {% if chain not in no_pendle_chains %}
 WITH pendle_assets AS (
