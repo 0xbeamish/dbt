@@ -11,3 +11,8 @@ sources:
     tables:
       - name: kalshi_market_metadata
       - name: kalshi_market_metadata__markets
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_polymarket_market_odds
