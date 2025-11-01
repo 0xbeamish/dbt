@@ -24,14 +24,32 @@ with
             total_ybs_supply
         from {{ ref('fact_total_ybs_mcap') }}
     )
+    , cev_volume as (
+        select
+            date
+            , sum(volume_usd) as spot_volume
+        from {{ ref("fact_centralized_exchange_ohlcv_usd_priced") }}
+        group by 1
+    )
+    , perp_volume as (
+        select
+            date
+            , sum(volume_usd) as perp_volume
+        from {{ ref("fact_centralized_exchange_futures_ohlcv_usd_priced") }}
+        group by 1
+    )
 select 
-    date,
-    total_ybs_supply
+    date
+    , total_ybs_supply
+    , spot_volume
+    , perp_volume
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from total_ybs_supply
+full outer join cev_volume using (date)
+full outer join perp_volume using (date)
 where true
-{{ ez_metrics_incremental('total_ybs_supply.date', backfill_date) }}
+{{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())
