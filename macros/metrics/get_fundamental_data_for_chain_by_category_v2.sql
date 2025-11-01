@@ -124,4 +124,5 @@
         sybil
         on equal_null(agg_data.category, sybil.category)
         and agg_data.raw_date = sybil.raw_date
+    qualify row_number() over (partition by date, ifnull(agg_data.category, 'Unlabeled'), chain order by date) = 1
 {% endmacro %}

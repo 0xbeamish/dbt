@@ -50,4 +50,5 @@
         dau,
         real_users
     from contract_data
+    qualify row_number() over (partition by date, contract_address, chain order by date) = 1
 {% endmacro %}

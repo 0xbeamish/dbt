@@ -98,4 +98,5 @@
         sybil
         on equal_null(agg_data.app, sybil.app)
         and agg_data.raw_date = sybil.raw_date
+    qualify row_number() over (partition by date, agg_data.app, chain order by date) = 1
 {% endmacro %}
