@@ -1,8 +1,16 @@
 {% macro euler_borrow_and_lending_metrics(chain) %}
     with
-    vaults as (
+    -- constants --
+    constants as (
+        select
+            31557600::float as seconds_per_year, -- 365.2425 * 86400
+            1e27::float     as rate_scale,       -- Euler per-second rate scale
+            1e4::float      as config_scale      -- fee scale (bps-like)
+    )
+    , vaults as (
         select
             block_timestamp::date as date
+            , block_timestamp
             , vault_address
             , asset_address
             , accumulated_fees as fee_amount_cumulative_raw
@@ -33,7 +41,9 @@
                 when total_shares = 0 then 0 
                 else total_shares::float - lag(total_shares::float) ignore nulls over (partition by vault_address order by block_timestamp) 
             end as lp_amount_raw
+            , interest_rate / (select rate_scale from constants) as borrow_spy
         from {{ ref("fact_euler_" ~ chain ~ "_event_VaultStatus") }}
+        order by block_timestamp, transaction_hash, event_index
     )
     , date_spine as (
         select
@@ -45,9 +55,10 @@
         select distinct
             vault_address
             , asset_address
-            , decimals
-            , symbol
+            , max(decimals) as decimals
+            , max(lower(symbol)) as symbol
         from vaults
+        group by vault_address, asset_address
     )
     , dates_and_vaults as (
         select 
@@ -64,36 +75,50 @@
             date
             , vault_address
             , asset_address
-            , price
+            , max_by(price, block_timestamp) as price
             , decimals
-            , symbol
-            , sum(coalesce(fee_amount_raw, 0) / power(10, decimals)) as fee_amount_native
-            , sum(sum(coalesce(fee_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as fee_amount_cumulative_native
-            , sum(coalesce(available_amount_raw, 0) / power(10, decimals)) as available_amount_native
-            , sum(sum(coalesce(available_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as available_amount_cumulative_native
-            , sum(coalesce(available_amount_raw, 0)/ power(10, decimals) + coalesce(borrow_amount_raw, 0)/ power(10, decimals)) as supplied_amount_native
-            , sum(sum(coalesce(available_amount_raw, 0) / power(10, decimals) + coalesce(borrow_amount_raw, 0)/ power(10, decimals))) over (partition by vault_address order by date) as supplied_amount_cumulative_native
-            , sum(coalesce(interest_amount_raw / power(10, 27), 0)) as interest_amount_native
-            , sum(sum(coalesce(interest_amount_raw / power(10, 27), 0))) over (partition by vault_address order by date) as interest_amount_cumulative_native
-            , sum(coalesce(borrow_amount_raw, 0) / power(10, decimals)) as borrow_amount_native
-            , sum(sum(coalesce(borrow_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as borrow_amount_cumulative_native
-            , sum(coalesce(lp_amount_raw, 0) / power(10, decimals)) as lp_amount_native
-            , sum(sum(coalesce(lp_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as lp_amount_cumulative_native
+            , lower(symbol) as symbol
 
-            , price * sum(coalesce(fee_amount_raw, 0) / power(10, decimals)) as fee_amount
-            , price * sum(sum(coalesce(fee_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as fee_amount_cumulative
-            , price * sum(coalesce(available_amount_raw, 0) / power(10, decimals)) as available_amount
-            , price * sum(sum(coalesce(available_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as available_amount_cumulative
-            , price * sum(coalesce(available_amount_raw, 0)/ power(10, decimals) + coalesce(borrow_amount_raw, 0)/ power(10, decimals)) as supplied_amount
-            , price * sum(sum(coalesce(available_amount_raw, 0) / power(10, decimals) + coalesce(borrow_amount_raw, 0)/ power(10, decimals))) over (partition by vault_address order by date) as supplied_amount_cumulative
-            , price * sum(coalesce(interest_amount_raw / power(10, 27), 0)) as interest_amount
-            , price * sum(sum(coalesce(interest_amount_raw / power(10, 27), 0))) over (partition by vault_address order by date) as interest_amount_cumulative
-            , price * sum(coalesce(borrow_amount_raw, 0) / power(10, decimals)) as borrow_amount
-            , price * sum(sum(coalesce(borrow_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as borrow_amount_cumulative
-            , price * sum(coalesce(lp_amount_raw, 0) / power(10, decimals)) as lp_amount
-            , price * sum(sum(coalesce(lp_amount_raw, 0) / power(10, decimals))) over (partition by vault_address order by date) as lp_amount_cumulative
+            -- Daily (native)
+            , sum(coalesce(fee_amount_raw, 0) / power(10, decimals)) as fee_amount_native
+            , sum(coalesce(available_amount_raw, 0) / power(10, decimals)) as available_amount_native
+            , sum(
+                  coalesce(available_amount_raw, 0) / power(10, decimals)
+                + coalesce(borrow_amount_raw, 0) / power(10, decimals)
+              ) as supplied_amount_native
+            , sum(coalesce(interest_amount_raw, 0) / power(10, 27)) as interest_amount_native
+            , sum(coalesce(borrow_amount_raw, 0) / power(10, decimals))as borrow_amount_native
+            , sum(coalesce(lp_amount_raw, 0) / power(10, decimals)) as lp_amount_native
+
+            -- Daily (USD)
+            , max(price) * sum(coalesce(fee_amount_raw, 0) / power(10, decimals)) as fee_amount
+            , max(price) * sum(coalesce(available_amount_raw, 0) / power(10, decimals)) as available_amount
+            , max(price) * sum(
+                  coalesce(available_amount_raw, 0) / power(10, decimals)
+                + coalesce(borrow_amount_raw, 0) / power(10, decimals)
+              ) as supplied_amount
+            , max(price) * sum(coalesce(interest_amount_raw, 0) / power(10, 27)) as interest_amount
+            , max(price) * sum(coalesce(borrow_amount_raw, 0) / power(10, decimals)) as borrow_amount
+            , max(price) * sum(coalesce(lp_amount_raw, 0) / power(10, decimals)) as lp_amount
+
+            -- Cumulative snapshots (native): EOD value via MAX_BY
+            , max_by(fee_amount_cumulative_raw / power(10, decimals), block_timestamp) as fee_amount_cumulative_native
+            , max_by(available_amount_cumulative_raw / power(10, decimals), block_timestamp) as available_amount_cumulative_native
+            , max_by(interest_amount_cumulative_raw / power(10, 27), block_timestamp) as interest_amount_cumulative_native
+            , max_by(borrow_amount_cumulative_raw / power(10, decimals), block_timestamp) as borrow_amount_cumulative_native
+            , max_by(lp_amount_cumulative_raw / power(10, decimals), block_timestamp) as lp_amount_cumulative_native
+            , max_by( (available_amount_cumulative_raw / power(10, decimals))
+                    + (borrow_amount_cumulative_raw / power(10, decimals)), block_timestamp) as supplied_amount_cumulative_native
+            , max_by((fee_amount_cumulative_raw      / power(10, decimals)) * price, block_timestamp) as fee_amount_cumulative
+            , max_by((available_amount_cumulative_raw/ power(10, decimals)) * price, block_timestamp) as available_amount_cumulative
+            , max_by((interest_amount_cumulative_raw / power(10, 27))      * price, block_timestamp) as interest_amount_cumulative
+            , max_by((borrow_amount_cumulative_raw   / power(10, decimals)) * price, block_timestamp) as borrow_amount_cumulative
+            , max_by((lp_amount_cumulative_raw       / power(10, decimals)) * price, block_timestamp) as lp_amount_cumulative
+            , max_by(((available_amount_cumulative_raw/ power(10, decimals))
+                + (borrow_amount_cumulative_raw   / power(10, decimals))) * price, block_timestamp) as supplied_amount_cumulative
+            , max_by(borrow_spy, block_timestamp) as borrow_spy
         from vaults
-        group by date, vault_address, asset_address, price, decimals, symbol
+        group by date, vault_address, asset_address, decimals, lower(symbol)
     )
      , filled_vault_data as (
         select
@@ -101,7 +126,7 @@
             , coalesce(v.vault_address, d.vault_address) as vault_address
             , coalesce(v.asset_address, d.asset_address) as asset_address
             , coalesce(v.price, last_value(v.price ignore nulls) over (
-                partition by d.vault_address 
+                partition by d.asset_address
                 order by d.date
                 rows between unbounded preceding and current row
             )) as price
@@ -122,7 +147,7 @@
             , v.lp_amount
             -- Cumulative metrics (forward filled)
             , last_value(v.fee_amount_cumulative_native ignore nulls) over (
-                partition by d.vault_address 
+                partition by d.vault_address
                 order by d.date
                 rows between unbounded preceding and current row
             ) as fee_amount_cumulative_native
@@ -181,15 +206,58 @@
                 order by d.date
                 rows between unbounded preceding and current row
             ) as lp_amount_cumulative
+            , last_value(v.borrow_spy ignore nulls) over (
+                partition by d.vault_address 
+                order by d.date
+                rows between unbounded preceding and current row
+            ) as borrow_spy
         from dates_and_vaults d
         left join vault_data v 
             on d.date = v.date 
             and d.vault_address = v.vault_address
             and d.asset_address = v.asset_address
     )
+    , joined_labels as (
+        select
+            date
+            , vault_name
+            , vault_address
+            , asset_address
+            , price
+            , decimals
+            , symbol
+            , fee_amount_native
+            , available_amount_native
+            , supplied_amount_native
+            , interest_amount_native
+            , borrow_amount_native
+            , lp_amount_native
+            , fee_amount
+            , available_amount
+            , supplied_amount
+            , interest_amount
+            , borrow_amount
+            , lp_amount
+            , fee_amount_cumulative_native
+            , available_amount_cumulative_native
+            , supplied_amount_cumulative_native
+            , interest_amount_cumulative_native
+            , borrow_amount_cumulative_native
+            , lp_amount_cumulative_native
+            , fee_amount_cumulative
+            , available_amount_cumulative
+            , supplied_amount_cumulative
+            , interest_amount_cumulative
+            , borrow_amount_cumulative
+            , lp_amount_cumulative
+            , borrow_spy
+        from filled_vault_data
+        left join {{ ref("fact_euler_labels") }} labels using(vault_address)
+    )
     select
         date
         , '{{chain}}' as chain
+        , vault_name
         , vault_address
         , asset_address
         , price
@@ -213,6 +281,17 @@
         , interest_amount_cumulative
         , borrow_amount_cumulative
         , lp_amount_cumulative
-    from filled_vault_data
+        , (power(1 + borrow_spy, (select seconds_per_year from constants)) - 1) as borrow_apy
+        , case
+            when (coalesce(available_amount_cumulative_native,0) + coalesce(borrow_amount_cumulative_native,0)) = 0
+              then 0::float
+            else
+              (power(1 + borrow_spy, (select seconds_per_year from constants)) - 1)
+              * coalesce(borrow_amount_cumulative_native, 0)
+              * (select config_scale from constants)
+              / nullif(coalesce(available_amount_cumulative_native,0) + coalesce(borrow_amount_cumulative_native,0), 0)
+              / (select config_scale from constants)
+          end as supply_apy
+    from joined_labels
 
 {% endmacro %}

@@ -20,10 +20,38 @@
 with lending_metrics as (
     select
         date
-        , sum(supplied_amount_cumulative) as lending_deposits
+        , sum(supplied_amount_cumulative) as lending_loan_capacity
         , sum(borrow_amount_cumulative) as lending_loans
-        , sum(supplied_amount_cumulative - borrow_amount_cumulative) as tvl
+        , sum(available_amount_cumulative) as lending_deposits
+        , sum(available_amount_cumulative) as tvl
+        , sum(fee_amount_cumulative) as lending_fees
+        , sum(interest_amount_cumulative) as lending_interest_fees
     from {{ ref("fact_euler_borrow_and_lending_metrics_by_chain") }}
+    group by 1
+)
+, apy_metrics as (
+    select
+        date
+        , avg(borrow_apy) as borrow_apy
+        , avg(supply_apy) as supply_apy
+        , avg(borrow_apy_7d) as borrow_apy_7d
+        , avg(supply_apy_7d) as supply_apy_7d
+        , avg(borrow_apy_30d) as borrow_apy_30d
+        , avg(supply_apy_30d) as supply_apy_30d
+    from {{ ref("fact_euler_apy_by_chain") }}
+    group by 1
+)
+, tvl_weighted as (
+    select
+        date
+        , sum(tvl) as tvl
+        , sum(borrow_apy * tvl) / nullif(sum(tvl), 0) as borrow_apy_tvl_weighted
+        , sum(supply_apy * tvl) / nullif(sum(tvl), 0) as supply_apy_tvl_weighted
+        , sum(borrow_apy_7d * tvl) / nullif(sum(tvl), 0) as borrow_apy_7d_tvl_weighted
+        , sum(supply_apy_7d * tvl) / nullif(sum(tvl), 0) as supply_apy_7d_tvl_weighted
+        , sum(borrow_apy_30d * tvl) / nullif(sum(tvl), 0) as borrow_apy_30d_tvl_weighted
+        , sum(supply_apy_30d * tvl) / nullif(sum(tvl), 0) as supply_apy_30d_tvl_weighted
+    from {{ ref("ez_euler_metrics_by_pool") }}
     group by 1
 )
 , market_metrics as (
@@ -39,19 +67,39 @@ select
     ds.date
 
     -- Standardized Metrics
-    , coalesce(market_metrics.price, 0) as price
-    , coalesce(market_metrics.market_cap, 0) as market_cap
-    , coalesce(market_metrics.fdmc, 0) as fdmc
-    , coalesce(market_metrics.token_volume, 0) as token_volume
+    , market_metrics.price as price
+    , market_metrics.market_cap as market_cap
+    , market_metrics.fdmc as fdmc
+    , market_metrics.token_volume as token_volume
 
     -- Lending Metrics
-    , coalesce(lending_deposits, 0) as lending_deposits
-    , coalesce(lending_loans, 0) as lending_loans
-    , coalesce(tvl, 0) as tvl
+    , lending_metrics.lending_deposits
+    , lending_metrics.lending_loans
+    , lending_metrics.lending_loan_capacity
+    , lending_metrics.tvl
     
+    -- Fee Metrics
+    , lending_metrics.lending_fees
+    , lending_metrics.lending_interest_fees
+
     -- Other Metrics
-    , coalesce(market_metrics.token_turnover_circulating, 0) as token_turnover_circulating
-    , coalesce(market_metrics.token_turnover_fdv, 0) as token_turnover_fdv
+    , market_metrics.token_turnover_circulating
+    , market_metrics.token_turnover_fdv
+
+    -- Bespoke Data
+    , lending_metrics.lending_loans / nullif(lending_metrics.lending_loan_capacity, 0) as utilization_ratio
+    , apy_metrics.borrow_apy
+    , apy_metrics.supply_apy
+    , apy_metrics.borrow_apy_7d
+    , apy_metrics.supply_apy_7d
+    , apy_metrics.borrow_apy_30d
+    , apy_metrics.supply_apy_30d
+    , tvl_weighted.borrow_apy_tvl_weighted
+    , tvl_weighted.supply_apy_tvl_weighted
+    , tvl_weighted.borrow_apy_7d_tvl_weighted
+    , tvl_weighted.supply_apy_7d_tvl_weighted
+    , tvl_weighted.borrow_apy_30d_tvl_weighted
+    , tvl_weighted.supply_apy_30d_tvl_weighted
 
     -- timestamp columns
     , sysdate() as created_on
@@ -59,6 +107,8 @@ select
 from date_spine ds
 left join lending_metrics using (date)
 left join market_metrics using (date)
+left join apy_metrics using (date)
+left join tvl_weighted using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())

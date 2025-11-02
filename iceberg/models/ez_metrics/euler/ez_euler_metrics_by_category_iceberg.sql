@@ -1,0 +1,19 @@
+{{
+    config(
+        materialized="table",
+        table_format="iceberg",
+        database="ARTEMIS_ICEBERG",
+        schema="EULER",
+        external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+        alias="EZ_METRICS_BY_CATEGORY",
+        post_hook = "{{ merge_tags_dict({
+            'duckdb': 'true',
+            'order_by': 'date, category'
+        }) }}"
+    )
+}}
+
+SELECT
+    * EXCLUDE(DATE),
+    DATE::TIMESTAMP_NTZ(6) AS DATE
+FROM euler.prod_core.ez_metrics_by_category
