@@ -41,7 +41,10 @@ with
         from {{ ref("fact_sei_evm_avg_block_time_silver") }}
     )
     , sei_emissions as (
-        select date, coalesce(rewards_amount, 0) as mints_native 
+        select 
+            date
+            , coalesce(rewards_amount, 0) as mints_native
+            , sum(coalesce(rewards_amount, 0)) over (order by date rows between unbounded preceding and current row) as cumulative_mints_native
         from {{ ref("fact_sei_emissions") }}
     )
     , sei_dex_volumes as (
@@ -49,7 +52,7 @@ with
         from {{ ref("fact_sei_daily_dex_volumes") }}
     )
     , sei_supply as (
-        select date, premine_unlocks_native, net_supply_change_native, burns_native, circulating_supply_native, total_supply_native, foundation_cumulative_supply
+        select date, total_supply_native, foundation_cumulative_supply, eco_system_cumulative_supply, team_cumulative_supply, private_cumulative_supply, binance_cumulative_supply
         from {{ ref("fact_sei_supply_data") }}
     )
 select
@@ -92,13 +95,10 @@ select
     , active_revenue + passive_revenue as revenue
     
     -- Supply Metrics
-    , sei_emissions.mints_native as gross_emissions_native
-    , sei_supply.premine_unlocks_native
-    , sei_supply.burns_native
-    , coalesce(sei_supply.total_supply_native, 0) as total_supply_native
-    , coalesce(sei_supply.total_supply_native, 0) - coalesce(sei_supply.foundation_cumulative_supply, 0) as outstanding_supply_native
-    , coalesce(sei_supply.circulating_supply_native, 0) + coalesce(sei_emissions.mints_native, 0) as circulating_supply_native
-
+    , coalesce(sei_emissions.mints_native, 0) as gross_emissions_native
+    , sei_supply.total_supply_native as total_supply_native
+    , coalesce(sei_supply.total_supply_native, 0) - coalesce(sei_supply.foundation_cumulative_supply, 0) - coalesce(sei_supply.eco_system_cumulative_supply, 0) + coalesce(sei_emissions.cumulative_mints_native, 0) as outstanding_supply_native
+    , coalesce(outstanding_supply_native, 0) - coalesce(sei_supply.team_cumulative_supply, 0) - coalesce(sei_supply.private_cumulative_supply, 0) + coalesce(sei_supply.binance_cumulative_supply, 0) as circulating_supply_native
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
