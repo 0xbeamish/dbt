@@ -3,6 +3,7 @@
         materialized="incremental",
         unique_key=["address"],
         incremental_strategy="merge",
+        snowflake_warehouse='LABELING',
     )
 }}
 
@@ -14,24 +15,24 @@ WITH source_data AS (
     {% endif %}
 ),
 union_data AS (
-    SELECT 
-        trim(sender) AS address, 
-        'sender_id' AS transaction_trace_type, 
+    SELECT
+        trim(sender) AS address,
+        'sender_id' AS transaction_trace_type,
         NULL AS address_type,
-        last_updated 
+        last_updated
     FROM source_data
     UNION ALL
-    SELECT 
-        trim(package) AS address, 
-        'package_id' AS transaction_trace_type, 
+    SELECT
+        trim(package) AS address,
+        'package_id' AS transaction_trace_type,
         CASE
             WHEN trim(package) IS NOT NULL THEN 'smart_contract'
             ELSE NULL
         END AS address_type,
-        last_updated 
+        last_updated
     FROM source_data
 )
-SELECT 
+SELECT
     address,
     ARRAY_AGG(DISTINCT transaction_trace_type) AS transaction_trace_type,
     COALESCE(MAX(address_type), NULL) AS address_type,

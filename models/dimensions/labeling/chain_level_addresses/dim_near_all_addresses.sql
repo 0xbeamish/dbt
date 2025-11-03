@@ -3,6 +3,7 @@
         materialized="incremental",
         unique_key=["address"],
         incremental_strategy="merge",
+        snowflake_warehouse='LABELING',
     )
 }}
 
@@ -18,7 +19,7 @@ union_data AS (
     UNION ALL
     SELECT trim(tx_signer) AS address, 'tx_signer' AS transaction_trace_type, last_updated FROM source_data
 )
-SELECT 
+SELECT
     address,
     ARRAY_AGG(DISTINCT transaction_trace_type) AS transaction_trace_type,
     NULL AS address_type,
@@ -26,4 +27,4 @@ SELECT
     MAX(last_updated) AS last_updated
 FROM union_data
 WHERE address IS NOT NULL
-GROUP BY address 
+GROUP BY address
