@@ -117,6 +117,14 @@ select
     , equity_trading_volume_b_usd
     , crypto_robinhood_app_trading_volume_b_usd
     , crypto_bitstamp_exchange_trading_volume_b_usd
-    , equity_trading_volume_b_usd + crypto_robinhood_app_trading_volume_b_usd + crypto_bitstamp_exchange_trading_volume_b_usd as volume
+    , case
+        when equity_trading_volume_b_usd is null
+            and crypto_robinhood_app_trading_volume_b_usd is null
+            and crypto_bitstamp_exchange_trading_volume_b_usd is null
+        then null
+        else coalesce(equity_trading_volume_b_usd, 0) +
+             coalesce(crypto_robinhood_app_trading_volume_b_usd, 0) +
+             coalesce(crypto_bitstamp_exchange_trading_volume_b_usd, 0)
+    end as volume
 from forward_fill_data
 order by date

@@ -155,6 +155,11 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_liquidation") }}
     group by date
 )
+, chain_spot_volume_data as (
+    select date, sum(daily_volume) as chain_spot_volume
+    from {{ ref("fact_hyperliquid_daily_dex_volumes") }}
+    group by date
+)
 select
     date_spine.date
     , 'hyperliquid' as artemis_id
@@ -176,6 +181,7 @@ select
     , coalesce(daily_transactions_data.trades, 0) + coalesce(hyperevm_data.txns, 0) as txns
     , perp_volume_data.perp_volume
     , spot_trading_volume_data.spot_trading_volume as spot_volume
+    , chain_spot_volume_data.chain_spot_volume as chain_spot_volume
     , coalesce(perp_volume_data.perp_volume, 0) + coalesce(spot_trading_volume_data.spot_trading_volume, 0) as volume
     , perps_tvl_data.tvl as perps_tvl
     , chain_tvl.tvl as chain_tvl
@@ -246,6 +252,7 @@ left join new_users_data using(date)
 left join open_interest_data using(date)
 left join oi_and_funding_data using(date)
 left join liquidation_data using(date)
+left join chain_spot_volume_data using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
