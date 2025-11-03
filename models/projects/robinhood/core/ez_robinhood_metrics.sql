@@ -37,8 +37,22 @@ WITH
         WHERE net_shares_tokenized > 0
         GROUP BY 1
     )
+    , equities_data as (
+        select
+            date
+            , aum
+            , earnings
+            , revenue
+            , volume
+        from {{ ref("fact_robinhood_equities_data") }}
+    )
+    , date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date between (select min(date) from equities_data) and to_date(sysdate())
+    )
 SELECT 
-    mb.date -- Date spine is already in the mints_burns table
+    ds.date
     , 'robinhood' as artemis_id
     , mb.net_shares_tokenized
     , mb.tokenized_market_cap
@@ -46,11 +60,19 @@ SELECT
     , nt.num_of_tokens
     , mb.net_shares_added
     , mb.net_tokenization
+
+    -- Equities Data
+    , ed.aum
+    , ed.earnings
+    , ed.revenue
+    , ed.volume
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM mints_burns mb
-LEFT JOIN number_of_tokens nt ON mb.date = nt.date
-WHERE true
-{{ ez_metrics_incremental('mb.date', backfill_date) }}
-AND mb.date < TO_DATE(SYSDATE())
+FROM date_spine ds
+left join mints_burns mb using (date)
+left join number_of_tokens nt using (date)
+left join equities_data ed using (date)
+where true
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())
