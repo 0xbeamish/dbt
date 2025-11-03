@@ -297,6 +297,14 @@ sources:
     tables:
       - name: ez_prices_hourly
 
+# KAIA
+  - name: KAIA_DUNE
+    schema: KAIA
+    database: zksync_dune
+    tables:
+      - name: transactions
+      - name: blocks
+
 # Movement
   - name: MOVEMENT_FLIPSIDE
     schema: CORE
