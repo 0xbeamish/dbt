@@ -47,6 +47,8 @@ SELECT
     , edgex_metrics.perp_fees as fees
     , edgex_metrics.revenue as revenue
 
+    , open_interest / perp_volume as oi_by_volume_ratio
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

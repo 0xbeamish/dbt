@@ -51,9 +51,38 @@ with distinct_tokens as (
     select date, token, holder_dau
     from {{ ref('fact_hyperliquid_holders_by_token') }}
 )
+
+, funding_rates as (
+    select date, symbol as token, funding_rate
+    from {{ ref('fact_hyperliquid_oi_and_funding') }}
+)
 , liquidation_data as (
     select date, token, liquidation
     from {{ ref("fact_hyperliquid_liquidation") }}
+)
+
+, pivoted_depth AS (
+    SELECT *
+    FROM (
+        SELECT 
+        DAY,
+        DEPTH,
+        BP
+        FROM {{ ref('fact_hyperliquid_depth') }}
+    )
+    PIVOT (
+        MAX(DEPTH)
+        FOR BP IN (1, 2, 3)
+    )
+)
+, depth AS (
+    SELECT 
+        DAY as date,
+        'BTC' as token,
+        "1" as depth_1bps,
+        "2" as depth_2bps,
+        "3" as depth_3bps
+    FROM pivoted_depth
 )
 
 select
@@ -77,7 +106,10 @@ select
     -- Bespoke Metrics
     , open_interest_data.open_interest
     , holders.holder_dau as token_holder_count
-    
+    , funding_rates.funding_rate
+    , depth.depth_1bps
+    , depth.depth_2bps
+    , depth.depth_3bps
 from date_spine ds
 left join unique_traders_data using (date, token)
 left join perp_volume_data using (date, token)
@@ -94,5 +126,11 @@ left join volume_by_base_asset_and_trade_type pv
     on ds.date = pv.date
     and ds.token = pv.token
     and pv.trade_type = 'perp'
+left join funding_rates 
+    on ds.date = funding_rates.date
+    and ds.token = funding_rates.token
+left join depth 
+    on ds.date = depth.date
+    and ds.token = depth.token
 where true
     and ds.date < to_date(sysdate())

@@ -6,3 +6,5 @@ sources:
       - name: raw_edgex_fees
       - name: raw_edgex_klines
       - name: raw_edgex_tickers
+      - name: raw_edgex_funding_rate
+      - name: raw_edgex_contract_list

@@ -59,6 +59,29 @@ token_date_spine as (
   from date_spine d
   cross join tokens t
 )
+, pivoted_depth AS (
+    SELECT *
+    FROM (
+        SELECT 
+        DAY,
+        DEPTH,
+        BP
+        FROM {{ ref('fact_lighter_depth') }}
+    )
+    PIVOT (
+        MAX(DEPTH)
+        FOR BP IN (1, 2, 3)
+    )
+)
+, depth AS (
+    SELECT 
+        DAY as date,
+        'BTC' as symbol,
+        "1" as depth_1bps,
+        "2" as depth_2bps,
+        "3" as depth_3bps
+    FROM pivoted_depth
+)
 
 select
   tds.date,
@@ -67,6 +90,9 @@ select
   MAX(s.trade_count) as perp_txns,
   MAX(v.volume) as perp_volume,
   MAX(f.funding_rate) as funding_rate,
+  SUM(d.depth_1bps) as depth_1bps,
+  SUM(d.depth_2bps) as depth_2bps,
+  SUM(d.depth_3bps) as depth_3bps
 from token_date_spine tds
 left join oi_data o
   on o.date = tds.date and o.symbol = tds.symbol
@@ -76,5 +102,7 @@ left join funding_rates f
   on f.date = tds.date and f.symbol = tds.symbol
 left join volume_data v
   on v.date = tds.date and v.symbol = tds.symbol
+left join depth d
+  on d.date = tds.date and d.symbol = tds.symbol
 group by 1, 2
 order by 1, 2

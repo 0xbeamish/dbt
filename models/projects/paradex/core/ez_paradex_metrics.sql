@@ -56,6 +56,7 @@ select
   m.perp_orders,
   m.perp_liquidations as perp_liquidation,
   m.open_interest,
+  m.open_interest / m.perp_volume as oi_by_volume_ratio,
 
   sysdate() as created_on,
   sysdate() as modified_on

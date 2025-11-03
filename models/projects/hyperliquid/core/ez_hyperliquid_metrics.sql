@@ -228,6 +228,7 @@ select
     , revenue / dau as average_revenue_per_user
     , revenue / volume as take_rate
     , txns / dau as transactions_per_user
+    , open_interest / perp_volume as oi_by_volume_ratio
 
     -- timestamp columns
     , sysdate() as created_on
