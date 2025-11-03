@@ -17,7 +17,8 @@
     )
 }}
 
-{% set backfill_date = var("backfill_date", None) %}
+-- amending lookback because staking_data can arrive more than 2 days late
+{% set backfill_date = var("backfill_date", modules.datetime.date.today() - modules.datetime.timedelta(days=4)) %}
 
 with fundamental_data as (
     select * from {{ ref("fact_avalanche_fundamental_data") }}
