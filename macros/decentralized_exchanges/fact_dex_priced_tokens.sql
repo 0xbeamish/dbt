@@ -14,7 +14,7 @@
                 , token0_amount
                 , token1
                 , token1_symbol
-                , case 
+                , case
                     when lower(token1) in (select lower(contract_address) from {{ref("fact_" ~chain~"_stablecoin_contracts")}}) then 'TRUE'
                     else 'FALSE'
                 end as token1_is_stablecoin
@@ -22,7 +22,7 @@
             from {{ ref("fact_"~app~"_"~version~"_"~chain~"_swap_events") }} dex_model
             where (
                 lower(token0) in (select lower(contract_address) from {{ref("fact_" ~chain~"_stablecoin_contracts")}})
-                or 
+                or
                 lower(token1) in (select lower(contract_address) from {{ref("fact_" ~chain~"_stablecoin_contracts")}})
             )
             --TODO: this is a temporary fix, we need to find a better way to filter out dust swaps
@@ -40,15 +40,15 @@
         , '{{app}}' as app
         , '{{version}}' as version
         , '{{chain}}' || '-' || '{{app}}' || '-' || '{{version}}' as source
-        , case 
+        , case
             when token0_is_stablecoin = 'TRUE' then token1_symbol || '/' || token0_symbol
             when token1_is_stablecoin = 'TRUE' then token0_symbol || '/' || token1_symbol
         end as pair
-        , case 
+        , case
             when token0_is_stablecoin = 'TRUE' then token1
             when token1_is_stablecoin = 'TRUE' then token0
         end as token_address
-        , case 
+        , case
             when token0_is_stablecoin = 'TRUE' then token1_symbol
             when token1_is_stablecoin = 'TRUE' then token0_symbol
         end as symbol

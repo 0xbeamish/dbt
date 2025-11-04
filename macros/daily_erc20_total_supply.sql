@@ -1,3 +1,4 @@
+-- UNUSED: This macro is not called by any models
 {% macro daily_erc20_total_supply(token_address, decimals, chain) %}
     select date, sum(amount) over (order by date asc) as total_supply
     from

@@ -11,7 +11,7 @@ select
     , amount_raw as credit_raw
     , amount_native as credit_native
     , unique_id
-from {{ref("fact_stellar_token_transfers")}}   
+from {{ref("fact_stellar_token_transfers")}}
 where lower(event_type) not in ('burn')
     and block_timestamp::date < to_date(sysdate())
 {% if is_incremental() %}

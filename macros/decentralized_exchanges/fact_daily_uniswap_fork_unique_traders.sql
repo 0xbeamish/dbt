@@ -4,7 +4,24 @@
     with
         pools as (
             select decoded_log:{{ _key }}::string as pool
-            from {{ chain }}_flipside.core.ez_decoded_event_logs
+            from 
+            {% if chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "blast" %}
+                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "bsc" %}
+                {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %}
             where
                 contract_address = lower('{{ token_address }}')
                 and event_name = '{{ _event_name }}'
@@ -14,7 +31,24 @@
                 t1.block_number,
                 trunc(t1.block_timestamp, 'day') as date,
                 t1.origin_from_address as sender
-            from {{ chain }}_flipside.core.ez_decoded_event_logs t1
+            from 
+            {% if chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "blast" %}
+                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "bsc" %}
+                {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %} t1
             inner join pools t2 on lower(t1.contract_address) = lower(t2.pool)
             where
                 t1.event_name in ('Swap') and sender not in (select pool from pools)

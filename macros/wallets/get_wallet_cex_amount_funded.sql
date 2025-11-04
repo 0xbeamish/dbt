@@ -97,7 +97,12 @@
         coalesce(
             sum(case when artemis_application_id like 'bilaxy' then amount_usd end), 0
         ) as bilaxy_transfer_amt
-    from {{ chain }}_flipside.core.ez_native_transfers et
+    from 
+        {% if chain == 'arbitrum' %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_native_transfers') }}
+        {% elif chain == 'base' %}
+            {{ source('BASE_FLIPSIDE', 'ez_native_transfers') }}
+        {% endif %} et
     inner join
         pc_dbt_db.prod.dim_all_addresses_labeled_gold as dl on dl.address = et.origin_from_address
     where artemis_sub_category_id like 'cex' and chain = '{{ chain }}'

@@ -5,7 +5,7 @@ with
         {{ get_coingecko_price_with_latest('ethereum') }}
     ),
     coingecko_price as (
-        select 
+        select
             -- This the currency address of allETH that can often times caused problems. Should be priced the same as regular ETH
             -- Part of proposal: https://polkachu.com/gov_proposals/4059
             'factory/osmo1k6c8jln7ejuqwtqmay3yvzrg3kueaczl96pk067ldg8u835w0yhsw27twm/alloyed/allETH' as currency,
@@ -25,10 +25,10 @@ with
     ),
     prices as (
         select
-            trunc(recorded_hour, 'day') as date, 
-            currency, 
-            avg(price) as price, 
-            case 
+            trunc(recorded_hour, 'day') as date,
+            currency,
+            avg(price) as price,
+            case
                 when currency = 'factory/osmo1z0qrq605sjgcqpylfl4aa6s90x738j7m58wyatt0tdzflg2ha26q67k743/wbtc' then 8 --error in underlying pricing table
                 when currency = 'factory/osmo1k6c8jln7ejuqwtqmay3yvzrg3kueaczl96pk067ldg8u835w0yhsw27twm/alloyed/allETH' then 18
                 else decimal

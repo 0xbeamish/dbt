@@ -41,7 +41,7 @@ select
     , prices_in.price as price_in
     , prices_in.symbol as symbol_in
     , amount_in_ld / power(10, prices_in.decimals) * prices_in.price as amount_in
-    
+
     , amount_out_ld as amount_out_raw
     , amount_out_ld / power(10, prices_out.decimals) as amount_out_native
     , prices_out.price as price_out

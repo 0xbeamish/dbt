@@ -8,7 +8,24 @@
                 decoded_log:"token0"::string as token0,
                 decoded_log:"token1"::string as token1,
                 decoded_log:"fee"::float / 1e6 as fee
-            from {{ chain }}_flipside.core.ez_decoded_event_logs
+            from 
+            {% if chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "blast" %}
+                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "bsc" %}
+                {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %}
             where
                 contract_address = lower('{{ token_address }}')
                 and event_name = 'PoolCreated'
@@ -22,7 +39,24 @@
         ),
         all_pool_events as (
             select t2.*, t1.tx_hash, t1.block_number, t1.decoded_log, t1.block_timestamp
-            from {{ chain }}_flipside.core.ez_decoded_event_logs t1
+            from 
+            {% if chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "blast" %}
+                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "bsc" %}
+                {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %} t1
             inner join
                 pairs_not_blacklisted t2 on lower(t1.contract_address) = lower(t2.pool)
             where
@@ -70,10 +104,42 @@
             from swaps t1
 
             left join
-                {{ chain }}_flipside.price.ez_prices_hourly t2
+                {% if chain == "arbitrum" %}
+                    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "avalanche" %}
+                    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "base" %}
+                    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "blast" %}
+                    {{ source('BLAST_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "bsc" %}
+                    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "ethereum" %}
+                    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "optimism" %}
+                    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "polygon" %}
+                    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% endif %} t2
                 on (lower(t1.token0) = lower(t2.token_address) and t2.hour = t1.hour)
             left join
-                {{ chain }}_flipside.price.ez_prices_hourly t3
+                {% if chain == "arbitrum" %}
+                    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "avalanche" %}
+                    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "base" %}
+                    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "blast" %}
+                    {{ source('BLAST_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "bsc" %}
+                    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "ethereum" %}
+                    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "optimism" %}
+                    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "polygon" %}
+                    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% endif %} t3
                 on (lower(t1.token1) = lower(t3.token_address) and t3.hour = t1.hour)
             where token1_decimals != 0 and token0_decimals != 0
         ),

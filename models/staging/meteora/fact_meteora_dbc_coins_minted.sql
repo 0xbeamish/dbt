@@ -7,12 +7,12 @@
 }}
 
 With mint AS (
-     SELECT 
+     SELECT
         block_timestamp,
         tx_id as tx_hash,
         mint as mint,
         mint_amount / POW(10, decimal) as amount,
-      FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_mint_actions') }} 
+      FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_mint_actions') }}
       where mint_authority = 'FhVo3mqL8PW5pH5U2CN4XE33DokiyZnUwuGpH2hmHLuM'
       and mint_amount IS NOT NULL
       {% if is_incremental() %}
@@ -22,17 +22,17 @@ With mint AS (
       {% endif %}
 ),
 type as (
-    SELECT 
+    SELECT
         tx_id as tx_hash,
         CASE
-          WHEN a.value::string = '5qWya6UjwWnGVhdSBL3hyZ7B45jbk6Byt1hwd7ohEGXE' 
+          WHEN a.value::string = '5qWya6UjwWnGVhdSBL3hyZ7B45jbk6Byt1hwd7ohEGXE'
             OR ai.value::string = '5qWya6UjwWnGVhdSBL3hyZ7B45jbk6Byt1hwd7ohEGXE' THEN 'Believe'
           WHEN a.value::string = '7rtiKSUDLBm59b1SBmD9oajcP8xE64vAGSMbAN5CXy1q'
             OR ai.value::string = '7rtiKSUDLBm59b1SBmD9oajcP8xE64vAGSMbAN5CXy1q' THEN 'Moonshot'
           WHEN a.value::string = 'BAGSB9TpGrZxQbEsrEznv5jXXdwyP6AXerN8aVRiAmcv'
             OR ai.value::string = 'BAGSB9TpGrZxQbEsrEznv5jXXdwyP6AXerN8aVRiAmcv' THEN 'Bags'
           WHEN a.value::string = '8rE9CtCjwhSmbwL5fbJBtRFsS3ohfMcDFeTTC7t4ciUA'
-            OR ai.value::string = '8rE9CtCjwhSmbwL5fbJBtRFsS3ohfMcDFeTTC7t4ciUA' THEN 'Jup' 
+            OR ai.value::string = '8rE9CtCjwhSmbwL5fbJBtRFsS3ohfMcDFeTTC7t4ciUA' THEN 'Jup'
           WHEN a.value::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H'
             OR ai.value::string = 'HW2Cg9ZYRGZRzXfdgc1pgGxdYduyVvYrYkg1H2PVLo1H' THEN 'Time.fun'
           ELSE 'Other'
@@ -41,7 +41,7 @@ type as (
         FROM {{ source('SOLANA_FLIPSIDE', 'fact_events') }} AS fe,
              LATERAL FLATTEN(input => fe.instruction:accounts) a,
              LATERAL FLATTEN(input => fe.inner_instruction:instructions) ii,
-             LATERAL FLATTEN(input => ii.value:accounts) ai  
+             LATERAL FLATTEN(input => ii.value:accounts) ai
         WHERE (
           LOWER(fe.program_id) = LOWER('dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN')
           OR ai.value::string = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN'
@@ -53,7 +53,7 @@ type as (
         and block_timestamp >= '2025-04-25'
       {% endif %}
 )
-SELECT 
+SELECT
     DISTINCT
     block_timestamp,
     t.type,

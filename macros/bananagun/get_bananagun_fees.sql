@@ -6,19 +6,84 @@
             ELSE TOKEN_ADDRESS END as token_address,
             PRICE as token_price
         FROM
-            {% if chain == 'solana' %}
-                {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                WHERE 1=1
-                AND BLOCKCHAIN = 'solana'
-            {% else %}
+            {% if chain == 'base' %}
+                {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                WHERE SYMBOL = 'ETH'
+                AND IS_NATIVE = TRUE
+            {% elif chain == 'blast' %}
+                {{ source('BLAST_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                WHERE SYMBOL = 'ETH'
+                AND IS_NATIVE = TRUE
+            {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 WHERE SYMBOL = 'ETH'
                 AND BLOCKCHAIN = 'ethereum'
                 AND IS_NATIVE = TRUE
+            {% elif chain == 'solana' %}
+                {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                WHERE 1=1
+                AND BLOCKCHAIN = 'solana'
             {% endif %}
     ),
     all_fees AS (
-        {% if chain == 'solana' %}
+        {% if chain == 'base' %}
+            SELECT
+                upper('{{ chain }}') as source,
+                TX_HASH as transaction_hash,
+                EVENT_INDEX as index,
+                (PC_DBT_DB.PROD.HEX_TO_INT(substr(DATA, 3, 64))) / pow(10, 18) as fee_amount,
+                BLOCK_TIMESTAMP,
+                fee_amount * tp.token_price as fee_usd
+            FROM
+                {{ source('BASE_FLIPSIDE', 'fact_event_logs') }} e
+                JOIN {{ ref('dim_bananagun_' ~ chain ~ '_contracts') }} c
+                    ON lower(e.ORIGIN_TO_ADDRESS) = lower(c.contract_address)
+                LEFT JOIN token_prices tp
+                    ON DATE_TRUNC('hour', e.BLOCK_TIMESTAMP) = tp.price_hour
+            WHERE
+                TOPICS[0] IN ('0x72015ace03712f361249380657b3d40777dd8f8a686664cab48afd9dbbe4499f','0x0c2a2f565c7774c59e49ef6b3c255329f4d254147e06e724d3a8569bb7bd21ad')
+                {% if is_incremental() %}
+                    AND BLOCK_TIMESTAMP > (SELECT dateadd('day', -3, MAX(BLOCK_TIMESTAMP)) FROM {{ this }})
+                {% endif %}
+        {% elif chain == 'blast' %}
+            SELECT
+                upper('{{ chain }}') as source,
+                TX_HASH as transaction_hash,
+                EVENT_INDEX as index,
+                (PC_DBT_DB.PROD.HEX_TO_INT(substr(DATA, 3, 64))) / pow(10, 18) as fee_amount,
+                BLOCK_TIMESTAMP,
+                fee_amount * tp.token_price as fee_usd
+            FROM
+                {{ source('BLAST_FLIPSIDE', 'fact_event_logs') }} e
+                JOIN {{ ref('dim_bananagun_' ~ chain ~ '_contracts') }} c
+                    ON lower(e.ORIGIN_TO_ADDRESS) = lower(c.contract_address)
+                LEFT JOIN token_prices tp
+                    ON DATE_TRUNC('hour', e.BLOCK_TIMESTAMP) = tp.price_hour
+            WHERE
+                TOPICS[0] IN ('0x72015ace03712f361249380657b3d40777dd8f8a686664cab48afd9dbbe4499f','0x0c2a2f565c7774c59e49ef6b3c255329f4d254147e06e724d3a8569bb7bd21ad')
+                {% if is_incremental() %}
+                    AND BLOCK_TIMESTAMP > (SELECT dateadd('day', -3, MAX(BLOCK_TIMESTAMP)) FROM {{ this }})
+                {% endif %}
+        {% elif chain == 'ethereum' %}
+            SELECT
+                upper('{{ chain }}') as source,
+                TX_HASH as transaction_hash,
+                EVENT_INDEX as index,
+                (PC_DBT_DB.PROD.HEX_TO_INT(substr(DATA, 3, 64))) / pow(10, 18) as fee_amount,
+                BLOCK_TIMESTAMP,
+                fee_amount * tp.token_price as fee_usd
+            FROM
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }} e
+                JOIN {{ ref('dim_bananagun_' ~ chain ~ '_contracts') }} c
+                    ON lower(e.ORIGIN_TO_ADDRESS) = lower(c.contract_address)
+                LEFT JOIN token_prices tp
+                    ON DATE_TRUNC('hour', e.BLOCK_TIMESTAMP) = tp.price_hour
+            WHERE
+                TOPICS[0] IN ('0x72015ace03712f361249380657b3d40777dd8f8a686664cab48afd9dbbe4499f','0x0c2a2f565c7774c59e49ef6b3c255329f4d254147e06e724d3a8569bb7bd21ad')
+                {% if is_incremental() %}
+                    AND BLOCK_TIMESTAMP > (SELECT dateadd('day', -3, MAX(BLOCK_TIMESTAMP)) FROM {{ this }})
+                {% endif %}
+        {% elif chain == 'solana' %}
             SELECT
                 'SOLANA' as source,
                 TX_ID as transaction_hash,
@@ -28,7 +93,7 @@
                 fee_amount * tp.token_price as fee_usd
             FROM
                 {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} ft
-                LEFT JOIN token_prices tp 
+                LEFT JOIN token_prices tp
                     ON DATE_TRUNC('hour', ft.BLOCK_TIMESTAMP) = tp.price_hour
                     AND ft.mint = tp.token_address
             WHERE
@@ -42,28 +107,9 @@
                 {% else %}
                     AND BLOCK_TIMESTAMP > '2023-12-30'
                 {% endif %}
-        {% else %}
-            SELECT
-                upper('{{ chain }}') as source,
-                TX_HASH as transaction_hash,
-                EVENT_INDEX as index,
-                (PC_DBT_DB.PROD.HEX_TO_INT(substr(DATA, 3, 64))) / pow(10, 18) as fee_amount,
-                BLOCK_TIMESTAMP,
-                fee_amount * tp.token_price as fee_usd
-            FROM
-                {{chain}}_FLIPSIDE.CORE.FACT_EVENT_LOGS e
-                JOIN {{ ref('dim_bananagun_' ~ chain ~ '_contracts') }} c 
-                    ON lower(e.ORIGIN_TO_ADDRESS) = lower(c.contract_address)
-                LEFT JOIN token_prices tp 
-                    ON DATE_TRUNC('hour', e.BLOCK_TIMESTAMP) = tp.price_hour
-            WHERE
-                TOPICS[0] IN ('0x72015ace03712f361249380657b3d40777dd8f8a686664cab48afd9dbbe4499f','0x0c2a2f565c7774c59e49ef6b3c255329f4d254147e06e724d3a8569bb7bd21ad')
-                {% if is_incremental() %}
-                    AND BLOCK_TIMESTAMP > (SELECT dateadd('day', -3, MAX(BLOCK_TIMESTAMP)) FROM {{ this }})
-                {% endif %}
         {% endif %}
     )
-    SELECT 
+    SELECT
         source,
         transaction_hash,
         index,

@@ -5,7 +5,24 @@ event_logs as(
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
-    from {{chain}}_flipside.core.ez_decoded_event_logs
+    from 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "gnosis" %}
+        {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
     where contract_address = lower('{{contract_address}}')
         and event_name = 'RewardsClaimed'
 )

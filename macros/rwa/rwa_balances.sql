@@ -5,7 +5,7 @@
 
 with
     rwa_balances as (
-        select 
+        select
             block_timestamp
             , t1.contract_address
             , symbol
@@ -30,13 +30,13 @@ with
                 and lower(t1.contract_address) = lower('{{ new_rwa_address }}')
             {% endif %}
             {% if is_incremental() and new_rwa_address == '' %}
-                    and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }}) 
+                    and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }})
             {% endif %}
     )
     {% if is_incremental() and new_rwa_address == '' %}
         --Get the most recent data in the existing table
         , stale_rwa_balances as (
-            select 
+            select
                 date as block_timestamp
                 , t.contract_address
                 , t.symbol
@@ -59,7 +59,7 @@ with
         from rwa_balances
         {% if is_incremental() and new_rwa_address == '' %}
             union
-            select 
+            select
                 block_timestamp
                 , contract_address
                 , symbol
@@ -67,17 +67,17 @@ with
                 , rwa_supply_native
             from stale_rwa_balances
         {% endif %}
-    ) 
+    )
     -- get the latest balance for each address for each date
     , balances as (
-        select 
+        select
             block_timestamp::date as date
             , contract_address
             , symbol
             , address
             , rwa_supply_native
         from (
-            select 
+            select
                 block_timestamp
                 , contract_address
                 , symbol
@@ -89,16 +89,16 @@ with
         where rn = 1
     )
     , date_range as (
-        select 
+        select
             min(block_timestamp)::date as date
             , contract_address
             , symbol
             , address
         from heal_balance_table
         group by contract_address, address, symbol
-        
-        union all   
-        
+
+        union all
+
         select
             dateadd(day, 1, date) as date
             , contract_address
@@ -114,12 +114,12 @@ with
             , contract_address
             , symbol
             , coalesce(
-                rwa_supply_native, 
+                rwa_supply_native,
                 LAST_VALUE(balances.rwa_supply_native ignore nulls) over (
                     partition by contract_address, address, symbol
                     order by date
                     rows between unbounded preceding and current row
-                ) 
+                )
             )  as rwa_supply_native
         from date_range
         left join balances using (date, contract_address, symbol, address)
@@ -131,13 +131,13 @@ with
             , st.contract_address
             , st.symbol
             , coalesce( d.price,
-                    case 
+                    case
                         when c.coingecko_id in (
-                                'blackrock-usd-institutional-digital-liquidity-fund', 
+                                'blackrock-usd-institutional-digital-liquidity-fund',
                                 'franklin-onchain-u-s-government-money-fund',
                                 'wisdomtree-government-money-market-digital-fund'
                                 )
-                            then 1  
+                            then 1
                         when c.coingecko_id = 'hashnote-usyc'
                             then coalesce(h.rate, 1)
                         when c.coingecko_id = 'ousg'

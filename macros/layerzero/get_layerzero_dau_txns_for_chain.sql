@@ -5,7 +5,25 @@
         , count(*) as txns
         , '{{chain}}' as chain
     from
-        {{chain}}_flipside.core.fact_event_logs
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "blast" %}
+            {{ source('BLAST_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "gnosis" %}
+            {{ source('GNOSIS_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'fact_event_logs') }}
+        {% endif %}
     where
         topics [0] in (
             '0xe8d23d927749ec8e512eb885679c2977d57068839d8cca1a85685dbbea0648f6',

@@ -1,7 +1,7 @@
 {% macro clean_goldsky_traces(chain) %}
 with
     raw_traces as (
-        select 
+        select
             parquet_raw:block_number::number as block_number
             , parquet_raw:block_timestamp::timestamp as block_timestamp
             , parquet_raw:block_hash::string as block_hash
@@ -28,7 +28,7 @@ with
             where block_timestamp::timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
-select 
+select
     block_number
     , block_timestamp
     , block_hash

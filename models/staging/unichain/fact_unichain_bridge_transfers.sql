@@ -11,7 +11,7 @@ with l1_decoded_data as (
     {{ get_decoded_l1_superchain_bridge_events('unichain', '0x81014F44b0a345033bB2b3B21C7a1A308B35fEeA', 'artemis') }}
 )
 , complete_transactions as (
-    select 
+    select
         block_timestamp
         , src_messaging_contract_address
         , dst_messaging_contract_address
@@ -74,7 +74,7 @@ select
     -- Add a flag to indicate data source for debugging/monitoring
     case when ct.block_timestamp is not null then 'complete_transactions' else 'l1_decoded' end as data_source
 from l1_decoded_data l1
-left join complete_transactions ct 
-    on l1.src_block_timestamp = ct.block_timestamp 
-    and l1.src_transaction_hash = ct.src_transaction_hash 
+left join complete_transactions ct
+    on l1.src_block_timestamp = ct.block_timestamp
+    and l1.src_transaction_hash = ct.src_transaction_hash
     and l1.src_event_index = ct.src_event_index

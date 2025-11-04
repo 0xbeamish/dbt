@@ -9,7 +9,7 @@ WITH ethereum_transfers AS (
         sum(amount) as incentives_amount_native,
         sum(amount_usd) as incentives_usd
     FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
-    WHERE 
+    WHERE
         contract_address = lower('0x6b3595068778dd592e39a122f4f5a5cf09c90fe2') -- SUSHI token
         AND from_address IN (
             lower('0xc2EdaD668740f1aA35E4D8f227fB8E17dcA888Cd'), -- MasterChef V1
@@ -22,7 +22,7 @@ WITH ethereum_transfers AS (
 
 -- Ethereum MasterChef V2 Harvest events
 ethereum_v2_harvest AS (
-    SELECT 
+    SELECT
         date_trunc('day', block_timestamp) as date,
         'ethereum' as chain,
         'SUSHI' as token,
@@ -32,7 +32,7 @@ ethereum_v2_harvest AS (
     LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         ON date_trunc('hour', e.block_timestamp) = p.hour
         AND p.token_address = lower('0x6B3595068778DD592e39A122f4f5a5cF09C90fE2')  -- SUSHI on Ethereum
-    WHERE 
+    WHERE
         e.contract_address = lower('0xEF0881eC094552b2e128Cf945EF17a6752B4Ec5d') -- MasterChef v2 on ethereum
         AND e.event_name = 'Harvest'
     GROUP BY 1, 2, 3
@@ -40,7 +40,7 @@ ethereum_v2_harvest AS (
 
 -- Arbitrum MiniChef Harvest events
 arbitrum_harvest AS (
-    SELECT 
+    SELECT
         date_trunc('day', block_timestamp) as date,
         'arbitrum' as chain,
         'SUSHI' as token,
@@ -50,7 +50,7 @@ arbitrum_harvest AS (
     LEFT JOIN {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         ON date_trunc('hour', e.block_timestamp) = p.hour
         AND p.token_address = lower('0xd4d42F0b6DEF4CE0383636770eF773390d85c61A')  -- SUSHI on Arbitrum
-    WHERE 
+    WHERE
         e.contract_address = lower('0xF4d73326C13a4Fc5FD7A064217e12780e9Bd62c3') -- MiniChef on Arbitrum
         AND e.event_name = 'Harvest'
     GROUP BY 1, 2, 3
@@ -58,7 +58,7 @@ arbitrum_harvest AS (
 
 -- Polygon MiniChef Harvest events
 polygon_harvest AS (
-    SELECT 
+    SELECT
         date_trunc('day', block_timestamp) as date,
         'polygon' as chain,
         'SUSHI' as token,
@@ -67,9 +67,9 @@ polygon_harvest AS (
     FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }} e
     LEFT JOIN {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         ON date_trunc('hour', e.block_timestamp) = p.hour
-        AND p.token_address = lower('0x0b3f868e0be5597d5db9feb59e1cadbb0fdda50a')  -- SUSHI on Polygon 
-    WHERE 
-        e.contract_address = lower('0x0769fd68dFb93167989C6f7254cd0D766Fb2841F') -- MiniChef on Polygon 
+        AND p.token_address = lower('0x0b3f868e0be5597d5db9feb59e1cadbb0fdda50a')  -- SUSHI on Polygon
+    WHERE
+        e.contract_address = lower('0x0769fd68dFb93167989C6f7254cd0D766Fb2841F') -- MiniChef on Polygon
         AND e.event_name = 'Harvest'
     GROUP BY 1, 2, 3
 ),

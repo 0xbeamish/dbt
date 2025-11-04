@@ -1,11 +1,11 @@
-{{ 
+{{
     config(
         materialized="table",
         snowflake_warehouse="BACKED_FINANCE",
     )
 }}
 
-SELECT 
+SELECT
     date
     , token
     , address

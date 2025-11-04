@@ -33,7 +33,7 @@ with hex_cte as (
         {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,582+1,16)") }}/1e6 as size_usd, -- position size fee
         {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,680+1,16)") }}/1e6 as fees_usd, --open fee
         {{ hex_to_base58("SUBSTRING(hex_data,454+1,64)") }} as owner, -- owner/trader address
-        {{ hex_to_base58("SUBSTRING(hex_data,243,64)") }} as mint, 
+        {{ hex_to_base58("SUBSTRING(hex_data,243,64)") }} as mint,
         {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,630+1,16)") }}/1e6 as price,
         hex_data
     FROM hex_cte
@@ -59,7 +59,7 @@ with hex_cte as (
                 619 + (CASE WHEN SUBSTRING(hex_data, 618, 1) = '1' THEN 16 ELSE 0 END),
                 16
             )"
-        ) }}/1e6 as price,        
+        ) }}/1e6 as price,
         hex_data
     FROM hex_cte
     WHERE substring(hex_data,1+16,16) = '409c2b4a6d83107f' -- DecreasePosition
@@ -74,19 +74,19 @@ with hex_cte as (
         {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,1+354,16)") }}/1e6 as size_usd, --close fee
         {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,1+564,16)") }}/1e6 as fee_usd, --close fee
         {{ hex_to_base58("SUBSTRING(hex_data,1+388,64)") }} as owner, -- owner/trader address
-        {{ hex_to_base58("SUBSTRING(hex_data,291,64)") }} as mint, 
+        {{ hex_to_base58("SUBSTRING(hex_data,291,64)") }} as mint,
         case when block_timestamp >= date('2023-10-16 07:33:16.000')
-                THEN {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,549,16)") }}/1e6 
+                THEN {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,549,16)") }}/1e6
             ELSE
-                {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,531,16)") }}/1e6 
+                {{ big_endian_hex_to_decimal("SUBSTRING(hex_data,531,16)") }}/1e6
         END as price,
-        hex_data    
+        hex_data
     FROM hex_cte
     WHERE substring(hex_data,1+16,16) IN ('68452084d423bf2f', '806547a880485654') --LiquidatePosition, LiquidateFullPosition
 
     UNION ALL
 
-    SELECT 
+    SELECT
         block_timestamp,
         tx_id,
         'instant inc' as type,
@@ -101,7 +101,7 @@ with hex_cte as (
 
     UNION ALL
 
-    SELECT 
+    SELECT
         block_timestamp,
         tx_id,
         'instant dec' as type,
@@ -129,4 +129,3 @@ SELECT
     price,
     hex_data
 FROM agg
-

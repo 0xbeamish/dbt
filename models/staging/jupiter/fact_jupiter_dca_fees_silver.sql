@@ -17,7 +17,7 @@ with hex_cte as(
     LATERAL FLATTEN(input => get_path(inner_instruction, 'instructions')) AS f
     where program_id = 'DCA265Vj8a9CEuX1eb1LWRnDT7uK6q1xMipnNyatn23M'
     {% if is_incremental() %}
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         and block_timestamp::date >= (select DATEADD('day', -3, max(date)) from {{ this }})
     {% else %}
         and block_timestamp::date > '2023-06-12'
@@ -40,7 +40,7 @@ SELECT
   SUM(p.price*ic.amount/pow(10, p.decimals)) as fees,
   -- we can back into volume since Jupiter DCA do charge a platform fees of 0.1% on order completion
   -- https://station.jup.ag/guides/dca/how-to-dca
-  SUM(p.price*ic.amount/pow(10, p.decimals)) / 0.001 as volume, 
+  SUM(p.price*ic.amount/pow(10, p.decimals)) / 0.001 as volume,
   COUNT(distinct ic.tx_id) as txns
 FROM
   processed_ic ic

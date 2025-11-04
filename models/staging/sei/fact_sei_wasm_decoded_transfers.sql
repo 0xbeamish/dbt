@@ -35,7 +35,7 @@ select
     j :amount :: STRING AS amount
 from base_atts
 WHERE event_type = 'transfer'
-group by 
+group by
     block_number
     , block_timestamp
     , transaction_hash

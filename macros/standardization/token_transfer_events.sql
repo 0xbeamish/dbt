@@ -1,9 +1,9 @@
 {% macro token_transfer_events(chain, realtime=False) %}
-with 
+with
     prices as ({{get_multiple_coingecko_price_with_latest(chain)}})
     , contract_addresses as (
-        select 
-            distinct 
+        select
+            distinct
             contract_address,
             symbol,
             decimals
@@ -29,7 +29,7 @@ with
             and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
-select 
+select
     block_timestamp
     , block_number
     , transaction_hash
@@ -46,6 +46,6 @@ from token_transfers
 left join prices
     on token_transfers.block_timestamp::date = prices.date
     and lower(token_transfers.contract_address) = lower(prices.contract_address)
-left join contract_addresses 
+left join contract_addresses
     on lower(token_transfers.contract_address) = lower(contract_addresses.contract_address)
 {% endmacro %}

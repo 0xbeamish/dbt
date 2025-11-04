@@ -1,6 +1,6 @@
 {% macro stargate_OFTReceived(chain)%}
 
-with 
+with
 usdc_prices as (
     select date as date, 'usdc' as symbol, shifted_token_price_usd as price
     from pc_dbt_db.prod.fact_coingecko_token_date_adjusted_gold
@@ -75,7 +75,7 @@ usdc_prices as (
 
 {% if chain == 'mantle' %}
     , events as (
-        select 
+        select
             CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time) as block_timestamp
             , tx_hash_hex as tx_hash
             , index as event_index
@@ -101,7 +101,7 @@ usdc_prices as (
     )
 {% elif chain in ('berachain') %}
     , events as (
-        select 
+        select
             block_timestamp
             , transaction_hash as tx_hash
             , event_index
@@ -127,7 +127,7 @@ usdc_prices as (
     )
 {% else %}
     , events as (
-        select 
+        select
             block_timestamp
             , tx_hash
             , event_index
@@ -143,10 +143,22 @@ usdc_prices as (
             , decimals
             , symbol
             , tx_succeeded
-        {% if chain in ('sei') %}
-            from {{chain}}_flipside.core_evm.fact_event_logs 
-        {% else %}
-            from {{chain}}_flipside.core.fact_event_logs 
+        {% if chain == "sei" %}
+            from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_event_logs') }}
+        {% elif chain == "arbitrum" %}
+            from {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "avalanche" %}
+            from {{ source('AVALANCHE_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "base" %}
+            from {{ source('BASE_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "bsc" %}
+            from {{ source('BSC_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "ethereum" %}
+            from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "optimism" %}
+            from {{ source('OPTIMISM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "polygon" %}
+            from {{ source('POLYGON_FLIPSIDE', 'fact_event_logs') }}
         {% endif %}
         inner join {{ref("dim_stargate_v2_"~ chain~"_assets")}} on lower(contract_address) = lower(stargate_implementation_pool)
         where topics [0] :: STRING = '0xefed6d3500546b29533b128a29e3a94d70788727f0507505ac12eaf2e578fd9c'
@@ -173,12 +185,12 @@ select
     , amount_received_ld as amount_received_native
     , amount_received_ld / pow(10, events.decimals) as amount_received_adjusted
     , coalesce(
-        price, 
+        price,
         case when lower(token_address) in ('0x3894085ef7ff0f0aedf52e2a2704928d1ec074f1', '0xb75d0b03c06a926e488e2659df1a861f860bd3d1') then 1 end
     ) * amount_received_ld / pow(10, events.decimals) as amount_received
     , events.tx_succeeded
     , coalesce(
-        price, 
+        price,
         case when lower(token_address) in ('0x3894085ef7ff0f0aedf52e2a2704928d1ec074f1', '0xb75d0b03c06a926e488e2659df1a861f860bd3d1') then 1 end
     ) as price
 from events

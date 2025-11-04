@@ -1,4 +1,4 @@
- {% macro across_v2_decode_filled_relay(chain, spot_fee_contract) %}       
+ {% macro across_v2_decode_filled_relay(chain, spot_fee_contract) %}
         select
             contract_address as messaging_contract_address,
             block_timestamp,
@@ -15,7 +15,18 @@
             decoded_log:"relayerFeePct"::integer / 1e18 as relayer_fee_pct,
             decoded_log:"message"::string as message,
             '{{ chain }}' as chain
-        from {{chain}}_flipside.core.ez_decoded_event_logs
+        from
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
         where
             event_name = 'FilledRelay' and block_timestamp < '2025-02-07'
             and
@@ -28,7 +39,7 @@
             {% endif %}
 {% endmacro %}
 
-{% macro across_v2_rpc_decode_filled_relay(chain) %}       
+{% macro across_v2_rpc_decode_filled_relay(chain) %}
     WITH extraction_dates as (
         select
             date_trunc('day', flat_json.value:"block_timestamp"::timestamp) as date,

@@ -18,7 +18,7 @@ select
     'base' as chain
 from base_data
 where base_data.date < to_date(sysdate())
-{% if is_incremental() %} 
+{% if is_incremental() %}
     and base_data.date >= (
         select dateadd('day', -3, max(date))
         from {{ this }}

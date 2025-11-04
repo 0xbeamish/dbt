@@ -34,7 +34,12 @@ with
             , to_address
             , value_precise_raw::float as value_raw
             , value_raw / 1e18 as value_native
-        from {{ chain }}_flipside.core.fact_traces
+        from 
+            {% if chain == 'base' %}
+                {{ source('BASE_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+            {% endif %}
         where tx_succeeded
             and trace_succeeded
             and type not in ('DELEGATECALL', 'STATICCALL')
@@ -53,14 +58,25 @@ with
             , to_address
             , gas_used * gas_price::float as value_raw
             , gas_used * gas_price::float / 1e9 as value_native
-        from {{ chain }}_flipside.core.fact_transactions
-        left join {{ chain }}_flipside.core.fact_blocks using (block_number)
+        from 
+            {% if chain == 'base' %}
+                {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
+            {% endif %}
+        left join 
+            {% if chain == 'base' %}
+                {{ source('BASE_FLIPSIDE', 'fact_blocks') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_blocks') }}
+            {% endif %}
+            using (block_number)
         {% if is_incremental() %}
             where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
 )
 
-select 
+select
     block_timestamp
     , block_number
     , transaction_hash
@@ -71,20 +87,19 @@ select
     , to_address
     , value_raw::float as amount_raw
     , value_native::float as amount_native
-    , case 
+    , case
         -- No pricing for Ethereum Genesis transactions
-        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then value_native::float * coalesce(price, .31) 
+        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then value_native::float * coalesce(price, .31)
         else value_raw::float * price
     end as amount
-    , case 
+    , case
         -- No pricing for Ethereum Genesis transactions
-        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then coalesce(price, .31) 
+        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then coalesce(price, .31)
         else price
     end as price
 from native_transfers
-left join prices 
+left join prices
     on native_transfers.block_timestamp::date = prices.date
 left join {{ref("dim_chain_id_mapping")}} on chain_name = '{{chain}}'
 where block_timestamp::date < to_date(sysdate()) and amount_raw > 0
 {% endmacro %}
-

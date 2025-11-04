@@ -32,7 +32,7 @@ with
         where
             event_type ='message' and attribute_key = 'action' and attribute_value = '/seiprotocol.seichain.evm.MsgEVMTransaction'
         {% if is_incremental() %}
-            AND 
+            AND
              (CONVERT_TIMEZONE('UTC', block_timestamp) >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
              or CONVERT_TIMEZONE('UTC', _ingested_at) >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
              )

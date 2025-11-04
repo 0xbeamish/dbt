@@ -8,7 +8,7 @@
 }}
 
 WITH transfers as (
-    select 
+    select
         block_timestamp,
         block_number,
         tx_hash,
@@ -19,10 +19,10 @@ WITH transfers as (
         contract_address as token_address,
         amount_usd
     from {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
-    where to_address != from_address 
+    where to_address != from_address
         and lower(from_address) != lower('0x0000000000000000000000000000000000000000')
         and lower(to_address) != lower('0x0000000000000000000000000000000000000000')
-        {% if is_incremental() %} 
+        {% if is_incremental() %}
             and block_timestamp >= (
                 select dateadd('day', -3, max(block_timestamp))
                 from {{ this }}
@@ -32,9 +32,9 @@ WITH transfers as (
 
 filtered_transfers as (
     {{ get_token_transfers_filtered_v2(
-        chain='arbitrum', 
-        transfers_table='transfers', 
-        limit_number=1000, 
+        chain='arbitrum',
+        transfers_table='transfers',
+        limit_number=1000,
         blacklist=(
             "0xed3fb761414da74b74f33e5c5a1f78104b188dfc",
             "0x7c82a23b4c48d796dee36a9ca215b641c6a8709d",
@@ -46,7 +46,7 @@ filtered_transfers as (
     }}
 )
 
-SELECT 
+SELECT
     block_timestamp,
     block_number,
     tx_hash,

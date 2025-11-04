@@ -4,11 +4,11 @@
     snowflake_warehouse="STELLAR",
 ) }}
 
-with 
+with
     prices as ({{get_multiple_coingecko_price_with_latest("stellar")}})
     , contract_addresses as (
-        select 
-            distinct 
+        select
+            distinct
             contract_address,
             symbol,
             decimals
@@ -53,7 +53,7 @@ from token_transfers
 left join prices
     on token_transfers.block_timestamp::date = prices.date
     and lower(token_transfers.contract_address) = lower(prices.contract_address)
-left join contract_addresses 
+left join contract_addresses
     on lower(token_transfers.contract_address) = lower(contract_addresses.contract_address)
 where amount_raw > 0
 and (from_address is not null or to_address is not null)

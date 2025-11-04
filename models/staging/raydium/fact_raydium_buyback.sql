@@ -8,7 +8,7 @@
 
 select date_trunc('day', block_timestamp) as date
     , mint as token_mint_address
-    , sum(amount) as amount_raw -- RAY amount 
+    , sum(amount) as amount_raw -- RAY amount
 from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
 where 1=1
     and mint = '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R' -- RAY
@@ -17,7 +17,7 @@ where 1=1
 {% if is_incremental() %}
     AND block_timestamp::date >= (select dateadd('day', -3, max(date)) from {{ this }})
 {% else %}
-    AND block_timestamp::date >= date('2022-04-22') 
+    AND block_timestamp::date >= date('2022-04-22')
 {% endif %}
 
 group by 1,2

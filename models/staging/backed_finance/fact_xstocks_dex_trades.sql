@@ -1,4 +1,4 @@
-{{ 
+{{
     config(
         materialized="incremental",
         incremental_strategy="merge",
@@ -8,18 +8,18 @@
     )
 }}
 
-WITH 
+WITH
     all_transfers_from_xstocks_pool AS (
         SELECT DISTINCT
             DATE(t.block_timestamp) AS date,
             x.application_id,
             t.transaction_hash,
             t.transaction_hash || '.' || t.event_index AS unique_id,
-            t.from_address, 
+            t.from_address,
             t.to_address,
             t.contract_address,
             t.amount_native AS amount_native,
-            t.amount AS amount, 
+            t.amount AS amount,
             t.price AS price
         FROM {{ ref("fact_solana_token_transfers") }} t
         INNER JOIN {{ ref("dim_xstocks_token_pool_accounts") }} x
@@ -33,11 +33,11 @@ WITH
             DATE(t.block_timestamp) AS date,
             x.application_id,
             t.transaction_hash,
-            t.from_address, 
+            t.from_address,
             t.to_address,
             t.contract_address,
             t.amount_native AS amount_native,
-            t.amount AS amount, 
+            t.amount AS amount,
             t.price AS price
         FROM {{ ref("fact_solana_token_transfers") }} t
         INNER JOIN {{ ref("dim_xstocks_token_pool_accounts") }} x
@@ -48,7 +48,7 @@ WITH
     )
 SELECT DISTINCT
     t_from.date,
-    t_from.application_id AS application_id, 
+    t_from.application_id AS application_id,
     t_from.unique_id,
     t_from.transaction_hash,
     COALESCE(t_from.from_address, t_to.to_address) AS pool_address,

@@ -1,4 +1,4 @@
-{{ 
+{{
     config(
         materialized="incremental",
         incremental_strategy="merge",
@@ -47,16 +47,16 @@ with
             , balance_native
         from address_balances
 
-    ) 
+    )
     , balances as (
-        select 
+        select
             block_timestamp::date as date
             , contract_address
             , address
             , balance_raw
             , balance_native
         from (
-            select 
+            select
                 block_timestamp
                 , contract_address
                 , address
@@ -68,14 +68,14 @@ with
         where rn = 1
     )
     , date_range as (
-        select 
+        select
             min(block_timestamp)::date as date
             , contract_address
             , address
         from heal_balance_table
         group by contract_address, address
 
-        union all   
+        union all
 
         select
             dateadd(day, 1, date) as date
@@ -90,26 +90,26 @@ with
             , address
             , contract_address
             , coalesce(
-                balance_raw, 
+                balance_raw,
                 LAST_VALUE(balances.balance_raw ignore nulls) over (
                     partition by contract_address, address
                     order by date
                     rows between unbounded preceding and current row
-                ) 
+                )
             )  as balance_raw
             , coalesce(
-                balance_native, 
+                balance_native,
                 LAST_VALUE(balances.balance_native ignore nulls) over (
                     partition by contract_address, address
                     order by date
                     rows between unbounded preceding and current row
-                ) 
+                )
             )  as balance_native
         from date_range
         left join balances using (date, contract_address, address)
     )
     , prices as (
-        select hour::date as date, token_address as contract_address, symbol, avg(price) as price 
+        select hour::date as date, token_address as contract_address, symbol, avg(price) as price
         from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         where token_address in (select address from {{ ref("xstocks_tokens") }})
         group by 1, 2, 3
@@ -129,10 +129,10 @@ with
         from historical_supply_by_address_balances
         left join prices using (date, contract_address)
     )
-select 
+select
     date
     , contract_address
-    , symbol AS token 
+    , symbol AS token
     , address
     , balance_raw
     , balance_native

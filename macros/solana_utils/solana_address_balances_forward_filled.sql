@@ -36,7 +36,7 @@ WITH address_balances AS (
     -- Setting block_timestamp as min_date is fine because it is 00:00:00 so any overlap will prefer the later timestamp
     {% if start_date == min_date %}
         stale_balances AS (
-            SELECT 
+            SELECT
                 ab.address,
                 CASE
                     WHEN ab.contract_address = 'native_token' THEN 'solana:5eykt4usfv8p8njdtrepy1vzqkqzkvdp:native'
@@ -53,7 +53,7 @@ WITH address_balances AS (
     {% else %}
         -- If user inputs start date is not the min date, then we just overlap T-1
         stale_balances AS (
-            select 
+            select
                 date as block_timestamp
                 , t.contract_address
                 , t.address
@@ -66,7 +66,7 @@ WITH address_balances AS (
 {% elif is_incremental() %}
     -- This is the base incremental case where we look at T-3
     stale_balances as (
-        select 
+        select
             date as block_timestamp
             , t.contract_address
             , t.address
@@ -88,7 +88,7 @@ heal_balance_table as (
         , balance_native
     from address_balances
     union all
-    select 
+    select
         block_timestamp
         , contract_address
         , address
@@ -97,16 +97,16 @@ heal_balance_table as (
     from stale_balances
     -- in the conditions above, if a user does not full/incremental refresh with start + end date OR incremental refresh for current day
     -- then this will break because stale_balances won't be valid. THIS IS INTENDED.
-), 
+),
 balances as (
-    select 
+    select
         block_timestamp::date as date
         , contract_address
         , address
         , balance_raw
         , balance_native
     from (
-        select 
+        select
             block_timestamp
             , contract_address
             , address
@@ -116,19 +116,19 @@ balances as (
         from heal_balance_table
     )
     where rn = 1
-), 
+),
 date_spine AS (
     SELECT
         DATEADD(DAY, ROW_NUMBER() OVER (ORDER BY NULL) - 1, DATE '2015-01-01') AS date
     FROM TABLE(GENERATOR(ROWCOUNT => 5000)) -- has to be a fixed constant
 ),
 date_range AS (
-    SELECT 
+    SELECT
         ds.date,
         min_dates.contract_address,
         min_dates.address
     FROM (
-        SELECT 
+        SELECT
             contract_address,
             address,
             MIN(block_timestamp)::DATE AS start_date
@@ -136,7 +136,7 @@ date_range AS (
         GROUP BY contract_address, address
     ) min_dates
     JOIN date_spine ds
-        ON ds.date BETWEEN min_dates.start_date 
+        ON ds.date BETWEEN min_dates.start_date
         {% if start_date and end_date %}
             AND to_date('{{ end_date }}')
         {% elif is_incremental() %}
@@ -150,25 +150,25 @@ historical_supply_by_address_balances as (
         , address
         , contract_address
         , coalesce(
-            balance_raw, 
+            balance_raw,
             LAST_VALUE(balances.balance_raw ignore nulls) over (
                 partition by contract_address, address
                 order by date
                 rows between unbounded preceding and current row
-            ) 
+            )
         )  as balance_raw
         , coalesce(
-            balance_native, 
+            balance_native,
             LAST_VALUE(balances.balance_native ignore nulls) over (
                 partition by contract_address, address
                 order by date
                 rows between unbounded preceding and current row
-            ) 
+            )
         )  as balance_native
     from date_range
     left join balances using (date, contract_address, address)
-), 
-prices as ({{ get_multiple_coingecko_price_with_latest('solana') }} ), 
+),
+prices as ({{ get_multiple_coingecko_price_with_latest('solana') }} ),
 address_balances_with_prices as (
     select
         b.date
@@ -184,7 +184,7 @@ address_balances_with_prices as (
         on b.date = p.date
         and lower(b.contract_address) = lower(p.contract_address)
 )
-select 
+select
     date
     , contract_address
     , symbol

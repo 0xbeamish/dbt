@@ -18,7 +18,16 @@
                 TRY_TO_NUMBER(DECODED_LOG:notionalVolume::STRING) AS notional_volume,
                 DECODED_LOG:maker::STRING AS maker,
                 DECODED_LOG:taker::STRING AS taker
-            FROM {{ source(chain | upper ~ '_FLIPSIDE', 'ez_decoded_event_logs') }}
+            FROM 
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'bsc' %}
+                    {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% endif %}
             WHERE event_name = 'OrderFilledV2'
             AND lower(contract_address) = lower('{{ router_address }}')
             AND DECODED_LOG:notionalVolume IS NOT NULL

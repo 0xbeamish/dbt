@@ -38,7 +38,7 @@ with
         group by date
     ),
     prices as ({{ get_coingecko_price_with_latest("sei-network") }})
-select 
+select
     daily.date
     , 'sei' as chain
     , avg_tps as wasm_avg_tps

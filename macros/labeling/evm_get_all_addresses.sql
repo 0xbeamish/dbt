@@ -2,7 +2,22 @@
     -- We are grabbing trace-level addresses instead of transaction-level addresses for all EVM-based chains
     WITH source_data AS (
         SELECT from_address, to_address, type, modified_timestamp as last_updated
-        FROM {{ chain }}_flipside.core.fact_traces
+        FROM 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'avalanche' %}
+                {{ source('AVALANCHE_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'base' %}
+                {{ source('BASE_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'bsc' %}
+                {{ source('BSC_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'optimism' %}
+                {{ source('OPTIMISM_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE', 'fact_traces') }}
+            {% endif %}
         {% if is_incremental() %}
             WHERE modified_timestamp > (SELECT MAX(last_updated) FROM {{ this }})
         {% endif %}

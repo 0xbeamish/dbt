@@ -1,5 +1,5 @@
 {% macro clean_goldsky_events_v2(chain, realtime=False) %}
-with 
+with
 data as (
     select
         parquet_raw:block_number::integer as block_number

@@ -8,7 +8,16 @@
             , tx_hash
             , value 
             , row_number() over (partition by to_address order by block_timestamp, trace_index) as rn 
-        from {{ chain }}_flipside.core.fact_traces
+        from 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'base' %}
+                {{ source('BASE_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'optimism' %}
+                {{ source('OPTIMISM_FLIPSIDE', 'fact_traces') }}
+            {% endif %}
         where trace_succeeded = true 
         and value > 0
         {% if is_incremental() %}

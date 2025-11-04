@@ -1,4 +1,5 @@
-{% macro stargate_fees(chain, fees_contract_address, token_address) %} 
+-- Not currently used
+{% macro stargate_fees(chain, fees_contract_address, token_address) %}
 
 WITH dvn_fees AS (
     SELECT
@@ -6,7 +7,22 @@ WITH dvn_fees AS (
         tx_hash,
         contract_address,
         max_by(decoded_log:"fees"[0] / 1e18, date) as dvnFees
-    FROM {{chain}}_flipside.core.ez_decoded_event_logs
+    FROM 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
     WHERE lower(contract_address) = lower('{{fees_contract_address}}') and decoded_log:"fees"[0] is not null
     GROUP BY 1, 2, 3
 
@@ -17,9 +33,24 @@ executor_fees AS (
         tx_hash,
         contract_address,
         max_by(decoded_log:"fee" / 1e18, date) as executorFees
-    FROM {{chain}}_flipside.core.ez_decoded_event_logs
-    WHERE lower(contract_address) = lower('{{fees_contract_address}}') 
-    AND event_name = 'ExecutorFeePaid' 
+    FROM 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
+    WHERE lower(contract_address) = lower('{{fees_contract_address}}')
+    AND event_name = 'ExecutorFeePaid'
     AND decoded_log:"fee" / 1e18 < 10 -- To remove outliers
     GROUP BY 1, 2, 3
 ),
@@ -29,7 +60,22 @@ daily_prices AS (
     SELECT
         date_trunc('day', hour) AS date,
         avg(price) AS avg_price
-    FROM {{chain}}_flipside.price.ez_prices_hourly
+    FROM 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% endif %}
     WHERE token_address = lower('{{token_address}}')
     GROUP BY 1
 )
@@ -38,7 +84,22 @@ daily_prices AS (
     SELECT
         date_trunc('day', hour) AS date,
         avg(price) AS avg_price
-    FROM {{chain}}_flipside.price.ez_prices_hourly
+    FROM 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% endif %}
     WHERE is_native = true
     GROUP BY 1
 )

@@ -11,7 +11,9 @@ WITH dates AS (
     SELECT
         DISTINCT DATE(hour) AS date
     FROM
-        {{ chain }}_flipside.price.ez_prices_hourly
+        {% if chain == 'ethereum' %}
+            {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+        {% endif %}
     WHERE
         hour > date('{{earliest_date}}')
 )
@@ -32,7 +34,10 @@ WITH dates AS (
         MAX_BY({%if chain == 'solana' %}amount{% else %}balance_token{% endif %} / pow(10, coalesce(decimals_adj,18)), block_timestamp) AS balance_daily
     FROM
         {{ref('fact_' ~ chain ~ '_address_balances_by_token')}} b
-        LEFT JOIN {{ chain }}_flipside.price.ez_asset_metadata t on t.token_address = b.contract_address
+        LEFT JOIN 
+            {% if chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
+            {% endif %} t on t.token_address = b.contract_address
     WHERE 1=1
         {% if addresses is string %}
             AND LOWER(address) = '{{ addresses }}'
@@ -117,13 +122,19 @@ WITH dates AS (
         fb.balance_daily * COALESCE(price_adj, 0) AS usd_balance
     FROM
         full_balances fb
-        LEFT JOIN {{ chain }}_flipside.price.ez_prices_hourly p ON 
+        LEFT JOIN 
+            {% if chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %} p ON 
                 (
                     p.hour = fb.date
                     AND fb.contract_address = p.token_address
                 )
         -- left join native token price
-        LEFT JOIN {{ chain }}_flipside.price.ez_prices_hourly native_token ON
+        LEFT JOIN 
+            {% if chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %} native_token ON
                 (
                     native_token.hour = fb.date 
                     AND (lower(native_token.token_address) is null AND fb.contract_address = 'native_token')

@@ -9,7 +9,7 @@ WITH pendle_assets AS (
         pt_address,
         sy_address,
         yield_token
-    FROM 
+    FROM
         {{ref('fact_pendle_sy_info')}}
     LEFT JOIN {{ref('dim_pendle_' ~ chain ~ '_market_metadata')}} USING(sy_address)
     WHERE yield_token is not null
@@ -26,7 +26,7 @@ SELECT
     , DECODED_LOG:id::string AS market_id
     , DECODED_LOG:onBehalf::string AS on_behalf
 FROM {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
-LEFT JOIN {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m ON lower(m.market_id) = lower(e.DECODED_LOG:id::string) 
+LEFT JOIN {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m ON lower(m.market_id) = lower(e.DECODED_LOG:id::string)
 LEFT JOIN {{ref('dim_coingecko_token_map')}} d ON lower(m.collateral_token) = lower(d.contract_address)
 {% if chain not in no_pendle_chains %}
 LEFT JOIN pendle_assets p ON pt_address = collateral_token
@@ -34,7 +34,7 @@ LEFT JOIN {{ref('dim_coingecko_token_map')}} d2 ON lower(p.yield_token) = lower(
 {% endif %}
 WHERE lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 AND event_name = 'SupplyCollateral'
-AND 
+AND
     (
     d.chain='{{ chain }}'
     {% if chain not in no_pendle_chains %}

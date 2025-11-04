@@ -17,7 +17,16 @@
             decoded_log:tokenOut::string as token_out,
             decoded_log:amountIn::number as amount_in,
             decoded_log:amountOut::number as amount_out
-        FROM {{ source((chain | upper) ~ '_FLIPSIDE', 'ez_decoded_event_logs') }}
+        FROM 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'gnosis' %}
+                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %}
         WHERE contract_address = lower('0xBA12222222228d8Ba445958a75a0704d566BF2C8')
         AND event_name = 'Swap'
         AND tx_succeeded = TRUE
@@ -33,7 +42,16 @@
             price,
             decimals,
             symbol
-        FROM {{ source((chain | upper) ~ '_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+        FROM 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'gnosis' %}
+                {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %}
         WHERE blockchain = '{{ chain }}'
         AND token_address IS NOT NULL
         QUALIFY ROW_NUMBER() OVER (PARTITION BY token_address, hour ORDER BY modified_timestamp DESC) = 1

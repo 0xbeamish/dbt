@@ -18,7 +18,16 @@
         end as trading_volume,
         decoded_log:"trader"::string as trader,
         '{{ chain }}' as chain
-    from {{ chain }}_flipside.core.ez_decoded_event_logs
+    from 
+        {% if chain == 'arbitrum' %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'avalanche' %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'bsc' %}
+            {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'optimism' %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
     where
         contract_address = lower('{{ liquidity_contract }}')
         and (event_name in ('ClosePosition', 'OpenPosition'))

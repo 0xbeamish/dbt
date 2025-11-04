@@ -9,7 +9,22 @@
         tx_hash,
         -1 as trace_index,
         -1 as event_index
-    from {{ chain }}_flipside.core.fact_transactions as t
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
+    {% elif chain == "blast" %}
+        {{ source('BLAST_FLIPSIDE', 'fact_transactions') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }}
+    {% endif %} as t
     where
         to_date(block_timestamp) < to_date(sysdate())
         and (tx_succeeded or tx_fee > 0)
@@ -30,7 +45,22 @@
         tx_hash,
         -1 as trace_index,
         event_index
-    from {{ chain }}_flipside.core.ez_token_transfers
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "blast" %}
+        {{ source('BLAST_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }}
+    {% endif %}
     where
         to_date(block_timestamp) < to_date(sysdate())
         and from_address <> lower('0x0000000000000000000000000000000000000000')
@@ -50,7 +80,22 @@
         tx_hash,
         trace_index,
         -1 as event_index
-    from {{ chain }}_flipside.core.ez_native_transfers
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "blast" %}
+        {{ source('BLAST_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_native_transfers') }}
+    {% endif %}
     where
         to_date(block_timestamp) < to_date(sysdate())
         and from_address <> lower('0x0000000000000000000000000000000000000000')
@@ -71,7 +116,22 @@
             tx_hash,
             -1 as trace_index,
             event_index
-        from {{ chain }}_flipside.core.ez_decoded_event_logs
+        from
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "blast" %}
+            {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
         where
             event_name = 'Withdrawal'
             and contract_address = lower('{{ wrapped_native_token_address }}')

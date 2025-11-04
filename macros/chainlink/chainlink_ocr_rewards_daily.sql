@@ -6,7 +6,22 @@ with
             , max(operator_name) as operator_name
             , max(reward_evt_transfer.block_timestamp) as evt_block_time
             , max(reward_evt_transfer.amount) as token_value
-        from {{chain}}_flipside.core.ez_token_transfers reward_evt_transfer
+        from 
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "gnosis" %}
+            {{ source('GNOSIS_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }}
+        {% endif %} reward_evt_transfer
         right join {{ ref('fact_chainlink_'~chain~'_ocr_reward_transmission_logs') }} ocr_reward_transmission_logs 
             on lower(ocr_reward_transmission_logs.contract_address) = lower(reward_evt_transfer.from_address)
         left join {{ ref('dim_chainlink_'~chain~'_ocr_operator_admin_meta') }} ocr_operator_admin_meta 

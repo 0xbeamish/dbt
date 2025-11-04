@@ -5,7 +5,7 @@
     )
 }}
 
-with 
+with
 min_date as (
     select min(block_time) as start_timestamp, from_hex as from_address
     from {{ source("sei_dune", "transactions") }}
@@ -19,7 +19,7 @@ new_users as (
     group by 1
 ),
 daa_txns as (
-    select 
+    select
         date_trunc('day', block_time) as date,
         count(distinct hash_hex) as txns,
         count(distinct hash_hex) / 86400 as avg_tps,
@@ -32,7 +32,7 @@ daa_txns as (
     group by date
 ),
 tx_fee as (
-    select 
+    select
         date_trunc('day', block_time) as date
         , sum((gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0)) / 1e18 as gas
         from {{ source("sei_dune", "transactions") }}

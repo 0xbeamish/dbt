@@ -7,7 +7,7 @@
 }}
 
 with deposit_events AS (
-    select 
+    select
         block_number
         , tx_hash
         , block_timestamp
@@ -24,7 +24,7 @@ with deposit_events AS (
 )
 
 , withdraw_events AS (
-    select 
+    select
         block_number
         , tx_hash
         , block_timestamp
@@ -56,9 +56,9 @@ select
     , u.tx_hash as transaction_hash
     , u.account_address
     , u.amount / pow(10, contracts.num_decimals) AS amount_asset
-    , case 
-        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(u.token_address, '0x', ''), '0:', '')) 
-        else ca.chain_agnostic_id || ':' || replace(replace(u.token_address, '0x', ''), '0:', '') 
+    , case
+        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(u.token_address, '0x', ''), '0:', ''))
+        else ca.chain_agnostic_id || ':' || replace(replace(u.token_address, '0x', ''), '0:', '')
     end as asset_id
     , contracts.symbol AS asset_symbol
     , 'aptos' as chain_name

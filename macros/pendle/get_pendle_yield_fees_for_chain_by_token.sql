@@ -35,7 +35,13 @@
                 yt.sy_address,
                 decoded_log:amountInterestFee::number / pow(10, decimals) as fee_sy_amount
             FROM
-                {{ chain }}_flipside.core.ez_decoded_event_logs l
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% endif %} l
                 LEFT JOIN yt_addresses yt ON yt.yt_address = l.contract_address
                 LEFT JOIN sy_tokens s on s.sy_address = yt.sy_address and l.block_timestamp::date = s.date
             WHERE event_name = 'CollectInterestFee'
@@ -82,7 +88,14 @@
                 f.yield_fee_converted * p.price as yield_fee_usd
             FROM 
                 converted_fees f
-                LEFT JOIN {{ chain }}_flipside.price.ez_prices_hourly p 
+                LEFT JOIN 
+                    {% if chain == 'arbitrum' %}
+                        {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {% elif chain == 'ethereum' %}
+                        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {% elif chain == 'optimism' %}
+                        {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {% endif %} p 
                     ON p.hour = date_trunc('hour', f.block_timestamp) 
                     AND lower(p.token_address) = lower(f.underlying_address)
         )

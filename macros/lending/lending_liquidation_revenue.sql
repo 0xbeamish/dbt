@@ -14,7 +14,24 @@ liquidator_events as (
     {% if chain in ['plasma', 'linea'] %}
     from {{ ref('fact_' ~ chain ~ '_decoded_events')}}
     {% else %}
-    from {{chain}}_flipside.core.ez_decoded_event_logs 
+    from 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "gnosis" %}
+        {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
     {% endif %}
     where event_name = 'LiquidationCall'
         and contract_address = lower('{{contract_address}}')
@@ -54,10 +71,44 @@ left join prices debt_price
 
 {% else %}
 
-left join {{chain}}_flipside.price.ez_prices_hourly collateral_price
+left join 
+{% if chain == "arbitrum" %}
+    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "avalanche" %}
+    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "base" %}
+    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "bsc" %}
+    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "ethereum" %}
+    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "gnosis" %}
+    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "optimism" %}
+    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "polygon" %}
+    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% endif %} collateral_price
     on lower(collateral_asset) = lower(collateral_price.token_address)
         and date_trunc(hour, block_timestamp) = hour
-left join {{chain}}_flipside.price.ez_prices_hourly debt_price
+left join 
+{% if chain == "arbitrum" %}
+    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "avalanche" %}
+    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "base" %}
+    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "bsc" %}
+    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "ethereum" %}
+    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "gnosis" %}
+    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "optimism" %}
+    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% elif chain == "polygon" %}
+    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+{% endif %} debt_price
     on lower(debt_asset) = lower(debt_price.token_address)
         and date_trunc(hour, block_timestamp) = debt_price.hour
 

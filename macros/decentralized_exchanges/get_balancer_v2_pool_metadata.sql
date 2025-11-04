@@ -5,7 +5,16 @@
         SELECT 
             decoded_log:poolId::string as pool_id,
             decoded_log:poolAddress::string as pool_address
-        FROM {{ source((chain | upper) ~ '_FLIPSIDE', 'ez_decoded_event_logs') }}
+        FROM 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'gnosis' %}
+                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %}
         WHERE contract_address = lower('0xBA12222222228d8Ba445958a75a0704d566BF2C8') -- Vault
         AND event_name = 'PoolRegistered'
     ),
@@ -15,7 +24,16 @@
         SELECT 
             decoded_log:poolId::string as pool_id,
             decoded_log:tokens as token_addresses
-        FROM {{ source((chain | upper) ~ '_FLIPSIDE', 'ez_decoded_event_logs') }}
+        FROM 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'gnosis' %}
+                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %}
         WHERE contract_address = lower('0xBA12222222228d8Ba445958a75a0704d566BF2C8')
         AND event_name = 'TokensRegistered'
     )

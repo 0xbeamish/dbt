@@ -60,7 +60,7 @@ with
         from {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
         where
             to_address in (select contract_address from v1_contracts)
-            and input = '0xc01e1bd6'  -- l1Token call 
+            and input = '0xc01e1bd6'  -- l1Token call
         group by 1, 2
     )
 

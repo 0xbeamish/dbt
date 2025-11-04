@@ -1,5 +1,5 @@
 {% macro clean_goldsky_erc20_transfers(chain) %}
-with 
+with
 data as (
     select
         parquet_raw:address::string as contract_address

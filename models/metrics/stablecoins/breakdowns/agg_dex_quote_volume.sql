@@ -1,6 +1,6 @@
 {{config(materialized="incremental", snowflake_warehouse="STABLECOIN_V2_LG_2", unique_key=["date_day", "chain_name", "exchange_name", "quote_asset"])}}
 
-with 
+with
 coingecko_ids as (
     select coingecko_id, symbol
     from (
@@ -18,11 +18,11 @@ coingecko_ids as (
 )
 , all_dex as (
 
-SELECT 
+SELECT
     block_timestamp::date as date_day,
     'base' as chain,
     platform as dex,
-    CASE 
+    CASE
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('USDT') THEN 'USDT'
       WHEN symbol_in IN ('PYUSD') THEN 'PYUSD'
@@ -46,11 +46,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'ethereum' as chain,
     platform as dex,
-    CASE 
+    CASE
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('USDT') THEN 'USDT'
       WHEN symbol_in IN ('PYUSD') THEN 'PYUSD'
@@ -72,11 +72,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'arbitrum' as chain,
         platform as dex,
-    CASE 
+    CASE
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('USDT') THEN 'USDT'
       WHEN symbol_in IN ('PYUSD') THEN 'PYUSD'
@@ -100,11 +100,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'bsc' as chain,
     platform as dex,
-    CASE 
+    CASE
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('USDT') THEN 'USDT'
       WHEN symbol_in IN ('PYUSD') THEN 'PYUSD'
@@ -126,11 +126,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'solana' as chain,
     swap_program as dex,
-    CASE 
+    CASE
       WHEN swap_from_symbol IN ('USDC') THEN 'USDC'
       WHEN swap_from_symbol IN ('USDT') THEN 'USDT'
       WHEN swap_from_symbol IN ('PYUSD') THEN 'PYUSD'
@@ -151,7 +151,7 @@ SELECT
   group by 1,2,3,4
   )
 
-  select 
+  select
     date_day
     , chain as chain_name
     , dex as exchange_name

@@ -115,7 +115,18 @@
                     then 1.0
                     else avg(price)
                 end as price
-            from {{ _chain }}_flipside.price.ez_prices_hourly
+            from 
+            {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %}
             group by date, token_address, decimals
             {% if _chain == "ethereum" %}
                 union all

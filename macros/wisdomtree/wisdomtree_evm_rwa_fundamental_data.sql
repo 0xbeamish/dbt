@@ -20,7 +20,18 @@ WITH
             LOWER(t.to_address) AS to_address,
             t.tx_hash,
             t.amount
-        FROM {{chain}}_flipside.core.ez_token_transfers AS t
+        FROM 
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
+        {% endif %} AS t
         JOIN contract_addresses c 
           ON LOWER(t.contract_address) = LOWER(c.contract_address)
     ),

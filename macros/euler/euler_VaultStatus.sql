@@ -10,13 +10,13 @@
                 , assetinfo_address
                 , pt.symbol as pt_symbol
                 , pt.decimals as pt_decimals
-        from 
+        from
             {{ ref('fact_pendle_sy_info') }}
         left join {{ ref('dim_pendle_ethereum_market_metadata') }} using(sy_address)
         left join {{ ref('dim_pendle_pt_metadata') }} pt using(pt_address)
         where yield_token is not null
     )
-    , euler_vault_status as 
+    , euler_vault_status as
     (
         select
             events.block_timestamp
@@ -36,7 +36,7 @@
             , coalesce(pa.pt_symbol, prices.symbol) as symbol
             , coalesce(pa.pt_decimals, prices.decimals) as decimals
         from {{ ref("fact_" ~ chain ~ "_decoded_events") }} events
-        inner join {{ ref("fact_euler_" ~ chain ~ "_event_ProxyCreated") }} vaults 
+        inner join {{ ref("fact_euler_" ~ chain ~ "_event_ProxyCreated") }} vaults
             on lower(events.contract_address) = lower(vaults.proxy_address)
         left join pendle_assets pa
             on lower(pa.pt_address) = lower(vaults.asset_token_address)
@@ -49,7 +49,7 @@
             and events.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
-    select 
+    select
         max(block_timestamp) as block_timestamp
         , transaction_hash
         , event_index

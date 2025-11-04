@@ -1,5 +1,5 @@
 {% macro clean_dune_evm_events(chain) %}
-    select 
+    select
         block_number
         , CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time) as block_timestamp
         , tx_hash_hex as transaction_hash

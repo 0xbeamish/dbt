@@ -24,13 +24,13 @@ with
         from (
             {{ get_coingecko_price_with_latest("ethereum") }}
         )
-        union all 
+        union all
         select date, price, 'FRI' as curr
         from (
             {{ get_coingecko_price_with_latest("starknet") }}
         )
     )
-select 
+select
     t1.block_time as block_timestamp,
     t1.transaction_hash_hex as tx_hash,
     t2.contract_address_hex as contract_address,
@@ -49,7 +49,7 @@ select
     new_contracts.category --EOA Transfers are more complicated on Starknet
 
 from {{ source("starknet_dune", "transactions") }} t1
-left join {{ source("starknet_dune", "calls") }} t2 
+left join {{ source("starknet_dune", "calls") }} t2
     on t1.transaction_hash_hex = t2.transaction_hash_hex
     and t1.sender_address_hex = t2.caller_address_hex
     and callstack_index = [0]
@@ -57,7 +57,7 @@ left join new_contracts on lower(t2.contract_address_hex) = lower(new_contracts.
 left join prices on raw_date = prices.date and curr = t1.actual_fee_unit
 where coalesce(t1.sender_address_hex, t1.contract_address_hex) is not null
     {% if is_incremental() %}
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         and t1.block_time
         >= (select DATEADD('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}

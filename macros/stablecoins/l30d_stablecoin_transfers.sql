@@ -1,5 +1,5 @@
 {% macro l30d_stablecoin_transfers(chain) %}
-select 
+select
     date::date as date
     , '{{chain}}' as chain
     , t1.symbol::string as symbol

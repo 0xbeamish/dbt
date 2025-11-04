@@ -51,7 +51,7 @@ with filled_relay_events as (
     {% if is_incremental() %}
         where block_timestamp >= (select dateadd('day', -3, least(max(src_block_timestamp), max(dst_block_timestamp))) from {{ this }})
     {% endif %}
-), 
+),
 combined_data as (
     select
         src_messaging_contract_address
@@ -80,10 +80,10 @@ combined_data as (
         , coalesce(dst.dst_protocol_fee, src.src_protocol_fee) as protocol_fee
     from funds_deposited_events as src
     full join filled_relay_events as dst
-    on src.deposit_id = dst.deposit_id 
+    on src.deposit_id = dst.deposit_id
     and src.origin_chain_id = dst.origin_chain_id
 )
-SELECT 
+SELECT
     max(src_messaging_contract_address) as src_messaging_contract_address
     , max(src_block_timestamp) as src_block_timestamp
     , max(src_tx_hash) as src_tx_hash

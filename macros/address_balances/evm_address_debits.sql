@@ -9,7 +9,7 @@
         , -1 as trace_index
         , -1 * amount_raw as debit_raw
         , -1 * amount_native as debit_native
-    from {{ref("fact_" ~ chain ~ "_token_transfers")}}   
+    from {{ref("fact_" ~ chain ~ "_token_transfers")}}
     where lower(from_address) not in (lower('0x0000000000000000000000000000000000000000'), lower('T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'), lower('system'))
         and block_timestamp::date < to_date(sysdate())
         and amount_raw > 0
@@ -28,7 +28,7 @@
             , trace_index
             , -1 * amount_raw as debit_raw
             , -1 * amount_native as debit_native
-        from {{ref("fact_" ~ chain ~ "_native_token_transfers")}}   
+        from {{ref("fact_" ~ chain ~ "_native_token_transfers")}}
         where lower(from_address) not in (lower('0x0000000000000000000000000000000000000000'), lower('T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'), lower('system'))
             and block_timestamp::date < to_date(sysdate())
             and amount_raw > 0

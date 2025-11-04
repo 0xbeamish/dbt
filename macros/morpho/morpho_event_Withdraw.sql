@@ -11,7 +11,7 @@ select
     , DECODED_LOG:receiver::string AS receiver
     , (DECODED_LOG:shares::bigint / 1E18) AS shares
 from {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
-left join {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string) 
+left join {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)
 left join {{ref('dim_coingecko_token_map')}} d on lower(m.loan_token) = lower(d.contract_address)
 where lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 and event_name = 'Withdraw'
@@ -19,4 +19,4 @@ and d.chain='{{ chain }}'
 {% if is_incremental() %}
     and e.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 {% endif %}
-{% endmacro %}  
+{% endmacro %}

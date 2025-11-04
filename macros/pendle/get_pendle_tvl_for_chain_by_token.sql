@@ -1,6 +1,7 @@
+{# UNUSED: This macro is not called by any models #}
 {% macro get_pendle_tvl_for_chain_by_token(chain)%}
 
-with 
+with
     distinct_sy_underlyings as (
         SELECT distinct sy_address, underlying_address FROM {{ref('dim_pendle_' ~ chain  ~ '_market_metadata')}}
         {% if chain == 'arbitrum' %}
@@ -28,28 +29,28 @@ with
     select
         date(f.block_timestamp) as date
         , m.underlying_address
-        , case 
+        , case
             when p.symbol like '%BTC' and p.symbol <> 'WBTC' -- almost all SY tokens with BTC underlying have 8 decimals except for WBTC on Ethereum
                 {% if chain == 'base' %}
                     and lower(m.sy_address) not in (lower('0x02Adf72d5D06a9C92136562Eb237C07696833a84')) -- One of the CBBTC Standard Yield token implementations has 18 decimals
                 {% endif %}
-                then 8 
+                then 8
                 else 18 end as decimals
         , sum(f.amount / pow(10, decimals)) OVER (PARTITION BY m.underlying_address ORDER BY f.block_timestamp) as cum_sum
     from
         {{ref('fact_pendle_' ~ chain ~ '_deposit_redeem_txns')}} f
     left join distinct_sy_underlyings m on m.sy_address = f.sy_address
     left join prices p on p.date = date(f.block_timestamp) and p.token_address = m.underlying_address
-    {% if chain == 'ethereum' %}    
+    {% if chain == 'ethereum' %}
         where f.sy_address not in ('0xd84e88abbe6a44a2ef9b72de9def68317d6df336', '0xab659cfa8a179fc305df3a083f1400e6a230bf15', lower('0x065347C1Dd7A23Aa043e3844B4D0746ff7715246'))
     {% endif %}
 ),
 filled_cumulative AS (
-        SELECT 
+        SELECT
             ac.date,
             ac.underlying_address,
             LAST_VALUE(c.cum_sum IGNORE NULLS) OVER (
-                PARTITION BY ac.underlying_address 
+                PARTITION BY ac.underlying_address
                 ORDER BY ac.date
                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
             ) AS cum_sum

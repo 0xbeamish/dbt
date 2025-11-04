@@ -9,13 +9,13 @@
 with prices as (
     {{ get_multiple_coingecko_price_with_latest('ethereum') }}
 )
-select 
+select
     block_timestamp
     , date_trunc('day', block_timestamp) as date
     , logs.contract_address as src_messaging_contract_address
     , tx_hash
     , event_index
-    , case when event_name = 'Claim' then 'sonic' else 'ethereum' end as source_chain         
+    , case when event_name = 'Claim' then 'sonic' else 'ethereum' end as source_chain
     , case when event_name = 'Claim' then 'ethereum' else 'sonic' end as destination_chain
     , decimals
     , symbol
@@ -30,5 +30,5 @@ where lower(logs.contract_address) = lower('0xa1E2481a9CD0Cb0447EeB1cbc26F1b3fff
 {% if is_incremental() %}
     and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 {% else %}
-    and block_timestamp >= '2024-12-20' 
+    and block_timestamp >= '2024-12-20'
 {% endif %}

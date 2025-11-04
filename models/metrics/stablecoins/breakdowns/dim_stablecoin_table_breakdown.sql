@@ -1,12 +1,12 @@
 {{ config(materialized='table', snowflake_warehouse='STABLECOIN_V2_LG') }}
-with 
+with
     max_date as (
         select max(date) as max_date from {{ref('agg_daily_stablecoin_breakdown_with_labels_silver')}}
     )
     , stablecoin_metrics_by_chain as (
-        select 
+        select
             date
-            , case 
+            , case
                 when date >= (select dateadd('day', -30, max_date) from max_date) then 0
                 else 1
             end as month_number
@@ -54,18 +54,18 @@ with
         , symbol
         , month_number
         , stablecoin_transfer_volume
-        , ((stablecoin_transfer_volume - LAG(stablecoin_transfer_volume) OVER (partition by app_or_address, chain, symbol ORDER BY month_number desc)) / 
-            NULLIF(LAG(stablecoin_transfer_volume) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc), 0)) 
+        , ((stablecoin_transfer_volume - LAG(stablecoin_transfer_volume) OVER (partition by app_or_address, chain, symbol ORDER BY month_number desc)) /
+            NULLIF(LAG(stablecoin_transfer_volume) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc), 0))
         * 100 AS stablecoin_transfer_volume_pct_chg
-    
+
         , stablecoin_txns
-        , ((stablecoin_txns - LAG(stablecoin_txns) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc)) / 
-            NULLIF(LAG(stablecoin_txns) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc), 0)) 
+        , ((stablecoin_txns - LAG(stablecoin_txns) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc)) /
+            NULLIF(LAG(stablecoin_txns) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc), 0))
         * 100 AS stablecoin_txns_pct_chg
-        
+
         , stablecoin_supply
-        , ((stablecoin_supply - LAG(stablecoin_supply) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc)) / 
-            NULLIF(LAG(stablecoin_supply) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc), 0)) 
+        , ((stablecoin_supply - LAG(stablecoin_supply) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc)) /
+            NULLIF(LAG(stablecoin_supply) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc), 0))
         * 100 AS stablecoin_supply_pct_chg
         , historical_L_30_stablecoin_supply
     from monthly_data
@@ -81,7 +81,7 @@ select
 
     , stablecoin_txns
     , stablecoin_txns_pct_chg
-    
+
     , stablecoin_supply
     , stablecoin_supply_pct_chg
     , historical_L_30_stablecoin_supply

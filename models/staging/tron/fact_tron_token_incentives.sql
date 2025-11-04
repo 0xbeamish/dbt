@@ -55,7 +55,7 @@ with block_rewards as (
     {% if is_incremental() %}
         where tx.block_timestamp::date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
-)  
+)
 
 select
     date,
@@ -65,7 +65,7 @@ from bandwidth_fees
 
 group by date
 
-union all 
+union all
 
 select
     date,

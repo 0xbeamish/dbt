@@ -1,3 +1,4 @@
+ -- UNUSED: This macro is not called by any models
 {% macro chain_transactions(chain, token_address, bots_model) %}
 
     with

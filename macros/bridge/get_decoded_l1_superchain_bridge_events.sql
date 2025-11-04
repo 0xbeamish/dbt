@@ -71,7 +71,7 @@ with
             , 'ethereum' as source_chain
             , '{{ chain }}' as destination_chain
         {% if decoding_type == 'artemis' %}
-            from {{ ref('fact_ethereum_decoded_events') }} 
+            from {{ ref('fact_ethereum_decoded_events') }}
         {% else %}
             from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
@@ -118,7 +118,7 @@ with
             , '{{ chain }}' as source_chain
             , 'ethereum' as destination_chain
         {% if decoding_type == 'artemis' %}
-            from {{ ref('fact_ethereum_decoded_events') }} 
+            from {{ ref('fact_ethereum_decoded_events') }}
         {% else %}
             from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
@@ -166,7 +166,7 @@ with
             , 'ethereum' as source_chain
             , '{{ chain }}' as destination_chain
         {% if decoding_type == 'artemis' %}
-            from {{ ref('fact_ethereum_decoded_events') }} 
+            from {{ ref('fact_ethereum_decoded_events') }}
         {% else %}
             from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
@@ -210,7 +210,7 @@ with
             , '{{ chain }}' as source_chain
             , 'ethereum' as destination_chain
         {% if decoding_type == 'artemis' %}
-            from {{ ref('fact_ethereum_decoded_events') }} 
+            from {{ ref('fact_ethereum_decoded_events') }}
         {% else %}
             from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% endif %}
@@ -251,7 +251,7 @@ with
         , dst_event_index
         , depositor
         , recipient
-        , amount as amount_native 
+        , amount as amount_native
         , amount / POW(10, decimals) as amount_adjusted
         , amount / POW(10, decimals) * coalesce(prices.price, 0) as amount_usd
         , fee
@@ -264,8 +264,8 @@ with
         , symbol as source_token_symbol
         , symbol as destination_token_symbol
         , decimals
-    from bridge_transfers 
-    left join 
+    from bridge_transfers
+    left join
     prices on date_trunc('day', block_timestamp) = prices.date
     and token_address = prices.contract_address
 {% endmacro %}

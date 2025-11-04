@@ -15,7 +15,10 @@
                 min(block_timestamp) as first_transaction_timestamp,
                 count(*) as cur_total_txns,
                 count(distinct to_address) as cur_distinct_to_address_count
-            from {{ chain }}_flipside.core.fact_transactions
+            from 
+                {% if chain == 'avalanche' %}
+                    {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+                {% endif %}
             group by from_address
         )
     select

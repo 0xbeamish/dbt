@@ -39,7 +39,7 @@ WITH base_atts AS (
             attribute_value :: variant
         ) AS j
     from base_atts
-    group by 
+    group by
         block_number
         , block_timestamp
         , transaction_hash

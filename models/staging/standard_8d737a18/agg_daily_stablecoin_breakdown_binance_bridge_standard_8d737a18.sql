@@ -1,7 +1,7 @@
 {{ config(materialized="incremental", snowflake_warehouse="STANDARD_8D737A18", unique_key=["date", "chain_name", "address"]) }}
-with 
+with
     ethereum_data as (
-        select 
+        select
             date
             , 'ethereum' as chain_name
             , 'eip155:1' as chain_id
@@ -17,7 +17,7 @@ with
         {% endif %}
     )
     , tron_data as (
-        select 
+        select
             date
             , 'tron' as chain_name
             , 'bip122:00000000000000001ebf88508a03865c' as chain_id
@@ -32,7 +32,7 @@ with
             and date >= (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
     )
-select 
+select
     date
     , chain_name
     , chain_id
@@ -42,7 +42,7 @@ select
     , bridged_supply_native
 from ethereum_data
 union all
-select 
+select
     date
     , chain_name
     , chain_id

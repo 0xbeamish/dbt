@@ -35,8 +35,8 @@ select
     , sum(artemis_stablecoin_daily_txns) as artemis_stablecoin_daily_txns
     , sum(artemis_stablecoin_transfer_volume) AS artemis_stablecoin_transfer_volume
 from {{ ref("agg_daily_stablecoin_breakdown_with_labels_silver") }} t1
-left join pc_dbt_db.prod.dim_geo_labels t2 
-on lower(t1.address) = lower(t2.address) 
+left join pc_dbt_db.prod.dim_geo_labels t2
+on lower(t1.address) = lower(t2.address)
 and t1.chain = t2.chain
 where t1.chain in ('ethereum', 'solana') and date_granularity > '2020-01-01'
 and subregion is not null

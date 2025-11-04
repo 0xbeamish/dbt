@@ -1,9 +1,9 @@
-{{ 
+{{
     config(
         materialized="table",
         unique_key="unique_id",
         snowflake_warehouse="SUI",
-    ) 
+    )
 }}
 
 {% set new_stablecoin_address = var('contract_address', "") %}
@@ -16,23 +16,23 @@ select
     , tx_hash
     , coalesce(from_address, to_address) as from_address
     , coalesce(to_address, from_address) as to_address
-    , case 
+    , case
         when lower(to_address) in (
             select distinct (lower(premint_address))
             from {{ ref("fact_sui_stablecoin_premint_addresses") }}
         )
-        or from_address = '0x0000000000000000000000000000000000000000000000000000000000000000' 
-        then TRUE 
-        else FALSE 
+        or from_address = '0x0000000000000000000000000000000000000000000000000000000000000000'
+        then TRUE
+        else FALSE
     end as is_burn
-    , case 
+    , case
         when lower(from_address) in (
             select distinct (lower(premint_address))
             from {{ ref("fact_sui_stablecoin_premint_addresses") }}
-        ) 
+        )
         or to_address = '0x0000000000000000000000000000000000000000000000000000000000000000'
-        then TRUE 
-        else FALSE 
+        then TRUE
+        else FALSE
     end as is_mint
     , coalesce(amount / pow(10, num_decimals), 0) as amount
     , case
@@ -45,9 +45,9 @@ select
     , t2.symbol
     , unique_id
 from {{ ref("fact_sui_token_transfers") }} t1
-inner join {{ ref("fact_sui_stablecoin_contracts") }} t2 
+inner join {{ ref("fact_sui_stablecoin_contracts") }} t2
     on lower(t1.coin_type) = lower(t2.contract_address)
-{% if is_incremental() and new_stablecoin_address == '' %} 
+{% if is_incremental() and new_stablecoin_address == '' %}
     where block_timestamp >= (
         select dateadd('day', -3, max(block_timestamp))
         from {{ this }}

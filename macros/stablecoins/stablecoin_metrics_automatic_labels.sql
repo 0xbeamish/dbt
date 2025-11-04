@@ -13,8 +13,8 @@
                     , case
                         when (
                             lower(address) in (
-                                select 
-                                    lower(premint_address) 
+                                select
+                                    lower(premint_address)
                                 from {{ref("fact_"~chain~"_stablecoin_bridge_addresses")}}
                                 union all
                                 select
@@ -24,13 +24,13 @@
                             and not (
                                 lower(address) = lower('0x47ac0Fb4F2D84898e4D9E7b4DaB3C24507a6D503')
                                 and lower(contract_address) = lower('0xc5f0f7b66764F6ec8C8Dff7BA683102295E16409')
-                            ) 
+                            )
                         ) then 0
                         else stablecoin_supply
                     end as stablecoin_supply
                 {% elif chain in ('solana', 'celo', 'ton', 'sui', 'polygon', 'avalanche', 'aptos', 'kaia', 'katana', 'near') %}
                     , case
-                        when 
+                        when
                             lower(address) in (select lower(premint_address) from {{ref("fact_"~chain~"_stablecoin_premint_addresses")}}) then 0
                         else stablecoin_supply
                     end as stablecoin_supply
@@ -58,7 +58,7 @@
             {% endif %}
         )
         , all_metrics as (
-            select 
+            select
                 date
                 , contract_address
                 , symbol
@@ -86,7 +86,7 @@
             {% endif %}
         )
         , artemis_metrics as (
-            select 
+            select
                 date
                 , contract_address
                 , symbol
@@ -114,7 +114,7 @@
             {% endif %}
         )
         , p2p_metrics as (
-            select 
+            select
                 date
                 , contract_address
                 , symbol
@@ -163,7 +163,7 @@
             where stablecoin_supply.stablecoin_supply != 0 or all_metrics.from_address is not null
         )
         , filtered_contracts as (
-            select 
+            select
                 address
                 , name
                 , friendly_name
@@ -172,7 +172,7 @@
                 , labels.artemis_sub_category_id
                 , dim_apps_gold.icon
             from {{ ref("dim_all_addresses_labeled_gold")}} labels
-            left join {{ref("dim_all_apps_gold")}} dim_apps_gold 
+            left join {{ref("dim_all_apps_gold")}} dim_apps_gold
                 on labels.artemis_application_id = dim_apps_gold.artemis_application_id
              where chain = '{{ chain }}'
         )
@@ -185,22 +185,22 @@
                 , filtered_contracts.friendly_name as friendly_name
                 , filtered_contracts.icon as icon
                 , filtered_contracts.artemis_application_id as artemis_application_id
-                , case 
+                , case
                     when filtered_contracts.artemis_sub_category_id = 'market_maker' then filtered_contracts.artemis_sub_category_id
                     when filtered_contracts.artemis_sub_category_id = 'cex' then filtered_contracts.artemis_sub_category_id
-                    else filtered_contracts.artemis_category_id 
+                    else filtered_contracts.artemis_category_id
                 end as artemis_category_id
-                , case 
+                , case
                     {% if chain not in ('solana', 'near', 'ton', 'sui', 'ripple', 'hyperevm') %}
-                        when 
-                            from_address not in (select contract_address from {{ ref("dim_" ~ chain ~ "_contract_addresses")}}) 
+                        when
+                            from_address not in (select contract_address from {{ ref("dim_" ~ chain ~ "_contract_addresses")}})
                             then 1
-                        else 0 
+                        else 0
                     {% else %}
-                        when 
+                        when
                             from_address in (select address from {{ ref("dim_" ~ chain ~ "_eoa_addresses") }})
                             then 1
-                        else 0 
+                        else 0
                     {% endif %}
                 end as is_wallet
                 --Stablecoin Identifiers
@@ -221,26 +221,26 @@
         )
     {% if is_incremental() and backfill_date == '' %}
         , updated_labels as (
-            select 
+            select
                 t1.address
                 , max(filtered_contracts.name) as name
                 , max(filtered_contracts.friendly_name) as friendly_name
                 , max(filtered_contracts.artemis_application_id) as artemis_application_id
-                , max(case 
+                , max(case
                     when filtered_contracts.artemis_sub_category_id = 'market_maker' then filtered_contracts.artemis_sub_category_id
                     when filtered_contracts.artemis_sub_category_id = 'cex' then filtered_contracts.artemis_sub_category_id
-                    else filtered_contracts.artemis_category_id 
+                    else filtered_contracts.artemis_category_id
                 end) as artemis_category_id
                 , max(filtered_contracts.icon) as icon
             from {{this}} t1
             inner join filtered_contracts
                 on lower(t1.address) = lower(filtered_contracts.address)
-            where 
+            where
             {% if chain in heavy_compute_chains %}
-                date = (select dateadd('day', -{{ backfill_days }}, max(date)) from {{this}}) and 
+                date = (select dateadd('day', -{{ backfill_days }}, max(date)) from {{this}}) and
             {% endif %}
                 (
-                    coalesce(t1.name, '') <> filtered_contracts.name 
+                    coalesce(t1.name, '') <> filtered_contracts.name
                     or coalesce(t1.friendly_name, '') <> filtered_contracts.friendly_name
                     or coalesce(t1.artemis_application_id, '') <> filtered_contracts.artemis_application_id
                     or (
@@ -257,7 +257,7 @@
             group by 1
         )
         , updated_rows as (
-            select 
+            select
                 date
                 , t1.address
                 , updated_labels.name
@@ -265,7 +265,7 @@
                 , updated_labels.icon
                 , updated_labels.artemis_application_id
                 , updated_labels.artemis_category_id
-                
+
                 , is_wallet
                 --Stablecoin Identifiers
                 , contract_address
@@ -325,7 +325,7 @@
             , icon
             , artemis_application_id
             , artemis_category_id
-            
+
             , is_wallet
             --Stablecoin Identifiers
             , contract_address

@@ -1,7 +1,7 @@
 {% macro stablecoin_balances(chain, new_stablecoin_address) %}
     -- This macro takes our balances table and forward fills the values for each address for each stablecoin
 
-    -- Use this for a backfill, 
+    -- Use this for a backfill,
     -- It is important to backfill 6 months at a time otherwise the query will
     -- take > 4 hours on an XL to run
     -- Make sure to set to '' after backfill is complete
@@ -12,7 +12,7 @@
 
 with
     stablecoin_balances as (
-        select 
+        select
             block_timestamp
             , t1.contract_address
             , symbol
@@ -27,7 +27,7 @@ with
             , balance_token / pow(10, num_decimals) as stablecoin_supply_native
         from {{ ref("fact_" ~ chain ~ "_address_balances_by_token")}} t1
     {% endif %}
-    
+
         inner join {{ ref("fact_" ~ chain ~ "_stablecoin_contracts")}} t2
             on lower(t1.contract_address) = lower(t2.contract_address)
         where block_timestamp < to_date(sysdate())
@@ -43,13 +43,13 @@ with
                 and lower(t1.contract_address) = lower('{{ new_stablecoin_address }}')
             {% endif %}
             {% if is_incremental() and new_stablecoin_address == '' %}
-                    and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }}) 
+                    and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }})
             {% endif %}
     )
     {% if is_incremental() and new_stablecoin_address == '' %}
         --Get the most recent data in the existing table
         , stale_stablecoin_balances as (
-            select 
+            select
                 date as block_timestamp
                 , t.contract_address
                 , t.symbol
@@ -72,7 +72,7 @@ with
         from stablecoin_balances
         {% if is_incremental() and new_stablecoin_address == '' %}
             union
-            select 
+            select
                 block_timestamp
                 , contract_address
                 , symbol
@@ -80,17 +80,17 @@ with
                 , stablecoin_supply_native
             from stale_stablecoin_balances
         {% endif %}
-    ) 
+    )
     -- get the latest balance for each address for each date
     , balances as (
-        select 
+        select
             block_timestamp::date as date
             , contract_address
             , symbol
             , address
             , stablecoin_supply_native
         from (
-            select 
+            select
                 block_timestamp
                 , contract_address
                 , symbol
@@ -102,16 +102,16 @@ with
         where rn = 1
     )
     , date_range as (
-        select 
+        select
             min(block_timestamp)::date as date
             , contract_address
             , symbol
             , address
         from heal_balance_table
         group by contract_address, address, symbol
-        
-        union all   
-        
+
+        union all
+
         select
             dateadd(day, 1, date) as date
             , contract_address
@@ -130,12 +130,12 @@ with
             , contract_address
             , symbol
             , coalesce(
-                stablecoin_supply_native, 
+                stablecoin_supply_native,
                 LAST_VALUE(balances.stablecoin_supply_native ignore nulls) over (
                     partition by contract_address, address, symbol
                     order by date
                     rows between unbounded preceding and current row
-                ) 
+                )
             )  as stablecoin_supply_native
         from date_range
         left join balances using (date, contract_address, symbol, address)

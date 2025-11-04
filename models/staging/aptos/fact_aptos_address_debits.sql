@@ -1,6 +1,6 @@
 {{ config(snowflake_warehouse="BALANCES_LG", materialized="incremental", unique_key=["transaction_hash", "event_index"]) }}
 
-SELECT 
+SELECT
     block_timestamp,
     block_number,
     tx_hash as transaction_hash,

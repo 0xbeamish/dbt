@@ -8,7 +8,7 @@
 
 {{ clean_goldsky_events_v2("celo") }}
 union all
-select 
+select
     block_number
     , block_timestamp
     , transaction_hash

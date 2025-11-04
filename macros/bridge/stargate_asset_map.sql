@@ -1,13 +1,25 @@
 {% macro stargate_asset_map(chain, token_messaging_address, stg_native_pool_address=None, wrapped_native_token_address=None)%}
-with  
+with
     stargate_pools as (
-        select 
+        select
             contract_address as token_messaging_address
             , '0x' || substr(data, 27, 40) as stargate_implementation_pool
         {% if chain == "sei" %}
-            from {{chain}}_flipside.core_evm.fact_event_logs
-        {% else %}
-            from {{chain}}_flipside.core.fact_event_logs
+            from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_event_logs') }}
+        {% elif chain == "arbitrum" %}
+            from {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "avalanche" %}
+            from {{ source('AVALANCHE_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "base" %}
+            from {{ source('BASE_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "bsc" %}
+            from {{ source('BSC_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "ethereum" %}
+            from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "optimism" %}
+            from {{ source('OPTIMISM_FLIPSIDE', 'fact_event_logs') }}
+        {% elif chain == "polygon" %}
+            from {{ source('POLYGON_FLIPSIDE', 'fact_event_logs') }}
         {% endif %}
         where topics[0]::string = '0xac53470cf8e9e3d673caa7d47cd7db36c0d38cf37fc147c70c92bc0c1c4734f5' and lower(contract_address) = lower('{{token_messaging_address}}') --tokenMessagingContract
         {% if is_incremental() %}
@@ -17,9 +29,21 @@ with
     , deploy_traces as (
         select *
         {% if chain == "sei" %}
-            from {{chain}}_flipside.core_evm.fact_traces
-        {% else %}
-            from {{ chain }}_flipside.core.fact_traces
+            from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_traces') }}
+        {% elif chain == "arbitrum" %}
+            from {{ source('ARBITRUM_FLIPSIDE', 'fact_traces') }}
+        {% elif chain == "avalanche" %}
+            from {{ source('AVALANCHE_FLIPSIDE', 'fact_traces') }}
+        {% elif chain == "base" %}
+            from {{ source('BASE_FLIPSIDE', 'fact_traces') }}
+        {% elif chain == "bsc" %}
+            from {{ source('BSC_FLIPSIDE', 'fact_traces') }}
+        {% elif chain == "ethereum" %}
+            from {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+        {% elif chain == "optimism" %}
+            from {{ source('OPTIMISM_FLIPSIDE', 'fact_traces') }}
+        {% elif chain == "polygon" %}
+            from {{ source('POLYGON_FLIPSIDE', 'fact_traces') }}
         {% endif %}
         inner join stargate_pools on lower(to_address) = lower(stargate_implementation_pool)
             and type = 'CREATE'
@@ -31,13 +55,13 @@ with
     )
 
 , pool_to_token_map as (
-    select 
+    select
         stargate_implementation_pool
         , token_messaging_address
         {% if stg_native_pool_address %}
-            , case 
+            , case
                 when lower(to_address) = lower('{{stg_native_pool_address}}') then lower('{{wrapped_native_token_address}}')
-                else '0x' || SUBSTR(input, -552, 40) 
+                else '0x' || SUBSTR(input, -552, 40)
             end as token_address
         {% else %}
             , '0x' || SUBSTR(input, -552, 40) as token_address

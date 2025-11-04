@@ -3,7 +3,7 @@ with prices as (
     {{ get_coingecko_price_with_latest(coingecko_id) }}
 )
 , exchange_data as (
-    select 
+    select
         date
         , market
         , mapped_instrument
@@ -20,7 +20,7 @@ with prices as (
         and date > (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
 )
-select 
+select
     date
     , market
     , mapped_instrument
@@ -43,7 +43,7 @@ with prices as (
     where currency_pair_name = '{{currency}}/USD'
 )
 , exchange_data as (
-    select 
+    select
         date
         , market
         , mapped_instrument
@@ -60,7 +60,7 @@ with prices as (
         and date > (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
 )
-select 
+select
     date
     , market
     , mapped_instrument

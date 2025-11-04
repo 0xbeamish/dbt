@@ -18,8 +18,8 @@ from (
             and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
         {% endif %}
         group by 1, 2
-       
+
         {% if not loop.last %} union all {% endif %}
     {% endfor %}
 )
-group by 1, 2 
+group by 1, 2

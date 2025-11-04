@@ -1,5 +1,5 @@
 {% macro clean_goldsky_transactions(chain) %}
-with 
+with
 data as (
     select
         parquet_raw:block_hash::string as block_hash

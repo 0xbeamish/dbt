@@ -24,9 +24,9 @@
             and block_timestamp >= '2022-11-01'
         {% endif %}
 
-        
+
     union all
-    
+
     -- transfers
     SELECT
         tf.block_timestamp,
@@ -45,15 +45,15 @@
         {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tf
     where
         1 = 1
-        and mint = '{{ token_address }}' 
+        and mint = '{{ token_address }}'
         {% if is_incremental() %}
             and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% else %}
             and block_timestamp >= '2022-11-01'
-        {% endif %} 
+        {% endif %}
 
     union all
-    
+
     -- burns
     SELECT
         b.block_timestamp,
@@ -72,7 +72,7 @@
         {{ source('SOLANA_FLIPSIDE_DEFI', 'fact_token_burn_actions') }} b
     where
         1 = 1
-        and mint = '{{ token_address }}' 
+        and mint = '{{ token_address }}'
         {% if is_incremental() %}
             and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% else %}

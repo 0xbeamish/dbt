@@ -6,9 +6,9 @@
     )
 }}
 
-with 
+with
     distinct_dates as (
-        select distinct 
+        select distinct
             block_timestamp::date as raw_date
         from {{ ref("fact_ton_transactions") }}
         where success
@@ -27,14 +27,14 @@ with
         group by trace_id
     ),
     distinct_dates_for_rolling_active_address as (
-        select distinct 
+        select distinct
             raw_date,
-            first_account as from_address 
+            first_account as from_address
         from flatten_ton_transactions
         where success and interface like '%wallet%'
     ),
     rolling_mau as (
-        select 
+        select
             t1.raw_date,
             count(distinct t2.from_address) as mau
         from distinct_dates t1
@@ -42,14 +42,14 @@ with
         group by t1.raw_date
     ),
     rolling_wau as (
-        select 
+        select
             t1.raw_date,
             count(distinct t2.from_address) as wau
         from distinct_dates t1
         join distinct_dates_for_rolling_active_address t2 on t2.raw_date between dateadd(DAY, -6, t1.raw_date) and t1.raw_date
         group by t1.raw_date
     )
-    select 
+    select
         rolling_mau.raw_date as date,
         'ton' as chain,
         mau,

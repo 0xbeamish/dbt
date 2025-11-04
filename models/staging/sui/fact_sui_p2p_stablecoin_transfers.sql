@@ -26,10 +26,10 @@ with
             , symbol
             , unique_id
         from {{ ref("fact_sui_stablecoin_transfers") }}
-        where from_address != to_address 
+        where from_address != to_address
             and from_address is not null
             and to_address is not null
-        {% if is_incremental() and new_stablecoin_address == '' %} 
+        {% if is_incremental() and new_stablecoin_address == '' %}
             and block_timestamp >= (
                 select dateadd('day', -3, max(block_timestamp))
                 from {{ this }}
@@ -50,8 +50,8 @@ with
             t1.to_address,
             t1.amount,
             transfer_volume * coalesce(
-                p.shifted_token_price_usd, 
-                case 
+                p.shifted_token_price_usd,
+                case
                     when c.coingecko_id = 'euro-coin' then ({{ avg_l7d_coingecko_price('euro-coin') }})
                     when c.coingecko_id = 'celo-euro' then ({{ avg_l7d_coingecko_price('celo-euro') }})
                     when c.coingecko_id = 'celo-real-creal' then ({{ avg_l7d_coingecko_price('celo-real-creal') }})
@@ -70,12 +70,12 @@ with
         select address, app, sub_category from {{ ref("dim_contracts_gold")}} where chain = '{{ chain }}' and lower(sub_category) in ('cex', 'market maker')
     )
     , cex_filter as (
-        select distinct tx_hash 
+        select distinct tx_hash
         from stablecoin_transfers_with_prices
         left join cex_contracts t1 on lower(from_address) = lower(t1.address)
         left join cex_contracts t2 on lower(to_address) = lower(t2.address)
         where t1.app = t2.app
-            and lower(t1.sub_category) in ('cex', 'market maker') 
+            and lower(t1.sub_category) in ('cex', 'market maker')
     )
 select
     block_timestamp,
@@ -89,7 +89,7 @@ select
     unique_id
 from stablecoin_transfers_with_prices
 where lower(tx_hash) not in (select lower(tx_hash) from cex_filter)
-{% if is_incremental() and new_stablecoin_address == '' %} 
+{% if is_incremental() and new_stablecoin_address == '' %}
     and block_timestamp >= (
         select dateadd('day', -3, max(block_timestamp))
         from {{ this }}

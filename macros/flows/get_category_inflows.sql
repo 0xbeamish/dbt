@@ -1,14 +1,14 @@
 {% macro get_category_inflows(chain) %}
 
 WITH application_outflows as (
-    SELECT 
+    SELECT
         DATE_TRUNC('day', block_timestamp) as date,
         from_app,
         max(from_friendly_name) as from_friendly_name,
         to_category,
         sum(amount_usd) as amount_usd
     FROM {{ ref("fact_" ~ chain ~ "_labeled_transfers") }}
-    {% if is_incremental() %} 
+    {% if is_incremental() %}
         where block_timestamp >= (
             select dateadd('day', -3, max(date))
             from {{ this }}
@@ -16,14 +16,14 @@ WITH application_outflows as (
     {% endif %}
     GROUP BY from_app, to_category, date
 ), category_outflows as (
-    SELECT 
+    SELECT
         DATE_TRUNC('day', block_timestamp) as date,
         from_category,
         to_category,
         max(to_friendly_name) as to_friendly_name,
         sum(amount_usd) as amount_usd
     FROM {{ ref("fact_" ~ chain ~ "_labeled_transfers") }}
-    {% if is_incremental() %} 
+    {% if is_incremental() %}
         where block_timestamp >= (
             select dateadd('day', -3, max(date))
             from {{ this }}

@@ -34,7 +34,12 @@ WITH dates AS (
         {% endif %}
     FROM
         {{ref('fact_' ~ chain ~ '_address_balances_by_token')}} b
-        LEFT JOIN {{ chain }}_flipside.price.ez_asset_metadata t on lower(t.token_address) = lower(b.contract_address)
+        LEFT JOIN 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
+            {% elif chain == 'solana' %}
+                {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
+            {% endif %} t on lower(t.token_address) = lower(b.contract_address)
     WHERE 1=1
         AND LOWER(address) IN (SELECT distinct lower({{address_column}}) FROM {{ref(table_name)}})
         {% if blacklist is string %} and lower(contract_address) != lower('{{ blacklist }}')
@@ -96,13 +101,23 @@ WITH dates AS (
         fb.balance_daily * COALESCE(price_adj, 0) AS usd_balance
     FROM
         full_balances fb
-        LEFT JOIN {{ chain }}_flipside.price.ez_prices_hourly p ON 
+        LEFT JOIN 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'solana' %}
+                {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %} p ON 
                 (
                     p.hour = fb.date
                     AND lower(fb.contract_address) = lower(p.token_address)
                 )
         -- left join native token price
-        LEFT JOIN {{ chain }}_flipside.price.ez_prices_hourly native_token ON
+        LEFT JOIN 
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'solana' %}
+                {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %} native_token ON
                 (
                     native_token.hour = fb.date 
                     AND (lower(native_token.token_address) is null AND fb.contract_address = 'native_token')

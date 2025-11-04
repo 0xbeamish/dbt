@@ -85,7 +85,7 @@ with
             where parquet_raw:block_timestamp::timestamp_ntz >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
 )
-select 
+select
     transaction_hash
     , max(nonce) as nonce
     , max(block_hash) as block_hash

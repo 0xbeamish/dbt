@@ -9,7 +9,17 @@
         ),
         events as (
             select trunc(block_timestamp, 'day') as date, origin_from_address
-            from {{ _chain }}_flipside.core.ez_decoded_event_logs t1
+            from {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %} t1
             inner join tokens t2 on lower(t1.contract_address) = lower(t2.pool_address)
             where
                 event_name in ('TokenExchange', 'TokenExchangeUnderlying')

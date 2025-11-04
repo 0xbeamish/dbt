@@ -36,7 +36,7 @@ WITH log_id_add_query as (
         and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
 )
-select 
+select
     max_by(swap_program, block_timestamp) as swap_program
     , max_by(block_id, block_timestamp) as block_id
     , block_timestamp

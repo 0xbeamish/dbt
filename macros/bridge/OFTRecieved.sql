@@ -24,7 +24,7 @@ with prices as (
         {% endif %}
 )
 
-select 
+select
     block_number
     , block_timestamp
     , transaction_hash

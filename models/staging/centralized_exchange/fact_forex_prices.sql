@@ -1,11 +1,11 @@
-{{ 
+{{
     config(
         materialized="incremental",
         unique_key=["date", "currency_pair_name"],
     )
 }}
 
-select 
+select
     run_date as date
     , open
     , high
@@ -21,7 +21,7 @@ where currency_pair_name not in ('JPY/USD', 'NGN/USD')
 {% endif %}
 union all
 --There is an issue with JPY/USD in the forex_metrics table
-select 
+select
     run_date as date
     , 1/open as open
     , 1/high as high
@@ -38,4 +38,3 @@ where (
 {% if is_incremental() %}
     and run_date >= (select dateadd('day', -3, max(date)) from {{ this }})
 {% endif %}
-

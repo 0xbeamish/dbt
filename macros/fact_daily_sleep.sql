@@ -15,7 +15,12 @@
                     ),
                     block_timestamp
                 ) as hours_last_seen
-            from {{ chain }}_flipside.core.fact_transactions
+            from 
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+                {% endif %}
             {% if is_incremental() %}
                 where block_timestamp >= dateadd(day, -3, to_date(sysdate()))
             {% endif %}
@@ -40,7 +45,12 @@
                 datediff(
                     'hour', raw_date, first_day_transactions
                 ) as hour_since_midnight
-            from {{ chain }}_flipside.core.fact_transactions
+            from 
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+                {% endif %}
             {% if is_incremental() %}
                 where block_timestamp >= dateadd(day, -3, to_date(sysdate()))
             {% endif %}

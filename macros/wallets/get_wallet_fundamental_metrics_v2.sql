@@ -25,7 +25,16 @@
             select
                 from_address as address,
                 min_by(to_address, block_timestamp) as first_native_transfer
-            from {{ chain }}_flipside.core.fact_transactions
+            from 
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+                {% endif %}
             where value > 0
             group by from_address
         ),
@@ -60,7 +69,16 @@
                 to_address as address,
                 mode(from_address) top_from_address,
                 min_by(from_address, block_timestamp) as first_from_address
-            from {{ chain }}_flipside.core.fact_transactions
+            from 
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+                {% endif %}
             group by to_address
         ),
 

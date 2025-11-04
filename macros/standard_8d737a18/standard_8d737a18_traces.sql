@@ -1,5 +1,5 @@
 {% macro standard_8d737a18_traces(chain) %}
-select 
+select
     block_number
     , block_timestamp as transaction_timestamp
     , block_hash
@@ -26,7 +26,7 @@ select
 from {{ref("fact_"~ chain ~ "_traces")}}
 left join {{ ref("chain_agnostic_ids") }} ca
     on '{{chain}}' = ca.chain
-{% if is_incremental() %} 
+{% if is_incremental() %}
     where block_timestamp >= (
         select dateadd('day', -3, max(transaction_timestamp))
         from {{ this }}

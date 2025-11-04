@@ -69,5 +69,5 @@ select
     , coalesce(dst_relayer_fee_pct, src_relayer_fee_pct) + realized_lp_fee_pct as protocol_fee
 from funds_deposited_events as src
 full join filled_relay_events as dst
-on src.deposit_id = dst.deposit_id 
+on src.deposit_id = dst.deposit_id
 and src.origin_chain_id = dst.origin_chain_id

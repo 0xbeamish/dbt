@@ -1,9 +1,9 @@
-{{ 
+{{
     config(
         materialized="table",
         unique_key="unique_id",
         snowflake_warehouse="SUI",
-    ) 
+    )
 }}
 
 with
@@ -19,7 +19,7 @@ with
             , parquet_raw:balance::bigint as balance_token
             , md5(block_timestamp || coalesce(address, '') || contract_address) as unique_id
         from {{ source("PROD_LANDING", "raw_sui_balances_parquet") }}
-        {% if is_incremental() %} 
+        {% if is_incremental() %}
             where block_timestamp >= (
                 select dateadd('day', -3, max(parquet_raw:timestamp_ms::timestamp))
                 from {{ this }}

@@ -16,7 +16,7 @@ with raw_data as (
         where source_json:"raw_date"::date > (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
 )
-select 
+select
     date
     , max_by(daa, extraction_date) as daa
 from raw_data

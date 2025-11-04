@@ -7,10 +7,10 @@
 }}
 
 
-with 
+with
 swap_pricing_data as (
     -- DEX Swaps where TO Swap Token is either SOL, USDC, or USDT
-    select 
+    select
         date_trunc('day', block_timestamp) as date
         , swap_from_mint as token_address
         , swap_to_mint as priced_asset_address
@@ -25,9 +25,9 @@ swap_pricing_data as (
     {% else %}
         AND block_timestamp::date >= date('2022-04-22')
     {% endif %}
-    union all 
+    union all
     -- DEX Swaps where FROM Swap Token is either SOL, USDC, or USDT
-    select 
+    select
         date_trunc('day', block_timestamp) as date
         , swap_to_mint as token_address
         , swap_from_mint as priced_asset_address
@@ -44,7 +44,7 @@ swap_pricing_data as (
     {% endif %}
 ),
 priced_ratio as (
-    SELECT 
+    SELECT
         swap_pricing_data.date
         , token_address
         , swapper
@@ -65,7 +65,7 @@ solana_dex_token_prices as (
     group by 1, 2
     HAVING count(*) > 1000 and count(distinct swapper) > 50
 )
-select 
+select
     solana_dex_token_prices.date
     , token_address
     , LEAST_IGNORE_NULLS(solana_dex_token_prices.price, token_prices.price) as price

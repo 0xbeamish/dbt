@@ -1,5 +1,5 @@
 {% macro address_credits(chain, wrapped_native_token_address, native_token_address) %}
-    
+
     select
         to_address as address,
         contract_address,
@@ -9,7 +9,22 @@
         tx_hash,
         -1 as trace_index,
         event_index
-    from {{ chain }}_flipside.core.ez_token_transfers
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "blast" %}
+        {{ source('BLAST_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }}
+    {% endif %}
     where
         to_address <> lower('0x0000000000000000000000000000000000000000')
         and to_date(block_timestamp) < to_date(sysdate())
@@ -17,7 +32,7 @@
             and block_timestamp
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
-        
+
     union all
 
     select
@@ -29,7 +44,22 @@
         tx_hash,
         trace_index,
         -1 as event_index
-    from {{ chain }}_flipside.core.ez_native_transfers
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "blast" %}
+        {{ source('BLAST_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_native_transfers') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_native_transfers') }}
+    {% endif %}
     where
         to_date(block_timestamp) < to_date(sysdate())
         and to_address <> lower('0x0000000000000000000000000000000000000000')
@@ -37,7 +67,7 @@
             and block_timestamp
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
-        
+
     {% if wrapped_native_token_address is defined and chain not in ('polygon')%}
         union all
         select
@@ -49,7 +79,22 @@
             tx_hash,
             -1 as trace_index,
             event_index
-        from {{ chain }}_flipside.core.ez_decoded_event_logs
+        from
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "blast" %}
+            {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
         where
             event_name = 'Deposit'
             and contract_address = lower('{{ wrapped_native_token_address }}')
@@ -80,7 +125,7 @@
 
     {% endif %}
 
-    -- Some EVM Chains has a specific contract address for their native token (polygon) 
+    -- Some EVM Chains has a specific contract address for their native token (polygon)
     -- When you bridge the native token from ethereum (deposit matic) it does not emit
     -- a transfer event
     -- (neither as a native transfer or a erc20 transfer)
@@ -96,7 +141,22 @@
             tx_hash,
             -1 as trace_index,
             event_index
-        from {{ chain }}_flipside.core.ez_decoded_event_logs
+        from
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "blast" %}
+            {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
         where
             event_name = 'Deposit'
             and contract_address = lower('{{ native_token_address }}')

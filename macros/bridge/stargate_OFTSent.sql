@@ -1,5 +1,5 @@
 {% macro stargate_OFTSent(chain)%}
-with 
+with
 usdc_prices as (
     select date as date, 'usdc' as symbol, shifted_token_price_usd as price
     from pc_dbt_db.prod.fact_coingecko_token_date_adjusted_gold
@@ -73,7 +73,7 @@ usdc_prices as (
 )
 {% if chain == 'mantle' %}
     , events as (
-        select 
+        select
             CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time) as block_timestamp
             , tx_hash_hex as tx_hash
             , index as event_index
@@ -92,14 +92,14 @@ usdc_prices as (
             , true as tx_succeeded
         from zksync_dune.{{chain}}.logs
         inner join {{ref("dim_stargate_v2_"~ chain~"_assets")}} on lower(contract_address_hex) = lower(stargate_implementation_pool)
-        where topic0_hex = '0x85496b760a4b7f8d66384b9df21b381f5d1b1e79f229a47aaf4c232edc2fe59a' 
+        where topic0_hex = '0x85496b760a4b7f8d66384b9df21b381f5d1b1e79f229a47aaf4c232edc2fe59a'
         {% if is_incremental() %}
             and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
 {% elif chain in ('berachain') %}
     , events as (
-        select 
+        select
             block_timestamp
             , transaction_hash as tx_hash
             , event_index
@@ -118,7 +118,7 @@ usdc_prices as (
             , true as tx_succeeded
         from {{ref("fact_" ~ chain ~ "_events")}}
         inner join {{ref("dim_stargate_v2_"~ chain~"_assets")}} on lower(contract_address) = lower(stargate_implementation_pool)
-        where topic_zero = '0x85496b760a4b7f8d66384b9df21b381f5d1b1e79f229a47aaf4c232edc2fe59a' 
+        where topic_zero = '0x85496b760a4b7f8d66384b9df21b381f5d1b1e79f229a47aaf4c232edc2fe59a'
         {% if is_incremental() %}
             and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
@@ -126,7 +126,7 @@ usdc_prices as (
 
 {% else %}
 , events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -142,13 +142,25 @@ usdc_prices as (
         , decimals
         , symbol
         , tx_succeeded
-    {% if chain in ('sei') %}
-        from {{chain}}_flipside.core_evm.fact_event_logs 
-    {% else %}
-        from {{chain}}_flipside.core.fact_event_logs 
+    {% if chain == "sei" %}
+        from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_event_logs') }}
+    {% elif chain == "arbitrum" %}
+        from {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
+    {% elif chain == "avalanche" %}
+        from {{ source('AVALANCHE_FLIPSIDE', 'fact_event_logs') }}
+    {% elif chain == "base" %}
+        from {{ source('BASE_FLIPSIDE', 'fact_event_logs') }}
+    {% elif chain == "bsc" %}
+        from {{ source('BSC_FLIPSIDE', 'fact_event_logs') }}
+    {% elif chain == "ethereum" %}
+        from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
+    {% elif chain == "optimism" %}
+        from {{ source('OPTIMISM_FLIPSIDE', 'fact_event_logs') }}
+    {% elif chain == "polygon" %}
+        from {{ source('POLYGON_FLIPSIDE', 'fact_event_logs') }}
     {% endif %}
     inner join {{ref("dim_stargate_v2_"~ chain~"_assets")}} on lower(contract_address) = lower(stargate_implementation_pool)
-    where topics [0] :: STRING = '0x85496b760a4b7f8d66384b9df21b381f5d1b1e79f229a47aaf4c232edc2fe59a' 
+    where topics [0] :: STRING = '0x85496b760a4b7f8d66384b9df21b381f5d1b1e79f229a47aaf4c232edc2fe59a'
     {% if is_incremental() %}
         and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
@@ -171,12 +183,12 @@ select
     , amount_sent_ld as amount_sent_native
     , amount_sent_ld / pow(10, events.decimals) as amount_sent_adjusted
     , coalesce(
-        prices.price, 
+        prices.price,
         case when lower(events.token_address) in ('0x3894085ef7ff0f0aedf52e2a2704928d1ec074f1', '0xb75d0b03c06a926e488e2659df1a861f860bd3d1') then 1 end
     ) * amount_sent_ld / pow(10, events.decimals) as amount_sent
     , events.tx_succeeded
     , coalesce(
-        prices.price, 
+        prices.price,
         case when lower(events.token_address) in ('0x3894085ef7ff0f0aedf52e2a2704928d1ec074f1', '0xb75d0b03c06a926e488e2659df1a861f860bd3d1') then 1 end
     ) as price
 from events

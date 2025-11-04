@@ -10,7 +10,22 @@
         , origin_from_address as tx_from
         , event_name
         , tx_succeeded AS tx_status
-    from {{ chain }}_flipside.core.ez_decoded_event_logs
+    from 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "gnosis" %}
+        {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
     {% if topics is string %} where topics[0]::string = '{{ topics }}'
     {% else %} where topics[0]::string in {{ topics }}
     {%endif%}

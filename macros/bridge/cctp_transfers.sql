@@ -57,7 +57,20 @@
             decoded_log:burnToken::string as burn_token,
             {{ source_domain_id }} as source_domain_id,
             decoded_log:destinationDomain::number as destination_domain_id
-        from {{ chain }}_flipside.core.ez_decoded_event_logs 
+        from 
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %} 
         where lower(contract_address) = lower('{{ contract_address }}') and event_name in ('DepositForBurn')
         and tx_succeeded = TRUE
         {% if is_incremental() %}

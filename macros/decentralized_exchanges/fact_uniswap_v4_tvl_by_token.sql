@@ -41,7 +41,9 @@ price AS (
         DATE_TRUNC('day', hour) AS date,
         AVG(price) AS price,
         ANY_VALUE(decimals) AS decimals
-    FROM {{ chain }}_flipside.price.ez_prices_hourly
+    FROM {% if chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% endif %}
     {% if is_incremental() %}
         where date >= dateadd(day, -3, to_date(sysdate()))
     {% else %}

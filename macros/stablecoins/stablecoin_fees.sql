@@ -23,16 +23,16 @@ transactions as (
         where t1.block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
 )
- select 
+ select
     date
     , sum(gas_usd) as stablecoin_fees
     , sum(tx_fee) as stablecoin_fees_native
-    
+
     , avg(gas_usd) as avg_stablecoin_fees
     , avg(tx_fee) as avg_stablecoin_fees_native
 
     , median(gas_usd) as median_stablecoin_fees
-    , median(tx_fee) as median_stablecoin_fees_native   
+    , median(tx_fee) as median_stablecoin_fees_native
 from transactions
 group by date
 order by date desc

@@ -16,17 +16,17 @@ with all_transfers as(
     FROM
       {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tr
     left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p on (
-        p.token_address = tr.mint 
+        p.token_address = tr.mint
         and p.hour = date_trunc('hour',tr.block_timestamp)
     )
     left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} sol on (
-        sol.is_native 
-        and tr.mint = 'So11111111111111111111111111111111111111111' 
+        sol.is_native
+        and tr.mint = 'So11111111111111111111111111111111111111111'
         and sol.hour = date_trunc('hour',tr.block_timestamp)
     )
     where tx_to in ('H3vkQqNVWySTD4c1Y91wtoT5iwxKSVtVLfC2rD8SgwTN', 'GNSHYrJmjwYXnWLy3esF5VjWa1AKMhzAru1pTeQDY8w3')
     {% if is_incremental() %}
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         and block_timestamp::date >= (select DATEADD('day', -3, max(date)) from {{ this }})
     {% else %}
         and block_timestamp::date > '2022-10-14'
@@ -35,7 +35,7 @@ with all_transfers as(
 select
   date(a.block_timestamp) as date,
   sum(amount*price) as fees,
-  -- we can back into volume since Jupiter Limit Order do charge a platform fees of 0.1% on taker. 
+  -- we can back into volume since Jupiter Limit Order do charge a platform fees of 0.1% on taker.
   -- https://station.jup.ag/guides/limit-order/limit-order
   sum(amount*price) / 0.001 as volume,
   count(distinct tx_id) as txns

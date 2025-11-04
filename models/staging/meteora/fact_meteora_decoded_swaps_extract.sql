@@ -14,8 +14,8 @@ with decoded_swaps_usd as (
         decoded_data:fee::NUMBER as swap_fee_amount,
         t.symbol,
         t.price,
-        (swap_fee_amount / POW(10, t.decimals) * t.price) as swap_fee_amount_usd, 
-    from {{ ref('fact_meteora_decoded_swaps') }} d 
+        (swap_fee_amount / POW(10, t.decimals) * t.price) as swap_fee_amount_usd,
+    from {{ ref('fact_meteora_decoded_swaps') }} d
     LEFT JOIN {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} t
             ON d.swap_from_mint = t.token_address
             AND date_trunc('hour', block_timestamp) = t.hour
@@ -25,6 +25,6 @@ with decoded_swaps_usd as (
     {% if is_incremental() %}
         and block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
-) 
-select * 
+)
+select *
 from decoded_swaps_usd

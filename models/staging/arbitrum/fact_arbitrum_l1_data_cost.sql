@@ -21,7 +21,7 @@ select
     'arbitrum' as chain
 from arb_data
 where arb_data.date < to_date(sysdate())
-{% if is_incremental() %} 
+{% if is_incremental() %}
     and arb_data.date >= (
         select dateadd('day', -3, max(date))
         from {{ this }}

@@ -75,10 +75,10 @@ with
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
-    select 
+    select
         hash_hex as tx_hash,
         max(
-            case 
+            case
                 when success = TRUE
                 then 'SUCCESS'
                 else 'FAIL'

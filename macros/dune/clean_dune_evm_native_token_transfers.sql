@@ -31,7 +31,7 @@ with
             , -1 as trace_index
             , {% if chain not in ('sonic') %} coalesce(fee_payer_hex, from_hex) {% else %} from_hex {% endif %} as from_address
             , '0x0000000000000000000000000000000000000000' as to_address
-            , gas_used::float * gas_price::float as value_raw  
+            , gas_used::float * gas_price::float as value_raw
             , gas_used::float * gas_price::float / 1e18 as value_native
             , '{{chain}}' aschain_name
         from zksync_dune.{{chain}}.transactions
@@ -40,7 +40,7 @@ with
         {% endif %}
 )
 
-select 
+select
     block_timestamp
     , block_number
     , transaction_hash
@@ -51,21 +51,20 @@ select
     , to_address
     , value_raw::float as amount_raw
     , value_native::float as amount_native
-    , case 
+    , case
         -- No pricing for Ethereum Genesis transactions
-        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then value_native::float * coalesce(price, .31) 
+        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then value_native::float * coalesce(price, .31)
         else value_native::float * price
     end as amount
-    , case 
+    , case
         -- No pricing for Ethereum Genesis transactions
-        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then coalesce(price, .31) 
+        when '{{chain}}' = 'ethereum' and block_timestamp::date <= '2015-07-29' then coalesce(price, .31)
         else price
     end as price
 from native_transfers
-left join prices 
+left join prices
     on native_transfers.block_timestamp::date = prices.date
 left join {{ref("dim_chain_id_mapping")}} using (chain_name)
 where block_timestamp::date < to_date(sysdate())
     and value_raw > 0
 {% endmacro %}
-

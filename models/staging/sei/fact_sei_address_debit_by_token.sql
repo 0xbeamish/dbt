@@ -64,7 +64,7 @@ with debit_by_token as (
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
 )
-select * from debit_by_token 
+select * from debit_by_token
 qualify row_number() over (
     partition by tx_hash, event_index, trace_index order by block_timestamp desc
 ) = 1

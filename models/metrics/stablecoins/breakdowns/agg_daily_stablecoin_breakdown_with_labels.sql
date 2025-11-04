@@ -3,18 +3,18 @@
 select
     date,
     address,
-    name, 
+    name,
     friendly_name,
     icon,
     artemis_application_id,
     application,
     artemis_category_id,
-    
+
     is_wallet,
 
     contract_address,
     symbol,
-    
+
     stablecoin_transfer_volume,
     stablecoin_daily_txns,
     artemis_stablecoin_transfer_volume,

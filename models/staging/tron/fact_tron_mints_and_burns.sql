@@ -12,12 +12,12 @@ with block_rewards_classified AS (
   SELECT
     b.timestamp,
     b.number,
-    CASE 
+    CASE
       WHEN b.number < 14228706 THEN 32
       WHEN b.number < 59200000 THEN 16
       ELSE 8
     END AS block_rewards,
-    CASE 
+    CASE
       WHEN b.number < 14228706 THEN 16
       WHEN b.number < 59200000 THEN 160
       ELSE 128
@@ -44,7 +44,7 @@ with block_rewards_classified AS (
   GROUP BY 1
 )
 , daily_rewards as (
-    select 
+    select
         timestamp::date as date,
         sum(rewards_this_block) as trx_created
     from block_issuance

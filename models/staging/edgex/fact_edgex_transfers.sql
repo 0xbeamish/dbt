@@ -86,7 +86,7 @@ AND (
     LOWER('0xd22faE190736eFFc8ceB3d8845a5D33ae7805392')
     )
 )
- 
+
 {% if is_incremental() %}
     AND BLOCK_TIMESTAMP > (select dateadd('day', -3, max(BLOCK_TIMESTAMP)) from {{ this }})
 {% endif %}
@@ -122,7 +122,7 @@ SELECT
         LOWER(TO_ADDRESS)   = LOWER('0x0520b0a951658db92b8a2dd9f146bb8223638740')
         OR LOWER(FROM_ADDRESS) = LOWER('0x0520b0a951658db92b8a2dd9f146bb8223638740')
     )
-     
+
     {% if is_incremental() %}
         AND BLOCK_TIMESTAMP > (select dateadd('day', -3, max(BLOCK_TIMESTAMP)) from {{ this }})
     {% endif %}
@@ -159,7 +159,7 @@ SELECT
         LOWER(TO_ADDRESS)   = LOWER('0xceeed84620e5eb9ab1d6dfc316867d2cda332e41')
         OR LOWER(FROM_ADDRESS) = LOWER('0xceeed84620e5eb9ab1d6dfc316867d2cda332e41')
     )
-    
+
     {% if is_incremental() %}
         AND BLOCK_TIMESTAMP > (select dateadd('day', -3, max(BLOCK_TIMESTAMP)) from {{ this }})
     {% endif %}

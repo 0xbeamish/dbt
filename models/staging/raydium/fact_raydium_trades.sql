@@ -7,14 +7,14 @@
 }}
 
 With price as(
-    select 
+    select
         date
         , price
         , token_address
     from {{ ref("fact_solana_dex_token_prices") }}
 )
 
-select 
+select
     block_timestamp
     , swapper
     , inserted_timestamp

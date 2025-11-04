@@ -41,14 +41,14 @@ WITH base_atts AS (
         packet_src_channel,
         packet_dst_channel
     FROM all_packets
-    WHERE event_type = 'acknowledge_packet' 
+    WHERE event_type = 'acknowledge_packet'
     qualify ROW_NUMBER() over ( PARTITION BY packet_sequence, packet_src_channel, packet_dst_channel ORDER BY block_timestamp) = 1
 )
 , successful_sends as (
     SELECT
         all_packets.transaction_hash,
         all_packets.message_index
-    FROM all_packets 
+    FROM all_packets
     JOIN ack_pack ON all_packets.packet_sequence = ack_pack.packet_sequence
         AND all_packets.packet_src_channel = ack_pack.packet_src_channel
         AND all_packets.packet_dst_channel = ack_pack.packet_dst_channel

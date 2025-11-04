@@ -8,10 +8,18 @@
                 DECODED_LOG:market::STRING as market_address,
                 block_timestamp
             FROM
-                {% if chain == 'plasma' %}
-                    {{ ref('fact_' ~ chain ~ '_decoded_events') }}
-                {% else %}
-                    {{ chain }}_flipside.core.ez_decoded_event_logs
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'bsc' %}
+                    {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'plasma' %}
+                    {{ ref('fact_plasma_decoded_events') }}
                 {% endif %}
             WHERE
                 event_name = 'CreateNewMarket'
@@ -28,10 +36,18 @@
                 '0x' || SUBSTR(input, 35, 40) as sy_address,
                 '0x' || SUBSTR(OUTPUT, 27, 40) as pt_address
             FROM
-                {% if chain == 'plasma' %}
-                    {{ ref('fact_' ~ chain ~ '_traces') }}
-                {% else %}
-                    {{ chain }}_flipside.core.fact_traces
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'fact_traces') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'fact_traces') }}
+                {% elif chain == 'bsc' %}
+                    {{ source('BSC_FLIPSIDE', 'fact_traces') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'fact_traces') }}
+                {% elif chain == 'plasma' %}
+                    {{ ref('fact_plasma_traces') }}
                 {% endif %}
             WHERE
                 SUBSTR(input, 0, 10) = '0xe28a68b6'

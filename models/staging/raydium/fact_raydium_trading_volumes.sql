@@ -7,7 +7,7 @@
 }}
 
 
-select 
+select
     date_trunc('day', block_timestamp) as date
     , sum(coalesce(swap_from_amount_usd, swap_to_amount_usd, 0)) as trading_volume
     , count(distinct swapper) as unique_traders

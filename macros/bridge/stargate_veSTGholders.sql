@@ -8,7 +8,20 @@ with veSTG_txns as (
         try_cast(decoded_log:"locktime"::string AS number) AS locktime,
         try_cast(decoded_log:"ts"::string AS number) AS ts,
         try_cast(decoded_log:"value"::string AS numeric) / 1e18 AS value
-    from {{chain}}_flipside.core.ez_decoded_event_logs ezd
+    from 
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %} ezd
     where 
         topic_0 = '0xbe9cf0e939c614fad640a623a53ba0a807c8cb503c4c4c8dacabe27b86ff2dd5'
         and tx_succeeded = true
@@ -160,7 +173,20 @@ last_actions as (
             block_timestamp, 
             event_name,
             row_number() over (partition by decoded_log:"provider"::STRING order by block_timestamp desc) as rn
-        from {{chain}}_flipside.core.ez_decoded_event_logs
+        from 
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
         where event_name = 'Deposit'
           and tx_succeeded = true
           and topic_0 = '0xbe9cf0e939c614fad640a623a53ba0a807c8cb503c4c4c8dacabe27b86ff2dd5'

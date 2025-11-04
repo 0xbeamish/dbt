@@ -1,8 +1,8 @@
 -- Assumes the following:
--- 1. The table `fact_{{ chain }}_stablecoin_contracts` exists
--- 2. The table `{{ chain }}_flipside.core.ez_decoded_event_logs` exists and the
--- contracts in `fact_{{ chain }}_stablecoin_contracts` are decoded
--- 3. The table `{{ chain }}_flipside.core.fact_transactions` exists
+-- 1. The table `fact_<chain>_stablecoin_contracts` exists
+-- 2. The table `<chain>_flipside.core.ez_decoded_event_logs` exists and the
+-- contracts in `fact_<chain>_stablecoin_contracts` are decoded
+-- 3. The table `<chain>_flipside.core.fact_transactions` exists
 {% macro agg_chain_stablecoin_transfers(chain, new_stablecoin_address) %}
     {% if chain in ("ripple") %}
         select
@@ -26,7 +26,7 @@
                 when not is_mint and not is_burn then coalesce(amount_raw / pow(10, num_decimals), 0)
             end as transfer_volume,
             t1.contract_address,
-            t2.symbol, 
+            t2.symbol,
             sysdate() as created_on,
             sysdate() as modified_on
         from {{ ref("fact_ripple_token_transfers") }} t1
@@ -79,12 +79,12 @@
             from_address,
             to_address,
             -- NULL address on TRON is different
-            from_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb' 
+            from_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
             or lower(from_address) in (
                 select distinct (lower(premint_address))
                 from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
             ) as is_mint,
-            to_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb' 
+            to_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
             or lower(to_address) in (
                 select distinct (lower(premint_address))
                 from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
@@ -100,12 +100,12 @@
             ) as is_bridge_mint,
             coalesce(amount_raw/ pow(10, num_decimals), 0) as amount,
             case
-                when is_mint or is_bridge_mint then coalesce(amount_raw/ pow(10, num_decimals), 0) 
-                when is_burn or is_bridge_burn then -1 * coalesce(amount_raw/ pow(10, num_decimals), 0) 
+                when is_mint or is_bridge_mint then coalesce(amount_raw/ pow(10, num_decimals), 0)
+                when is_burn or is_bridge_burn then -1 * coalesce(amount_raw/ pow(10, num_decimals), 0)
                 else 0
             end as inflow,
             case
-                when not is_mint and not is_burn then coalesce(amount_raw/ pow(10, num_decimals), 0) 
+                when not is_mint and not is_burn then coalesce(amount_raw/ pow(10, num_decimals), 0)
             end as transfer_volume,
             stablecoin_transfers.contract_address,
             contracts.symbol,
@@ -196,7 +196,7 @@
                     from fact_solana_stablecoin_premint_addresses
             )
             and succeeded = 'TRUE'
-        UNION 
+        UNION
     -- CASE 2: Burns into non-premint addresses
         select
             block_timestamp,
@@ -240,12 +240,12 @@
             index,
             tx_from as from_address,
             tx_to as to_address,
-            -- OUTSIDE OF EMPIRICAL MINT / BURNS 
+            -- OUTSIDE OF EMPIRICAL MINT / BURNS
             -- Mint: From: Premint, To: Contract
             tx_from in (
                 select distinct (premint_address)
                     from fact_solana_stablecoin_premint_addresses
-                ) 
+                )
                 and tx_to not in (
                 select distinct (premint_address)
                     from fact_solana_stablecoin_premint_addresses
@@ -255,7 +255,7 @@
             tx_from not in (
                 select distinct (premint_address)
                     from fact_solana_stablecoin_premint_addresses
-                ) 
+                )
                 and tx_to in (
                 select distinct (premint_address)
                     from fact_solana_stablecoin_premint_addresses
@@ -266,8 +266,8 @@
                 when is_mint then amount when is_burn then -1 * amount else 0
             end as inflow,
             case
-                -- Prior to 2023, volumes data not high fidelity enough to report. 
-                -- Continuing to do analysis on this data. 
+                -- Prior to 2023, volumes data not high fidelity enough to report.
+                -- Continuing to do analysis on this data.
                 when
                     not is_mint
                     and not is_burn
@@ -319,7 +319,7 @@
             contracts.symbol,
             sysdate() as created_on,
             sysdate() as modified_on
-        from {{ref("fact_" ~ chain ~ "_token_transfers")}} t1 
+        from {{ref("fact_" ~ chain ~ "_token_transfers")}} t1
         join {{ref("fact_" ~chain~ "_stablecoin_contracts")}} contracts
             on lower(t1.contract_address) = lower(contracts.contract_address)
         where lower(t1.contract_address) in (
@@ -348,7 +348,7 @@
             , contracts.symbol
             , sysdate() as created_on
             , sysdate() as modified_on
-        from {{ref("fact_" ~ chain ~ "_token_transfers")}} t1 
+        from {{ref("fact_" ~ chain ~ "_token_transfers")}} t1
         inner join {{ref("fact_" ~chain~ "_stablecoin_contracts")}} contracts
             on lower(t1.contract_address) = lower(contracts.contract_address)
         where
@@ -377,7 +377,7 @@
                 decoded_log:recipient
             ) as to_address,
             from_address = '0x0000000000000000000000000000000000000000'
-                or event_name = 'Issue' 
+                or event_name = 'Issue'
                 {% if chain in ("ethereum") %}
                 or lower(from_address) in (
                     select distinct (lower(premint_address))
@@ -386,7 +386,7 @@
                 {% endif %}
             as is_mint,
             to_address = '0x0000000000000000000000000000000000000000'
-                or event_name = 'Redeem' 
+                or event_name = 'Redeem'
                 {% if chain in ("ethereum") %}
                 or lower(to_address) in (
                     select distinct (lower(premint_address))
@@ -427,7 +427,26 @@
             fact_{{ chain }}_stablecoin_contracts.symbol,
             sysdate() as created_on,
             sysdate() as modified_on
-        from {{ chain }}_flipside.core.ez_decoded_event_logs t1
+        from
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'avalanche' %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'base' %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'blast' %}
+                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'bsc' %}
+                {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'gnosis' %}
+                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'optimism' %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %} t1
         join
             fact_{{ chain }}_stablecoin_contracts
             on lower(t1.contract_address)
@@ -441,7 +460,7 @@
             and event_name in ('Transfer', 'Issue', 'Redeem')
             and tx_succeeded = TRUE
     {% endif %}
-    {% if is_incremental() and new_stablecoin_address == '' %} 
+    {% if is_incremental() and new_stablecoin_address == '' %}
         and block_timestamp >= (
             select dateadd('day', -3, max(block_timestamp))
             from {{ this }}

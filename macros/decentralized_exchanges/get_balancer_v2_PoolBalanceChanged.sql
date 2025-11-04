@@ -7,7 +7,16 @@
         t.value::string as token_address,
         d.value::number as token_delta,
         t.index as token_index
-    FROM {{ source((chain | upper) ~ '_FLIPSIDE', 'ez_decoded_event_logs') }} e,
+    FROM 
+        {% if chain == 'arbitrum' %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'ethereum' %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'gnosis' %}
+            {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'polygon' %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %} e,
     LATERAL FLATTEN(input => decoded_log:tokens) t,
     LATERAL FLATTEN(input => decoded_log:deltas) d
     WHERE 1=1

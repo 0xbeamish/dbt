@@ -7,7 +7,22 @@
         LOWER(decoded_log:"currency1"::STRING) AS token1,
         decoded_log:"fee"::NUMBER AS fee,
         decoded_log
-    FROM {{ chain }}_FLIPSIDE.CORE.EZ_DECODED_EVENT_LOGS
+    FROM
+        {% if chain == 'arbitrum' %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'avalanche' %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'base' %}
+            {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'bsc' %}
+            {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'ethereum' %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'optimism' %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'polygon' %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
     WHERE LOWER(contract_address) = LOWER('{{ contract_address }}')
     AND event_name = 'Initialize'
     AND decoded_log IS NOT NULL

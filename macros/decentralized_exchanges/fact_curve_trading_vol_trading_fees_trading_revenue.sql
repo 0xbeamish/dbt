@@ -73,7 +73,18 @@
                 end as token_in,
                 decoded_log:"tokens_bought"::float as amount_out,
                 decoded_log:"tokens_sold"::float as amount_in
-            from {{ _chain }}_flipside.core.ez_decoded_event_logs t1
+            from 
+            {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %} t1
             inner join
                 dim_curve_pools t2
                 on lower(t1.contract_address) = lower(t2.pool_address)
@@ -98,7 +109,18 @@
                     then 1.0
                     else avg(price)
                 end as price
-            from {{ _chain }}_flipside.price.ez_prices_hourly
+            from 
+            {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %}
 
             group by date, token_address, decimals
         ),

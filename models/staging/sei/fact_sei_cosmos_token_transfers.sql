@@ -1,17 +1,17 @@
 {{ config(snowflake_warehouse="SEI_LG", materialized="incremental", unique_key=["transaction_hash", "event_index"]) }}
 
-with 
+with
     prices as ({{get_multiple_coingecko_price_with_latest('sei')}})
     , contract_addresses as (
-        select 
-            distinct 
+        select
+            distinct
             contract_address,
             symbol,
             decimals
         from prices
     )
     , token_transfers AS (
-        select 
+        select
             block_number
             , block_timestamp
             , transaction_hash

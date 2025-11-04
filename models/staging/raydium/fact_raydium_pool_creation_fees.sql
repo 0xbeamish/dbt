@@ -8,7 +8,7 @@
 
 select date_trunc('day', block_timestamp) as date
     , 'So11111111111111111111111111111111111111112' as token_mint_address -- replace native SOL for WSOL mint address to match price later
-    , sum(amount) as amount_raw -- SOL amount 
+    , sum(amount) as amount_raw -- SOL amount
 from {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
 where 1=1
     and mint = 'So11111111111111111111111111111111111111111' -- SOL
@@ -20,7 +20,7 @@ where 1=1
 {% if is_incremental() %}
     AND block_timestamp::date >= (select dateadd('day', -3, max(date)) from {{ this }})
 {% else %}
-    AND block_timestamp::date >= date('2022-04-22') 
+    AND block_timestamp::date >= date('2022-04-22')
 {% endif %}
 
 group by 1,2

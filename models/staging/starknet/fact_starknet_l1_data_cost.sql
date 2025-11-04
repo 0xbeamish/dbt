@@ -21,7 +21,7 @@ select
     'starknet' as chain
 from starknet_data
 where starknet_data.date < to_date(sysdate())
-{% if is_incremental() %} 
+{% if is_incremental() %}
     and starknet_data.date >= (
         select dateadd('day', -3, max(date))
         from {{ this }}

@@ -59,6 +59,7 @@ sources:
     database: arbitrum_flipside
     tables:
       - name: ez_prices_hourly
+      - name: ez_asset_metadata
 
   - name: ARBITRUM_FLIPSIDE_VERTEX
     schema: vertex
@@ -75,6 +76,7 @@ sources:
       - name: dim_contracts
       - name: dim_labels
       - name: ez_decoded_event_logs
+      - name: ez_native_transfers
       - name: ez_token_transfers
       - name: fact_event_logs
       - name: fact_transactions
@@ -84,6 +86,7 @@ sources:
     schema: defi
     database: avalanche_flipside
     tables:
+      - name: ez_dex_swaps
       - name: ez_lending_flashloans
 
   - name: AVALANCHE_FLIPSIDE_PRICE
@@ -115,7 +118,9 @@ sources:
       - name: dim_contracts
       - name: dim_labels
       - name: ez_decoded_event_logs
+      - name: ez_native_transfers
       - name: ez_token_transfers
+      - name: fact_blocks
       - name: fact_event_logs
       - name: fact_traces
       - name: fact_transactions
@@ -132,6 +137,32 @@ sources:
     database: BASE_FLIPSIDE
     tables:
       - name: ez_asset_metadata
+      - name: ez_prices_hourly
+
+# BLAST
+
+  - name: BLAST_FLIPSIDE
+    schema: core
+    database: blast_flipside
+    tables:
+      - name: dim_contracts
+      - name: ez_decoded_event_logs
+      - name: ez_native_transfers
+      - name: ez_token_transfers
+      - name: fact_event_logs
+      - name: fact_traces
+      - name: fact_transactions
+
+  - name: BLAST_FLIPSIDE_DEFI
+    schema: defi
+    database: blast_flipside
+    tables:
+      - name: ez_dex_swaps
+
+  - name: BLAST_FLIPSIDE_PRICE
+    schema: price
+    database: blast_flipside
+    tables:
       - name: ez_prices_hourly
 
 # BITCOIN
@@ -199,12 +230,12 @@ sources:
       - name: dim_contracts
       - name: dim_dates
       - name: dim_labels
+      - name: ez_balance_deltas
       - name: ez_decoded_event_logs
       - name: ez_decoded_traces
       - name: ez_native_transfers
       - name: ez_token_transfers
       - name: fact_blocks
-      - name: fact_decoded_traces
       - name: fact_event_logs
       - name: fact_token_balances
       - name: fact_traces
@@ -352,15 +383,24 @@ sources:
       - name: dim_contracts
       - name: dim_labels
       - name: ez_decoded_event_logs
+      - name: ez_native_transfers
       - name: ez_token_transfers
       - name: fact_event_logs
+      - name: fact_traces
       - name: fact_transactions
 
   - name: OPTIMISM_FLIPSIDE_DEFI
     schema: defi
     database: optimism_flipside
     tables:
+      - name: ez_dex_swaps
       - name: ez_lending_flashloans
+
+  - name: OPTIMISM_FLIPSIDE_NFT
+    schema: nft
+    database: optimism_flipside
+    tables:
+      - name: ez_nft_sales
 
   - name: OPTIMISM_FLIPSIDE_PRICE
     schema: price
@@ -402,6 +442,7 @@ sources:
       - name: ez_token_transfers
       - name: fact_blocks
       - name: fact_event_logs
+      - name: fact_traces
       - name: fact_transactions
 
   - name: POLYGON_FLIPSIDE_DEFI
@@ -434,6 +475,8 @@ sources:
       - name: dim_contracts
       - name: ez_native_transfers
       - name: ez_token_transfers
+      - name: fact_event_logs
+      - name: fact_traces
       - name: fact_transactions
 
   - name: SEI_FLIPSIDE_GOV

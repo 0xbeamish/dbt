@@ -1,3 +1,4 @@
+-- Unused macro
 {% macro fact_protocol_daa_txns_gas_gas_usd(
     chain, app, friendly_name, category, dim_protocol_addresses
 ) %}

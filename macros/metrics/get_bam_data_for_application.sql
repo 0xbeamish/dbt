@@ -1,19 +1,19 @@
 {% macro get_bam_data_for_application(app, chains) %}
-with 
+with
     fundamental_data_by_chain as (
         SELECT
-            chain, 
+            chain,
             date,
             app,
             friendly_name,
             txns,
-            gas, 
+            gas,
             gas_usd,
             daa,
             new_users,
             returning_users
         FROM {{ref("fact_daily_bam_datahub_v2")}}
-        WHERE app = '{{app}}' 
+        WHERE app = '{{app}}'
         and chain in  (
             {% for chain in chains %}
                 '{{chain}}' {% if not loop.last %},{% endif %}
@@ -33,9 +33,9 @@ SELECT
     sum(daa) as daa,
     sum(new_users) as new_users,
     sum(returning_users) as returning_users
-FROM 
+FROM
     fundamental_data_by_chain
-GROUP BY 
+GROUP BY
     date,
     app,
     friendly_name

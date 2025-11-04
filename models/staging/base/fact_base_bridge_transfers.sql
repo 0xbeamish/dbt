@@ -6,7 +6,7 @@
     )
 }}
 
-with 
+with
     eth_prices as ({{ get_coingecko_price_with_latest('ethereum') }})
     , super_chain_bridge_transfers as (
         {{ get_decoded_l1_superchain_bridge_events('base', '0x3154Cf16ccdb4C6d922629664174b904d80F2C35', 'flipside')}}
@@ -103,7 +103,7 @@ with
         select *
         from portal_transfers
     )
-    SELECT 
+    SELECT
         MAX(block_timestamp) AS block_timestamp
         , MAX(src_messaging_contract_address) AS src_messaging_contract_address
         , MAX(dst_messaging_contract_address) AS dst_messaging_contract_address

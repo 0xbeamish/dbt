@@ -5,7 +5,25 @@ WITH fee_exploded AS (
             date(block_timestamp) AS date,
             value::NUMBER AS fee
         FROM
-            {{chain}}_flipside.core.ez_decoded_event_logs,
+            {% if chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "blast" %}
+                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "bsc" %}
+                {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "gnosis" %}
+                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %},
             LATERAL FLATTEN(input => decoded_log['fees']) 
         WHERE
             event_name = 'DVNFeePaid'
@@ -30,7 +48,25 @@ WITH fee_exploded AS (
                 date(hour) AS date,
                 avg(price) as price
             FROM
-                {{chain}}_flipside.price.ez_prices_hourly
+                {% if chain == "arbitrum" %}
+                    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "avalanche" %}
+                    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "base" %}
+                    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "blast" %}
+                    {{ source('BLAST_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "bsc" %}
+                    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "ethereum" %}
+                    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "gnosis" %}
+                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "optimism" %}
+                    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "polygon" %}
+                    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% endif %}
             WHERE 
                 is_native = True
                 {% if chain == 'gnosis' %}

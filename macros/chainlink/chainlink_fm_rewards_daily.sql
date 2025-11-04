@@ -6,7 +6,22 @@ with
             , MAX(operator_name) as operator_name
             , MAX(reward_evt_transfer.block_timestamp) as evt_block_time
             , MAX(amount) as token_value
-        from {{chain}}_flipside.core.ez_token_transfers reward_evt_transfer
+        from 
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "gnosis" %}
+            {{ source('GNOSIS_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }}
+        {% endif %} reward_evt_transfer
             inner join {{ ref('dim_chainlink_'~chain~'_price_feeds_oracle_addresses') }} price_feeds ON lower(price_feeds.aggregator_address) = lower(reward_evt_transfer.from_address)
             left join {{ ref('dim_chainlink_'~chain~'_ocr_operator_admin_meta') }} fm_operator_admin_meta ON lower(fm_operator_admin_meta.admin_address) = lower(reward_evt_transfer.to_address)
         group by

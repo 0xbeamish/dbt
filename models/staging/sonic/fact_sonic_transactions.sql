@@ -42,7 +42,7 @@ from zksync_dune.sonic.transactions as t
 left join prices on raw_date = prices.date
 where 1=1
     {% if is_incremental() %}
-        -- this filter will only be applied on an incremental run 
+        -- this filter will only be applied on an incremental run
         and block_time
         >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}

@@ -1,5 +1,5 @@
 {% macro clean_goldsky_events(chain) %}
-with 
+with
 data as (
     select
         parquet_raw:block_number::integer as block_number
@@ -20,7 +20,7 @@ data as (
     {% endif %}
     ),
 cleaned_events as (
-    SELECT 
+    SELECT
         SUBSTRING(value, 3) as cleaned_topics,
         *
     FROM data, lateral flatten(input => data.topics)

@@ -20,16 +20,16 @@ with
             amount_native,
             amount,
             price,
-            case 
-                when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', '')) 
-                else ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', '') 
+            case
+                when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', ''))
+                else ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', '')
             end as asset_id,
             '{{chain}}' as chain_name,
             ca.chain_agnostic_id as chain_id
         from {{ ref('fact_' ~ chain ~ '_transfers') }} st
         left join {{ ref("chain_agnostic_ids") }} ca
             on '{{chain}}' = ca.chain
-        {% if is_incremental() %} 
+        {% if is_incremental() %}
             where block_timestamp >= (
                 select dateadd('day', -3, max(transaction_timestamp))
                 from {{ this }}
@@ -37,7 +37,7 @@ with
         {% endif %}
     )
 
-select 
+select
     transfers.transaction_timestamp,
     transfers.date_day,
     transfers.block_number,

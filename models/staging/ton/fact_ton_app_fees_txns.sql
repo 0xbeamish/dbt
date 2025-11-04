@@ -18,7 +18,7 @@ with raw_data as (
         where source_json:"raw_date"::date > (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
 )
-select 
+select
     date
     , max_by(fees_native, extraction_date) as fees_native
     , max_by(txns, extraction_date) as txns

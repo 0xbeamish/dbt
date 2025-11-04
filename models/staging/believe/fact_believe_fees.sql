@@ -1,4 +1,4 @@
-{{ 
+{{
     config(
         materialized = 'incremental',
         unique_key = 'date',
@@ -35,7 +35,7 @@ with
             , sum(coalesce(amount_native, 0)) as amount_native
             , sum(coalesce(amount_native, 0)) * coalesce(p.price, 0) as amount_usd
         from believe_bonding_curve_referral_fees bbcrf
-        left join price_data p 
+        left join price_data p
             on date(bbcrf.block_timestamp) = p.date
         group by date(bbcrf.block_timestamp), p.price
     )
@@ -56,7 +56,7 @@ with
         )
 
     , graduating_tokens_fees as (
-        select 
+        select
             fei.block_timestamp
             , fei.tx_id
             , fei.signers[0]::string as signers

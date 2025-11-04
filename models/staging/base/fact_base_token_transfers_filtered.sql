@@ -8,7 +8,7 @@
 }}
 
 WITH transfers as (
-    select 
+    select
         block_timestamp,
         block_number,
         transaction_hash as tx_hash,
@@ -19,10 +19,10 @@ WITH transfers as (
         contract_address as token_address,
         amount as amount_usd
     from {{ ref("fact_base_token_transfers") }}
-    where to_address != from_address 
+    where to_address != from_address
         and lower(from_address) != lower('0x0000000000000000000000000000000000000000')
         and lower(to_address) != lower('0x0000000000000000000000000000000000000000')
-        {% if is_incremental() %} 
+        {% if is_incremental() %}
             and block_timestamp >= (
                 select dateadd('day', -3, max(block_timestamp))
                 from {{ this }}
@@ -32,9 +32,9 @@ WITH transfers as (
 
 filtered_transfers as (
     {{ get_token_transfers_filtered_v2(
-        chain='base', 
-        transfers_table='transfers', 
-        limit_number=1000, 
+        chain='base',
+        transfers_table='transfers',
+        limit_number=1000,
         blacklist=(
             "0xbcbc8cb4d1e8ed048a6276a5e94a3e952660bcbc",
             "0xfe0c0b15798b8c9107cd4aa556a87eb031263e8b",
@@ -44,7 +44,7 @@ filtered_transfers as (
     }}
 )
 
-SELECT 
+SELECT
     block_timestamp,
     block_number,
     tx_hash,

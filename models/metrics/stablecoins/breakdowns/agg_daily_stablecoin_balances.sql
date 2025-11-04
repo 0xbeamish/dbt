@@ -1,6 +1,6 @@
 {{ config(
-    materialized="incremental", 
-    unique_key=["unique_id", "chain"], 
+    materialized="incremental",
+    unique_key=["unique_id", "chain"],
     snowflake_warehouse="STABLECOIN_V2_LG",
     cluster_by=['date', 'chain']
 )}}
@@ -13,7 +13,7 @@
 with
     stablecoin_balances as (
         {% if backfill_chain %}
-            select 
+            select
                 date
                 , address
                 , contract_address
@@ -25,7 +25,7 @@ with
             from {{ ref("fact_" ~ backfill_chain ~ "_stablecoin_balances") }}
         {% else %}
             {% for chain in chain_list %}
-            select 
+            select
                 date
                 , address
                 , contract_address

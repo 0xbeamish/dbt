@@ -5,7 +5,16 @@
         decoded_log:swapFeePercentage::number as swap_fee_percentage,
         -- Create lead timestamp to know when this fee was valid until
         LEAD(block_timestamp) OVER (PARTITION BY contract_address ORDER BY block_timestamp) as valid_until
-    FROM {{ source((chain | upper) ~ '_FLIPSIDE', 'ez_decoded_event_logs') }}
+    FROM 
+        {% if chain == 'arbitrum' %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'ethereum' %}
+            {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'gnosis' %}
+            {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'polygon' %}
+            {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
     WHERE event_name = 'SwapFeePercentageChanged'
     -- Filter only for known Balancer pool addresses
     AND contract_address IN (

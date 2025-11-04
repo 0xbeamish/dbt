@@ -137,7 +137,10 @@
         case
             when contract_address is null then current_bal else current_bal_unadj
         end as balance_token
-    from {{ chain }}_flipside.core.ez_balance_deltas
+    from
+    {% if chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_balance_deltas') }}
+    {% endif %}
     where
         to_date(block_timestamp) < to_date(sysdate())
         {% if is_incremental() %}

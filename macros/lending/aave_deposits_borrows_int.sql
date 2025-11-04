@@ -1,14 +1,31 @@
 {% macro aave_deposits_borrows_int(chain, contract_address, reserve_factor_address) %}
 with decoded_logs as (
-    select 
-        block_timestamp 
-        , contract_address 
-        , event_name 
+    select
+        block_timestamp
+        , contract_address
+        , event_name
         , decoded_log
     {% if chain in ['plasma', 'linea'] %}
     from {{ ref('fact_' ~ chain ~ '_decoded_events') }}
     {% else %}
-    from {{ chain }}_flipside.core.ez_decoded_event_logs
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "gnosis" %}
+        {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
     {% endif %}
     where 1=1
         and contract_address IN (lower('{{ contract_address }}'), lower('{{ reserve_factor_address }}'))
@@ -30,7 +47,7 @@ with decoded_logs as (
     group by 1, 2
 )
 , reserve_factor_data as (
-    select 
+    select
         block_timestamp::date as date
         , decoded_log:asset::string as reserve
         , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
@@ -47,7 +64,7 @@ with decoded_logs as (
         and date < to_date(sysdate())
 )
 , cross_join_reserve_dates as (
-    select 
+    select
         reserve
         , date
     from dates
@@ -62,7 +79,7 @@ with decoded_logs as (
     )
 )
 
-SELECT 
+SELECT
     c.date
     , c.reserve
     , a.stable_borrow_rate
@@ -72,7 +89,7 @@ SELECT
     , r.old_reserve_factor
 FROM cross_join_reserve_dates c
 LEFT JOIN average_liquidity_rate a
-    ON c.date = a.date 
+    ON c.date = a.date
     AND c.reserve = a.reserve
 LEFT JOIN reserve_factor_data r
     ON c.date = r.date

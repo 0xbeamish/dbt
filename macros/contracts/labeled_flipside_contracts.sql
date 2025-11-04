@@ -44,7 +44,22 @@ with
             end as category,
             label_subtype as sub_category,
             modified_timestamp as last_updated
-        from {{ chain }}_flipside.core.dim_labels
+        from 
+        {% if chain == "arbitrum" %}
+            {{ source('ARBITRUM_FLIPSIDE', 'dim_labels') }}
+        {% elif chain == "avalanche" %}
+            {{ source('AVALANCHE_FLIPSIDE', 'dim_labels') }}
+        {% elif chain == "base" %}
+            {{ source('BASE_FLIPSIDE', 'dim_labels') }}
+        {% elif chain == "bsc" %}
+            {{ source('BSC_FLIPSIDE', 'dim_labels') }}
+        {% elif chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE', 'dim_labels') }}
+        {% elif chain == "optimism" %}
+            {{ source('OPTIMISM_FLIPSIDE', 'dim_labels') }}
+        {% elif chain == "polygon" %}
+            {{ source('POLYGON_FLIPSIDE', 'dim_labels') }}
+        {% endif %}
     ),
     manual_filter as (
         select

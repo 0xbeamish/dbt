@@ -9,7 +9,12 @@
 with gmx_vault_events as (
     select
         *
-    from {{ source((chain | upper) ~ '_FLIPSIDE', 'ez_decoded_event_logs') }}
+    from 
+        {% if chain == 'arbitrum' %}
+            {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% elif chain == 'avalanche' %}
+            {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {% endif %}
     where contract_address = lower('{{ contract_address }}')
     {% if is_incremental() %}
         and block_timestamp > (select dateadd('day', -1, max(block_timestamp)) from {{ this }})

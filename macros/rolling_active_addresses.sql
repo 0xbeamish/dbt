@@ -2,7 +2,7 @@
     with
     {% if chain == 'solana' %}
             distinct_dates as (
-                select distinct 
+                select distinct
                     raw_date
                 from {{ ref("fact_" ~ chain ~ "_transactions_v2") }}
                 where succeeded = 'TRUE'
@@ -11,9 +11,9 @@
                 {% endif %}
             ),
             distinct_dates_for_rolling_active_address as (
-                select distinct 
+                select distinct
                     raw_date,
-                    value as from_address 
+                    value as from_address
                 from {{ ref("fact_" ~ chain ~ "_transactions_v2") }}, lateral flatten(input => signers)
                 where succeeded = 'TRUE'
             ),
@@ -142,7 +142,7 @@
         ),
     {% elif chain == 'sei_evm' %}
         distinct_dates as (
-            select 
+            select
                 block_timestamp::date as raw_date
             from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_transactions') }}
             {% if is_incremental() %}
@@ -158,7 +158,7 @@
         ),
     {% elif chain == 'sei_wasm' %}
         distinct_dates as (
-            select 
+            select
                 block_timestamp::date as raw_date
             from {{ source('SEI_FLIPSIDE', 'fact_transactions') }}
             {% if is_incremental() %}
@@ -192,7 +192,7 @@
         distinct_dates as (
             select distinct
                 block_timestamp::date as raw_date
-            from {{ ref("fact_" ~ chain ~ "_transactions")}}  
+            from {{ ref("fact_" ~ chain ~ "_transactions")}}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -222,7 +222,7 @@
         distinct_dates as (
             select distinct
                 CAST(TO_TIMESTAMP(BLOCK_TIMESTAMP) AS DATE) as raw_date
-            from {{ ref("fact_scroll_transactions")}}  
+            from {{ ref("fact_scroll_transactions")}}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -313,26 +313,26 @@
             select distinct
                 date as raw_date
                 , signer as from_address
-            from combined_signers   
+            from combined_signers
         ),
     {% elif chain == 'zora' %}
         distinct_dates as (
-            select 
+            select
                 CAST(TO_TIMESTAMP(BLOCK_TIMESTAMP) AS DATE) as raw_date
-            from {{ ref("fact_zora_transactions")}}  
+            from {{ ref("fact_zora_transactions")}}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
         ),
         distinct_dates_for_rolling_active_address as (
-            select 
+            select
                 CAST(TO_TIMESTAMP(BLOCK_TIMESTAMP) AS DATE) as raw_date
                 , from_address as from_address
             from {{ref("fact_zora_transactions")}}
         ),
     {% else %}
         distinct_dates as (
-            select distinct 
+            select distinct
                 raw_date
             from {{ ref("fact_" ~ chain ~ "_transactions" ~ (model_version)) }}
             {% if is_incremental() %}
@@ -340,7 +340,7 @@
             {% endif %}
         ),
         distinct_dates_for_rolling_active_address as (
-            select distinct 
+            select distinct
                 raw_date,
                 from_address
             from {{ ref("fact_" ~ chain ~ "_transactions" ~ (model_version)) }}
@@ -349,7 +349,7 @@
 
 
     rolling_mau as (
-        select 
+        select
             t1.raw_date,
             coalesce(count(distinct t2.from_address), 0) as mau
         from distinct_dates t1
@@ -357,14 +357,14 @@
         group by t1.raw_date
     ),
     rolling_wau as (
-        select 
+        select
             t1.raw_date,
             coalesce(count(distinct t2.from_address), 0) as wau
         from distinct_dates t1
         join distinct_dates_for_rolling_active_address t2 on t2.raw_date between dateadd(DAY, -6, t1.raw_date) and t1.raw_date
         group by t1.raw_date
     )
-select 
+select
     rolling_mau.raw_date as date,
     '{{ chain }}' as chain,
     mau,

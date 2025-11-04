@@ -16,8 +16,8 @@ WITH transfers as (
             from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             group by date, token_address
         )
-        
-        select 
+
+        select
             t2.block_timestamp,
             t1.block_id as block_number,
             t1.tx_id as tx_hash,
@@ -34,7 +34,7 @@ WITH transfers as (
             and t1.tx_from != t1.tx_to
             and lower(t1.tx_from) != lower('1nc1nerator11111111111111111111111111111111') -- Burn address of solana
             and lower(t1.tx_to) != lower('1nc1nerator11111111111111111111111111111111')
-            {% if is_incremental() %} 
+            {% if is_incremental() %}
                 and block_timestamp >= (
                     select dateadd('day', -3, max(block_timestamp))
                     from {{ this }}
@@ -44,11 +44,11 @@ WITH transfers as (
 
 filtered_transfers as (
     {{ get_token_transfers_filtered_v2(
-        chain='solana', 
-        transfers_table='transfers', 
-        limit_number=1000, 
+        chain='solana',
+        transfers_table='transfers',
+        limit_number=1000,
         blacklist=(
-        "o1Mw5Y3n68o8TakZFuGKLZMGjm72qv4JeoZvGiCLEvK", 
+        "o1Mw5Y3n68o8TakZFuGKLZMGjm72qv4JeoZvGiCLEvK",
         "SRMuApVNdxXokk5GT7XD5cUUgXMBCoAz2LHeuAoKWRt",
         "GiBrdw1tF8nuJxWuhTp83ULEMY9uJkYUHQUBzwfEnw5R",
         "B584xmGMbrJz2FewT6fxNx64vQ74zrbQijHHijszSa7K",
@@ -58,7 +58,7 @@ filtered_transfers as (
 }}
 )
 
-SELECT 
+SELECT
     block_timestamp,
     block_number,
     tx_hash,

@@ -1,17 +1,17 @@
 {{config(materialized="incremental", snowflake_warehouse="APTOS_LG", unique_key=["transaction_hash", "transfer_index"])}}
 
 
-with 
+with
 token_meta AS (
   SELECT
       LOWER(token_address) AS token_address,
-      COALESCE(decimals, 6) AS decimals,    
+      COALESCE(decimals, 6) AS decimals,
       symbol
   FROM {{ source('APTOS_FLIPSIDE', 'dim_tokens') }}
 )
 , prices as ({{get_multiple_coingecko_price_with_latest('aptos')}})
 , events AS (
-    select 
+    select
         t.block_number
         , t.tx_hash as transaction_hash
         , transactions.version as transaction_position
@@ -22,14 +22,14 @@ token_meta AS (
         , t.amount
         , t.token_address as contract_address
         , t.transfer_event
-    from {{ source('APTOS_FLIPSIDE', 'fact_transfers') }} t   
+    from {{ source('APTOS_FLIPSIDE', 'fact_transfers') }} t
     left join {{ source('APTOS_FLIPSIDE', 'fact_transactions') }} transactions using (tx_hash)
     where transfer_event = 'DepositEvent'
         {% if is_incremental() %}
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
         {% endif %}
     union all
-    select 
+    select
         t.block_number
         , t.tx_hash as transaction_hash
         , transactions.version AS transaction_position
@@ -47,7 +47,7 @@ token_meta AS (
             and block_timestamp > (select dateadd('day', -3, max(transaction_timestamp)) from {{ this }})
         {% endif %}
     union all
-    select 
+    select
         block_number
         , tx_hash as transaction_hash
         , version AS transaction_position
@@ -67,9 +67,9 @@ token_meta AS (
 select
     ca.chain_agnostic_id as chain_id
     , 'aptos' as chain_name
-    , case 
-        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(events.contract_address, '0x', ''), '0:', '')) 
-        else ca.chain_agnostic_id || ':' || replace(replace(events.contract_address, '0x', ''), '0:', '') 
+    , case
+        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(events.contract_address, '0x', ''), '0:', ''))
+        else ca.chain_agnostic_id || ':' || replace(replace(events.contract_address, '0x', ''), '0:', '')
     end as asset_id
     , events.contract_address
     , ctm.symbol AS asset_symbol

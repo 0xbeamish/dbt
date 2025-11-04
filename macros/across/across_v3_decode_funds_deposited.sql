@@ -19,7 +19,18 @@
         decoded_log:"message"::string as message,
         '{{ chain }}' as chain,
         decoded_log
-    from {{ chain }}_flipside.core.ez_decoded_event_logs
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
     where
         ((event_name = 'V3FundsDeposited') or (event_name = 'FundsDeposited' and block_timestamp >= '2025-02-07'))
         and
@@ -63,7 +74,7 @@
     {% endif %}
 {% endmacro %}
 
-{% macro across_v3_rpc_decode_funds_deposited(chain) %}       
+{% macro across_v3_rpc_decode_funds_deposited(chain) %}
     with extraction_dates as (
         select
             date_trunc('day', flat_json.value:"block_timestamp"::timestamp) as date,
@@ -135,7 +146,7 @@
         and t1.extraction_date = t2.extraction_date
 {% endmacro %}
 
-{% macro across_v3_rpc_decode_funds_deposited_array(chain) %}       
+{% macro across_v3_rpc_decode_funds_deposited_array(chain) %}
         with
         outer_flatten as (
             select
@@ -181,8 +192,8 @@
                 from
                     outer_flatten,
                     lateral flatten(input => to_variant(json), outer => true) as flat_json
-            union 
-                SELECT 
+            union
+                SELECT
                     extraction_date,
                     date_trunc('day', flat_json.value:"block_timestamp"::timestamp) as date,
                     to_timestamp(flat_json.value:"block_timestamp"::varchar) as block_timestamp,

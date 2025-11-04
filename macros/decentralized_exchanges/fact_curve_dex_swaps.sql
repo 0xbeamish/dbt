@@ -77,7 +77,18 @@
                 end as token_in,
                 decoded_log:"tokens_bought"::float as amount_out,
                 decoded_log:"tokens_sold"::float as amount_in
-            from {{ _chain }}_flipside.core.ez_decoded_event_logs t1
+            from
+            {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% endif %} t1
             inner join
                 dim_curve_pools t2
                 on lower(t1.contract_address) = lower(t2.pool_address)
@@ -102,7 +113,18 @@
                     then 1.0
                     else avg(price)
                 end as price
-            from {{ _chain }}_flipside.price.ez_prices_hourly
+            from
+            {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %}
             group by date, token_address, decimals, symbol
         ),
         with_prices as (
@@ -140,7 +162,7 @@
                 and lower(t1.token_in) = lower(t3.token_address)
         ),
         events as (
-            select 
+            select
                 block_timestamp,
                 tx_hash,
                 event_index,
@@ -158,20 +180,42 @@
             from with_prices
         ),
         traces as (
-            select 
-                t1.*, 
+            select
+                t1.*,
                 {% if _chain in ("arbitrum") %}
                     t3.gas_price_paid as gas_price,
                 {% else %}
                     t3.gas_price,
                 {% endif %}
                 ROW_NUMBER() OVER (PARTITION by t1.tx_hash, t1.to_address ORDER BY t1.trace_index) AS row_number
-            from  {{ _chain }}_flipside.core.fact_traces t1
-            inner join with_prices t2 on 
-                t1.tx_hash = t2.tx_hash 
+            from
+            {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'fact_traces') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'fact_traces') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'fact_traces') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'fact_traces') }}
+            {% endif %} t1
+            inner join with_prices t2 on
+                t1.tx_hash = t2.tx_hash
                 and lower(t1.to_address) = lower(t2.pool)
                 and substr(t1.input, 0, 10) in ('0x3df02124', '0xa6417ed6')
-            left join {{ _chain }}_flipside.core.fact_transactions t3 on t1.tx_hash = t3.tx_hash
+            left join
+            {% if _chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+            {% elif _chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+            {% elif _chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
+            {% elif _chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+            {% elif _chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }}
+            {% endif %} t3 on t1.tx_hash = t3.tx_hash
             {% if is_incremental() %}
                 where t1.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
             {% endif %}
@@ -198,7 +242,7 @@
                 gas_price * gas_used as raw_gas_cost_native,
                 raw_gas_cost_native / 1e9 as gas_cost_native
             from events
-            left join traces on 
+            left join traces on
                 events.tx_hash = traces.tx_hash
                 and events.pool = traces.to_address
                 and events.row_number = traces.row_number

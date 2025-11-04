@@ -2,11 +2,11 @@
 
 with all_dex as (
 
-SELECT 
+SELECT
     block_timestamp::date as date_day,
     'base' as chain,
     platform as dex,
-    CASE 
+    CASE
       -- First identify USDT quote pairs (where USDT is being priced in something else)
       WHEN symbol_in = 'USDT' THEN 'USDT'
       WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
@@ -30,11 +30,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'ethereum' as chain,
     platform as dex,
-    CASE 
+    CASE
       -- First identify USDT quote pairs (where USDT is being priced in something else)
       WHEN symbol_in = 'USDT' THEN 'USDT'
       WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
@@ -56,11 +56,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'arbitrum' as chain,
         platform as dex,
-    CASE 
+    CASE
       -- First identify USDT quote pairs (where USDT is being priced in something else)
       WHEN symbol_in = 'USDT' THEN 'USDT'
       WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
@@ -84,11 +84,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'bsc' as chain,
     platform as dex,
-    CASE 
+    CASE
       -- First identify USDT quote pairs (where USDT is being priced in something else)
       WHEN symbol_in = 'USDT' THEN 'USDT'
       WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
@@ -110,11 +110,11 @@ SELECT
 
   union all
 
-  SELECT 
+  SELECT
     block_timestamp::date as date_day,
     'solana' as chain,
     swap_program as dex,
-    CASE 
+    CASE
       -- First identify USDT quote pairs (where USDT is being priced in something else)
       WHEN swap_from_symbol = 'USDT' THEN 'USDT'
       WHEN swap_to_symbol = 'USDT' THEN 'Quote assets for USDT'
@@ -135,7 +135,7 @@ SELECT
   group by 1,2,3,4
   )
 
-  select 
+  select
     date_day
     , chain as chain_name
     , case when chain like 'ethereum' then 1

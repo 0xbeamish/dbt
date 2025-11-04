@@ -1,6 +1,6 @@
 {{ config(materialized="incremental", unique_key=["market", "timestamp", "mapped_instrument"]) }}
 
-select 
+select
     timestamp
     , timestamp::timestamp_ntz::date as date
     , market

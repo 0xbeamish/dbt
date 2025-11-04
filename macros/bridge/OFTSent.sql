@@ -26,7 +26,7 @@ with prices as (
 )
 
 
-select 
+select
     block_number
     , block_timestamp
     , transaction_hash

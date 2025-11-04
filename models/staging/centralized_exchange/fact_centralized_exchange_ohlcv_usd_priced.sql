@@ -15,7 +15,7 @@
 
 with
 usd_prices as (
-    select 
+    select
         date
         , market
         , mapped_instrument

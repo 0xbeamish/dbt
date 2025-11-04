@@ -13,7 +13,18 @@
         decoded_log:"originToken"::string as origin_token,
         decoded_log:"relayerFeePct"::integer / 1e18 as relayer_fee_pct,
         '{{ chain }}' as chain
-    from {{ chain }}_flipside.core.ez_decoded_event_logs
+    from
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "ethereum" %}
+        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "polygon" %}
+        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
     where block_timestamp < '2025-02-07' and event_name = 'FundsDeposited'
         and
         contract_address = '{{ spot_fee_contract }}'
@@ -23,7 +34,7 @@
         {% endif %}
 {% endmacro %}
 
-{% macro across_v2_rpc_decode_funds_deposited(chain) %}       
+{% macro across_v2_rpc_decode_funds_deposited(chain) %}
     WITH extraction_dates as (
         select
             date_trunc('day', flat_json.value:"block_timestamp"::timestamp) as date,
@@ -58,7 +69,7 @@
         from
             {{ source("PROD_LANDING", "raw_across_v2_" ~ chain ~ "_funds_deposited_events") }},
             lateral flatten(input => parse_json(source_json)) as flat_json
-        WHERE flat_json.value:"block_timestamp"::timestamp < '2025-02-07' 
+        WHERE flat_json.value:"block_timestamp"::timestamp < '2025-02-07'
         {% if is_incremental() %}
             and
                 date_trunc('day', flat_json.value:"block_timestamp"::timestamp) >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})

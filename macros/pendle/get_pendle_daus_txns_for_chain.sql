@@ -6,7 +6,14 @@
                 block_timestamp,
                 tx_hash,
                 origin_from_address as user
-            FROM {{ chain }}_flipside.core.ez_decoded_event_logs
+            FROM 
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% endif %}
             WHERE event_name = 'Swap'
             {% if is_incremental() %}
                 AND block_timestamp > (select dateadd('day', -2, max(date)) from {{ this }})
@@ -19,7 +26,14 @@
                 block_timestamp,
                 tx_hash,
                 origin_from_address as user
-            FROM {{ chain }}_flipside.core.ez_decoded_event_logs
+            FROM 
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {% endif %}
             WHERE event_name = 'OrderFilledV2'
             {% if is_incremental() %}
                 AND block_timestamp > (select dateadd('day', -2, max(date)) from {{ this }})

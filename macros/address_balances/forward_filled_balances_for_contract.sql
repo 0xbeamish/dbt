@@ -22,13 +22,13 @@ with
             on lower(ab.contract_address) = lower(token_metadata.contract_address)
         where block_timestamp < to_date(sysdate()) and lower(ab.contract_address) = lower('{{ contract_address }}')
         {% if is_incremental() %}
-            and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }}) 
+            and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
     )
     {% if is_incremental() %}
         --Get the most recent data in the existing table
         , stale_balances as (
-            select 
+            select
                 date as block_timestamp
                 , t.contract_address
                 , t.address
@@ -51,7 +51,7 @@ with
         from address_balances
         {% if is_incremental() %}
             union
-            select 
+            select
                 block_timestamp
                 , contract_address
                 , address
@@ -59,16 +59,16 @@ with
                 , balance_native
             from stale_balances
         {% endif %}
-    ) 
+    )
     , balances as (
-        select 
+        select
             block_timestamp::date as date
             , contract_address
             , address
             , balance_raw
             , balance_native
         from (
-            select 
+            select
                 block_timestamp
                 , contract_address
                 , address
@@ -80,15 +80,15 @@ with
         where rn = 1
     )
     , date_range as (
-        select 
+        select
             min(block_timestamp)::date as date
             , contract_address
             , address
         from heal_balance_table
         group by contract_address, address
-        
-        union all   
-        
+
+        union all
+
         select
             dateadd(day, 1, date) as date
             , contract_address
@@ -102,20 +102,20 @@ with
             , address
             , contract_address
             , coalesce(
-                balance_raw, 
+                balance_raw,
                 LAST_VALUE(balances.balance_raw ignore nulls) over (
                     partition by contract_address, address
                     order by date
                     rows between unbounded preceding and current row
-                ) 
+                )
             )  as balance_raw
             , coalesce(
-                balance_native, 
+                balance_native,
                 LAST_VALUE(balances.balance_native ignore nulls) over (
                     partition by contract_address, address
                     order by date
                     rows between unbounded preceding and current row
-                ) 
+                )
             )  as balance_native
         from date_range
         left join balances using (date, contract_address, address)
@@ -135,7 +135,7 @@ with
         from historical_supply_by_address_balances
         left join prices using (date, contract_address)
     )
-select 
+select
     date
     , contract_address
     , address

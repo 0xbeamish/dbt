@@ -1,5 +1,5 @@
 {{ config(
-    materialized="incremental", 
+    materialized="incremental",
     snowflake_warehouse="HELIUM",
     incremental_strategy="merge",
     unique_key='date'

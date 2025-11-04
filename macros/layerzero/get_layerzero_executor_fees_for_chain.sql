@@ -5,7 +5,26 @@
             SELECT 
                 date(block_timestamp) as date,
                 SUM(PC_DBT_DB.PROD.HEX_TO_INT(substr(data, 67, 64))::number / 1e18) as eth_amount
-            FROM {{chain}}_flipside.core.fact_event_logs
+            FROM 
+            {% if chain == "arbitrum" %}
+                {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "avalanche" %}
+                {{ source('AVALANCHE_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "blast" %}
+                {{ source('BLAST_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "bsc" %}
+                {{ source('BSC_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "ethereum" %}
+                {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "gnosis" %}
+                {{ source('GNOSIS_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "optimism" %}
+                {{ source('OPTIMISM_FLIPSIDE', 'fact_event_logs') }}
+            {% elif chain == "polygon" %}
+                {{ source('POLYGON_FLIPSIDE', 'fact_event_logs') }}
+            {% endif %}
             WHERE topics[0] = '0x61ed099e74a97a1d7f8bb0952a88ca8b7b8ebd00c126ea04671f92a81213318a'
             {% if is_incremental() %}
                 and date(block_timestamp) >= (
@@ -20,7 +39,25 @@
                 date(hour) AS date,
                 avg(price) as price
             FROM
-                {{chain}}_flipside.price.ez_prices_hourly
+                {% if chain == "arbitrum" %}
+                    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "avalanche" %}
+                    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "base" %}
+                    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "blast" %}
+                    {{ source('BLAST_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "bsc" %}
+                    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "ethereum" %}
+                    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "gnosis" %}
+                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "optimism" %}
+                    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% elif chain == "polygon" %}
+                    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {% endif %}
             WHERE 
                 is_native = True
             GROUP BY 1

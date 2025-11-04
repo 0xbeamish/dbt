@@ -7,13 +7,13 @@
 select distinct
     avro_raw:hash::string as tx_hash
     , avro_raw:trace_id::string as trace_id
-    , avro_raw:now::timestamp as block_timestamp 
+    , avro_raw:now::timestamp as block_timestamp
     , block_timestamp::date as raw_date
     , avro_raw:total_fees::float as total_fees
     , avro_raw:storage_fees_collected::float as storage_ph_fees_collected
     , avro_raw:lt::bigint as lt
     , avro_raw:account::string as transaction_account
-    , avro_raw:block_workchain::number as transaction_account_workchain 
+    , avro_raw:block_workchain::number as transaction_account_workchain
     , avro_raw:account_state_code_hash_after::string as account_code_hash
     , interface as transaction_account_interface
     , not avro_raw:aborted::boolean as success

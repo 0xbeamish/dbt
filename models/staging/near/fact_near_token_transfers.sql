@@ -6,9 +6,9 @@
     )
 }}
 
-with 
-    token_transfers as (        
-        select 
+with
+    token_transfers as (
+        select
             t.block_timestamp
             , t.block_id as block_number
             , t.tx_hash as transaction_hash
@@ -22,8 +22,8 @@ with
             , t.amount as amount_native
             , t.amount_usd as amount
             , t.token_price as price
-        from near_flipside.core.ez_token_transfers t
-        left join near_flipside.core.fact_transactions using(tx_hash)
+        from {{ source('NEAR_FLIPSIDE', 'ez_token_transfers') }} t
+        left join {{ source('NEAR_FLIPSIDE', 'fact_transactions') }} using(tx_hash)
         where transfer_action in ('ft_transfer', 'ft_mint', 'ft_burn')
         {% if is_incremental() %}
             and t.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})

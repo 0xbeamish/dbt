@@ -9,7 +9,7 @@ select
     , (DECODED_LOG:interest::bigint / POW(10,COALESCE( d.decimals,18))) AS interest
     , (DECODED_LOG:prevBorrowRate::bigint / 1E18) AS prev_borrow_rate
 from {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
-left join {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string) 
+left join {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)
 left join {{ref('dim_coingecko_token_map')}} d on lower(m.loan_token) = lower(d.contract_address)
 where lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 and event_name = 'AccrueInterest'

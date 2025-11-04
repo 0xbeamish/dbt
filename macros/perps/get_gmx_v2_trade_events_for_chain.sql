@@ -14,7 +14,11 @@ SELECT
     decoded_log:eventData[1][0][7][1] as execution_price,
     decoded_log:eventData[0][0][1][1]::string as market
 FROM
-    {{ source((chain | upper) ~ '_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% if chain == 'arbitrum' %}
+        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == 'avalanche' %}
+        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% endif %}
 WHERE
     contract_address = lower('{{contract_address}}')
     and decoded_log:eventName in ('PositionIncrease', 'PositionDecrease')

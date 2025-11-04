@@ -6,10 +6,7 @@
         snowflake_warehouse="ETHEREUM_LG",
         database="ethereum",
         schema="core",
-        alias="ez_metrics_by_category_v2",
-        incremental_predicates = [
-            "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
-        ]
+        alias="ez_metrics_by_category_v2"
     )
 }}
 

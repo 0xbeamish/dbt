@@ -24,7 +24,7 @@ where
         >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
 group by tx_hash, trace_index, event_index
-    
+
 union all
 
 select
@@ -43,5 +43,3 @@ where
         and block_timestamp
         >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
-
-

@@ -1,5 +1,5 @@
 {{ config(
-    materialized="incremental", 
+    materialized="incremental",
     snowflake_warehouse="HELIUM",
     incremental_strategy="merge",
     unique_key=['date', 'owner']
@@ -10,17 +10,17 @@ WITH wallets AS (
   SELECT column1 AS addr, 'helium_vault_authority' AS grp
   FROM VALUES
     ('4UiT93tyCivCHetditvH15wqWxYrHcoPWzQiKDQYF7Uo') -- Helium Vault Authority on solscan
-  
+
   UNION ALL
-  
+
   -- Foundation Distribution wallets (excluding Vault Authority)
   SELECT column1 AS addr, 'foundation' AS grp
   FROM VALUES
     ('73zsmmqCXjvHHhNSib26Y8p3jYiH3UUuyKv71RJDnctW'), -- Recipient of HNT mints, owned by Helium Circuit Breaker program
     ('AguTdjmW5SkhepT9qsKsj29SEqiVKsJchsap6Kma9i98')  -- Recipient of HNT mints pre-1-29-2025, owned by Helium Circuit Breaker program
-  
+
   UNION ALL
-  
+
   -- Locked Supply wallets
   SELECT column1 AS addr, 'locked' AS grp
   FROM VALUES
@@ -75,7 +75,7 @@ owner_calendar AS (
 {% if is_incremental() %}
 -- For incremental runs: get the last known balance for each owner before our processing window
 last_known_balances AS (
-  SELECT 
+  SELECT
     owner,
     account_category,
     hnt_balance as last_balance

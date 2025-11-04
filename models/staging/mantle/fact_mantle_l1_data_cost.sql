@@ -74,11 +74,9 @@ select
     'mantle' as chain
 from mantle_data
 where mantle_data.date < to_date(sysdate())
-{% if is_incremental() %} 
+{% if is_incremental() %}
     and mantle_data.date >= (
         select dateadd('day', -3, max(date))
         from {{ this }}
     )
 {% endif %}
-
-

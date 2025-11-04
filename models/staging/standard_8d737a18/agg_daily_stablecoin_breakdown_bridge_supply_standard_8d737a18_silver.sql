@@ -7,7 +7,7 @@
 with
     bridge_addresses as (
         {% for chain in bridge_chains %}
-            select 
+            select
                 '{{ chain }}' as chain
                 , contract_address
                 , premint_address
@@ -18,7 +18,7 @@ with
     )
     , premint_addresses as (
         {% for chain in premint_chains %}
-            select 
+            select
                 '{{ chain }}' as chain
                 , contract_address
                 , premint_address
@@ -28,35 +28,35 @@ with
         {% endfor %}
     )
 
-select 
+select
     date
     , t1.chain as chain_name
     , ca.chain_agnostic_id as chain_id
-    , case 
-        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(t1.contract_address, '0x', ''), '0:', '')) 
-        when substr(ca.chain_agnostic_id, 0, 11) = 'sui:mainnet' then ca.chain_agnostic_id || ':' || SPLIT_PART(replace(t1.contract_address, '0x', ''), '::', 1) 
-        else ca.chain_agnostic_id || ':' || replace(replace(t1.contract_address, '0x', ''), '0:', '') 
+    , case
+        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(t1.contract_address, '0x', ''), '0:', ''))
+        when substr(ca.chain_agnostic_id, 0, 11) = 'sui:mainnet' then ca.chain_agnostic_id || ':' || SPLIT_PART(replace(t1.contract_address, '0x', ''), '::', 1)
+        else ca.chain_agnostic_id || ':' || replace(replace(t1.contract_address, '0x', ''), '0:', '')
     end as asset_id
     , t1.contract_address
-    , case 
+    , case
         when t1.symbol = 'USDFALCON' then 'USDF'
         when t1.symbol = 'S_USD' then 'SUSD'
         else t1.symbol
     end as asset_symbol
     , sum(
-        case 
+        case
             when t2.type is null then stablecoin_supply
             else 0
         end
     ) as native_usd
     , sum(
-        case 
+        case
             when pa.type = 'premint_address' then stablecoin_supply
             else 0
         end
     ) as not_issued_usd
     , sum(
-        case 
+        case
             when t2.type = 'bridged' then stablecoin_supply
             when ba.type = 'bridge_address' then -1 * stablecoin_supply
             else 0
@@ -82,7 +82,7 @@ left join premint_addresses pa
 group by 1, 2, 3, 4, 5, 6
 union all
 --hypercore bridge
-select 
+select
     date
     , 'hypercore' as chain_name
     , 'hypercore:mainnet' as chain_id
@@ -104,4 +104,3 @@ where lower(t1.contract_address) = lower('0xaf88d065e77c8cc2239327c5edb3a432268e
 -- not_issued_usd: the amount held in treasuries
 -- bridged_usd: the amount bridged, so negative for native chains and positive for bridged chains
 -- net_circulation_usd: native_usd - not_issued_usd + bridged_usd
-

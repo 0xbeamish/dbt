@@ -13,10 +13,16 @@
                 TRY_TO_NUMBER(DECODED_LOG:netSyToReserve::STRING) AS netSyToReserve_raw,
                 DECODED_LOG:receiver::STRING AS receiver,
                 contract_address as market_address
-            {% if chain!='optimism' %}
-                FROM {{ref('fact_' ~chain~'_decoded_events')}}
-            {% else %}
-                FROM {{ chain }}_flipside.core.ez_decoded_event_logs
+            {% if chain == 'arbitrum' %}
+                FROM {{ref('fact_arbitrum_decoded_events')}}
+            {% elif chain == 'base' %}
+                FROM {{ref('fact_base_decoded_events')}}
+            {% elif chain == 'bsc' %}
+                FROM {{ref('fact_bsc_decoded_events')}}
+            {% elif chain == 'ethereum' %}
+                FROM {{ref('fact_ethereum_decoded_events')}}
+            {% elif chain == 'optimism' %}
+                FROM {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
             WHERE event_name = 'Swap'
             AND DECODED_LOG:netSyFee IS NOT NULL

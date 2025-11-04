@@ -4,13 +4,13 @@ select
     date as date_day
     , agg.chain as chain_name
     , ca.chain_agnostic_id as chain_id
-    , case 
-        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', '')) 
-        when substr(ca.chain_agnostic_id, 0, 11) = 'sui:mainnet' then ca.chain_agnostic_id || ':' || SPLIT_PART(replace(contract_address, '0x', ''), '::', 1) 
-        else ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', '') 
+    , case
+        when substr(ca.chain_agnostic_id, 0, 7) = 'eip155:' then lower(ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', ''))
+        when substr(ca.chain_agnostic_id, 0, 11) = 'sui:mainnet' then ca.chain_agnostic_id || ':' || SPLIT_PART(replace(contract_address, '0x', ''), '::', 1)
+        else ca.chain_agnostic_id || ':' || replace(replace(contract_address, '0x', ''), '0:', '')
     end as asset_id
     , contract_address
-    , case 
+    , case
         when symbol = 'USDFALCON' then 'USDF'
         when symbol = 'S_USD' then 'SUSD'
         else symbol
