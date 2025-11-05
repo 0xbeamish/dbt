@@ -54,7 +54,7 @@ price AS (
         {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     {% elif chain == "optimism" %}
         {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-    {% elif chain == "POLYGON" %}
+    {% elif chain == "polygon" %}
         {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     {% endif %}
     {% if is_incremental() %}
