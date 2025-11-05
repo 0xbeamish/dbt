@@ -338,6 +338,7 @@ base AS (
 , pendle_assets AS (
     SELECT
         DISTINCT
+        chain,
         pt_address,
         sy_address,
         yield_token,
@@ -378,7 +379,7 @@ base AS (
     ON pl.token = b.loan_token
    AND pl.day = DATE_TRUNC('day', b.time)
 {% if chain not in no_pendle_chains %}
-  LEFT JOIN pendle_assets p ON pt_address = b.collateral_token
+  LEFT JOIN pendle_assets p ON pt_address = b.collateral_token AND p.chain = '{{ chain }}'
   LEFT JOIN prices_daily pc
     ON (pc.token = b.collateral_token or lower(pc.token) = lower(p.yield_token))
    AND pc.day = DATE_TRUNC('day', b.time)

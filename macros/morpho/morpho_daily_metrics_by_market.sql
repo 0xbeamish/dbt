@@ -104,6 +104,7 @@ with prices_daily as (
 , pendle_assets AS (
     SELECT
         DISTINCT
+        chain,
         pt_address,
         sy_address,
         yield_token,
@@ -142,7 +143,7 @@ with prices_daily as (
         ON pl.contract_address = f.loan_token
         AND pl.date = f.date
     {% if chain not in no_pendle_chains %}
-    LEFT JOIN pendle_assets p ON lower(p.pt_address) = lower(f.collateral_token)
+    LEFT JOIN pendle_assets p ON lower(p.pt_address) = lower(f.collateral_token) AND p.chain = '{{ chain }}'
     LEFT JOIN prices_daily pc
         ON ((lower(pc.contract_address) = lower(f.collateral_token) or lower(pc.contract_address) = lower(p.yield_token))
         OR  (f.collateral_token = '0x0000000000000000000000000000000000000000' AND pc.contract_address LIKE '%native'))

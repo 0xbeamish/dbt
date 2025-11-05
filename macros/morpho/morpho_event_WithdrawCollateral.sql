@@ -6,6 +6,7 @@
 WITH pendle_assets AS (
     SELECT
         DISTINCT
+        chain,
         pt_address,
         sy_address,
         yield_token
@@ -27,20 +28,13 @@ SELECT
     , DECODED_LOG:receiver::string AS receiver
 FROM {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
 LEFT JOIN {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m ON lower(m.market_id) = lower(e.DECODED_LOG:id::string)
-LEFT JOIN {{ref('dim_coingecko_token_map')}} d ON lower(m.collateral_token) = lower(d.contract_address)
+LEFT JOIN {{ref('dim_coingecko_token_map')}} d ON lower(m.collateral_token) = lower(d.contract_address) and d.chain = '{{ chain }}'
 {% if chain not in no_pendle_chains %}
-LEFT JOIN pendle_assets p ON pt_address = collateral_token
-LEFT JOIN {{ref('dim_coingecko_token_map')}} d2 ON lower(p.yield_token) = lower(d2.contract_address)
+LEFT JOIN pendle_assets p ON pt_address = collateral_token AND p.chain = '{{ chain }}'
+LEFT JOIN {{ref('dim_coingecko_token_map')}} d2 ON lower(p.yield_token) = lower(d2.contract_address) and d2.chain = '{{ chain }}'
 {% endif %}
 WHERE lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 AND event_name = 'WithdrawCollateral'
-AND
-    (
-    d.chain='{{ chain }}'
-    {% if chain not in no_pendle_chains %}
-    or d2.chain = '{{ chain }}'
-    {% endif %}
-    )
 {% if is_incremental() %}
     AND e.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 {% endif %}
