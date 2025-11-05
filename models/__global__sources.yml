@@ -54,6 +54,12 @@ sources:
       - name: ez_dex_swaps
       - name: ez_lending_flashloans
 
+  - name: ARBITRUM_FLIPSIDE_NFT
+    schema: nft
+    database: arbitrum_flipside
+    tables:
+      - name: ez_nft_sales
+
   - name: ARBITRUM_FLIPSIDE_PRICE
     schema: price
     database: arbitrum_flipside
@@ -138,6 +144,12 @@ sources:
     tables:
       - name: ez_dex_swaps
       - name: ez_lending_flashloans
+
+  - name: BASE_FLIPSIDE_NFT
+    schema: nft
+    database: base_flipside
+    tables:
+      - name: ez_nft_sales
 
   - name: BASE_FLIPSIDE_PRICE
     schema: PRICE
@@ -419,6 +431,7 @@ sources:
     schema: price
     database: optimism_flipside
     tables:
+      - name: ez_asset_metadata
       - name: ez_prices_hourly
 
 # OSMOSIS

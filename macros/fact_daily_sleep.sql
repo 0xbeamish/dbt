@@ -20,6 +20,8 @@
                     {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'avalanche' %}
                     {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'bsc' %}
                     {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'ethereum' %}
@@ -58,6 +60,8 @@
                     {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'avalanche' %}
                     {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'bsc' %}
                     {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'ethereum' %}

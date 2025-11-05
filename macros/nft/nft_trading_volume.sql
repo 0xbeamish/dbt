@@ -33,8 +33,12 @@
             '{{ chain }}' as chain,
             block_timestamp::date as date,
             sum(coalesce(price_usd, 0)) nft_trading_volume
-        {% if chain == "avalanche" %}
+        {% if chain == "arbitrum" %}
+            from {{ source('ARBITRUM_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% elif chain == "avalanche" %}
             from {{ source('AVALANCHE_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% elif chain == "base" %}
+            from {{ source('BASE_FLIPSIDE_NFT', 'ez_nft_sales') }}
         {% elif chain == "bsc" %}
             from {{ source('BSC_FLIPSIDE_NFT', 'ez_nft_sales') }}
         {% elif chain == "ethereum" %}
