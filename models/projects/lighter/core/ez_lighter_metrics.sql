@@ -56,7 +56,7 @@ SELECT
     , lighter_metrics.volume as perp_volume
     , lighter_metrics.market_count
 
-    , open_interest / perp_volume as oi_by_volume_ratio
+    , coalesce(lighter_metrics.oi_notional_value, lighter_static_oi.open_interest) / lighter_metrics.volume as oi_by_volume_ratio
 
     -- timestamp columns
     , sysdate() as created_on
