@@ -17,5 +17,6 @@ from
             ('DOLA', '0x8ae125e8653821e851f12a49f7765db9a9ce7384', 18, 'dola-usd', 0),
             ('crvUSD', '0xc52d7f23a2e460248db6ee192cb23dd12bddcbf6', 18, 'crvusd', 0),
             ('S_USD', '0x8c6f28f2F1A3C87F0f938b96d27520d9751ec8d9', 18, 'susd-optimism', 0),
-            ('BUIDL', '0xa1CDAb15bBA75a80dF4089CaFbA013e376957cF5', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0)
+            ('BUIDL', '0xa1CDAb15bBA75a80dF4089CaFbA013e376957cF5', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0), 
+            ('WTGXX', '0x870FD36B3bf7f5abeEEa2C8D4abdF1dc4E33109d', 18, 'fake-wtgxx', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
