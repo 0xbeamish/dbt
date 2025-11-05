@@ -1,7 +1,8 @@
 {{
     config(
-        materialized="table",
-        snowflake_warehouse="IOTEX"
+        materialized="incremental",
+        snowflake_warehouse="IOTEX",
+        unique_key="date",
     )
 }}
 
@@ -19,3 +20,6 @@ from
     {{ source("PROD_LANDING", "raw_iotex_metrics") }},
     lateral flatten(input => parse_json(source_json))
 where extraction_date = (select max_date from max_extraction)
+{% if is_incremental() %}
+    and date >= (select max(this.date) from {{ this }} as this)
+{% endif %}
