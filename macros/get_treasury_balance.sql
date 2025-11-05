@@ -17,6 +17,10 @@ WITH dates AS (
             {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         {% elif chain == 'ethereum' %}
             {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+        {% elif chain == 'polygon' %}
+            {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+        {% elif chain == 'base' %}
+            {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         {% endif %}
     WHERE
         hour > date('{{earliest_date}}')
@@ -45,6 +49,10 @@ WITH dates AS (
                 {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
+            {% elif chain == 'base' %}
+                {{ source('BASE_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
             {% endif %} t on t.token_address = b.contract_address
     WHERE 1=1
         {% if addresses is string %}
@@ -137,6 +145,10 @@ WITH dates AS (
                 {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'base' %}
+                {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %} p ON
                 (
                     p.hour = fb.date
@@ -150,6 +162,10 @@ WITH dates AS (
                 {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'base' %}
+                {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %} native_token ON
                 (
                     native_token.hour = fb.date
