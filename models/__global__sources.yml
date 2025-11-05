@@ -89,10 +89,17 @@ sources:
       - name: ez_dex_swaps
       - name: ez_lending_flashloans
 
+  - name: AVALANCHE_FLIPSIDE_NFT
+    schema: nft
+    database: avalanche_flipside
+    tables:
+      - name: ez_nft_sales
+
   - name: AVALANCHE_FLIPSIDE_PRICE
     schema: price
     database: avalanche_flipside
     tables:
+      - name: ez_asset_metadata
       - name: ez_prices_hourly
 
 # AXELAR
@@ -208,6 +215,12 @@ sources:
     database: bsc_flipside
     tables:
       - name: ez_dex_swaps
+
+  - name: BSC_FLIPSIDE_NFT
+    schema: nft
+    database: bsc_flipside
+    tables:
+      - name: ez_nft_sales
 
   - name: BSC_FLIPSIDE_PRICE
     schema: price
@@ -451,6 +464,12 @@ sources:
     tables:
       - name: ez_lending_flashloans
       - name: ez_dex_swaps
+
+  - name: POLYGON_FLIPSIDE_NFT
+    schema: nft
+    database: polygon_flipside
+    tables:
+      - name: ez_nft_sales
 
   - name: POLYGON_FLIPSIDE_PRICE
     schema: price

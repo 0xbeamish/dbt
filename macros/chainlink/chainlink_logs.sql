@@ -10,11 +10,13 @@
         , origin_from_address as tx_from
         , event_name
         , tx_succeeded AS tx_status
-    from 
+    from
     {% if chain == "arbitrum" %}
         {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "avalanche" %}
         {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "bsc" %}
         {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "ethereum" %}

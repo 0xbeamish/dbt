@@ -28,12 +28,22 @@
         where block_timestamp::date is not null
         group by block_timestamp::date
         order by date desc
-    {% elif chain == "optimism" %}
+    {% else %}
         select
             '{{ chain }}' as chain,
             block_timestamp::date as date,
             sum(coalesce(price_usd, 0)) nft_trading_volume
-        from {{ source('OPTIMISM_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% if chain == "avalanche" %}
+            from {{ source('AVALANCHE_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% elif chain == "bsc" %}
+            from {{ source('BSC_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% elif chain == "ethereum" %}
+            from {{ source('ETHEREUM_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% elif chain == "optimism" %}
+            from {{ source('OPTIMISM_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% elif chain == "polygon" %}
+            from {{ source('POLYGON_FLIPSIDE_NFT', 'ez_nft_sales') }}
+        {% endif %}
         where block_timestamp is not null
         group by date
         order by date desc

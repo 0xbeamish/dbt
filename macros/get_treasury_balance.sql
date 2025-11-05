@@ -11,7 +11,11 @@ WITH dates AS (
     SELECT
         DISTINCT DATE(hour) AS date
     FROM
-        {% if chain == 'ethereum' %}
+        {% if chain == 'arbitrum' %}
+            {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+        {% elif chain == 'avalanche' %}
+            {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+        {% elif chain == 'ethereum' %}
             {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         {% endif %}
     WHERE
@@ -21,21 +25,25 @@ WITH dates AS (
     SELECT
         DATE(block_timestamp) AS date,
         lower(address) as user_address,
-        case 
+        case
             when contract_address = lower('0x4da27a545c0c5B758a6BA100e3a049001de870f5') -- no pricing data for stkAAVE, so default to AAVE
                 then lower('0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9')
                 else contract_address
-            end as contract_address,      
+            end as contract_address,
         case
-            when contract_address = 'native_token' 
+            when contract_address = 'native_token'
                 then 0
             else t.decimals
         end as decimals_adj,
         MAX_BY({%if chain == 'solana' %}amount{% else %}balance_token{% endif %} / pow(10, coalesce(decimals_adj,18)), block_timestamp) AS balance_daily
     FROM
         {{ref('fact_' ~ chain ~ '_address_balances_by_token')}} b
-        LEFT JOIN 
-            {% if chain == 'ethereum' %}
+        LEFT JOIN
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
+            {% elif chain == 'avalanche' %}
+                {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
+            {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_asset_metadata') }}
             {% endif %} t on t.token_address = b.contract_address
     WHERE 1=1
@@ -64,7 +72,7 @@ WITH dates AS (
         t.token_address AS contract_address,
         COALESCE(
             LAST_VALUE(sb.balance_daily) IGNORE NULLS OVER (
-                PARTITION BY 
+                PARTITION BY
                 {% if addresses is string %}
                 '{{ addresses }}'
                 {% else %}
@@ -104,39 +112,47 @@ WITH dates AS (
         fb.date,
         fb.user_address,
         fb.contract_address,
-        CASE 
+        CASE
             WHEN contract_address = 'native_token'
                 THEN native_token.symbol
             WHEN contract_address = lower('0x7F5c764cBc14f9669B88837ca1490cCa17c31607') and fb.date < '2023-09-07' -- Flipside deosn't have pricing data for USDC.e before this date
                 THEN 'USDC.e'
             ELSE p.symbol
-        END AS symbol_adj,            
+        END AS symbol_adj,
         fb.balance_daily as balance_daily,
-        CASE 
+        CASE
             WHEN contract_address = 'native_token'
                 THEN coalesce(native_token.price, 0)
             WHEN contract_address = lower('0x7F5c764cBc14f9669B88837ca1490cCa17c31607') and fb.date < '2023-09-07' -- Flipside deosn't have pricing data for USDC.e before this date
                 THEN 1
             ELSE COALESCE(p.price, 0)
-        END AS price_adj,    
+        END AS price_adj,
         fb.balance_daily * COALESCE(price_adj, 0) AS usd_balance
     FROM
         full_balances fb
-        LEFT JOIN 
-            {% if chain == 'ethereum' %}
+        LEFT JOIN
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'avalanche' %}
+                {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-            {% endif %} p ON 
+            {% endif %} p ON
                 (
                     p.hour = fb.date
                     AND fb.contract_address = p.token_address
                 )
         -- left join native token price
-        LEFT JOIN 
-            {% if chain == 'ethereum' %}
+        LEFT JOIN
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'avalanche' %}
+                {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %} native_token ON
                 (
-                    native_token.hour = fb.date 
+                    native_token.hour = fb.date
                     AND (lower(native_token.token_address) is null AND fb.contract_address = 'native_token')
                 )
     WHERE

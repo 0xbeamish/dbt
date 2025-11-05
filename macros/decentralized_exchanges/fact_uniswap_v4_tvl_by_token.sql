@@ -7,19 +7,19 @@ WITH hooks AS (
 ),
 addr AS (
     SELECT address FROM hooks
-    UNION 
+    UNION
     SELECT LOWER('{{ contract_address }}') AS address
 ),
 balance AS (
-    SELECT 
+    SELECT
         b.block_timestamp::date AS date,
-        CASE 
-            WHEN b.contract_address ILIKE '%native%' 
-            THEN lower('{{ wrapped_token }}') 
-            ELSE LOWER(b.contract_address) 
+        CASE
+            WHEN b.contract_address ILIKE '%native%'
+            THEN lower('{{ wrapped_token }}')
+            ELSE LOWER(b.contract_address)
         END AS token,
-        MAX(CASE 
-            WHEN b.contract_address ILIKE '%native%' 
+        MAX(CASE
+            WHEN b.contract_address ILIKE '%native%'
             THEN b.balance_token * 1e18
             ELSE b.balance_token
         END) AS balance_raw
@@ -41,8 +41,21 @@ price AS (
         DATE_TRUNC('day', hour) AS date,
         AVG(price) AS price,
         ANY_VALUE(decimals) AS decimals
-    FROM {% if chain == "ethereum" %}
+    FROM
+    {% if chain == "arbitrum" %}
+        {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "avalanche" %}
+        {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "bsc" %}
+        {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "ethereum" %}
         {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "optimism" %}
+        {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {% elif chain == "POLYGON" %}
+        {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     {% endif %}
     {% if is_incremental() %}
         where date >= dateadd(day, -3, to_date(sysdate()))
@@ -52,14 +65,14 @@ price AS (
     GROUP BY 1, 2
 ),
 token_start_dates AS (
-    SELECT 
+    SELECT
         token,
         MIN(date) AS first_date
     FROM balance
     GROUP BY token
 ),
 date_spine AS (
-    SELECT 
+    SELECT
         ds.date,
         '{{ chain }}' AS chain,
         tsd.token
@@ -69,7 +82,7 @@ date_spine AS (
       AND ds.date < TO_DATE(SYSDATE())
 ),
 balance_forward_filled AS (
-    SELECT 
+    SELECT
         ds.date,
         ds.chain,
         ds.token,
@@ -82,16 +95,15 @@ balance_forward_filled AS (
         ON ds.date = b.date
         AND ds.token = b.token
 )
-SELECT 
+SELECT
     bff.date,
     bff.chain,
     bff.token,
     (bff.balance_raw / COALESCE(POWER(10, px.decimals), 18)) * px.price AS tvl
 FROM balance_forward_filled bff
-LEFT JOIN price px 
-    ON LOWER(bff.token) = px.token 
+LEFT JOIN price px
+    ON LOWER(bff.token) = px.token
     AND bff.date = px.date
 WHERE (bff.balance_raw / COALESCE(POWER(10, px.decimals), 18)) * px.price IS NOT NULL
   AND (bff.balance_raw / COALESCE(POWER(10, px.decimals), 18)) * px.price < 1000000000
 {% endmacro %}
-

@@ -15,11 +15,19 @@
                     ),
                     block_timestamp
                 ) as hours_last_seen
-            from 
+            from
                 {% if chain == 'arbitrum' %}
                     {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'avalanche' %}
+                    {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'bsc' %}
+                    {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'optimism' %}
                     {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'polygon' %}
+                    {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }}
                 {% endif %}
             {% if is_incremental() %}
                 where block_timestamp >= dateadd(day, -3, to_date(sysdate()))
@@ -45,11 +53,19 @@
                 datediff(
                     'hour', raw_date, first_day_transactions
                 ) as hour_since_midnight
-            from 
+            from
                 {% if chain == 'arbitrum' %}
                     {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'avalanche' %}
+                    {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'bsc' %}
+                    {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
                 {% elif chain == 'optimism' %}
                     {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'polygon' %}
+                    {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }}
                 {% endif %}
             {% if is_incremental() %}
                 where block_timestamp >= dateadd(day, -3, to_date(sysdate()))

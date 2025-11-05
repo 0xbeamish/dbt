@@ -6,7 +6,7 @@
                 decoded_log:"token0"::string as token0,
                 decoded_log:"token1"::string as token1,
                 decoded_log:"fee"::float as fee
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "avalanche" %}
@@ -36,7 +36,7 @@
                 t1.decoded_log,
                 t1.block_timestamp,
                 t1.event_name
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "avalanche" %}
@@ -126,6 +126,8 @@
                     {{ source('BASE_FLIPSIDE', 'dim_contracts') }}
                 {% elif chain == "blast" %}
                     {{ source('BLAST_FLIPSIDE', 'dim_contracts') }}
+                {% elif chain == "bsc" %}
+                    {{ source('BSC_FLIPSIDE', 'dim_contracts') }}
                 {% elif chain == "ethereum" %}
                     {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
                 {% elif chain == "optimism" %}
@@ -200,7 +202,7 @@
         ),
         average_token_price_per_day as (
             select trunc(hour, 'day') as date, token_address, symbol, avg(price) as price
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == "avalanche" %}
