@@ -128,11 +128,7 @@ minted_tokens AS (
     mint_address AS MINT_ADDRESS,
     total_supply AS TOTAL_SUPPLY
   FROM {{ ref('fact_bonk_coins_minted') }}
-  {% if is_incremental() %}
-    WHERE date >= dateadd(day, -{{ incremental_lookback }}, to_date(sysdate()))
-  {% else %}
-    WHERE date >= '2025-04-20'
-  {% endif %}
+  WHERE date >= '2025-04-20'
 ),
 
 prices_by_day AS (
