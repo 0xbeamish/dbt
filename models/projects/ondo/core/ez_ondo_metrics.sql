@@ -64,7 +64,7 @@ with date_spine as (
 ,  unique_holders as (
     select
         date,
-        sum(gm_token_holder) as token_holder_count
+        count(distinct gm_token_holder) as token_holder_count
     from {{ ref("fact_ondo_gm_token_holders") }}
     group by 1
 )
