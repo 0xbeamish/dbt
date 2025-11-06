@@ -360,6 +360,7 @@ sources:
     tables:
       - name: transactions
       - name: blocks
+      - name: traces
 
 # Movement
   - name: MOVEMENT_FLIPSIDE

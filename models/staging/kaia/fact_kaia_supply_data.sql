@@ -23,13 +23,17 @@ emissions as (
   where time >= '2024-09-28'
   GROUP BY 1
 )
+, foundation_balance as (
+    SELECT
+        date,
+        foundation_balance
+    FROM {{ ref("fact_kaia_foundation_balance") }}
+)
 SELECT 
     emissions.date,
     5856641747 + SUM(emissions.blocks * 9.6) OVER (ORDER BY emissions.date) - SUM(burns.burns_native) OVER (ORDER BY emissions.date) as total_supply_native,
-    -- Only consider 50% of emissions cuz they go to protocol holding accounts 
-    5856641747 + SUM(emissions.blocks * 4.8) OVER (ORDER BY emissions.date) - SUM(burns.burns_native) OVER (ORDER BY emissions.date)
-        - 471232200 as outstanding_supply_native,
-    5856641747 + SUM(emissions.blocks * 4.8) OVER (ORDER BY emissions.date) - SUM(burns.burns_native) OVER (ORDER BY emissions.date)
-        - 471232200 as circulating_supply_native
+    5856641747 + SUM(emissions.blocks * 9.6) OVER (ORDER BY emissions.date) - SUM(burns.burns_native) OVER (ORDER BY emissions.date) - foundation_balance.foundation_balance as outstanding_supply_native,
+    5856641747 + SUM(emissions.blocks * 9.6) OVER (ORDER BY emissions.date) - SUM(burns.burns_native) OVER (ORDER BY emissions.date) - foundation_balance.foundation_balance as circulating_supply_native
 FROM emissions
 LEFT JOIN burns USING (date)
+LEFT JOIN foundation_balance USING (date)
