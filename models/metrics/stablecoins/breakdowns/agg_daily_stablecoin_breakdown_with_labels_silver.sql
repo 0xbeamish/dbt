@@ -6,11 +6,7 @@
 
 {% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near'] %}
 {% set list_stablecoin_address = var('list_stablecoin_address', []) %}
-{% set stablecoin_models = [] %}
-{% for chain in chain_list %}
-    {% do stablecoin_models.append(ref("ez_" ~ chain ~ "_stablecoin_metrics_by_address_with_labels")) %}
-    {% do stablecoin_models.append(ref("fact_" ~ chain ~ "_stablecoin_contracts")) %}
-{% endfor %}
+{% set backfill_chain = var("backfill_chain", None) %}
 
 with
     daily_data as (
@@ -30,8 +26,10 @@ with
                 )
             {% if not loop.last %} union all {% endif %}
         {% endfor %}
-    {% endif %}
-    {% if list_stablecoin_address | length == 0 %}
+    {% elif backfill_chain %}
+        select *
+        from {{ ref("ez_" ~ backfill_chain ~ "_stablecoin_metrics_by_address_with_labels") }}
+    {% else %}
         {% for chain in chain_list %}
             select *
             from {{ ref("ez_" ~ chain ~ "_stablecoin_metrics_by_address_with_labels") }}
