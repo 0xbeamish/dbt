@@ -247,6 +247,12 @@ sources:
     tables:
       - name: trades
 
+  - name: DUNE_PRICES
+    schema: prices
+    database: zksync_dune
+    tables:
+      - name: day
+
 # ETHEREUM
   - name: ETHEREUM_FLIPSIDE
     schema: core
