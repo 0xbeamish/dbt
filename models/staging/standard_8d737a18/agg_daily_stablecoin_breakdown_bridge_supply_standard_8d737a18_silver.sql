@@ -93,8 +93,9 @@ select
     , 0 as not_issued_usd
     , stablecoin_supply as bridged_usd
     , stablecoin_supply as net_circulation_usd
-from {{ ref('fact_arbitrum_stablecoin_balances')}} t1
+from {{ ref('agg_daily_stablecoin_balances')}} t1
 where lower(t1.contract_address) = lower('0xaf88d065e77c8cc2239327c5edb3a432268e5831')
+    and t1.chain = 'arbitrum'
     and lower(t1.address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7')
     {% if is_incremental() %}
         and date >= (select DATEADD('day', -3, max(date)) from {{ this }})

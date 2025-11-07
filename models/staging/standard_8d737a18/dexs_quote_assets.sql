@@ -14,7 +14,7 @@ SELECT
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
-      WHEN symbol_in IN ('SOL') then 'SOL'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -42,7 +42,7 @@ SELECT
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
-      WHEN symbol_in IN ('SOL') then 'SOL'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -68,7 +68,7 @@ SELECT
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
-      WHEN symbol_in IN ('SOL') then 'SOL'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -96,7 +96,7 @@ SELECT
       WHEN symbol_in IN ('USDC') THEN 'USDC'
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
-      WHEN symbol_in IN ('SOL') then 'SOL'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -122,7 +122,7 @@ SELECT
       WHEN swap_from_symbol IN ('USDC') THEN 'USDC'
       WHEN swap_from_symbol IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN swap_from_symbol IN ('WETH', 'ETH') then 'WETH'
-      WHEN swap_from_symbol IN ('SOL') then 'SOL'
+      WHEN swap_from_symbol IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
       when swap_from_symbol in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
