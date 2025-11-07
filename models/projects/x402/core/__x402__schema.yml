@@ -1,0 +1,126 @@
+version: 2
+models:
+  - name: ez_x402_metrics
+    description: "Daily X402 metrics aggregated across all chains and facilitators"
+    columns:
+      - name: date
+        description: "Day (UTC)"
+        tests:
+          - not_null
+      - name: txns
+        description: "Count of unique transactions facilitated on that day"
+      - name: volume
+        description: "USD volume facilitated on that day"
+    tests:
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+  
+  - name: ez_x402_metrics_by_chain
+    description: "Daily X402 metrics by chain"
+    columns:
+      - name: date
+        description: "Day (UTC)"
+        tests:
+          - not_null
+      - name: chain
+        description: "Network identifier (e.g., base, polygon, solana)"
+        tests:
+          - not_null
+      - name: txns
+        description: "Count of unique transactions on this chain"
+      - name: volume
+        description: "USD volume on this chain"
+  
+  - name: ez_x402_metrics_by_token
+    description: "Daily X402 metrics by token"
+    columns:
+      - name: date
+        description: "Day (UTC)"
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Token contract address"
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol or name"
+      - name: txns
+        description: "Count of unique transactions involving this token"
+      - name: volume
+        description: "USD volume for this token"
+  
+  - name: ez_x402_metrics_by_category
+    description: "Daily X402 metrics by category based on pay_to_address mappings from coinbase_bazaar_categories"
+    columns:
+      - name: date
+        description: "Day (UTC)"
+        tests:
+          - not_null
+      - name: category
+        description: "Category from coinbase_bazaar_categories seed file"
+        tests:
+          - not_null
+      - name: txns
+        description: "Count of unique transactions for this category"
+      - name: volume
+        description: "USD volume for this category"
+
+  - name: ez_x402_metrics_by_protocol
+    description: "Daily X402 metrics by facilitator protocol"
+    columns:
+      - name: date
+        description: "Day (UTC)"
+        tests:
+          - not_null
+      - name: protocol
+        description: "Facilitator protocol name"
+        tests:
+          - not_null
+      - name: txns
+        description: "Count of unique transactions for this protocol"
+      - name: volume
+        description: "USD volume facilitated by this protocol"
+
+  - name: ez_x402_metrics_by_bucket
+    description: "Daily X402 metrics bucketed into predefined categories"
+    columns:
+      - name: date
+        description: "Day (UTC)"
+        tests:
+          - not_null
+      - name: bucket
+        description: "Bucket label (e.g., size band or processing category)"
+        tests:
+          - not_null
+      - name: txns
+        description: "Count of unique transactions in this bucket"
+      - name: volume
+        description: "USD volume for this bucket"
+
+  - name: fact_x402_all_txns
+    description: "Union of all chain-specific X402 transaction facts"
+    columns:
+      - name: date
+        description: "Day (UTC)"
+      - name: chain
+        description: "Network identifier (e.g., base, polygon, solana)"
+      - name: facilitator_name
+        description: "Facilitator label"
+      - name: tx_hash
+        description: "Transaction hash"
+      - name: contract_address
+        description: "Token contract address"
+      - name: token_symbol
+        description: "Token symbol or name"
+      - name: to_address
+        description: "Recipient/pay-to address"
+      - name: amount_usd
+        description: "USD value of the transfer using coingecko prices"

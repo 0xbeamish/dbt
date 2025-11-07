@@ -1,0 +1,7 @@
+sources:
+  - name: DLT_LANDING
+    schema: raw_x402_facilitators
+    database: DLT_LANDING
+    tables:
+      - name: raw_x402_facilitators
+
