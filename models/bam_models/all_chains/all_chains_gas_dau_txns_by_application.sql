@@ -2,6 +2,7 @@
 
 with
     metrics_by_chain as (
+        select * from (
         {{
             dbt_utils.union_relations(
                 relations=[
@@ -23,7 +24,8 @@ with
                     ref("ez_celo_metrics_by_application_v2")
                 ]
             )
-        }}
+        }})
+        qualify row_number() over (partition by date, app, chain order by date) = 1
     ),
     combined_sum as (
         select

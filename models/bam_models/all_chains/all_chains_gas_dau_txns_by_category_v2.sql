@@ -1,6 +1,7 @@
 {{ config(materialized="table") }}
 with
     metrics_by_chain as (
+        select * from (
         {{
             dbt_utils.union_relations(
                 relations=[
@@ -22,7 +23,8 @@ with
                     ref("ez_celo_metrics_by_category_v2")
                 ]
             )
-        }}
+        }})
+        qualify row_number() over (partition by date, category, chain order by date) = 1
     ), combined_sum as (
         select
             ifnull(category, 'Unlabeled') as category,
@@ -116,3 +118,4 @@ select
     non_sybil_users
 from category_data
 where category is not null and txns is not null
+
