@@ -40,32 +40,49 @@ WITH
         FROM {{ ref("fact_wisdomtree_nav_aum_shares_metrics") }}
         WHERE LOWER(ticker) = 'wtgxx'
     )
+    , stablecoin_data AS (
+        {{ get_stablecoin_metrics("WTGXX", breakdown='symbol', backfill_date=backfill_date) }}
+    )
     , date_spine AS (
         SELECT
             date
         FROM {{ ref("dim_date_spine") }}
-        WHERE date >= (SELECT MIN(date) FROM fundamental_metrics) AND date < to_date(sysdate())
+        WHERE date >= '2023-11-06' AND date < to_date(sysdate())
     )
 SELECT
     ds.date
     , 'wtgxx' AS artemis_id
+
+    -- Stablecoin Metrics
+    , sd.stablecoin_transfer_volume 
+    , sd.stablecoin_txns
+    , sd.stablecoin_dau
+    , sd.stablecoin_mau
+    , sd.artemis_stablecoin_transfer_volume
+    , sd.artemis_stablecoin_txns
+    , sd.artemis_stablecoin_dau
+    , sd.artemis_stablecoin_mau
+    , sd.p2p_stablecoin_transfer_volume
+    , sd.p2p_stablecoin_txns
+    , sd.p2p_stablecoin_dau
+    , sd.p2p_stablecoin_mau
+    , sd.tokenholder_count
+    , sd.p2p_tokenholder_count
+    , sd.stablecoin_total_supply
+    , sd.p2p_stablecoin_total_supply
+
+    -- Bespoke Metrics
     , nd.nav
-    , fm.dau AS stablecoin_dau
-    , fm.dau 
-    , fm.txns AS stablecoin_txns
-    , fm.txns 
-    , fm.holder_count AS stablecoin_tokenholder_count
     , fm.mints_native
     , fm.burns_native
-    , fm.mints_native - fm.burns_native AS net_supply_change_native
-    , fm.transfer_volume_native * nd.nav AS stablecoin_transfer_volume
-    , nd.shares_outstanding AS stablecoin_total_supply
     , nd.aum
+    , fm.mints_native - fm.burns_native AS net_supply_change_native
     , SYSDATE() AS created_on
     , SYSDATE() AS modified_on
 FROM date_spine ds
 LEFT JOIN fundamental_metrics fm USING (date)
 LEFT JOIN nav_data nd USING (date)
+LEFT JOIN stablecoin_data sd USING (date)
 WHERE true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 AND ds.date < to_date(sysdate())
