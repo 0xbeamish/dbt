@@ -3,6 +3,10 @@ models:
     tests:
       - unique:
           column_name: "date || '-' || asset_id"
+      - latest_day_complete:
+          group_by: [CHAIN_NAME, ASSET_SYMBOL]
+          date_column: DATE
+          row_condition: "ASSET_SYMBOL != 'USYC' AND CHAIN_NAME != 'solana' AND NOT (ASSET_SYMBOL = 'WTGXX' AND CHAIN_NAME IN ('avalanche','optimism'))"
     columns:
       - name: "date"
         tests:

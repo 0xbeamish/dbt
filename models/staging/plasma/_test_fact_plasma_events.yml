@@ -1,0 +1,5 @@
+models:
+  - name: fact_plasma_events
+    tests:
+      - unique:
+          column_name: "transaction_hash || '-' || event_index"
