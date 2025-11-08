@@ -61,46 +61,62 @@ with
                 >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
             {% endif %}
     )
+    , filtered_intents as (
+        select
+            tx_hash,
+            receiver_id,
+            old_owner_id
+        from {{ source('NEAR_FLIPSIDE_DEFI', 'ez_intents') }}
+        where 1=1
+            {% if is_incremental() %}
+                and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+            {% endif %}
+    )
 select distinct
-    tx_hash,
-    new_contracts.address as contract_address,
-    block_timestamp,
-    raw_date,
-    t.from_address,
-    tx_fee,
-    gas_usd,
-    t.chain,
-    new_contracts.name,
-    new_contracts.app,
-    new_contracts.friendly_name,
-    new_contracts.sub_category,
-    case
-        when t.category is not null
-        then t.category
-        when new_contracts.category is not null
-        then new_contracts.category
+    t.tx_hash
+    , case when
+        receiver_id = 'intents.near' then receiver_id
+        else new_contracts.address
+    end as contract_address
+    , t.block_timestamp
+    , raw_date
+    , case when
+        receiver_id = 'intents.near' then old_owner_id
+        else t.from_address
+    end as from_address
+    , tx_fee
+    , gas_usd
+    , t.chain
+    , new_contracts.name
+    , new_contracts.app
+    , new_contracts.friendly_name
+    , new_contracts.sub_category
+    , case
+        when t.category is not null then t.category
+        when new_contracts.category is not null then new_contracts.category
         else null
-    end as category,
-    bots.user_type,
-    bots.address_life_span,
-    bots.cur_total_txns,
-    bots.cur_distinct_to_address_count,
-    tx_succeeded,
-    null as balance_usd,
-    null as native_token_balance,
-    null as stablecoin_balance,
-    null as probability,
-    null as engagement_type,
-    CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp,
-    new_contracts.last_updated AS contract_last_updated_timestamp
+    end as category
+    , bots.user_type
+    , bots.address_life_span
+    , bots.cur_total_txns
+    , bots.cur_distinct_to_address_count
+    , tx_succeeded
+    , null as balance_usd
+    , null as native_token_balance
+    , null as stablecoin_balance
+    , null as probability
+    , null as engagement_type
+    , CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
+    , new_contracts.last_updated AS contract_last_updated_timestamp
 from near_transactions as t
 left join new_contracts on lower(t.contract_address) = lower(new_contracts.address)
+left join filtered_intents as intents on lower(t.tx_hash) = lower(intents.tx_hash)
 left join {{ ref("dim_near_bots") }} as bots on t.from_address = bots.from_address
 {% if is_incremental() %}
     -- this filter will only be applied on an incremental run
-    where block_timestamp
-    >= (select DATEADD('day', -3, max(block_timestamp)) from {{ this }})
+    where t.block_timestamp
+    >= (select dateadd('day', -3, max(t.block_timestamp)) from {{ this }})
     or
     new_contracts.last_updated
-        >= (select DATEADD('day', -3, max(last_updated_timestamp)) from {{ this }})
+        >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
 {% endif %}

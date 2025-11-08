@@ -399,6 +399,7 @@ sources:
     tables:
       - name: ez_bridge_activity
       - name: ez_dex_swaps
+      - name: ez_intents
 
   - name: NEAR_FLIPSIDE_PRICE
     schema: price
