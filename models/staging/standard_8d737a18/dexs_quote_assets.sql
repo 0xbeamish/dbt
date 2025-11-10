@@ -23,6 +23,11 @@ SELECT
   FROM {{ source('BASE_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
   --Filter out High volume MEV address: 0xf14149bde6f7e2573f38aceda6220d7dfff66592
   where origin_from_address not in ('0xf14149bde6f7e2573f38aceda6220d7dfff66592')
+  and abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
   {% if is_incremental() %}
     and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
   {% endif %}
@@ -49,8 +54,13 @@ SELECT
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
   FROM {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
   {% if is_incremental() %}
-    where block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
   {% endif %}
   group by 1,2,3,4
 
@@ -75,8 +85,13 @@ SELECT
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
   FROM {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
   {% if is_incremental() %}
-    where block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
   {% endif %}
   group by 1,2,3,4
 
@@ -103,8 +118,13 @@ SELECT
     sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
     count(distinct tx_hash) as trades
   FROM {{ source('BSC_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
   {% if is_incremental() %}
-    where block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
   {% endif %}
   group by 1,2,3,4
 
