@@ -129,11 +129,63 @@ SELECT
     sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
     count(distinct tx_id) as trades
   FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where swap_program <> 'pumpswap'
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
+  union all
+  select 
+    block_timestamp::date as date_day,
+    'solana' as chain,
+    'pumpswap' as dex,
+     CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN upper(swap_from_symbol) = 'USDT' THEN 'USDT'
+      WHEN upper(swap_to_symbol) = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN upper(swap_from_symbol) IN ('USDC') THEN 'USDC'
+      WHEN upper(swap_from_symbol) IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN upper(swap_from_symbol) IN ('WETH', 'ETH') then 'WETH'
+      WHEN upper(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when upper(swap_from_symbol) in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
+    count(distinct tx_id) as trades
+  FROM {{ ref('fact_pumpswap_trades') }}
+  where fee < 100
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
+  having quote_asset is not null and volume is not null
+    union all
+  select 
+    block_timestamp::date as date_day,
+    'solana' as chain,
+    'pump.fun' as dex,
+     CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN upper(swap_from_symbol) = 'USDT' THEN 'USDT'
+      WHEN upper(swap_to_symbol) = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN upper(swap_from_symbol) IN ('USDC') THEN 'USDC'
+      WHEN upper(swap_from_symbol) IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN upper(swap_from_symbol) IN ('WETH', 'ETH') then 'WETH'
+      WHEN upper(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when upper(swap_from_symbol) in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
+    count(distinct tx_id) as trades
+  FROM {{ ref('fact_pumpfun_trades_full_history') }}
   {% if is_incremental() %}
     where block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
   {% endif %}
   group by 1,2,3,4
-  )
+  having quote_asset is not null and volume is not null
+)
 
   select
     date_day

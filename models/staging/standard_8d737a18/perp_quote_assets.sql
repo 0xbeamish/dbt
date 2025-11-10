@@ -7,7 +7,7 @@ select
     , quote_asset
     , sum(price * size) as volume
     , count(distinct transaction_hash) as trades
-from {{ref("fact_hyperliquid_trades")}}
+from {{ref("fact_hyperliquid_perp_trades")}}
 {% if is_incremental() %}
     where date >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
 {% endif %}
