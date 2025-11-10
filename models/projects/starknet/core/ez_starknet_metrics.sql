@@ -53,7 +53,7 @@ with
         from {{ ref("fact_starknet_staked_native") }}
     )
     , supply_data as (
-        select date, gross_emissions_native, premine_unlocks_native, burns_native, net_supply_change_native, circulating_supply_native
+        select date, max_supply_native, total_supply_native, outstanding_supply_native, circulating_supply_native
         from {{ ref("fact_starknet_supply_data") }}
     )
     , dau_data as (
@@ -112,10 +112,9 @@ select
     , github_data.weekly_developers_sub_ecosystem
 
     -- Supply Metrics
-    , supply_data.premine_unlocks_native
-    , supply_data.gross_emissions_native
-    , supply_data.burns_native
-    , supply_data.net_supply_change_native
+    , supply_data.max_supply_native
+    , supply_data.total_supply_native
+    , supply_data.outstanding_supply_native
     , supply_data.circulating_supply_native
 
     -- Market Data
