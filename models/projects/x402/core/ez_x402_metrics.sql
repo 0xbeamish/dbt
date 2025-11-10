@@ -21,7 +21,8 @@ WITH
     date_spine AS (
         SELECT date_spine.date
         FROM {{ ref('dim_date_spine') }} date_spine
-        WHERE date_spine.date BETWEEN '2025-05-01' AND TO_DATE(SYSDATE())
+        WHERE date_spine.date >= '2025-05-01' 
+            AND date_spine.date < TO_DATE(SYSDATE())
     )
     , aggregated AS (
         SELECT
