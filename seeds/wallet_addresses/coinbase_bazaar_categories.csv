@@ -78,4 +78,4 @@ https://x402.bedev.hubble-rpc.xyz/lego/api/v1/query,0x13b432397b05D3748A36FbE3bC
 https://staging.toolkit.dev/api/tool/exa/crawling,0x0cC2CDC0EB992860d6c2a216b1DC0895fD2DF82F,API/Data Queries
 https://api-dev.intra-tls2.dctx.link/x402/agent/qrn:agent:686e427e62eed6598f066dfd,0x0C237b917f598670a66267545FE5c984BF4a991a,Media/Content Gen
 https://x402-secure-api.t54.ai/x402/tools/get_webpage_trust,0x0495d60c927B97d67D5018C6AA65C9b2bebaeED9,Security/Trust Layers
-https://dexscreener.com/base/0xfa7409933cb080c0c4ab091ba811e1ae140eae52,0x45a33ac6db4455460b364a1fc1ae8c489bc644a7, Mints/Launches
+https://dexscreener.com/base/0xfa7409933cb080c0c4ab091ba811e1ae140eae52,0x45a33ac6db4455460b364a1fc1ae8c489bc644a7,Token Mints/Launches
