@@ -1,4 +1,10 @@
-{{config(materialized="incremental", snowflake_warehouse="STANDARD_8D737A18", unique_key=["date_day", "chain_name", "chain_id", "exchange_name", "quote_asset"])}}
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="STANDARD_8D737A18",
+        unique_key=["date_day", "chain_name", "chain_id", "exchange_name", "quote_asset"]
+    )
+}}
 
 with all_dex as (
 
@@ -155,7 +161,7 @@ SELECT
   {% endif %}
   group by 1,2,3,4
   union all
-  select 
+  select
     block_timestamp::date as date_day,
     'solana' as chain,
     'pumpswap' as dex,
@@ -181,7 +187,7 @@ SELECT
   group by 1,2,3,4
   having quote_asset is not null and volume is not null
     union all
-  select 
+  select
     block_timestamp::date as date_day,
     'solana' as chain,
     'pump.fun' as dex,
@@ -207,7 +213,7 @@ SELECT
   having quote_asset is not null and volume is not null
 )
 
-  select
+select
     date_day
     , chain as chain_name
     , case when chain like 'ethereum' then 1
@@ -220,5 +226,6 @@ SELECT
     , quote_asset
     , volume as quote_volume_usd
     , trades
-  from all_dex
-  where volume < 10000000000
+from all_dex
+where volume < 10000000000
+QUALIFY ROW_NUMBER() OVER (PARTITION BY date_day, chain_name, chain_id, exchange_name, quote_asset ORDER BY date_day DESC) = 1
