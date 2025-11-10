@@ -28,7 +28,7 @@ with aggregated as (
 select
     date_spine.date
     , aggregated.contract_address
-    , aggregated.token_symbol
+    , aggregated.token_symbol as token
     , aggregated.txns
     , aggregated.volume
 from date_spine
