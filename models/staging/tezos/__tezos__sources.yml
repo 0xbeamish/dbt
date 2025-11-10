@@ -1,0 +1,12 @@
+sources:
+  - name: raw_tezos_blocks
+    database: dlt_landing
+    schema: raw_tezos_blocks
+    tables:
+      - name: raw_tezos_blocks
+
+  - name: raw_tezos_daily_statistics
+    database: dlt_landing
+    schema: raw_tezos_daily_statistics
+    tables:
+      - name: raw_tezos_daily_statistics
