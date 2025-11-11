@@ -1,143 +1,213 @@
-{{
+{{ 
     config(
         materialized="incremental",
         incremental_strategy="merge",
         unique_key="unique_id",
         on_schema_change="append_new_columns",
-        snowflake_warehouse="BACKED_FINANCE",
-    )
+        snowflake_warehouse="BACKED_FINANCE"
+    ) 
 }}
 
-with
-    -- TODO: Remove once we have updated balances data
-    old_balances as (
-        select
-            ab.address
-            , ab.contract_address
-            , block_timestamp
-             -- note Solana balances are already decimals adjusted
-            , amount_unadj as balance_raw
-            , amount AS balance_native
-        from {{ ref("fact_solana_address_balances_by_token") }} ab
-        inner join {{ ref("xstocks_tokens") }} stocks on lower(ab.contract_address) = lower(stocks.address)
-        {% if is_incremental() %}
-            where DATE(block_timestamp) >= (select dateadd('day', -3, max(date)) from {{ this }})
-        {% endif %}
-    )
-    , address_balances as (
-        select
-            ab.address
-            , ab.contract_address
-            , block_timestamp
-            , balance_raw
-            , balance_native
-        from old_balances ab
-        where block_timestamp < to_date(sysdate())
-    )
+WITH
 
-    , heal_balance_table as (
-        -- address_balances and stale_address_balances do not over lap
-        -- address_balances select every row greater than the most recent date in the table
-        -- stale_address_balances selects the most recent date in the table
-        select
-            block_timestamp
-            , contract_address
-            , address
-            , balance_raw
-            , balance_native
-        from address_balances
+-- =====================
+-- CURRENT TABLE (for incremental merge)
+-- =====================
+current_table AS (
+    {% if is_incremental() %}
+        SELECT 
+            date,
+            contract_address,
+            symbol AS token,
+            address,
+            balance_raw,
+            balance_native,
+            price,
+            balance,
+            chain,
+            unique_id
+        FROM {{ this }}
+    {% else %}
+        SELECT 
+            NULL AS date,
+            NULL AS contract_address,
+            NULL AS token,
+            NULL AS address,
+            NULL AS balance_raw,
+            NULL AS balance_native,
+            NULL AS price,
+            NULL AS balance,
+            NULL AS chain,
+            NULL AS unique_id
+        WHERE 1=0
+    {% endif %}
+)
 
-    )
-    , balances as (
-        select
-            block_timestamp::date as date
-            , contract_address
-            , address
-            , balance_raw
-            , balance_native
-        from (
-            select
-                block_timestamp
-                , contract_address
-                , address
-                , balance_raw
-                , balance_native
-                , row_number() over (partition by block_timestamp::date, contract_address, address order by block_timestamp desc) AS rn
-            from heal_balance_table
+-- =====================
+-- NEW OR CHANGED BALANCES FROM SOURCE
+-- =====================
+, new_changed_balances AS (
+    SELECT
+        ab.address,
+        ab.contract_address,
+        block_timestamp,
+        amount_unadj AS balance_raw,        -- Solana balances already decimals-adjusted
+        amount AS balance_native
+    FROM {{ ref("fact_solana_address_balances_by_token") }} ab
+    INNER JOIN {{ ref("xstocks_tokens") }} stocks 
+        ON LOWER(ab.contract_address) = LOWER(stocks.address)
+    {% if is_incremental() %}
+        WHERE DATE(block_timestamp) >= (
+            SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }}
         )
-        where rn = 1
-    )
-    , date_range as (
-        select
-            min(block_timestamp)::date as date
-            , contract_address
-            , address
-        from heal_balance_table
-        group by contract_address, address
+    {% endif %}
+)
 
-        union all
+-- =====================
+-- FILTER VALID BLOCK TIMESTAMPS
+-- =====================
+, new_address_balances AS (
+    SELECT
+        address,
+        contract_address,
+        block_timestamp,
+        balance_raw,
+        balance_native
+    FROM new_changed_balances
+    WHERE block_timestamp < TO_DATE(SYSDATE())
+)
 
-        select
-            dateadd(day, 1, date) as date
-            , contract_address
-            , address
-        from date_range
-        where date < dateadd(day, -1, to_date(sysdate()))
+-- =====================
+-- REMOVE DUPLICATES / TAKE LATEST PER DAY
+-- =====================
+, new_heal_balance_table AS (
+    SELECT
+        block_timestamp,
+        contract_address,
+        address,
+        balance_raw,
+        balance_native
+    FROM new_address_balances
+)
+
+, balances AS (
+    SELECT
+        block_timestamp::DATE AS date,
+        contract_address,
+        address,
+        balance_raw,
+        balance_native
+    FROM (
+        SELECT
+            block_timestamp,
+            contract_address,
+            address,
+            balance_raw,
+            balance_native,
+            ROW_NUMBER() OVER (
+                PARTITION BY block_timestamp::DATE, contract_address, address 
+                ORDER BY block_timestamp DESC
+            ) AS rn
+        FROM new_heal_balance_table
     )
-    , historical_supply_by_address_balances as (
-        select
-            date
-            , address
-            , contract_address
-            , coalesce(
-                balance_raw,
-                LAST_VALUE(balances.balance_raw ignore nulls) over (
-                    partition by contract_address, address
-                    order by date
-                    rows between unbounded preceding and current row
-                )
-            )  as balance_raw
-            , coalesce(
-                balance_native,
-                LAST_VALUE(balances.balance_native ignore nulls) over (
-                    partition by contract_address, address
-                    order by date
-                    rows between unbounded preceding and current row
-                )
-            )  as balance_native
-        from date_range
-        left join balances using (date, contract_address, address)
+    WHERE rn = 1
+)
+
+-- =====================
+-- BUILD DATE SPINE PER ADDRESS-CONTRACT
+-- =====================
+, date_range AS (
+    SELECT
+        MIN(block_timestamp)::DATE AS date,
+        contract_address,
+        address
+    FROM new_heal_balance_table
+    GROUP BY contract_address, address
+
+    UNION ALL
+
+    SELECT
+        DATEADD(DAY, 1, date) AS date,
+        contract_address,
+        address
+    FROM date_range
+    WHERE date < DATEADD(DAY, -1, TO_DATE(SYSDATE()))
+)
+
+-- =====================
+-- APPLY FORWARD-FILL BALANCES
+-- =====================
+, historical_supply_by_address_balances AS (
+    SELECT
+        dr.date,
+        dr.address,
+        dr.contract_address,
+        COALESCE(
+            b.balance_raw,
+            LAST_VALUE(b.balance_raw IGNORE NULLS) OVER (
+                PARTITION BY dr.contract_address, dr.address
+                ORDER BY dr.date
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            )
+        ) AS balance_raw,
+        COALESCE(
+            b.balance_native,
+            LAST_VALUE(b.balance_native IGNORE NULLS) OVER (
+                PARTITION BY dr.contract_address, dr.address
+                ORDER BY dr.date
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            )
+        ) AS balance_native
+    FROM date_range dr
+    LEFT JOIN balances b 
+        USING (date, contract_address, address)
+)
+
+-- =====================
+-- ADD PRICES
+-- =====================
+, prices AS (
+    SELECT 
+        hour::DATE AS date,
+        token_address AS contract_address,
+        symbol,
+        AVG(price) AS price
+    FROM {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
+    WHERE token_address IN (
+        SELECT address FROM {{ ref("xstocks_tokens") }}
     )
-    , prices as (
-        select hour::date as date, token_address as contract_address, symbol, avg(price) as price
-        from {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
-        where token_address in (select address from {{ ref("xstocks_tokens") }})
-        group by 1, 2, 3
-    )
-    , address_balances_with_prices as (
-        select
-            date
-            , contract_address
-            , symbol
-            , address
-            , price
-            , balance_raw
-            , balance_native
-            , balance_native * price as balance
-            , 'solana' as chain
-            , date || '-' || address || '-' || contract_address as unique_id
-        from historical_supply_by_address_balances
-        left join prices using (date, contract_address)
-    )
-select
-    date
-    , contract_address
-    , symbol AS token
-    , address
-    , balance_raw
-    , balance_native
-    , price
-    , balance
-    , chain
-    , unique_id
-from address_balances_with_prices
+    GROUP BY 1, 2, 3
+)
+
+-- =====================
+-- FINAL JOIN AND OUTPUT
+-- =====================
+, address_balances_with_prices AS (
+    SELECT
+        h.date,
+        h.contract_address,
+        p.symbol,
+        h.address,
+        p.price,
+        h.balance_raw,
+        h.balance_native,
+        h.balance_native * p.price AS balance,
+        'solana' AS chain,
+        h.date || '-' || h.address || '-' || h.contract_address AS unique_id
+    FROM historical_supply_by_address_balances h
+    LEFT JOIN prices p 
+        USING (date, contract_address)
+)
+
+SELECT
+    date,
+    contract_address,
+    symbol AS token,
+    address,
+    balance_raw,
+    balance_native,
+    price,
+    balance,
+    chain,
+    unique_id
+FROM address_balances_with_prices

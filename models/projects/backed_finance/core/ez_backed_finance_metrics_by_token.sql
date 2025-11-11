@@ -22,8 +22,8 @@ WITH
         SELECT
             date
             , LOWER(token) AS token
-            , SUM(unique_holders) AS token_holder_count
-        FROM {{ ref("fact_xstocks_holder_count") }}
+            , COUNT(DISTINCT owner) AS token_holder_count
+        FROM {{ ref("fact_xstocks_unique_holders") }}
         GROUP BY 1, 2
     )
     , dex_volumes AS (
@@ -113,3 +113,4 @@ LEFT JOIN kamino_tvl k ON dts.date = k.date AND dts.token = k.token
 LEFT JOIN dex_volumes dv ON dts.date = dv.date AND dts.token = dv.token
 LEFT JOIN net_flows nf ON dts.date = nf.date AND dts.token = nf.token
 LEFT JOIN arb_opportunities ao ON dts.date = ao.date AND dts.token = ao.token
+WHERE dts.token IS NOT NULL

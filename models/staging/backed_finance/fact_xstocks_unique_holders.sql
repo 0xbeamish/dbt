@@ -13,8 +13,8 @@ WITH token_account_balances AS (
         b.date
         , b.token
         , b.address AS token_account
-        , b.balance_native
-        , f.owner AS owner
+        , f.owner AS owner 
+        , b.balance AS balance_native
     FROM {{ ref("fact_xstocks_balances") }} b
     INNER JOIN {{ source("SOLANA_FLIPSIDE", "fact_token_account_owners") }} f
         ON LOWER(b.address) = LOWER(f.account_address)
@@ -25,7 +25,8 @@ WITH token_account_balances AS (
 SELECT
     date
     , token
-    , COUNT(DISTINCT owner) as unique_holders
+    , token_account
+    , owner
+    , balance_native
 FROM token_account_balances
 WHERE balance_native > 0
-GROUP BY 1, 2

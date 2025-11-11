@@ -28,8 +28,8 @@ WITH
     , unique_holders AS (
         SELECT
             date
-            , SUM(unique_holders) AS unique_holders
-        FROM {{ ref("fact_xstocks_holder_count") }}
+            , COUNT(DISTINCT owner) AS token_holder_count
+        FROM {{ ref("fact_xstocks_unique_holders") }}
         GROUP BY 1
     )
     , dex_volumes AS (
@@ -67,7 +67,7 @@ WITH
         SELECT
             date
         FROM {{ ref("dim_date_spine") }}
-        WHERE date >= (SELECT MIN(date) FROM tokenized_market_cap)
+        WHERE date >='2025-06-30'
           AND date < TO_DATE(SYSDATE())
     )
 SELECT
@@ -75,7 +75,7 @@ SELECT
     , 'backed_finance' AS artemis_id
     , tm.tokenized_market_cap
     , tm.tokenized_market_cap - LAG(tm.tokenized_market_cap) OVER (ORDER BY ds.date) AS tokenized_market_cap_net_change
-    , uh.unique_holders AS token_holder_count
+    , uh.token_holder_count
     , dv.dex_volumes AS tokenized_shares_trading_volume
     , dv.dex_to_equity_volume_ratio
     , nf.net_supply_change AS net_tokenization
