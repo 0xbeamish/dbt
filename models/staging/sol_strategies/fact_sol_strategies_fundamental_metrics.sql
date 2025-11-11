@@ -4,4 +4,4 @@
     tags=["dat_fundamental_metrics"]
 ) }}
 
-{{ build_dat_metrics('hodl', 'solana') }}
+{{ build_dat_metrics('stke', 'solana') }}

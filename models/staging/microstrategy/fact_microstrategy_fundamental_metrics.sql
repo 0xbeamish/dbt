@@ -78,14 +78,14 @@ realtime_bitcoin_kpi as (
 , mstr_data as (
     select 
         coalesce(current_kpis.date, historical_kpis.date) as date
-        , coalesce(current_kpis.btc_holdings, historical_kpis.btc_holdings) as num_of_tokens
-        , coalesce(current_kpis.btc_nav, historical_kpis.btc_nav) as btc_nav
-        , coalesce(current_kpis.trading_volume, historical_kpis.trading_volume) as trading_volume
-        , coalesce(current_kpis.debt, historical_kpis.debt) as debt
-        , coalesce(current_kpis.enterprise_value, historical_kpis.enterprise_value) as enterprise_value
-        , coalesce(current_kpis.market_cap, historical_kpis.market_cap) as market_cap
-        , coalesce(current_kpis.debt_by_btc_nav, historical_kpis.debt_by_btc_nav) as debt_by_nav
-        , coalesce(current_kpis.m_nav, historical_kpis.m_nav) as m_nav
+        , coalesce(historical_kpis.btc_holdings, current_kpis.btc_holdings) as num_of_tokens  -- Historical first
+        , coalesce(historical_kpis.btc_nav, current_kpis.btc_nav) as btc_nav
+        , coalesce(historical_kpis.trading_volume, current_kpis.trading_volume) as trading_volume
+        , coalesce(historical_kpis.debt, current_kpis.debt) as debt
+        , coalesce(historical_kpis.enterprise_value, current_kpis.enterprise_value) as enterprise_value
+        , coalesce(historical_kpis.market_cap, current_kpis.market_cap) as market_cap
+        , coalesce(historical_kpis.debt_by_btc_nav, current_kpis.debt_by_btc_nav) as debt_by_nav
+        , coalesce(historical_kpis.m_nav, current_kpis.m_nav) as m_nav
     from current_kpis 
     full outer join historical_kpis using(date)
 )
@@ -116,7 +116,11 @@ realtime_bitcoin_kpi as (
 )
 SELECT
     ds.date
-    , coalesce(mstr_data.num_of_tokens, lag(mstr_data.num_of_tokens) ignore nulls over (order by ds.date)) as num_of_tokens
+    , coalesce(
+        mstr_source_data.num_of_tokens,  
+        mstr_data.num_of_tokens, 
+        lag(coalesce(mstr_source_data.num_of_tokens, mstr_data.num_of_tokens)) ignore nulls over (order by ds.date)
+    ) as num_of_tokens
     , coalesce(btc_nav, lag(btc_nav) ignore nulls over (order by ds.date)) as btc_nav
     , coalesce(trading_volume, lag(trading_volume) ignore nulls over (order by ds.date)) as trading_volume
     , coalesce(debt, lag(debt) ignore nulls over (order by ds.date)) as debt
