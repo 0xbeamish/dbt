@@ -6,7 +6,7 @@
         CROSS JOIN (
             {% for cte in ctes_list %}
                 SELECT c.{{ column_name }} FROM {{ cte }} c
-                {%- if not loop.last -%}UNION ALL{%- endif -%}
+                {% if not loop.last %}UNION ALL{%- endif -%}
             {% endfor %}
         )
     {%- else -%}

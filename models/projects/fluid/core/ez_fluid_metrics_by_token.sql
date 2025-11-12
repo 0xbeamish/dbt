@@ -15,28 +15,34 @@ with
             , token_symbol as token
             , sum(total_borrow) as total_borrow
             , sum(total_supply) as total_supply
-            , sum(total_supply) - sum(total_borrow) as available_liquidity
+            , sum(interest_fees) as interest_fees
         from {{ ref("fact_fluid_lending_metrics_by_token") }}
         group by 1,2
     )
-    , date_spine as (
+    , date_token_spine as (
         {{ custom_date_spine(ctes_list=['lending_metrics'], column_name='token') }}
     )
     
 select 
-    ds.date
+    dts.date
     , 'fluid' as artemis_id
     , lm.token
     -- Standardized Metrics
 
     -- Lending Metrics
-    , lm.total_borrow
-    , lm.total_supply
+    , lm.total_borrow as lending_loans
+    , lm.total_supply as lending_loan_capacity
+    , lm.total_supply as lending_deposits
+    , lm.total_supply - lm.total_borrow as tvl
+    
+    -- Fee Metrics
+    , lm.interest_fees as interest_fees
     
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from date_spine ds
+from date_token_spine dts
 left join lending_metrics lm using (date, token)
 where true
-and ds.date < to_date(sysdate())
+and dts.date < to_date(sysdate())
+and lm.token is not null

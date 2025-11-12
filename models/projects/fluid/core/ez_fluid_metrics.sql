@@ -23,8 +23,17 @@ with
             date
             , sum(total_borrow) as total_borrow
             , sum(total_supply) as total_supply
-            -- , sum(total_supply) - sum(total_borrow) as total_supply
+            , sum(interest_fees) as interest_fees
         from {{ ref("fact_fluid_lending_metrics_by_token") }}
+        group by 1
+    )
+    , spot_metrics as (
+        select 
+            date
+            , sum(spot_txns) as spot_txns
+            , sum(spot_dau) as spot_dau
+            , sum(spot_volume) as spot_volume
+        from {{ ref("fact_fluid_spot_metrics") }}
         group by 1
     )
     , market_metrics as (
@@ -48,6 +57,19 @@ select
     -- Lending Metrics
     , lm.total_borrow as lending_loans
     , lm.total_supply as lending_loan_capacity
+    , lm.total_supply as lending_deposits
+    , lm.total_supply - lm.total_borrow as tvl
+
+    -- Spot Metrics
+    , sm.spot_txns as spot_txns
+    , sm.spot_txns as txns
+    , sm.spot_dau as spot_dau
+    , sm.spot_dau as dau
+    , sm.spot_volume as spot_volume
+
+    -- Fee Metrics
+    , lm.interest_fees as interest_fees
+    -- TODO Add spot_fees and fees metric
     
     -- Other Metrics
     , mm.token_turnover_circulating
@@ -60,6 +82,7 @@ select
 from date_spine ds
 left join lending_metrics lm using(date)
 left join market_metrics mm using(date)
+left join spot_metrics sm using(date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
