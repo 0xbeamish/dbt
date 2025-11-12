@@ -10,6 +10,8 @@
             from
             {% if chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
             where
                 contract_address = lower('{{ factory }}')
@@ -20,6 +22,8 @@
             from
             {% if chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+            {% elif chain == "base" %}
+                {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %} t1
             inner join
                 pools t2 on lower(t1.contract_address) = lower(t2.pair)
@@ -49,10 +53,14 @@
     left join
     {% if chain == "ethereum" %}
         {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'dim_contracts') }}
     {% endif %} t0 on lower(token0) = lower(t0.address)
     left join
     {% if chain == "ethereum" %}
         {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
+    {% elif chain == "base" %}
+        {{ source('BASE_FLIPSIDE', 'dim_contracts') }}
     {% endif %} t1 on lower(token1) = lower(t1.address)
 {% endmacro %}
 

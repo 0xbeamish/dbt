@@ -22,6 +22,8 @@ with v4_metrics as (
 
 trading_volume_by_pool_v2 as (
     select * from {{ ref('fact_uniswap_v2_ethereum_trading_vol_fees_traders_by_pool') }}
+    union all
+    select * from {{ ref('fact_uniswap_v2_base_trading_vol_fees_traders_by_pool') }}
 ),
 trading_metrics_v2 as (
     select
@@ -62,6 +64,8 @@ trading_metrics_v3 as (
 
 tvl_by_pool_v2 as (
     select * from {{ ref('fact_uniswap_v2_ethereum_tvl_by_pool') }}
+    union all
+    select * from {{ ref('fact_uniswap_v2_base_tvl_by_pool') }}
 ),
 tvl_v2_by_date as (
     select

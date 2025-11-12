@@ -13,6 +13,8 @@ with
     trading_volume_by_pool as (
         SELECT * FROM {{ ref('fact_uniswap_v2_ethereum_trading_vol_fees_traders_by_pool') }}
         UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v2_base_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_arbitrum_trading_vol_fees_traders_by_pool') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_avalanche_trading_vol_fees_traders_by_pool') }}
@@ -78,6 +80,8 @@ with
     )
     , tvl_by_pool as (
         SELECT * FROM {{ ref('fact_uniswap_v2_ethereum_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v2_base_tvl_by_pool') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_arbitrum_tvl_by_pool') }}
         UNION ALL
