@@ -17,27 +17,33 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with fundamental_data as (
-    select 
-        * EXCLUDE date,
-        TO_TIMESTAMP_NTZ(date) AS date 
+with  date_spine AS (
+    SELECT date
+    FROM {{ ref("dim_date_spine") }}
+    WHERE date >= '2015-09-30'
+    AND date < to_date(sysdate())
+), fundamental_data as (
+    select
+        *
     from {{ source('PROD_LANDING', 'ez_stellar_metrics') }}
+    QUALIFY
+        ROW_NUMBER() OVER (PARTITION BY DATE ORDER BY DATE DESC) = 1
 )
 , rwa_tvl as (
-    select * 
+    select *
     from {{ ref('fact_stellar_rwa_tvl') }}
 )
 , stablecoin_tvl as (
-    -- Sum mktcap in USD across all stablecoins 
-    select 
+    -- Sum mktcap in USD across all stablecoins
+    select
         date,
         sum(total_circulating_usd) as stablecoin_mc
-    from {{ ref ('fact_stellar_stablecoin_tvl') }} 
-    group by 
-        date 
+    from {{ ref ('fact_stellar_stablecoin_tvl') }}
+    group by
+        date
 )
 , issued_supply_metrics as (
-    select 
+    select
         date,
         max_supply as max_supply_native,
         total_supply as total_supply_native,
@@ -48,7 +54,7 @@ with fundamental_data as (
 , prices as ({{ get_coingecko_price_with_latest("stellar") }})
 , market_metrics as ( {{ get_coingecko_metrics("stellar") }} )
 select
-    fundamental_data.date
+    date_spine.date
     , 'stellar' as artemis_id
     , fundamental_data.chain
 
@@ -65,11 +71,11 @@ select
     , fundamental_data.dau as dau
     , fundamental_data.wau as chain_wau
     , fundamental_data.mau as chain_mau
-    , fundamental_data.classic_txns as chain_txns
-    , fundamental_data.classic_txns as txns
+    , fundamental_data.classic_txns + fundamental_data.soroban_txns as chain_txns
+    , chain_txns as txns
     , fundamental_data.returning_users as returning_users
     , fundamental_data.new_users as new_users
-    
+
     -- Fee Data
     , fundamental_data.daily_fees as fees_native
     , fundamental_data.daily_fees * market_metrics.price as fees
@@ -84,7 +90,7 @@ select
     , fundamental_data.daily_fees as revenue_native
     , fundamental_data.daily_fees * market_metrics.price as passive_revenue
     , fundamental_data.daily_fees * market_metrics.price as revenue
-    
+
     -- Stablecoin Metrics
     , stablecoin_mc as stablecoin_total_supply
     , stablecoin_tvl.stablecoin_mc
@@ -93,7 +99,7 @@ select
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
 
-    -- Bespoke Metrics
+    -- -- Bespoke Metrics
     , rwa_tvl.rwa_tvl as tokenized_market_cap
     , fundamental_data.soroban_txns as soroban_txns
     , fundamental_data.assets_deployed as assets_deployed
@@ -104,12 +110,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join prices using(date)
-left join market_metrics on fundamental_data.date = market_metrics.date
-left join rwa_tvl on fundamental_data.date = rwa_tvl.date
-left join stablecoin_tvl on fundamental_data.date = stablecoin_tvl.date
-left join issued_supply_metrics on fundamental_data.date = issued_supply_metrics.date
+from date_spine
+left join fundamental_data USING(date)
+left join prices USING(date)
+left join market_metrics USING(date)
+left join rwa_tvl USING(date)
+left join stablecoin_tvl USING(date)
+left join issued_supply_metrics USING(date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
