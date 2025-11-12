@@ -62,7 +62,7 @@ SELECT
     , mb.net_tokenization
 
     -- Equities Data
-    , ed.aum
+    , ed.aum as auc
     , ed.earnings
     , ed.revenue
     , ed.volume
