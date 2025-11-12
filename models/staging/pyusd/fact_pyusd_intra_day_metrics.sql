@@ -1,6 +1,6 @@
 {{ config(
     materialized='incremental', 
-    snowflake_warehouse='AVALANCHE_MD', 
+    snowflake_warehouse='PYUSD', 
     tags=["realtime"], 
     unique_key=["date", "chain"]
 ) }}
@@ -19,7 +19,7 @@ with
         from {{ ref("fact_ethereum_token_transfers") }}
         where lower(contract_address) = lower('0x6c3ea9036406852006290770BEdFcAbA0e23A0e8')
         {% if is_incremental() %}
-            and block_timestamp >= (select dateadd('day', -1, max(date)) from {{ this }})
+            and block_timestamp::date > (select dateadd('day', -1, max(date)) from {{ this }})
         {% endif %}
         group by 1, 2
         union all
@@ -35,7 +35,7 @@ with
         from {{ ref("fact_solana_token_transfers") }}
         where contract_address = '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo'
         {% if is_incremental() %}
-            and block_timestamp >= (select dateadd('day', -1, max(date)) from {{ this }})
+            and block_timestamp::date > (select dateadd('day', -1, max(date)) from {{ this }})
         {% endif %}
         group by 1, 2
         union all
@@ -51,7 +51,7 @@ with
         from {{ ref("fact_arbitrum_token_transfers") }}
         where lower(contract_address) = lower('0x46850aD61C2B7d64d08c9C754F45254596696984')
         {% if is_incremental() %}
-            and block_timestamp >= (select dateadd('day', -1, max(date)) from {{ this }})
+            and block_timestamp::date > (select dateadd('day', -1, max(date)) from {{ this }})
         {% endif %}
         group by 1, 2
     )
