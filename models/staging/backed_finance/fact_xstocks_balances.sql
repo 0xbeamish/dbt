@@ -18,7 +18,7 @@ current_table AS (
         SELECT 
             date,
             contract_address,
-            symbol AS token,
+            token,
             address,
             balance_raw,
             balance_native,
