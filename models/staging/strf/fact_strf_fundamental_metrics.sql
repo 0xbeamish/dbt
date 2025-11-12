@@ -12,7 +12,7 @@ with source_data as (
         strf_shares,
         strf_issued
     from {{ ref('mstr_preferred_datadump') }}
-    where date::date <= current_date
+    where date::date <= to_date(sysdate())
     order by report_date desc
 )
 , share_price_volume as (
