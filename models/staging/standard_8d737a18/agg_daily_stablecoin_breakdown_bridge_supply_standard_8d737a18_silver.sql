@@ -64,6 +64,8 @@ select
     ) as bridged_usd
     , native_usd - not_issued_usd + bridged_usd as net_circulation_usd
 from {{ ref("agg_daily_stablecoin_balances") }} t1
+-- Used to maintain the bridge metadata for each stablecoin. It is important to update 
+-- this table when adding new stablecoins. 
 left join {{ ref("stablecoin_contract_bridged_metadata") }} t2
     on lower(t1.contract_address) = lower(t2.contract_address)
     and t1.chain = t2.chain
@@ -82,6 +84,8 @@ left join premint_addresses pa
 group by 1, 2, 3, 4, 5, 6
 union all
 --hypercore bridge
+-- A large amount of USDC is bridged to Hypercore but we dont track the data in agg_daily_stablecoin_balances
+-- so we need to add it manually by tracking the amount in the bridge address.
 select
     date
     , 'hypercore' as chain_name

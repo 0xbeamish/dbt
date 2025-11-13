@@ -2,6 +2,9 @@ sources:
   - name: PROD_LANDING
     schema: PROD_LANDING
     database: LANDING_DATABASE
+    freshness:
+      warn_after: { count: 1, period: day }
+      error_after: { count: 3, period: day }
     tables:
       - name: raw_aptos_thalaswap_v2_daily_volume
       - name: raw_aptos_hyperion_daily_volume
