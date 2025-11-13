@@ -26,7 +26,7 @@ WITH max_date AS (
             date = (SELECT max_date FROM max_date)
             OR date = DATEADD(day, -30, (SELECT max_date FROM max_date))
         )
-        
+
     GROUP BY
         date, parent_value, child_value
     UNION ALL
@@ -47,7 +47,7 @@ WITH max_date AS (
             date = (SELECT max_date FROM max_date)
             OR date = DATEADD(day, -29, (SELECT max_date FROM max_date))
         )
-        
+
     GROUP BY
         date, parent_value
 ), agg AS (
@@ -105,6 +105,6 @@ SELECT
     stablecoin_daily_transfers,
     stablecoin_daily_transfers_pct_chg,
     stablecoin_dau,
-    stablecoin_dau_pct_chg
+    stablecoin_dau_pct_chg,
+    row_num
 FROM calculated_changes
-WHERE row_num = 1 and (round(stablecoin_supply, 1) > 0 or round(stablecoin_transfer_volume, 1) > 0 or round(stablecoin_daily_transfers, 1) > 0 or round(stablecoin_dau, 1) > 0)
