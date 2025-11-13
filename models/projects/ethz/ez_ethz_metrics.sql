@@ -39,6 +39,7 @@ select
     , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
      -- timestamp columns
     , coalesce(latest_cash, 0) as latest_cash
+    , nav_per_share
     , ev_mNav
     , fd_ev_mNav
     , sysdate() as created_on
