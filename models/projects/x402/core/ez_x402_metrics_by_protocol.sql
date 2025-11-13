@@ -26,11 +26,12 @@ with aggregated as (
 
 select
     date_spine.date
-    , aggregated.facilitator_name as protocol
+    , INITCAP(aggregated.facilitator_name) as protocol
     , aggregated.txns
     , aggregated.volume
 from date_spine
 left join aggregated
     on date_spine.date = aggregated.date
 where aggregated.facilitator_name is not null
+    and date_spine.date < to_date(sysdate())
 
