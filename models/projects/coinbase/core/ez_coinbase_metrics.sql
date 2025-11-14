@@ -37,10 +37,44 @@ with
     , oi_metrics as (
         {{ get_cex_futures_oi_metrics("coinbase") }}
     )
+    , equities_metrics as (
+        select
+            date
+            , revenue
+            , gross_profit
+            , net_loss_income
+            , adjusted_ebitda
+            , adjusted_net_income
+            , cash_and_cash_equivalents
+            , long_term_debt
+            , short_term_debt
+            , convertible_notes_non_current
+            , convertible_debt_non_current
+            , convertible_notes_current
+            , crypto_asset_borrowings_current
+            , shares_outstanding_class_a
+            , shares_outstanding_class_b
+            , outstanding_shares
+            , weighted_average_ordinary_shares_outstanding_basic
+            , weighted_average_ordinary_shares_outstanding_diluted
+        from {{ ref("fact_coinbase_equities_data") }}
+    )
+    , date_spine as (
+        select date
+        from {{ ref("dim_date_spine") }}
+        where date between (select min(date) from equities_metrics) and to_date(sysdate())
+    )
+    , equity_data as ({{get_equity_data_with_latest('COIN')}})
 select
-    date
+    date_spine.date
     , 'coinbase' as app
     , 'DeFi' as category
+
+    -- Equity Price Data
+    , equity_data.price as price
+    , equity_data.price * equities_metrics.outstanding_shares as mc
+    , equity_data.volume as share_volume
+
     , staked_eth_metrics.num_staked_eth
     , staked_eth_metrics.amount_staked_usd
     , staked_eth_metrics.num_staked_eth_net_change
@@ -51,6 +85,19 @@ select
     , staked_eth_metrics.num_staked_eth_net_change as lst_tvl_native_net_change
     , staked_eth_metrics.amount_staked_usd_net_change as lst_tvl_net_change
 
+    -- Equities Data
+    , equities_metrics.revenue as eq_revenue
+    , equities_metrics.gross_profit as eq_gross_profit
+    , equities_metrics.net_loss_income as eq_net_income
+    , equities_metrics.adjusted_ebitda as eq_adjusted_ebitda
+    , equities_metrics.adjusted_net_income as eq_net_income_adjusted
+    , equities_metrics.cash_and_cash_equivalents as eq_cash_and_cash_equivalents
+    , equities_metrics.long_term_debt + equities_metrics.short_term_debt + equities_metrics.convertible_notes_non_current + equities_metrics.convertible_debt_non_current + equities_metrics.convertible_notes_current + equities_metrics.crypto_asset_borrowings_current as eq_total_debt
+    , equities_metrics.outstanding_shares as eq_outstanding_shares
+    , mc + eq_total_debt - eq_cash_and_cash_equivalents as eq_ev
+    , eq_ev / eq_outstanding_shares as eq_ev_per_share
+    , eq_net_income / eq_outstanding_shares as eq_earnings_per_share
+
     -- CEX Metrics
     , cex_metrics.spot_volume
     , perp_metrics.perp_volume
@@ -58,10 +105,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from staked_eth_metrics
+from date_spine
+left join staked_eth_metrics using(date)
 full join cex_metrics using(date)
 full join perp_metrics using(date)
 full join oi_metrics using(date)
+left join equities_metrics using(date)
+left join equity_data using(date)
 where true 
-{{ ez_metrics_incremental('date', backfill_date) }}
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date < to_date(sysdate())

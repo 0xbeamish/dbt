@@ -4,6 +4,58 @@
 version: 2
 
 column_definitions:
+  eq_adjusted_ebitda: &eq_adjusted_ebitda
+    name: eq_adjusted_ebitda
+    description: "The adjusted EBITDA of an equity"
+
+  eq_cash_and_cash_equivalents: &eq_cash_and_cash_equivalents
+    name: eq_cash_and_cash_equivalents
+    description: "The cash and cash equivalents of an equity"
+
+  eq_ebitda: &eq_ebitda
+    name: eq_ebitda
+    description: "The EBITDA of an equity"
+
+  eq_ev: &eq_ev
+    name: eq_ev
+    description: "The enterprise value of an equity"
+
+  eq_ev_per_share: &eq_ev_per_share
+    name: eq_ev_per_share
+    description: "The enterprise value per share"
+
+  eq_gross_profit: &eq_gross_profit
+    name: eq_gross_profit
+    description: "The gross profit of an equity"
+
+  eq_net_income: &eq_net_income
+    name: eq_net_income
+    description: "The net income of an equity"
+
+  eq_outstanding_shares: &eq_outstanding_shares
+    name: eq_outstanding_shares
+    description: "The number of outstanding shares"
+
+  eq_revenue: &eq_revenue
+    name: eq_revenue
+    description: "The revenue of an equity"
+
+  eq_total_debt: &eq_total_debt
+    name: eq_total_debt
+    description: "The total debt of an equity"
+
+  mc: &mc
+    name: mc
+    description: "The market cap of an equity"
+
+  price: &price
+    name: price
+    description: "The price of an equity"
+
+  share_volume: &share_volume
+    name: share_volume
+    description: "The volume of shares traded"
+
   tokenized_market_cap: &tokenized_market_cap
     name: tokenized_market_cap
     description: "The market cap of a tokenized asset in USD."
@@ -60,6 +112,19 @@ models:
   - name: ez_robinhood_metrics
     description: "This table stores metrics for the ROBINHOOD protocol"
     columns:
+      - *eq_adjusted_ebitda
+      - *eq_cash_and_cash_equivalents
+      - *eq_ebitda
+      - *eq_ev
+      - *eq_ev_per_share
+      - *eq_gross_profit
+      - *eq_net_income
+      - *eq_outstanding_shares
+      - *eq_revenue
+      - *eq_total_debt
+      - *mc
+      - *price
+      - *share_volume
       - *tokenized_market_cap
       - *tokenized_market_cap_net_change
     tests:
