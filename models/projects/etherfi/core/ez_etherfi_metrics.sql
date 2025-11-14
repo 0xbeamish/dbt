@@ -52,12 +52,6 @@ with restaked_eth_metrics as (
     from {{ ref('fact_etherfi_tvl') }}
     group by 1
 )
-, date_spine as (
-    select
-        ds.date
-    from {{ ref('dim_date_spine') }} ds
-    where ds.date between (select min(date) from restaked_eth_metrics) and to_date(sysdate()) - 1
-)
 , market_metrics as (
     {{get_coingecko_metrics('ether-fi')}}
 )
@@ -68,6 +62,28 @@ with restaked_eth_metrics as (
         sum(buybacks_native) as buybacks_native
     from {{ ref('fact_etherfi_buybacks') }}
     group by 1
+)
+, card_metrics as (
+    select
+        date,
+        sum(num_txns) as num_txns,
+        sum(cards) as cards,
+        sum(spend_usd) as spend_usd,
+        sum(cashback_usd) as cashback_usd,
+        sum(new_cards) as new_cards
+    from {{ ref('fact_etherfi_card_data') }}
+    group by 1
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+        'restaked_eth_metrics',
+        'daily_supply_data',
+        'fees',
+        'defillama_tvl',
+        'market_metrics',
+        'buybacks',
+        'card_metrics'
+    ]) }}
 )
 
 SELECT
@@ -107,6 +123,13 @@ SELECT
     , daily_supply_data.outstanding_supply_native
     , daily_supply_data.circulating_supply_native
 
+    -- Card Metrics
+    , card_metrics.num_txns as card_txns
+    , card_metrics.cards as num_cards
+    , card_metrics.spend_usd as card_volume
+    , card_metrics.cashback_usd as card_cashback
+    , card_metrics.new_cards as num_new_cards
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -117,6 +140,7 @@ left join defillama_tvl using(date)
 left join daily_supply_data using(date)
 left join market_metrics using(date)
 left join buybacks using(date)
+left join card_metrics using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
