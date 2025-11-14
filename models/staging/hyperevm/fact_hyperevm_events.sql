@@ -1,22 +1,18 @@
 {{ config(
-    materialized="incremental", 
-    snowflake_warehouse="HYPEREVM", 
-    unique_key=["transaction_hash", "event_index"],
-    tags=["realtime"],
-    incremental_predicates = [
-        "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -3, sysdate())"
-    ]
+    materialized="incremental",
+    snowflake_warehouse="HYPEREVM",
+    unique_key=["transaction_hash", "event_index"]
 ) }}
 
 with
 base as (
-    {{ clean_goldsky_events_v2('hyperevm', realtime=True) }}
+    {{ clean_goldsky_events_v2('hyperevm') }}
 )
 , backfill as (
-    {{ clean_goldsky_events_v2('hyperevm_backfill', realtime=True) }}
+    {{ clean_goldsky_events_v2('hyperevm_backfill') }}
 )
 , filtered_backfill as (
-    select 
+    select
         block_number
         , block_timestamp
         , transaction_hash
@@ -34,7 +30,7 @@ base as (
     )
 )
 , missing_events as (
-    select 
+    select
         source_json:"block_number"::integer as block_number
         , source_json:"block_timestamp"::timestamp as block_timestamp
         , '0x' || source_json:"transaction_hash"::string as transaction_hash
@@ -49,7 +45,7 @@ base as (
     qualify row_number() over (partition by transaction_hash, event_index order by extraction_date desc) = 1
 )
 , combined as (
-    select 
+    select
         block_number
         , block_timestamp
         , transaction_hash
@@ -63,7 +59,7 @@ base as (
     from base
     where transaction_hash not in (select transaction_hash from filtered_backfill)
     union all
-    select 
+    select
         block_number
         , block_timestamp
         , transaction_hash
@@ -76,7 +72,7 @@ base as (
         , data
     from filtered_backfill
     union all
-    select 
+    select
         block_number
         , block_timestamp
         , transaction_hash
