@@ -1,0 +1,83 @@
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="UNISWAP_SM",
+        database="uniswap",
+        schema="core",
+        alias="ez_metrics_by_bucket",
+        tags=["ez_metrics"],
+    )
+}}
+
+-- Uniswap Metrics by pool TVL Bucket
+
+with
+    trading_volume_by_pool as (
+        SELECT * FROM {{ ref('fact_uniswap_v2_ethereum_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_arbitrum_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_avalanche_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_base_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_blast_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_bsc_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_ethereum_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_optimism_trading_vol_fees_traders_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_polygon_trading_vol_fees_traders_by_pool') }}
+    )
+    , tvl_by_pool as (
+        SELECT * FROM {{ ref('fact_uniswap_v2_ethereum_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_arbitrum_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_avalanche_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_base_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_blast_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_bsc_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_ethereum_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_optimism_tvl_by_pool') }}
+        UNION ALL
+        SELECT * FROM {{ ref('fact_uniswap_v3_polygon_tvl_by_pool') }}
+    )
+    , joined as (
+        select
+            tvl_by_pool.date,
+            tvl_by_pool.version,
+            case 
+                when tvl_by_pool.tvl < 1e6 then tvl_by_pool.version || ', 0-1MM'
+                when tvl_by_pool.tvl < 1e7 then tvl_by_pool.version || ', 1MM-10MM'
+                when tvl_by_pool.tvl < 1e8 then tvl_by_pool.version || ', 10MM-100MM'
+                when tvl_by_pool.tvl < 1e9 then tvl_by_pool.version || ', 100MM-1B'
+                when tvl_by_pool.tvl < 1e10 then tvl_by_pool.version || ', 1B-10B'
+                else tvl_by_pool.version || ', 10B+'
+            end as tvl_bucket,
+            sum(tvl_by_pool.tvl) as tvl,
+            sum(trading_volume_by_pool.unique_traders) as unique_traders,
+            sum(trading_volume_by_pool.trading_volume) as trading_volume,
+            sum(trading_volume_by_pool.trading_fees) as trading_fees
+        from tvl_by_pool
+        left join trading_volume_by_pool using(date, chain, version, pool)
+        group by 1, 2, 3
+    )
+select
+    date,
+    version,
+    tvl_bucket as bucket,
+    tvl,
+    unique_traders as spot_dau,
+    trading_volume as spot_volume,
+    trading_fees as spot_fees,
+    trading_fees as fees
+from joined
+where date < to_date(sysdate())

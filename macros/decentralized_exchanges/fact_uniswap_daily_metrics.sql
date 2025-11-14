@@ -23,6 +23,9 @@
         token_0_symbol,
         token_1,
         token_1_symbol,
+        {% if app == 'uniswap' %}
+            AVG(fee_percent) as fee_percent,
+        {% endif %}
         sum(trading_volume) as trading_volume,
         sum(trading_fees) as trading_fees,
         {% if app == 'uniswap' %}

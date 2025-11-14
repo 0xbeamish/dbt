@@ -287,7 +287,7 @@
             token_fee_amount_native,
             token_fee_amount_native_symbol,
         {% endif %}
-        {% if app == 'pancakeswap' %}
+        {% if app in ['uniswap', 'pancakeswap'] %}
             fee_percent,
         {% endif %}
         gas_price * gas_used as raw_gas_cost_native,
