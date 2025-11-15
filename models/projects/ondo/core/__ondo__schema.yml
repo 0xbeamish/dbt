@@ -230,7 +230,7 @@ models:
           description: "Ensures that the token column is not null for by_token tables"
           severity: error
   - name: ez_ondo_metrics_by_pool_type
-    description: "This table breaks down metrics by pool type (i.e. Ondo GM, DEX, etc.)"
+    description: "This table stores metrics for the ONDO protocol"
     columns:
       - *spot_dau
       - *spot_txns

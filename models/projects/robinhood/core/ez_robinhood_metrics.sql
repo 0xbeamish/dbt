@@ -80,9 +80,9 @@ SELECT
     , mb.net_shares_tokenized
     , mb.tokenized_market_cap
     , mb.tokenized_market_cap_net_change
-    , nt.num_of_tokens
+    , nt.num_of_tokens AS num_of_tokenized_companies
     , mb.net_shares_added
-    , mb.net_tokenization
+    , CASE WHEN date >= '2025-05-13' THEN COALESCE(mb.net_tokenization, 0) ELSE NULL END AS net_tokenization
 
     -- Equities Data
     , ed.revenue as eq_revenue

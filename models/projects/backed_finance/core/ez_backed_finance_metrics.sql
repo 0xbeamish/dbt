@@ -40,6 +40,13 @@ WITH
         FROM {{ ref("fact_xstocks_agg_volumes") }}
         GROUP BY 1
     )
+    , number_of_tokenized_companies AS (
+        SELECT
+            date
+            , COUNT(DISTINCT token) AS num_of_tokenized_companies
+        FROM {{ ref("fact_xstocks_balances") }}
+        GROUP BY 1
+    )
     , net_flows AS (
         SELECT
             date
@@ -75,9 +82,10 @@ SELECT
     , 'backed_finance' AS artemis_id
     , tm.tokenized_market_cap
     , tm.tokenized_market_cap - LAG(tm.tokenized_market_cap) OVER (ORDER BY ds.date) AS tokenized_market_cap_net_change
-    , uh.token_holder_count
+    , uh.token_holder_count AS tokenized_equities_holder_count
     , dv.dex_volumes AS tokenized_shares_trading_volume
     , dv.dex_to_equity_volume_ratio
+    , ntc.num_of_tokenized_companies
     , nf.net_supply_change AS net_tokenization
     , nf.net_supply_change_native AS net_shares_added
     , ao.arbitrage_opportunity AS avg_tokenization_parity_gap
@@ -94,6 +102,7 @@ LEFT JOIN dex_volumes dv ON ds.date = dv.date
 LEFT JOIN net_flows nf ON ds.date = nf.date
 LEFT JOIN arb_opportunities ao ON ds.date = ao.date
 LEFT JOIN kamino_tvl k ON ds.date = k.date
+LEFT JOIN number_of_tokenized_companies ntc ON ds.date = ntc.date
 WHERE true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 AND ds.date < TO_DATE(SYSDATE())

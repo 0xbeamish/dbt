@@ -64,7 +64,8 @@ with date_spine as (
 ,  unique_holders as (
     select
         date,
-        count(distinct gm_token_holder) as token_holder_count
+        count(distinct token) as num_of_tokenized_companies, 
+        count(distinct gm_token_holder) as tokenized_equities_holder_count
     from {{ ref("fact_ondo_gm_token_holders") }}
     group by 1
 )
@@ -129,7 +130,8 @@ select
     ,ondo_gm_fundamentals.spot_txns as spot_txns -- Ondo GM tokenized stock trades
     ,ondo_gm_fundamentals.spot_dau as spot_dau -- Ondo GM tokenized stock traders
 
-    , unique_holders.token_holder_count as token_holder_count
+    , unique_holders.num_of_tokenized_companies
+    , unique_holders.tokenized_equities_holder_count
     , dex_to_equity_volume_ratio.dex_to_equity_volume_ratio as dex_to_equity_volume_ratio
     , gm_token_supply_data.net_supply_change_native as net_shares_added
     , gm_token_supply_data.net_supply_change as net_tokenization
@@ -146,8 +148,8 @@ select
 
     -- Supply Metrics
     , coalesce(supply.premine_unlocks_native, 0) as premine_unlocks_native
-    , coalesce(supply.net_supply_change_native, 0) as net_shares_added
     , coalesce(supply.circulating_supply_native, 0) as circulating_supply_native
+    , coalesce(supply.net_supply_change_native, 0) as net_supply_change_native
 
     -- timestamp columns
     , sysdate() as created_on

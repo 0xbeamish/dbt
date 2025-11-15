@@ -1,117 +1,158 @@
 {{ 
     config(
-        materialized="incremental",
-        incremental_strategy="merge",
-        unique_key=["date", "contract_address", "address"],
-        snowflake_warehouse="ONDO",
-    )
+        materialized = "incremental",
+        incremental_strategy = "merge",
+        unique_key = "unique_id",
+        on_schema_change = "append_new_columns",
+        snowflake_warehouse = "ONDO",
+    ) 
 }}
 
 WITH
-    date_token_spine AS (
-        SELECT 
-            ds.date
+    new_changed_balances AS (
+        SELECT
+            ab. block_timestamp
+            , ab.contract_address
             , ta.token
-            , ta.token_address AS contract_address
-        FROM {{ ref("dim_date_spine") }} ds
-        CROSS JOIN {{ ref("dim_ondo_token_addresses") }} ta
-        WHERE 1=1
-            AND ta.chain = 'bsc'
-            AND DATE(ds.date) >= (SELECT MIN(date) FROM {{ ref("dim_ondo_token_addresses") }}) -- This would get the date when the first token was created
-            AND DATE(ds.date) <= TO_DATE(SYSDATE())
-    )
-    , daily_transfers AS (
-        SELECT 
-            dts.date
-            , dts.token
-            , dts.contract_address
-            , ez.from_address
-            , ez.to_address
-            , ez.raw_amount / POW(10, 18) AS amount_native
-        FROM date_token_spine dts
-        INNER JOIN {{ source("BSC_FLIPSIDE", "ez_token_transfers") }} ez 
-            ON LOWER(dts.contract_address) = LOWER(ez.contract_address)
-            AND DATE(ez.block_timestamp) = dts.date
+            , ab.address
+            , ab.balance_token AS balance_raw
+            , ab.balance_token / POW(10, 18) AS balance_native    
+        FROM {{ ref("fact_bsc_address_balances_by_token") }} ab
+        INNER JOIN {{ ref("dim_ondo_token_addresses") }} ta
+            ON LOWER(ab.contract_address) = LOWER(ta.token_address)
         {% if is_incremental() %}
-            AND DATE(ez.block_timestamp) >= (SELECT MAX(date) FROM {{ this }})
+            WHERE DATE(block_timestamp) >= (
+                SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }}
+            )
         {% endif %}
     )
-    , unique_addresses AS (
-        SELECT DISTINCT address
-        FROM (
-            SELECT DISTINCT from_address AS address
-            FROM daily_transfers
-            UNION ALL
-            SELECT DISTINCT to_address AS address
-            FROM daily_transfers
-        )
-        WHERE address <> LOWER('0x0000000000000000000000000000000000000000')
+
+    , deduped_balances AS (
+        SELECT
+            DATE(block_timestamp) AS date
+            , contract_address
+            , token
+            , address
+            , balance_raw
+            , balance_native
+        FROM new_changed_balances
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY DATE(block_timestamp), contract_address, address
+            ORDER BY block_timestamp DESC
+        ) = 1
     )
-    , daily_flows AS (
-        SELECT 
-            date,
-            token,
-            contract_address,
-            to_address AS address,
-            SUM(amount_native) AS inflow,
-            0 AS outflow
-        FROM daily_transfers
-        GROUP BY 1, 2, 3, 4
+
+    -- UNION with previous table and re-dedupe so we keep latest per day per address
+    {% if is_incremental() %}
+    , combined_balances AS (
+        SELECT
+            date
+            , contract_address
+            , token
+            , address
+            , balance_raw
+            , balance_native
+        FROM {{ this }}
+        WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
 
         UNION ALL
 
-        SELECT 
-            date,
-            token,
-            contract_address,
-            from_address AS address,
-            0 AS inflow,
-            SUM(amount_native) AS outflow
-        FROM daily_transfers
-        GROUP BY 1, 2, 3, 4
+        SELECT
+            date
+            , contract_address
+            , token
+            , address
+            , balance_raw
+            , balance_native
+        FROM deduped_balances
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY date, contract_address, address
+            ORDER BY date DESC
+        ) = 1
+    )
+    {% else %}
+    , combined_balances AS (
+        SELECT * FROM deduped_balances
+    )
+    {% endif %}
+
+    , address_contract_pairs AS (
+        SELECT DISTINCT
+            contract_address
+            , address
+        FROM combined_balances
     )
 
-    , net_flows AS (
-        SELECT 
-            date,
-            token,
-            contract_address,
-            address,
-            SUM(inflow - outflow) AS net_flow
-        FROM daily_flows
-        GROUP BY 1, 2, 3, 4
+    , date_address_spine AS (
+        SELECT
+            ds.date
+            , ac.contract_address
+            , ac.address
+        FROM {{ ref("dim_date_spine") }} ds
+        CROSS JOIN address_contract_pairs ac
+        WHERE ds.date BETWEEN (SELECT MIN(date) FROM combined_balances) AND DATEADD('day', -1, CURRENT_DATE())
     )
 
-    , address_date_spine AS (
-        SELECT 
-            dts.date,
-            ua.address,
-            dts.token,
-            dts.contract_address
-        FROM date_token_spine dts
-        CROSS JOIN unique_addresses ua
+    , backfilled_balances AS (
+        SELECT
+            ds.date
+            , ds.contract_address
+            , ds.address
+            , LAST_VALUE(cb.balance_raw IGNORE NULLS) OVER (
+                PARTITION BY ds.contract_address, ds.address
+                ORDER BY ds.date
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            ) AS balance_raw
+            , LAST_VALUE(cb.balance_native IGNORE NULLS) OVER (
+                PARTITION BY ds.contract_address, ds.address
+                ORDER BY ds.date
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            ) AS balance_native
+        FROM date_address_spine ds
+        LEFT JOIN combined_balances cb
+            USING (date, contract_address, address)
     )
 
-    , cumulative_balances AS (
+    , prices AS (
         SELECT 
-            ads.date,
-            ads.token,
-            ads.contract_address,
-            ads.address,
-            SUM(COALESCE(nf.net_flow, 0)) 
-                OVER (PARTITION BY ads.address, ads.token ORDER BY ads.date ROWS UNBOUNDED PRECEDING)
-            AS balance
-        FROM address_date_spine ads
-        LEFT JOIN net_flows nf 
-            ON ads.date = nf.date
-            AND ads.token = nf.token
-            AND ads.address = nf.address
+            DATE(hour) AS date
+            , token_address AS contract_address
+            , symbol
+            , AVG(price) AS price
+        FROM {{ source("BSC_FLIPSIDE_PRICE", "ez_prices_hourly") }}
+        WHERE token_address IN (SELECT token_address FROM {{ ref("dim_ondo_token_addresses") }})
+        GROUP BY 1, 2, 3
     )
-SELECT 
-    DATE(date) AS date,
-    token,
-    contract_address,
-    address,
-    balance
-FROM cumulative_balances
-WHERE balance IS NOT NULL
+
+    , balances_with_prices AS (
+        SELECT
+            b.date
+            , b.contract_address
+            , ta.token
+            , b.address
+            , p.price
+            , b.balance_raw
+            , b.balance_native
+            , b.balance_native * p.price AS balance
+            , 'bsc' AS chain
+            , b.date || '-' || b.address || '-' || b.contract_address AS unique_id
+        FROM backfilled_balances b
+        LEFT JOIN {{ ref("dim_ondo_token_addresses") }} ta
+            ON LOWER(b.contract_address) = LOWER(ta.token_address)
+        LEFT JOIN prices p
+            ON p.date = b.date AND LOWER(p.contract_address) = LOWER(b.contract_address)
+    )
+
+SELECT
+    date
+    , contract_address
+    , token
+    , address
+    , balance_raw
+    , balance_native
+    , price
+    , balance
+    , chain
+    , unique_id
+FROM balances_with_prices
+QUALIFY ROW_NUMBER() OVER (PARTITION BY unique_id ORDER BY date DESC) = 1
