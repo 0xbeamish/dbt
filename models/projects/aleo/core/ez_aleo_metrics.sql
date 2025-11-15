@@ -29,8 +29,29 @@ with
             , parquet_raw:new_users::int AS new_users
             , parquet_raw:new_returning_users_ratio::float AS new_returning_users_ratio
             , parquet_raw:private_transfer_volume_native::float AS private_transfer_volume_native
+            , parquet_raw:active_contracts::int AS active_contracts
+            , parquet_raw:deployed_contracts::int AS deployed_contracts
         from {{ source('PROD_LANDING', 'raw_aleo_ez_aleo_metrics_parquet') }}
+        qualify row_number() over (partition by date order by date desc) = 1 -- upstream table contains duplicates because of bulk load logic
 
+    )
+    , weekly_contracts AS (
+    SELECT
+        date,
+        deployed_contracts,
+        DATEADD(
+            day,
+            5 - DAYOFWEEK(date),
+            date
+        ) AS week_end_friday
+    FROM aleo_metrics
+    )
+    , weekly_rollup AS (
+        SELECT
+            week_end_friday AS date,
+            SUM(deployed_contracts) AS weekly_contracts_deployed
+        FROM weekly_contracts
+        GROUP BY week_end_friday
     )
     , market_data as ({{ get_coingecko_metrics("aleo") }})
     , date_spine as (
@@ -54,7 +75,8 @@ select
     , aleo_metrics.txns
     , aleo_metrics.dau as chain_dau
     , aleo_metrics.dau
-
+    , aleo_metrics.active_contracts
+    , weekly_rollup.weekly_contracts_deployed
     -- Fee Data
     , aleo_metrics.fees_native as chain_fees_native
     , aleo_metrics.fees_native as fees_native
@@ -90,3 +112,7 @@ select
 from date_spine
 left join aleo_metrics using (date)
 left join market_data using (date)
+left join weekly_rollup using (date)
+WHERE true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+AND date_spine.date < TO_DATE(SYSDATE())

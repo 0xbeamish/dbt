@@ -106,6 +106,12 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  weekly_contracts_deployed: &weekly_contracts_deployed
+    name: weekly_contracts_deployed
+    description: "The number of contracts deployed on a chain"
+    tags:
+      - artemis_gaap
+
 models:
   - name: ez_aleo_metrics
     description: "This table stores metrics for the ALEO protocol"
@@ -130,6 +136,7 @@ models:
       - *token_incentives
       - *token_volume
       - *total_supply_native
+      - *weekly_contracts_deployed
     tests:
       - not_null:
           column_name: date
