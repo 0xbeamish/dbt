@@ -128,7 +128,7 @@ SELECT
     , coalesce(enterprise_value, lag(enterprise_value) ignore nulls over (order by ds.date)) as enterprise_value
     , coalesce(market_cap, lag(market_cap) ignore nulls over (order by ds.date)) as market_cap
     , coalesce(debt_by_nav, lag(debt_by_nav) ignore nulls over (order by ds.date)) as debt_by_nav
-    , coalesce(m_nav, lag(m_nav) ignore nulls over (order by ds.date)) as m_nav
+    , coalesce(mstr_source_data.m_nav, lag(mstr_source_data.m_nav) ignore nulls over (order by ds.date)) as m_nav
     , fully_diluted_shares
     , fully_diluted_market_cap
     , convertible_debt

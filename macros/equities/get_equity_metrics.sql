@@ -1,12 +1,12 @@
 {% macro get_equity_data_with_latest(ticker) %}
 with price_data as (
-    select date as date, close as price, volume
+    select date as date, adj_close as price, volume
     from {{ ref("fact_equities_price") }}
     where
         lower(ticker) = lower('{{ ticker }}')
         and date <= dateadd(day, -1, to_date(sysdate()))
     union
-    select to_date(sysdate()) as date, close as price, volume
+    select to_date(sysdate()) as date, adj_close as price, volume
     from {{ ref("fact_equities_realtime_price") }}
     where lower(ticker) = lower('{{ ticker }}')
 )
