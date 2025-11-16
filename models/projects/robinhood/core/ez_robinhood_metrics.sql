@@ -68,7 +68,7 @@ WITH
     , annualized_growth_values as ({{ get_annualized_growth_values('fact_robinhood_equities_data', 'date', 'revenue') }})
     , equity_data as ({{get_equity_data_with_latest('HOOD')}})
 SELECT 
-    ds.date
+    cast(ds.date as date) as date
     , 'robinhood' as artemis_id
 
     -- Equity Price Data
@@ -100,16 +100,15 @@ SELECT
     -- Derived Metrics
     , (eq_revenue * 4) as eq_revenue_annualized
     , (eq_adjusted_ebitda * 4) as eq_adjusted_ebitda_annualized
+    , (eq_gross_profit * 4) as eq_gross_profit_annualized
     , (eq_net_income * 4) as eq_net_income_annualized
-    , eq_ev / eq_revenue as eq_ev_to_sales
-    , eq_ev / eq_gross_profit as eq_ev_to_gross_profit
-    , eq_ev / eq_adjusted_ebitda as eq_ev_to_adjusted_ebitda
-    , eq_ev / eq_net_income as eq_ev_to_net_income
-    , mc / eq_revenue as eq_price_to_sales
-    , mc / eq_adjusted_ebitda as eq_price_to_adjusted_ebitda
-    , mc / eq_net_income as eq_price_to_earnings
-    , mc / eq_revenue_annualized as eq_price_to_sales_annualized
-    , mc / eq_net_income_annualized as eq_price_to_earnings_annualized
+    , eq_ev / eq_revenue_annualized as eq_ev_to_sales
+    , eq_ev / eq_gross_profit_annualized as eq_ev_to_gross_profit
+    , eq_ev / eq_adjusted_ebitda_annualized as eq_ev_to_adjusted_ebitda
+    , eq_ev / eq_net_income_annualized as eq_ev_to_net_income
+    , mc / eq_revenue_annualized as eq_price_to_sales
+    , mc / eq_adjusted_ebitda_annualized as eq_price_to_adjusted_ebitda
+    , mc / eq_net_income_annualized as eq_price_to_earnings
     , annualized_growth_values.yoy_revenue_annualized_growth as eq_yoy_revenue_annualized_growth
     , annualized_growth_values.qoq_revenue_annualized_growth as eq_qoq_revenue_annualized_growth
     , eq_net_income / eq_outstanding_shares as eq_earnings_per_share

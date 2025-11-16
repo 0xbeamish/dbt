@@ -64,9 +64,10 @@ with
         from {{ ref("dim_date_spine") }}
         where date between (select min(date) from equities_metrics) and to_date(sysdate())
     )
+    , annualized_growth_values as ({{ get_annualized_growth_values('fact_coinbase_equities_data', 'date', 'revenue') }})
     , equity_data as ({{get_equity_data_with_latest('COIN')}})
 select
-    date_spine.date
+    cast(date_spine.date as date) as date
     , 'coinbase' as app
     , 'DeFi' as category
 
@@ -98,6 +99,22 @@ select
     , eq_ev / eq_outstanding_shares as eq_ev_per_share
     , eq_net_income / eq_outstanding_shares as eq_earnings_per_share
 
+    -- Derived Metrics
+    , (eq_revenue * 4) as eq_revenue_annualized
+    , (eq_adjusted_ebitda * 4) as eq_adjusted_ebitda_annualized
+    , (eq_gross_profit * 4) as eq_gross_profit_annualized
+    , (eq_net_income * 4) as eq_net_income_annualized
+    , eq_ev / eq_revenue_annualized as eq_ev_to_sales
+    , eq_ev / eq_gross_profit_annualized as eq_ev_to_gross_profit
+    , eq_ev / eq_adjusted_ebitda_annualized as eq_ev_to_adjusted_ebitda
+    , eq_ev / eq_net_income_annualized as eq_ev_to_net_income
+    , mc / eq_revenue_annualized as eq_price_to_sales
+    , mc / eq_adjusted_ebitda_annualized as eq_price_to_adjusted_ebitda
+    , mc / eq_net_income_annualized as eq_price_to_earnings
+    , annualized_growth_values.yoy_revenue_annualized_growth as eq_yoy_revenue_annualized_growth
+    , annualized_growth_values.qoq_revenue_annualized_growth as eq_qoq_revenue_annualized_growth
+    , eq_net_income / eq_outstanding_shares as eq_earnings_per_share
+
     -- CEX Metrics
     , cex_metrics.spot_volume
     , perp_metrics.perp_volume
@@ -112,6 +129,7 @@ full join perp_metrics using(date)
 full join oi_metrics using(date)
 left join equities_metrics using(date)
 left join equity_data using(date)
+left join annualized_growth_values using(date)
 where true 
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date < to_date(sysdate())
