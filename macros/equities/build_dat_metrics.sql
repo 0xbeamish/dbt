@@ -104,6 +104,6 @@ select
     , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(warrent_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as fd_ev_mNav
     , coalesce(market_cap / nullif(nav, 0), 0) as m_nav
     , coalesce(fully_diluted_market_cap / nullif(nav, 0), 0) as fdm_nav
-    , coalesce(nav / nullif(fully_diluted_shares, 0), 0) as nav_per_share
+    , coalesce(nav / nullif(num_of_shares, 0), 0) as nav_per_share
 from forward_fill_data
 {% endmacro %}
