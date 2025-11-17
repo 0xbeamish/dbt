@@ -15,9 +15,21 @@
                 min(block_timestamp) as first_transaction_timestamp,
                 count(*) as cur_total_txns,
                 count(distinct to_address) as cur_distinct_to_address_count
-            from 
-                {% if chain == 'avalanche' %}
+            from
+                {% if chain == 'arbitrum' %}
+                    {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'avalanche' %}
                     {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'base' %}
+                    {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'bsc' %}
+                    {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'ethereum' %}
+                    {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'optimism' %}
+                    {{ source('OPTIMISM_FLIPSIDE', 'fact_transactions') }}
+                {% elif chain == 'polygon' %}
+                    {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }}
                 {% endif %}
             group by from_address
         )
