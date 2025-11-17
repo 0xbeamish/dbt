@@ -39,6 +39,8 @@ with
                 {{ source('BASE_FLIPSIDE', 'fact_traces') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+            {% elif chain == 'bsc' %}
+                {{ source('BSC_FLIPSIDE', 'fact_traces') }}
             {% endif %}
         where tx_succeeded
             and trace_succeeded
@@ -63,12 +65,16 @@ with
                 {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
+            {% elif chain == 'bsc' %}
+                {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
             {% endif %}
         left join 
             {% if chain == 'base' %}
                 {{ source('BASE_FLIPSIDE', 'fact_blocks') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE', 'fact_blocks') }}
+            {% elif chain == 'bsc' %}
+                {{ source('BSC_FLIPSIDE', 'fact_blocks') }}
             {% endif %}
             using (block_number)
         {% if is_incremental() %}

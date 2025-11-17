@@ -218,6 +218,7 @@ sources:
       - name: ez_decoded_event_logs
       - name: ez_native_transfers
       - name: ez_token_transfers
+      - name: fact_blocks
       - name: fact_event_logs
       - name: fact_transactions
       - name: fact_traces
