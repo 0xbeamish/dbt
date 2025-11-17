@@ -27,16 +27,27 @@ vesting_data AS (
   FROM latest_vesting_json,
        LATERAL FLATTEN(input => parsed_json) f
 ),
-balances AS (
-  SELECT
-    TRY_CAST(parquet_raw:"block_date"::STRING AS DATE) AS Date,
-    COALESCE(parquet_raw:"frozen", parquet_raw:"misc_frozen") AS frozen,
-    parquet_raw:"reserved" AS reserved,
-    parquet_raw:"free" AS free,
-    parquet_raw:"accId" AS acc_id
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_POLKADOT_BALANCES_PARQUET
-)
+all_balances AS (
+    SELECT
+        TRY_CAST(parquet_raw:"block_date"::STRING AS DATE) AS date,
+        COALESCE(parquet_raw:"frozen", parquet_raw:"misc_frozen") AS frozen,
+        parquet_raw:"reserved" AS reserved,
+        parquet_raw:"free" AS free,
+        parquet_raw:"accId" AS acc_id
+    FROM LANDING_DATABASE.PROD_LANDING.RAW_POLKADOT_BALANCES_PARQUET
+    WHERE TRY_CAST(parquet_raw:"block_date"::STRING AS DATE) < '2025-11-04'
 
+    UNION ALL
+
+    SELECT
+        TRY_CAST(parquet_raw:"block_date"::STRING AS DATE) AS date,
+        COALESCE(parquet_raw:"frozen", parquet_raw:"misc_frozen") AS frozen,
+        parquet_raw:"reserved" AS reserved,
+        parquet_raw:"free" AS free,
+        parquet_raw:"accId" AS acc_id
+    FROM LANDING_DATABASE.PROD_LANDING.RAW_POLKADOT_ASSET_HUB_BALANCES_PARQUET
+    WHERE TRY_CAST(parquet_raw:"block_date"::STRING AS DATE) >= '2025-11-04'
+)
 SELECT 
     b.Date,
     SUM(b.reserved) + SUM(b.free) AS max_supply_to_date,
@@ -75,7 +86,7 @@ SELECT
     
     MAX(c.coingecko_circulating_supply) AS coingecko_circulating_supply
 
-FROM balances b
+FROM all_balances b
 LEFT JOIN vesting_data v
   ON b.Date = v.Date
 LEFT JOIN coingecko_data c
