@@ -66,13 +66,22 @@ trades AS (
   )
   GROUP BY 1
 )
+, active_markets as (
+  SELECT 
+    date,
+    SUM(total_active_markets) AS active_markets
+  FROM {{ ref("fact_kalshi_active_markets_by_category") }}
+  group by date
+)
 SELECT
   v.date,
   v.open_interest,
   v.spot_volume,
   COALESCE(t.spot_txns, 0)            AS spot_txns,
-  COALESCE(t.trade_notional_volume,0) AS trade_notional_volume
+  COALESCE(t.trade_notional_volume,0) AS trade_notional_volume,
+  am.active_markets AS active_markets
 FROM vol_and_oi v
 LEFT JOIN trades t USING (date)
+LEFT JOIN active_markets am USING (date)
 ORDER BY v.date
 

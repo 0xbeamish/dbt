@@ -21,7 +21,8 @@ WITH metrics as (
         date,
         spot_volume,
         spot_txns,
-        open_interest
+        open_interest,
+        active_markets
      FROM {{ ref("fact_kalshi_metrics") }}
 ), 
 metrics_without_sports as (
@@ -52,6 +53,7 @@ SELECT
     -- Bespoke Metrics
     , metrics_without_sports.spot_volume_without_sports as spot_volume_without_sports
     , metrics_without_sports.open_interest_without_sports as open_interest_without_sports
+    , metrics.active_markets as active_markets
 
     -- timestamp columns
     , sysdate() as created_on

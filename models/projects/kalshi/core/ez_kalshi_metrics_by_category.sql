@@ -89,6 +89,13 @@ combined AS (
   FULL OUTER JOIN trades t
     ON m.report_ticker = t.report_ticker
    AND m.date = t.date
+),
+active_markets as (
+  SELECT
+    date,
+    category,
+    total_active_markets AS active_markets
+  FROM {{ ref("fact_kalshi_active_markets_by_category") }}
 )
 SELECT
   cb.date AS date,
@@ -96,9 +103,13 @@ SELECT
   SUM(cb.volume)                       AS spot_volume,
   SUM(cb.open_interest)                AS open_interest,
   SUM(cb.contracts_traded)             AS contracts_traded,
-  SUM(cb.spot_txns)                    AS spot_txns
+  SUM(cb.spot_txns)                    AS spot_txns,
+  MAX(am.active_markets)               AS active_markets
 FROM combined cb
 LEFT JOIN cat c
   ON cb.report_ticker = c.report_ticker
+LEFT JOIN active_markets am
+  ON cb.date = am.date
+  AND COALESCE(NULLIF(TRIM(c.CATEGORY), ''), 'Other') = am.category
 GROUP BY 1, 2
 ORDER BY 1, 2
