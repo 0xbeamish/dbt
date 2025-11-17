@@ -31,6 +31,27 @@
         FROM {{ source("PROD_LANDING", "raw_" ~ chain  ~ "_burns_parquet") }} as f
         LEFT JOIN decimals on f.parquet_raw:"chain"::string = decimals.chain
     {% else %}
+    {% if chain in ["polkadot_asset_hub", "polkadot_bridgehub", "collectives", "coretime", "people"] %}
+    with decimals as (
+            select
+                chain
+                , unit
+                , decimals
+            from {{ source("MANUAL_STATIC_TABLES", "polkadot_token_decimals") }}
+            where chain = 'polkadot'
+        )
+        select
+            f.parquet_raw:"chain"::string as chain
+            , f.parquet_raw:"number"::integer as number
+            , f.parquet_raw:"extrinsic_hash"::string as hash
+            , f.parquet_raw:"fees"::integer as fees
+            , to_timestamp_ntz(f.parquet_raw:"timestamp"::integer/1000000) as timestamp
+            , f.parquet_raw:"relay_chain"::string as relay_chain
+            , decimals
+            , unit
+        FROM {{ source("PROD_LANDING", "raw_" ~ chain  ~ "_fees_parquet") }} as f
+        LEFT JOIN decimals on f.parquet_raw:"relay_chain"::string = decimals.chain
+    {% else %}
     with decimals as (
             select
                 chain
@@ -51,4 +72,5 @@
         FROM {{ source("PROD_LANDING", "raw_" ~ chain  ~ "_fees_parquet") }} as f
         LEFT JOIN decimals on f.parquet_raw:"chain"::string = decimals.chain
     {% endif %}
+{% endif %}
 {% endmacro %}
