@@ -46,6 +46,12 @@ column_definitions:
     name: spot_volume
     description: "The total volume on a spot dex"
 
+  token_incentives: &token_incentives
+    name: token_incentives
+    description: "The total token incentives paid by a protocol in its native token"
+    tags:
+      - artemis_gaap
+
   token_turnover_circulating: &token_turnover_circulating
     name: token_turnover_circulating
     description: "The turnover of a token in USD, based on the token's circulating supply."
@@ -110,6 +116,7 @@ models:
       - *spot_dau
       - *spot_txns
       - *spot_volume
+      - *token_incentives
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume

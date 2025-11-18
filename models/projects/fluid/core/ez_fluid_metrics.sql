@@ -39,6 +39,13 @@ with
     , market_metrics as (
         {{ get_coingecko_metrics('instadapp')}}
     )
+    , token_incentives as (
+        select 
+            date,
+            sum(amount_usd) as token_incentives
+        from {{ ref("fact_fluid_token_incentives") }}
+        group by 1
+    )
     , date_spine as (
         {{ custom_date_spine(ctes_list=['lending_metrics', 'market_metrics']) }}
     )
@@ -70,7 +77,7 @@ select
     -- Fee Metrics
     , lm.interest_fees as interest_fees
     -- TODO Add spot_fees and fees metric
-    
+    , ti.token_incentives as token_incentives
     -- Other Metrics
     , mm.token_turnover_circulating
     , mm.token_turnover_fdv
@@ -83,6 +90,7 @@ from date_spine ds
 left join lending_metrics lm using(date)
 left join market_metrics mm using(date)
 left join spot_metrics sm using(date)
+left join token_incentives ti using(date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
