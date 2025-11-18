@@ -9,7 +9,7 @@
         partition_by=["chain", "date", "namespace"],
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
-            'order_by': 'date, namespace, contract_address',
+            'order_by': 'date, namespace, LEFT(contract_address, 3)',
             'partitioned_order_by': 'chain',
             'partitioned_order_by_breakdown': 'discrete'
         }) }}"
