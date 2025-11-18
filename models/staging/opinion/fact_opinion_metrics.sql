@@ -25,7 +25,7 @@ WITH orderfills AS (
     WHERE LOWER(contract_address) = LOWER('0x5F45344126D6488025B0b84A3A8189F2487a7246')
       AND topic_0 = '0xd0a08e8c493f9c94f29311604c9de1b4e8c8d4c06bd0c789af57f2d65bfec0f6'
       {% if is_incremental() %}
-      AND block_timestamp::date >= (SELECT dateadd('day', -3, MAX(block_timestamp::date)) FROM {{ this }})
+      AND block_timestamp::date >= (SELECT dateadd('day', -3, MAX(date)) FROM {{ this }})
       {% endif %}
 ),
 

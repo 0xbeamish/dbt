@@ -1,6 +1,8 @@
 {{
     config(
-        materialized = 'table',
+        materialized = 'incremental',
+        unique_key="day",
+        snowflake_warehouse="COMPOUND",
     )
 }}
 
@@ -12,6 +14,9 @@ WITH v2_rewards_raw AS (
   WHERE
     contract_address = LOWER('0x3d9819210a31b4961b30ef54be2aed79b9c9cd3b')
     AND event_name IN ('DistributedSupplierComp', 'DistributedBorrowerComp')
+    {% if is_incremental() %}
+        AND day >= (select dateadd('day', -3, max(day)) from {{ this }})
+    {% endif %}
   GROUP BY 1
 ),
 
@@ -21,6 +26,9 @@ v2_prices AS (
     AVG(price) AS comp_price
   FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE token_address = LOWER('0xc00e94cb662c3520282e6f5717214004a7f26888')
+  {% if is_incremental() %}
+    AND day >= (select dateadd('day', -3, max(day)) from {{ this }})
+  {% endif %}
   GROUP BY 1
 ),
 
@@ -63,6 +71,9 @@ v3_rewards_transfers AS (
     AND CONTRACT_ADDRESS = LOWER('0xc00e94cb662c3520282e6f5717214004a7f26888')
     AND event_name = 'Transfer'
     AND decoded_log:"from" = LOWER('0x1b0e765f6224c21223aea2af16c1c46e38885a40')
+    {% if is_incremental() %}
+        AND day >= (select dateadd('day', -3, max(day)) from {{ this }})
+    {% endif %}
   GROUP BY 1
 ),
 
@@ -75,6 +86,9 @@ v3_rewards_claimed AS (
     contract_address = LOWER('0x1b0e765f6224c21223aea2af16c1c46e38885a40')
     AND event_name = 'RewardClaimed'
     AND decoded_log:"token" = LOWER('0xc00e94cb662c3520282e6f5717214004a7f26888')
+    {% if is_incremental() %}
+        AND day >= (select dateadd('day', -3, max(day)) from {{ this }})
+    {% endif %}
   GROUP BY 1
 ),
 
@@ -98,6 +112,9 @@ v3_prices AS (
     AVG(price) AS comp_price
   FROM {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
   WHERE token_address = LOWER('0xc00e94cb662c3520282e6f5717214004a7f26888')
+  {% if is_incremental() %}
+    AND day >= (select dateadd('day', -3, max(day)) from {{ this }})
+  {% endif %}
   GROUP BY 1
 ),
 
