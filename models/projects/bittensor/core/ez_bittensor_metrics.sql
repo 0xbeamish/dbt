@@ -1,5 +1,5 @@
--- depends_on {{ ref("fact_bittensor_reg_recycles") }}
 -- depends_on {{ ref("fact_bittensor_tao_txns") }}
+-- depends_on {{ ref("fact_bittensor_revenue") }}
 {{
     config(
         materialized="incremental",
@@ -20,18 +20,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with
-    date_spine as (
-        select date
-        from {{ ref('dim_date_spine') }}
-        where date >= '2023-03-20' and date <= sysdate()
-    )
-    , registration_recycles as (
-        SELECT 
-            date
-            , total_recycled_tao
-        FROM {{ ref("fact_bittensor_reg_recycles") }}
-    )
-    , tao_txns as (
+    tao_txns as (
         SELECT 
             date
             , amount_tao_deposited
@@ -42,10 +31,34 @@ with
             , txns
         FROM {{ ref("fact_bittensor_tao_txns") }}
     )
+    , revenue as (
+        SELECT
+            date
+            , registration_recycles_native
+            , txn_fee_native
+            , total_recycled_native
+        FROM {{ ref("fact_bittensor_revenue") }}
+    )
     , market_data as ({{ get_coingecko_metrics('bittensor') }})
+    , supply as (
+        SELECT
+            date
+            , total_issuance_native
+            , outstanding_supply_native
+            , circulating_supply_native
+            , total_supply_native
+            , staked_alpha
+            , staked_root
+            , staked
+            , subnet_registration_cost
+        FROM {{ ref("fact_bittensor_supply") }}
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=['tao_txns', 'market_data', 'supply', 'revenue']) }}
+    )
 
 select
-    ds.date
+    date_spine.date
     , 'bittensor' AS artemis_id
 
     -- Market Data
@@ -62,12 +75,14 @@ select
     -- Transaction/Transfer Data
     , tao_txns.amount_tao_deposited as inflows_native
     , tao_txns.amount_tao_withdrawn as outflows_native
-    , tao_txns.txn_fee_recycled as txn_fee_recycles_native
-    , registration_recycles.total_recycled_tao
+    , tao_txns.amount_tao_deposited - tao_txns.amount_tao_withdrawn as net_flow_native
+    , net_flow_native * md.price AS net_flow
+    , revenue.txn_fee_native as txn_fee_native
+    , revenue.registration_recycles_native as registration_recycles_native
     
     -- Financial Statements
-    , 0 AS passive_revenue -- no TAO is ever burned
-    , coalesce(registration_recycles.total_recycled_tao, 0) + coalesce(tao_txns.txn_fee_recycled, 0) AS total_recycled_native
+    , 0 AS passive_revenue -- no TAO is ever burned / no buybacks implemented
+    , revenue.total_recycled_native AS total_recycled_native
     , total_recycled_native * md.price AS active_revenue
     , active_revenue + passive_revenue AS revenue 
     
@@ -77,13 +92,26 @@ select
     -- , weekly_developers_core_ecosystem
     -- , weekly_developers_sub_ecosystem
 
+    -- Supply Data
+    , 21000000 AS max_supply_native
+    , supply.total_issuance_native
+    , supply.outstanding_supply_native
+    , supply.circulating_supply_native
+    , supply.total_supply_native
+    , supply.staked_alpha
+    , supply.staked_root
+    , supply.staked as total_staked_native
+    , supply.subnet_registration_cost -- how much it costs to register a subnet
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from date_spine ds
-left join registration_recycles on ds.date = registration_recycles.date
-left join tao_txns on ds.date = tao_txns.date
-left join market_data md on ds.date = md.date
+from date_spine
+left join tao_txns using (date)
+left join revenue using (date)
+left join market_data md using (date)
+left join supply using (date)
 where true
-{{ ez_metrics_incremental("ds.date", backfill_date) }}
-and ds.date < to_date(sysdate())
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+    and date_spine.date < to_date(sysdate())
+    and date_spine.date >= '2023-03-20'

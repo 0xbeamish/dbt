@@ -1,17 +1,35 @@
+
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="merge",
+        unique_key=["date"],
         snowflake_warehouse="BITTENSOR"
     )
 }}
 
-WITH daily_max AS (
+{% set backfill_date = var("backfill_date", None) %}
+
+WITH filtered_events AS (
+    SELECT
+        timestamp,
+        netuid,
+        tao_numeric
+    FROM {{ ref('fact_bittensor_all_events') }}
+    WHERE event_name = 'RAORecycledForRegistrationSet'
+    AND timestamp >= '2025-02-14'
+    {% if backfill_date %}
+        AND date(timestamp) >= to_date('{{ backfill_date }}')
+    {% elif is_incremental() %}
+        AND date(timestamp) >= dateadd('day', -3, (SELECT max(date) FROM {{ this }}))
+    {% endif %}
+)
+, daily_max AS (
     SELECT
         date_trunc('day', timestamp) AS date
         , netuid
-        , MAX(tao::NUMBER) AS max_tao_rao  -- highest cumulative value for the day per subnet
-    FROM {{ source("PROD_LANDING", "raw_bittensor_events") }}
-    WHERE event_name = 'RAORecycledForRegistrationSet'
+        , MAX(tao_numeric) AS max_tao_rao  -- highest cumulative value for the day per subnet
+    FROM filtered_events
     GROUP BY date, netuid
 )
 , daily_deltas AS (
@@ -21,8 +39,16 @@ WITH daily_max AS (
         , GREATEST(max_tao_rao - COALESCE(LAG(max_tao_rao) OVER (PARTITION BY netuid ORDER BY date), 0), 0) AS delta_rao
     FROM daily_max
 )
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['daily_deltas']) }}
+)
 SELECT
-    date
-    , SUM(delta_rao) / 1e9 AS total_recycled_tao
-FROM daily_deltas
-GROUP BY date
+    date_spine.date
+    , CASE
+        WHEN date_spine.date < '2025-02-15' THEN NULL
+        ELSE SUM(delta_rao) / 1e9
+      END AS total_recycled_tao
+FROM date_spine
+LEFT JOIN daily_deltas
+    ON date_spine.date = daily_deltas.date
+GROUP BY date_spine.date

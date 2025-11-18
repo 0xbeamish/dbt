@@ -5,3 +5,13 @@ sources:
     tables:
       - name: raw_bittensor_events
 
+  - name: DLT_LANDING
+    schema: raw_bittensor_events
+    database: DLT_LANDING
+    tables:
+      - name: raw_bittensor_events
+  - name: DLT_LANDING_DAILY_STATS
+    schema: raw_bittensor_daily_stats
+    database: DLT_LANDING
+    tables:
+      - name: raw_bittensor_daily_stats
