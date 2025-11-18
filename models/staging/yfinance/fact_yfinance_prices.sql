@@ -3,13 +3,13 @@
 ) }}
 
 with historical_json_data as (
-    select 
+    select
         parse_json(source_json) as source_json
         , extraction_date
-from {{ source('PROD_LANDING', 'raw_historical_yfinance_price') }} 
+from {{ source('PROD_LANDING', 'raw_historical_yfinance_price') }}
 )
 , historical_data as (
-    select 
+    select
         source_json:"ticker"::string as ticker
         , source_json:"date"::date as date
         , max_by(source_json:"close"::float, extraction_date) as close
@@ -21,13 +21,13 @@ from {{ source('PROD_LANDING', 'raw_historical_yfinance_price') }}
     group by ticker, date
 )
 , realtime_json_data as (
-    select 
+    select
         parse_json(source_json) as source_json
         , extraction_date
     from {{ source('PROD_LANDING', 'raw_realtime_yfinance_price') }}
 )
 , realtime_data as (
-    select 
+    select
         source_json:"ticker"::string as ticker
         , source_json:"date"::date as date
         , max_by(source_json:"close"::float, extraction_date) as close
@@ -37,10 +37,10 @@ from {{ source('PROD_LANDING', 'raw_historical_yfinance_price') }}
         , max_by(source_json:"volume"::float, extraction_date) as volume
     from realtime_json_data
     group by ticker, date
-    order by date desc 
+    order by date desc
 )
 
-select 
+select
     coalesce(hd.ticker, rd.ticker) as ticker
     , coalesce(hd.date, rd.date) as date
     , coalesce(hd.close, rd.close) as close

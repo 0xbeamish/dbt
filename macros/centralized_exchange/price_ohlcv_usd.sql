@@ -36,11 +36,11 @@ from exchange_data
 left join prices using(date)
 {% endmacro %}
 
-{% macro price_ohlcv_usd(currency) %}
+{% macro price_ohlcv_usd(currency, yahoo_symbol) %}
 with prices as (
     select date, close as price
-    from {{ ref("fact_forex_prices") }}
-    where currency_pair_name = '{{currency}}/USD'
+    from {{ ref("fact_yfinance_prices") }}
+    where ticker = '{{yahoo_symbol}}'
 )
 , exchange_data as (
     select
