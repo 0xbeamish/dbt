@@ -1,4 +1,9 @@
-{{ config(materialized="table") }}
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="QUICKSWAP"
+    )
+}}
 
 {{
     fact_daily_uniswap_v2_fork_tvl_by_pool(
