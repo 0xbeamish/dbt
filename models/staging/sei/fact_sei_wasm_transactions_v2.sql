@@ -150,7 +150,7 @@ with
         WHERE
             t1.block_timestamp < date(sysdate())
             {% if is_incremental() %}
-            AND
+            or
             t1.last_updated
                 >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
             {% endif %}
