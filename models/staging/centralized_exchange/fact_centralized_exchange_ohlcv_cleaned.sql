@@ -39,4 +39,4 @@ where market is not null and quote is not null and base is not null and mapped_i
 {% if is_incremental() %}
     and _load_timestamp_utc > (select dateadd('day', -3, max(_load_timestamp_utc)) from {{ this }})
 {% endif %}
-qualify row_number() over (partition by market, timestamp, mapped_instrument order by _load_timestamp_utc desc) = 1
+qualify row_number() over (partition by filename, mapped_instrument order by _load_timestamp_utc desc) = 1
