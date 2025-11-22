@@ -69,28 +69,14 @@ select
 
     -- Usage Data
     , tao_txns.txns
-    , tao_txns.deposits
-    , tao_txns.withdrawals
     
     -- Transaction/Transfer Data
-    , tao_txns.amount_tao_deposited as inflows_native
-    , tao_txns.amount_tao_withdrawn as outflows_native
-    , tao_txns.amount_tao_deposited - tao_txns.amount_tao_withdrawn as net_flow_native
-    , net_flow_native * md.price AS net_flow
-    , revenue.txn_fee_native as txn_fee_native
-    , revenue.registration_recycles_native as registration_recycles_native
+    , (tao_txns.amount_tao_deposited - tao_txns.amount_tao_withdrawn) * md.price AS net_flow
     
     -- Financial Statements
     , 0 AS passive_revenue -- no TAO is ever burned / no buybacks implemented
-    , revenue.total_recycled_native AS total_recycled_native
-    , total_recycled_native * md.price AS active_revenue
-    , active_revenue + passive_revenue AS revenue 
-    
-    --Developer Data
-    -- , weekly_commits_core_ecosystem
-    -- , weekly_commits_sub_ecosystem
-    -- , weekly_developers_core_ecosystem
-    -- , weekly_developers_sub_ecosystem
+    , revenue.total_recycled_native * md.price AS active_revenue
+    , (revenue.total_recycled_native * md.price) + 0 AS revenue 
 
     -- Supply Data
     , 21000000 AS max_supply_native
@@ -101,6 +87,7 @@ select
     , supply.staked_alpha
     , supply.staked_root
     , supply.staked as total_staked_native
+    , supply.staked_alpha / total_staked_native as alpha_stake_percentage
     , supply.subnet_registration_cost -- how much it costs to register a subnet
 
     -- timestamp columns
