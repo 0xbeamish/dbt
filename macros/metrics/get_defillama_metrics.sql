@@ -50,13 +50,14 @@ defillama_revenue AS (
 
 SELECT 
     COALESCE(f.date, r.date) AS date,
-    f.fees,
-    r.revenue,
-    t.tvl
+    MAX(f.fees) as fees,
+    MAX(r.revenue) as revenue,
+    MAX(t.tvl) as tvl
 FROM defillama_fees f
 FULL OUTER JOIN defillama_revenue r
     ON f.date = r.date
 FULL OUTER JOIN defillama_tvls t
     ON f.date = t.date
+GROUP BY 1
 ORDER BY date DESC
 {% endmacro %}
