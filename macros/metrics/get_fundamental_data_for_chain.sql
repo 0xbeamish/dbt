@@ -16,7 +16,7 @@
             from min_date
             group by start_date
         ),
-        {% if chain not in ("starknet", "blast") %}
+        {% if chain not in ("starknet", "blast", "monad") %}
             bot as (
                 select
                     raw_date::date as raw_date,
@@ -43,10 +43,12 @@
             select
                 raw_date::date as date,
                 max(chain) as chain,
-                {% if chain not in ("starknet") %} --Starknet allows for multiple types of tokens to be used for gas
-                    sum(tx_fee) fees_native,
-                {% else %}
+                {% if chain == "starknet" %} --Starknet allows for multiple types of tokens to be used for gas
                     null as fees_native,
+                {% elif chain == "monad" %}
+                    sum(gas) as fees_native,                
+                {% else %}
+                    sum(tx_fee) as fees_native,
                 {% endif %}
                 sum(gas_usd) fees,
                 count(*) txns,
@@ -57,7 +59,7 @@
             where raw_date::date < to_date(sysdate())
             group by t.raw_date
         )
-        {% if (chain not in ("near", "starknet", "blast", "tron")) %}
+        {% if (chain not in ("near", "starknet", "blast", "tron", "monad")) %}
             ,
             users_over_100 as (
                 select
@@ -80,7 +82,7 @@
         median_txn_fee,
         (dau - new_users) as returning_users,
         new_users,
-        {% if (chain not in ("starknet", "blast")) %}
+        {% if (chain not in ("starknet", "blast", "monad")) %}
             low_sleep_users,
             (dau - low_sleep_users) as high_sleep_users,
             sybil_users,
@@ -91,16 +93,16 @@
             null as sybil_users,
             null as non_sybil_users
         {% endif %}
-        {% if (chain not in ("near", "starknet", "blast", "tron")) %}, dau_over_100
+        {% if (chain not in ("near", "starknet", "blast", "tron", "monad")) %}, dau_over_100
         {% else %}, null as dau_over_100
         {% endif %}
     from chain_agg
     left join new_users on date = new_users.start_date
-    {% if chain not in ("starknet", "blast") %}
+    {% if chain not in ("starknet", "blast", "monad") %}
         left join bot on date = bot.raw_date
         left join sybil on date = sybil.raw_date
     {% endif %}
-    {% if (chain not in ("near", "starknet", "blast", "tron")) %}
+    {% if (chain not in ("near", "starknet", "blast", "tron", "monad")) %}
         left join users_over_100 on date = users_over_100.balance_date
     {% endif %}
 {% endmacro %}

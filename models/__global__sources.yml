@@ -254,6 +254,12 @@ sources:
     tables:
       - name: day
 
+  - name: DUNE_TRANSFERS
+    schema: tokens
+    database: zksync_dune
+    tables:
+      - name: transfers
+
 # ETHEREUM
   - name: ETHEREUM_FLIPSIDE
     schema: core
@@ -588,3 +594,12 @@ sources:
     tables:
       - name: ez_asset_metadata
       - name: ez_prices_hourly
+
+# MONAD 
+
+  - name: MONAD_DUNE
+    schema: MONAD
+    database: ZKSYNC_DUNE
+    tables: 
+      - name: transactions
+      - name: blocks
