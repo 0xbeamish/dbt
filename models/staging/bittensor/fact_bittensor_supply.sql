@@ -66,6 +66,6 @@ SELECT
     staked_alpha,
     staked_root,
     staked,
-    subnet_registration_cost,
+    LEAST(subnet_registration_cost, 19000) AS subnet_registration_cost,
     BLOCK_NUMBER - LAG(BLOCK_NUMBER) OVER (ORDER BY date) AS blocks_produced
 FROM joined_data

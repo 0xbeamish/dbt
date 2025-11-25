@@ -74,6 +74,30 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  net_flow: &net_flow
+    name: net_flow
+    description: "The net flow of the native tokens deposited/withdrawn on a chain, in USD"
+
+  total_issuance_native: &total_issuance_native
+    name: total_issuance_native
+    description: "The total amount of native tokens issued on a chain"
+
+  staked_alpha: &staked_alpha
+    name: staked_alpha
+    description: "The amount of subnet-native tokens (Alpha) staked to individual subnets"
+
+  staked_root: &staked_root
+    name: staked_root
+    description: "The amount of TAO staked to the root network subnet (Subnet 0)"
+
+  alpha_stake_percentage: &alpha_stake_percentage
+    name: alpha_stake_percentage
+    description: "TAO staked to subnets over total TAO staked"
+
+  subnet_registration_cost: &subnet_registration_cost
+    name: subnet_registration_cost
+    description: "The cost to register a new subnet, in USD"
+
 models:
   - name: ez_bittensor_metrics
     description: "This table stores metrics for the BITTENSOR protocol"
@@ -90,6 +114,12 @@ models:
       - *token_volume
       - *total_staked_native
       - *total_supply_native
+      - *net_flow
+      - *total_issuance_native
+      - *staked_alpha
+      - *staked_root
+      - *alpha_stake_percentage
+      - *subnet_registration_cost
     tests:
       - not_null:
           column_name: date

@@ -46,7 +46,7 @@ SELECT
     date_spine.date
     , CASE
         WHEN date_spine.date < '2025-02-15' THEN NULL
-        ELSE SUM(delta_rao) / 1e9
+        ELSE LEAST(SUM(delta_rao) / 1e9, 2000)
       END AS total_recycled_tao
 FROM date_spine
 LEFT JOIN daily_deltas
