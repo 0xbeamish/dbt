@@ -49,6 +49,7 @@ select
 
     -- Financial Data
     , conflux_supply_data.burns_native * market_metrics.price as revenue
+    , conflux_supply_data.burns_native * market_metrics.price as passive_revenue
 
     -- Supply Data
     , conflux_supply_data.total_supply_native

@@ -109,6 +109,7 @@ SELECT
 
     --Buyback Metrics
     , coalesce(buybacks.buybacks, 0) as revenue
+    , coalesce(buybacks.buybacks, 0) as passive_revenue
     , coalesce(buybacks.buybacks, 0) as buybacks
     , coalesce(buybacks.buybacks_native, 0) as buybacks_native
 
