@@ -47,6 +47,13 @@ volume_data as (
     SUM(perp_volume) as perp_volume
     FROM {{ ref("fact_lighter_volume") }}
     GROUP BY date
+),
+revenue_data as (
+    SELECT 
+    date, 
+    SUM(revenue_24h_usd) as revenue
+    FROM {{ ref("fact_lighter_revenue") }}
+    GROUP BY date
 )
 SELECT 
     ds.date,
@@ -57,10 +64,13 @@ SELECT
     oi_data.oi_notional_value,
     daily_stats_data.trade_count,
     oi_data.market_count,
-    volume_data.perp_volume as volume
+    volume_data.perp_volume as volume,
+    revenue_data.revenue,
+    revenue_data.revenue as fees
 FROM date_spine ds
 LEFT JOIN oi_data USING (date)
 LEFT JOIN tvl_data USING (date)
 LEFT JOIN daily_stats_data USING (date)
 LEFT JOIN depositors_data USING (date)
 LEFT JOIN volume_data USING (date)
+LEFT JOIN revenue_data USING (date)

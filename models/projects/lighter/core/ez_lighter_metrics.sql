@@ -27,7 +27,9 @@ WITH lighter_metrics AS (
         oi_notional_value * 2 as oi_notional_value,
         trade_count,
         volume,
-        market_count
+        market_count,
+        revenue,
+        fees
     FROM {{ ref('fact_lighter_metrics') }}
 )
 , lighter_static_oi as (
@@ -55,7 +57,9 @@ SELECT
     , lighter_metrics.trade_count as perp_txns
     , lighter_metrics.volume as perp_volume
     , lighter_metrics.market_count
-
+    , lighter_metrics.revenue
+    , lighter_metrics.fees
+    , lighter_metrics.fees as perp_fees
     , coalesce(lighter_metrics.oi_notional_value, lighter_static_oi.open_interest) / lighter_metrics.volume as oi_by_volume_ratio
 
     -- timestamp columns
