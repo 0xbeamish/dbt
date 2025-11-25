@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         unique_key="tx_hash",
-        snowflake_warehouse="ANALYTICS_XL",
+        snowflake_warehouse="MONAD",
         incremental_predicates = [
             "
                 DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
