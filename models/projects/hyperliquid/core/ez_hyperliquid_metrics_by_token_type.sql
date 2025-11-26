@@ -48,6 +48,10 @@ with
         select date, token, trade_type, volume
         from {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type' )}}
     )
+    , oi_and_funding_custom_dexs as (
+        select date, symbol as token, open_interest as custom_dex_open_interest, funding_rate
+        from {{ ref('fact_hyperliquid_oi_and_funding_custom_dexs' )}}
+    )
     , combined_data as (
         select
             ds.date
@@ -62,12 +66,14 @@ with
             , trades
             , total_unique_traders
             , liquidation
+            , custom_dex_open_interest
         from date_token_spine ds
         left join open_interest_data using (date, token)
         left join daily_transactions_data using (date, token)
         left join perp_dau_data using (date, token)
         left join perp_volume_data using (date, token)
         left join liquidation_data using (date, token)
+        left join oi_and_funding_custom_dexs using (date, token)
         left join volume_by_base_asset_and_trade_type sv
             on ds.date = sv.date
             and ds.token = sv.token
@@ -83,7 +89,7 @@ with
                     'TRUMP','MELANIA','PENGU','GOAT','VINE','BOME','HMSTR','GRIFFAIN','ANIME','BERA',
                     'POPCAT','MEME','MEW','TURBO'
                 ) then 'Memecoins'
-                when token ilike '%xyz%' then 'Equities'
+                when token ilike '%xyz%' or token ilike '%flx%' or token ilike '%vntl%' then 'Equities'
                 else 'Others'
             end as token_grouped
         from (select distinct token from combined_data)
@@ -98,6 +104,7 @@ with
             , sum(trades) as perp_txns
             , max(total_unique_traders) as perp_dau
             , sum(liquidation) as liquidation
+            , sum(custom_dex_open_interest) as hip3_open_interest
         from combined_data
         left join token_groups using (token)
         group by date, token_type
@@ -108,7 +115,7 @@ select
     , token_type
     , spot_volume
     , perp_volume
-    , open_interest
+    , coalesce(open_interest, hip3_open_interest) as open_interest
     , perp_txns
     , perp_dau
     , liquidation as perp_liquidation
