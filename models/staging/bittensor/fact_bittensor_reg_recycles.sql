@@ -19,9 +19,11 @@ WITH filtered_events AS (
     WHERE event_name = 'RAORecycledForRegistrationSet'
     AND timestamp >= '2025-02-14'
     {% if backfill_date %}
-        AND date(timestamp) >= to_date('{{ backfill_date }}')
+        -- Load 14 days before backfill_date to ensure all netuids have proper LAG lookback
+        AND date(timestamp) >= dateadd('day', -14, to_date('{{ backfill_date }}'))
     {% elif is_incremental() %}
-        AND date(timestamp) >= dateadd('day', -3, (SELECT max(date) FROM {{ this }}))
+        -- Load 14 days back to ensure all netuids have proper LAG lookback
+        AND date(timestamp) >= dateadd('day', -14, (SELECT max(date) FROM {{ this }}))
     {% endif %}
 )
 , daily_max AS (
@@ -51,4 +53,9 @@ SELECT
 FROM date_spine
 LEFT JOIN daily_deltas
     ON date_spine.date = daily_deltas.date
+{% if backfill_date %}
+WHERE date_spine.date >= to_date('{{ backfill_date }}')
+{% elif is_incremental() %}
+WHERE date_spine.date >= dateadd('day', -3, (SELECT max(date) FROM {{ this }}))
+{% endif %}
 GROUP BY date_spine.date
