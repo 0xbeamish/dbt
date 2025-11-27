@@ -4,7 +4,7 @@
         min_date as (
             select min(raw_date) as start_date, from_address, app
             from {{ ref(model_name) }}
-            where not equal_null(category, 'EOA') and app is not null
+            where {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %} and app is not null
             and raw_date < to_date(sysdate())
             group by app, from_address
         ),
@@ -40,7 +40,7 @@
                 app,
                 from_address
             from {{ ref(model_name) }}
-                where not equal_null(category, 'EOA')
+                where {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %}
                 and app is not null
                 and raw_date < to_date(sysdate())
                 group by app, from_address
@@ -64,7 +64,7 @@
             left join real_users ru
                 on m.from_address = ru.from_address
                 and m.app = ru.app
-            where not equal_null(category, 'EOA') and m.app is not null
+            where {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %} and m.app is not null
             and raw_date < to_date(sysdate())
             group by raw_date, m.app
         )

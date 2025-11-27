@@ -29,7 +29,7 @@
                 on m.from_address = ru.from_address
                 and m.contract_address = ru.contract_address
             where
-                not equal_null(category, 'EOA')
+                {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %}
                 {% if is_incremental() %}
                     and date >= (select dateadd('day', -3, max(date)) from {{ this }})
                 {% endif %}
