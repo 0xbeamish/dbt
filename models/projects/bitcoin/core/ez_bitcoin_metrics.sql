@@ -82,9 +82,25 @@ with
         FROM daily_values
         GROUP BY 1
     )
+    , hashrate_data as (
+        SELECT
+            date,
+            daily_hashrate as hashrate_th,
+            difficulty,
+            avg_block_time
+        FROM {{ ref("fact_bitcoin_hashrate") }}
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+                'fundamental_data', 'price_data', 'defillama_data', 'github_data', 
+                'rolling_metrics', 'etf_metrics', 'bitcoin_dex_volumes', 
+                'net_emissions_holder_revenue', 'hashrate_data'
+            ]
+        ) }}
+    )
 
 select
-    fundamental_data.date
+    date_spine.date
     , 'bitcoin' as artemis_id
 
     -- Market Data Metrics
@@ -136,19 +152,24 @@ select
     -- Bespoke Metrics
     , nmt.token_holder_value_accrual
     , nmt.net_emissions_to_holder_revenue
+    , hashrate_data.hashrate_th
+    , hashrate_data.difficulty
+    , hashrate_data.avg_block_time as chain_avg_block_time
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join issuance_data on fundamental_data.date = issuance_data.date
-left join price_data on fundamental_data.date = price_data.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join etf_metrics on fundamental_data.date = etf_metrics.date
-left join bitcoin_dex_volumes on fundamental_data.date = bitcoin_dex_volumes.date
-left join net_emissions_holder_revenue nmt on fundamental_data.date = nmt.date
+from date_spine
+left join fundamental_data using (date)
+left join issuance_data using (date)
+left join price_data using (date)
+left join defillama_data using (date)
+left join github_data using (date)
+left join rolling_metrics using (date)
+left join etf_metrics using (date)
+left join bitcoin_dex_volumes using (date)
+left join net_emissions_holder_revenue nmt using (date)
+left join hashrate_data using (date)
 where true
-{{ ez_metrics_incremental("fundamental_data.date", backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+and date_spine.date < to_date(sysdate())
