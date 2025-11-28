@@ -38,7 +38,7 @@ with
         FROM {{ source("sei_dune", "logs") }}
         {% if is_incremental() %}
             -- this filter will only be applied on an incremental run
-            and block_time
+            where block_time
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
         QUALIFY
