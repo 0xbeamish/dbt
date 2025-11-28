@@ -36,6 +36,7 @@ WITH transaction_data as (
         balance_usd,
         native_token_balance,
         stablecoin_balance,
+        account_abstraction_sca,
         last_updated_timestamp,
         contract_last_updated_timestamp
     FROM {{ ref("fact_sei_evm_transactions_v2") }}
@@ -73,6 +74,7 @@ WITH transaction_data as (
         balance_usd,
         native_token_balance,
         stablecoin_balance,
+        NULL as account_abstraction_sca,
         last_updated_timestamp,
         contract_last_updated_timestamp
     FROM {{ ref("fact_sei_wasm_transactions_v2") }}
@@ -121,6 +123,7 @@ SELECT
     max(balance_usd) as balance_usd,
     max(native_token_balance) as native_token_balance,
     max(stablecoin_balance) as stablecoin_balance,
+    max(account_abstraction_sca) as account_abstraction_sca,
     max(last_updated_timestamp) as last_updated_timestamp,
     max(contract_last_updated_timestamp) as contract_last_updated_timestamp
 FROM transaction_data

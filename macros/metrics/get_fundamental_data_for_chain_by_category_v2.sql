@@ -2,13 +2,20 @@
     {% set model_name = "fact_" ~ chain ~ "_transactions_v2" %}
     with
         min_date as (
-            select min(raw_date) as start_date, from_address, category
+            select 
+                min(raw_date) as start_date,
+                {% if chain == 'sei' %}
+                    coalesce(account_abstraction_sca, from_address) as user_address,
+                {% else %}
+                    from_address as user_address,
+                {% endif %}
+                category
             from {{ ref(model_name) }}
             where raw_date < to_date(sysdate())
-            group by category, from_address
+            group by category, {% if chain == 'sei' %}coalesce(account_abstraction_sca, from_address){% else %}from_address{% endif %}
         ),
         new_users as (
-            select count(distinct from_address) as new_users, category, start_date
+            select count(distinct user_address) as new_users, category, start_date
             from min_date
             group by start_date, category
         ),
@@ -16,7 +23,11 @@
             select
                 raw_date,
                 category,
-                count(distinct from_address) as low_sleep_users,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(account_abstraction_sca, from_address)) as low_sleep_users,
+                {% else %}
+                    count(distinct from_address) as low_sleep_users,
+                {% endif %}
                 count(*) as tx_n
             from {{ ref(model_name) }}
             where user_type = 'LOW_SLEEP'
@@ -30,7 +41,11 @@
             select
                 raw_date,
                 category,
-                count(distinct from_address) as sybil_users,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(account_abstraction_sca, from_address)) as sybil_users,
+                {% else %}
+                    count(distinct from_address) as sybil_users,
+                {% endif %}
                 count(*) as tx_n
             from {{ ref(model_name) }}
             where engagement_type = 'sybil'
@@ -42,19 +57,27 @@
         ),
         real_users AS (
             SELECT
-                from_address,
+                {% if chain == 'sei' %}
+                    coalesce(account_abstraction_sca, from_address) as user_address,
+                {% else %}
+                    from_address as user_address,
+                {% endif %}
                 -- Define a grouping key depending on whether app is null
                 COALESCE(app, contract_address) AS group_key
             FROM {{ ref(model_name) }}
             WHERE raw_date < TO_DATE(SYSDATE())
-            GROUP BY from_address, group_key
+            GROUP BY {% if chain == 'sei' %}coalesce(account_abstraction_sca, from_address){% else %}from_address{% endif %}, group_key
             HAVING COUNT(*) >= 2
             AND SUM(gas_usd) > 0.0001
         ),
         real_contracts as (
             select
                 contract_address,
-                count(distinct from_address) dau,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(account_abstraction_sca, from_address)) dau,
+                {% else %}
+                    count(distinct from_address) dau,
+                {% endif %}
                 sum(gas_usd) gas_usd
             from {{ ref(model_name) }}
             where raw_date < to_date(sysdate())
@@ -85,12 +108,16 @@
                 sum(tx_fee) gas,
                 sum(gas_usd) gas_usd,
                 count(*) txns,
-                count(distinct m.from_address) dau,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(m.account_abstraction_sca, m.from_address)) dau,
+                {% else %}
+                    count(distinct m.from_address) dau,
+                {% endif %}
                 count(distinct contract_address) contract_count,
-                count(distinct ru.from_address) real_users
+                count(distinct ru.user_address) real_users
             from data_with_real_contracts m
             left join real_users ru
-                on m.from_address = ru.from_address
+                on {% if chain == 'sei' %}coalesce(m.account_abstraction_sca, m.from_address) = ru.user_address{% else %}m.from_address = ru.user_address{% endif %}
                 and coalesce(m.app, m.contract_address) = ru.group_key
             where raw_date < to_date(sysdate())
             group by raw_date, m.category

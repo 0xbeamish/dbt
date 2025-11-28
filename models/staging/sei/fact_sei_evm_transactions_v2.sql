@@ -27,16 +27,29 @@ with
         where chain = 'sei'
     ),
     prices as ({{ get_coingecko_price_with_latest("sei-network") }}),
-    transactions AS (
-        select *
-        from {{ source("sei_dune", "transactions") }} as t
-        where
-            1=1
+    sei_account_abstraction_contracts as (
+        SELECT
+            tx_hash_hex,
+            contract_address_hex,                                    -- this is the 2nd log's contract
+            '0x' || RIGHT(FIRST_VALUE(topic2_hex) OVER (
+                PARTITION BY tx_hash_hex
+                ORDER BY index DESC
+            ), 40) AS topic2_hex                                     -- topic2 from the *last* log in the tx
+        FROM {{ source("sei_dune", "logs") }}
         {% if is_incremental() %}
             -- this filter will only be applied on an incremental run
             and block_time
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
+        QUALIFY
+            ROW_NUMBER() OVER (
+                PARTITION BY tx_hash_hex
+                ORDER BY index
+            ) = 2                                                    -- this is assuming that the second log is the actual contract address we need to grab for this transaction
+            AND FIRST_VALUE(contract_address_hex) OVER (
+                PARTITION BY tx_hash_hex
+                ORDER BY index
+            ) = lower('0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789') -- this is the account abstraction entrypoint for sei
     ),
     sei_transactions as (
         select
@@ -45,24 +58,28 @@ with
             , block_time
             , date_trunc('day', block_time) raw_date
             , t.from_hex
+            , aa.topic2_hex as account_abstraction_sca
             , (gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18 AS tx_fee
             , ((gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18) * price AS evm_gas_usd
-            , new_contracts.address as contract_address
-            , new_contracts.name
-            , new_contracts.app
-            , new_contracts.friendly_name
-            , new_contracts.sub_category
+            , coalesce(nc_direct.address, nc_aa.address) as contract_address
+            , coalesce(nc_direct.name, nc_aa.name) as name
+            , coalesce(nc_direct.app, nc_aa.app) as app
+            , coalesce(nc_direct.friendly_name, nc_aa.friendly_name) as friendly_name
+            , coalesce(nc_direct.sub_category, nc_aa.sub_category) as sub_category
             , block_time as contract_last_updated_timestamp
             , case
                 when t.data_hex = '0x' and t.value > 0
                 then 'EOA'
-                when new_contracts.category is not null
-                then new_contracts.category
+                when coalesce(nc_direct.category, nc_aa.category) is not null
+                then coalesce(nc_direct.category, nc_aa.category)
                 else null
             end as category
             , CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp
         from {{ source("sei_dune", "transactions") }} as t
-        left join new_contracts on lower(t.to_hex) = lower(new_contracts.address)
+        left join sei_account_abstraction_contracts aa on t.hash_hex = aa.tx_hash_hex
+        left join new_contracts nc_direct on lower(t.to_hex) = lower(nc_direct.address)
+        left join new_contracts nc_aa on lower(aa.contract_address_hex) = lower(nc_aa.address) 
+            and nc_direct.address is null  -- only use AA contract if direct match doesn't exist
         left join prices on raw_date = prices.date
         {% if is_incremental() %}
         where
@@ -71,7 +88,7 @@ with
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 
             or
-            new_contracts.last_updated
+            coalesce(nc_direct.last_updated, nc_aa.last_updated)
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
     )
@@ -106,6 +123,7 @@ with
         null as balance_usd,
         null as native_token_balance,
         null as stablecoin_balance,
+        max(account_abstraction_sca) as account_abstraction_sca,
         max(last_updated_timestamp) as last_updated_timestamp,
         max(contract_last_updated_timestamp) AS contract_last_updated_timestamp
     from sei_transactions

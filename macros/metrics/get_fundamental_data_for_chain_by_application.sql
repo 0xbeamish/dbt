@@ -2,14 +2,21 @@
 {% set model_name = "fact_" ~ chain ~ "_transactions" ~ ("_v2" if model_version == "v2" else "") %}
     with
         min_date as (
-            select min(raw_date) as start_date, from_address, app
+            select 
+                min(raw_date) as start_date, 
+                {% if chain == 'sei' %}
+                    coalesce(account_abstraction_sca, from_address) as user_address,
+                {% else %}
+                    from_address as user_address,
+                {% endif %}
+                app
             from {{ ref(model_name) }}
             where {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %} and app is not null
             and raw_date < to_date(sysdate())
-            group by app, from_address
+            group by app, {% if chain == 'sei' %}coalesce(account_abstraction_sca, from_address){% else %}from_address{% endif %}
         ),
         new_users as (
-            select count(distinct from_address) as new_users, app, start_date
+            select count(distinct user_address) as new_users, app, start_date
             from min_date
             group by start_date, app
         ),
@@ -17,7 +24,11 @@
             select
                 raw_date,
                 app,
-                count(distinct from_address) as low_sleep_users,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(account_abstraction_sca, from_address)) as low_sleep_users,
+                {% else %}
+                    count(distinct from_address) as low_sleep_users,
+                {% endif %}
                 count(*) as tx_n
             from {{ ref(model_name) }}
             where user_type = 'LOW_SLEEP' and app is not null
@@ -28,7 +39,11 @@
             select
                 raw_date,
                 app,
-                count(distinct from_address) as sybil_users,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(account_abstraction_sca, from_address)) as sybil_users,
+                {% else %}
+                    count(distinct from_address) as sybil_users,
+                {% endif %}
                 count(*) as tx_n
             from {{ ref(model_name) }}
             where engagement_type = 'sybil'
@@ -38,12 +53,16 @@
         real_users as (
             select
                 app,
-                from_address
+                {% if chain == 'sei' %}
+                    coalesce(account_abstraction_sca, from_address) as user_address
+                {% else %}
+                    from_address as user_address
+                {% endif %}
             from {{ ref(model_name) }}
                 where {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %}
                 and app is not null
                 and raw_date < to_date(sysdate())
-                group by app, from_address
+                group by app, {% if chain == 'sei' %}coalesce(account_abstraction_sca, from_address){% else %}from_address{% endif %}
                 having count(*) >= 2 and sum(gas_usd) > 0.0001
             ),
         agg_data as (
@@ -57,12 +76,16 @@
                 sum(tx_fee) gas,
                 sum(gas_usd) gas_usd,
                 count(*) txns,
-                count(distinct m.from_address) dau,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(m.account_abstraction_sca, m.from_address)) dau,
+                {% else %}
+                    count(distinct m.from_address) dau,
+                {% endif %}
                 count(distinct contract_address) contract_count,
-                count(distinct ru.from_address) real_users
+                count(distinct ru.user_address) real_users
             from {{ ref(model_name) }} m
             left join real_users ru
-                on m.from_address = ru.from_address
+                on {% if chain == 'sei' %}coalesce(m.account_abstraction_sca, m.from_address) = ru.user_address{% else %}m.from_address = ru.from_address{% endif %}
                 and m.app = ru.app
             where {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %} and m.app is not null
             and raw_date < to_date(sysdate())

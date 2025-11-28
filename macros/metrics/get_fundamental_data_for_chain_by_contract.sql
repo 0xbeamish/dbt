@@ -4,10 +4,14 @@
         real_users as (
             select
                 contract_address,
-                from_address
+                {% if chain == 'sei' %}
+                    coalesce(account_abstraction_sca, from_address) as user_address
+                {% else %}
+                    from_address as user_address
+                {% endif %}
             from {{ ref(model_name) }}
                 where raw_date < to_date(sysdate())
-                group by contract_address, from_address
+                group by contract_address, {% if chain == 'sei' %}coalesce(account_abstraction_sca, from_address){% else %}from_address{% endif %}
                 having count(*) >= 2 and sum(gas_usd) > 0.0001
             ),
         contract_data as (
@@ -21,12 +25,16 @@
                 sum(tx_fee) gas,
                 sum(gas_usd) gas_usd,
                 count(*) txns,
-                count(distinct m.from_address) dau,
-                count(distinct ru.from_address) real_users,
+                {% if chain == 'sei' %}
+                    count(distinct coalesce(m.account_abstraction_sca, m.from_address)) dau,
+                {% else %}
+                    count(distinct m.from_address) dau,
+                {% endif %}
+                count(distinct ru.user_address) real_users,
                 max(category) category
             from {{ ref(model_name) }} m
             left join real_users ru
-                on m.from_address = ru.from_address
+                on {% if chain == 'sei' %}coalesce(m.account_abstraction_sca, m.from_address) = ru.user_address{% else %}m.from_address = ru.user_address{% endif %}
                 and m.contract_address = ru.contract_address
             where
                 {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %}
