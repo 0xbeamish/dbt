@@ -1,4 +1,8 @@
-{{ config(materialized="incremental", unique_key=["date", "chain_name","asset_id"], snowflake_warehouse="STANDARD_8D737A18") }}
+{{ config(
+    materialized="incremental",
+    unique_key=["date", "chain_name", "asset_id"],
+    snowflake_warehouse="STANDARD_8D737A18"
+) }}
 
 
 {% set premint_chains = ['aptos', 'avalanche', 'celo', 'ethereum', 'kaia', 'polygon', 'solana', 'sui', 'ton', 'tron', 'katana', 'near'] %}
@@ -102,7 +106,7 @@ where lower(t1.contract_address) = lower('0xaf88d065e77c8cc2239327c5edb3a432268e
     and t1.chain = 'arbitrum'
     and lower(t1.address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7')
     {% if is_incremental() %}
-        and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+        and date >= (select DATEADD('day', -10, max(date)) from {{ this }})
     {% endif %}
 
 -- native_usd: the amount issued natively on-chain or zero for bridged chains

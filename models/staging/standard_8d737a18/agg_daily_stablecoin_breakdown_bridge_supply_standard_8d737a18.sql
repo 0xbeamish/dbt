@@ -1,4 +1,8 @@
-{{ config(materialized="incremental", unique_key=["date", "chain_name","asset_id"], snowflake_warehouse="STANDARD_8D737A18") }}
+{{ config(
+    materialized="incremental",
+    unique_key=["date", "chain_name", "asset_id"],
+    snowflake_warehouse="STANDARD_8D737A18"
+) }}
 
 
 select
