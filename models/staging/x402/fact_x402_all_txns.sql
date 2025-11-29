@@ -8,7 +8,7 @@
 WITH categories AS (
     SELECT
         server_wallet
-        , category
+        , REPLACE(category, '-', ' ') AS category
         , url AS server_url
     FROM {{ source('PC_DBT_DB_PROD', 'dim_x402_server_categories') }}
 )

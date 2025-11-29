@@ -12,7 +12,7 @@
 with aggregated as (
     select
         date
-        , category || ' (' || chain || ')' as category_chain
+        , category || ' (' || INITCAP(chain) || ')' as category_chain
         , COUNT(DISTINCT tx_hash) as txns
         , SUM(amount_usd) as volume
     from {{ ref('fact_x402_all_txns') }}
