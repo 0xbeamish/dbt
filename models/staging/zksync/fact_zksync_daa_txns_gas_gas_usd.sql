@@ -9,6 +9,7 @@ with
             , sum(gas_used * gas_price) / 1E18 as gas
             , median(gas_used * gas_price) / 1E18 as median_gas
         from zksync_dune.zksync.transactions
+        where block_date <= dateadd(day, -1, to_date(sysdate())) -- drop in-flight current-day records
         group by 1
     )
 select
