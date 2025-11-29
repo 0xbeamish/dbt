@@ -7,9 +7,10 @@
 
 WITH categories AS (
     SELECT
-        LOWER(pay_to_address) AS pay_to_address
+        server_wallet
         , category
-    FROM {{ ref('coinbase_bazaar_categories') }}
+        , url AS server_url
+    FROM {{ source('PC_DBT_DB_PROD', 'dim_x402_server_categories') }}
 )
 
 SELECT
@@ -21,9 +22,10 @@ SELECT
     , f.token_symbol
     , f.to_address
     , COALESCE(c.category, 'Other') AS category
+    , c.server_url
     , f.amount_usd
 FROM {{ ref('fact_x402_base_txns') }} f
-LEFT JOIN categories c ON f.to_address = c.pay_to_address
+LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
 
 UNION ALL
 
@@ -36,9 +38,10 @@ SELECT
     , f.token_symbol
     , f.to_address
     , COALESCE(c.category, 'Other') AS category
+    , c.server_url
     , f.amount_usd
 FROM {{ ref('fact_x402_polygon_txns') }} f
-LEFT JOIN categories c ON f.to_address = c.pay_to_address
+LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
 
 UNION ALL
 
@@ -51,6 +54,7 @@ SELECT
     , f.token_symbol
     , f.to_address
     , COALESCE(c.category, 'Other') AS category
+    , c.server_url
     , f.amount_usd
 FROM {{ ref('fact_x402_solana_txns') }} f
-LEFT JOIN categories c ON f.to_address = c.pay_to_address
+LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)

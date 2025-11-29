@@ -20,9 +20,9 @@ SELECT
     , 'solana' as chain
     , f.facilitator_name
     , t.tx_id as tx_hash
-    , LOWER(t.mint) AS contract_address
+    , t.mint AS contract_address
     , token_meta.name AS token_symbol
-    , LOWER(t.tx_to) AS to_address
+    , t.tx_to AS to_address
     , t.amount * COALESCE(p.price, 0) AS amount_usd
 FROM {{ source("SOLANA_FLIPSIDE", "fact_transfers") }} t
 INNER JOIN facilitators f 

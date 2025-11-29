@@ -5,3 +5,21 @@ sources:
     tables:
       - name: raw_x402_facilitators
 
+  - name: DLT_LANDING_SERVER_LABELS
+    schema: x402_server_labels
+    database: DLT_LANDING
+    tables:
+      - name: raw_server_labels
+
+  - name: DLT_LANDING_BAZAAR
+    schema: raw_x402_bazaar
+    database: DLT_LANDING
+    tables:
+      - name: raw_x402_bazaar
+
+  - name: PC_DBT_DB_PROD
+    schema: PROD
+    database: PC_DBT_DB
+    tables:
+      - name: dim_x402_server_categories
+
