@@ -22,7 +22,6 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
-  
   - name: ez_x402_metrics_by_chain
     description: "Daily X402 metrics by chain"
     columns:
@@ -38,7 +37,17 @@ models:
         description: "Count of unique transactions on this chain"
       - name: volume
         description: "USD volume on this chain"
-  
+    tests:
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_x402_metrics_by_token
     description: "Daily X402 metrics by token"
     columns:
@@ -56,7 +65,17 @@ models:
         description: "Count of unique transactions involving this token"
       - name: volume
         description: "USD volume for this token"
-  
+    tests:
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_x402_metrics_by_category
     description: "Daily X402 metrics by category based on pay_to_address mappings from coinbase_bazaar_categories"
     columns:
@@ -73,6 +92,17 @@ models:
       - name: volume
         description: "USD volume for this category"
 
+    tests:
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_x402_metrics_by_protocol
     description: "Daily X402 metrics by facilitator protocol"
     columns:
@@ -89,6 +119,17 @@ models:
       - name: volume
         description: "USD volume facilitated by this protocol"
 
+    tests:
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_x402_metrics_by_bucket
     description: "Daily X402 metrics bucketed into predefined categories"
     columns:
@@ -105,6 +146,17 @@ models:
       - name: volume
         description: "USD volume for this bucket"
 
+    tests:
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: fact_x402_all_txns
     description: "Union of all chain-specific X402 transaction facts"
     columns:

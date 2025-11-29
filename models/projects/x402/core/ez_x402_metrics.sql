@@ -37,6 +37,7 @@ SELECT
     date_spine.date
     , COALESCE(aggregated.txns, 0) AS txns
     , COALESCE(aggregated.volume, 0) AS volume
+    , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
     
     -- timestamp columns
     , sysdate() AS created_on

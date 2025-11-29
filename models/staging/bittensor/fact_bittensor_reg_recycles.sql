@@ -20,10 +20,10 @@ WITH filtered_events AS (
     AND timestamp >= '2025-02-14'
     {% if backfill_date %}
         -- Load 14 days before backfill_date to ensure all netuids have proper LAG lookback
-        AND date(timestamp) >= dateadd('day', -14, to_date('{{ backfill_date }}'))
+        AND date(timestamp) >= dateadd('day', -50, to_date('{{ backfill_date }}'))
     {% elif is_incremental() %}
         -- Load 14 days back to ensure all netuids have proper LAG lookback
-        AND date(timestamp) >= dateadd('day', -14, (SELECT max(date) FROM {{ this }}))
+        AND date(timestamp) >= dateadd('day', -50, (SELECT max(date) FROM {{ this }}))
     {% endif %}
 )
 , daily_max AS (
