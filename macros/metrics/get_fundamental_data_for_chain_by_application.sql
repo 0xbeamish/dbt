@@ -85,7 +85,7 @@
                 count(distinct ru.user_address) real_users
             from {{ ref(model_name) }} m
             left join real_users ru
-                on {% if chain == 'sei' %}coalesce(m.account_abstraction_sca, m.from_address) = ru.user_address{% else %}m.from_address = ru.from_address{% endif %}
+                on {% if chain == 'sei' %}coalesce(m.account_abstraction_sca, m.from_address) = ru.user_address{% else %}m.from_address = ru.user_address{% endif %}
                 and m.app = ru.app
             where {% if chain == 'sei' %}1=1{% else %}not equal_null(category, 'EOA'){% endif %} and m.app is not null
             and raw_date < to_date(sysdate())
