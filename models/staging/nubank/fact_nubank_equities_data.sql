@@ -50,7 +50,7 @@ with publiccomps_data as (
 
 , pivot_metrics as (
     select
-        date(period_end) as date
+        date(period_end) as period_end_date
         , company_name
         , file_name
         , fiscal_quarter
@@ -84,13 +84,14 @@ with publiccomps_data as (
 , date_spine as (
     select date
     from {{ ref("dim_date_spine") }}
-    where date >= (select min(date) from pivot_metrics)
+    where date >= (select min(period_end_date) from pivot_metrics)
     and date <= to_date(sysdate())
 )
 
 , data_with_gaps as (
     select
         ds.date
+        , pm.period_end_date
         , pm.company_name
         , pm.file_name
         , pm.fiscal_quarter
@@ -120,42 +121,44 @@ with publiccomps_data as (
         , pm.weighted_average_ordinary_shares_outstanding_diluted as weighted_average_ordinary_shares_outstanding_diluted
     from date_spine ds
     left join pivot_metrics pm
-    on pm.date = ds.date
+    on pm.period_end_date = ds.date
 )
 , forward_fill_data as (
     select
         date
-        , last_value(company_name) ignore nulls over (order by date rows between unbounded preceding and current row) as company_name
-        , last_value(file_name) ignore nulls over (order by date rows between unbounded preceding and current row) as file_name
-        , last_value(fiscal_quarter) ignore nulls over (order by date rows between unbounded preceding and current row) as fiscal_quarter
-        , last_value(fiscal_year) ignore nulls over (order by date rows between unbounded preceding and current row) as fiscal_year
-        , last_value(ticker) ignore nulls over (order by date rows between unbounded preceding and current row) as ticker
-        , last_value(interest_income_and_gains_losses_on_financial_instruments) ignore nulls over (order by date rows between unbounded preceding and current row) as interest_income_and_gains_losses_on_financial_instruments
-        , last_value(fee_and_commission_income) ignore nulls over (order by date rows between unbounded preceding and current row) as fee_and_commission_income
-        , last_value(total_revenue) ignore nulls over (order by date rows between unbounded preceding and current row) as total_revenue
-        , last_value(total_cost_of_financial_and_transactional_services_provided) ignore nulls over (order by date rows between unbounded preceding and current row) as total_cost_of_financial_and_transactional_services_provided
-        , last_value(gross_profit) ignore nulls over (order by date rows between unbounded preceding and current row) as gross_profit
-        , last_value(net_loss_income) ignore nulls over (order by date rows between unbounded preceding and current row) as net_loss_income
-        , last_value(total_income_taxes) ignore nulls over (order by date rows between unbounded preceding and current row) as total_income_taxes
-        , last_value(interest_and_other_financial_expenses) ignore nulls over (order by date rows between unbounded preceding and current row) as interest_and_other_financial_expenses
-        , last_value(depreciation_and_amortization) ignore nulls over (order by date rows between unbounded preceding and current row) as depreciation_and_amortization
-        , last_value(ebitda) ignore nulls over (order by date rows between unbounded preceding and current row) as ebitda
-        , last_value(cash_and_cash_equivalents) ignore nulls over (order by date rows between unbounded preceding and current row) as cash_and_cash_equivalents
-        , last_value(long_term_debt) ignore nulls over (order by date rows between unbounded preceding and current row) as long_term_debt
-        , last_value(short_term_debt) ignore nulls over (order by date rows between unbounded preceding and current row) as short_term_debt
-        , last_value(convertible_notes_non_current) ignore nulls over (order by date rows between unbounded preceding and current row) as convertible_notes_non_current
-        , last_value(convertible_debt_non_current) ignore nulls over (order by date rows between unbounded preceding and current row) as convertible_debt_non_current
-        , last_value(convertible_notes_current) ignore nulls over (order by date rows between unbounded preceding and current row) as convertible_notes_current
-        , last_value(deposits_debt) ignore nulls over (order by date rows between unbounded preceding and current row) as deposits_debt
-        , last_value(class_a_ordinary_shares) ignore nulls over (order by date rows between unbounded preceding and current row) as class_a_ordinary_shares
-        , last_value(class_b_ordinary_shares) ignore nulls over (order by date rows between unbounded preceding and current row) as class_b_ordinary_shares
-        , last_value(outstanding_shares) ignore nulls over (order by date rows between unbounded preceding and current row) as outstanding_shares
-        , last_value(weighted_average_ordinary_shares_outstanding_basic) ignore nulls over (order by date rows between unbounded preceding and current row) as weighted_average_ordinary_shares_outstanding_basic
-        , last_value(weighted_average_ordinary_shares_outstanding_diluted) ignore nulls over (order by date rows between unbounded preceding and current row) as weighted_average_ordinary_shares_outstanding_diluted
+        , max(period_end_date) over () as period_end_date
+        , first_value(company_name) ignore nulls over (order by date rows between current row and unbounded following) as company_name
+        , first_value(file_name) ignore nulls over (order by date rows between current row and unbounded following) as file_name
+        , first_value(fiscal_quarter) ignore nulls over (order by date rows between current row and unbounded following) as fiscal_quarter
+        , first_value(fiscal_year) ignore nulls over (order by date rows between current row and unbounded following) as fiscal_year
+        , first_value(ticker) ignore nulls over (order by date rows between current row and unbounded following) as ticker
+        , first_value(interest_income_and_gains_losses_on_financial_instruments) ignore nulls over (order by date rows between current row and unbounded following) as interest_income_and_gains_losses_on_financial_instruments
+        , first_value(fee_and_commission_income) ignore nulls over (order by date rows between current row and unbounded following) as fee_and_commission_income
+        , first_value(total_revenue) ignore nulls over (order by date rows between current row and unbounded following) as total_revenue
+        , first_value(total_cost_of_financial_and_transactional_services_provided) ignore nulls over (order by date rows between current row and unbounded following) as total_cost_of_financial_and_transactional_services_provided
+        , first_value(gross_profit) ignore nulls over (order by date rows between current row and unbounded following) as gross_profit
+        , first_value(net_loss_income) ignore nulls over (order by date rows between current row and unbounded following) as net_loss_income
+        , first_value(total_income_taxes) ignore nulls over (order by date rows between current row and unbounded following) as total_income_taxes
+        , first_value(interest_and_other_financial_expenses) ignore nulls over (order by date rows between current row and unbounded following) as interest_and_other_financial_expenses
+        , first_value(depreciation_and_amortization) ignore nulls over (order by date rows between current row and unbounded following) as depreciation_and_amortization
+        , first_value(ebitda) ignore nulls over (order by date rows between current row and unbounded following) as ebitda
+        , first_value(cash_and_cash_equivalents) ignore nulls over (order by date rows between current row and unbounded following) as cash_and_cash_equivalents
+        , first_value(long_term_debt) ignore nulls over (order by date rows between current row and unbounded following) as long_term_debt
+        , first_value(short_term_debt) ignore nulls over (order by date rows between current row and unbounded following) as short_term_debt
+        , first_value(convertible_notes_non_current) ignore nulls over (order by date rows between current row and unbounded following) as convertible_notes_non_current
+        , first_value(convertible_debt_non_current) ignore nulls over (order by date rows between current row and unbounded following) as convertible_debt_non_current
+        , first_value(convertible_notes_current) ignore nulls over (order by date rows between current row and unbounded following) as convertible_notes_current
+        , first_value(deposits_debt) ignore nulls over (order by date rows between current row and unbounded following) as deposits_debt
+        , first_value(class_a_ordinary_shares) ignore nulls over (order by date rows between current row and unbounded following) as class_a_ordinary_shares
+        , first_value(class_b_ordinary_shares) ignore nulls over (order by date rows between current row and unbounded following) as class_b_ordinary_shares
+        , first_value(outstanding_shares) ignore nulls over (order by date rows between current row and unbounded following) as outstanding_shares
+        , first_value(weighted_average_ordinary_shares_outstanding_basic) ignore nulls over (order by date rows between current row and unbounded following) as weighted_average_ordinary_shares_outstanding_basic
+        , first_value(weighted_average_ordinary_shares_outstanding_diluted) ignore nulls over (order by date rows between current row and unbounded following) as weighted_average_ordinary_shares_outstanding_diluted
     from data_with_gaps
 )
 select
     date
+    , period_end_date
     , company_name
     , file_name
     , fiscal_quarter
