@@ -11,13 +11,46 @@
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
         full_refresh=false,
-        tags=["ez_metrics"],
+        tags=["equities_ez_metrics"]
     )
 }}
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with paypal as (
+with
+    equities_metrics as (
+        select
+            date
+            , total_net_revenue as revenue
+            , transaction_expense + transaction_and_loan_losses + sbc_customer_support_and_operations as cost_of_revenue
+            , total_net_revenue - cost_of_revenue as gross_profit
+            , net_loss_income as net_income
+            , cash_and_cash_equivalents
+            , long_term_debt
+            , short_term_debt
+            , outstanding_shares
+            , weighted_average_shares_outstanding_basic
+            , weighted_average_shares_outstanding_diluted
+        from {{ ref("fact_paypal_equities_metrics_all") }}
+    )
+    , pit_metrics as (
+        select
+            period_end_date as latest_filing_date
+            , total_revenue as revenue
+            , transaction_expense as cost_of_revenue
+            , total_revenue - transaction_expense as gross_profit
+            , net_loss_income as net_income
+            , cash_and_cash_equivalents
+            , long_term_debt
+            , short_term_debt
+            , outstanding_shares
+            , weighted_average_shares_outstanding_basic
+            , weighted_average_shares_outstanding_diluted
+        from {{ ref("fact_paypal_equities_metrics_pit") }}
+    )
+    , annualized_growth_values as ({{ get_annualized_growth_values('fact_paypal_equities_metrics_all', 'date', 'total_revenue') }})
+    , equity_data as ({{get_equity_data_with_latest('PYPL')}})
+    , paypal as (
     select
     date,
     type,
@@ -121,15 +154,67 @@ combined_result as (
     union all
     select date, transfer_volume from extrapolated_result
 )
+, date_spine_final as (
+    select date
+    from {{ ref("dim_date_spine") }}
+    where date between (select min(date) from equities_metrics) and to_date(sysdate())
+)
 -- Final output
 select 
-    date, 
-    transfer_volume,
+    cast(date_spine_final.date as date) as date
+    , 'paypal' as app
+    , 'Financial Services' as category
+
+    -- Equity Price Data
+    , equity_data.price as price
+    , equity_data.price * equities_metrics.outstanding_shares as mc
+    , equity_data.volume as share_volume
+
+    -- PayPal Transfer Volume
+    , combined_result.transfer_volume
+
+    -- Equities Data
+    , equities_metrics.revenue as eq_revenue
+    , equities_metrics.gross_profit as eq_gross_profit
+    , equities_metrics.net_income as eq_net_income
+    , equities_metrics.outstanding_shares as eq_outstanding_shares
+    , equities_metrics.cash_and_cash_equivalents as eq_cash_and_cash_equivalents
+    , coalesce(equities_metrics.long_term_debt, 0) + coalesce(equities_metrics.short_term_debt, 0) as eq_total_debt
+    , mc + coalesce(eq_total_debt, 0) - coalesce(eq_cash_and_cash_equivalents, 0) as eq_ev
+
+    -- Derived Metrics
+    , (eq_revenue * 4) as eq_revenue_annualized
+    , (eq_gross_profit * 4) as eq_gross_profit_annualized
+    , (eq_net_income * 4) as eq_net_income_annualized
+    , eq_ev / eq_revenue_annualized as eq_ev_to_sales
+    , eq_ev / eq_gross_profit_annualized as eq_ev_to_gross_profit
+    , eq_ev / eq_net_income_annualized as eq_ev_to_net_income
+    , mc / eq_revenue_annualized as eq_price_to_sales
+    , mc / eq_net_income_annualized as eq_price_to_earnings
+    , annualized_growth_values.yoy_total_revenue_annualized_growth as eq_yoy_revenue_annualized_growth
+    , annualized_growth_values.qoq_total_revenue_annualized_growth as eq_qoq_revenue_annualized_growth
+    , eq_net_income / eq_outstanding_shares as eq_earnings_per_share
+    , eq_gross_profit / eq_revenue as eq_gross_profit_margin
+    , eq_net_income / eq_revenue as eq_net_income_margin
+
+    -- Latest Multiples (from most recent filing)
+    , equity_data.price * pit_metrics.outstanding_shares as latest_mc
+    , latest_mc + (coalesce(pit_metrics.long_term_debt, 0) + coalesce(pit_metrics.short_term_debt, 0)) - pit_metrics.cash_and_cash_equivalents as latest_ev
+    , latest_ev / (pit_metrics.revenue * 4) as latest_ev_to_sales
+    , latest_ev / (pit_metrics.gross_profit * 4) as latest_ev_to_gross_profit
+    , latest_mc / (pit_metrics.revenue * 4) as latest_price_to_sales
+    , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
+
     -- timestamp columns
-    sysdate() as created_on,
-    sysdate() as modified_on
-from combined_result
+    , sysdate() as created_on
+    , sysdate() as modified_on
+
+from date_spine_final
+left join equities_metrics using(date)
+cross join pit_metrics
+left join equity_data using(date)
+left join annualized_growth_values using(date)
+left join combined_result using(date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
-order by date
+{{ ez_metrics_incremental('date_spine_final.date', backfill_date) }}
+and date_spine_final.date < to_date(sysdate())

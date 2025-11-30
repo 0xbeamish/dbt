@@ -10,7 +10,12 @@
 {% set pivot_values_for_pivot = [] %}
 {% for m in metrics %}
     {% do pivot_values_for_where.append('\'' ~ m ~ '\'') %}
-    {% do pivot_values_for_pivot.append('\'' ~ m ~ '\'' ~ ' as ' ~ m.upper()) %}
+    {# Prefix column names that start with a digit to make them valid SQL identifiers #}
+    {% set col_name = m.upper() %}
+    {% if col_name[0:1] | int(-1) >= 0 %}
+        {% set col_name = 'METRIC_' ~ col_name %}
+    {% endif %}
+    {% do pivot_values_for_pivot.append('\'' ~ m ~ '\'' ~ ' as ' ~ col_name) %}
 {% endfor %}
 
 {# Define normalized helper lists (lowercase, spaces/dashes -> underscores) #}
@@ -45,14 +50,21 @@
 ] %}
 
 {# Dynamic select list from pivoted table: scale most metrics by 1000 #}
+{# Also build a mapping for final output column names #}
 {% set metric_select = [] %}
+{% set metric_col_map = {} %}
 {% for m in metrics %}
     {% set col = m.upper() %}
+    {# Prefix column names that start with a digit #}
+    {% if col[0:1] | int(-1) >= 0 %}
+        {% set col = 'METRIC_' ~ col %}
+    {% endif %}
+    {% do metric_col_map.update({m: col}) %}
     {% set m_norm = m | lower | replace(' ', '_') | replace('-', '_') %}
     {% if m_norm in no_scale_metrics_normalized %}
-        {% do metric_select.append('pm.' ~ col ~ ' as ' ~ m) %}
+        {% do metric_select.append('pm.' ~ col ~ ' as ' ~ col) %}
     {% else %}
-        {% do metric_select.append('pm.' ~ col ~ ' * 1000 as ' ~ m) %}
+        {% do metric_select.append('pm.' ~ col ~ ' * 1000 as ' ~ col) %}
     {% endif %}
 {% endfor %}
 
@@ -135,18 +147,32 @@ forward_and_backfill_data as (
         {% endfor %}
 
         {% for m in non_share %}
-            first_value({{ m }}) ignore nulls over (order by date rows between current row and unbounded following) as {{ m }}{% if not loop.last or share_metrics | length > 0 %},{% endif %}
+            {% set col = metric_col_map[m] %}
+            first_value({{ col }}) ignore nulls over (order by date rows between current row and unbounded following) as {{ col }}{% if not loop.last or share_metrics | length > 0 %},{% endif %}
         {% endfor %}
         {# Backfill share-count metrics #}
         {% for m in share_metrics %}
+            {% set col = metric_col_map[m] %}
             {% set m_norm = m | lower | replace(' ', '_') | replace('-', '_') %}
             {% if m_norm == 'outstanding_shares' %}
+                {# Find the diluted shares column - check both possible names #}
+                {% set diluted_col = none %}
+                {% for metric in metrics %}
+                    {% set metric_norm = metric | lower | replace(' ', '_') | replace('-', '_') %}
+                    {% if metric_norm == 'weighted_average_ordinary_shares_outstanding_diluted' or metric_norm == 'weighted_average_shares_outstanding_diluted' %}
+                        {% set diluted_col = metric_col_map[metric] %}
+                    {% endif %}
+                {% endfor %}
+                {% if diluted_col %}
             coalesce(
-                last_value({{ m }}) ignore nulls over (order by date rows between unbounded preceding and current row),
-                last_value(weighted_average_ordinary_shares_outstanding_diluted) ignore nulls over (order by date rows between unbounded preceding and current row)
-            ) as {{ m }}{% if not loop.last %},{% endif %}
+                last_value({{ col }}) ignore nulls over (order by date rows between unbounded preceding and current row),
+                last_value({{ diluted_col }}) ignore nulls over (order by date rows between unbounded preceding and current row)
+            ) as {{ col }}{% if not loop.last %},{% endif %}
+                {% else %}
+            last_value({{ col }}) ignore nulls over (order by date rows between unbounded preceding and current row) as {{ col }}{% if not loop.last %},{% endif %}
+                {% endif %}
             {% else %}
-            last_value({{ m }}) ignore nulls over (order by date rows between unbounded preceding and current row) as {{ m }}{% if not loop.last %},{% endif %}
+            last_value({{ col }}) ignore nulls over (order by date rows between unbounded preceding and current row) as {{ col }}{% if not loop.last %},{% endif %}
             {% endif %}
         {% endfor %}
     from data_with_gaps
