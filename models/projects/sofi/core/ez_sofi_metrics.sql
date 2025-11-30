@@ -101,6 +101,9 @@ select
     , mc / eq_latest_net_income_annualized as eq_latest_price_to_earnings
     , pit_metrics.net_loss_income / pit_metrics.outstanding_shares as eq_latest_earnings_per_share
 
+    -- Timestamp columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
 from date_spine
 left join equities_metrics using(date)
 cross join pit_metrics

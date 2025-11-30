@@ -98,6 +98,9 @@ select
     , latest_mc / (pit_metrics.adjusted_ebitda * 4) as latest_price_to_adjusted_ebitda
     , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
 
+    -- Timestamp columns
+    , sysdate() as created_on
+    , sysdate() as modified_on
 from date_spine
 left join equities_metrics using(date)
 cross join pit_metrics
