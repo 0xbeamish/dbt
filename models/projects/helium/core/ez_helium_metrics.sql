@@ -84,8 +84,10 @@ select
     , revenue_data.hnt_burned as burned_fee_allocation_native
 
     -- Financial Metrics
-    , coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0) as passive_revenue
-    , coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0) as revenue
+    , (coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0)) + coalesce(buyback_data.buybacks, 0) as passive_revenue
+    , 0 as active_revenue
+    , (coalesce(revenue_data.hnt_burned, 0) + coalesce(buyback_data.buybacks_native, 0)) as revenue_native
+    , (coalesce(revenue_data.hnt_burned, 0) * coalesce(price_data.price, 0)) + coalesce(buyback_data.buybacks, 0) as revenue
 
     -- Supply Metrics
     , hnt_supply_metrics.max_supply_native
