@@ -61,7 +61,7 @@ with
             , aa.topic2_hex as account_abstraction_sca
             , (gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18 AS tx_fee
             , ((gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18) * price AS evm_gas_usd
-            , coalesce(nc_direct.address, nc_aa.address) as contract_address
+            , coalesce(nc_aa.address, to_hex) as contract_address
             , coalesce(nc_direct.name, nc_aa.name) as name
             , coalesce(nc_direct.app, nc_aa.app) as app
             , coalesce(nc_direct.friendly_name, nc_aa.friendly_name) as friendly_name
