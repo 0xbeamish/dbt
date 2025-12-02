@@ -42,6 +42,11 @@ with loan_count as (
         , amount as circulating_supply
     from {{ ref("fact_figr_heloc_circulating_supply") }}
 )
+, date_spine as (
+    select date
+    from {{ ref("dim_date_spine") }}
+    where date between (select min(date) from loan_count) and to_date(sysdate())
+)
 select
     date
     , loan_count
@@ -51,7 +56,8 @@ select
     , loan_payments_count
     , loan_payments
     , circulating_supply
-from loan_count
+from date_spine
+left join loan_count using (date)
 left join loan_balance using (date)
 left join loan_disbursements using (date)
 left join loan_disbursements_count using (date)

@@ -50,7 +50,7 @@ select
 
     -- Standardized Metrics
     , loan_count
-    , loan_balance
+    , loan_balance as lending_loans
     , loan_disbursements
     , loan_disbursements_count
     , loan_payments_count
