@@ -11,18 +11,18 @@
 WITH dsr_flows_preunioned AS (
     SELECT 
         block_timestamp AS ts,
-        tx_hash AS hash,
+        transaction_hash AS hash,
         -CAST(rad AS DOUBLE) AS dsr_flow
-    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
+    FROM {{ ref('fact_vat_move') }}
     WHERE src_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7' -- Pot (DSR) contract
 
     UNION ALL
 
     SELECT 
         block_timestamp AS ts,
-        tx_hash AS hash,
+        transaction_hash AS hash,
         CAST(rad AS DOUBLE) AS dsr_flow
-    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
+    FROM {{ ref('fact_vat_move') }}
     WHERE dst_address = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7' -- Pot (DSR) contract
 )
 

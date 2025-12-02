@@ -57,3 +57,33 @@ def hex_to_int_with_encoding(encoding, hex) -> str:
         return None
 $$
 ;
+
+CREATE OR REPLACE FUNCTION hex_to_signed_int(hex VARCHAR)
+RETURNS VARCHAR
+LANGUAGE PYTHON RUNTIME_VERSION = '3.8'
+HANDLER = 'hex_to_signed_int'
+AS
+$$
+def hex_to_signed_int(hex) -> str:
+    """
+    Converts hex to signed integer using two's complement for 256-bit values.
+    Handles Ethereum's signed integer representation.
+    """
+    try:
+        if not hex or hex == "0x":
+            return None
+            
+        # Convert hex to unsigned integer
+        unsigned_val = int(hex, 16)
+        
+        # Check if this is a negative number (first bit = 1)
+        # For 256-bit integers, check if >= 2^255
+        if unsigned_val >= 2**255:
+            # Convert from unsigned to signed using two's complement
+            signed_val = unsigned_val - 2**256
+            return str(signed_val)
+        else:
+            return str(unsigned_val)
+    except:
+        return None
+$$;

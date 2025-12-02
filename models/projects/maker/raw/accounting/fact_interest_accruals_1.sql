@@ -11,10 +11,10 @@
 SELECT 
     ilk,
     block_timestamp AS ts,
-    tx_hash AS hash,
-    dart,
+    transaction_hash AS hash,
+    dart as dart,
     CAST(NULL AS NUMBER) AS rate
-FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }}
+FROM {{ ref('fact_vat_frob') }}
 WHERE dart != 0
 
 UNION ALL
@@ -33,8 +33,8 @@ UNION ALL
 SELECT 
     ilk,
     block_timestamp AS ts,
-    tx_hash AS hash,
+    transaction_hash AS hash,
     CAST(NULL AS NUMBER) AS dart,
     rate
-FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_fold') }}
+FROM {{ ref('fact_vat_fold') }}
 WHERE rate != 0

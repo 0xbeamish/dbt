@@ -24,10 +24,10 @@ WITH opex_preunion AS (
         ON mints.tx_hash = opex.tx_hash
     LEFT JOIN {{ ref('dim_dao_wallet') }} dao_wallet
         ON mints.usr = dao_wallet.wallet_address
-    LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_frob') }} AS frobs
-        ON mints.tx_hash = frobs.tx_hash
+    LEFT JOIN {{ ref('fact_vat_frob') }} AS frobs
+        ON mints.tx_hash = frobs.transaction_hash
         AND mints.wad::number/1e18 = frobs.dart
-    WHERE frobs.tx_hash IS NULL --filtering out draws from psm that happened in the same tx as expenses
+    WHERE frobs.transaction_hash IS NULL --filtering out draws from psm that happened in the same tx as expenses
 )
 
 SELECT

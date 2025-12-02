@@ -10,7 +10,7 @@
 
 with
     chart_of_accounts as (
-        select cast(code as varchar) as account_id from {{ ref('dim_chart_of_accounts') }} -- CoA simplified
+        select cast(account_id as varchar) as account_id from {{ ref('dim_chart_of_accounts') }} -- CoA simplified
     ),
     periods as (
         select
@@ -22,6 +22,7 @@ with
         select
             date_trunc('day', acc.ts) as period,
             cast(acc.code as varchar) as account_id,
+            acc.descriptor,
             acc.dai_value as usd_value,
             acc.value as token_value,
             token
@@ -31,16 +32,18 @@ with
         select
             date_trunc('day', period) as period,
             account_id,
+            descriptor,
             token,
             sum(coalesce(token_value,0)) as token_sum_value,
             sum(coalesce(usd_value, 0)) AS usd_sum_value
         from accounting
-        group by 1,2,3
+        group by 1,2,3,4
     ),
     accounting_liq as (
         select distinct
             period,
             token,
+            descriptor,
             sum(coalesce(token_sum_value, 0)) over (partition by date_trunc('day', period)) as token_liq_cum,
             sum(coalesce(usd_sum_value, 0)) over (partition by date_trunc('day', period)) as usd_liq_cum
         from accounting_agg
@@ -53,6 +56,7 @@ select
     a.period,
     a.account_id,
     a.token,
+    a.descriptor,
     case
         when account_id = '31210' then iff(usd_liq_cum > 0, usd_liq_cum, 0)
         when account_id = '31620' then iff(usd_liq_cum > 0, 0, usd_liq_cum)
@@ -67,3 +71,4 @@ from accounting_agg a
 left join accounting_liq l
     on a.period = l.period
     and a.token = l.token
+    and a.descriptor = l.descriptor

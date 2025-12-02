@@ -11,14 +11,14 @@
 WITH trading_revenues_preunion AS (
     SELECT 
         vat.block_timestamp AS ts,
-        vat.tx_hash AS hash,
+        vat.transaction_hash AS hash,
         psms.ilk,
         SUM(CAST(vat.rad AS DOUBLE)) AS value
-    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
+    FROM {{ ref('fact_vat_move') }} vat
     INNER JOIN {{ ref('dim_psms') }} psms
         ON vat.src_address = psms.psm_address
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- Vow
-    GROUP BY vat.block_timestamp, vat.tx_hash, psms.ilk
+    GROUP BY vat.block_timestamp, vat.transaction_hash, psms.ilk
 )
 
 SELECT

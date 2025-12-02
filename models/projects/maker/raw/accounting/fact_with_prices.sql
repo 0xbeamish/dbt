@@ -9,6 +9,7 @@
 }}
 
 WITH unioned_data AS (
+    /* Maker Accounting */
     SELECT ts, hash, code, value, 'DAI' AS token, 'Returned Workforce Expenses' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM {{ ref('fact_team_dai_burns') }}
     UNION ALL
     SELECT ts, hash, code, value, 'DAI' AS token, 'Liquidation Revenues/Expenses' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM {{ ref('fact_liquidation') }}
@@ -50,21 +51,25 @@ WITH unioned_data AS (
     SELECT ts, NULL AS hash, 29999 AS code, 0 AS value, token, 'Currency Translation to Presentation Token' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM {{ ref('fact_m2m_levels') }}
     UNION ALL
     SELECT ts, NULL AS hash, 39999 AS code, 0 AS value, token, 'Currency Translation to Presentation Token' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM {{ ref('fact_m2m_levels') }}
+    
+    /* Sky Accounting */
+    UNION ALL
+    SELECT ts, hash, account_id as code, value, token, descriptor, ilk FROM {{ ref('fact_maker_sky_accounting_ssr_incentives') }}
 )
 
 SELECT 
-    coa.code,
+    coa.account_id as code,
     u.ts,
     u.hash,
     u.value,
     u.token,
     u.descriptor,
     u.ilk,
-    u.value * CASE WHEN u.token = 'DAI' THEN 1 ELSE tp.price END AS dai_value,
-    u.value * CASE WHEN u.token = 'DAI' THEN 1 ELSE tp.price END / ep.price AS eth_value,
+    u.value * CASE WHEN u.token IN ('DAI', 'USDS') THEN 1 ELSE tp.price END AS dai_value,
+    u.value * CASE WHEN u.token IN ('DAI', 'USDS') THEN 1 ELSE tp.price END / ep.price AS eth_value,
     ep.price AS eth_price
 FROM {{ ref('dim_chart_of_accounts') }} coa
-LEFT JOIN unioned_data u USING (code)
+LEFT JOIN unioned_data u ON coa.account_id = u.code
 LEFT JOIN {{ ref('fact_token_prices') }} tp 
     ON DATE_TRUNC('day', u.ts) = DATE_TRUNC('day', tp.ts)
     AND EXTRACT(HOUR FROM u.ts) = EXTRACT(HOUR FROM tp.ts)

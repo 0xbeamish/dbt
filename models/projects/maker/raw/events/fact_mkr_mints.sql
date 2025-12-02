@@ -11,14 +11,14 @@
 WITH mkr_mints_preunioned AS (
     SELECT 
         vat.block_timestamp AS ts,
-        vat.tx_hash AS hash,
+        vat.transaction_hash AS hash,
         SUM(vat.rad) AS value
-    FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }} vat
+    FROM {{ ref('fact_vat_move') }} vat
     JOIN {{ ref('fact_liquidation_excluded_tx') }} tx
-        ON vat.tx_hash = tx.tx_hash
+        ON vat.transaction_hash = tx.tx_hash
     WHERE vat.dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466' -- vow
       AND vat.src_address NOT IN (SELECT contract_address FROM {{ ref('dim_maker_contracts') }} WHERE contract_type = 'PSM')
-    GROUP BY vat.block_timestamp, vat.tx_hash
+    GROUP BY vat.block_timestamp, vat.transaction_hash
 )
 
 SELECT

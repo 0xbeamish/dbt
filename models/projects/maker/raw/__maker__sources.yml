@@ -4,3 +4,4 @@ sources:
     schema: PROD_LANDING
     tables:
       - name: raw_maker_mkr_burns
+      - name: raw_maker_chart_of_accounts

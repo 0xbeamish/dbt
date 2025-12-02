@@ -12,7 +12,7 @@ SELECT
     ilk,
     ts,
     hash,
-    SUM(cumulative_dart * rate * 10) AS interest_accruals
+    SUM(cumulative_dart * rate) AS interest_accruals
 FROM {{ ref('fact_interest_accruals_2') }}
 WHERE rate IS NOT NULL
 GROUP BY ilk, ts, hash

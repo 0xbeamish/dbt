@@ -40,7 +40,8 @@ grab as(
     SELECT
         block_timestamp,
         tx_hash,
-        pc_dbt_db.prod.HEX_TO_UTF8(rtrim(topics [1], 0)) as ilk
+        pc_dbt_db.prod.HEX_TO_UTF8(rtrim(topics [1], 0)) as ilk,
+        PC_DBT_DB.PROD.HEX_TO_SIGNED_INT(SUBSTR(data, 459, 64))::number as dart
     FROM
         logs
     WHERE
@@ -95,16 +96,13 @@ agg as(
     SELECT
         distinct g.block_timestamp,
         g.tx_hash as tx_hash,
-        coalesce(b.dart, t.dart, s.dart) as dart,
+        coalesce(b.dart, t.dart, g.dart, s.dart) as dart,
         g.ilk as ilk
     FROM
         grab g
-        LEFT JOIN bark b on b.tx_hash = g.tx_hash
-        and g.ilk = b.ilk
-        LEFT JOIN bite t on t.tx_hash = g.tx_hash
-        and g.ilk = t.ilk
-        LEFT JOIN slip s on s.tx_hash = g.tx_hash
-        and g.ilk = s.ilk
+        LEFT JOIN bark b using(tx_hash, ilk)
+        LEFT JOIN bite t using(tx_hash, ilk)
+        LEFT JOIN slip s using(tx_hash, ilk)
 )
 select
     *
