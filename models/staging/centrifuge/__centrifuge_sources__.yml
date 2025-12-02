@@ -7,3 +7,4 @@ sources:
       - name: raw_centrifuge_transactions_parquet
       - name: raw_centrifuge_evm_transactions_parquet
       - name: raw_centrifuge_evm_transactions_fees_parquet
+      - name: raw_centrifuge_outstanding_loans

@@ -44,6 +44,12 @@ WITH
         FROM {{ ref("fact_centrifuge_tokenized_metrics") }}
         group by 1
     )
+    , outstanding_loans AS (
+        SELECT DISTINCT
+            date
+            , total_outstanding_loans as lending_loans
+        FROM {{ ref("fact_centrifuge_outstanding_loans") }}
+    )
 SELECT
     date_spine.date     
     , 'centrifuge' AS artemis_id 
@@ -59,6 +65,7 @@ SELECT
     , coalesce(fundamental_data.daa, 0) AS dau
     , coalesce(fundamental_data.txns, 0) AS chain_txns
     , coalesce(fundamental_data.txns, 0) AS txns
+    , outstanding_loans.lending_loans AS lending_loans
 
     -- Fee Data
     , coalesce(fundamental_data.fees_native, 0) AS fees_native
@@ -81,6 +88,7 @@ FROM date_spine
 LEFT JOIN fundamental_data USING(date)
 LEFT JOIN market_data USING(date)
 LEFT JOIN tokenized_metrics USING(date)
+LEFT JOIN outstanding_loans USING(date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())
