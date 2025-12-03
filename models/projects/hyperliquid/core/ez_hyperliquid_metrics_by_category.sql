@@ -1,0 +1,40 @@
+{{
+    config(
+        materialized="table",
+        snowflake_warehouse="HYPERLIQUID",
+        database="hyperliquid",
+        schema="core",
+        alias="ez_metrics_by_category",
+        tags=["ez_metrics"],
+    )
+}}
+
+
+WITH OI as (
+    SELECT 
+        date,
+        SPLIT_PART(symbol, ':', 2) AS symbol,
+        MAX(open_interest) as open_interest,
+        MAX(funding_rate) as funding_rate
+    FROM {{ ref('fact_hyperliquid_oi_and_funding_custom_dexs') }}
+    group by 1, 2
+),
+fees_and_volume as (
+    SELECT 
+        date,
+        base_asset_clean as symbol,
+        SUM(fees) as fees,
+        SUM(volume) as volume
+    FROM {{ ref('fact_hyperliquid_hip3_fees_and_volume') }}
+    GROUP BY 1, 2
+)
+SELECT 
+    fees_and_volume.date,
+    fees_and_volume.symbol as category,
+    SUM(fees_and_volume.fees) as perp_fees,
+    SUM(fees_and_volume.volume) as perp_volume,
+    SUM(open_interest) as open_interest,
+    SUM(funding_rate) as funding_rate
+FROM fees_and_volume
+LEFT JOIN OI ON OI.date = fees_and_volume.date AND OI.symbol = fees_and_volume.symbol
+GROUP BY 1, 2
