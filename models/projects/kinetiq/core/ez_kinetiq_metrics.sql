@@ -43,6 +43,9 @@ earn_supply as (
     from {{ ref('fact_kinetiq_earn_tvl') }}
     group by 1
 ),
+market_metrics as (
+    {{ get_coingecko_metrics('kinetiq') }}
+),
 date_bounds as (
     select
         min(date) as min_date,
@@ -61,6 +64,12 @@ date_spine as (
 select
     ds.date,
     'kinetiq' as artemis_id,
+
+    -- Financial Metrics
+    market_metrics.price as price,
+    market_metrics.market_cap as market_cap,
+    market_metrics.fdmc as fdmc,
+    market_metrics.token_volume as token_volume,
 
     -- Core Metrics
     coalesce(dm.running_tvl_usd_hype, 0)
@@ -90,6 +99,7 @@ left join {{ ref('fact_kinetiq_khype_transactions') }} kt
     on ds.date = kt.event_date
 left join {{ ref('fact_kinetiq_yield') }} ky
     on ds.date = ky.event_date
+left join market_metrics using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())

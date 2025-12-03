@@ -95,6 +95,17 @@ with trading_volume_by_pool as (
     from {{ ref('fact_curve_issued_supply_and_float') }}
 )
 
+, fee_distribution as (
+    select
+        date,
+        revenue_native
+    from {{ ref('fact_curve_fee_distribution') }}
+)
+
+, crvusd_price as (
+    {{ get_coingecko_metrics('crvusd')}}
+)
+
 , market_metrics as (
     {{ get_coingecko_metrics('curve-dao-token')}}
 )
@@ -129,10 +140,13 @@ select
     , trading_volume.trading_fees * 0.5 as lp_fee_allocation
 
     --Financial Statement
-    , 0 as revenue_native
-    , 0 as revenue
+    , coalesce(fee_distribution.revenue_native, 0) as revenue_native
+    , coalesce(
+        nullif(coalesce(fee_distribution.revenue_native, 0) * crvusd_price.price, 0),
+        coalesce(fee_distribution.revenue_native, 0)
+    ) as revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
-    , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
+    , coalesce(fee_distribution.revenue_native, 0) * market_metrics.price - coalesce(token_incentives.token_incentives, 0) as earnings
 
     --Supply Data
     , issued_supply_metrics.max_supply_native
@@ -154,6 +168,8 @@ left join trading_volume using(date)
 left join tvl using(date)
 left join token_incentives using(date)
 left join issued_supply_metrics using(date)
+left join fee_distribution using(date)
+left join crvusd_price using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

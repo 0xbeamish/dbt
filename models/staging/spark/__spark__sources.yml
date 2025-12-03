@@ -5,3 +5,7 @@ sources:
     tables:
       - name: raw_spark_ethereum_borrows_deposits
       - name: raw_spark_gnosis_borrows_deposits
+      - name: raw_spark_sll_revenue_fees
+      - name: raw_spark_morpho_curator_fees
+      - name: raw_spark_sparklend_revenue
+

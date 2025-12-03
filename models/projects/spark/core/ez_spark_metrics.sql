@@ -36,6 +36,13 @@ with
         from spark_by_chain
         group by 1
     )
+    , spark_revenue_fees as (
+        select
+            date,
+            revenue,
+            fees
+        from {{ ref('fact_spark_metrics') }}
+    )
     , market_metrics as ( {{ get_coingecko_metrics("spark-2") }} )
 
 select
@@ -54,6 +61,12 @@ select
     , spark_metrics.daily_borrows_usd as lending_loans
     , spark_metrics.daily_supply_usd as lending_deposits
 
+    -- Fee Data
+--    , spark_revenue_fees.fees
+
+    -- Financial Statements
+    , spark_revenue_fees.revenue
+
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
@@ -62,6 +75,7 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from spark_metrics
+left join spark_revenue_fees using (date)
 left join market_metrics using (date)
 where true
 {{ ez_metrics_incremental('spark_metrics.date', backfill_date) }}
