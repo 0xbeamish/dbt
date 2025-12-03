@@ -36,6 +36,13 @@ with
         from spark_by_chain
         group by 1
     )
+    , token_incentives as (
+        select
+            date
+            , sum(token_incentives) as token_incentives
+        from {{ ref("fact_spark_token_incentives") }}
+        group by 1
+    )
     , spark_revenue_fees as (
         select
             date,
@@ -44,9 +51,12 @@ with
         from {{ ref('fact_spark_metrics') }}
     )
     , market_metrics as ( {{ get_coingecko_metrics("spark-2") }} )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=["spark_metrics", "token_incentives", "market_metrics", "spark_revenue_fees"]) }}
+    )
 
 select
-    spark_metrics.date
+    date_spine.date
     , 'spark' as artemis_id
 
     -- Standardized Metrics
@@ -63,9 +73,11 @@ select
 
     -- Fee Data
 --    , spark_revenue_fees.fees
-
-    -- Financial Statements
+    
+    -- Financial Metrics
     , spark_revenue_fees.revenue
+    , token_incentives.token_incentives
+    , coalesce(spark_revenue_fees.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
@@ -74,9 +86,11 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from spark_metrics
+from date_spine
+left join spark_metrics using (date)
+left join token_incentives using (date)
 left join spark_revenue_fees using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('spark_metrics.date', backfill_date) }}
-and spark_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
