@@ -1,0 +1,11 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_myriadmarket_volume
+      - name: raw_myriadmarket_oi
+      - name: raw_myriadmarket_transactions
+      - name: raw_myriadmarket_fees
+      - name: raw_myriadmarket_dau
+

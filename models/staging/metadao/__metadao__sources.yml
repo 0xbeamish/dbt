@@ -1,0 +1,10 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_metadao_amm_volume
+      - name: raw_metadao_amm_fees
+      - name: raw_metadao_amm_txns
+      - name: raw_metadao_amm_users
+
