@@ -101,3 +101,8 @@ select
         else NULL
     end as service_cash_flow_native
 from all_swaps
+WHERE sender not in (  -- These 3 addresses did 9bn in volume on 2025-11-12. That is the only date they ever traded. This wash trading massively skews metrics so we filter it out.  
+    '0x304681cde5a741993bc7bed45bec89a1aaa7a156',
+    '0xa69ae25fbde8821373237f5c4cf4b980d5e3bf7e',
+    '0x187dcf86ca858c4554294e68dc440f3a1467f160'
+)
