@@ -68,4 +68,5 @@ select
     , borrow as lending_loans
     , supply as lending_loan_capacity
     , collateral as lending_collateral
+    , coalesce(supply, 0) + coalesce(collateral, 0) - coalesce(borrow, 0) as tvl
 from metrics_by_token_group

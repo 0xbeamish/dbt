@@ -65,12 +65,26 @@ with morpho_lending_data as (
         , circulating_supply_native
     from {{ ref("fact_morpho_supply_data") }}
 )
-
-, date_spine as (
+, treasury_data as (
     select
         date
-    from {{ ref("dim_date_spine") }}
-    where date < to_date(sysdate()) and date >= (select min(date) from morpho_token_incentives)
+        , sum(case when symbol = 'morpho' then balance else 0 end) as own_token_treasury
+        , sum(case when symbol = 'morpho' then balance_native else 0 end) as own_token_treasury_native
+        , sum(case when symbol <> 'morpho' then balance else 0 end) as net_treasury
+        , sum(balance) as treasury
+    from {{ ref("fact_morpho_treasury_balances") }}
+    group by 1
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'morpho_token_incentives', 
+            'morpho_dau_txns_fees', 
+            'morpho_supply_data', 
+            'morpho_lending_data', 
+            'treasury_data', 
+            'market_metrics'
+        ]
+    ) }}
 )
 
 , monthly_data as (
@@ -121,6 +135,12 @@ select
     , morpho_supply_data.premine_unlocks_native
     , morpho_supply_data.circulating_supply_native
 
+    -- Treasury Data
+    , treasury_data.own_token_treasury
+    , treasury_data.own_token_treasury_native
+    , treasury_data.net_treasury
+    , treasury_data.treasury
+
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
@@ -139,6 +159,7 @@ left join morpho_supply_data using (date)
 left join morpho_token_incentives using (date)
 left join market_metrics using (date)
 left join monthly_data using (date)
+left join treasury_data using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

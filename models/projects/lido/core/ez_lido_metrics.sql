@@ -45,26 +45,11 @@ with
     , treasury_cte as (
         SELECT
             date
-            , coalesce(sum(usd_balance), 0) as treasury_value
-        FROM
-            {{ ref('fact_lido_dao_treasury') }}
-        GROUP BY 1
-    )
-    , treasury_native_cte as (
-        SELECT
-            date
-            , coalesce(sum(native_balance), 0) as treasury_native
-        FROM
-            {{ ref('fact_lido_dao_treasury') }}
-        WHERE token = 'LDO'
-        GROUP BY 1
-    )
-    , net_treasury_cte as (
-        SELECT
-            date
-            , coalesce(sum(usd_balance), 0) as net_treasury_value
+            , coalesce(sum(usd_balance), 0) as treasury
+            , coalesce(sum(case when token = 'LDO' then usd_balance else 0 end), 0) as own_token_treasury
+            , coalesce(sum(case when token = 'LDO' then native_balance else 0 end), 0) as own_token_treasury_native
+            , coalesce(sum(case when token <> 'LDO' then usd_balance else 0 end), 0) as net_treasury
         FROM {{ ref('fact_lido_dao_treasury') }}
-        WHERE token <> 'LDO'
         group by 1
     )
     , token_incentives_cte as (
@@ -166,10 +151,10 @@ select
     , fees_revenue_expenses.protocol_revenue - token_incentives_cte.token_incentives as earnings
     
     --Treasury Data
-    , treasury_cte.treasury_value as treasury
-    , net_treasury_cte.net_treasury_value as net_treasury
-    , treasury_native_cte.treasury_native as own_token_treasury_native
-    , treasury_native_cte.treasury_native * market_metrics.price as own_token_treasury
+    , treasury_cte.treasury as treasury
+    , treasury_cte.net_treasury as net_treasury
+    , treasury_cte.own_token_treasury as own_token_treasury
+    , treasury_cte.own_token_treasury_native as own_token_treasury_native
 
     --Supply Data
     , supply_data.max_supply as max_supply_native
@@ -194,8 +179,6 @@ from date_spine ds
 left join staked_eth_metrics using(date)
 left join fees_revenue_expenses using(date)
 left join treasury_cte using(date)
-left join treasury_native_cte using(date)
-left join net_treasury_cte using(date)
 left join token_incentives_cte using(date)
 left join market_metrics using(date)
 left join tokenholder_cte using(date)

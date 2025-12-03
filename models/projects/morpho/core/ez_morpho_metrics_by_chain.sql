@@ -49,21 +49,20 @@ with morpho_lending_data as (
     from all_token_incentives
     group by 1, 2
 )
-
-, chains as (
-    select distinct chain from morpho_dau_txns_fees
-    union
-    select distinct chain from morpho_lending_data
-    union
-    select distinct chain from morpho_token_incentives
+, treasury_data as (
+    select
+        date
+        , chain
+        , sum(case when symbol = 'morpho' then balance else 0 end) as own_token_treasury
+        , sum(case when symbol = 'morpho' then balance_native else 0 end) as own_token_treasury_native
+        , sum(case when symbol <> 'morpho' then balance else 0 end) as net_treasury
+        , sum(balance) as treasury
+    from {{ ref("fact_morpho_treasury_balances") }}
+    group by 1, 2
 )
 
 , date_spine as (
-    select ds.date, c.chain
-    from {{ ref("dim_date_spine") }} ds
-    cross join chains c
-    where ds.date < to_date(sysdate())
-        and ds.date >= '2022-07-15'
+    {{ custom_date_spine(ctes_list=['morpho_dau_txns_fees', 'morpho_lending_data', 'morpho_token_incentives', 'treasury_data'], column_name='chain') }}
 )
 
 select
@@ -91,8 +90,15 @@ select
     , morpho_token_incentives.token_incentives_native
     , morpho_token_incentives.token_incentives
     , coalesce(revenue, 0) - coalesce(morpho_token_incentives.token_incentives, 0) as earnings
+
+    -- Treasury Data
+    , treasury_data.own_token_treasury
+    , treasury_data.own_token_treasury_native
+    , treasury_data.net_treasury
+    , treasury_data.treasury
     
 from date_spine 
 left join morpho_token_incentives using (date, chain)
 left join morpho_lending_data using (date, chain)
 left join morpho_dau_txns_fees using (date, chain)
+left join treasury_data using (date, chain)
