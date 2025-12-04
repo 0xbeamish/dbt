@@ -1,0 +1,8 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_extended_fees
+      - name: raw_extended_open_interest
+      - name: raw_extended_volume
