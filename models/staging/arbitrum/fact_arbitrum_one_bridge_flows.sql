@@ -47,6 +47,8 @@ with
             and t.token_address = p.token_address
         left join dim_contracts c on lower(t.token_address) = lower(c.address) and c.chain = 'ethereum' --only using l1token
         where p.symbol != 'ShibDoge'
+        and t.token_address not in ('0x44e3ae622c1570dc6e492adb8de92d01ca923d26')
+        and amount_usd < 100000000000  -- filter out bad price data
     )
 
 select
