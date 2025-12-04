@@ -1,0 +1,46 @@
+name: "artemis_nextgen"
+version: "1.0.0"
+config-version: 2
+
+profile: "snowflake-dagster"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds", "models/dim_applications/seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+models:
+  +persist_docs:
+    relation: true
+    columns: true
+  artemis_nextgen:
+    dim_applications:
+      raw:
+        +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
+        +schema: DIMENSIONS
+        +materialized: table
+      bronze:
+        +database: "{{ env_var('DIM_APPS_BRONZE_DB', 'BRONZE') }}"
+        +schema: DIMENSIONS
+        +materialized: table
+      silver:
+        +database: "{{ env_var('DIM_APPS_SILVER_DB', 'SILVER') }}"
+        +schema: DIMENSIONS
+        +materialized: incremental
+        +unique_key: "change_id"
+      gold:
+        +database: "{{ env_var('DIM_APPS_GOLD_DB', 'GOLD') }}"
+        +schema: DIMENSIONS
+        +materialized: view
+
+vars:
+  dbt_date:time_zone: "Etc/UTC"
+
+seeds:
+  artemis_nextgen:
+    +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
+    +schema: DIMENSIONS
+    dim_applications_seed: {}
+

@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: silver_applications_manual
+    description: "Type-2 SCD history for manual frontend application metadata."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - application_id
+            - effective_start_ts
+    columns:
+      - name: change_id
+        tests:
+          - not_null
+          - unique
+      - name: application_sk
+        tests:
+          - not_null
+          - unique
+      - name: application_id
+        tests:
+          - not_null
+      - name: effective_start_ts
+        tests:
+          - not_null
+
+  - name: silver_applications_seed
+    description: "Type-2 SCD history for seed application metadata."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - application_id
+            - effective_start_ts
+    columns:
+      - name: change_id
+        tests:
+          - not_null
+          - unique
+      - name: application_sk
+        tests:
+          - not_null
+          - unique
+      - name: application_id
+        tests:
+          - not_null
+      - name: effective_start_ts
+        tests:
+          - not_null
+

@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: LANDING_MANUAL_APPLICATIONS
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    tables:
+      - name: raw_manually_labeled_applications_parquet
+

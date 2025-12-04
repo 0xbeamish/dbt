@@ -178,6 +178,5 @@ models:
         +snowflake_warehouse: "ZKSYNC"
       zora:
         +snowflake_warehouse: "ZORA"
-
 vars:
   dbt_date:time_zone: "Etc/UTC"
