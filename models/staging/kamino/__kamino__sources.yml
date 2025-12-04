@@ -7,3 +7,4 @@ sources:
       - name: raw_kamino_lending
       - name: raw_kamino_vaults
       - name: raw_kamino_usdc_main_market_metrics
+      - name: raw_kamino_markets_reserve_data

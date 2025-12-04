@@ -49,6 +49,16 @@ with
     , market_data AS (
         {{ get_coingecko_metrics('kamino') }}
     )
+    , lending_metrics AS (
+        SELECT 
+            date, 
+            sum(borrow_tvl) as borrow_tvl
+            , sum(deposit_tvl) as deposit_tvl
+            , sum(tvl) as tvl
+            -- , sum(daily_interest_accrued) as interest_accrued
+        FROM {{ ref("agg_kamino_metrics_by_token_daily") }}
+        GROUP BY date
+    )
 
     SELECT
         date_spine.date
@@ -65,8 +75,9 @@ with
         , kamino_transactions.dau
         , kamino_transactions.txn AS lending_txns
         , kamino_transactions.txn AS txns
-        , kamino_tvl.tvl AS lending_deposits
-        , kamino_tvl.tvl 
+        , lending_metrics.borrow_tvl as lending_loans
+        , lending_metrics.deposit_tvl as lending_deposits
+        , lending_metrics.tvl as tvl
 
         -- Fee Data
         , klend_fees_and_revenue.fees AS lending_fees
@@ -84,10 +95,10 @@ with
         , sysdate() as created_on
         , sysdate() as modified_on
     FROM date_spine
-    LEFT JOIN kamino_tvl USING (date)
     LEFT JOIN klend_fees_and_revenue USING (date)
     LEFT JOIN market_data USING (date)
     LEFT JOIN kamino_transactions USING (date)
+    LEFT JOIN lending_metrics USING (date)
     WHERE true
     {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
     AND date_spine.date < to_date(sysdate())
