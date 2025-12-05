@@ -26,6 +26,7 @@ SELECT
     , f.amount_usd
 FROM {{ ref('fact_x402_base_txns') }} f
 LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
+WHERE f.amount_usd > 0
 
 UNION ALL
 
@@ -42,6 +43,7 @@ SELECT
     , f.amount_usd
 FROM {{ ref('fact_x402_polygon_txns') }} f
 LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
+WHERE f.amount_usd > 0
 
 UNION ALL
 
@@ -58,3 +60,4 @@ SELECT
     , f.amount_usd
 FROM {{ ref('fact_x402_solana_txns') }} f
 LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
+WHERE f.amount_usd > 0

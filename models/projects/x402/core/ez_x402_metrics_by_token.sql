@@ -31,6 +31,7 @@ select
     , aggregated.token_symbol as token
     , aggregated.txns
     , aggregated.volume
+    , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
 from date_spine
 left join aggregated
     on date_spine.date = aggregated.date

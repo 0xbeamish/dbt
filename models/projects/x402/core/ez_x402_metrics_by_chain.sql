@@ -29,6 +29,7 @@ select
     , aggregated.chain
     , COALESCE(aggregated.txns, 0) as txns
     , COALESCE(aggregated.volume, 0) as volume
+    , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
     
 from date_spine
 left join aggregated
