@@ -54,6 +54,12 @@ with
         GROUP BY week_end_friday
     )
     , market_data as ({{ get_coingecko_metrics("aleo") }})
+    , supply_data as (
+        SELECT
+            date
+            , 1500000000 + SUM(token_incentives_native) OVER (ORDER BY date) as total_supply_native
+        FROM aleo_metrics
+    )
     , date_spine as (
         select
             date
@@ -96,7 +102,7 @@ select
     , aleo_metrics.token_incentives_native * market_data.price as gross_emissions
 
     -- Supply Data
-    , 1500000000 + SUM(aleo_metrics.token_incentives_native) OVER (ORDER BY date ASC) as total_supply_native
+    , supply_data.total_supply_native
     , market_data.market_cap / market_data.price as circulating_supply_native
 
     -- Bespoke Data
@@ -113,6 +119,7 @@ from date_spine
 left join aleo_metrics using (date)
 left join market_data using (date)
 left join weekly_rollup using (date)
+left join supply_data using (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
