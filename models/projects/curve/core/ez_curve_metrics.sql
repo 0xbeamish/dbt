@@ -145,6 +145,7 @@ select
         nullif(coalesce(fee_distribution.revenue_native, 0) * crvusd_price.price, 0),
         coalesce(fee_distribution.revenue_native, 0)
     ) as revenue
+    , revenue as active_revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(fee_distribution.revenue_native, 0) * market_metrics.price - coalesce(token_incentives.token_incentives, 0) as earnings
 
