@@ -110,17 +110,11 @@ sources:
 
 # AXELAR
 
-  - name: AXELAR_FLIPSIDE
+  - name: AXELAR_FLIPSIDE_OSS
     schema: core
     database: axelar_flipside
     tables:
       - name: fact_transactions
-
-  - name: AXELAR_FLIPSIDE_GOV
-    schema: GOV
-    database: AXELAR_FLIPSIDE
-    tables:
-      - name: fact_staking_rewards
 
 # BASE
 

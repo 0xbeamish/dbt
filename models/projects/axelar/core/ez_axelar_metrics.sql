@@ -17,7 +17,7 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-WITH 
+WITH
     date_spine AS (
         SELECT date
         FROM {{ ref("dim_date_spine") }}
@@ -44,7 +44,7 @@ WITH
         SELECT
             date
             , mints
-        FROM {{ ref("fact_axelar_mints") }}
+        FROM PC_DBT_DB.PROD.fact_axelar_mints
     )
     , validator_fees_data AS (
         SELECT
@@ -58,7 +58,7 @@ WITH
         SELECT *
         FROM {{ ref("fact_axelar_supply") }}
     )
-SELECT 
+SELECT
     date_spine.date
     , 'axelar' AS artemis_id
 
@@ -70,7 +70,7 @@ SELECT
     , market_data.fdmc AS fdmc
     , market_data.token_volume AS token_volume
 
-    -- Usage Data 
+    -- Usage Data
     , crosschain_data.bridge_daa AS bridge_dau
     , axelar_chain_data.dau AS chain_dau
     , COALESCE(crosschain_data.bridge_daa, 0) + COALESCE(axelar_chain_data.dau, 0) AS dau

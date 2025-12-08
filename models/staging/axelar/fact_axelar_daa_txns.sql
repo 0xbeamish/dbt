@@ -4,5 +4,5 @@ select
     count(distinct tx_from) as daa,
     count(*) as txns,
     'axelar' as chain
-from {{ source('AXELAR_FLIPSIDE', 'fact_transactions') }}
+from {{ source('AXELAR_FLIPSIDE_OSS', 'fact_transactions') }}
 group by date

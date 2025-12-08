@@ -1,7 +1,8 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="AXELAR"
+        snowflake_warehouse="AXELAR",
+        enabled=false
     )
 }}
 
