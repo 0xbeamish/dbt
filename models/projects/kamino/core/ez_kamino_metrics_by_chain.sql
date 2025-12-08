@@ -14,12 +14,14 @@ with
         FROM {{ ref("dim_date_spine")}}
         WHERE date >= '2023-11-01' AND date < to_date(sysdate())
     )
-    
-    , kamino_tvl AS (
+    , lending_metrics AS (
         SELECT 
             date, 
-            sum(usd_balance) AS tvl
-        FROM {{ ref("fact_kamino_tvl") }}
+            sum(borrow_tvl) as borrow_tvl
+            , sum(deposit_tvl) as deposit_tvl
+            , sum(tvl) as tvl
+            -- , sum(daily_interest_accrued) as interest_accrued
+        FROM {{ ref("agg_kamino_metrics_by_token_daily") }}
         GROUP BY date
     )
     , klend_fees_and_revenue AS (
@@ -47,8 +49,9 @@ with
         , kamino_transactions.dau
         , kamino_transactions.txn AS lending_txns
         , kamino_transactions.txn AS txns
-        , kamino_tvl.tvl AS lending_deposits
-        , kamino_tvl.tvl 
+        , lending_metrics.deposit_tvl AS lending_deposits
+        , lending_metrics.borrow_tvl AS lending_loans
+        , lending_metrics.tvl AS tvl
 
         -- Fee Data
         , klend_fees_and_revenue.fees AS lending_fees
@@ -58,6 +61,6 @@ with
         , klend_fees_and_revenue.revenue as passive_revenue
         , klend_fees_and_revenue.revenue
     FROM date_spine
-    LEFT JOIN kamino_tvl USING (date)
+    LEFT JOIN lending_metrics USING (date)
     LEFT JOIN klend_fees_and_revenue USING (date)
     LEFT JOIN kamino_transactions USING (date)

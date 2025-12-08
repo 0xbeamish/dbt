@@ -22,6 +22,10 @@ column_definitions:
     name: lending_deposits
     description: "The total amount of tokens deposited (in USD) on a lending protocol"
 
+  lending_loans: &lending_loans
+    name: lending_loans
+    description: "The total outstanding loans (in USD) on a lending protocol"
+
   lending_txns: &lending_txns
     name: lending_txns
     description: "The number of interactions with a lending protocol such as deposits (supply), withdrawal (redeem), borrow, repay, and liquidation transactions."
@@ -80,6 +84,7 @@ models:
       - *fees
       - *lending_dau
       - *lending_deposits
+      - *lending_loans
       - *lending_txns
       - *market_cap
       - *passive_revenue
@@ -136,4 +141,41 @@ models:
       - not_null:
           column_name: chain
           description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
+  - name: ez_kamino_metrics_by_token_type
+    description: "This table stores metrics for the KAMINO protocol"
+    columns:
+      - *lending_deposits
+      - *lending_loans
+      - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+  - name: ez_kamino_metrics_by_stablecoin
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error

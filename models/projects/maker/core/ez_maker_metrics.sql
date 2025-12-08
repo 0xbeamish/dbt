@@ -97,6 +97,14 @@ WITH
         from {{ ref("fact_maker_sky_buybacks")}}
         group by 1
     )
+    , sky_token_incentives as (
+        select
+            date
+            , sum(token_incentives_native) as token_incentives_native
+            , sum(token_incentives) as token_incentives
+        from {{ ref("fact_maker_sky_token_incentives")}}
+        group by 1
+    )
     , date_spine as (
         select date
         from {{ ref("dim_date_spine") }}
@@ -133,11 +141,11 @@ select
     , COALESCE(fees.protocol_revenue, 0) AS passive_revenue
     , COALESCE(fees.protocol_revenue, 0) AS revenue
 
-    , COALESCE(fees.token_incentives, 0) AS token_incentives
+    , COALESCE(fees.token_incentives, 0) + COALESCE(sky_token_incentives.token_incentives, 0) AS token_incentives
     , COALESCE(fees.operating_expenses, 0) AS operating_expenses
     , COALESCE(fees.direct_expenses, 0) AS direct_expenses
-    , COALESCE(fees.total_expenses, 0) AS total_expenses
-    , COALESCE(fees.protocol_revenue - fees.total_expenses, 0) AS earnings
+    , COALESCE(fees.total_expenses, 0) + COALESCE(sky_token_incentives.token_incentives, 0) AS total_expenses
+    , COALESCE(fees.protocol_revenue,0) - COALESCE(fees.total_expenses, 0) AS earnings
     
     -- Buybacks
     , maker_sky_buybacks.buybacks_native AS buybacks_native
@@ -173,6 +181,7 @@ left join fees_revenue_expenses fees using (date)
 left join token_supply using (date)
 left join stablecoin_metrics using (date)
 left join maker_sky_buybacks using (date)
+left join sky_token_incentives using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date, custom_healing_days=7) }} -- Added custom healing days to account for stablecoin pipeline which is fairly brittle (at the time of writingthe latest data is from 4 days ago)
 and ds.date < to_date(sysdate())

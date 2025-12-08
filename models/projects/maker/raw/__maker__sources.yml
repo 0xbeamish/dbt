@@ -5,3 +5,5 @@ sources:
     tables:
       - name: raw_maker_mkr_burns
       - name: raw_maker_chart_of_accounts
+      - name: raw_maker_incentives_facilitators_wallets
+      - name: raw_maker_incentive_contracts

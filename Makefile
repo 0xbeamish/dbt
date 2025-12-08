@@ -58,7 +58,7 @@ build_dev_schema_target:
 	wget https://artemis-xyz.github.io/dbt/manifest.json && mv manifest.json manifests/manifest.json
 
 	# Compare prod manifest on feature branch with prod manifest on main
-	dbt build --select state:modified.body --state ./manifests/ --target prod
+	dbt build --select state:modified.body --state ./manifests/ --target prod --no-partial-parse
 
 	# Clean up
 	rm -rf manifests/

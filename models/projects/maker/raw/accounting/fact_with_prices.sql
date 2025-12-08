@@ -12,6 +12,8 @@ WITH unioned_data AS (
     /* Maker Accounting */
     SELECT ts, hash, code, value, 'DAI' AS token, 'Returned Workforce Expenses' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM {{ ref('fact_team_dai_burns') }}
     UNION ALL
+    SELECT ts, hash, code, value, 'DAI' AS token, 'SBE Burns' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM {{ ref('fact_maker_sbe_burns') }}
+    UNION ALL
     SELECT ts, hash, code, value, 'DAI' AS token, 'Liquidation Revenues/Expenses' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM {{ ref('fact_liquidation') }}
     UNION ALL
     SELECT ts, hash, code, value, 'DAI' AS token, 'Trading Revenues' AS descriptor, ilk FROM {{ ref('fact_trading_revenues') }}

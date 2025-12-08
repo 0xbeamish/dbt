@@ -23,14 +23,6 @@ with
         FROM {{ ref("dim_date_spine")}}
         WHERE date >= '2023-11-01' AND date < to_date(sysdate())
     )
-    
-    , kamino_tvl AS (
-        SELECT 
-            date, 
-            sum(usd_balance) AS tvl
-        FROM {{ ref("fact_kamino_tvl") }}
-        GROUP BY date
-    )
     , klend_fees_and_revenue AS (
        SELECT 
             date, 
