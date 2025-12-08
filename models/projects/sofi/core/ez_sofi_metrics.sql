@@ -1,17 +1,30 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="SOFI",
         database="sofi",
         schema="core",
-        alias="ez_metrics"
+        alias="ez_metrics",
+        incremental_strategy="merge",
+        unique_key="date",
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=false,
+        tags=["equities_ez_metrics"],
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
 
 with
     equities_metrics as (
         select
             date
+            , file_name
+            , fiscal_quarter
+            , fiscal_year
+            , concat(fiscal_quarter, fiscal_year) as fiscal_period
             , total_net_revenue
             , cost_of_operations
             , total_net_revenue - cost_of_operations as gross_profit
@@ -32,10 +45,10 @@ with
     )
     , pit_metrics as (
         select
-            total_net_revenue
+            total_net_revenue as revenue
             , cost_of_operations
             , total_net_revenue - cost_of_operations as gross_profit
-            , net_loss_income
+            , net_loss_income as net_income
             , adjusted_ebitda
             , cash_and_cash_equivalents
             , long_term_debt
@@ -49,6 +62,10 @@ with
     , equity_data as ({{get_equity_data_with_latest('SOFI')}})
 select
     date_spine.date
+    , file_name
+    , fiscal_quarter
+    , fiscal_year
+    , fiscal_period
     , 'sofi' as app
     , 'Financial Services' as category
 
@@ -87,19 +104,22 @@ select
     , eq_net_income / eq_revenue as eq_net_income_margin
 
     -- Latest Multiples (using most recent filing across all dates)
-    , (pit_metrics.total_net_revenue * 4) as eq_latest_revenue_annualized
-    , (pit_metrics.adjusted_ebitda * 4) as eq_latest_adjusted_ebitda_annualized
-    , ((pit_metrics.total_net_revenue - pit_metrics.cost_of_operations) * 4) as eq_latest_gross_profit_annualized
-    , (pit_metrics.net_loss_income * 4) as eq_latest_net_income_annualized
-    , (mc + (pit_metrics.long_term_debt + pit_metrics.other_debt) - pit_metrics.cash_and_cash_equivalents) as eq_latest_ev
-    , eq_latest_ev / eq_latest_revenue_annualized as eq_latest_ev_to_sales
-    , eq_latest_ev / eq_latest_gross_profit_annualized as eq_latest_ev_to_gross_profit
-    , eq_latest_ev / eq_latest_adjusted_ebitda_annualized as eq_latest_ev_to_adjusted_ebitda
-    , eq_latest_ev / eq_latest_net_income_annualized as eq_latest_ev_to_net_income
-    , mc / eq_latest_revenue_annualized as eq_latest_price_to_sales
-    , mc / eq_latest_adjusted_ebitda_annualized as eq_latest_price_to_adjusted_ebitda
-    , mc / eq_latest_net_income_annualized as eq_latest_price_to_earnings
-    , pit_metrics.net_loss_income / pit_metrics.outstanding_shares as eq_latest_earnings_per_share
+    , pit_metrics.revenue * 4 as latest_revenue_annualized
+    , pit_metrics.adjusted_ebitda * 4 as latest_adjusted_ebitda_annualized
+    , pit_metrics.gross_profit * 4 as latest_gross_profit_annualized
+    , pit_metrics.net_income * 4 as latest_net_income_annualized
+    , pit_metrics.gross_profit / pit_metrics.revenue as latest_gross_profit_margin
+    , pit_metrics.adjusted_ebitda / pit_metrics.revenue as latest_adjusted_ebitda_margin
+    , pit_metrics.net_income / pit_metrics.revenue as latest_net_income_margin
+    , (mc + (pit_metrics.long_term_debt + pit_metrics.other_debt) - pit_metrics.cash_and_cash_equivalents) as latest_ev
+    , latest_ev / latest_revenue_annualized as latest_ev_to_sales
+    , latest_ev / latest_gross_profit_annualized as latest_ev_to_gross_profit
+    , latest_ev / latest_adjusted_ebitda_annualized as latest_ev_to_adjusted_ebitda
+    , latest_ev / latest_net_income_annualized as latest_ev_to_net_income
+    , mc / latest_revenue_annualized as latest_price_to_sales
+    , mc / latest_adjusted_ebitda_annualized as latest_price_to_adjusted_ebitda
+    , mc / latest_net_income_annualized as latest_price_to_earnings
+    , pit_metrics.net_income / pit_metrics.outstanding_shares as latest_earnings_per_share
 
     -- Timestamp columns
     , sysdate() as created_on

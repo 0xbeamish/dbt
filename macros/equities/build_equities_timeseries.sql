@@ -1,4 +1,4 @@
-{% macro build_equities_timeseries(ticker, period) %}
+{% macro build_equities_timeseries(ticker, period, skip_scaling=false) %}
 
 {% set metrics = dbt_utils.get_column_values(
     ref('fact_publiccomps_data'), 'metric',
@@ -49,7 +49,7 @@
     'debt'
 ] %}
 
-{# Dynamic select list from pivoted table: scale most metrics by 1000 #}
+{# Dynamic select list from pivoted table: scale most metrics by 1000 unless skip_scaling is true #}
 {# Also build a mapping for final output column names #}
 {% set metric_select = [] %}
 {% set metric_col_map = {} %}
@@ -61,7 +61,7 @@
     {% endif %}
     {% do metric_col_map.update({m: col}) %}
     {% set m_norm = m | lower | replace(' ', '_') | replace('-', '_') %}
-    {% if m_norm in no_scale_metrics_normalized %}
+    {% if skip_scaling or m_norm in no_scale_metrics_normalized %}
         {% do metric_select.append('pm.' ~ col ~ ' as ' ~ col) %}
     {% else %}
         {% do metric_select.append('pm.' ~ col ~ ' * 1000 as ' ~ col) %}

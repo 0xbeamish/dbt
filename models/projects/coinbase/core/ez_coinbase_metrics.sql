@@ -67,7 +67,7 @@ with
             period_end_date as latest_filing_date
             , net_revenue + other_revenue as revenue
             , (net_revenue + other_revenue) - transaction_expense as gross_profit
-            , net_loss_income
+            , net_loss_income as net_income
             , adjusted_ebitda
             , adjusted_net_income
             , cash_and_cash_equivalents
@@ -114,7 +114,6 @@ select
     , coalesce(equities_metrics.long_term_debt, 0) + coalesce(equities_metrics.short_term_debt, 0) + coalesce(equities_metrics.convertible_notes_non_current, 0) + coalesce(equities_metrics.crypto_asset_borrowings_current, 0) as eq_total_debt
     , equities_metrics.outstanding_shares as eq_outstanding_shares
     , mc + coalesce(eq_total_debt, 0) - coalesce(eq_cash_and_cash_equivalents, 0) as eq_ev
-    , eq_ev / eq_outstanding_shares as eq_ev_per_share
 
     -- Derived Metrics
     , (eq_revenue * 4) as eq_revenue_annualized
@@ -136,6 +135,13 @@ select
     , eq_net_income / eq_revenue as eq_net_income_margin
 
     -- Latest Multiples (from most recent filing)
+    , pit_metrics.revenue * 4 as latest_revenue_annualized
+    , pit_metrics.adjusted_ebitda * 4 as latest_adjusted_ebitda_annualized
+    , pit_metrics.gross_profit * 4 as latest_gross_profit_annualized
+    , pit_metrics.net_income * 4 as latest_net_income_annualized
+    , pit_metrics.gross_profit / pit_metrics.revenue as latest_gross_profit_margin
+    , pit_metrics.adjusted_ebitda / pit_metrics.revenue as latest_adjusted_ebitda_margin
+    , pit_metrics.net_income / pit_metrics.revenue as latest_net_income_margin
     , equity_data.price * pit_metrics.outstanding_shares as latest_mc
     , latest_mc + (pit_metrics.long_term_debt + pit_metrics.short_term_debt + pit_metrics.convertible_notes_non_current + pit_metrics.crypto_asset_borrowings_current) - pit_metrics.cash_and_cash_equivalents as latest_ev
     , latest_ev / (pit_metrics.revenue * 4) as latest_ev_to_sales
@@ -143,7 +149,7 @@ select
     , latest_ev / (pit_metrics.gross_profit * 4) as latest_ev_to_gross_profit
     , latest_mc / (pit_metrics.revenue * 4) as latest_price_to_sales
     , latest_mc / (pit_metrics.adjusted_ebitda * 4) as latest_price_to_adjusted_ebitda
-    , latest_mc / (pit_metrics.net_loss_income * 4) as latest_price_to_earnings
+    , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
 
     -- CEX Metrics
     , cex_metrics.spot_volume

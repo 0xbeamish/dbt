@@ -21,6 +21,10 @@ with
     equities_metrics as (
         select
             date
+            , file_name
+            , fiscal_quarter
+            , fiscal_year
+            , concat(fiscal_quarter, fiscal_year) as fiscal_period
             , total_revenue as revenue
             , net_loss_income as net_income
             , adjusted_ebitda
@@ -56,6 +60,10 @@ with
     , equity_data as ({{get_equity_data_with_latest('FIGR')}})
 select
     cast(date_spine.date as date) as date
+    , file_name
+    , fiscal_quarter
+    , fiscal_year
+    , concat(fiscal_quarter, fiscal_year) as fiscal_period
     , 'figure_technologies' as app
     , 'Financial Services' as category
 
@@ -92,6 +100,13 @@ select
     , eq_net_income / eq_revenue as eq_net_income_margin
 
     -- Latest Multiples (from most recent filing)
+    , pit_metrics.revenue * 4 as latest_revenue_annualized
+    , pit_metrics.adjusted_ebitda * 4 as latest_adjusted_ebitda_annualized
+    , pit_metrics.gross_profit * 4 as latest_gross_profit_annualized
+    , pit_metrics.net_income * 4 as latest_net_income_annualized
+    , pit_metrics.gross_profit / pit_metrics.revenue as latest_gross_profit_margin
+    , pit_metrics.adjusted_ebitda / pit_metrics.revenue as latest_adjusted_ebitda_margin
+    , pit_metrics.net_income / pit_metrics.revenue as latest_net_income_margin
     , equity_data.price * pit_metrics.outstanding_shares as latest_mc
     , latest_mc + (coalesce(pit_metrics.long_term_debt, 0) + coalesce(pit_metrics.short_term_debt, 0)) - pit_metrics.cash_and_cash_equivalents as latest_ev
     , latest_ev / (pit_metrics.revenue * 4) as latest_ev_to_sales

@@ -21,6 +21,10 @@ with
     equities_metrics as (
         select
             date
+            , file_name
+            , fiscal_quarter
+            , fiscal_year
+            , concat(fiscal_quarter, fiscal_year) as fiscal_period
             , total_revenue as revenue
             , gross_profit
             , net_loss_income as net_income
@@ -58,7 +62,12 @@ with
     , equity_data as ({{get_equity_data_with_latest('NU')}})
 select
     cast(date_spine.date as date) as date
-    , 'nubank' as app
+    , 'NU' as ticker
+    , file_name
+    , fiscal_quarter
+    , fiscal_year
+    , fiscal_period
+    , 'nubank' as artemis_id
     , 'Financial Services' as category
 
     -- Equity Price Data
@@ -96,6 +105,13 @@ select
     , eq_net_income / eq_revenue as eq_net_income_margin
 
     -- Latest Multiples (from most recent filing)
+    , pit_metrics.revenue * 4 as latest_revenue_annualized
+    , pit_metrics.ebitda * 4 as latest_ebitda_annualized
+    , pit_metrics.gross_profit * 4 as latest_gross_profit_annualized
+    , pit_metrics.net_income * 4 as latest_net_income_annualized
+    , pit_metrics.gross_profit / pit_metrics.revenue as latest_gross_profit_margin
+    , pit_metrics.ebitda / pit_metrics.revenue as latest_ebitda_margin
+    , pit_metrics.net_income / pit_metrics.revenue as latest_net_income_margin
     , equity_data.price * pit_metrics.outstanding_shares as latest_mc
     , latest_mc + (coalesce(pit_metrics.long_term_debt, 0) + coalesce(pit_metrics.deposits_debt, 0)) - pit_metrics.cash_and_cash_equivalents as latest_ev
     , latest_ev / nullif(pit_metrics.revenue * 4, 0) as latest_ev_to_sales

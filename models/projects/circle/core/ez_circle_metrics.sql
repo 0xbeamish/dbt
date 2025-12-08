@@ -1,18 +1,30 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="CIRCLE",
         database="circle",
         schema="core",
         alias="ez_metrics",
+        incremental_strategy="merge",
+        unique_key="date",
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=false,
         tags=["equities_ez_metrics"]
     )
 }}
+
+{% set backfill_date = var("backfill_date", None) %}
 
 with
     equities_metrics as (
         select
             date
+            , file_name
+            , fiscal_quarter
+            , fiscal_year
+            , concat(fiscal_quarter, fiscal_year) as fiscal_period
             , total_revenue as revenue
             , gross_profit
             , net_loss_income as net_income
@@ -20,7 +32,6 @@ with
             , cash_and_cash_equivalents
             , convertible_debt_current
             , convertible_notes_non_current
-            , convertible_notes_current
             , outstanding_shares
             , weighted_average_ordinary_shares_outstanding_basic
             , weighted_average_ordinary_shares_outstanding_diluted
@@ -41,7 +52,6 @@ with
             , cash_and_cash_equivalents
             , convertible_debt_current
             , convertible_notes_non_current
-            , convertible_notes_current
             , outstanding_shares
             , weighted_average_ordinary_shares_outstanding_basic
             , weighted_average_ordinary_shares_outstanding_diluted
@@ -51,7 +61,12 @@ with
     , equity_data as ({{get_equity_data_with_latest('CRCL')}})
 select
     cast(date_spine.date as date) as date
-    , 'circle' as app
+    , 'CRCL' as ticker
+    , file_name
+    , fiscal_quarter
+    , fiscal_year
+    , fiscal_period
+    , 'circle' as artemis_id
     , 'Financial Services' as category
 
     -- Equity Price Data
@@ -66,7 +81,7 @@ select
     , equities_metrics.adjusted_ebitda as eq_adjusted_ebitda
     , equities_metrics.outstanding_shares as eq_outstanding_shares
     , equities_metrics.cash_and_cash_equivalents as eq_cash_and_cash_equivalents
-    , (equities_metrics.convertible_debt_current + coalesce(equities_metrics.convertible_notes_non_current, 0) + coalesce(equities_metrics.convertible_notes_current, 0)) as eq_total_debt
+    , (equities_metrics.convertible_debt_current + coalesce(equities_metrics.convertible_notes_non_current, 0)) as eq_total_debt
     , mc + coalesce(eq_total_debt, 0) - coalesce(eq_cash_and_cash_equivalents, 0) as eq_ev
 
     -- Derived Metrics
@@ -89,8 +104,15 @@ select
     , eq_net_income / eq_revenue as eq_net_income_margin
 
     -- Latest Multiples (from most recent filing)
+    , pit_metrics.revenue * 4 as latest_revenue_annualized
+    , pit_metrics.adjusted_ebitda * 4 as latest_adjusted_ebitda_annualized
+    , pit_metrics.gross_profit * 4 as latest_gross_profit_annualized
+    , pit_metrics.net_income * 4 as latest_net_income_annualized
+    , pit_metrics.gross_profit / pit_metrics.revenue as latest_gross_profit_margin
+    , pit_metrics.adjusted_ebitda / pit_metrics.revenue as latest_adjusted_ebitda_margin
+    , pit_metrics.net_income / pit_metrics.revenue as latest_net_income_margin
     , equity_data.price * pit_metrics.outstanding_shares as latest_mc
-    , latest_mc + (coalesce(pit_metrics.convertible_debt_current, 0) + coalesce(pit_metrics.convertible_notes_non_current, 0) + coalesce(pit_metrics.convertible_notes_current, 0)) - pit_metrics.cash_and_cash_equivalents as latest_ev
+    , latest_mc + (coalesce(pit_metrics.convertible_debt_current, 0) + coalesce(pit_metrics.convertible_notes_non_current, 0)) - pit_metrics.cash_and_cash_equivalents as latest_ev
     , latest_ev / (pit_metrics.revenue * 4) as latest_ev_to_sales
     , latest_ev / (pit_metrics.adjusted_ebitda * 4) as latest_ev_to_adjusted_ebitda
     , latest_ev / (pit_metrics.gross_profit * 4) as latest_ev_to_gross_profit
