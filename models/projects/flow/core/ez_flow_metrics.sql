@@ -1,4 +1,3 @@
---depends_on: {{ ref("fact_flow_nft_trading_volume") }}
 {{
     config(
         materialized="incremental",
@@ -19,18 +18,18 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with fees_revenue_data as (
-    select 
-        date, 
-        total_fees_usd as fees, 
+    select
+        date,
+        total_fees_usd as fees,
         fees_burned_usd as revenue
     from {{ ref("fact_flow_fees_revs") }}
 )
 ,    dau_txn_data as (
-    select 
-        date, 
-        chain, 
-        daa as dau, 
-        txns 
+    select
+        date,
+        chain,
+        daa as dau,
+        txns
     from {{ ref("fact_flow_daa_txns") }}
 )
 , daily_supply_data as (
@@ -61,7 +60,7 @@ with fees_revenue_data as (
 ,    market_metrics as ({{ get_coingecko_metrics("flow") }})
 ,    defillama_data as ({{ get_defillama_metrics("flow") }})
 ,    github_data as ({{ get_github_metrics("flow") }})
-,    nft_metrics as ({{ get_nft_metrics("flow") }})
+,    nft_metrics as (select date, nft_trading_volume from pc_dbt_db.prod.fact_flow_nft_trading_volume)
 
 select
     date_spine.date

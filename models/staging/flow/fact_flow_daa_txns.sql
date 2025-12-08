@@ -4,7 +4,7 @@ select
     count(distinct authorizers) as daa,
     count(distinct tx_id) as txns,
     'flow' as chain
-from {{ source('FLOW_FLIPSIDE', 'fact_transactions') }}
+from {{ source('FLOW_FLIPSIDE_OSS', 'fact_transactions') }}
 where tx_succeeded = TRUE and date is not null
 group by date
 

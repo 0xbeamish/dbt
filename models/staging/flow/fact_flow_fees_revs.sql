@@ -6,7 +6,7 @@ with
             date_trunc('day', block_timestamp) as block_date,
             event_type,
             sum(event_data:amount::float) as total_fees
-        from {{ source('FLOW_FLIPSIDE', 'fact_events') }}
+        from {{ source('FLOW_FLIPSIDE_OSS', 'fact_events') }}
         where event_type = 'FeesDeducted'
         group by block_date, event_type
     ),
@@ -15,7 +15,7 @@ with
             date_trunc('day', block_timestamp) as block_date,
             event_type,
             sum(event_data:feesburned::float) as fees_burned
-        from {{ source('FLOW_FLIPSIDE', 'fact_events') }}
+        from {{ source('FLOW_FLIPSIDE_OSS', 'fact_events') }}
         where event_type = 'EpochTotalRewardsPaid'
         group by block_date, event_type
     ),

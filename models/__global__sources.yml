@@ -314,25 +314,12 @@ sources:
 
 # FLOW
 
-  - name: FLOW_FLIPSIDE
+  - name: FLOW_FLIPSIDE_OSS
     schema: core
     database: flow_flipside
     tables:
       - name: fact_events
       - name: fact_transactions
-
-  - name: FLOW_FLIPSIDE_NFT
-    schema: nft
-    database: flow_flipside
-    tables:
-      - name: ez_nft_sales
-
-  - name: FLOW_FLIPSIDE_PRICE
-    schema: price
-    database: flow_flipside
-    tables:
-      - name: ez_prices_hourly
-
 
 # GNOSIS
   - name: GNOSIS_FLIPSIDE
