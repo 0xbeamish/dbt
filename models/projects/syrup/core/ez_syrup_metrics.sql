@@ -1,3 +1,5 @@
+--depends_on: {{ ref("ez_maple_metrics") }}
+
 {{ 
     config(
         materialized='incremental',
@@ -63,9 +65,8 @@ SELECT
     , buybacks_native * market_metrics.price AS buybacks
     
     -- Financial Statements
-    , treasury_fee_allocation as passive_revenue
-    , staking_fee_allocation as active_revenue
-    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) as revenue
+    , revenue as passive_revenue
+    , revenue as revenue
     , token_incentives
     , total_expenses
     , revenue - (token_incentives + total_expenses) as earnings
