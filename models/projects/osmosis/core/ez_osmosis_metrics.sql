@@ -32,17 +32,15 @@ with
             sum(fees) as fees,
             sum(revenue) as revenue,
             'osmosis' as chain
-        from
-            (
-                {{
-                    dbt_utils.union_relations(
-                        relations=[
-                            ref("fact_osmosis_daa_txns"),
-                            ref("fact_osmosis_gas_gas_usd_fees_revenue"),
-                        ]
-                    )
-                }}
-            )
+        from (
+            select
+                *
+            from pc_dbt_db.prod.fact_osmosis_daa_txns
+            union all
+            select
+                *
+            from pc_dbt_db.prod.fact_osmosis_gas_gas_usd_fees_revenue
+        )
         group by 1
     ),
     market_data as ({{ get_coingecko_metrics("osmosis") }}),
@@ -59,10 +57,10 @@ with
         , filled_data as (
             select
                 date,
-                COALESCE(sparse_data.dex_volumes, 
+                COALESCE(sparse_data.dex_volumes,
                     LAST_VALUE(sparse_data.dex_volumes IGNORE NULLS) OVER (ORDER BY date ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
                     ) as dex_volumes,
-                COALESCE(sparse_data.tvl, 
+                COALESCE(sparse_data.tvl,
                     LAST_VALUE(sparse_data.tvl IGNORE NULLS) OVER (ORDER BY date ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
                     ) as tvl
             from sparse_data

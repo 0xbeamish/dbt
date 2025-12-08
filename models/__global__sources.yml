@@ -412,27 +412,6 @@ sources:
       - name: ez_asset_metadata
       - name: ez_prices_hourly
 
-# OSMOSIS
-
-  - name: OSMOSIS_FLIPSIDE
-    schema: core
-    database: osmosis_flipside
-    tables:
-      - name: dim_tokens
-      - name: fact_transactions
-
-  - name: OSMOSIS_FLIPSIDE_DEFI
-    schema: defi
-    database: osmosis_flipside
-    tables:
-      - name: fact_pool_fee_day
-
-  - name: OSMOSIS_FLIPSIDE_PRICE
-    schema: price
-    database: osmosis_flipside
-    tables:
-      - name: ez_prices
-
 # POLYGON
 
   - name: POLYGON_FLIPSIDE

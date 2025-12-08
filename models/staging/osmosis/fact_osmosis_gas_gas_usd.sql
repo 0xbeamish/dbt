@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="date") }}
+{{ config(materialized="incremental", unique_key="date", enabled=False) }}
 
 with
     coingecko_eth_price as (
