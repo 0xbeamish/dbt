@@ -2,7 +2,7 @@
 with
     min_date as (
         select dateadd(day, -3, min(to_timestamp(block_timestamp))::date) date
-        from {{ source('GNOSIS_FLIPSIDE', 'fact_transactions') }}
+        from {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_transactions') }}
     ),
     prices as (
         select date_trunc('day', hour) as price_date, avg(price) as price
@@ -19,7 +19,7 @@ with
             count(*) as txns,
             sum(tx_fee) gas,
             'gnosis' as chain
-        from {{ source('GNOSIS_FLIPSIDE', 'fact_transactions') }}
+        from {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_transactions') }}
         group by 1
     )
 select results.*, results.gas * price as gas_usd

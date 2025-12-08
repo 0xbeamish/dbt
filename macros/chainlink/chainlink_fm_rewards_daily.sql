@@ -16,7 +16,7 @@ with
         {% elif chain == "ethereum" %}
             {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
         {% elif chain == "gnosis" %}
-            {{ source('GNOSIS_FLIPSIDE', 'ez_token_transfers') }}
+            {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_token_transfers') }}
         {% elif chain == "optimism" %}
             {{ source('OPTIMISM_FLIPSIDE', 'ez_token_transfers') }}
         {% elif chain == "polygon" %}

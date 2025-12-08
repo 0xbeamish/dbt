@@ -8,7 +8,7 @@
                 decoded_log:"token0"::string as token0,
                 decoded_log:"token1"::string as token1,
                 {{ fees }}/ 1E6 as fee
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "avalanche" %}
@@ -20,7 +20,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
@@ -37,7 +37,7 @@
         ),
         all_pool_events as (
             select t2.*, t1.tx_hash, t1.block_number, t1.decoded_log, t1.block_timestamp, t1.event_index
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "avalanche" %}
@@ -49,7 +49,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %} t1
@@ -80,7 +80,7 @@
                 token0_in_amount * fee as token0_in_fee,
                 token0_out_amount * fee as token0_out_fee,
                 token1_in_amount * fee as token1_in_fee,
-                token1_out_amount * fee as token1_out_fee, 
+                token1_out_amount * fee as token1_out_fee,
                 fee as fee_percent
             from all_pool_events
         ),
@@ -171,7 +171,7 @@
                 {% elif chain == "ethereum" %}
                     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "gnosis" %}
-                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {{ ref('fact_gnosis_hourly_prices') }}
                 {% elif chain == "polygon" %}
                     {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% endif %} t2
@@ -188,7 +188,7 @@
                 {% elif chain == "ethereum" %}
                     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "gnosis" %}
-                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {{ ref('fact_gnosis_hourly_prices') }}
                 {% elif chain == "polygon" %}
                     {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% endif %} t3
@@ -254,15 +254,15 @@
             from filtered_pairs
         ),
         traces as (
-            select 
-                t1.*, 
+            select
+                t1.*,
                 {% if chain in ("arbitrum") %}
                     t3.gas_price_paid as gas_price,
                 {% else %}
                     t3.gas_price,
                 {% endif %}
                 ROW_NUMBER() OVER (PARTITION by t1.tx_hash, t1.to_address ORDER BY t1.trace_index) AS row_number
-            from  
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'fact_traces') }}
             {% elif chain == "avalanche" %}
@@ -274,15 +274,15 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'fact_traces') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_traces') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'fact_traces') }}
             {% endif %} t1
-            inner join filtered_pairs t2 on 
-                t1.tx_hash = t2.tx_hash 
+            inner join filtered_pairs t2 on
+                t1.tx_hash = t2.tx_hash
                 and lower(t1.to_address) = lower(t2.pool)
                 and substr(t1.input, 0, 10) = '0x022c0d9f' --Swap function V2
-            left join 
+            left join
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'fact_transactions') }}
             {% elif chain == "avalanche" %}
@@ -294,7 +294,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'fact_transactions') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'fact_transactions') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_transactions') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'fact_transactions') }}
             {% endif %} t3 on t1.tx_hash = t3.tx_hash
@@ -332,7 +332,7 @@
         gas_price * gas_used as raw_gas_cost_native,
         raw_gas_cost_native / 1e9 as gas_cost_native
     from events
-    left join traces on 
+    left join traces on
         events.tx_hash = traces.tx_hash
         and events.pool = traces.to_address
         and events.row_number = traces.row_number

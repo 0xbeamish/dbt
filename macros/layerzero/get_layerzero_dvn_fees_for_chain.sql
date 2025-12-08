@@ -18,13 +18,13 @@ WITH fee_exploded AS (
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == "optimism" %}
                 {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %},
-            LATERAL FLATTEN(input => decoded_log['fees']) 
+            LATERAL FLATTEN(input => decoded_log['fees'])
         WHERE
             event_name = 'DVNFeePaid'
         {% if is_incremental() %}
@@ -42,7 +42,7 @@ WITH fee_exploded AS (
                 fee_exploded
             GROUP BY
                 date
-        ), 
+        ),
         prices AS (
             SELECT
                 date(hour) AS date,
@@ -61,13 +61,13 @@ WITH fee_exploded AS (
                 {% elif chain == "ethereum" %}
                     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "gnosis" %}
-                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {{ ref('fact_gnosis_hourly_prices') }}
                 {% elif chain == "optimism" %}
                     {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "polygon" %}
                     {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% endif %}
-            WHERE 
+            WHERE
                 is_native = True
                 {% if chain == 'gnosis' %}
                     AND symbol = 'XDAI'
@@ -79,7 +79,7 @@ WITH fee_exploded AS (
             t.total_fees_native,
             p.price,
             t.total_fees_native * p.price AS total_fees_usd,
-            '{{chain}}' as chain  
+            '{{chain}}' as chain
         FROM
             total_fees_native t
         INNER JOIN

@@ -128,7 +128,7 @@
         distinct_dates as (
             select distinct
                 block_timestamp::date as raw_date
-            from {{ source('GNOSIS_FLIPSIDE', 'fact_transactions') }}
+            from {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_transactions') }}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -137,7 +137,7 @@
             select distinct
                 block_timestamp::date as raw_date
                 , from_address as from_address
-            from {{ source('GNOSIS_FLIPSIDE', 'fact_transactions') }}
+            from {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_transactions') }}
             where from_address is not null
         ),
     {% elif chain == 'sei_evm' %}

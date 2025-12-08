@@ -1,11 +1,11 @@
 {% macro get_layerzero_executor_fees_for_chain(chain) %}
 
-    WITH 
+    WITH
         fee_exploded AS (
-            SELECT 
+            SELECT
                 date(block_timestamp) as date,
                 SUM(PC_DBT_DB.PROD.HEX_TO_INT(substr(data, 67, 64))::number / 1e18) as eth_amount
-            FROM 
+            FROM
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
             {% elif chain == "avalanche" %}
@@ -19,7 +19,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'fact_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_event_logs') }}
             {% elif chain == "optimism" %}
                 {{ source('OPTIMISM_FLIPSIDE', 'fact_event_logs') }}
             {% elif chain == "polygon" %}
@@ -52,13 +52,13 @@
                 {% elif chain == "ethereum" %}
                     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "gnosis" %}
-                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {{ ref('fact_gnosis_hourly_prices') }}
                 {% elif chain == "optimism" %}
                     {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "polygon" %}
                     {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% endif %}
-            WHERE 
+            WHERE
                 is_native = True
             GROUP BY 1
         )
@@ -67,7 +67,7 @@
             f.eth_amount,
             p.price,
             f.eth_amount * p.price AS total_fees_usd,
-            '{{chain}}' as chain  
+            '{{chain}}' as chain
         FROM
             fee_exploded f
         INNER JOIN

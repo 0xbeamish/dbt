@@ -18,7 +18,7 @@
         {% elif chain == "ethereum" %}
             {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
         {% elif chain == "gnosis" %}
-            {{ source('GNOSIS_FLIPSIDE', 'fact_event_logs') }}
+            {{ source('GNOSIS_FLIPSIDE_OSS', 'fact_event_logs') }}
         {% elif chain == "optimism" %}
             {{ source('OPTIMISM_FLIPSIDE', 'fact_event_logs') }}
         {% elif chain == "polygon" %}
@@ -35,5 +35,5 @@
         from {{ this }}
         )
     {% endif %}
-    group by 1 
+    group by 1
 {% endmacro %}

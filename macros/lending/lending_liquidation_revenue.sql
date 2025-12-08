@@ -1,7 +1,7 @@
 {% macro aave_liquidation_revenue(chain, protocol, contract_address) %}
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , {% if chain in ['plasma', 'linea'] %}transaction_hash as tx_hash{% else %}tx_hash{% endif %}
         , event_index
@@ -14,7 +14,7 @@ liquidator_events as (
     {% if chain in ['plasma', 'linea'] %}
     from {{ ref('fact_' ~ chain ~ '_decoded_events')}}
     {% else %}
-    from 
+    from
     {% if chain == "arbitrum" %}
         {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "avalanche" %}
@@ -26,7 +26,7 @@ liquidator_events as (
     {% elif chain == "ethereum" %}
         {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "gnosis" %}
-        {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
     {% elif chain == "optimism" %}
         {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "polygon" %}
@@ -71,7 +71,7 @@ left join prices debt_price
 
 {% else %}
 
-left join 
+left join
 {% if chain == "arbitrum" %}
     {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 {% elif chain == "avalanche" %}
@@ -83,7 +83,7 @@ left join
 {% elif chain == "ethereum" %}
     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 {% elif chain == "gnosis" %}
-    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {{ ref('fact_gnosis_hourly_prices') }}
 {% elif chain == "optimism" %}
     {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 {% elif chain == "polygon" %}
@@ -91,7 +91,7 @@ left join
 {% endif %} collateral_price
     on lower(collateral_asset) = lower(collateral_price.token_address)
         and date_trunc(hour, block_timestamp) = hour
-left join 
+left join
 {% if chain == "arbitrum" %}
     {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 {% elif chain == "avalanche" %}
@@ -103,7 +103,7 @@ left join
 {% elif chain == "ethereum" %}
     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 {% elif chain == "gnosis" %}
-    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+    {{ ref('fact_gnosis_hourly_prices') }}
 {% elif chain == "optimism" %}
     {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
 {% elif chain == "polygon" %}

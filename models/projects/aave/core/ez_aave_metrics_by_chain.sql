@@ -18,7 +18,7 @@ with
         select * from {{ref("fact_aave_v3_avalanche_deposits_borrows_lender_revenue")}}
         union all
         select * from {{ref("fact_aave_v3_base_deposits_borrows_lender_revenue")}}
-        union all 
+        union all
         select * from {{ref("fact_aave_v3_bsc_deposits_borrows_lender_revenue")}}
         union all
         select * from {{ref("fact_aave_v2_ethereum_deposits_borrows_lender_revenue")}}
@@ -63,8 +63,6 @@ with
         union all
         select * from {{ref("fact_aave_v3_ethereum_flashloan_fees")}}
         union all
-        select * from {{ref("fact_aave_v3_gnosis_flashloan_fees")}}
-        union all
         select * from {{ref("fact_aave_v3_optimism_flashloan_fees")}}
         union all
         select * from {{ref("fact_aave_v2_polygon_flashloan_fees")}}
@@ -72,7 +70,7 @@ with
         select * from {{ref("fact_aave_v3_polygon_flashloan_fees")}}
     )
     , aave_flashloan_fees as (
-        select 
+        select
             date
             , chain
             , sum(amount_usd) as flashloan_fees
@@ -107,7 +105,7 @@ with
         select * from {{ref("fact_aave_v3_linea_liquidation_revenue")}}
     )
     , aave_liquidation_supply_side_revenue as (
-        select 
+        select
             date
             , chain
             , sum(liquidation_revenue) as liquidation_revenue
@@ -169,7 +167,7 @@ with
         group by 1, 2
     )
     , aave_ecosystem_incentives as (
-        select 
+        select
             date
             , chain
             , sum(amount_usd) as ecosystem_incentives
@@ -200,7 +198,7 @@ with
         from {{ ref("fact_aave_gho_treasury_revenue")}}
         group by 1, 2
     )
-   
+
 select
     aave_outstanding_supply_net_deposits_deposit_revenue.date
     , chain
@@ -225,14 +223,14 @@ select
     , trading_fees as dao_treasury_fee_allocation
     , gho_revenue as gho_treasury_fee_allocation
     , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as treasury_fee_allocation
-    
+
     -- Financial Statements
     , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as revenue
     , ecosystem_incentives
     , safety_incentives
     , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
-    
+
     -- Treasury Metrics
     , treasury_value as treasury
     , treasury_value_native as own_token_treasury

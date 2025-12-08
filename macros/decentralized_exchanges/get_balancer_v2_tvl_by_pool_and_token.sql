@@ -1,11 +1,11 @@
 {% macro get_balancer_v2_tvl_by_pool_and_token(chain) %}
-    
+
     WITH pool_balance_changed AS (
         SELECT
             block_timestamp,
             e.pool_id,
             e.token_address,
-            token_delta / pow(10, 
+            token_delta / pow(10,
                 coalesce(
                     p.decimals
                     ,18)
@@ -13,13 +13,13 @@
                     as token_delta
         FROM
             {{ ref('fact_balancer_v2_' ~ chain ~ '_PoolBalanceChanged_evt') }} e
-            LEFT JOIN 
+            LEFT JOIN
                 {% if chain == 'arbitrum' %}
                     {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == 'ethereum' %}
                     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == 'gnosis' %}
-                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {{ ref('fact_gnosis_hourly_prices') }}
                 {% elif chain == 'polygon' %}
                     {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% endif %} p on p.hour = date_trunc('hour', block_timestamp)
@@ -40,17 +40,17 @@
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == 'gnosis' %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == 'polygon' %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
-            LEFT JOIN 
+            LEFT JOIN
                 {% if chain == 'arbitrum' %}
                     {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == 'ethereum' %}
                     {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == 'gnosis' %}
-                    {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                    {{ ref('fact_gnosis_hourly_prices') }}
                 {% elif chain == 'polygon' %}
                     {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% endif %} p on p.hour = date_trunc('hour', block_timestamp)
@@ -182,7 +182,7 @@
             ELSE p.symbol
             END AS token,
         native_balance as token_balance,
-        CASE 
+        CASE
             WHEN b.token_address = lower('0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0') and date < '2021-10-08' -- No WSETH pricing data before '2021-10-08', so default to STETH
                 THEN steth.price
             ELSE
@@ -191,24 +191,24 @@
         native_balance * token_price as tvl_token_adjusted
     FROM
         filled_balances b
-        LEFT JOIN 
+        LEFT JOIN
             {% if chain == 'arbitrum' %}
                 {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'gnosis' %}
-                {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {{ ref('fact_gnosis_hourly_prices') }}
             {% elif chain == 'polygon' %}
                 {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %} p on p.hour = date
         and p.token_address = b.token_address
-        LEFT JOIN 
+        LEFT JOIN
             {% if chain == 'arbitrum' %}
                 {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'gnosis' %}
-                {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {{ ref('fact_gnosis_hourly_prices') }}
             {% elif chain == 'polygon' %}
                 {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %} steth on steth.token_address = lower('0xae7ab96520de3a18e5e111b5eaab095312d7fe84') and steth.hour = date

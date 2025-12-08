@@ -1,11 +1,11 @@
 {% macro aave_v3_reserve_factor_revenue(chain, contract_address, protocol) %}
 with
 revenue_events as (
-    select 
+    select
         block_timestamp
         , decoded_log:reserve::string as token_address
         , decoded_log:amountMinted::float as amount
-    from 
+    from
     {% if chain == "arbitrum" %}
         {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "avalanche" %}
@@ -17,7 +17,7 @@ revenue_events as (
     {% elif chain == "ethereum" %}
         {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "gnosis" %}
-        {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+        {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
     {% elif chain == "optimism" %}
         {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
     {% elif chain == "polygon" %}
@@ -33,7 +33,7 @@ revenue_events as (
         , (amount / pow(10, decimals)) as amount_nominal
         , amount_nominal * price as amount_usd
     from revenue_events
-    left join 
+    left join
     {% if chain == "arbitrum" %}
         {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     {% elif chain == "avalanche" %}
@@ -45,17 +45,17 @@ revenue_events as (
     {% elif chain == "ethereum" %}
         {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     {% elif chain == "gnosis" %}
-        {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+        {{ ref('fact_gnosis_hourly_prices') }}
     {% elif chain == "optimism" %}
         {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     {% elif chain == "polygon" %}
         {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
     {% endif %} p
-        on date_trunc(hour, block_timestamp) = hour 
+        on date_trunc(hour, block_timestamp) = hour
         and lower(revenue_events.token_address) = lower(p.token_address)
 )
 
-select 
+select
     date
     , '{{chain}}' as chain
     , '{{protocol}}' as protocol
@@ -74,7 +74,7 @@ with
         select distinct
             decoded_log:streamId::number as stream_id
             , decoded_log:tokenAddress::string as token_address
-        from 
+        from
         {% if chain == "avalanche" %}
             {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% elif chain == "ethereum" %}
@@ -90,7 +90,7 @@ with
             block_timestamp
             , decoded_log:streamId::number as stream_id
             , decoded_log:amount::float as amount
-        from 
+        from
         {% if chain == "avalanche" %}
             {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% elif chain == "ethereum" %}
@@ -109,7 +109,7 @@ with
             , coalesce(amount_nominal * price, 0) as amount_usd
         from withdraw_from_stream_events
         left join dim_streams on dim_streams.stream_id = withdraw_from_stream_events.stream_id
-        left join 
+        left join
         {% if chain == "avalanche" %}
             {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         {% elif chain == "ethereum" %}
@@ -117,7 +117,7 @@ with
         {% elif chain == "polygon" %}
             {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
         {% endif %} p
-            on date_trunc(hour, block_timestamp) = hour 
+            on date_trunc(hour, block_timestamp) = hour
             and lower(dim_streams.token_address) = lower(p.token_address)
     )
 select

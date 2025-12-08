@@ -5,7 +5,7 @@
                 decoded_log:"pair"::string as pool,
                 decoded_log:"token0"::string as token0,
                 decoded_log:"token1"::string as token1
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "avalanche" %}
@@ -17,7 +17,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
@@ -33,7 +33,7 @@
                 t1.block_number,
                 t1.decoded_log,
                 t1.block_timestamp
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "avalanche" %}
@@ -45,7 +45,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %} t1
@@ -107,7 +107,7 @@
                 {% elif chain == "ethereum" %}
                     {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
                 {% elif chain == "gnosis" %}
-                    {{ source('GNOSIS_FLIPSIDE', 'dim_contracts') }}
+                    {{ source('GNOSIS_FLIPSIDE_OSS', 'dim_contracts') }}
                 {% elif chain == "polygon" %}
                     {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
                 {% endif %} t2
@@ -124,7 +124,7 @@
                 {% elif chain == "ethereum" %}
                     {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
                 {% elif chain == "gnosis" %}
-                    {{ source('GNOSIS_FLIPSIDE', 'dim_contracts') }}
+                    {{ source('GNOSIS_FLIPSIDE_OSS', 'dim_contracts') }}
                 {% elif chain == "polygon" %}
                     {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
                 {% endif %} t3
@@ -195,7 +195,7 @@
         ),
         average_token_price_per_day as (
             select trunc(hour, 'day') as date, token_address, symbol, avg(price) as price
-            from 
+            from
             {% if chain == "arbitrum" %}
                 {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == "avalanche" %}
@@ -207,7 +207,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {{ ref('fact_gnosis_hourly_prices') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %}

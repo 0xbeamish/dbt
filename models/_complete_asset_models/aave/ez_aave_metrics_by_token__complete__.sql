@@ -1,3 +1,4 @@
+{{ config(enabled=False ) }}
 
 -- Liquidation Revenue can not be calculated by token. This is becuase the revenue is based on
 -- the difference between the collateral revieved and the debt repaid
@@ -10,11 +11,11 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
             select *
             from landing_database.prod_landing.raw_aave_v3_lending_arbitrum
             union all
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_arbitrum_borrows_deposits_revenue
     ),
@@ -68,12 +69,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x8145eddDf43f50276641b55bd3AD95944510021E')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -84,7 +85,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -114,14 +115,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -136,7 +137,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -155,11 +156,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_arbitrum_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'arbitrum' as chain
@@ -190,7 +191,7 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v2_avalanche_borrows_deposits_revenue
     ),
@@ -244,12 +245,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x230B618aD4C475393A7239aE03630042281BD86e')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -260,7 +261,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -290,14 +291,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -312,7 +313,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -331,11 +332,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v2_avalanche_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'avalanche' as chain
@@ -366,7 +367,7 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_avalanche_borrows_deposits_revenue
     ),
@@ -420,12 +421,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x8145eddDf43f50276641b55bd3AD95944510021E')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -436,7 +437,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -466,14 +467,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -488,7 +489,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -507,11 +508,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_avalanche_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'avalanche' as chain
@@ -542,7 +543,7 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_base_borrows_deposits_revenue
     ),
@@ -596,12 +597,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x5731a04B1E775f0fdd454Bf70f3335886e9A96be')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -612,7 +613,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -642,14 +643,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -664,7 +665,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -683,11 +684,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_base_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'base' as chain
@@ -718,7 +719,7 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_bsc_borrows_deposits_revenue
     ),
@@ -772,12 +773,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x67bdF23C7fCE7C65fF7415Ba3F2520B45D6f9584')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -788,7 +789,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -818,14 +819,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -840,7 +841,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -859,11 +860,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_bsc_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'bsc' as chain
@@ -894,11 +895,11 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
             select *
             from landing_database.prod_landing.raw_aave_v2_lending_ethereum
             union all
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v2_ethereum_borrows_deposits_revenue
     ),
@@ -952,12 +953,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x311Bb771e4F8952E6Da169b425E7e92d6Ac45756')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -968,7 +969,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -998,14 +999,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -1020,7 +1021,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -1039,11 +1040,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v2_ethereum_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'ethereum' as chain
@@ -1074,11 +1075,11 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
             select *
             from landing_database.prod_landing.raw_aave_v3_lending_ethereum
             union all
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_ethereum_borrows_deposits_revenue
     ),
@@ -1132,12 +1133,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x64b761D848206f447Fe2dd461b0c635Ec39EbB27')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -1148,7 +1149,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -1178,14 +1179,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -1200,7 +1201,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -1219,11 +1220,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_ethereum_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'ethereum' as chain
@@ -1254,7 +1255,7 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_gnosis_borrows_deposits_revenue
     ),
@@ -1302,29 +1303,29 @@ with
             , avg(decoded_log:stableBorrowRate::float / 1e27) as stable_borrow_rate
             , avg(decoded_log:variableBorrowIndex::float / 1e27) as borrow_index
             , avg(decoded_log:liquidityIndex::float / 1e27) as liquidity_index
-        from {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+        from {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
         where contract_address = lower('0xb50201558B00496A145fE76f7424749556E326D8')
             and event_name = 'ReserveDataUpdated'
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+        from {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x7304979ec9E4EaA0273b6A037a31c4e9e5A75D16')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
     )
     , dates as (
         select distinct block_timestamp::date as date
-        from {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+        from {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -1354,14 +1355,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -1376,7 +1377,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -1395,11 +1396,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_gnosis_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'gnosis' as chain
@@ -1430,7 +1431,7 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_optimism_borrows_deposits_revenue
     ),
@@ -1484,7 +1485,7 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
@@ -1500,7 +1501,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -1530,14 +1531,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -1552,7 +1553,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -1571,11 +1572,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_optimism_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'optimism' as chain
@@ -1606,11 +1607,11 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
             select *
             from landing_database.prod_landing.raw_aave_v2_lending_polygon
             union all
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v2_polygon_borrows_deposits_revenue
     ),
@@ -1664,12 +1665,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x8dff5e27ea6b7ac08ebfdf9eb090f32ee9a30fcf')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -1680,7 +1681,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -1710,14 +1711,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -1732,7 +1733,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -1751,11 +1752,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v2_polygon_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'polygon' as chain
@@ -1786,11 +1787,11 @@ with
     unioned as (
         --Earlier this year aave data was borked. In order to heal the data without doing a complete backfill
         --we pull from the older avve tables. The extract logic is the exact same as the current table (raw_table)
-        
+
             select *
             from landing_database.prod_landing.raw_aave_v3_lending_polygon
             union all
-        
+
         select *
         from LANDING_DATABASE.PROD_LANDING.raw_aave_v3_polygon_borrows_deposits_revenue
     ),
@@ -1844,12 +1845,12 @@ with
         group by 1, 2
     )
     , reserve_factor_data as (
-        select 
+        select
             block_timestamp::date as date
             , decoded_log:asset::string as reserve
             , max(coalesce(decoded_log:newReserveFactor::number, decoded_log:factor::number)) / 1E4 as reserve_factor
             , max(decoded_log:oldReserveFactor::number) / 1E4 as old_reserve_factor
-        from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x8145eddDf43f50276641b55bd3AD95944510021E')
             and event_name = 'ReserveFactorChanged'
         group by 1, 2
@@ -1860,7 +1861,7 @@ with
         where date >= (select min(date) from reserve_factor_data)
     )
     , cross_join_reserve_dates as (
-        select 
+        select
             reserve
             , date
         from dates
@@ -1890,14 +1891,14 @@ with
             , reserve
             , stable_borrow_rate/365 as stable_borrow_rate
             , (borrow_index /
-                case 
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(borrow_index) OVER (partition by reserve ORDER BY date)
                     else borrow_index
                 end
             ) - 1 as daily_borrow_rate
-            , ( liquidity_index / 
-                case 
+            , ( liquidity_index /
+                case
                     when dateadd(day, -1, date) = lag(date) over (partition by reserve order by date)
                     then LAG(liquidity_index) OVER (partition by reserve ORDER BY date)
                     else liquidity_index
@@ -1912,7 +1913,7 @@ with
         left join forward_filled_reserve_factor using(date, reserve)
     )
     , data as (
-        select 
+        select
             raw_data.date
             , underlying_token_price
             , underlying_token
@@ -1931,11 +1932,11 @@ with
             , borrow_fees_nominal * coalesce(reserve_factor, 0) as reserve_factor_revenue_nominal
             , borrow_fees * coalesce(reserve_factor, 0) as reserve_factor_revenue
         from __dbt__cte__raw_aave_v3_polygon_rpc_data as raw_data
-        left join daily_rate 
+        left join daily_rate
             on raw_data.date = daily_rate.date
             and lower(raw_data.underlying_token) = lower(daily_rate.reserve)
     )
-    select 
+    select
         data.date
         , data.underlying_token as token_address
         , 'polygon' as chain
@@ -1963,14 +1964,14 @@ with
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'arbitrum' as chain
     , 'Aave V3' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V3'
 group by 1, 2, 3, 4
 
@@ -1979,14 +1980,14 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'avalanche' as chain
     , 'Aave V2' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('AVALANCHE_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('AVALANCHE_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V2'
 group by 1, 2, 3, 4
 
@@ -1995,14 +1996,14 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'avalanche' as chain
     , 'Aave V3' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('AVALANCHE_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('AVALANCHE_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V3'
 group by 1, 2, 3, 4
 
@@ -2011,14 +2012,14 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'base' as chain
     , 'Aave V3' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('BASE_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('BASE_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V3'
 group by 1, 2, 3, 4
 
@@ -2027,14 +2028,14 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'ethereum' as chain
     , 'Aave V2' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V2'
 group by 1, 2, 3, 4
 
@@ -2043,14 +2044,14 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'ethereum' as chain
     , 'Aave V3' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V3'
 group by 1, 2, 3, 4
 
@@ -2059,7 +2060,7 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'gnosis' as chain
     , 'Aave V3' as protocol
@@ -2075,7 +2076,7 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'optimism' as chain
     , 'Aave V3' as protocol
@@ -2091,14 +2092,14 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'polygon' as chain
     , 'Aave V2' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('POLYGON_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('POLYGON_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V2'
 group by 1, 2, 3, 4
 
@@ -2107,14 +2108,14 @@ group by 1, 2, 3, 4
 
 
 
-select 
+select
     block_timestamp::date as date
     , 'polygon' as chain
     , 'Aave V3' as protocol
     , flashloan_token as token_address
     , sum(premium_amount) as amount_nominal
     , sum(coalesce(premium_amount_usd, 0)) as amount_usd
-from {{ source('POLYGON_FLIPSIDE_DEFI', 'ez_lending_flashloans') }} 
+from {{ source('POLYGON_FLIPSIDE_DEFI', 'ez_lending_flashloans') }}
 where platform = 'Aave V3'
 group by 1, 2, 3, 4
 
@@ -2124,7 +2125,7 @@ group by 1, 2, 3, 4
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2134,10 +2135,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x794a61358D6845594F94dc1DB02A252b5b4814aD')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2167,7 +2168,7 @@ left join {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2177,10 +2178,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x4F01AeD16D97E3aB5ab2B501154DC9bb0F1A5A2C')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2210,7 +2211,7 @@ left join {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_pric
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2220,10 +2221,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x794a61358D6845594F94dc1DB02A252b5b4814aD')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2253,7 +2254,7 @@ left join {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_pric
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2263,10 +2264,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0xA238Dd80C259a72e81d7e4664a9801593F98d1c5')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2296,7 +2297,7 @@ left join {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2306,10 +2307,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x6807dc923806fE8Fd134338EABCA509979a7e0cB')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2339,7 +2340,7 @@ left join {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2349,10 +2350,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x7d2768dE32b0b80b7a3454c06BdAc94A69DDc7A9')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2382,7 +2383,7 @@ left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2392,10 +2393,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2425,7 +2426,7 @@ left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2435,10 +2436,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+    from {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0xb50201558B00496A145fE76f7424749556E326D8')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2455,10 +2456,10 @@ select
     , debt_amount_nominal * debt_price.price as debt_amount_usd
     , collateral_amount_usd - debt_amount_usd as liquidation_revenue
 from liquidator_events
-left join {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }} collateral_price
+left join {{ ref('fact_gnosis_hourly_prices') }} collateral_price
     on lower(collateral_asset) = lower(collateral_price.token_address)
         and date_trunc(hour, block_timestamp) = hour
-left join {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
+left join {{ ref('fact_gnosis_hourly_prices') }} debt_price
     on lower(debt_asset) = lower(debt_price.token_address)
         and date_trunc(hour, block_timestamp) = debt_price.hour
 
@@ -2468,7 +2469,7 @@ left join {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2481,7 +2482,7 @@ liquidator_events as (
     from {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x794a61358D6845594F94dc1DB02A252b5b4814aD')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2511,7 +2512,7 @@ left join {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2521,10 +2522,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x8dff5e27ea6b7ac08ebfdf9eb090f32ee9a30fcf')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2554,7 +2555,7 @@ left join {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 liquidator_events as (
-    select 
+    select
         block_timestamp
         , tx_hash
         , event_index
@@ -2564,10 +2565,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }} 
+    from {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
     where event_name = 'LiquidationCall'
         and contract_address = lower('0x794a61358D6845594F94dc1DB02A252b5b4814aD')
-    
+
 )
 select
     block_timestamp::date as date
@@ -2597,7 +2598,7 @@ left join {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }} debt_price
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
@@ -2606,7 +2607,7 @@ event_logs as(
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
@@ -2632,10 +2633,10 @@ group by 1, 4
 
 with
 event_logs as (
-    select 
+    select
         block_timestamp
-        , case 
-            when 'avalanche' = 'etherum' then '0x4da27a545c0c5B758a6BA100e3a049001de870f5' 
+        , case
+            when 'avalanche' = 'etherum' then '0x4da27a545c0c5B758a6BA100e3a049001de870f5'
             when 'avalanche' = 'avalanche' then '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
             else '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
         end as asset
@@ -2656,7 +2657,7 @@ event_logs as (
     where token_id = 'aave'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset as token_address
         , amount
@@ -2681,7 +2682,7 @@ group by 1, 4
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
@@ -2690,7 +2691,7 @@ event_logs as(
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
@@ -2716,7 +2717,7 @@ group by 1, 4
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
@@ -2725,7 +2726,7 @@ event_logs as(
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
@@ -2751,7 +2752,7 @@ group by 1, 4
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
@@ -2760,7 +2761,7 @@ event_logs as(
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
@@ -2786,10 +2787,10 @@ group by 1, 4
 
 with
 event_logs as (
-    select 
+    select
         block_timestamp
-        , case 
-            when 'ethereum' = 'etherum' then '0x4da27a545c0c5B758a6BA100e3a049001de870f5' 
+        , case
+            when 'ethereum' = 'etherum' then '0x4da27a545c0c5B758a6BA100e3a049001de870f5'
             when 'ethereum' = 'avalanche' then '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
             else '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
         end as asset
@@ -2810,7 +2811,7 @@ event_logs as (
     where token_id = 'aave'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset as token_address
         , amount
@@ -2835,7 +2836,7 @@ group by 1, 4
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
@@ -2844,7 +2845,7 @@ event_logs as(
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
@@ -2870,22 +2871,22 @@ group by 1, 4
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
-    from {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+    from {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
     where contract_address = lower('0xaD4F91D26254B6B0C6346b390dDA2991FDE2F20d')
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
         , amount_nominal * price as amount_usd
     from  event_logs
-    left join {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
+    left join {{ ref('fact_gnosis_hourly_prices') }} p
         on date_trunc(hour, block_timestamp) = hour
         and lower(asset) = lower(token_address)
 )
@@ -2905,7 +2906,7 @@ group by 1, 4
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
@@ -2914,7 +2915,7 @@ event_logs as(
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
@@ -2940,10 +2941,10 @@ group by 1, 4
 
 with
 event_logs as (
-    select 
+    select
         block_timestamp
-        , case 
-            when 'polygon' = 'etherum' then '0x4da27a545c0c5B758a6BA100e3a049001de870f5' 
+        , case
+            when 'polygon' = 'etherum' then '0x4da27a545c0c5B758a6BA100e3a049001de870f5'
             when 'polygon' = 'avalanche' then '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
             else '0x63a72806098Bd3D9520cC43356dD78afe5D386D9'
         end as asset
@@ -2964,7 +2965,7 @@ event_logs as (
     where token_id = 'aave'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset as token_address
         , amount
@@ -2989,7 +2990,7 @@ group by 1, 4
 
 with
 event_logs as(
-    select 
+    select
         block_timestamp
         , decoded_log:amount::float as amount
         , decoded_log:reward::string as asset
@@ -2998,7 +2999,7 @@ event_logs as(
         and event_name = 'RewardsClaimed'
 )
 , event_logs_priced as (
-    select 
+    select
         block_timestamp::date as date
         , asset
         , amount / pow(10, decimals) as amount_nominal
@@ -3022,7 +3023,7 @@ group by 1, 4
 
 
 
-WITH 
+WITH
 tokens as (
     SELECT LOWER(address) AS address
     FROM (
@@ -3084,15 +3085,15 @@ SELECT
 FROM date_range dr
 LEFT JOIN flows f
     ON f.date = dr.date
-LEFT JOIN prices p 
-    on p.date = dr.date 
+LEFT JOIN prices p
+    on p.date = dr.date
     and lower(p.token_address) = lower(f.contract_address)
 ORDER BY date DESC
 ),  __dbt__cte__fact_aave_v2_collector as (
 
 
 
-WITH 
+WITH
 
 tokens as (
     SELECT LOWER(a_token) AS a_token, LOWER(priced_token) AS priced_token
@@ -3199,8 +3200,8 @@ SELECT
 FROM date_range dr
 LEFT JOIN flows f
     ON f.date = dr.date
-LEFT JOIN prices p 
-    on p.date = dr.date 
+LEFT JOIN prices p
+    on p.date = dr.date
     and lower(p.token_address) = lower(f.priced_token)
 ),  __dbt__cte__fact_aave_safety_module as (
 
@@ -3216,7 +3217,7 @@ stkAAVE as (
     select
         block_timestamp::date as date
         , lower('0x4da27a545c0c5b758a6ba100e3a049001de870f5') as token
-        , case 
+        , case
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
@@ -3231,7 +3232,7 @@ stkAAVE as (
     select
         block_timestamp::date as date
         , lower('0xa1116930326d21fb917d5a27f1e9943a9595fb47') as token
-        , case 
+        , case
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
@@ -3246,7 +3247,7 @@ stkAAVE as (
     select
         block_timestamp::date as date
         , lower('0x1a88df1cfe15af22b3c4c783d4e6f7f9e0c1885d') as token
-        , case 
+        , case
             when to_address = '0x0000000000000000000000000000000000000000' then -amount
             when from_address = '0x0000000000000000000000000000000000000000' then amount
         end as mint
@@ -3258,10 +3259,10 @@ stkAAVE as (
         )
 )
 , tokens as (
-    SELECT lower('0x4da27a545c0c5b758a6ba100e3a049001de870f5') as token 
-    UNION 
+    SELECT lower('0x4da27a545c0c5b758a6ba100e3a049001de870f5') as token
+    UNION
     SELECT lower('0xa1116930326d21fb917d5a27f1e9943a9595fb47') as token
-    UNION 
+    UNION
     SELECT lower('0x1a88df1cfe15af22b3c4c783d4e6f7f9e0c1885d') as token
 )
 , dt_spine as (
@@ -3271,35 +3272,35 @@ stkAAVE as (
 )
 , token_days as (
     SELECT tokens.token, dt_spine.date
-    from tokens 
-    CROSS JOIN dt_spine 
+    from tokens
+    CROSS JOIN dt_spine
 )
 , daily_mint as (
-    SELECT 
+    SELECT
         date
         , token
         , sum(mint) as daily_mint
     FROM (
         SELECT * FROM stkAAVE
-        UNION ALL 
+        UNION ALL
         SELECT * FROM stkABPT_mints
-        UNION ALL 
+        UNION ALL
         SELECT * FROM stkGHO_mints
     ) a
     GROUP BY date, token
 )
 , daily_mints_filled as (
-    SELECT 
+    SELECT
         token_days.token
         , token_days.date
         , COALESCE(daily_mint.daily_mint, 0) as daily_mint
-    from token_days 
+    from token_days
     LEFT JOIN daily_mint
         ON daily_mint.date = token_days.date
         AND lower(daily_mint.token) = lower(token_days.token)
 )
 , result as (
-    SELECT 
+    SELECT
         token
         , date
         , daily_mint
@@ -3340,22 +3341,22 @@ stkAAVE as (
     where token_id = 'aave-balancer-pool-token'
 )
 , prices as (
-    select date, '0x4da27a545c0c5b758a6ba100e3a049001de870f5' as token, price 
+    select date, '0x4da27a545c0c5b758a6ba100e3a049001de870f5' as token, price
     from aave_prices
-        
-    union all 
 
-    select date, '0xa1116930326d21fb917d5a27f1e9943a9595fb47' as token, price 
+    union all
+
+    select date, '0xa1116930326d21fb917d5a27f1e9943a9595fb47' as token, price
     from abpt_prices
 
-    union all 
+    union all
 
-    select date, '0x1a88df1cfe15af22b3c4c783d4e6f7f9e0c1885d' as token, price 
+    select date, '0x1a88df1cfe15af22b3c4c783d4e6f7f9e0c1885d' as token, price
     from gho_prices
 )
 
 
-SELECT 
+SELECT
     result.date
     , 'ethereum' as chain
     , result.token as token_address
@@ -3369,7 +3370,7 @@ LEFT JOIN prices
 
 
 
-WITH 
+WITH
 base AS (
     select
         to_address,
@@ -3426,12 +3427,12 @@ ORDER BY date DESC
 
 with
 swaps as (
-    select 
+    select
         block_timestamp
         , decoded_log:tokenIn::string as token_address
         , decoded_log:tokenAmountIn::float * 0.001 as amount
-    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
-    where contract_address = lower('0xC697051d1C6296C24aE3bceF39acA743861D9A81') 
+    from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
+    where contract_address = lower('0xC697051d1C6296C24aE3bceF39acA743861D9A81')
         and event_name = 'LOG_SWAP'
 )
 , swap_revenue as (
@@ -3442,7 +3443,7 @@ swaps as (
         , coalesce(amount_nominal * price, 0) as amount_usd
     from swaps
     left join {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
-        on date_trunc(hour, block_timestamp) = hour 
+        on date_trunc(hour, block_timestamp) = hour
         and lower(swaps.token_address) = lower(p.token_address)
 )
 select
@@ -3452,19 +3453,19 @@ select
     , 'ethereum' as chain
     , sum(coalesce(amount_nominal, 0)) as trading_fees_nominal
     , sum(coalesce(amount_usd, 0)) as trading_fees_usd
-from swap_revenue 
+from swap_revenue
 where date < to_date(sysdate())
 group by 1, 2
 order by 1 desc
 ),  __dbt__cte__fact_aave_dao_safety_incentives as (
 
 
-with 
+with
     logs as (
-        select 
+        select
             block_timestamp
             , decoded_log:amount::float / 1E18 as amount_nominal
-        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }} 
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
         where contract_address = lower('0x4da27a545c0c5B758a6BA100e3a049001de870f5')
             and event_name = 'RewardsClaimed'
     )
@@ -3502,11 +3503,11 @@ group by 1, 2
 
 with
 event_logs as (
-    select 
+    select
         block_timestamp
         , '0x' || substr(topics[2]::string, 27, 40) as asset
         , pc_dbt_db.prod.hex_to_int(data) as amount
-    from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }} 
+    from {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
     where contract_address = lower('0x00907f9921424583e7ffBfEdf84F92B7B2Be4977')
         and topics[0]::string = '0xb29fcda740927812f5a71075b62e132bead3769a455319c29b9a1cc461a65475'
 )
@@ -3539,7 +3540,7 @@ order by 1 desc
         select * from __dbt__cte__fact_aave_v3_avalanche_deposits_borrows_lender_revenue
         union all
         select * from __dbt__cte__fact_aave_v3_base_deposits_borrows_lender_revenue
-        union all 
+        union all
         select * from __dbt__cte__fact_aave_v3_bsc_deposits_borrows_lender_revenue
         union all
         select * from __dbt__cte__fact_aave_v2_ethereum_deposits_borrows_lender_revenue
@@ -3596,7 +3597,7 @@ order by 1 desc
         select * from __dbt__cte__fact_aave_v3_polygon_flashloan_fees
     )
     , aave_flashloan_fees as (
-        select 
+        select
             date
             , chain
             , token_address
@@ -3629,7 +3630,7 @@ order by 1 desc
         select * from __dbt__cte__fact_aave_v3_polygon_liquidation_revenue
     )
     , aave_liquidation_supply_side_revenue as (
-        select 
+        select
             date
             , chain
             , 'USD' as token_address
@@ -3661,9 +3662,9 @@ order by 1 desc
         union all
         select * from __dbt__cte__fact_aave_v3_polygon_ecosystem_incentives
     )
-    
+
     , aave_ecosystem_incentives as (
-        select 
+        select
             date
             , chain
             , token_address
@@ -3798,7 +3799,7 @@ select
     , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
 
     , token_incentives_nominal as total_expenses_nominal
-    , token_incentives as total_expenses 
+    , token_incentives as total_expenses
 
     , coalesce(protocol_revenue_nominal, 0) - coalesce(total_expenses_nominal, 0) as protocol_earnings_nominal
     , coalesce(protocol_revenue, 0) - coalesce(total_expenses, 0) as protocol_earnings

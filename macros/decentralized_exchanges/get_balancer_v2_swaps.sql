@@ -1,5 +1,5 @@
 {% macro get_balancer_v2_swaps(chain) %}
-    
+
     WITH swap_fees AS (
         -- Get historical swap fees for each pool
         SELECT * FROM {{ ref('fact_balancer_v2_' ~ chain ~ '_swap_fee_changes') }}
@@ -7,7 +7,7 @@
 
     swaps AS (
         -- Get all swap events
-        SELECT 
+        SELECT
             block_timestamp,
             tx_hash,
             origin_from_address as from_address,
@@ -17,13 +17,13 @@
             decoded_log:tokenOut::string as token_out,
             decoded_log:amountIn::number as amount_in,
             decoded_log:amountOut::number as amount_out
-        FROM 
+        FROM
             {% if chain == 'arbitrum' %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == 'gnosis' %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == 'polygon' %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
@@ -36,19 +36,19 @@
     ),
 
     token_prices AS (
-        SELECT 
+        SELECT
             token_address,
             hour,
             price,
             decimals,
             symbol
-        FROM 
+        FROM
             {% if chain == 'arbitrum' %}
                 {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == 'gnosis' %}
-                {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {{ ref('fact_gnosis_hourly_prices') }}
             {% elif chain == 'polygon' %}
                 {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %}
@@ -57,7 +57,7 @@
         QUALIFY ROW_NUMBER() OVER (PARTITION BY token_address, hour ORDER BY modified_timestamp DESC) = 1
     )
     , agg_swaps as (
-        SELECT 
+        SELECT
             s.block_timestamp,
             '{{chain}}' as chain,
             s.tx_hash,
@@ -88,17 +88,17 @@
             coalesce(amount_in_fee_native, amount_out_fee_native) as fee_native,
             coalesce(amount_in_fee_usd, amount_out_fee_usd) as fee_usd
         FROM swaps s
-        LEFT JOIN {{ ref('fact_balancer_v2_' ~ chain ~ '_pool_metadata') }} pm 
+        LEFT JOIN {{ ref('fact_balancer_v2_' ~ chain ~ '_pool_metadata') }} pm
             ON s.pool_id = pm.pool_id
         -- Join with swap fees valid at the time of the swap
-        LEFT JOIN swap_fees f 
+        LEFT JOIN swap_fees f
             ON lower(pm.pool_address) = f.pool_address
-            AND s.block_timestamp >= f.block_timestamp 
+            AND s.block_timestamp >= f.block_timestamp
             AND (s.block_timestamp < f.valid_until OR f.valid_until IS NULL)
-        LEFT JOIN token_prices p_in 
+        LEFT JOIN token_prices p_in
             ON lower(s.token_in) = lower(p_in.token_address)
             AND DATE_TRUNC('hour', s.block_timestamp) = p_in.hour
-        LEFT JOIN token_prices p_out 
+        LEFT JOIN token_prices p_out
             ON lower(s.token_out) = lower(p_out.token_address)
             AND DATE_TRUNC('hour', s.block_timestamp) = p_out.hour
         ORDER BY s.block_timestamp DESC

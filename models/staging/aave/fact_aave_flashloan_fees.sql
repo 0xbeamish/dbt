@@ -27,8 +27,6 @@ flashloan_fees AS (
   union all
   select * from {{ref("fact_aave_v3_ethereum_flashloan_fees")}}
   union all
-  select * from {{ref("fact_aave_v3_gnosis_flashloan_fees")}}
-  union all
   select * from {{ref("fact_aave_v3_optimism_flashloan_fees")}}
   union all
   select * from {{ref("fact_aave_v2_polygon_flashloan_fees")}}

@@ -316,7 +316,7 @@ sources:
       - name: fact_transactions
 
 # GNOSIS
-  - name: GNOSIS_FLIPSIDE
+  - name: GNOSIS_FLIPSIDE_OSS
     schema: core
     database: gnosis_flipside
     tables:
@@ -328,18 +328,6 @@ sources:
       - name: fact_event_logs
       - name: fact_traces
       - name: fact_transactions
-
-  - name: GNOSIS_FLIPSIDE_DEFI
-    schema: defi
-    database: gnosis_flipside
-    tables:
-      - name: ez_lending_flashloans
-
-  - name: GNOSIS_FLIPSIDE_PRICE
-    schema: price
-    database: gnosis_flipside
-    tables:
-      - name: ez_prices_hourly
 
 # KAIA
   - name: KAIA_DUNE

@@ -16,7 +16,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
@@ -43,7 +43,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'ez_decoded_event_logs') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %} t1
@@ -105,7 +105,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'dim_contracts') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'dim_contracts') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
             {% endif %} t2
@@ -122,7 +122,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE', 'dim_contracts') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE', 'dim_contracts') }}
+                {{ source('GNOSIS_FLIPSIDE_OSS', 'dim_contracts') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
             {% endif %} t3
@@ -204,7 +204,7 @@
             {% elif chain == "ethereum" %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% elif chain == "gnosis" %}
-                {{ source('GNOSIS_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+                {{ ref('fact_gnosis_hourly_prices') }}
             {% elif chain == "polygon" %}
                 {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
             {% endif %}

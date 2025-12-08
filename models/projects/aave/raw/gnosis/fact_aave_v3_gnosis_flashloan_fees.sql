@@ -5,6 +5,7 @@
         database="aave",
         schema="raw",
         alias="fact_v3_gnosis_flashloan_fees",
+        enabled=False,
     )
 }}
 
