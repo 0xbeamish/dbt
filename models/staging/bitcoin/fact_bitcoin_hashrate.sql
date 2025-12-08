@@ -12,7 +12,7 @@ WITH block_intervals AS (
         difficulty,
         LAG(block_timestamp) OVER (ORDER BY block_number) AS prev_timestamp,
         DATEDIFF('second', LAG(block_timestamp) OVER (ORDER BY block_number), block_timestamp) AS actual_block_time
-    FROM {{ source("BITCOIN_FLIPSIDE", "fact_blocks") }}
+    FROM {{ source("BITCOIN_FLIPSIDE_OSS", "fact_blocks") }}
     WHERE difficulty IS NOT NULL
     ORDER BY 1 DESC
 )

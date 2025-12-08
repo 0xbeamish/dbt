@@ -34,9 +34,17 @@ ranked_data AS (
   FROM ranked_data
   WHERE rn = 1
   ORDER BY date
+), prices AS (
+    SELECT
+        DATE_TRUNC('DAY', timestamp) AS date,
+        AVG(price) AS price
+    FROM {{source('DUNE_PRICES', 'hour')}}
+    WHERE
+        blockchain = 'bitcoin' AND symbol = 'BTC'
+    GROUP BY 1
 )
 SELECT
-  date,
+  latest_data.date,
   active_delegations,
   total_active_delegations,
   active_finality_providers,
@@ -48,7 +56,6 @@ SELECT
   b.price as price,
   total_active_tvl_btc * b.price as total_active_tvl_usd
 FROM latest_data
-LEFT JOIN {{ source('BITCOIN_FLIPSIDE_PRICE', 'ez_prices_hourly') }} b
-  on latest_data.date = b.hour
-  and b.symbol = 'BTC'
-where date > '2025-04-30' --API calls start May 1 2025
+LEFT JOIN prices b
+  on latest_data.date = b.date
+where latest_data.date > '2025-04-30' --API calls start May 1 2025

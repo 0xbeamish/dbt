@@ -186,9 +186,9 @@ sources:
 
 # BITCOIN
 
-  - name: BITCOIN_FLIPSIDE
+  - name: BITCOIN_FLIPSIDE_OSS
     schema: core
-    database: bitcoin_flipside
+    database: BITCOIN_FLIPSIDE_OSS
     tables:
       - name: fact_blocks
       - name: fact_inputs
@@ -200,13 +200,6 @@ sources:
     database: bitcoin_flipside
     tables:
       - name: ez_miner_rewards
-
-  - name: BITCOIN_FLIPSIDE_PRICE
-    schema: price
-    database: bitcoin_flipside
-    tables:
-      - name: ez_prices_hourly
-
 # BSC
 
   - name: BSC_FLIPSIDE
@@ -253,6 +246,7 @@ sources:
     database: zksync_dune
     tables:
       - name: day
+      - name: hour
 
   - name: DUNE_TRANSFERS
     schema: tokens
@@ -595,11 +589,11 @@ sources:
       - name: ez_asset_metadata
       - name: ez_prices_hourly
 
-# MONAD 
+# MONAD
 
   - name: MONAD_DUNE
     schema: MONAD
     database: ZKSYNC_DUNE
-    tables: 
+    tables:
       - name: transactions
       - name: blocks

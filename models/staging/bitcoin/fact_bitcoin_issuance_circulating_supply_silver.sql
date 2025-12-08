@@ -14,6 +14,6 @@ select
         end
     ) as issuance,
     sum(issuance) over (order by date) as circulating_supply
-from {{ source('BITCOIN_FLIPSIDE', 'fact_blocks') }}
+from {{ source('BITCOIN_FLIPSIDE_OSS', 'fact_blocks') }}
 where date < to_date(sysdate())
 group by date

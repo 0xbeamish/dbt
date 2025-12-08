@@ -8,29 +8,29 @@
 -- Credit to @hildobby for the original version of this model: https://dune.com/queries/3430945
 
 WITH unaggregated AS (
-    SELECT 
+    SELECT
         i.block_timestamp
         , a.issuer
         , eat.ticker AS etf_ticker
         , 'deposit' AS flow_type
         , CASE WHEN inverse_values::boolean THEN -i.value ELSE i.value END AS amount
-    FROM {{ source('BITCOIN_FLIPSIDE', 'fact_outputs') }} i
+    FROM {{ source('BITCOIN_FLIPSIDE_OSS', 'fact_outputs') }} i
     INNER JOIN {{ ref('fact_bitcoin_etf_addresses') }} -- Known ETF address list
         a ON a.address::string = i.PUBKEY_SCRIPT_ADDRESS::string
         AND a.track_inflow
     INNER JOIN {{ ref('fact_bitcoin_etf_metadata') }} eat ON a.issuer=eat.issuer
     WHERE i.value > 0
     and i.block_timestamp > '2019-07-24'::date
-    
+
     UNION ALL
-    
+
     SELECT
         i.block_timestamp
         , a.issuer
         , eat.ticker AS etf_ticker
         , 'withdrawal' AS flow_type
         , CASE WHEN inverse_values::boolean THEN i.value ELSE -i.value END AS amount
-    FROM {{ source('BITCOIN_FLIPSIDE', 'fact_inputs') }} i
+    FROM {{ source('BITCOIN_FLIPSIDE_OSS', 'fact_inputs') }} i
     INNER JOIN {{ ref('fact_bitcoin_etf_addresses') }} -- Known ETF address list
         a ON a.address= i.PUBKEY_SCRIPT_ADDRESS::string
         AND a.track_outflow
@@ -38,9 +38,9 @@ WITH unaggregated AS (
     WHERE i.value > 0
     AND i.block_timestamp > '2019-07-24'::date
     AND i.block_timestamp < (select bitcoin_update_threshold from {{ ref('fact_bitcoin_etf_update_threshold') }})
-    
+
     UNION ALL
-    
+
     SELECT
         date::date AS block_time
         , 'Fidelity' AS issuer
@@ -48,10 +48,10 @@ WITH unaggregated AS (
         , 'withdrawal' AS flow_type
         , -amount AS amount
     FROM {{ ref('fact_bitcoin_etf_fidelity_outflows') }}
-    
+
     UNION ALL
-    
-    SELECT 
+
+    SELECT
         t.date as block_timestamp
         , et.issuer
         , et.ticker AS etf_ticker
@@ -63,7 +63,7 @@ WITH unaggregated AS (
     )
 
 , daily_aggregates AS (
-    SELECT 
+    SELECT
         f.block_timestamp::date AS date
         , f.issuer
         , f.etf_ticker
@@ -72,7 +72,7 @@ WITH unaggregated AS (
     GROUP BY 1, 2, 3
 )
 , summed as (
-     SELECT 
+     SELECT
         date
         , issuer
         , etf_ticker
@@ -88,10 +88,11 @@ WITH unaggregated AS (
 )
 , bitcoin_prices as (
     SELECT
-        date(hour) as date,
-        avg(price) as price
-    FROM {{ source('BITCOIN_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-    WHERE is_native = True
+        DATE_TRUNC('DAY', timestamp) AS date,
+        AVG(price) AS price
+    FROM {{source('DUNE_PRICES', 'hour')}}
+    WHERE
+        blockchain = 'bitcoin' AND symbol = 'BTC'
     GROUP BY 1
 )
 

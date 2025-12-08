@@ -1,3 +1,3 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", enabled=false) }}
 select date, total_reward, block_reward, fees, chain
 from {{ ref("fact_bitcoin_miner_fees") }}
