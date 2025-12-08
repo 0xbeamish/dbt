@@ -26,6 +26,7 @@
     'rpo_within_the_next_12_months',
     'rpo_after_the_next_12_months',
     'rpo_total',
+    'total_outstanding_shares',
     'outstanding_shares',
     'outstanding_shares_class_a',
     'outstanding_shares_class_b',
@@ -35,6 +36,7 @@
 
 {# Forward-fill (past-looking) metrics: shares, cash, debt (normalized) #}
 {% set backfill_metrics_normalized = [
+    'total_outstanding_shares',
     'outstanding_shares',
     'outstanding_shares_class_a',
     'outstanding_shares_class_b',

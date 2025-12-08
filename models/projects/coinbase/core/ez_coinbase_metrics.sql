@@ -40,6 +40,10 @@ with
     , equities_metrics as (
         select
             date
+            , file_name
+            , fiscal_quarter
+            , fiscal_year
+            , concat(fiscal_quarter, fiscal_year) as fiscal_period
             , net_revenue + other_revenue as revenue
             , (net_revenue + other_revenue) - transaction_expense as gross_profit
             , net_loss_income
@@ -85,8 +89,12 @@ with
     , annualized_growth_values as ({{ get_annualized_growth_values('fact_coinbase_equities_metrics_all', 'date', 'total_net_revenue') }})
     , equity_data as ({{get_equity_data_with_latest('COIN')}})
 select
-    cast(date_spine.date as date) as date
-    , 'coinbase' as app
+    date_spine.date as date
+    , file_name
+    , fiscal_quarter
+    , fiscal_year
+    , concat(fiscal_quarter, fiscal_year) as fiscal_period
+    , 'coinbase' as artemis_id
     , 'DeFi' as category
 
     -- Equity Price Data
@@ -143,7 +151,7 @@ select
     , pit_metrics.adjusted_ebitda / pit_metrics.revenue as latest_adjusted_ebitda_margin
     , pit_metrics.net_income / pit_metrics.revenue as latest_net_income_margin
     , equity_data.price * pit_metrics.outstanding_shares as latest_mc
-    , latest_mc + (pit_metrics.long_term_debt + pit_metrics.short_term_debt + pit_metrics.convertible_notes_non_current + pit_metrics.crypto_asset_borrowings_current) - pit_metrics.cash_and_cash_equivalents as latest_ev
+    , latest_mc + coalesce(pit_metrics.long_term_debt,0) + coalesce(pit_metrics.short_term_debt,0) + coalesce(pit_metrics.convertible_notes_non_current,0) + coalesce(pit_metrics.crypto_asset_borrowings_current,0) - coalesce(pit_metrics.cash_and_cash_equivalents,0) as latest_ev
     , latest_ev / (pit_metrics.revenue * 4) as latest_ev_to_sales
     , latest_ev / (pit_metrics.adjusted_ebitda * 4) as latest_ev_to_adjusted_ebitda
     , latest_ev / (pit_metrics.gross_profit * 4) as latest_ev_to_gross_profit
