@@ -6,3 +6,4 @@ sources:
       - name: raw_extended_fees
       - name: raw_extended_open_interest
       - name: raw_extended_volume
+      - name: raw_extended_trading_stats

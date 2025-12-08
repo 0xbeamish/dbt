@@ -8,33 +8,29 @@
 WITH max_date AS (
     SELECT
         MAX(extraction_date) AS extraction_date
-    FROM {{ source('PROD_LANDING', 'raw_extended_volume') }}
+    FROM {{ source('PROD_LANDING', 'raw_extended_trading_stats') }}
 ),
 
 flattened_json AS (
     SELECT
         t.extraction_date,
-        TO_DATE(c.value:"date"::string) AS date,
-        c.value:"market"::STRING AS market,
-        c.value:"volume"::NUMBER AS volume,
-        c.value:"open"::FLOAT AS open,
-        c.value:"high"::FLOAT AS high,
-        c.value:"low"::FLOAT AS low,
-        c.value:"close"::FLOAT AS close,
-        TO_TIMESTAMP(c.value:"timestamp"::NUMBER / 1000) AS ts
-    FROM {{ source('PROD_LANDING', 'raw_extended_volume') }} t,
-         LATERAL FLATTEN(input => PARSE_JSON(t.SOURCE_JSON):candles) c
+        TO_DATE(d.value:"date"::STRING) AS date,
+        d.value:"marketId"::NUMBER AS market_id,
+        d.value:"tradingVolume"::FLOAT AS trading_volume,
+        d.value:"totalTradingVolume"::FLOAT AS total_trading_volume,
+        d.value:"liquidationVolume"::FLOAT AS liquidation_volume,
+        d.value:"tradesNum"::NUMBER AS trades_num
+    FROM {{ source('PROD_LANDING', 'raw_extended_trading_stats') }} t,
+         LATERAL FLATTEN(input => PARSE_JSON(t.SOURCE_JSON):data) d
     WHERE t.extraction_date = (SELECT extraction_date FROM max_date)
 )
 
 SELECT
     date,
-    market,
-    SUM(volume) AS volume,
-    MAX(open) AS open,
-    MAX(high) AS high,
-    MAX(low) AS low,
-    MAX(close) AS close
+    market_id,
+    trading_volume,
+    total_trading_volume,
+    liquidation_volume,
+    trades_num
 FROM flattened_json
-GROUP BY 1, 2
-ORDER BY 1, 2
+ORDER BY date, market_id
