@@ -28,12 +28,19 @@ WITH
             , priority_fees_native
         FROM {{ ref("fact_tempo_andantino_fundamental_metrics") }}
     )
+    , new_tokens AS (
+        SELECT 
+            DATE(block_timestamp) as date
+            , COUNT(DISTINCT token) AS tokens_created
+        FROM {{ ref("fact_tempo_new_tokens") }}
+        GROUP BY 1
+    )
     , date_spine as (
         SELECT 
             date
         FROM {{ ref("dim_date_spine") }}
         WHERE 1=1 
-            AND date >= (SELECT MIN(date) FROM fundamental_data)
+            AND date >= '2025-12-09' --Launch date for testnet
             AND date < to_date(sysdate())
     )
 SELECT
@@ -50,12 +57,14 @@ SELECT
     , f.base_fees_native AS passive_revenue
     , f.priority_fees_native AS active_revenue
     , f.fees_native AS revenue
-
+    , nt.tokens_created
+    
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM date_spine ds
 LEFT JOIN fundamental_data f USING (date)
+LEFT JOIN new_tokens nt USING (date)
 WHERE true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 AND ds.date < to_date(sysdate())

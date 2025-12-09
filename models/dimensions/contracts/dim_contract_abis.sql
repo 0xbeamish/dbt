@@ -233,6 +233,106 @@ select null as contract_address, null as chain, 'ERC20_Standard' as abi_type, pa
 ') as abi
 
 union all 
+-- This is the API for the Token Created event as given by the Tempo team
+select '0x20fc000000000000000000000000000000000000' as contract_address, 'tempo_andantino' as chain, 'TIP_20' as abi_type, parse_json('[
+  {
+    "name": "createToken",
+    "type": "function",
+    "stateMutability": "nonpayable",
+    "inputs": [
+      {
+        "type": "string",
+        "name": "name"
+      },
+      {
+        "type": "string",
+        "name": "symbol"
+      },
+      {
+        "type": "string",
+        "name": "currency"
+      },
+      {
+        "type": "address",
+        "name": "quoteToken"
+      },
+      {
+        "type": "address",
+        "name": "admin"
+      }
+    ],
+    "outputs": [
+      {
+        "type": "address"
+      }
+    ]
+  },
+  {
+    "name": "tokenIdCounter",
+    "type": "function",
+    "stateMutability": "view",
+    "inputs": [],
+    "outputs": [
+      {
+        "type": "uint256"
+      }
+    ]
+  },
+  {
+    "name": "isTIP20",
+    "type": "function",
+    "stateMutability": "view",
+    "inputs": [
+      {
+        "type": "address",
+        "name": "token"
+      }
+    ],
+    "outputs": [
+      {
+        "type": "bool"
+      }
+    ]
+  },
+  {
+    "name": "TokenCreated",
+    "type": "event",
+    "inputs": [
+      {
+        "type": "address",
+        "name": "token",
+        "indexed": true
+      },
+      {
+        "type": "uint256",
+        "name": "tokenId",
+        "indexed": true
+      },
+      {
+        "type": "string",
+        "name": "name"
+      },
+      {
+        "type": "string",
+        "name": "symbol"
+      },
+      {
+        "type": "string",
+        "name": "currency"
+      },
+      {
+        "type": "address",
+        "name": "quoteToken"
+      },
+      {
+        "type": "address",
+        "name": "admin"
+      }
+    ]
+  }
+]') as abi
+
+union all 
 select '0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e' as contract_address, 'celo' as chain, 'Contract' as abi_type, parse_json('[
   {
     "anonymous": false,
