@@ -25,7 +25,8 @@ WITH base AS (
   SELECT
     PARSE_JSON(idls.parquet_raw::STRING) AS idl
   FROM {{ source("SNOWPIPE_DB", "FACT_ARTEMIS_ABIS") }} idls
-  WHERE contract_address = 'dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH'
+  WHERE contract_address = 'dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH_fix_duplicate_padding'
+  order by _LOAD_TIMESTAMP_UTC desc
   LIMIT 1
 )
 SELECT
