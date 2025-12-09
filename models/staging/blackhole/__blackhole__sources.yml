@@ -1,0 +1,11 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_blackhole_volume
+      - name: raw_blackhole_transactions
+      - name: raw_blackhole_users
+      - name: raw_blackhole_tvl
+      - name: raw_blackhole_fees
+
