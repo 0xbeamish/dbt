@@ -140,7 +140,7 @@ select
 ), supply_data AS (
     SELECT
         date,
-        buyback_daily,
+        case when buyback_daily < 0 then 0 else buyback_daily end as buyback_daily,
         max_supply,
         total_supply,
         issued_supply,

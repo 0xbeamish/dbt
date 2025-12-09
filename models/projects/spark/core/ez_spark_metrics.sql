@@ -72,7 +72,7 @@ select
     , spark_metrics.daily_supply_usd as lending_deposits
 
     -- Fee Data
---    , spark_revenue_fees.fees
+   , spark_revenue_fees.fees
     
     -- Financial Metrics
     , spark_revenue_fees.revenue
