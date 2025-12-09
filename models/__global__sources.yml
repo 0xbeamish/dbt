@@ -339,17 +339,11 @@ sources:
       - name: traces
 
 # Movement
-  - name: MOVEMENT_FLIPSIDE
+  - name: MOVEMENT_FLIPSIDE_OSS
     schema: CORE
-    database: MOVEMENT_FLIPSIDE
+    database: MOVEMENT_FLIPSIDE_OSS
     tables:
     - name: fact_transactions
-
-  - name: MOVEMENT_FLIPSIDE_PRICE
-    schema: PRICE
-    database: MOVEMENT_FLIPSIDE
-    tables:
-    - name: ez_prices_hourly
 
 # NEAR
   - name: NEAR_FLIPSIDE
