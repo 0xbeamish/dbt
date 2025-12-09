@@ -40,12 +40,12 @@ with opening_fees as (
       block_timestamp,
       tx_hash,
       'RemoveCollateralExecuted' AS event_name,
-      hex_to_int(TOPIC_2) AS trade_id,
-      TO_NUMERIC(hex_to_int(segmented_data[0])) AS pair_index,
-      TO_NUMERIC(hex_to_int(segmented_data[1])) / 1e6 AS collateral,
-      TO_NUMERIC(hex_to_int(segmented_data[2])) / 1e2 AS leverage,
-      TO_NUMERIC(hex_to_int(segmented_data[3])) / 1e18 AS tp,
-      TO_NUMERIC(hex_to_int(segmented_data[4])) / 1e18 AS sl
+      PC_DBT_DB.PROD.HEX_TO_INT(TOPIC_2) AS trade_id,
+      TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[0])) AS pair_index,
+      TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[1])) / 1e6 AS collateral,
+      TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[2])) / 1e2 AS leverage,
+      TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[3])) / 1e18 AS tp,
+      TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[4])) / 1e18 AS sl
     FROM (
       SELECT
         block_timestamp,

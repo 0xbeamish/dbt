@@ -1,6 +1,6 @@
-create or replace function hex_to_int(hex varchar)
+create or replace function PC_DBT_DB.PROD.HEX_TO_INT(hex varchar)
 returns varchar
-language python runtime_version = '3.8'
+language python runtime_version = '3.9'
 handler = 'hex_to_int'
 as
     $$
@@ -21,9 +21,9 @@ def hex_to_int(hex) -> str:
 $$
 ;
 
-create or replace function hex_to_int_with_encoding(encoding varchar, hex varchar)
+create or replace function PC_DBT_DB.PROD.HEX_TO_INT_WITH_ENCODING(encoding varchar, hex varchar)
 returns varchar
-language python runtime_version = '3.8'
+language python runtime_version = '3.9'
 handler = 'hex_to_int_with_encoding'
 as
     $$
@@ -58,9 +58,9 @@ def hex_to_int_with_encoding(encoding, hex) -> str:
 $$
 ;
 
-CREATE OR REPLACE FUNCTION hex_to_signed_int(hex VARCHAR)
+CREATE OR REPLACE FUNCTION PC_DBT_DB.PROD.HEX_TO_SIGNED_INT(hex VARCHAR)
 RETURNS VARCHAR
-LANGUAGE PYTHON RUNTIME_VERSION = '3.8'
+LANGUAGE PYTHON RUNTIME_VERSION = '3.9'
 HANDLER = 'hex_to_signed_int'
 AS
 $$

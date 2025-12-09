@@ -57,12 +57,12 @@ trade_closures AS (
     tx_hash,
     'close' AS trade_type,
     'market' AS order_type,
-    TO_NUMERIC(hex_to_int(TOPIC_2)) AS trade_id,
-    TRY_TO_NUMERIC(hex_to_int_with_encoding('s2c', segmented_data[2])) / 1e6 AS profit_percent,
-    TRY_TO_NUMERIC(hex_to_int(segmented_data[0])) / 1e18 AS close_price,
-    TRY_TO_NUMERIC(hex_to_int(segmented_data[1])) / 1e18 AS closing_price_impact_perc,
-    TRY_TO_NUMERIC(hex_to_int(segmented_data[3])) / 1e6 AS usdc_sent,
-    TO_NUMERIC(hex_to_int(TOPIC_1)) AS order_id,
+    TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(TOPIC_2)) AS trade_id,
+    TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT_WITH_ENCODING('s2c', segmented_data[2])) / 1e6 AS profit_percent,
+    TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[0])) / 1e18 AS close_price,
+    TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[1])) / 1e18 AS closing_price_impact_perc,
+    TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[3])) / 1e6 AS usdc_sent,
+    TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(TOPIC_1)) AS order_id,
     rollover_fees,
     funding_fees,
     vault_liq_fees
@@ -78,7 +78,7 @@ trade_closures AS (
       f.vault_liq_fees
     FROM
       {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }} l
-      LEFT JOIN closure_fees f ON TO_NUMERIC(hex_to_int(TOPIC_2)) = f.trade_id
+      LEFT JOIN closure_fees f ON TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(TOPIC_2)) = f.trade_id
     WHERE
       contract_address = LOWER('0x7720fc8c8680bf4a1af99d44c6c265a74e9742a9')
       AND TOPIC_0 = LOWER('0xcaa9acf31fbbd991f267d1fe36d806a81db477c3ad5df64ed81b5155b960e8da') -- MarketCloseExecutedV2

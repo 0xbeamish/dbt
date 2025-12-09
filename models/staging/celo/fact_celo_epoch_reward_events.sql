@@ -28,7 +28,7 @@ with
             value:"topics"::variant as topics,
             topics[0]::string as topic_zero,
             {{ target.schema }}.concat_topics_and_data(topics, data) as event_data,
-            {{ target.schema }}.hex_to_int(value:"logIndex"::string)::number as event_index,
+            PC_DBT_DB.PROD.HEX_TO_INT(value:"logIndex"::string)::number as event_index,
             value:"removed"::string as removed,
             1 as status
         from lastest_data t1, lateral flatten(input => latest_data:"logs")
