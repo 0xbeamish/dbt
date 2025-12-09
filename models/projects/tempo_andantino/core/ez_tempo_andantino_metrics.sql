@@ -43,13 +43,13 @@ SELECT
     -- Usage Data
     , f.txns
     , f.dau
-    -- , f.fees_native
-    -- , f.base_fees_native
-    -- , f.priority_fees_native
-    -- , f.fees_native AS fees
-    -- , f.base_fees_native AS passive_revenue
-    -- , f.priority_fees_native AS active_revenue
-    -- , f.fees_native AS revenue
+    , f.fees_native
+    , f.base_fees_native
+    , f.priority_fees_native
+    , f.fees_native AS fees
+    , f.base_fees_native AS passive_revenue
+    , f.priority_fees_native AS active_revenue
+    , f.fees_native AS revenue
 
     -- timestamp columns
     , sysdate() as created_on

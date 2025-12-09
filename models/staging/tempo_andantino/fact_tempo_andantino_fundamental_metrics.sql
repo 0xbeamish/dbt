@@ -6,14 +6,14 @@ with
             block_timestamp::date as date
             , count(*) as txns
             , count(distinct from_address) as dau   
-            , sum((receipt_gas_used * gas_price) / 1E12) as fees_native
+            , sum((receipt_gas_used * gas_price) / 1E18) as fees_native
         from {{ ref("fact_tempo_andantino_transactions") }}
         group by 1
     )
     , base_fees as (
         select
             block_timestamp::date as date
-            , sum((base_fee_per_gas * gas_used) / 1E12) as base_fees_native
+            , sum((base_fee_per_gas * gas_used) / 1E18) as base_fees_native
         from {{ ref("fact_tempo_andantino_blocks") }}
         group by 1
     )
