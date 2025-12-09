@@ -10,34 +10,7 @@
 }}
 
 with
-    deposits_borrows_lender_revenue as (
-        select * from {{ref("fact_aave_v3_arbitrum_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_bsc_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_gnosis_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_plasma_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_linea_deposits_borrows_lender_revenue")}}
-    )
-    , aave_outstanding_supply_net_deposits_deposit_revenue as (
+    aave_key_lending_metrics as (
         select
             date
             , chain
@@ -47,93 +20,26 @@ with
             , sum(deposit_revenue) as supply_side_deposit_revenue
             , sum(interest_rate_fees) as interest_rate_fees
             , sum(reserve_factor_revenue) as reserve_factor_revenue
-        from deposits_borrows_lender_revenue
+        from {{ref("fact_aave_deposits_borrows_lender_revenue")}}
         group by 1, 2
-    )
-    , flashloan_fees as (
-        select * from {{ref("fact_aave_v3_arbitrum_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_flashloan_fees")}}
     )
     , aave_flashloan_fees as (
         select
             date
             , chain
-            , sum(amount_usd) as flashloan_fees
-        from flashloan_fees
+            , sum(amount) as flashloan_fees
+        from {{ref("fact_aave_all_flashloan_fees")}}
         group by 1, 2
     )
-    , liquidation_revenue as (
-        select * from {{ref("fact_aave_v3_arbitrum_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_bsc_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_gnosis_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_plasma_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_linea_liquidation_revenue")}}
-    )
-    , aave_liquidation_supply_side_revenue as (
+    , liquidation_data as (
         select
             date
             , chain
-            , sum(liquidation_revenue) as liquidation_revenue
-        from liquidation_revenue
+            , sum(protocol_fee) as liquidation_fee
+            , sum(liquidation_bonus) as liquidation_bonus
+            , sum(actual_collateral_liquidated) as collateral_liquidated
+        from {{ref("fact_aave_liquidations")}}
         group by 1, 2
-    )
-    , ecosystem_incentives as (
-        select * from {{ref("fact_aave_v3_arbitrum_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_bsc_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_gnosis_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_ecosystem_incentives")}}
     )
     , aave_treasury as (
         select * from {{ref("fact_aave_aavura_treasury")}}
@@ -144,34 +50,26 @@ with
         union all
         select * from {{ref("fact_aave_ecosystem_reserve")}}
     )
-    , treasury as (
-        select
+    , treasury AS (
+        SELECT
             date
             , chain
-            , sum(case when token_address = lower('0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9') then amount_usd else 0 end) as treasury_value_native
-            , sum(amount_usd) as treasury_value
-        from aave_treasury
-        group by date, 2
-    )
-    , aave_net_treasury as (
-        select * from {{ref("fact_aave_v2_collector")}}
-        union all
-        select * from {{ref("fact_aave_aavura_treasury")}}
-    )
-    , net_treasury_data as (
-        select
-            date
-            , chain
-            , sum(amount_usd) as net_treasury_value
-        from aave_net_treasury
-        group by 1, 2
+            , sum(amount_usd) as treasury
+            , sum(case when token_address = '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9' then amount_usd
+                end) as own_token_treasury
+            , sum(case when token_address = '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9' then amount_nominal
+                end) as own_token_treasury_native
+            , sum(case when token_address <> '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9' then amount_usd
+                end) as net_treasury
+        FROM aave_treasury
+        GROUP BY 1, 2
     )
     , aave_ecosystem_incentives as (
         select
             date
             , chain
-            , sum(amount_usd) as ecosystem_incentives
-        from ecosystem_incentives
+            , sum(amount) as ecosystem_incentives
+        from {{ref("fact_aave_ecosystem_incentives")}}
         group by 1, 2
     )
     , dao_trading_revenue as (
@@ -200,7 +98,7 @@ with
     )
 
 select
-    aave_outstanding_supply_net_deposits_deposit_revenue.date
+    aave_key_lending_metrics.date
     , chain
 
     -- Standardized metrics
@@ -209,40 +107,42 @@ select
     , outstanding_supply as lending_loans
     , net_deposits as lending_deposits
     , tvl
+    , liquidation_data.collateral_liquidated as lending_liquidations
+    , liquidation_data.liquidation_bonus as lending_liquidation_bonus
 
     -- Fee Metrics
     , interest_rate_fees as interest_rate_fees
     , flashloan_fees
     , gho_revenue as gho_fees
-    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_fees, 0) as fees
+    , liquidation_fee as liquidation_fees
+    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_fees, 0) + coalesce(liquidation_bonus, 0) as fees
 
     -- Allocation metrics
     , supply_side_deposit_revenue + flashloan_fees as service_fee_allocation
-    , liquidation_revenue as liquidator_fee_allocation
+    , liquidation_bonus as liquidator_fee_allocation
     , reserve_factor_revenue as reserve_factor_treasury_fee_allocation
     , trading_fees as dao_treasury_fee_allocation
     , gho_revenue as gho_treasury_fee_allocation
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as treasury_fee_allocation
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_fee, 0) as treasury_fee_allocation
 
     -- Financial Statements
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as revenue
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_fee, 0) as revenue
     , ecosystem_incentives
     , safety_incentives
     , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
 
     -- Treasury Metrics
-    , treasury_value as treasury
-    , treasury_value_native as own_token_treasury
-    , net_treasury_value as net_treasury
+    , treasury.treasury as treasury
+    , treasury.own_token_treasury as own_token_treasury
+    , treasury.net_treasury as net_treasury
 
-from aave_outstanding_supply_net_deposits_deposit_revenue
+from aave_key_lending_metrics
 left join aave_flashloan_fees using (date, chain)
-left join aave_liquidation_supply_side_revenue using (date, chain)
+left join liquidation_data using (date, chain)
 left join aave_ecosystem_incentives using (date, chain)
 left join dao_trading_revenue using (date, chain)
 left join safety_incentives using (date, chain)
 left join gho_treasury_revenue using (date, chain)
 left join treasury using (date, chain)
-left join net_treasury_data using (date, chain)
-where aave_outstanding_supply_net_deposits_deposit_revenue.date < to_date(sysdate())
+where aave_key_lending_metrics.date < to_date(sysdate())

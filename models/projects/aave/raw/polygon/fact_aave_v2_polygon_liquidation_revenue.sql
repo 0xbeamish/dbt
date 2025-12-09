@@ -9,4 +9,4 @@
     )
 }}
 
-{{aave_liquidation_revenue('polygon', 'Aave V2', '0x8dff5e27ea6b7ac08ebfdf9eb090f32ee9a30fcf')}}
+{{aave_liquidation_revenue('polygon', 'Aave V2', '0x8dff5e27ea6b7ac08ebfdf9eb090f32ee9a30fcf', 'v2')}}

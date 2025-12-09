@@ -9,4 +9,4 @@
     )
 }}
 
-{{aave_liquidation_revenue('ethereum', 'Aave V2', '0x7d2768dE32b0b80b7a3454c06BdAc94A69DDc7A9')}}
+{{aave_liquidation_revenue('ethereum', 'Aave V2', '0x7d2768dE32b0b80b7a3454c06BdAc94A69DDc7A9', 'v2')}}

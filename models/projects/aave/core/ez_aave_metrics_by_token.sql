@@ -10,34 +10,7 @@
 -- Liquidation Revenue can not be calculated by token. This is becuase the revenue is based on
 -- the difference between the collateral revieved and the debt repaid
 with
-    deposits_borrows_lender_revenue as (
-        select * from {{ref("fact_aave_v3_arbitrum_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_bsc_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_gnosis_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_plasma_deposits_borrows_lender_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_linea_deposits_borrows_lender_revenue")}}
-    )
-    , aave_outstanding_supply_net_deposits_deposit_revenue as (
+    aave_key_lending_metrics as (
         select
             date
             , coalesce(cg.symbol, pt.symbol) as symbol
@@ -55,7 +28,7 @@ with
             , sum(reserve_factor_revenue_nominal) as reserve_factor_revenue_nominal
             , avg(liquidity_apy) as lend_apy
             , avg(variable_borrow_apy) as borrow_apy
-        from deposits_borrows_lender_revenue
+        from {{ref("fact_aave_deposits_borrows_lender_revenue")}} as deposits_borrows_lender_revenue
         left join {{ ref("dim_coingecko_token_map") }} cg
             on lower(cg.contract_address) = lower(deposits_borrows_lender_revenue.token_address)
             and lower(cg.chain) = lower(deposits_borrows_lender_revenue.chain)
@@ -64,153 +37,76 @@ with
             and lower(pt.chain) = lower(deposits_borrows_lender_revenue.chain)
         group by 1, 2
     )
-    , flashloan_fees as (
-        select * from {{ref("fact_aave_v3_arbitrum_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_flashloan_fees")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_flashloan_fees")}}
-    )
     , aave_flashloan_fees as (
         select
             date
-            , symbol
-            , sum(amount_usd) as flashloan_fees
-            , sum(amount_nominal) as flashloan_fees_nominal
-        from flashloan_fees
+            , cg.symbol
+            , sum(amount) as flashloan_fees
+            , sum(amount_native) as flashloan_fees_native
+        from {{ref("fact_aave_all_flashloan_fees")}} as flashloan_fees
         left join {{ ref("dim_coingecko_token_map") }} cg
-            on lower(cg.contract_address) = lower(flashloan_fees.flashloan_token)
+            on lower(cg.contract_address) = lower(flashloan_fees.token_address)
             and lower(cg.chain) = lower(flashloan_fees.chain)
         group by 1, 2
     )
-    , liquidation_revenue as (
-        select * from {{ref("fact_aave_v3_arbitrum_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_bsc_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_gnosis_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_plasma_liquidation_revenue")}}
-        union all
-        select * from {{ref("fact_aave_v3_linea_liquidation_revenue")}}
-    )
-    , aave_liquidation_supply_side_revenue as (
+    , liquidation_data as (
         select
             date
-            , 'USD' as symbol
-            , sum(liquidation_revenue) as liquidation_revenue
-            , null as liquidation_revenue_nominal
-        from liquidation_revenue
+            , cg.symbol
+            , sum(liq.protocol_fee) as liquidation_fee
+            , sum(liq.protocol_fee_native) as liquidation_fee_native
+            , sum(liq.liquidation_bonus) as liquidation_bonus
+            , sum(liq.liquidation_bonus_native) as liquidation_bonus_native
+        from {{ref("fact_aave_liquidations")}} liq
+        left join {{ ref("dim_coingecko_token_map") }} cg
+            on lower(cg.contract_address) = lower(liq.debt_asset)
+            and lower(cg.chain) = lower(liq.chain)
         group by 1, 2
     )
-    , ecosystem_incentives as (
-        select * from {{ref("fact_aave_v3_arbitrum_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v2_avalanche_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_avalanche_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_base_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_bsc_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v2_ethereum_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_ethereum_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_gnosis_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_optimism_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v2_polygon_ecosystem_incentives")}}
-        union all
-        select * from {{ref("fact_aave_v3_polygon_ecosystem_incentives")}}
-    )
-
     , aave_ecosystem_incentives as (
         select
             date
-            , symbol
-            , sum(amount_usd) as ecosystem_incentives
-            , sum(amount_nominal) as ecosystem_incentives_nominal
-        from ecosystem_incentives
+            , cg.symbol
+            , sum(amount) as ecosystem_incentives
+            , sum(amount_native) as ecosystem_incentives_native
+        from {{ref("fact_aave_ecosystem_incentives")}} as ecosystem_incentives
         left join {{ ref("dim_coingecko_token_map") }} cg
             on lower(cg.contract_address) = lower(ecosystem_incentives.token_address)
             and lower(cg.chain) = lower(ecosystem_incentives.chain)
         group by 1, 2
     )
-    , aave_treasury as (
-        select * from {{ref("fact_aave_aavura_treasury")}}
-        union all
-        select * from {{ref("fact_aave_v2_collector")}}
-        union all
-        select * from {{ref("fact_aave_safety_module")}}
-        union all
-        select * from {{ref("fact_aave_ecosystem_reserve")}}
+    , aave_treasury AS (
+        SELECT * FROM {{ref("fact_aave_aavura_treasury")}}
+        UNION ALL
+        SELECT * FROM {{ref("fact_aave_v2_collector")}}
+        UNION ALL
+        SELECT * FROM {{ref("fact_aave_safety_module")}}
+        UNION ALL
+        SELECT * FROM {{ref("fact_aave_ecosystem_reserve")}}
     )
-    , treasury as (
-        select
+    , treasury AS (
+        SELECT
             date
-            , symbol
-            , sum(amount_usd) as treasury_value
-            , sum(amount_nominal) as treasury_value_nominal
-            , sum(case when token_address = lower('0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9') then amount_usd else 0 end) as treasury_value_native
-            , sum(case when token_address = lower('0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9') then amount_nominal else 0 end) as treasury_value_native_nominal
-        from aave_treasury
+            , cg.symbol
+            , sum(amount_usd) as treasury
+            , sum(amount_nominal) as treasury_native
+            , sum(case when token_address = '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9' then amount_usd
+                end) as own_token_treasury
+            , sum(case when token_address = '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9' then amount_nominal
+                end) as own_token_treasury_native
+            , sum(case when token_address <> '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9' then amount_usd
+                end) as net_treasury
+            , sum(case when token_address <> '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9' then amount_nominal
+                end) as net_treasury_native
+        FROM aave_treasury
         left join {{ ref("dim_coingecko_token_map") }} cg
             on lower(cg.contract_address) = lower(aave_treasury.token_address)
             and lower(cg.chain) = lower(aave_treasury.chain)
-        group by 1, 2
-    )
-    , aave_net_treasury as (
-        select * from {{ref("fact_aave_v2_collector")}}
-        union all
-        select * from {{ref("fact_aave_aavura_treasury")}}
-    )
-    , net_treasury_data as (
+        GROUP BY 1, 2
+    )    , dao_trading_revenue as (
         select
             date
-            , symbol
-            , sum(amount_usd) as net_treasury_value
-            , sum(amount_nominal) as net_treasury_value_nominal
-        from aave_net_treasury
-        left join {{ ref("dim_coingecko_token_map") }} cg
-            on lower(cg.contract_address) = lower(aave_net_treasury.token_address)
-            and lower(cg.chain) = lower(aave_net_treasury.chain)
-        group by 1, 2
-    )
-    , dao_trading_revenue as (
-        select
-            date
-            , symbol
+            , cg.symbol
             , sum(trading_fees_usd) as trading_fees
             , sum(trading_fees_nominal) as trading_fees_nominal
         from {{ ref("fact_aave_dao_balancer_trading_fees")}} t1
@@ -222,7 +118,7 @@ with
     , safety_incentives as (
         select
             date
-            , symbol
+            , cg.symbol
             , sum(amount_usd) as safety_incentives
             , sum(amount_nominal) as safety_incentives_nominal
         from {{ ref("fact_aave_dao_safety_incentives")}} t1
@@ -234,7 +130,7 @@ with
     , gho_treasury_revenue as (
         select
             date
-            , symbol
+            , cg.symbol
             , sum(amount_usd) as gho_revenue
             , sum(amount_nominal) as gho_revenue_nominal
         from {{ ref("fact_aave_gho_treasury_revenue")}} t1
@@ -244,40 +140,50 @@ with
         group by 1, 2
     )
 select
-    aave_outstanding_supply_net_deposits_deposit_revenue.date
+    aave_key_lending_metrics.date
     , upper(coalesce(symbol, 'Other')) as token -- some tokens don't have a symbol in coingecko
+
     -- Standardized metrics
     , coalesce(interest_rate_fees_nominal, 0) as interest_rate_fees_native
     , coalesce(interest_rate_fees, 0) as interest_rate_fees
-    , coalesce(flashloan_fees_nominal, 0) as flashloan_fees_native
+    , coalesce(flashloan_fees_native, 0) as flashloan_fees_native
     , flashloan_fees
     , gho_revenue_nominal as gho_fees_native
     , gho_revenue as gho_fees
+    , liquidation_data.liquidation_fee as liquidation_fees
+    , liquidation_data.liquidation_fee_native as liquidation_fees_native
+    , liquidation_data.liquidation_bonus as lending_liquidation_bonus -- seen as a fee paid by the user being liquidated
+    , liquidation_data.liquidation_bonus_native as lending_liquidation_bonus_native
 
-    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_revenue, 0) as fees
-    , coalesce(interest_rate_fees_nominal, 0) + coalesce(flashloan_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) as fees_native
+    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_bonus, 0) as fees
+    , coalesce(interest_rate_fees_nominal, 0) + coalesce(flashloan_fees_native, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_bonus_native, 0) as fees_native
 
+    -- Fee allocations
     , supply_side_deposit_revenue + flashloan_fees as service_fee_allocation
-    , supply_side_deposit_revenue_nominal + flashloan_fees_nominal as service_fee_allocation_native
-    , liquidation_revenue as liquidator_fee_allocation
-    , liquidation_revenue_nominal as liquidator_fee_allocation_native
+    , supply_side_deposit_revenue_nominal + flashloan_fees_native as service_fee_allocation_native
+    , liquidation_data.liquidation_bonus as liquidator_fee_allocation
+    , liquidation_data.liquidation_bonus_native as liquidator_fee_allocation_native
     , reserve_factor_revenue as reserve_factor_treasury_fee_allocation
     , reserve_factor_revenue_nominal as reserve_factor_treasury_fee_allocation_native
     , trading_fees as dao_treasury_fee_allocation
     , trading_fees_nominal as dao_treasury_fee_allocation_native
     , gho_revenue as gho_treasury_fee_allocation
     , gho_revenue_nominal as gho_treasury_fee_allocation_native
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as treasury_fee_allocation
-    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) as treasury_fee_allocation_native
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) as treasury_fee_allocation
+    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as treasury_fee_allocation_native
+    , liquidation_data.liquidation_bonus as liquidator_fee_allocation
+    , liquidation_data.liquidation_bonus_native as liquidator_fee_allocation_native
 
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) as revenue
-    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) as revenue_native
-    , coalesce(ecosystem_incentives_nominal, 0) + coalesce(safety_incentives_nominal, 0) as token_incentives_native
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) as revenue
+    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as revenue_native
+    , coalesce(ecosystem_incentives_native, 0) + coalesce(safety_incentives_nominal, 0) as token_incentives_native
     , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
 
+    -- Earnings
     , coalesce(revenue_native, 0) - coalesce(token_incentives_native, 0) as earnings_native
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
 
+    -- Lending
     , outstanding_supply as lending_loans
     , outstanding_supply_nominal as lending_loans_native
     , net_deposits as lending_deposits
@@ -285,21 +191,23 @@ select
     , tvl
     , tvl_nominal as tvl_native
 
-    , treasury_value as treasury
-    , treasury_value_native as treasury_native
+    -- Treasury
+    , treasury as treasury
+    , treasury_native as treasury_native
+    , own_token_treasury as own_token_treasury
+    , own_token_treasury_native as own_token_treasury_native
+    , net_treasury as net_treasury
+    , net_treasury_native as net_treasury_native
 
-    , net_treasury_value as net_treasury
-    , net_treasury_value_nominal as net_treasury_native
-
+    -- APY
     , lend_apy
     , borrow_apy
-from aave_outstanding_supply_net_deposits_deposit_revenue
+from aave_key_lending_metrics
 left join aave_flashloan_fees using (date, symbol)
-left join aave_liquidation_supply_side_revenue using (date, symbol)
+left join liquidation_data using (date, symbol)
 left join aave_ecosystem_incentives using (date, symbol)
 left join dao_trading_revenue using (date, symbol)
 left join safety_incentives using (date, symbol)
 left join gho_treasury_revenue using (date, symbol)
 left join treasury using (date, symbol)
-left join net_treasury_data using (date, symbol)
-where aave_outstanding_supply_net_deposits_deposit_revenue.date < to_date(sysdate())
+where aave_key_lending_metrics.date < to_date(sysdate())

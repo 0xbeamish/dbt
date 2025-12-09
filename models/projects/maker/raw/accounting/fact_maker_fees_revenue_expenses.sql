@@ -26,13 +26,15 @@ select
             when
                 account_id like '311%' AND account_id NOT IN ('31172', '31173', '31180') -- Stability fees
                 or account_id like '313%' -- Trading fees
-            then sum_value
+            then 
+                case when sum_value >= 0 then sum_value else 0 end
         end
     ) as fees,
     sum(
         case
             when account_id like '311%'  -- Gross Interest Revenues
-            then sum_value
+            then 
+                case when sum_value >= 0 then sum_value else 0 end
         end
     ) as primary_revenue,
     sum(
@@ -59,7 +61,8 @@ select
             when account_id like '312%'  -- Liquidation Revenues
                 or account_id like '313%'  -- Trading Revenues
                 or account_id like '311%'  -- Gross Interest Revenues
-            then sum_value
+            then
+                case when sum_value >= 0 then sum_value else 0 end
         end
     ) as protocol_revenue,
     sum(

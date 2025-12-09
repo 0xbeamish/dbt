@@ -35,7 +35,12 @@ with
             flat_json.value:"borrows"::float as borrows,
             flat_json.value:"borrows_usd"::float as borrows_usd,
             flat_json.value:"supply"::float as supply,
-            flat_json.value:"supply_usd"::float as supply_usd
+            flat_json.value:"supply_usd"::float as supply_usd,
+            REGEXP_REPLACE(
+                flat_json.value:"configuration"::string,
+                '[(),]', 
+                ''
+            )::string as configuration -- Bitmap configuration, decoded downstream
         from unioned, lateral flatten(input => parse_json(source_json)) as flat_json
     )
 select t1.*

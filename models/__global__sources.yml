@@ -241,6 +241,7 @@ sources:
     tables:
       - name: day
       - name: hour
+      - name: minute
 
   - name: DUNE_TRANSFERS
     schema: tokens

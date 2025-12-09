@@ -9,4 +9,4 @@
     )
 }}
 
-{{aave_liquidation_revenue('avalanche', 'Aave V2', '0x4F01AeD16D97E3aB5ab2B501154DC9bb0F1A5A2C')}}
+{{aave_liquidation_revenue('avalanche', 'Aave V2', '0x4F01AeD16D97E3aB5ab2B501154DC9bb0F1A5A2C', 'v2')}}

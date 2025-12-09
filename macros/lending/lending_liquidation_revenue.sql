@@ -1,9 +1,12 @@
-{% macro aave_liquidation_revenue(chain, protocol, contract_address) %}
+{% macro aave_liquidation_revenue(chain, protocol, contract_address, version="v3") %}
+
+-- This macro now outputs a clean Aave liquidations table.
+
 with
 liquidator_events as (
     select
         block_timestamp
-        , {% if chain in ['plasma', 'linea'] %}transaction_hash as tx_hash{% else %}tx_hash{% endif %}
+        , {% if chain == "gnosis" %}tx_hash{% else %} transaction_hash as tx_hash{% endif %}
         , event_index
         , decoded_log:liquidator::string as liquidator
         , decoded_log:user::string as user
@@ -11,27 +14,10 @@ liquidator_events as (
         , decoded_log:liquidatedCollateralAmount::float as liquidated_collateral_amount
         , coalesce(decoded_log:debtAsset::string, decoded_log:principal::string) as debt_asset
         , decoded_log:debtToCover::float as debt_to_cover
-    {% if chain in ['plasma', 'linea'] %}
-    from {{ ref('fact_' ~ chain ~ '_decoded_events')}}
+    {% if chain == "gnosis" %}
+        from {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
     {% else %}
-    from
-    {% if chain == "arbitrum" %}
-        {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
-    {% elif chain == "avalanche" %}
-        {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
-    {% elif chain == "base" %}
-        {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
-    {% elif chain == "bsc" %}
-        {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
-    {% elif chain == "ethereum" %}
-        {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
-    {% elif chain == "gnosis" %}
-        {{ source('GNOSIS_FLIPSIDE_OSS', 'ez_decoded_event_logs') }}
-    {% elif chain == "optimism" %}
-        {{ source('OPTIMISM_FLIPSIDE', 'ez_decoded_event_logs') }}
-    {% elif chain == "polygon" %}
-        {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
-    {% endif %}
+        from {{ ref('fact_' ~ chain ~ '_decoded_events')}}
     {% endif %}
     where event_name = 'LiquidationCall'
         and contract_address = lower('{{contract_address}}')
@@ -39,11 +25,47 @@ liquidator_events as (
         and block_timestamp >= (select max(block_timestamp) from {{ this }})
     {% endif %}
 )
-{% if chain in ['plasma', 'linea'] %}
-, prices as (
-    {{ get_multiple_coingecko_price_with_latest(chain) }}
+, configuration as (
+    select
+        -- date, -- Since we have not backfilled we will use the latest configuration for each token, once we have backfilled we can get more accurate data by date
+        underlying_token,
+        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration) as configuration,
+        -- Note that V2 deployments have no fee so it will appear as 0
+        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration):protocol_fee_decimal * 1 as protocol_fee_decimal, -- * 1 required to convert properly from e notation to float.
+        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration):liquidation_bonus_decimal * 1 as liquidation_bonus_percent, -- * 1 required to convert properly from e notation to float
+    from {{ ref("raw_aave_" ~ version ~ "_" ~ chain ~ "_rpc_data") }}
+    WHERE configuration is not null
+    qualify row_number() over (partition by underlying_token order by extraction_date desc) = 1 -- Update once backfilled
 )
-{% endif %}
+, prices_minutely as (
+    {% if chain == 'avalanche' %}
+        {% set dune_chain = 'avalanche_c' %}
+    {% elif chain == 'bsc' %}
+        {% set dune_chain = 'bnb' %}
+    {% else %}
+        {% set dune_chain = chain %}
+    {% endif %}
+    
+    select
+        TO_TIMESTAMP_NTZ(CONVERT_TIMEZONE('UTC', timestamp)) as minute -- Will return the date at midnight UTC.
+        , '{{ chain }}' as chain
+        , contract_address_hex as contract_address
+        , decimals
+        , symbol
+        , price
+    from {{ source("DUNE_PRICES", "minute")}}
+    where lower(blockchain) = lower('{{ dune_chain }}')
+        and lower(contract_address_hex) in (
+        SELECT distinct lower(address) FROM (
+            SELECT distinct debt_asset as address FROM liquidator_events
+            UNION ALL
+            SELECT distinct collateral_asset as address FROM liquidator_events
+        )
+    )
+    {% if is_incremental() %}
+        and TO_TIMESTAMP_NTZ(CONVERT_TIMEZONE('UTC', timestamp)) >= (select max(block_timestamp) from {{ this }})
+    {% endif %}
+)
 select
     block_timestamp::date as date
     , '{{chain}}' as chain
@@ -51,67 +73,49 @@ select
     , block_timestamp
     , tx_hash
     , event_index
+    , liquidator
+    , user
     , collateral_asset
-    , liquidated_collateral_amount/pow(10, collateral_price.decimals) as collateral_amount_nominal
-    , collateral_amount_nominal * collateral_price.price as collateral_amount_usd
+    , liquidated_collateral_amount as liquidated_collateral_amount_native
+    , liquidated_collateral_amount/pow(10, collateral_price.decimals) as liquidated_collateral_amount_nominal
+    , liquidated_collateral_amount_nominal * collateral_price.price as liquidated_collateral_amount_usd
+    , collateral_price.price as collateral_price
+    , collateral_price.decimals as collateral_decimals
+    , collateral_price.symbol as collateral_symbol
     , debt_asset
-    , debt_to_cover / pow(10, debt_price.decimals) as debt_amount_nominal
-    , debt_amount_nominal * debt_price.price as debt_amount_usd
-    , collateral_amount_usd - debt_amount_usd as liquidation_revenue
-from liquidator_events
+    , debt_to_cover as debt_to_cover_native
+    , debt_to_cover / pow(10, debt_price.decimals) as debt_to_cover_nominal
+    , debt_to_cover_nominal * debt_price.price as debt_to_cover_usd
+    , debt_price.price as debt_price
+    , debt_price.decimals as debt_decimals
+    , debt_price.symbol as debt_symbol
+    
+    -- Configuration parameters
+    , config.protocol_fee_decimal as protocol_fee_decimal
+    , config.liquidation_bonus_percent as liquidation_bonus_decimal -- Format 1.xx
+    
+    -- Liquidation bonus calculations using the math: b = (e - e / (1 + x))
+    , (liquidated_collateral_amount_nominal - liquidated_collateral_amount_nominal / (liquidation_bonus_decimal)) as liquidation_bonus_nominal
+    , liquidation_bonus_nominal * collateral_price.price as liquidation_bonus_usd
+    
+    -- Protocol fee calculations: b2 = b * y
+    , liquidation_bonus_nominal * protocol_fee_decimal as protocol_fee_nominal
+    , protocol_fee_nominal * collateral_price.price as protocol_fee_usd
+    
+    -- Additional vital metrics
+    , liquidated_collateral_amount_usd - debt_to_cover_usd as gross_liquidation_profit
+    , liquidation_bonus_usd - protocol_fee_usd as liquidator_net_bonus_usd
+    , liquidated_collateral_amount_nominal - liquidation_bonus_nominal as actual_collateral_liquidated_nominal
+    , (liquidated_collateral_amount_nominal - liquidation_bonus_nominal) * collateral_price.price as actual_collateral_liquidated_usd
 
-{% if chain in ['plasma', 'linea'] %}
-
-left join prices collateral_price
-    on lower(collateral_asset) = lower(collateral_price.contract_address)
-        and block_timestamp::date = collateral_price.date
-left join prices debt_price
-    on lower(debt_asset) = lower(debt_price.contract_address)
-        and block_timestamp::date = debt_price.date
-
-{% else %}
-
-left join
-{% if chain == "arbitrum" %}
-    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "avalanche" %}
-    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "base" %}
-    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "bsc" %}
-    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "ethereum" %}
-    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "gnosis" %}
-    {{ ref('fact_gnosis_hourly_prices') }}
-{% elif chain == "optimism" %}
-    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "polygon" %}
-    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% endif %} collateral_price
-    on lower(collateral_asset) = lower(collateral_price.token_address)
-        and date_trunc(hour, block_timestamp) = hour
-left join
-{% if chain == "arbitrum" %}
-    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "avalanche" %}
-    {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "base" %}
-    {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "bsc" %}
-    {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "ethereum" %}
-    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "gnosis" %}
-    {{ ref('fact_gnosis_hourly_prices') }}
-{% elif chain == "optimism" %}
-    {{ source('OPTIMISM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% elif chain == "polygon" %}
-    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-{% endif %} debt_price
-    on lower(debt_asset) = lower(debt_price.token_address)
-        and date_trunc(hour, block_timestamp) = debt_price.hour
-
-{% endif %}
+from liquidator_events le
+left join configuration config
+    on lower(le.collateral_asset) = lower(config.underlying_token)
+left join prices_minutely collateral_price
+    on lower(le.collateral_asset) = lower(collateral_price.contract_address)
+        and date_trunc('minute', le.block_timestamp) = date_trunc('minute', collateral_price.minute)
+left join prices_minutely debt_price
+    on lower(le.debt_asset) = lower(debt_price.contract_address)
+        and date_trunc('minute', le.block_timestamp) = date_trunc('minute', debt_price.minute)
 
 {% endmacro %}
