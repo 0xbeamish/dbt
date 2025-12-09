@@ -1,0 +1,8 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_tempo_andantino_transactions_parquet
+      - name: raw_tempo_andantino_logs_parquet
+      - name: raw_tempo_andantino_blocks_parquet
