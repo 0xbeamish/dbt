@@ -38,6 +38,14 @@ with
             dau
         FROM {{ ref("dim_kamino_transactions") }}
     )
+    , token_incentives AS (
+        SELECT 
+            date, 
+            sum(amount_native) as amount_native
+            , sum(amount) as amount
+        FROM {{ ref("fact_kamino_token_incentives") }}
+        GROUP BY date
+    )
 
     SELECT
         date_spine.date
@@ -60,7 +68,10 @@ with
         -- Financial Statements
         , klend_fees_and_revenue.revenue as passive_revenue
         , klend_fees_and_revenue.revenue
+        , token_incentives.amount as token_incentives
+        , coalesce(klend_fees_and_revenue.revenue, 0) - coalesce(token_incentives.amount, 0) as earnings
     FROM date_spine
     LEFT JOIN lending_metrics USING (date)
     LEFT JOIN klend_fees_and_revenue USING (date)
     LEFT JOIN kamino_transactions USING (date)
+    LEFT JOIN token_incentives USING (date)

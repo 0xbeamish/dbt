@@ -51,6 +51,14 @@ with
         FROM {{ ref("agg_kamino_metrics_by_token_daily") }}
         GROUP BY date
     )
+    , token_incentives AS (
+        SELECT 
+            date, 
+            sum(amount_native) as amount_native
+            , sum(amount) as amount
+        FROM {{ ref("fact_kamino_token_incentives") }}
+        GROUP BY date
+    )
 
     SELECT
         date_spine.date
@@ -78,6 +86,8 @@ with
         -- Financial Statements
         , klend_fees_and_revenue.revenue as passive_revenue
         , klend_fees_and_revenue.revenue
+        , token_incentives.amount as token_incentives
+        , coalesce(klend_fees_and_revenue.revenue, 0) - coalesce(token_incentives.amount, 0) as earnings
 
         -- Turnover Data
         , market_data.token_turnover_circulating
@@ -91,6 +101,7 @@ with
     LEFT JOIN market_data USING (date)
     LEFT JOIN kamino_transactions USING (date)
     LEFT JOIN lending_metrics USING (date)
+    LEFT JOIN token_incentives USING (date)
     WHERE true
     {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
     AND date_spine.date < to_date(sysdate())
