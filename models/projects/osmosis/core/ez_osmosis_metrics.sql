@@ -34,11 +34,25 @@ with
             'osmosis' as chain
         from (
             select
-                *
+                date,
+                chain,
+                daa,
+                txns,
+                NULL AS gas_usd,
+                NULL AS trading_fees,
+                NULL AS fees,
+                NULL AS revenue
             from pc_dbt_db.prod.fact_osmosis_daa_txns
             union all
             select
-                *
+                date,
+                chain,
+                NULL AS daa,
+                NULL AS txns,
+                gas_usd,
+                trading_fees,
+                fees,
+                revenue
             from pc_dbt_db.prod.fact_osmosis_gas_gas_usd_fees_revenue
         )
         group by 1
