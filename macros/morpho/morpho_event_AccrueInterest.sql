@@ -14,6 +14,7 @@ left join {{ref('dim_coingecko_token_map')}} d on lower(m.loan_token) = lower(d.
 where lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 and event_name = 'AccrueInterest'
 and d.chain='{{ chain }}'
+AND e.transaction_hash <> '0x4da76b07976982ab2bfda9ca2147aea518d2d4c76e7503b0c341761029d8abe5' -- bad transaction on Plume
 {% if is_incremental() %}
     and e.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 {% endif %}

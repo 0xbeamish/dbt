@@ -171,8 +171,6 @@ select
     , gho_revenue_nominal as gho_treasury_fee_allocation_native
     , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) as treasury_fee_allocation
     , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as treasury_fee_allocation_native
-    , liquidation_data.liquidation_bonus as liquidator_fee_allocation
-    , liquidation_data.liquidation_bonus_native as liquidator_fee_allocation_native
 
     , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) as revenue
     , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as revenue_native

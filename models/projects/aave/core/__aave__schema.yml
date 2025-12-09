@@ -10,6 +10,16 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  buybacks: &buybacks
+    name: buybacks
+    description: "The amount tokens actually bought back by the protocol (USD)."
+
+  buybacks_native: &buybacks_native
+    name: buybacks_native
+    description: "The amount tokens actually bought back by the protocol (USD)."
+    tags:
+      - artemis_gaap
+
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
@@ -92,6 +102,10 @@ column_definitions:
     name: own_token_treasury
     description: "The USD value of the protocol's own tokens in the protocol treasury"
 
+  own_token_treasury_native: &own_token_treasury_native
+    name: own_token_treasury_native
+    description: "The native value of the protocol's own tokens in the protocol treasury"
+
   passive_revenue: &passive_revenue
     name: passive_revenue
     description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
@@ -167,6 +181,8 @@ models:
     description: "This table stores metrics for the AAVE protocol"
     columns:
       - *active_revenue
+      - *buybacks
+      - *buybacks_native
       - *circulating_supply_native
       - *dao_fee_allocation
       - *earnings
@@ -181,6 +197,8 @@ models:
       - *max_supply_native
       - *net_treasury
       - *outstanding_supply_native
+      - *own_token_treasury
+      - *own_token_treasury_native
       - *passive_revenue
       - *price
       - *revenue
@@ -221,6 +239,8 @@ models:
       - *liquidator_fee_allocation
       - *net_treasury
       - *net_treasury_native
+      - *own_token_treasury
+      - *own_token_treasury_native
       - *revenue
       - *token_incentives
       - *treasury

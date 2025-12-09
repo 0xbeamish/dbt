@@ -152,10 +152,9 @@ SELECT
     -- Financial Statements
     , COALESCE(bb.buybacks, 0) as passive_revenue -- There are days with no buybacks and thus no passive revenue - it's not NULL as it isn't a lack of data
     , COALESCE(sm.daily_fees_usd, 0) + COALESCE(third_party_incentives, 0) as active_revenue
-    , COALESCE(bb.buybacks, 0) + COALESCE(sm.daily_fees_usd, 0) + COALESCE(third_party_incentives, 0) as revenue
+    , COALESCE(sm.daily_fees_usd, 0) + COALESCE(third_party_incentives, 0) as revenue
     , ti.token_incentives
     , revenue - COALESCE(ti.token_incentives, 0) as earnings
-    -- NOTE: We do not track bribes as a part of revenue here. 
 
     -- Supply Metrics
     , COALESCE(sp.emissions_native, 0) AS gross_emissions_native
