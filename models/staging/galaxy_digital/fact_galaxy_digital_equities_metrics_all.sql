@@ -5,4 +5,4 @@
     )
 }}
 
-{{ build_equities_timeseries('GLXY', 'Three Months Ended', skip_scaling=true) }}
+{{ build_equities_timeseries('GLXY', 'Three Months Ended') }}
