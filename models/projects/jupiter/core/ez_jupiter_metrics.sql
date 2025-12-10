@@ -189,6 +189,7 @@ select
     , aggregator_dau + perp_dau as dau
 
     , lm.supply as lending_loan_capacity
+    , lm.supply as lending_deposits
     , lm.borrow as lending_loans
 
     , tvl.lend_tvl as lend_tvl
