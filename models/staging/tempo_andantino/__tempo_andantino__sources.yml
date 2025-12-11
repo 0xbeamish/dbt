@@ -6,3 +6,4 @@ sources:
       - name: raw_tempo_andantino_transactions_parquet
       - name: raw_tempo_andantino_logs_parquet
       - name: raw_tempo_andantino_blocks_parquet
+      - name: raw_tempo_andantino_tip20_transfers_parquet

@@ -32,7 +32,7 @@ WITH
         SELECT 
             DATE(block_timestamp) as date
             , COUNT(DISTINCT token) AS tokens_created
-        FROM {{ ref("fact_tempo_new_tokens") }}
+        FROM {{ ref("fact_tempo_andantino_new_tokens") }}
         GROUP BY 1
     )
     , date_spine as (
