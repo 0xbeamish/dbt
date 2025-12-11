@@ -37,7 +37,7 @@ with
             , chain
             , sum(protocol_fee) as liquidation_fee
             , sum(liquidation_bonus) as liquidation_bonus
-            , sum(actual_collateral_liquidated) as collateral_liquidated
+            , sum(liquidated_collateral_amount) as collateral_liquidated
         from {{ref("fact_aave_liquidations")}}
         group by 1, 2
     )

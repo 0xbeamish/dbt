@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        unique_id=["tx_hash", "event_index"],
+        unique_key=["tx_hash", "event_index"],
         snowflake_warehouse="AAVE",
         database="aave",
         schema="raw",
@@ -9,4 +9,4 @@
     )
 }}
 
-{{aave_liquidation_revenue('linea', 'Aave V3', '0xc47b8C00b0f69a36fa203Ffeac0334874574a8Ac')}}
+{{aave_liquidation_revenue('linea', 'aave_v3', '0xc47b8C00b0f69a36fa203Ffeac0334874574a8Ac', 'v3')}}

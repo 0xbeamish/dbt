@@ -5,7 +5,7 @@ with decoded_logs as (
         , contract_address
         , event_name
         , decoded_log
-    {% if chain in ['plasma', 'linea'] %}
+    {% if chain in ['plasma', 'linea', 'hyperevm'] %}
     from {{ ref('fact_' ~ chain ~ '_decoded_events') }}
     {% else %}
     from
@@ -36,8 +36,8 @@ with decoded_logs as (
 )
 , average_liquidity_rate as (
     select
-            block_timestamp::date as date
-        , decoded_log:reserve::string as reserve
+        block_timestamp::date as date
+        , coalesce(decoded_log:reserve::string, decoded_log:asset::string) as reserve -- Coalesce asset due to hyperevm using asset instead of reserve prior to 2025-11-11
         , avg(decoded_log:stableBorrowRate::float / 1e27) as stable_borrow_rate
         , avg(decoded_log:variableBorrowIndex::float / 1e27) as borrow_index
         , avg(decoded_log:liquidityIndex::float / 1e27) as liquidity_index

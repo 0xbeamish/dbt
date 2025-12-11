@@ -1,4 +1,4 @@
-{% macro aave_liquidation_revenue(chain, protocol, contract_address, version="v3") %}
+{% macro aave_liquidation_revenue(chain, protocol, contract_address, version) %}
 
 -- This macro now outputs a clean Aave liquidations table.
 
@@ -22,18 +22,18 @@ liquidator_events as (
     where event_name = 'LiquidationCall'
         and contract_address = lower('{{contract_address}}')
     {% if is_incremental() %}
-        and block_timestamp >= (select max(block_timestamp) from {{ this }})
+        and block_timestamp >= (select dateadd(day, -3, max(block_timestamp)) from {{ this }})
     {% endif %}
 )
 , configuration as (
     select
         -- date, -- Since we have not backfilled we will use the latest configuration for each token, once we have backfilled we can get more accurate data by date
         underlying_token,
-        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration) as configuration,
+        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration, '{{version}}') as configuration,
         -- Note that V2 deployments have no fee so it will appear as 0
-        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration):protocol_fee_decimal * 1 as protocol_fee_decimal, -- * 1 required to convert properly from e notation to float.
-        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration):liquidation_bonus_decimal * 1 as liquidation_bonus_percent, -- * 1 required to convert properly from e notation to float
-    from {{ ref("raw_aave_" ~ version ~ "_" ~ chain ~ "_rpc_data") }}
+        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration, '{{version}}'):protocol_fee_decimal * 1 as protocol_fee_decimal, -- * 1 required to convert properly from e notation to float.
+        PC_DBT_DB.PROD.DECODE_AAVE_CONFIG(configuration, '{{version}}'):liquidation_bonus_decimal * 1 as liquidation_bonus_percent, -- * 1 required to convert properly from e notation to float
+    from {{ ref("raw_" ~ protocol ~ "_" ~ chain ~ "_rpc_data") }}
     WHERE configuration is not null
     qualify row_number() over (partition by underlying_token order by extraction_date desc) = 1 -- Update once backfilled
 )
@@ -63,7 +63,7 @@ liquidator_events as (
         )
     )
     {% if is_incremental() %}
-        and TO_TIMESTAMP_NTZ(CONVERT_TIMEZONE('UTC', timestamp)) >= (select max(block_timestamp) from {{ this }})
+        and TO_TIMESTAMP_NTZ(CONVERT_TIMEZONE('UTC', timestamp)) >= (select dateadd(day, -3, max(block_timestamp)) from {{ this }})
     {% endif %}
 )
 select

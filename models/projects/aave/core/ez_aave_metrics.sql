@@ -47,7 +47,7 @@ WITH
             date
             , SUM(protocol_fee) AS liquidation_fee
             , SUM(liquidation_bonus) AS liquidation_bonus
-            , SUM(actual_collateral_liquidated) AS liquidations
+            , SUM(liquidated_collateral_amount) AS liquidations
         FROM {{ref("fact_aave_liquidations")}}
         GROUP BY 1
     )
@@ -209,7 +209,7 @@ SELECT
     , aave_token_holders.token_holder_count
     , dau_txns.dau as dau -- BAM DAU
     , dau_txns.txns as txns -- BAM TXNS
-    , liquidation_data.liquidations AS lending_liquidation
+    , liquidation_data.liquidations AS lending_liquidations
     , liquidation_data.liquidation_bonus AS lending_liquidation_bonus
 
     -- Fee Data
