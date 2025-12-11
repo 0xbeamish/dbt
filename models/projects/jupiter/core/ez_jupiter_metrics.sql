@@ -58,8 +58,8 @@ with fundamentals as (
 , aggregator_volume_data as (
 select
         date,
-        overall,
-        single
+        overall as dune_jup_agg_volume_overall,
+        single as dune_jup_agg_volume_single
     from {{ ref("fact_jupiter_aggregator_metrics") }}
 )
 , daily_open_interest_data as (
@@ -171,9 +171,11 @@ select
     , market_metrics.token_volume
 
     -- Usage Metrics
-    , aggregator_volume_data.single as aggregator_volume_single
-    , aggregator_volume_data.overall as aggregator_volume_overall
-    , f.aggregator_volume as aggregator_volume
+    , aggregator_volume_data.dune_jup_agg_volume_overall as aggregator_volume_originated
+    , case 
+        when date < '2025-08-01' then f.aggregator_volume 
+        else aggregator_volume_data.dune_jup_agg_volume_single -- Our Jupiter data has been broken since about 2025-08-01
+        end as aggregator_volume
     , f.trading_volume as perp_volume
     , f.dca_volume
     , f.limit_order_volume
