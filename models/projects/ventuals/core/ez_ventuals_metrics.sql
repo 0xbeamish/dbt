@@ -26,6 +26,8 @@ WITH
     , aggregated AS (
         SELECT
             date
+            , MAX(perp_dau) AS perp_dau
+            , SUM(perp_txns) AS perp_txns
             , SUM(perp_fees) AS perp_fees
             , SUM(perp_volume) AS perp_volume
             , SUM(open_interest) AS open_interest
@@ -36,6 +38,8 @@ WITH
 SELECT
     date_spine.date
     , 'ventuals' as artemis_id
+    , aggregated.perp_dau AS perp_dau
+    , aggregated.perp_txns AS perp_txns
     , aggregated.perp_fees AS perp_fees
     , aggregated.perp_fees * 0.5 AS revenue
     , aggregated.perp_volume AS perp_volume

@@ -89,7 +89,7 @@ with
                     'TRUMP','MELANIA','PENGU','GOAT','VINE','BOME','HMSTR','GRIFFAIN','ANIME','BERA',
                     'POPCAT','MEME','MEW','TURBO'
                 ) then 'Memecoins'
-                when token ilike '%xyz%' or token ilike '%flx%' or token ilike '%vntl%' then 'Equities'
+                when token ilike any ('%xyz%', '%flx%', '%vntl%') then 'Equities'
                 else 'Others'
             end as token_grouped
         from (select distinct token from combined_data)

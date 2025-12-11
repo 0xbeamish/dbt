@@ -25,7 +25,7 @@ fees_and_volume as (
         base_asset_clean as symbol,
         SUM(fees) as fees,
         SUM(volume) as volume
-    FROM {{ ref('fact_hyperliquid_hip3_fees_and_volume') }}
+    FROM {{ ref('fact_hyperliquid_hip3_metrics') }}
     GROUP BY 1, 2
 )
 SELECT 
