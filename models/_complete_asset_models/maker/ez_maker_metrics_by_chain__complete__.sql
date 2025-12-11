@@ -128,12 +128,12 @@ SELECT * FROM (VALUES
 ),  __dbt__cte__fact_team_dai_burns_tx as (
 
 
-SELECT
+SELECT 
     tx_hash,
     usr,
     is_keeper
 FROM (
-    SELECT
+    SELECT 
         d_c_b.tx_hash,
         d_c_b.usr,
         dao_wallet.wallet_label LIKE '% Keepers' as is_keeper
@@ -142,7 +142,7 @@ FROM (
 
     UNION ALL
 
-    SELECT
+    SELECT 
         tx_hash,
         usr,
         FALSE as is_keeper
@@ -217,7 +217,7 @@ WHERE usr IN ('0xf2e7a5b83525c3017383deed19bb05fe34a62c27', lower('0x8bF8b5C58bb
 
 SELECT DISTINCT
     tx_hash,
-    CASE
+    CASE 
         WHEN usr = '0x6c6d4be2223b5d202263515351034861dd9afdb6' THEN 'RWA009-A'
         WHEN usr = '0xef1b095f700be471981aae025f92b03091c3ad47' THEN 'RWA007-A'
         WHEN usr = '0x71ec6d5ee95b12062139311ca1fe8fd698cbe0cf' THEN 'RWA014-A'
@@ -228,12 +228,12 @@ WHERE usr IN ('0x6c6d4be2223b5d202263515351034861dd9afdb6', '0xef1b095f700be4719
 ),  __dbt__cte__fact_liquidation_revenue as (
 
 
-SELECT
+SELECT 
     block_timestamp AS ts,
     tx_hash AS hash,
     SUM(CAST(rad AS DOUBLE)) AS value
 FROM {{ source('ETHEREUM_FLIPSIDE_MAKER', 'fact_vat_move') }}
-WHERE
+WHERE 
     dst_address = '0xa950524441892a31ebddf91d3ceefa04bf454466'  -- vow
     AND src_address NOT IN (SELECT contract_address FROM __dbt__cte__dim_maker_contracts)
     AND src_address NOT IN (
@@ -314,7 +314,7 @@ WHERE ilk LIKE 'PSM-%'
 
 
 WITH trading_revenues_preunion AS (
-    SELECT
+    SELECT 
         vat.block_timestamp AS ts,
         vat.tx_hash AS hash,
         psms.ilk,
@@ -347,7 +347,7 @@ FROM trading_revenues_preunion
 
 
 WITH mkr_mints_preunioned AS (
-    SELECT
+    SELECT 
         vat.block_timestamp AS ts,
         vat.tx_hash AS hash,
         SUM(vat.rad) AS value
@@ -512,7 +512,7 @@ where
 ),  __dbt__cte__fact_interest_accruals_1 as (
 
 
-SELECT
+SELECT 
     ilk,
     block_timestamp AS ts,
     tx_hash AS hash,
@@ -523,7 +523,7 @@ WHERE dart != 0
 
 UNION ALL
 
-SELECT
+SELECT 
     ilk,
     block_timestamp AS ts,
     tx_hash AS hash,
@@ -534,7 +534,7 @@ WHERE dart != 0
 
 UNION ALL
 
-SELECT
+SELECT 
     ilk,
     block_timestamp AS ts,
     tx_hash AS hash,
@@ -545,14 +545,14 @@ WHERE rate != 0
 ),  __dbt__cte__fact_interest_accruals_2 as (
 
 
-SELECT
+SELECT 
     *,
     SUM(dart) OVER (PARTITION BY ilk ORDER BY ts) AS cumulative_dart
 FROM __dbt__cte__fact_interest_accruals_1
 ),  __dbt__cte__fact_interest_accruals_3 as (
 
 
-SELECT
+SELECT 
     ilk,
     ts,
     hash,
@@ -573,7 +573,7 @@ SELECT * FROM (VALUES
 
 
 
-SELECT
+SELECT 
     block_timestamp,
     pc_dbt_db.prod.HEX_TO_UTF8(rtrim(topics[2], 0)) as ilk,
     tx_hash
@@ -584,7 +584,7 @@ and contract_address ilike '0x65C79fcB50Ca1594B025960e539eD7A9a6D434A3'
 
 
 
-SELECT
+SELECT 
     block_timestamp,
     pc_dbt_db.prod.HEX_TO_UTF8(rtrim(topics[2],0)) as ilk,
     tx_hash
@@ -614,7 +614,7 @@ FROM (
 
 -- This table should contain your ilk mappings
 -- You may need to adjust this based on your specific ilk categorizations
-SELECT
+SELECT 
     ilk,
     begin_dt,
     end_dt,
@@ -659,7 +659,7 @@ AND ilk <> 'TELEPORT-FW-A'
 
 
 WITH interest_accruals AS (
-    SELECT
+    SELECT 
         ia.ts,
         ia.hash,
         il.equity_code AS code,
@@ -673,7 +673,7 @@ WITH interest_accruals AS (
 
     UNION ALL
 
-    SELECT
+    SELECT 
         ia.ts,
         ia.hash,
         il.asset_code AS code,
@@ -715,7 +715,7 @@ GROUP BY 1
 
 
 WITH opex_preunion AS (
-    SELECT
+    SELECT 
         mints.block_timestamp AS ts,
         mints.tx_hash AS hash,
         CASE
@@ -755,7 +755,7 @@ FROM opex_preunion
 
 
 WITH dsr_expenses_raw AS (
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS value
@@ -783,7 +783,7 @@ FROM dsr_expenses_raw
 
 
 WITH other_sin_outflows_raw AS (
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS value
@@ -816,7 +816,7 @@ FROM other_sin_outflows_raw
 
 
 WITH sin_inflows_raw AS (
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS value
@@ -843,7 +843,7 @@ FROM sin_inflows_raw
 
 
 WITH dsr_flows_preunioned AS (
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         -CAST(rad AS DOUBLE) AS dsr_flow
@@ -852,7 +852,7 @@ WITH dsr_flows_preunioned AS (
 
     UNION ALL
 
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         CAST(rad AS DOUBLE) AS dsr_flow
@@ -888,7 +888,7 @@ SELECT * FROM (VALUES
 
 
 WITH treasury_flows_preunioned AS (
-    SELECT
+    SELECT 
         evt.block_timestamp AS ts,
         evt.tx_hash AS hash,
         t.token,
@@ -901,7 +901,7 @@ WITH treasury_flows_preunioned AS (
 
     UNION ALL
 
-    SELECT
+    SELECT 
         evt.block_timestamp AS ts,
         evt.tx_hash AS hash,
         t.token,
@@ -934,7 +934,7 @@ FROM treasury_flows_preunioned
 ),  __dbt__cte__fact_loan_actions_2 as (
 
 
-SELECT
+SELECT 
     ilk,
     ts,
     hash,
@@ -946,7 +946,7 @@ WHERE ilk != 'TELEPORT-FW-A'
 
 
 
-SELECT
+SELECT 
     la.ts,
     la.hash,
     il.asset_code AS code,
@@ -961,7 +961,7 @@ GROUP BY la.ts, la.hash, il.asset_code, la.ilk
 
 UNION ALL
 
-SELECT
+SELECT 
     ts,
     hash,
     21120 AS code,
@@ -974,7 +974,7 @@ HAVING SUM(dart) != 0
 
 
 WITH d3m_revenues_preunion AS (
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         CASE
@@ -992,7 +992,7 @@ WITH d3m_revenues_preunion AS (
 
     UNION ALL
 
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         ilk,
@@ -1023,7 +1023,7 @@ FROM d3m_revenues_preunion
 
 
 WITH psm_yield_preunioned AS (
-    SELECT
+    SELECT 
         vat.block_timestamp AS ts,
         vat.tx_hash AS hash,
         tx.ilk,
@@ -1035,7 +1035,7 @@ WITH psm_yield_preunioned AS (
     GROUP BY vat.block_timestamp, vat.tx_hash, tx.ilk
 )
 
-SELECT
+SELECT 
     ts,
     hash,
     31180 AS code,
@@ -1045,7 +1045,7 @@ FROM psm_yield_preunioned
 
 UNION ALL
 
-SELECT
+SELECT 
     ts,
     hash,
     21120 AS code,
@@ -1056,7 +1056,7 @@ FROM psm_yield_preunioned
 
 
 WITH rwa_yield_preunioned AS (
-    SELECT
+    SELECT 
         vat.block_timestamp AS ts,
         vat.tx_hash AS hash,
         tx.ilk,
@@ -1068,7 +1068,7 @@ WITH rwa_yield_preunioned AS (
     GROUP BY vat.block_timestamp, vat.tx_hash, tx.ilk
 )
 
-SELECT
+SELECT 
     ts,
     hash,
     COALESCE(ilm.equity_code, 31170) AS code, --default to off-chain private credit
@@ -1080,7 +1080,7 @@ LEFT JOIN __dbt__cte__dim_ilk_list_manual_input ilm
 
 UNION ALL
 
-SELECT
+SELECT 
     ts,
     hash,
     21120 AS code,
@@ -1137,7 +1137,7 @@ FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
 where to_address = lower('0x6D635c8d08a1eA2F1687a5E46b666949c977B7dd')
 and left(input, 10) in ('0x509aaa1d', '0x26e027f1')
 )
-SELECT
+SELECT 
     block_timestamp,
     tx_hash,
     PC_DBT_DB.PROD.HEX_TO_INT(SUBSTR(raw_input_data, 1, 64)) as _id,
@@ -1147,7 +1147,7 @@ FROM raw
 
 
 WITH yanks_raw AS (
-    SELECT
+    SELECT 
         block_timestamp AS ts,
         tx_hash AS hash,
         _end,
@@ -1156,15 +1156,15 @@ WITH yanks_raw AS (
 ),
 
 yanks_with_context AS (
-    SELECT
+    SELECT 
         y.*,
         c._bgn,
         c._tau,
         c.total_mkr,
-        CASE
-            WHEN DATEADD(second, y._end, '1970-01-01'::timestamp) > y.ts
+        CASE 
+            WHEN DATEADD(second, y._end, '1970-01-01'::timestamp) > y.ts 
             THEN DATEADD(second, y._end, '1970-01-01'::timestamp)
-            ELSE y.ts
+            ELSE y.ts 
         END AS end_time
     FROM yanks_raw y
     LEFT JOIN __dbt__cte__fact_mkr_vest_creates c
@@ -1234,7 +1234,7 @@ WHERE contract_address = '0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2' -- MKR tok
 
 UNION ALL
 
-SELECT
+SELECT 
     block_timestamp AS ts,
     tx_hash AS hash,
     -CAST(raw_amount_precise AS DOUBLE) AS expense,
@@ -1258,7 +1258,7 @@ and topics[0] = '0xa2906882572b0e9dfe893158bb064bc308eb1bd87d1da481850f9d17fc293
 ),  __dbt__cte__fact_mkr_vest_tx as (
 
 
-SELECT
+SELECT 
     tx_hash AS hash,
     1 AS vested
 FROM __dbt__cte__fact_dssvesttransferrable_vest
@@ -1269,7 +1269,7 @@ WITH pause_proxy_mkr_trxns_preunion AS (
     SELECT
         raw.ts,
         raw.hash,
-        CASE
+        CASE 
             WHEN vest.vested IS NOT NULL THEN 32120 -- reserved surplus depletion for vested transactions
             ELSE 32110 -- direct protocol surplus impact for non-vested transactions
         END AS code,
@@ -1300,13 +1300,13 @@ FROM pause_proxy_mkr_trxns_preunion
 WITH treasury_tokens AS (
     SELECT token, price_address
     FROM __dbt__cte__dim_treasury_erc20s
-
+    
     UNION ALL
-
+    
     SELECT 'DAI' AS token, '0x6b175474e89094c44da98b954eedeac495271d0f' AS price_address
 )
 
-SELECT
+SELECT 
     p.hour AS ts,
     tt.token,
     CASE WHEN tt.token = 'DAI' THEN 1 ELSE p.price END AS price
@@ -1397,7 +1397,7 @@ WITH unioned_data AS (
     SELECT ts, NULL AS hash, 39999 AS code, 0 AS value, token, 'Currency Translation to Presentation Token' AS descriptor, CAST(NULL AS VARCHAR) AS ilk FROM __dbt__cte__fact_m2m_levels
 )
 
-SELECT
+SELECT 
     coa.code,
     u.ts,
     u.hash,
@@ -1410,7 +1410,7 @@ SELECT
     ep.price AS eth_price
 FROM __dbt__cte__dim_chart_of_accounts coa
 LEFT JOIN unioned_data u USING (code)
-LEFT JOIN __dbt__cte__fact_token_prices tp
+LEFT JOIN __dbt__cte__fact_token_prices tp 
     ON DATE_TRUNC('day', u.ts) = DATE_TRUNC('day', tp.ts)
     AND EXTRACT(HOUR FROM u.ts) = EXTRACT(HOUR FROM tp.ts)
     AND u.token = tp.token
@@ -1650,11 +1650,11 @@ with prices as (
 ),
 mkr_balance_cte as (
     SELECT
-        block_date as date
-        MAX_BY(balance, block_date))/1e18 as mkr_balance,
-        address as user_address
-    FROM {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
-    where address in (lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB'), lower('0x8EE7D9235e01e6B42345120b5d270bdB763624C7'))
+        date(block_timestamp) as date,
+        MAX_BY(balance,date(block_timestamp))/1e18 as mkr_balance,
+        user_address
+    FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+    where user_address in (lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB'), lower('0x8EE7D9235e01e6B42345120b5d270bdB763624C7'))
     and contract_address = '0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2'
     GROUP BY 1, 3
 ),
@@ -1765,7 +1765,7 @@ cumulative_supply AS (
         ) AS circulating_supply
     FROM daily_net_supply
 )
-SELECT
+SELECT 
     date,
     circulating_supply
 FROM cumulative_supply
@@ -1775,16 +1775,16 @@ ORDER BY date
 
 with token_balances as (
     SELECT
-        block_date as date,
+        DATE(block_timestamp) as date,
         case
             when contract_address = lower('0x6B175474E89094C44Da98b954EedeAC495271d0F') then 'DAI'
             when contract_address = lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2') then 'MKR'
         END AS token,
-        MAX_BY(balance, block_date)::number / 1e18 as balance
+        MAX_BY(balance, block_timestamp)::number / 1e18 as balance
     FROM
-        {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     WHERE
-        address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
+        user_address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
         AND contract_address in (
             lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2'),
             lower('0x6B175474E89094C44Da98b954EedeAC495271d0F')
@@ -1822,7 +1822,7 @@ daily_prices_by_token as (
 SELECT
     date,
     sum(balance_usd) as amount_usd
-FROM
+FROM 
     daily_prices_by_token
 GROUP BY 1
 ORDER BY 1 DESC
@@ -1839,13 +1839,13 @@ dates as (
 )
 , treasury_balance as (
     select
-        block_date as date,
+        date(block_timestamp) as date,
         MAX(balance)::number / 1e18 as treasury_lp_balance
     from
-        {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
     where
         contract_address = LOWER('0x517F9dD285e75b599234F7221227339478d0FcC8')
-        and address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')
+        and user_address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')
     GROUP BY
         1
 ),
@@ -1991,19 +1991,19 @@ WITH weth AS (
 ),
 daily_balances AS (
     SELECT
-        block_date AS date,
-        t.address AS user_address,
+        DATE(t.block_timestamp) AS date,
+        t.user_address,
         t.contract_address,
         w.symbol,
         w.decimals,
         AVG(t.balance / POWER(10, w.decimals)) AS amount_native
     FROM
-        {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }} t
-        JOIN weth w ON t.address = w.join_address AND t.contract_address = w.gem_address
+        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }} t
+        JOIN weth w ON t.user_address = w.join_address AND t.contract_address = w.gem_address
     GROUP BY 1, 2, 3, 4, 5
 ),
 date_series AS (
-    SELECT date_day as date
+    SELECT date_day as date 
     FROM {{ source('ETHEREUM_FLIPSIDE', 'dim_dates') }}
     WHERE date_day < to_date(sysdate())
 ),
@@ -2038,10 +2038,10 @@ forward_filled_balances AS (
         ) AS amount_native
     FROM
         all_combinations ac
-        LEFT JOIN daily_balances db
-            ON ac.date = db.date
-            AND ac.user_address = db.user_address
-            AND ac.contract_address = db.contract_address
+        LEFT JOIN daily_balances db 
+            ON ac.date = db.date 
+            AND ac.user_address = db.user_address 
+            AND ac.contract_address = db.contract_address 
 ),
 usd_values AS (
     SELECT
@@ -2060,8 +2060,8 @@ usd_values AS (
         ) AS amount_usd
     FROM
         forward_filled_balances ffb
-        LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
-            ON p.hour = DATE_TRUNC('day', ffb.date)
+        LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p 
+            ON p.hour = DATE_TRUNC('day', ffb.date) 
             AND p.token_address = ffb.contract_address
     WHERE
         ffb.amount_native IS NOT NULL

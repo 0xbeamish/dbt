@@ -9,7 +9,7 @@ WITH dates AS (
 ),
 wallets AS (
     SELECT LOWER(column1) AS user_address
-    FROM VALUES
+    FROM VALUES 
         ('0x98C63b7B319dFBDF3d811530F2ab9DfE4983Af9D'),
         ('0x75398564ce69B7498dA10a11ab06Fd8fF549001c'),
         ('0x5560d001f977df5e49ead7ab0bdd437c4ee3a99e'),
@@ -52,13 +52,13 @@ calendar AS (
 ),
 latest_balances AS (
     SELECT
-        address AS user_address,
-        block_date AS date,
+        user_address,
+        block_timestamp::date AS date,
         balance,
-        ROW_NUMBER() OVER (PARTITION BY address, block_date ORDER BY block_date DESC) AS rn
-    FROM {{ source("ETHEREUM_FLIPSIDE_BALANCES", "ez_balances_erc20_daily" ) }}
+        ROW_NUMBER() OVER (PARTITION BY user_address, block_timestamp::date ORDER BY block_timestamp DESC) AS rn
+    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances" ) }} 
     WHERE lower(contract_address) = lower('0x514910771AF9Ca656af840dff83E8264EcF986CA')
-      AND lower(address) IN (SELECT user_address FROM wallets)
+      AND lower(user_address) IN (SELECT user_address FROM wallets)
 ),
 filtered_balances AS (
     SELECT date, user_address, balance
@@ -66,7 +66,7 @@ filtered_balances AS (
     WHERE rn = 1
 ),
 combined AS (
-    SELECT
+    SELECT 
         c.date,
         c.user_address,
         f.balance
@@ -75,7 +75,7 @@ combined AS (
         ON c.user_address = f.user_address AND c.date = f.date
 ),
 filled_balances AS (
-    SELECT
+    SELECT 
         date,
         user_address,
         LAST_VALUE(balance IGNORE NULLS) OVER (
@@ -85,7 +85,7 @@ filled_balances AS (
     FROM combined
 ),
 supply_view AS (
-    SELECT
+    SELECT 
         date,
         1000000000.0 as max_supply_to_date,
         0.0 as uncreated_tokens,
@@ -98,13 +98,13 @@ supply_view AS (
     GROUP BY date
 ),
 coingecko_data AS (
-    SELECT
+    SELECT 
         date,
         SHIFTED_TOKEN_CIRCULATING_SUPPLY AS coingecko_circulating_supply
-    FROM {{ ref("fact_coingecko_token_date_adjusted_gold") }}
+    FROM {{ ref("fact_coingecko_token_date_adjusted_gold") }} 
     WHERE coingecko_id = 'chainlink'
 )
-SELECT
+SELECT 
     s.date,
     s.max_supply_to_date,
     s.uncreated_tokens,

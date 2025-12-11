@@ -268,11 +268,6 @@ sources:
       - name: fact_traces
       - name: fact_transactions
 
-  - name: ETHEREUM_FLIPSIDE_BALANCES
-    schema: balances
-    tables:
-      - name: ez_balances_erc20_daily
-
   - name: ETHEREUM_FLIPSIDE_BEACON
     schema: beacon_chain
     database: ethereum_flipside
