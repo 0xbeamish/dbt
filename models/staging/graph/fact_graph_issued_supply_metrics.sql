@@ -26,28 +26,28 @@ WITH date_spine AS (
 )
 , balance_changes AS (
     SELECT
-        block_timestamp::date as date,
+        block_date as date,
         AVG(balance) / 1e18 as balance
-    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances") }} 
-    WHERE contract_address = lower('0xc944E90C64B2c07662A292be6244BDf05Cda44a7') 
-        AND user_address = lower('0x36aFF7001294daE4C2ED4fDEfC478a00De77F090')
-    GROUP BY date
+    FROM {{ source("ETHEREUM_FLIPSIDE_BALANCES", "ez_balances_erc20_daily") }}
+    WHERE contract_address = lower('0xc944E90C64B2c07662A292be6244BDf05Cda44a7')
+        AND address = lower('0x36aFF7001294daE4C2ED4fDEfC478a00De77F090')
+    GROUP BY block_date
 )
 , date_range AS (
-    SELECT 
+    SELECT
         MIN(date) as start_date,
         CURRENT_DATE as end_date
     FROM balance_changes
 )
 , all_dates AS (
-    SELECT 
+    SELECT
         DATEADD('day', SEQ4(), start_date) as date
     FROM date_range,
         TABLE(GENERATOR(ROWCOUNT => 10000)) -- Adjust if you need more days
     WHERE DATEADD('day', SEQ4(), start_date) <= end_date
 )
 , bridged_grt as (
-    SELECT 
+    SELECT
         d.date,
         COALESCE(
             b.balance,
@@ -59,28 +59,28 @@ WITH date_spine AS (
 )
 , balance_changes_token_lock AS (
     SELECT
-        block_timestamp::date as date,
+        block_date as date,
         AVG(balance) / 1e18 as balance
-    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances") }} 
-    WHERE contract_address = lower('0xc944E90C64B2c07662A292be6244BDf05Cda44a7') 
-        AND user_address = lower('0x32Ec7A59549b9F114c9D7d8b21891d91Ae7F2ca1')
-    GROUP BY date
+    FROM {{ source("ETHEREUM_FLIPSIDE_BALANCES", "ez_balances_erc20_daily") }}
+    WHERE contract_address = lower('0xc944E90C64B2c07662A292be6244BDf05Cda44a7')
+        AND address = lower('0x32Ec7A59549b9F114c9D7d8b21891d91Ae7F2ca1')
+    GROUP BY block_date
 )
 , date_range_token_lock AS (
-    SELECT 
+    SELECT
         MIN(date) as start_date,
         CURRENT_DATE as end_date
     FROM balance_changes_token_lock
 )
 , all_dates_token_lock AS (
-    SELECT 
+    SELECT
         DATEADD('day', SEQ4(), start_date) as date
     FROM date_range_token_lock,
         TABLE(GENERATOR(ROWCOUNT => 10000)) -- Adjust if you need more days
     WHERE DATEADD('day', SEQ4(), start_date) <= end_date
 )
 , token_locked_grt as (
-    SELECT 
+    SELECT
         d.date,
         COALESCE(
             b.balance,

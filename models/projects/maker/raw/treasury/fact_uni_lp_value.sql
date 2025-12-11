@@ -10,16 +10,16 @@
 
 with token_balances as (
     SELECT
-        DATE(block_timestamp) as date,
+        block_date as date,
         case
             when contract_address = lower('0x6B175474E89094C44Da98b954EedeAC495271d0F') then 'DAI'
             when contract_address = lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2') then 'MKR'
         END AS token,
-        MAX_BY(balance, block_timestamp)::number / 1e18 as balance
+        MAX_BY(balance, block_date)::number / 1e18 as balance
     FROM
-        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
     WHERE
-        user_address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
+        address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
         AND contract_address in (
             lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2'),
             lower('0x6B175474E89094C44Da98b954EedeAC495271d0F')
@@ -57,7 +57,7 @@ daily_prices_by_token as (
 SELECT
     date,
     sum(balance_usd) as amount_usd
-FROM 
+FROM
     daily_prices_by_token
 GROUP BY 1
 ORDER BY 1 DESC

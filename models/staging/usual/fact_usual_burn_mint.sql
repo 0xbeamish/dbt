@@ -6,11 +6,11 @@
 }}
 
 WITH usualBurned AS (
-    SELECT 
+    SELECT
         DATE(block_timestamp) AS date
         , SUM(TRY_CAST(raw_amount_precise AS numeric) / 1e18) AS daily_burned
     FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
-    WHERE 
+    WHERE
         lower(contract_address) = lower('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
         AND lower(to_address) = '0x0000000000000000000000000000000000000000'
     GROUP BY 1
@@ -36,24 +36,24 @@ agg_data AS (
     LEFT JOIN usualBurned b USING (date)
 ),
 net_balance AS (
-    SELECT 
+    SELECT
         DATE_TRUNC('day', block_timestamp) AS date
-        , SUM(CASE 
-            WHEN LOWER(decoded_log:"from") = '0x0000000000000000000000000000000000000000' 
+        , SUM(CASE
+            WHEN LOWER(decoded_log:"from") = '0x0000000000000000000000000000000000000000'
             THEN decoded_log:"value" / 1e18
-            WHEN LOWER(decoded_log:"to") = '0x0000000000000000000000000000000000000000' 
+            WHEN LOWER(decoded_log:"to") = '0x0000000000000000000000000000000000000000'
             THEN -decoded_log:"value" / 1e18
             ELSE 0
         END) AS tokens_mint
     FROM {{ source('ETHEREUM_FLIPSIDE', 'ez_decoded_event_logs') }}
-    WHERE 
+    WHERE
         LOWER(contract_address) = LOWER('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
         AND event_name = 'Transfer'
     GROUP BY 1
 )
 
 , cumulative_supply AS (
-    SELECT 
+    SELECT
         CAST(date AS DATE) AS date
         , SUM(tokens_mint) OVER (ORDER BY date) AS cumulative_supply
         , tokens_mint AS daily_supply
@@ -62,14 +62,14 @@ net_balance AS (
 
 , investors_balances as (
     select
-        date(block_timestamp) as date
-        , max(user_address) as user_address
+        block_date as date
+        , max(address) as user_address
         , max(contract_address) as contract_address
         , max_by(balance / 1e18, date) as balance
-    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+    from {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
     where
         lower(contract_address) = lower('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
-        and lower(user_address) = lower('0xa55AF35E5F4bb6A82E0A290570BcE38Ce2757d37')
+        and lower(address) = lower('0xa55AF35E5F4bb6A82E0A290570BcE38Ce2757d37')
     group by 1
 )
 
@@ -85,7 +85,7 @@ net_balance AS (
 )
 
 , net_supply_change as (
-    select 
+    select
         c.date
         , coalesce(c.daily_supply, 0) as gross_emissions_native
         , coalesce(c.cumulative_supply, 0) as cumulative_supply
@@ -103,7 +103,7 @@ net_balance AS (
     order by c.date desc
 )
 
-select 
+select
     date
     , gross_emissions_native
     , burns_native

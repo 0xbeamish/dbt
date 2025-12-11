@@ -18,17 +18,17 @@ with prices as (
     WHERE token_address in (
         lower('0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2') -- MKR
         , lower('0x56072C95FAA701256059aa122697B133aDEd9279')
-        ) 
+        )
     GROUP BY 1, 2, 3
 ),
 mkr_balance_cte as (
     SELECT
-        date(block_timestamp) as date,
+        block_date as date,
         contract_address,
-        user_address,
-        MAX_BY(balance,block_timestamp)/1e18 as balance
-    FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
-    where user_address in (lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB'), lower('0x8EE7D9235e01e6B42345120b5d270bdB763624C7'), lower('0x7Bb0b08587b8a6B8945e09F1Baca426558B0f06a'))
+        address as user_address,
+        MAX_BY(balance,block_date)/1e18 as balance
+    FROM {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
+    where address in (lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB'), lower('0x8EE7D9235e01e6B42345120b5d270bdB763624C7'), lower('0x7Bb0b08587b8a6B8945e09F1Baca426558B0f06a'))
     and contract_address in (
         lower('0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2') -- MKR
         , lower('0x56072C95FAA701256059aa122697B133aDEd9279')

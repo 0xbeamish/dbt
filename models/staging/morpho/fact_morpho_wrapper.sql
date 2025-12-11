@@ -1,7 +1,7 @@
 {{ config(materialized="table", snowflake_warehouse="MEDIUM") }}
 
 with date_spine as (
-    select 
+    select
         date
     from {{ ref("dim_date_spine") }}
     where date between '2024-11-12' and to_date(sysdate())
@@ -9,16 +9,16 @@ with date_spine as (
 
 , morpho_ethereum_wrapper as (
     select
-        date(block_timestamp) as date
-        , max(user_address) as user_address
+        block_date as date
+        , max(address) as user_address
         , max(contract_address) as contract_address
-        , max_by(balance / 1e18, date) as balance
-    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        , max_by(balance / 1e18, block_date) as balance
+    from {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
     where
         lower(contract_address) = lower('0x58D97B57BB95320F9a05dC918Aef65434969c2B2')
-        and lower(user_address) = lower('0x9D03bb2092270648d7480049d0E58d2FcF0E5123')
-        and date(block_timestamp) >= '2024-11-21'
-    group by date
+        and lower(address) = lower('0x9D03bb2092270648d7480049d0E58d2FcF0E5123')
+        and block_date >= '2024-11-21'
+    group by block_date
 )
 
 , backfilled_wrapper as (
@@ -50,7 +50,7 @@ with date_spine as (
     from backfilled_wrapper
 )
 
-select 
+select
     date
     , user_address
     , contract_address
