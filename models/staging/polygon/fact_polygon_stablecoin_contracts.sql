@@ -17,5 +17,6 @@ from
             ('IDRX', '0x649a2DA7B28E0D54c13D5eFf95d3A660652742cC', 0, 'idrx', 0),
             ('BRLA', '0xE6A537a407488807F0bbeb0038B79004f19DDDFb', 18, 'brla-digital-brla', 0),
             ('BUIDL', '0x2893Ef551B6dD69F661Ac00F11D93E5Dc5Dc0e99', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0),
-            ('XSGD', '0xDC3326e71D45186F113a2F448984CA0e8D201995', 6, 'xsgd', 0)
+            ('XSGD', '0xDC3326e71D45186F113a2F448984CA0e8D201995', 6, 'xsgd', 0), 
+            ('BENJI', '0x408a634b8a8f0de729b48574a3a7ec3fe820b00a', 18, 'franklin-templeton-benji', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

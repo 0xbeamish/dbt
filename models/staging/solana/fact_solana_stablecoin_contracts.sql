@@ -29,5 +29,6 @@ from
             ('USD1', 'USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB', 6, 'usd1-wlfi', 0),
             ('USX', '6FrrzDk5mQARGc1TDYoyVnSyRdds1t4PbtohCD6p3tgG', 6, 'usx', 0),
             ('USYC', '7LWanZteUKtvFjv4MHYgKXXdAuCQYFPJysL9pxxdRQGn', 6, 'hashnote-usyc', 0),
-            ('CASH', 'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH', 6, 'cash-4', 0)
+            ('CASH', 'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH', 6, 'cash-4', 0), 
+            ('BENJI', '5Tu84fKBpe9vfXeotjvfvWdWbAjy3hqsExvuHgFqFxA1', 9, 'franklin-templeton-benji', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

@@ -19,5 +19,6 @@ from
             ('TUSD', '0x1c20e891bab6b1727d14da358fae2984ed9b59eb', 18, 'true-usd', 0),
             ('FRAX', '0xd24c2ad096400b6fbcd2ad8b24e7acbc21a1da64', 18, 'frax', 0),
             ('MIM', '0x130966628846bfd36ff31a822705796e8cb8c18d', 18, 'magic-internet-money-avalanche', 0), 
-            ('WTGXX', '0x870FD36B3bf7f5abeEEa2C8D4abdF1dc4E33109d', 18, 'fake-wtgxx', 0)
+            ('WTGXX', '0x870FD36B3bf7f5abeEEa2C8D4abdF1dc4E33109d', 18, 'fake-wtgxx', 0), 
+            ('BENJI', '0xe08b4c1005603427420e64252a8b120cace4d122', 18, 'franklin-templeton-benji', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

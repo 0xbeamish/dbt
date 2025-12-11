@@ -27,5 +27,6 @@ from
             ('BUIDL', '0xA6525Ae43eDCd03dC08E775774dCAbd3bb925872', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0),
             ('PYUSD', '0x46850aD61C2B7d64d08c9C754F45254596696984', 6, 'paypal-usd', 0),
             ('USDai', '0x0A1a1A107E45b7Ced86833863f482BC5f4ed82EF', 18, 'usdai', 0), 
-            ('WTGXX', '0xfeb26f0943c3885b2cb85a9f933975356c81c33d', 18, 'fake-wtgxx', 0)
+            ('WTGXX', '0xfeb26f0943c3885b2cb85a9f933975356c81c33d', 18, 'fake-wtgxx', 0), 
+            ('BENJI', '0xb9e4765bce2609bc1949592059b17ea72fee6c6a', 18, 'franklin-templeton-benji', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
