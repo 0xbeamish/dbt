@@ -7,25 +7,25 @@
 
 
 WITH mints AS (
-    SELECT 
+    SELECT
         Date,
         Mints
     FROM {{ ref("fact_injective_mints_silver") }}
 ),
 outflows AS (
-    SELECT 
-        Date, 
+    SELECT
+        Date,
         OUTFLOWS
     FROM {{ ref("fact_injective_unlocks") }}
 ),
 revenue AS (
-    SELECT 
+    SELECT
         Date,
         revenue_native
     FROM {{ ref("fact_injective_revenue_silver") }}
 ),
 combined AS (
-    SELECT 
+    SELECT
         COALESCE(m.date, o.date, r.date) AS date,
         COALESCE(m.mints, 0) AS mints,
         COALESCE(o.outflows, 0) AS outflows,
@@ -40,7 +40,7 @@ date_spine AS (
     WHERE date >= '2020-10-20' AND date <= to_date(sysdate())
 ),
 cumulative_supply AS (
-    SELECT 
+    SELECT
         date,
         mints,
         outflows,
@@ -50,7 +50,7 @@ cumulative_supply AS (
 ),
 
 cumulative_mints AS (
-    SELECT 
+    SELECT
         d.date,
         SUM(m.mints) OVER (ORDER BY d.date) AS cumulative_mints
     FROM date_spine d
@@ -58,24 +58,24 @@ cumulative_mints AS (
 ),
 
 cumulative_burns AS (
-    SELECT 
+    SELECT
         d.date,
         SUM(r.revenue_native) OVER (ORDER BY d.date) AS cumulative_burns
     FROM date_spine d
     LEFT JOIN revenue r on d.date = r.date
 ),
 foundation_balance_raw AS (
-    SELECT 
+    SELECT
         block_timestamp::date AS date,
-        MAX(balance / 1e18) AS foundation_balance
-    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances") }}
-    WHERE 
-        lower(user_address) = lower('0x7E233EAfC76243474369bd080238fD6EB36A73CE')
+        MAX(balance_token / 1e18) AS foundation_balance
+    FROM {{ ref('fact_ethereum_address_balances_by_token') }}
+    WHERE
+        lower(address) = lower('0x7E233EAfC76243474369bd080238fD6EB36A73CE')
         AND lower(contract_address) = lower('0xe28b3B32B6c345A34Ff64674606124Dd5Aceca30')
     GROUP BY block_timestamp::date
 ),
 foundation_balance_filled AS (
-    SELECT 
+    SELECT
         d.date,
         LAST_VALUE(f.foundation_balance IGNORE NULLS) OVER (
             ORDER BY d.date
@@ -85,14 +85,14 @@ foundation_balance_filled AS (
     LEFT JOIN foundation_balance_raw f ON d.date = f.date
 ),
 vesting_data AS (
-    SELECT 
+    SELECT
         date,
         SUM(outflows) AS daily_unlocks,
         SUM(SUM(outflows)) OVER (ORDER BY date) AS cumulative_unlocks
     FROM {{ ref("fact_injective_unlocks") }}
     GROUP BY date
 )
-SELECT 
+SELECT
     d.date,
     cs.revenue_native AS burned_inj,
     COALESCE(cm.cumulative_mints, 0) AS cumulative_mints,

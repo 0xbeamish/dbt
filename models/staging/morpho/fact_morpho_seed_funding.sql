@@ -11,13 +11,13 @@ with date_spine as (
 , morpho_ethereum_seed_funding as (
     select
         date(block_timestamp) as date
-        , max(user_address) as user_address
+        , max(address) as user_address
         , max(contract_address) as contract_address
-        , max_by(balance / 1e18, date) as balance
-    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        , max_by(balance_token / 1e18, date) as balance
+    from {{ ref('fact_ethereum_address_balances_by_token') }}
     where
         lower(contract_address) = lower('0x58D97B57BB95320F9a05dC918Aef65434969c2B2')
-        and lower(user_address) = lower('0x6ABfd6139c7C3CC270ee2Ce132E309F59cAaF6a2')
+        and lower(address) = lower('0x6ABfd6139c7C3CC270ee2Ce132E309F59cAaF6a2')
     group by date
 )
 

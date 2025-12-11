@@ -11,14 +11,14 @@ with date_spine as (
 , morpho_ethereum_dao_reserve as (
     select
         date(block_timestamp) as date
-        , user_address
+        , address AS user_address
         , contract_address
-        , balance / 1e18 as balance
+        , balance_token / 1e18 as balance
         , 'ethereum' as chain
-    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+    from {{ ref('fact_ethereum_address_balances_by_token') }}
     where
         lower(contract_address) = lower('0x58D97B57BB95320F9a05dC918Aef65434969c2B2')
-        and lower(user_address) = lower('0xcBa28b38103307Ec8dA98377ffF9816C164f9AFa')
+        and lower(address) = lower('0xcBa28b38103307Ec8dA98377ffF9816C164f9AFa')
         and date(block_timestamp) >= '2024-11-12'
 )
 

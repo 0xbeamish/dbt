@@ -36,11 +36,11 @@ address_day_grid as (
 raw_balances as (
     select
         date_trunc('day', block_timestamp) as day,
-        user_address,
-        balance / 1e18 as balance
-    from {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances") }}
+        address AS user_address,
+        balance_token / 1e18 as balance
+    from {{ ref('fact_ethereum_address_balances_by_token') }}
     where contract_address = lower('0xC18360217D8F7Ab5e7c516566761Ea12Ce7F9D72') --ENS token
-      and user_address in (select user_address from all_tracked_addresses)
+      and address in (select user_address from all_tracked_addresses)
 ),
 
 -- Step 5: Join and forward-fill

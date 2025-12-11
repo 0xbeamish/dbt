@@ -55,11 +55,11 @@ tokens AS (
 sparse_balances AS (
     SELECT
         DATE(block_timestamp) AS date,
-        user_address,
+        address AS user_address,
         contract_address,
-        MAX_BY(balance, block_timestamp) / 1e18 AS balance_daily
+        MAX_BY(balance_token, block_timestamp) / 1e18 AS balance_daily
     FROM
-        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        {{ ref('fact_ethereum_address_balances_by_token') }}
     WHERE
         LOWER(contract_address) IN (
             SELECT

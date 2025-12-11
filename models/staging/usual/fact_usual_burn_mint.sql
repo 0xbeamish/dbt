@@ -63,13 +63,13 @@ net_balance AS (
 , investors_balances as (
     select
         date(block_timestamp) as date
-        , max(user_address) as user_address
+        , max(address) as user_address
         , max(contract_address) as contract_address
-        , max_by(balance / 1e18, date) as balance
-    from {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        , max_by(balance_token / 1e18, date) as balance
+    from {{ ref('fact_ethereum_address_balances_by_token') }}
     where
         lower(contract_address) = lower('0xC4441c2BE5d8fA8126822B9929CA0b81Ea0DE38E')
-        and lower(user_address) = lower('0xa55AF35E5F4bb6A82E0A290570BcE38Ce2757d37')
+        and lower(address) = lower('0xa55AF35E5F4bb6A82E0A290570BcE38Ce2757d37')
     group by 1
 )
 

@@ -7,12 +7,12 @@
 
 
 WITH minted AS (
-    SELECT 
+    SELECT
         block_timestamp::date AS date,
         SUM(amount) AS daily_mint,
         SUM(SUM(amount)) OVER (ORDER BY block_timestamp::date) AS total_supply
     FROM {{ source("ETHEREUM_FLIPSIDE", "ez_token_transfers") }}
-    WHERE 
+    WHERE
         lower(contract_address) = '0xd533a949740bb3306d119cc777fa900ba034cd52'
         AND lower(from_address) = '0x0000000000000000000000000000000000000000'
     GROUP BY block_timestamp::date
@@ -20,19 +20,19 @@ WITH minted AS (
 
 -- FOUNDATION WALLET BALANCE
 foundation_balance_raw AS (
-    SELECT 
+    SELECT
         block_timestamp::date AS date,
-        MAX(balance / 1e18) AS foundation_balance
-    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances") }}
-    WHERE 
-        lower(user_address) = '0xe3997288987e6297ad550a69b31439504f513267'
+        MAX(balance_token / 1e18) AS foundation_balance
+    FROM {{ ref('fact_ethereum_address_balances_by_token') }}
+    WHERE
+        lower(address) = '0xe3997288987e6297ad550a69b31439504f513267'
         AND lower(contract_address) = '0xd533a949740bb3306d119cc777fa900ba034cd52'
     GROUP BY block_timestamp::date
 ),
 
 -- FILL FOUNDATION BALANCE FOR MISSING DAYS
 supply_with_foundation AS (
-    SELECT 
+    SELECT
         m.date,
         m.total_supply,
         f.foundation_balance,
@@ -46,11 +46,11 @@ supply_with_foundation AS (
 
 -- UNVESTED BALANCE = NET HOLDINGS OF TEAM WALLETS
 inflows AS (
-    SELECT 
+    SELECT
         block_timestamp::date AS date,
         SUM(amount) AS inflow
     FROM {{ source("ETHEREUM_FLIPSIDE", "ez_token_transfers") }}
-    WHERE 
+    WHERE
         lower(to_address) IN (
             '0xd2d43555134dc575bf7279f4ba18809645db0f1d',
             '0x575ccd8e2d300e2377b43478339e364000318e2c',
@@ -64,11 +64,11 @@ inflows AS (
     GROUP BY date
 ),
 outflows AS (
-    SELECT 
+    SELECT
         block_timestamp::date AS date,
         SUM(amount) AS outflow
     FROM {{ source("ETHEREUM_FLIPSIDE", "ez_token_transfers") }}
-    WHERE 
+    WHERE
         lower(from_address) IN (
             '0xd2d43555134dc575bf7279f4ba18809645db0f1d',
             '0x575ccd8e2d300e2377b43478339e364000318e2c',
@@ -82,7 +82,7 @@ outflows AS (
     GROUP BY date
 ),
 net_changes AS (
-    SELECT 
+    SELECT
         COALESCE(i.date, o.date) AS date,
         COALESCE(i.inflow, 0) AS inflow,
         COALESCE(o.outflow, 0) AS outflow,
@@ -91,7 +91,7 @@ net_changes AS (
     FULL OUTER JOIN outflows o ON i.date = o.date
 ),
 unvested_balance AS (
-    SELECT 
+    SELECT
         date,
         SUM(net_change) OVER (ORDER BY date) AS unvested
     FROM net_changes
@@ -99,19 +99,19 @@ unvested_balance AS (
 
 -- LOCKED SUPPLY FROM veCRV CONTRACT
 locked_balance_raw AS (
-    SELECT 
+    SELECT
         block_timestamp::date AS date,
-        MAX(balance / 1e18) AS locked
-    FROM {{ source("ETHEREUM_FLIPSIDE", "fact_token_balances") }}
-    WHERE 
-        lower(user_address) = '0x5f3b5dfeb7b28cdbd7faba78963ee202a494e2a2'
+        MAX(balance_token / 1e18) AS locked
+    FROM {{ ref('fact_ethereum_address_balances_by_token') }}
+    WHERE
+        lower(address) = '0x5f3b5dfeb7b28cdbd7faba78963ee202a494e2a2'
         AND lower(contract_address) = '0xd533a949740bb3306d119cc777fa900ba034cd52'
     GROUP BY block_timestamp::date
 ),
 
 -- COMBINE EVERYTHING
 final AS (
-    SELECT 
+    SELECT
         s.date,
         s.total_supply,
         s.filled_foundation_balance,
@@ -131,7 +131,7 @@ final AS (
 )
 
 -- FINAL OUTPUT
-SELECT 
+SELECT
     date,
     3030303031 as max_supply,
     3030303031 - total_supply as uncreated_tokens,

@@ -19,12 +19,12 @@ dates as (
 , treasury_balance as (
     select
         date(block_timestamp) as date,
-        MAX(balance)::number / 1e18 as treasury_lp_balance
+        MAX(balance_token)::number / 1e18 as treasury_lp_balance
     from
-        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        {{ ref('fact_ethereum_address_balances_by_token') }}
     where
         contract_address = LOWER('0x517F9dD285e75b599234F7221227339478d0FcC8')
-        and user_address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')
+        and address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')
     GROUP BY
         1
 ),

@@ -1652,10 +1652,10 @@ with prices as (
 mkr_balance_cte as (
     SELECT
         date(block_timestamp) as date,
-        MAX_BY(balance,date(block_timestamp))/1e18 as mkr_balance,
-        user_address
-    FROM {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
-    where user_address in (lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB'), lower('0x8EE7D9235e01e6B42345120b5d270bdB763624C7'))
+        MAX_BY(balance_token,date(block_timestamp))/1e18 as mkr_balance,
+        address AS user_address
+    FROM {{ ref('fact_ethereum_address_balances_by_token') }}
+    where address in (lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB'), lower('0x8EE7D9235e01e6B42345120b5d270bdB763624C7'))
     and contract_address = '0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2'
     GROUP BY 1, 3
 ),
@@ -1781,11 +1781,11 @@ with token_balances as (
             when contract_address = lower('0x6B175474E89094C44Da98b954EedeAC495271d0F') then 'DAI'
             when contract_address = lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2') then 'MKR'
         END AS token,
-        MAX_BY(balance, block_timestamp)::number / 1e18 as balance
+        MAX_BY(balance_token, block_timestamp)::number / 1e18 as balance
     FROM
-        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        {{ ref('fact_ethereum_address_balances_by_token') }}
     WHERE
-        user_address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
+        address = lower('0x517F9dD285e75b599234F7221227339478d0FcC8')
         AND contract_address in (
             lower('0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2'),
             lower('0x6B175474E89094C44Da98b954EedeAC495271d0F')
@@ -1841,12 +1841,12 @@ dates as (
 , treasury_balance as (
     select
         date(block_timestamp) as date,
-        MAX(balance)::number / 1e18 as treasury_lp_balance
+        MAX(balance_token)::number / 1e18 as treasury_lp_balance
     from
-        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }}
+        {{ ref('fact_ethereum_address_balances_by_token') }}
     where
         contract_address = LOWER('0x517F9dD285e75b599234F7221227339478d0FcC8')
-        and user_address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')
+        and address = lower('0xBE8E3e3618f7474F8cB1d074A26afFef007E98FB')
     GROUP BY
         1
 ),
@@ -1937,14 +1937,14 @@ WITH weth AS (
 daily_balances AS (
     SELECT
         DATE(t.block_timestamp) AS date,
-        t.user_address,
+        t.address AS user_address,
         t.contract_address,
         w.symbol,
         w.decimals,
-        AVG(t.balance / POWER(10, w.decimals)) AS amount_native
+        AVG(t.balance_token / POWER(10, w.decimals)) AS amount_native
     FROM
-        {{ source('ETHEREUM_FLIPSIDE', 'fact_token_balances') }} t
-        JOIN weth w ON t.user_address = w.join_address AND t.contract_address = w.gem_address
+        {{ ref('fact_ethereum_address_balances_by_token') }} t
+        JOIN weth w ON t.address = w.join_address AND t.contract_address = w.gem_address
     GROUP BY 1, 2, 3, 4, 5
 ),
 date_series AS (
