@@ -210,12 +210,6 @@ snapshots:
       <<: *common_config
       database: believe
 
-  - name: ez_benqi_metrics_snapshot
-    relation: ref('ez_benqi_metrics')
-    config:
-      <<: *common_config
-      database: benqi_finance
-
   - name: ez_berachain_metrics_snapshot
     relation: ref('ez_berachain_metrics')
     config:
@@ -1314,12 +1308,6 @@ snapshots:
       <<: *common_config
       database: scroll
 
-  - name: ez_seamless_metrics_snapshot
-    relation: ref('ez_seamless_metrics')
-    config:
-      <<: *common_config
-      database: seamlessprotocol
-
   - name: ez_sei_metrics_snapshot
     relation: ref('ez_sei_metrics')
     config:
@@ -1337,12 +1325,6 @@ snapshots:
     config:
       <<: *common_config
       database: sonic
-
-  - name: ez_sonne_metrics_snapshot
-    relation: ref('ez_sonne_metrics')
-    config:
-      <<: *common_config
-      database: sonne_finance
 
   - name: ez_spark_metrics_snapshot
     relation: ref('ez_spark_metrics')

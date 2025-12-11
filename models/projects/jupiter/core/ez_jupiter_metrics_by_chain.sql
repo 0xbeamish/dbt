@@ -32,6 +32,9 @@ select
     , perp_dau
     , dau
 
+    , lending_deposits
+    , lending_loans
+
     -- TVL Metrics
     , lst_tvl
     , perp_tvl

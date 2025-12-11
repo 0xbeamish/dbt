@@ -55,6 +55,10 @@ column_definitions:
     name: launchpad_fees
     description: "The total fees on a launchpad"
 
+  lending_deposits: &lending_deposits
+    name: lending_deposits
+    description: "The total amount of tokens deposited (in USD) on a lending protocol"
+
   lending_loan_capacity: &lending_loan_capacity
     name: lending_loan_capacity
     description: "The total amount of loans available (in USD) on a lending protocol, including outstanding loans"
@@ -196,6 +200,7 @@ models:
       - *fdmc
       - *fees
       - *launchpad_fees
+      - *lending_deposits
       - *lending_loan_capacity
       - *lending_loans
       - *lp_fee_allocation
@@ -273,6 +278,8 @@ models:
       - *buybacks
       - *fdmc
       - *fees
+      - *lending_deposits
+      - *lending_loans
       - *lp_fee_allocation
       - *lst_tvl
       - *market_cap
