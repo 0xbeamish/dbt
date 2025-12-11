@@ -109,6 +109,38 @@ with trading_volume_by_pool as (
 , market_metrics as (
     {{ get_coingecko_metrics('curve-dao-token')}}
 )
+, net_emissions_holder_revenue as (
+    WITH daily_values AS (
+        SELECT 
+            ds.date 
+            -- subtracting buybacks from fees and third party incentives to avoid double counting, since buybacks are paid for from fees
+            , COALESCE(fd.revenue_native * crvusd_price.price, fd.revenue_native)as holder_revenue
+            , COALESCE(ti.token_incentives, 0) AS net_emissions
+        FROM date_spine ds
+        LEFT JOIN token_incentives ti using (date)
+        LEFT JOIN fee_distribution fd using (date)
+        LEFT JOIN crvusd_price using (date)
+    )
+
+    SELECT 
+        date,  -- Start of month (e.g., 2025-12-01)
+        SUM(net_emissions) OVER (
+            ORDER BY date 
+            ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+        ) AS trailing_30d_emissions,
+        SUM(holder_revenue) OVER (
+            ORDER BY date 
+            ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+        ) AS trailing_30d_revenue,
+
+        -- Metrics to be used in ez metrics below
+        trailing_30d_revenue - trailing_30d_emissions as token_holder_value_accrual,
+        
+        trailing_30d_emissions / nullif(trailing_30d_revenue, 0) AS net_emissions_to_holder_revenue
+    FROM daily_values
+    QUALIFY date = date_trunc(month, date) -- Can toggle here if we want to make this quarterly
+)
+
 
 select
     date_spine.date
@@ -146,6 +178,7 @@ select
         coalesce(fee_distribution.revenue_native, 0)
     ) as revenue
     , revenue as active_revenue
+    , 0 as passive_revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(fee_distribution.revenue_native, 0) * market_metrics.price - coalesce(token_incentives.token_incentives, 0) as earnings
 
@@ -154,6 +187,10 @@ select
     , issued_supply_metrics.total_supply_native
     , issued_supply_metrics.issued_supply_native as outstanding_supply_native
     , issued_supply_metrics.circulating_supply_native
+
+    -- Bespoke Metrics
+    , net_emissions_holder_revenue.token_holder_value_accrual
+    , net_emissions_holder_revenue.net_emissions_to_holder_revenue
 
     --Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
@@ -171,6 +208,7 @@ left join token_incentives using(date)
 left join issued_supply_metrics using(date)
 left join fee_distribution using(date)
 left join crvusd_price using(date)
+left join net_emissions_holder_revenue using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

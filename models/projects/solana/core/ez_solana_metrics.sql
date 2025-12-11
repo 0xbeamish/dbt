@@ -92,19 +92,21 @@ WITH
 
         , holder_revenue AS (
             SELECT 
-                DATE_TRUNC(MONTH, fundamental_usage.date) AS date
-                , SUM(COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0)) AS holder_revenue
+                date
+                , SUM(COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0)) 
+                    OVER (ORDER BY date 
+                    ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+                ) AS trailing_30d_revenue
             FROM fundamental_usage
             LEFT JOIN jito_tips USING (date)
             LEFT JOIN market_data USING (date)
-            GROUP BY 1
         )
 
         SELECT 
             monthly_supply.date,
             (circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price AS net_emissions,
-            h.holder_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price) AS token_holder_value_accrual,
-            net_emissions / h.holder_revenue AS net_emissions_to_holder_revenue
+            h.trailing_30d_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price) AS token_holder_value_accrual,
+            net_emissions / h.trailing_30d_revenue AS net_emissions_to_holder_revenue
         FROM monthly_supply
         LEFT JOIN holder_revenue h USING (date)
         LEFT JOIN market_data USING (date)

@@ -136,23 +136,6 @@ WITH
             , active_revenue
         from {{ ref("fact_aave_active_revenue")}}
     )
-    , monthly_data as (
-        SELECT
-            date_trunc('month', ds.date) as date
-            -- Financial Statements
-            , sum(COALESCE(aave_key_lending_metrics.reserve_factor_revenue, 0) + COALESCE(dao_trading_revenue.trading_fees, 0) + COALESCE(gho_treasury_revenue.gho_revenue, 0)) AS monthly_holder_revenue
-            , sum(COALESCE(aave_ecosystem_incentives.ecosystem_incentives, 0) + COALESCE(safety_incentives.safety_incentives, 0)) AS monthly_net_emissions
-            , monthly_holder_revenue - monthly_net_emissions AS tokenholder_value_accrual
-            , monthly_net_emissions/ monthly_holder_revenue AS net_emissions_to_holder_revenue
-        FROM date_spine AS ds
-        LEFT JOIN aave_key_lending_metrics USING (date)
-        LEFT JOIN aave_ecosystem_incentives USING (date)
-        LEFT JOIN dao_trading_revenue USING (date)
-        LEFT JOIN safety_incentives USING (date)
-        LEFT JOIN gho_treasury_revenue USING (date)
-        GROUP BY 1
-    )
-
     , dau_txns as (
         SELECT
             date
@@ -169,6 +152,40 @@ WITH
             , sum(buybacks_native) as buybacks_native
         from {{ ref('fact_aave_buybacks') }}
         group by 1
+    )
+    , net_emissions_holder_revenue as (
+        , daily_values AS (
+            SELECT 
+                ds.date 
+                , COALESCE(aave_key_lending_metrics.reserve_factor_revenue,0) + COALESCE(liquidation_data.liquidation_fee,0)
+                    + COALESCE(dao_trading_revenue.trading_fees, 0) + COALESCE(gho_treasury_revenue.gho_revenue, 0) as holder_revenue
+                , COALESCE(aave_ecosystem_incentives.ecosystem_incentives, 0) + COALESCE(safety_incentives.safety_incentives, 0) AS net_emissions
+            FROM date_spine ds
+            LEFT JOIN safety_incentives using (date)
+            LEFT JOIN aave_ecosystem_incentives using (date)
+            LEFT JOIN aave_key_lending_metrics using (date)
+            LEFT JOIN liquidation_data using (date)
+            LEFT JOIN dao_trading_revenue using (date)
+            LEFT JOIN gho_treasury_revenue using(date)
+        )
+
+        SELECT 
+            date,  -- Start of month (e.g., 2025-12-01)
+            SUM(net_emissions) OVER (
+                ORDER BY date 
+                ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+            ) AS trailing_30d_emissions,
+            SUM(holder_revenue) OVER (
+                ORDER BY date 
+                ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+            ) AS trailing_30d_revenue,
+
+            -- Metrics to be used in ez metrics below
+            trailing_30d_revenue - trailing_30d_emissions as token_holder_value_accrual,
+            
+            trailing_30d_emissions / nullif(trailing_30d_revenue, 0) AS net_emissions_to_holder_revenue
+        FROM daily_values
+        QUALIFY date = date_trunc(month, date) -- Can toggle here if we want to make this quarterly
     )
 
 SELECT
@@ -242,8 +259,9 @@ SELECT
     , market_data.token_turnover_fdv
 
     -- Monthly Aave Accural Metrics
-    , monthly_data.tokenholder_value_accrual
-    , monthly_data.net_emissions_to_holder_revenue
+    , net_emissions_holder_revenue.token_holder_value_accrual
+    , net_emissions_holder_revenue.net_emissions_to_holder_revenue
+
     -- timestamp columns
     , sysdate() AS created_on
     , sysdate() AS modified_on
@@ -259,10 +277,10 @@ LEFT JOIN treasury USING (date)
 LEFT JOIN aave_token_holders USING (date)
 LEFT JOIN market_data USING (date)
 LEFT JOIN issued_supply_metrics USING (date)
-LEFT JOIN monthly_data USING (date)
 LEFT JOIN active_revenue USING (date)
 LEFT JOIN dau_txns USING (date)
 LEFT JOIN buybacks USING (date)
+LEFT JOIN net_emissions_holder_revenue using(date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())

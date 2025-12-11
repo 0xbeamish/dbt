@@ -111,11 +111,23 @@ with swap_metrics as (
     )
 
     SELECT 
-        DATE_TRUNC(MONTH, date) AS date
-        , SUM(holder_revenue) - SUM(net_emissions) AS token_holder_value_accrual
-        , SUM(net_emissions) / SUM(holder_revenue) AS net_emissions_to_holder_revenue
+        date,  -- Start of month (e.g., 2025-12-01)
+        SUM(net_emissions) OVER (
+            ORDER BY date 
+            ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+        ) AS trailing_30d_emissions,
+        SUM(holder_revenue) OVER (
+            ORDER BY date 
+            ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+        ) AS trailing_30d_revenue,
+
+        -- Metrics to be used in ez metrics below
+        trailing_30d_revenue - trailing_30d_emissions as token_holder_value_accrual,
+        
+        trailing_30d_emissions / nullif(trailing_30d_revenue, 0) AS net_emissions_to_holder_revenue
     FROM daily_values
-    GROUP BY 1
+    QUALIFY date = date_trunc(month, date) -- Can toggle here if we want to make this quarterly
+    ORDER BY date
 )
 
 SELECT

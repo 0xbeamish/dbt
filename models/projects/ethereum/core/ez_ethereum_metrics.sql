@@ -103,6 +103,7 @@ WITH
             , total_supply
             , issued_supply
             , circulating_supply
+            , issuance
         FROM {{ ref("fact_ethereum_eth_supply_estimated") }}
     )
     , application_fees AS (
@@ -119,32 +120,39 @@ WITH
     )
 
     , net_emissions_holder_revenue as (
-            WITH monthly_supply AS (
-                SELECT DISTINCT
-                    DATE_TRUNC(MONTH, date) AS date
-                    , FIRST_VALUE(circulating_supply) OVER (PARTITION BY DATE_TRUNC(MONTH, date) ORDER BY date) AS circulating_supply
-                FROM eth_supply
-            )
 
-            , holder_revenue AS (
+            with holder_revenue AS (
                 SELECT 
-                    DATE_TRUNC(MONTH, fundamental_data.date) AS date
-                    , SUM(COALESCE(fundamental_data.fees, 0) + COALESCE(da_metrics.blob_fees, 0) + COALESCE((fundamental_data.fees - revenue_data.revenue), 0)) AS holder_revenue
+                    date
+                    , CASE WHEN date > '2021-08-05' THEN COALESCE(fundamental_data.fees, 0) + COALESCE(da_metrics.blob_fees, 0) -- London hardfork date
+                        ELSE 0 END AS holder_revenue
+                    , issuance * p.price AS net_emissions
+                    , p.price
+                    , circulating_supply
                 FROM fundamental_data
                 LEFT JOIN da_metrics USING (date)
                 LEFT JOIN revenue_data USING (date)
-                LEFT JOIN market_data USING (date)
-                GROUP BY 1
+                LEFT JOIN market_data p USING (date)
+                LEFT JOIN eth_supply USING(date)
             )
 
-            SELECT 
-                date
-                , (circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price AS net_emissions
-                , h.holder_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY date)) * p.price) AS token_holder_value_accrual
-                , net_emissions / h.holder_revenue AS net_emissions_to_holder_revenue
-            FROM monthly_supply
-            LEFT JOIN holder_revenue h USING (date)
-            LEFT JOIN market_data p USING (date)
+        SELECT 
+            date,  -- Start of month (e.g., 2025-12-01)
+            SUM(net_emissions) OVER (
+                ORDER BY date 
+                ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+            ) AS trailing_30d_emissions,
+            SUM(holder_revenue) OVER (
+                ORDER BY date 
+                ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
+            ) AS trailing_30d_revenue,
+
+            -- Metrics to be used in ez metrics below
+            trailing_30d_revenue - trailing_30d_emissions as token_holder_value_accrual,
+            
+            trailing_30d_emissions / nullif(trailing_30d_revenue, 0) AS net_emissions_to_holder_revenue
+        FROM holder_revenue
+        QUALIFY date = date_trunc(month, date) -- Can toggle here if we want to make this quarterly
     )
     , stablecoin_fees_data AS ({{ get_stablecoin_fees("ethereum") }})
 
@@ -223,7 +231,10 @@ select
     , avg.avg_tx_value AS average_transaction_value
 
     -- Financial Statements
-    , revenue_data.revenue_native + COALESCE(da_metrics.blob_fees_native, 0) AS revenue_native
+    , CASE
+        WHEN date_spine.date >= '2022-09-15' THEN fundamental_data.fees_native + COALESCE(da_metrics.blob_fees_native, 0) -- After the Merge, Ethereum became PoS, so fees go to validators/stakers
+        WHEN date_spine.date >= '2021-08-05' THEN revenue_data.revenue_native -- Before the Merge, Ethereum was PoW, so fees go to miners, but EIP-1559 was implemented on 2021-08-05, introducing burns
+        END AS revenue_native
     , CASE
         WHEN date_spine.date >= '2022-09-15' THEN fundamental_data.fees + COALESCE(da_metrics.blob_fees, 0) -- After the Merge, Ethereum became PoS, so fees go to validators/stakers
         WHEN date_spine.date >= '2021-08-05' THEN revenue_data.revenue -- Before the Merge, Ethereum was PoW, so fees go to miners, but EIP-1559 was implemented on 2021-08-05, introducing burns
