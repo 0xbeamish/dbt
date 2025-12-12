@@ -73,6 +73,10 @@
 
 
 {% macro address_balances_with_flipside_ez(chain) %}
+-- NOTE: As of 12-11-2025, Flipside deprecated the EZ_BALANCE_DELTAS table, so we've repalced it with the ez_balances_erc20/native_daily tables
+-- The key difference here is that ez_balance_deltas uses timestamp granularity while ez_balances_erc20/native_daily uses date granularity
+-- Therefore, data prior to 12-08-2025 will be at the block_timestamp granularity while data after will be at the date granularity
+
 -- Maker does not use ERC20 DAI tokens in the protocol, instead the amount associated with an addresses is stored in the VAT contract
 -- This amount can be transfered to the POT contract(0x197e90f9fad81970ba7976f33cbd77088e5d7cf7) to earn yield on your DAI.
     {% if chain in ('ethereum') %}
@@ -128,24 +132,38 @@
                 {% endif %}
             )
     {% endif %}
-    select
-        user_address as address,
-        case
-            when contract_address is null then 'native_token' else contract_address
-        end as contract_address,
-        block_timestamp,
-        case
-            when contract_address is null then current_bal else current_bal_unadj
-        end as balance_token
-    from
-    {% if chain == "ethereum" %}
-        {{ source('ETHEREUM_FLIPSIDE', 'ez_balance_deltas') }}
-    {% endif %}
-    where
-        to_date(block_timestamp) < to_date(sysdate())
-        {% if is_incremental() %}
-            and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+    SELECT * FROM (
+        select
+            address,
+            'native_token' as contract_address,
+            block_date::timestamp as block_timestamp,
+            balance_raw as balance_token
+        from
+        {% if chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_native_daily') }}
         {% endif %}
+        where
+            to_date(block_timestamp) < to_date(sysdate())
+            {% if is_incremental() %}
+                and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+            {% endif %}
+        UNION ALL
+
+        select
+            address,
+            contract_address,
+            block_date::timestamp as block_timestamp,
+            balance as balance_token
+        from
+        {% if chain == "ethereum" %}
+            {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_erc20_daily') }}
+        {% endif %}
+        where
+            to_date(block_timestamp) < to_date(sysdate())
+            {% if is_incremental() %}
+                and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+            {% endif %}
+    )
     {% if chain in ('ethereum') %}
     union all
         select

@@ -277,6 +277,13 @@ sources:
       - name: fact_validator_balances
       - name: fact_validators
 
+  - name: ETHEREUM_FLIPSIDE_BALANCES
+    schema: balances
+    database: ethereum_flipside
+    tables:
+      - name: ez_balances_erc20_daily
+      - name: ez_balances_native_daily
+
   - name: ETHEREUM_FLIPSIDE_DEFI
     schema: defi
     database: ethereum_flipside
