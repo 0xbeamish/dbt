@@ -276,7 +276,7 @@ SELECT
     , coalesce(new_addresses.new_addresses, 0) as new_addresses
     , coalesce(returning_addresses.returning_addresses, 0) as returning_addresses
     
-    , total_stg_staked_metrics.staked_usd as staked
+    , total_stg_staked_metrics.staked_usd
     , total_stg_staked_metrics.staked_native as staked_native
 
     -- Fee Data
