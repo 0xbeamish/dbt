@@ -136,6 +136,7 @@ select
     --Supply Data
     , issuance AS gross_emissions_native
     , circulating_supply AS circulating_supply_native
+    , circulating_supply AS total_supply_native
     
     --Developer Data
     , weekly_commits_core_ecosystem

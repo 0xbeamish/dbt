@@ -154,7 +154,7 @@ WITH
         group by 1
     )
     , net_emissions_holder_revenue as (
-        , daily_values AS (
+        with daily_values AS (
             SELECT 
                 ds.date 
                 , COALESCE(aave_key_lending_metrics.reserve_factor_revenue,0) + COALESCE(liquidation_data.liquidation_fee,0)
