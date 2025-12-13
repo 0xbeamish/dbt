@@ -48,7 +48,7 @@ with
         from {{ ref("fact_solana_daily_balances") }}
         where
             date(date)
-            between current_date() - interval '30 Days' and current_date()
+            between to_date(sysdate()) - interval '30 Days' and to_date(sysdate())
         group by 1
     ),
 
@@ -59,7 +59,7 @@ with
             coalesce(chain.native_token_balance, 0) as native_token_balance
         from scale_calc sc
         left join chain_balance chain on sc.from_address = chain.address
-        where first_transaction_timestamp < current_date() - interval '30 Days'
+        where first_transaction_timestamp < to_date(sysdate()) - interval '30 Days'
     ),
 
     score_calc as (
@@ -107,4 +107,4 @@ select
     address_life_span,
     'new' as engagemnet_type
 from scale_calc sc
-where first_transaction_timestamp >= current_date() - interval '30 Days'
+where first_transaction_timestamp >= to_date(sysdate()) - interval '30 Days'

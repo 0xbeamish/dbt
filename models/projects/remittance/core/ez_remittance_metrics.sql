@@ -93,7 +93,7 @@ last_value as (
 extended_date_boundaries as (
     select 
         (select max(date) + 1 from final_result) as min_date,
-        current_date() as max_date
+        to_date(sysdate()) as max_date
 ),
 -- Create sequence for extrapolated date range
 extrapolation_sequence as (

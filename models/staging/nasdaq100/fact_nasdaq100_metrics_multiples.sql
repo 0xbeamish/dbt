@@ -22,7 +22,7 @@ with raw_data as (
 , parsed_dates as (
     select
         case 
-            when date_raw = 'ttm' then current_date()
+            when date_raw = 'ttm' then to_date(sysdate())
             else to_date(date_raw, 'MM/DD/YY')
         end as period_date
         , market_cap
@@ -42,7 +42,7 @@ with raw_data as (
     select date
     from {{ ref('dim_date_spine') }}
     where date >= (select min(period_date) from parsed_dates)
-      and date <= current_date()
+      and date <= to_date(sysdate())
 )
 
 , data_with_gaps as (

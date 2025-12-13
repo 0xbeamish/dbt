@@ -95,7 +95,7 @@ models:
           combination_of_columns: [chain, date]
           description: "Ensures that each chain and date combination is unique"
       - dbt_utils.expression_is_true:
-          expression: exists (select 1 from {{ ref('ez_litecoin_metrics') }} where date >= dateadd('day', -2, current_date()))
+          expression: exists (select 1 from {{ ref('ez_litecoin_metrics') }} where date >= dateadd('day', -2, to_date(sysdate())))
           description: "Ensures that the date column contains at least one record from the last 2 days"
       - not_null:
           column_name: chain

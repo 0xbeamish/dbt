@@ -13,7 +13,7 @@
         from (
             select 
                 min(date)::date as start_date, 
-                current_date() as end_date
+                to_date(sysdate()) as end_date
             from results
         ) 
         join table(generator(rowcount => 10000)) x

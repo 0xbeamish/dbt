@@ -32,7 +32,7 @@ daily AS (
 date_spine AS (
   SELECT date
   FROM PC_DBT_DB.PROD.DIM_DATE_SPINE
-  WHERE date BETWEEN (SELECT MIN(date) FROM tx) AND CURRENT_DATE()
+  WHERE date BETWEEN (SELECT MIN(date) FROM tx) AND to_date(sysdate())
 )
 SELECT
   ds.date,

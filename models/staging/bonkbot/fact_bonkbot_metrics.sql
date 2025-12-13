@@ -115,7 +115,7 @@ all_dates as (
   where date >= (
     {% if is_incremental() %} (select start_date from bounds) {% else %} date('2023-08-16') {% endif %}
   )
-  and date <= current_date()
+  and date <= to_date(sysdate())
 )
 
 select

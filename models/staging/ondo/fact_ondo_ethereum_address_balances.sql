@@ -90,7 +90,7 @@ WITH
             , ac.address
         FROM {{ ref("dim_date_spine") }} ds
         CROSS JOIN address_contract_pairs ac
-        WHERE ds.date BETWEEN (SELECT MIN(date) FROM combined_balances) AND DATEADD('day', -1, CURRENT_DATE())
+        WHERE ds.date BETWEEN (SELECT MIN(date) FROM combined_balances) AND DATEADD('day', -1, to_date(sysdate()))
     )
 
     , backfilled_balances AS (

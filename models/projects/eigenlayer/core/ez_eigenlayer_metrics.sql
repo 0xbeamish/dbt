@@ -129,5 +129,5 @@ LEFT JOIN avs_rewards_submitted using (date)
 LEFT JOIN market_data using (date)
 where true
 {{ ez_metrics_incremental('d.date', backfill_date) }}
-and d.date < CURRENT_DATE()
+and d.date < to_date(sysdate())
 ORDER BY d.date

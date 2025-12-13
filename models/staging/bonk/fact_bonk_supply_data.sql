@@ -8,7 +8,7 @@
 WITH dates AS (
   SELECT date
   FROM {{ ref('dim_date_spine') }}
-  WHERE date BETWEEN DATE '2023-01-01' AND CURRENT_DATE()
+  WHERE date BETWEEN DATE '2023-01-01' AND to_date(sysdate())
 ),
 wallets AS (
   SELECT LOWER(column1) AS addr, 'ec_vesting' AS grp

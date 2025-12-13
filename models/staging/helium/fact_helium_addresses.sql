@@ -34,10 +34,10 @@ dates AS (
   {% if is_incremental() %}
   -- For incremental: process last 3 days plus any new days
   WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
-    AND date <= CURRENT_DATE()
+    AND date <= to_date(sysdate())
   {% else %}
   -- For full refresh: all historical dates
-  WHERE date BETWEEN DATE '2023-01-01' AND CURRENT_DATE()
+  WHERE date BETWEEN DATE '2023-01-01' AND to_date(sysdate())
   {% endif %}
 ),
 

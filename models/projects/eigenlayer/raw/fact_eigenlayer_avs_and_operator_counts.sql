@@ -26,7 +26,7 @@ DateSpine AS (
         date
     FROM {{ ref('dim_date_spine') }}
     WHERE date > (SELECT MIN(date) FROM AVSEvents)
-    AND date < CURRENT_DATE()
+    AND date < to_date(sysdate())
     ORDER BY date
 ),
 

@@ -135,7 +135,7 @@ unique_daily_wallet_balances as (
 date_range as (
     select 
         min(date) as min_date,
-        current_date() as max_date
+        to_date(sysdate()) as max_date
     from unique_daily_wallet_balances
 ),
 date_chain_wallet_combinations as (

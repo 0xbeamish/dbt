@@ -9,7 +9,7 @@
 WITH date_spine AS (
   SELECT date
   FROM {{ ref('dim_date_spine') }}
-  WHERE date BETWEEN DATE '2023-01-05' AND CURRENT_DATE()
+  WHERE date BETWEEN DATE '2023-01-05' AND to_date(sysdate())
 ),
 
 total_supply_data AS (

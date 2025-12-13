@@ -11,5 +11,5 @@ SELECT
     premine_unlocks::float as premine_unlocks_native,
     circulating_supply_native::float as circulating_supply_native
 FROM {{ source('MANUAL_STATIC_TABLES', 'dydx_daily_supply_data') }}
-WHERE date <= CURRENT_DATE() -- Only include data up to the current date
+WHERE date <= to_date(sysdate()) -- Only include data up to the current date
 ORDER BY date

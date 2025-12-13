@@ -13,5 +13,5 @@ SELECT
     REPLACE(net_supply_change_native, ',', '')::FLOAT AS net_supply_change_native,
     REPLACE(circulating_supply, ',', '')::FLOAT AS circulating_supply
 FROM {{ source('MANUAL_STATIC_TABLES', 'eigenlayer_daily_supply_data') }}
-WHERE date <= CURRENT_DATE() -- Only include data up to the current date
+WHERE date <= to_date(sysdate()) -- Only include data up to the current date
 ORDER BY date
