@@ -4,6 +4,7 @@
         database='base',
         schema='core',
         warehouse='BASE',
+        alias='ez_metrics_by_protocol'
     )
 }}
 

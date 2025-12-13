@@ -55,11 +55,11 @@ with
             tvl_by_pool.date,
             tvl_by_pool.version,
             case 
-                when tvl_by_pool.tvl < 1e6 then tvl_by_pool.version || ', 0-1MM'
-                when tvl_by_pool.tvl < 1e7 then tvl_by_pool.version || ', 1MM-10MM'
-                when tvl_by_pool.tvl < 1e8 then tvl_by_pool.version || ', 10MM-100MM'
-                when tvl_by_pool.tvl < 1e9 then tvl_by_pool.version || ', 100MM-1B'
-                when tvl_by_pool.tvl < 1e10 then tvl_by_pool.version || ', 1B-10B'
+                when tvl_by_pool.tvl < 1e6 then tvl_by_pool.version || ', 0 to 1MM'
+                when tvl_by_pool.tvl < 1e7 then tvl_by_pool.version || ', 1MM to 10MM'
+                when tvl_by_pool.tvl < 1e8 then tvl_by_pool.version || ', 10MM to 100MM'
+                when tvl_by_pool.tvl < 1e9 then tvl_by_pool.version || ', 100MM to 1B'
+                when tvl_by_pool.tvl < 1e10 then tvl_by_pool.version || ', 1B to 10B'
                 else tvl_by_pool.version || ', 10B+'
             end as tvl_bucket,
             sum(tvl_by_pool.tvl) as tvl,
