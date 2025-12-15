@@ -64,7 +64,7 @@ select
     , fiscal_quarter
     , fiscal_year
     , concat(fiscal_quarter, fiscal_year) as fiscal_period
-    , 'figure_technologies' as app
+    , 'figure_technologies' as artemis_id
     , 'Financial Services' as category
 
     -- Equity Price Data
@@ -84,9 +84,11 @@ select
 
     -- Derived Metrics
     , (eq_revenue * 4) as eq_revenue_annualized
+    , (eq_gross_profit * 4) as eq_gross_profit_annualized
     , (eq_adjusted_ebitda * 4) as eq_adjusted_ebitda_annualized
     , (eq_net_income * 4) as eq_net_income_annualized
     , eq_ev / eq_revenue_annualized as eq_ev_to_sales
+    , eq_ev / eq_gross_profit_annualized as eq_ev_to_gross_profit
     , eq_ev / eq_adjusted_ebitda_annualized as eq_ev_to_adjusted_ebitda
     , eq_ev / eq_net_income_annualized as eq_ev_to_net_income
     , mc / eq_revenue_annualized as eq_price_to_sales
