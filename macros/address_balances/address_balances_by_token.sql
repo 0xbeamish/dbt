@@ -137,7 +137,7 @@
             address,
             'native_token' as contract_address,
             block_date::timestamp as block_timestamp,
-            balance_raw as balance_token
+            balance as balance_token
         from
         {% if chain == "ethereum" %}
             {{ source('ETHEREUM_FLIPSIDE_BALANCES', 'ez_balances_native_daily') }}

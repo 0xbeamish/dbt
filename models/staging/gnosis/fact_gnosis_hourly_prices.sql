@@ -8,6 +8,7 @@ SELECT
     DATE_TRUNC('HOUR', timestamp) AS hour,
     IFF(symbol = 'xDAI', NULL, contract_address_hex) AS token_address,
     IFF(symbol = 'xDAI', 'XDAI', symbol) AS symbol,
+    blockchain,
     price,
     decimals,
     volume,
