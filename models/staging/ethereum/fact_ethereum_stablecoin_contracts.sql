@@ -71,5 +71,6 @@ from
             ('mUSD', '0xacA92E438df0B2401fF60dA7E4337B687a2435DA', 6, 'metamask-usd', 0),
             ('USYC', '0x136471a34f6ef19fe571effc1ca711fdb8e49f2b', 6, 'hashnote-usyc', 0),
             ('WTGXX', '0x1feCF3d9d4Fee7f2c02917A66028a48C6706c179', 18, 'fake-wtgxx', 0), 
-            ('BENJI', '0x3ddc84940ab509c11b20b76b466933f40b750dc9', 18, 'franklin-templeton-benji', 0)
+            ('BENJI', '0x3ddc84940ab509c11b20b76b466933f40b750dc9', 18, 'franklin-templeton-benji', 0), 
+            ('MONY', '0x6a7c6aa2b8b8a6A891dE552bDEFFa87c3F53bD46', 4, 'mony', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
