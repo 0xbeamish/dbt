@@ -20,5 +20,6 @@ from
             ('FRAX', '0xd24c2ad096400b6fbcd2ad8b24e7acbc21a1da64', 18, 'frax', 0),
             ('MIM', '0x130966628846bfd36ff31a822705796e8cb8c18d', 18, 'magic-internet-money-avalanche', 0), 
             ('WTGXX', '0x870FD36B3bf7f5abeEEa2C8D4abdF1dc4E33109d', 18, 'fake-wtgxx', 0), 
-            ('BENJI', '0xe08b4c1005603427420e64252a8b120cace4d122', 18, 'franklin-templeton-benji', 0)
+            ('BENJI', '0xe08b4c1005603427420e64252a8b120cace4d122', 18, 'franklin-templeton-benji', 0), 
+            ('BUIDL', '0x53fc82f14f009009b440a706e31c9021e1196a2f', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
