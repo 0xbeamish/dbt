@@ -25,6 +25,27 @@ with
             value:"parentProtocol"::string as parent_protocol
         from protocol_data, lateral flatten(input => data)
     )
-
-select *
-from flattened_data
+    , overrides as (
+        select
+            original_id
+            , original_symbol
+            , new_symbol
+        from {{ ref('defillama_protocol_overrides_seed') }}
+    )
+select
+    f.date
+    , f.id
+    , f.name
+    , coalesce(o.new_symbol, f.symbol) as symbol
+    , f.chain
+    , f.logo
+    , f.twitter
+    , f.url
+    , f.gecko_id
+    , f.category
+    , f.slug
+    , f.parent_protocol
+from flattened_data f
+left join overrides o
+    on f.id = o.original_id
+   and f.symbol = o.original_symbol
