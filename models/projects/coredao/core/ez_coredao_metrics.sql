@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         snowflake_warehouse="CORE",
-        database="core",
+        database="coredao",
         schema="core",
         alias="ez_metrics",
         incremental_strategy="merge",

@@ -293,7 +293,7 @@ def exec_main_script(project_name):
             "--select", f"models/projects/{project_name}",
             "--target", "prod",
             "--threads", "8",
-            "--no-print", "--quiet", "--no-debug",
+            "--no-print", "--quiet", "--no-debug", "--no-partial-parse"
         ])
 
         # Change back to original directory

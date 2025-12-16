@@ -41,8 +41,8 @@ column_definitions:
       - artemis_gaap
 
 models:
-  - name: ez_core_metrics
-    description: "This table stores metrics for the CORE protocol"
+  - name: ez_coredao_metrics
+    description: "This table stores metrics for the COREDAO protocol"
     columns:
       - *chain_dau
       - *chain_txns
