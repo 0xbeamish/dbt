@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: raw_chain_contract_addresses_coingecko
+    description: |
+      Unpack JSON and flatten detail_platforms.
+      
+      Extracts top-level fields (id, symbol) and flattens detail_platforms into rows.
+      One row per (token, chain) combination.
+      No business logic - just JSON parsing and flattening.
+      
+      **Performance Optimization:**
+      - Materialized as incremental table (not view) for large JSON sources (14GB)
+      - Only processes new extraction_date values for efficiency
+      - Filter applied at source level to avoid parsing JSON for historical extractions
+      - Bronze layer queries this pre-parsed table instead of parsing JSON repeatedly
+      
+      **⚠️ Limitation: Re-extractions of the same date are NOT picked up**
+      - If source has extraction_date = '2025-01-10' re-extracted with updated data
+      - Filter: extraction_date > '2025-01-10' → Does NOT include re-extracted '2025-01-10'
+      - Result: Re-extracted data is NOT processed (original extraction_date remains in table)
+      - Workaround: Use full-refresh or manually delete rows for that extraction_date before re-running
+    columns:
+      - name: coingecko_token_id
+        description: "CoinGecko token identifier extracted from JSON (e.g., bitcoin, ethereum, usd-coin)"
+      - name: symbol
+        description: "Token symbol extracted from JSON (e.g., BTC, ETH, USDC)"
+      - name: chain_raw
+        description: "Raw chain name from CoinGecko (e.g., 'binance-smart-chain', 'arbitrum-one', 'polygon-pos'). Not normalized yet"
+      - name: contract_address
+        description: "Token contract address from CoinGecko (not normalized yet - may have colons for Stellar, not lowercased)"
+      - name: decimals
+        description: "Token decimals from CoinGecko (not adjusted yet - Stellar will be set to 7 in Bronze)"
+      - name: json
+        description: "Raw JSON object from source (VARIANT type). Preserved for audit trail"
+      - name: extraction_date
+        description: "Date when the data was extracted from CoinGecko API (DATE type). Preserves historical snapshots"
+
+  - name: raw_chain_contract_addresses_seed
+    description: |
+      Pass-through view over dim_chain_contract_addresses seed.
+      
+      Explicitly list columns to prevent schema drift and force errors on upstream changes.
+      No transformations - just expose seed columns.
+      
+      **Key Features:**
+      - Materialized as view (not incremental) - seed data is static
+      - No incremental logic needed - view always reflects current seed file state
+      - Changes to seed file require manual update
+    columns:
+      - name: coingecko_token_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC)"
+      - name: chain
+        description: "Blockchain network identifier (e.g., ethereum, bsc, polygon, solana, stellar)"
+      - name: contract_address
+        description: "Token contract address (not normalized yet - will be normalized in Bronze)"
+      - name: decimals
+        description: "Token decimals (e.g., 18 for ERC-20, 9 for Solana, 7 for Stellar). Seed already has correct decimals"
+

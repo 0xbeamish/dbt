@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dim_applications/seeds"]
+seed-paths: ["seeds", "models/dimensions/applications/seeds", "models/dimensions/coingecko_token_contracts/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -16,24 +16,25 @@ models:
     relation: true
     columns: true
   artemis_nextgen:
-    dim_applications:
-      raw:
-        +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
-        +schema: DIMENSIONS
-        +materialized: table
-      bronze:
-        +database: "{{ env_var('DIM_APPS_BRONZE_DB', 'BRONZE') }}"
-        +schema: DIMENSIONS
-        +materialized: table
-      silver:
-        +database: "{{ env_var('DIM_APPS_SILVER_DB', 'SILVER') }}"
-        +schema: DIMENSIONS
-        +materialized: incremental
-        +unique_key: "change_id"
-      gold:
-        +database: "{{ env_var('DIM_APPS_GOLD_DB', 'GOLD') }}"
-        +schema: DIMENSIONS
-        +materialized: view
+    dimensions:
+      applications:
+        raw:
+          +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
+          +schema: DIMENSIONS
+          +materialized: table
+        bronze:
+          +database: "{{ env_var('DIM_APPS_BRONZE_DB', 'BRONZE') }}"
+          +schema: DIMENSIONS
+          +materialized: table
+        silver:
+          +database: "{{ env_var('DIM_APPS_SILVER_DB', 'SILVER') }}"
+          +schema: DIMENSIONS
+          +materialized: incremental
+          +unique_key: "change_id"
+        gold:
+          +database: "{{ env_var('DIM_APPS_GOLD_DB', 'GOLD') }}"
+          +schema: DIMENSIONS
+          +materialized: view
 
 vars:
   dbt_date:time_zone: "Etc/UTC"
@@ -41,6 +42,7 @@ vars:
 seeds:
   artemis_nextgen:
     +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
-    +schema: DIMENSIONS
+    +schema: SEEDS
     dim_applications_seed: {}
+    dim_chain_contract_addresses_seed: {}
 

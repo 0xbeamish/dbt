@@ -1,15 +1,16 @@
 {{ config(
-    alias="silver_applications_seed",
+    alias="silver_applications_manual",
     materialized="incremental",
     unique_key="change_id",
-    incremental_strategy="merge"
+    incremental_strategy="merge",
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 with bronze_source as (
     select *
-    from {{ ref("bronze_applications_seed") }}
+    from {{ ref("bronze_applications_manual") }}
     {% if is_incremental() %}
-        where observed_at > (select max(ingested_at) from {{ this }})
+        where change_ts > (select max(change_ts) from {{ this }})
     {% endif %}
 ),
 with_hash as (
@@ -44,12 +45,11 @@ with_hash as (
             concat_ws(
                 '|',
                 coalesce(application_id, ''),
-                coalesce(to_char(observed_at, 'YYYY-MM-DDTHH24:MI:SS.FF6'), ''),
+                coalesce(to_char(change_ts, 'YYYY-MM-DDTHH24:MI:SS.FF6'), ''),
                 source_system,
                 md5(concat_ws('|', coalesce(application_id, ''), coalesce(category_code, '')))
             )
-        ) as change_id,
-        observed_at as change_ts
+        ) as change_id
     from bronze_source
 ),
 change_detection as (
@@ -112,7 +112,7 @@ select
     next_change_ts is null as is_current,
     source_system,
     source_rank,
-    observed_at as ingested_at,
+    ingested_at,
     attribute_hash
 from scd_windowing
 

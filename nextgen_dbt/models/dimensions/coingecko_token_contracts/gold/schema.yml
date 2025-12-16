@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: coingecko_contract_metadata
+    description: |
+      Unified chain contract address mapping.
+      
+      Maps coingecko_token_id to (chain, contract_address, symbol, decimals).
+      Used by dim_daily_token_prices to join prices to chains/contract_addresses.
+      Materialized as view for maximum freshness (lightweight, always current).
+      
+      **Key Features:**
+      - Combines CoinGecko metadata (priority 1) and seed data (priority 2)
+      - Deduplicates by priority: when multiple rows exist for same (chain, contract_address), keeps the one with lower priority
+      - Includes Stellar normalization and address lowercasing (handled in Bronze)
+      - Materialized as view - always reflects current state of Silver table
+      
+      **Usage:**
+      - Join on (coingecko_token_id) to get chain/contract_address mappings
+      - Used by dim_daily_token_prices to expand pricing by chain
+      - Provides chain-specific metadata (contract_address, decimals, symbol) for token pricing
+      
+      **Replaces Legacy:**
+      - `dim_coingecko_token_map` table
+    columns:
+      - name: coingecko_token_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: chain
+        description: "Blockchain network identifier (e.g., ethereum, bsc, polygon, solana, stellar)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: contract_address
+        description: "Token contract address (lowercased for consistency, Stellar-normalized). Required for downstream joins"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: json
+        description: "Raw JSON metadata from CoinGecko API (VARIANT type). NULL for seed data. Preserved for audit trail"
+      - name: symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC). Usually same across chains but can differ"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: decimals
+        description: "Token decimals (e.g., 18 for ERC-20, 9 for Solana, 7 for Stellar). Constant per (chain, contract_address)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: source_system
+        description: "Source system identifier ('raw_coingecko_token_metadata' for CoinGecko data, 'dim_chain_contract_addresses_seed' for seed data)"
+      - name: ingested_at
+        description: "Timestamp when row was ingested into this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_token_id
+            - chain
+            - contract_address
+          config:
+            severity: error
+

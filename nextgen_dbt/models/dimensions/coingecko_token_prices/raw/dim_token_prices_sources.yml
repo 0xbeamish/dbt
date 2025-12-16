@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_coingecko_token_data
+        description: "Raw CoinGecko token historical price/market cap/volume data (JSON)"
+      - name: raw_coingecko_token_historical_circulating_supply
+        description: "Raw CoinGecko token historical circulating supply data (JSON)"
+      - name: raw_coingecko_token_realtime_data
+        description: "Raw CoinGecko token latest snapshot price/market cap/volume data (JSON). This is a point-in-time snapshot table where each extraction represents the current state of all tokens at the time of extraction."
+

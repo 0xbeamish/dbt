@@ -2,7 +2,8 @@
     alias="dim_applications",
     materialized="incremental",
     unique_key="change_id",
-    incremental_strategy="merge"
+    incremental_strategy="merge",
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 with combined_sources as (

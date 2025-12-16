@@ -1,0 +1,193 @@
+version: 2
+
+models:
+  - name: raw_coingecko_token_prices
+    description: |
+      Parse JSON and flatten prices array.
+      
+      Extracts coingecko_id from source_url and flattens prices array: [timestamp_ms, price_usd].
+      No business logic - just JSON parsing and flattening. All data is exposed as an audit trail.
+      
+      **Performance Optimization:**
+      - Materialized as incremental table (not view) for large JSON sources (280GB)
+      - Only processes new extraction_date values for efficiency
+      - Filter applied at source level to avoid parsing JSON for historical extractions
+      - Bronze layer queries this pre-parsed table instead of parsing JSON repeatedly
+      
+      **⚠️ Limitation: Re-extractions of the same date are NOT picked up**
+      - If source has extraction_date = '2025-01-10' re-extracted with updated data
+      - Filter: extraction_date > '2025-01-10' → Does NOT include re-extracted '2025-01-10'
+      - Result: Re-extracted data is NOT processed (original extraction_date remains in table)
+      - Workaround: Use full-refresh or manually delete rows for that extraction_date before re-running
+    columns:
+      - name: coingecko_id
+        description: "CoinGecko token identifier extracted from source_url (e.g., bitcoin, ethereum, usd-coin)"
+      - name: timestamp_ms
+        description: "Unix timestamp in milliseconds (NUMBER). Part of prices array: [timestamp_ms, price_usd]"
+      - name: price_usd
+        description: "Token price in USD (FLOAT). Part of prices array: [timestamp_ms, price_usd]"
+      - name: extraction_date
+        description: "Date when the data was extracted from CoinGecko API (DATE type). Preserves historical snapshots"
+
+  - name: raw_coingecko_token_market_caps
+    description: |
+      Parse JSON and flatten market_caps array.
+      
+      Extracts coingecko_id from source_url and flattens market_caps array: [timestamp_ms, market_cap].
+      No business logic - just JSON parsing and flattening. All data is exposed as an audit trail.
+      
+      **Performance Optimization:**
+      - Materialized as incremental table (not view) for large JSON sources (280GB)
+      - Only processes new extraction_date values for efficiency
+      - Filter applied at source level to avoid parsing JSON for historical extractions
+      
+      **⚠️ Limitation: Re-extractions of the same date are NOT picked up**
+      - If source has extraction_date = '2025-01-10' re-extracted with updated data
+      - Filter: extraction_date > '2025-01-10' → Does NOT include re-extracted '2025-01-10'
+      - Result: Re-extracted data is NOT processed (original extraction_date remains in table)
+      - Workaround: Use full-refresh or manually delete rows for that extraction_date before re-running
+    columns:
+      - name: coingecko_id
+        description: "CoinGecko token identifier extracted from source_url (e.g., bitcoin, ethereum, usd-coin)"
+      - name: timestamp_ms
+        description: "Unix timestamp in milliseconds (NUMBER). Part of market_caps array: [timestamp_ms, market_cap]"
+      - name: market_cap
+        description: "Token market capitalization in USD (FLOAT). Part of market_caps array: [timestamp_ms, market_cap]"
+      - name: extraction_date
+        description: "Date when the data was extracted from CoinGecko API (DATE type). Preserves historical snapshots"
+
+  - name: raw_coingecko_token_volumes
+    description: |
+      Parse JSON and flatten total_volumes array.
+      
+      Extracts coingecko_id from source_url and flattens total_volumes array: [timestamp_ms, volume_usd].
+      No business logic - just JSON parsing and flattening. All data is exposed as an audit trail.
+      
+      **Performance Optimization:**
+      - Materialized as incremental table (not view) for large JSON sources (280GB)
+      - Only processes new extraction_date values for efficiency
+      - Filter applied at source level to avoid parsing JSON for historical extractions
+      
+      **⚠️ Limitation: Re-extractions of the same date are NOT picked up**
+      - If source has extraction_date = '2025-01-10' re-extracted with updated data
+      - Filter: extraction_date > '2025-01-10' → Does NOT include re-extracted '2025-01-10'
+      - Result: Re-extracted data is NOT processed (original extraction_date remains in table)
+      - Workaround: Use full-refresh or manually delete rows for that extraction_date before re-running
+    columns:
+      - name: coingecko_id
+        description: "CoinGecko token identifier extracted from source_url (e.g., bitcoin, ethereum, usd-coin)"
+      - name: timestamp_ms
+        description: "Unix timestamp in milliseconds (NUMBER). Part of total_volumes array: [timestamp_ms, volume_usd]"
+      - name: volume_usd
+        description: "24-hour trading volume in USD (FLOAT). Part of total_volumes array: [timestamp_ms, volume_usd]"
+      - name: extraction_date
+        description: "Date when the data was extracted from CoinGecko API (DATE type). Preserves historical snapshots"
+
+  - name: raw_coingecko_token_circulating_supply
+    description: |
+      Unpack JSON and flatten circulating_supply array.
+      
+      Extracts coingecko_id from source_url and flattens circulating_supply array into rows.
+      One row per (token, date) combination.
+      No business logic - just JSON parsing and flattening.
+      
+      **Performance Optimization:**
+      - Materialized as incremental table (not view) for large JSON sources (7.8GB)
+      - Only processes new extraction_date values for efficiency
+      - Filter applied at source level to avoid parsing JSON for historical extractions
+      - OPTIMIZATION: Extracts coingecko_id from source_url (fast) before parsing JSON (matches other models)
+      - CLUSTERING: cluster_by disabled for initial load to avoid sorting 1B+ rows. Add manually after load:
+        ALTER TABLE RAW.COINGECKO_TOKEN_PRICES.raw_coingecko_token_circulating_supply CLUSTER BY (extraction_date, coingecko_id);
+      
+      **⚠️ Limitation: Re-extractions of the same date are NOT picked up**
+      - If source has extraction_date = '2025-01-10' re-extracted with updated data
+      - Filter: extraction_date > '2025-01-10' → Does NOT include re-extracted '2025-01-10'
+      - Result: Re-extracted data is NOT processed (original extraction_date remains in table)
+      - Workaround: Use full-refresh or manually delete rows for that extraction_date before re-running
+    columns:
+      - name: coingecko_id
+        description: "CoinGecko token identifier extracted from source_url (e.g., bitcoin, ethereum, usd-coin)"
+      - name: timestamp_ms
+        description: "Unix timestamp in milliseconds (NUMBER). Part of circulating_supply array: [timestamp_ms, supply]"
+      - name: circulating_supply
+        description: "Circulating supply (FLOAT). Part of circulating_supply array: [timestamp_ms, supply]"
+      - name: json
+        description: "Raw JSON object from source (VARIANT type). Preserved for audit trail"
+      - name: extraction_date
+        description: "Date when the data was extracted from CoinGecko API (DATE type). Preserves historical snapshots"
+
+  - name: raw_coingecko_metrics_snapshots
+    description: |
+      Parse JSON and flatten CoinGecko latest snapshot token data array.
+      
+      The source JSON is an array of token objects, each containing pricing/market data.
+      Flattens the array into rows, one per token.
+      No business logic - just JSON parsing and flattening. All data is exposed as an audit trail.
+      
+      **Note:** This is a point-in-time snapshot table, not a time-series. Each extraction represents
+      the current state of all tokens at the time of extraction.
+      
+      **Performance Optimization:**
+      - Materialized as incremental table (not view) for large JSON sources (500GB)
+      - Only processes new extraction_date values for efficiency
+      - Filter applied at source level to avoid parsing JSON for historical extractions
+      
+      **⚠️ Limitation: Re-extractions of the same date are NOT picked up**
+      - If source has extraction_date = '2025-01-10' re-extracted with updated data
+      - Filter: extraction_date > '2025-01-10' → Does NOT include re-extracted '2025-01-10'
+      - Result: Re-extracted data is NOT processed (original extraction_date remains in table)
+      - Workaround: Use full-refresh or manually delete rows for that extraction_date before re-running
+    columns:
+      - name: extraction_date
+        description: "Date when the snapshot was extracted from CoinGecko API (DATE type). Preserves historical snapshots"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC)"
+      - name: name
+        description: "Token full name (e.g., Bitcoin, Ethereum, USD Coin)"
+      - name: image
+        description: "URL to token image"
+      - name: current_price
+        description: "Current token price in USD (FLOAT)"
+      - name: market_cap
+        description: "Current market capitalization in USD (FLOAT)"
+      - name: market_cap_rank
+        description: "Market cap ranking (INT)"
+      - name: fully_diluted_valuation
+        description: "Fully diluted valuation in USD (FLOAT)"
+      - name: total_volume
+        description: "24-hour trading volume in USD (FLOAT)"
+      - name: high_24h
+        description: "24-hour high price in USD (FLOAT)"
+      - name: low_24h
+        description: "24-hour low price in USD (FLOAT)"
+      - name: price_change_24h
+        description: "24-hour price change in USD (FLOAT)"
+      - name: price_change_percentage_24h
+        description: "24-hour price change percentage (FLOAT)"
+      - name: market_cap_change_24h
+        description: "24-hour market cap change in USD (FLOAT)"
+      - name: market_cap_change_percentage_24h
+        description: "24-hour market cap change percentage (FLOAT)"
+      - name: circulating_supply
+        description: "Circulating supply (FLOAT)"
+      - name: total_supply
+        description: "Total supply (FLOAT)"
+      - name: max_supply
+        description: "Maximum supply (FLOAT)"
+      - name: ath
+        description: "All-time high price in USD (FLOAT)"
+      - name: ath_change_percentage
+        description: "All-time high change percentage (FLOAT)"
+      - name: ath_date
+        description: "All-time high date (TIMESTAMP_NTZ)"
+      - name: atl
+        description: "All-time low price in USD (FLOAT)"
+      - name: atl_change_percentage
+        description: "All-time low change percentage (FLOAT)"
+      - name: atl_date
+        description: "All-time low date (TIMESTAMP_NTZ)"
+      - name: last_updated
+        description: "Last updated timestamp from CoinGecko API (TIMESTAMP_NTZ)"
+

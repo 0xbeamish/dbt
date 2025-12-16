@@ -2,7 +2,8 @@
     alias="bronze_applications_manual",
     materialized="incremental",
     unique_key=["application_id", "change_ts"],
-    incremental_strategy="merge"
+    incremental_strategy="merge",
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 with manual_source as (

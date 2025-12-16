@@ -2,7 +2,8 @@
     alias="bronze_applications_seed",
     materialized="incremental",
     unique_key=["application_id", "observed_at"],
-    incremental_strategy="merge"
+    incremental_strategy="merge",
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 with source_seed as (

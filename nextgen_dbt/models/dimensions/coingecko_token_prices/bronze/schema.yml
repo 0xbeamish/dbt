@@ -1,0 +1,638 @@
+version: 2
+
+models:
+  - name: bronze_coingecko_historical_prices
+    description: |
+      Process prices data from raw.
+      
+      Converts timestamp to date, handles row_number() deduplication (takes oldest value per date).
+      Matches legacy fact_coingecko_token logic for prices.
+      
+      **Key Features:**
+      - Processes only latest extraction_date from RAW (efficient)
+      - Converts timestamp_ms to date
+      - Deduplicates using row_number() (takes oldest value per date)
+      - Keyed by (coingecko_id, date) - preserves all historical dates
+    columns:
+      - name: date
+        description: "Date of the price observation (DATE type, converted from timestamp_ms)"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: token_price_usd
+        description: "Token price in USD (FLOAT). Oldest value per date (row_number() deduplication)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's observation timestamp in milliseconds (BIGINT). The exact time when the price was observed"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'raw_coingecko_token_prices')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_historical_market_caps
+    description: |
+      Process market_caps data from raw.
+      
+      Converts timestamp to date, handles row_number() deduplication (takes oldest value per date).
+      Matches legacy fact_coingecko_token logic for market_caps.
+    columns:
+      - name: date
+        description: "Date of the market cap observation (DATE type, converted from timestamp_ms)"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: token_market_cap
+        description: "Token market capitalization in USD (FLOAT). Oldest value per date (row_number() deduplication)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's observation timestamp in milliseconds (BIGINT). The exact time when the market cap was observed"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'raw_coingecko_token_market_caps')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_historical_volumes
+    description: |
+      Process total_volumes data from raw.
+      
+      Converts timestamp to date, handles row_number() deduplication (takes oldest value per date).
+      Matches legacy fact_coingecko_token logic for volumes.
+    columns:
+      - name: date
+        description: "Date of the volume observation (DATE type, converted from timestamp_ms)"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: token_h24_volume_usd
+        description: "24-hour trading volume in USD (FLOAT). Oldest value per date (row_number() deduplication)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's observation timestamp in milliseconds (BIGINT). The exact time when the volume was observed"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'raw_coingecko_token_volumes')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_token_circulating_supply
+    description: |
+      Process circulating supply data from raw.
+      
+      Converts timestamp to date, handles row_number() deduplication (takes oldest value per date).
+      Matches legacy fact_coingecko_token logic for circulating supply.
+    columns:
+      - name: date
+        description: "Date of the circulating supply observation (DATE type, converted from timestamp_ms)"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: token_circulating_supply
+        description: "Circulating supply (FLOAT). Oldest value per date (row_number() deduplication)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's observation timestamp in milliseconds (BIGINT). The exact time when the circulating supply was observed"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'raw_coingecko_token_circulating_supply')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_historical_metrics
+    description: |
+      Combine all bronze tables (prices, market_caps, volumes, circulating_supply).
+      
+      Applies business logic filters (e.g., filter out problematic tokens).
+      Matches legacy fact_coingecko_token final output.
+      
+      **Key Features:**
+      - Joins all bronze tables on (coingecko_id, date)
+      - Applies business logic filters (e.g., filter out 'x0' token, null prices)
+      - Uses date-based incremental filter (3-day lookback)
+    columns:
+      - name: date
+        description: "Date of the observation (DATE type)"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: token_price_usd
+        description: "Token price in USD (FLOAT)"
+      - name: token_market_cap
+        description: "Token market capitalization in USD (FLOAT)"
+      - name: token_h24_volume_usd
+        description: "24-hour trading volume in USD (FLOAT)"
+      - name: token_circulating_supply
+        description: "Circulating supply (FLOAT, LEFT JOIN - may be null)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's observation timestamp in milliseconds (BIGINT). The exact time when the data was observed (from prices table)"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_historical_metrics')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_historical_metrics_date_adjusted
+    description: |
+      Date adjustment logic (business logic).
+      
+      Shift the date back one day to match user expectations.
+      CoinGecko considers ETH price for March 14 to be ETH price at 12:01am UTC.
+      Instead, users typically conceptualize ETH price on Mar 14 at 12:01am UTC to actually
+      be the end-of-day price of Mar 13 (not Mar 14). We want to reflect what users expect.
+      
+      **Key Features:**
+      - Uses LEAD() window function to get the next day's price and assign it to the current date
+      - Example: March 13 row gets March 14's price, March 14 row gets March 15's price, etc.
+      - Filters out problematic tokens (e.g., 'x0') and null prices
+      - Uses date-based incremental filter (3-day lookback)
+    columns:
+      - name: date
+        description: "Date of the observation (DATE type). Price is from the next day (date adjustment logic)"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: shifted_token_price_usd
+        description: "Token price in USD (FLOAT). This is the NEXT day's price (date adjustment logic)"
+      - name: shifted_token_market_cap
+        description: "Token market capitalization in USD (FLOAT). This is the NEXT day's market cap (date adjustment logic)"
+      - name: shifted_token_h24_volume_usd
+        description: "24-hour trading volume in USD (FLOAT). This is the NEXT day's volume (date adjustment logic)"
+      - name: shifted_token_circulating_supply
+        description: "Circulating supply (FLOAT). This is the NEXT day's supply (date adjustment logic)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's observation timestamp in milliseconds (BIGINT). The exact time when the data was observed (propagated from combined table)"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_historical_metrics')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+      - name: row_updated_at
+        description: "Timestamp when row was last updated in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_latest_metrics
+    description: |
+      Filter CoinGecko latest snapshot token data from raw.
+      
+      Applies business logic: date filtering, data quality filters, column selection.
+      Note: This processes a point-in-time snapshot table where extraction_date represents
+      when we captured the snapshot, not when the data is valid.
+      Deduplication logic is handled in bronze_coingecko_latest_metrics_deduplicated (next step in Bronze layer).
+      
+      **Key Features:**
+      - Filters to last 24 hours (extraction_date::date >= dateadd('day', -1, sysdate()))
+      - Processes only latest extraction_date from RAW
+      - Applies data quality filters (non-null coingecko_id, current_price)
+      - Keyed by (coingecko_id, extraction_date) - preserves historical snapshots
+    columns:
+      - name: extraction_date
+        description: "Date when the snapshot was extracted (DATE type). Represents point-in-time state"
+      - name: date
+        description: "Date of the snapshot (same as extraction_date, cast to DATE)"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC)"
+      - name: name
+        description: "Token full name (e.g., Bitcoin, Ethereum, USD Coin)"
+      - name: image
+        description: "URL to token image"
+      - name: current_price
+        description: "Current token price in USD (FLOAT)"
+      - name: market_cap
+        description: "Current market capitalization in USD (FLOAT)"
+      - name: market_cap_rank
+        description: "Market cap ranking (INT)"
+      - name: fully_diluted_valuation
+        description: "Fully diluted valuation in USD (FLOAT)"
+      - name: total_volume
+        description: "24-hour trading volume in USD (FLOAT)"
+      - name: high_24h
+        description: "24-hour high price in USD (FLOAT)"
+      - name: low_24h
+        description: "24-hour low price in USD (FLOAT)"
+      - name: price_change_24h
+        description: "24-hour price change in USD (FLOAT)"
+      - name: price_change_percentage_24h
+        description: "24-hour price change percentage (FLOAT)"
+      - name: market_cap_change_24h
+        description: "24-hour market cap change in USD (FLOAT)"
+      - name: market_cap_change_percentage_24h
+        description: "24-hour market cap change percentage (FLOAT)"
+      - name: circulating_supply
+        description: "Circulating supply (FLOAT)"
+      - name: total_supply
+        description: "Total supply (FLOAT)"
+      - name: max_supply
+        description: "Maximum supply (FLOAT)"
+      - name: ath
+        description: "All-time high price in USD (FLOAT)"
+      - name: ath_change_percentage
+        description: "All-time high change percentage (FLOAT)"
+      - name: ath_date
+        description: "All-time high date (TIMESTAMP_NTZ)"
+      - name: atl
+        description: "All-time low price in USD (FLOAT)"
+      - name: atl_change_percentage
+        description: "All-time low change percentage (FLOAT)"
+      - name: atl_date
+        description: "All-time low date (TIMESTAMP_NTZ)"
+      - name: last_updated
+        description: "Last updated timestamp from CoinGecko API (TIMESTAMP_NTZ)"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'raw_coingecko_metrics_snapshots')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's timestamp in milliseconds (BIGINT). Converted from last_updated timestamp using date_part('epoch_millisecond', last_updated). Unified with time-series data format"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - extraction_date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_latest_metrics_deduplicated
+    description: |
+      Deduplicate CoinGecko latest snapshot token data.
+      
+      Handles deduplication logic: groups by coingecko_id and applies aggregation functions.
+      This is business logic (data quality fix) and belongs in Bronze per layer rules.
+      Matches legacy fact_coingecko_token_realtime_data logic.
+      
+      **Why Deduplication is Necessary:**
+      Analysis of raw snapshot data shows CoinGecko API returns duplicate coingecko_ids for the same token
+      within a single extraction. Observed patterns:
+      - 1,270 duplicate groups (tokens with duplicates in a single extraction)
+      - 3,031 total duplicate rows (avg 2.4 duplicates per token)
+      - Max 5 duplicates for a single token
+      - 0 groups with price variance > 1% (very low variance)
+      - 23 groups with different last_updated timestamps (timing differences)
+      - 0 groups with different extraction_dates (expected since filtered to max extraction_date)
+      
+      These duplicates are nearly identical (same extraction_date, same or very similar timestamps, identical
+      or near-identical prices), suggesting they are reprints of the same token data rather than distinct entities.
+      
+      **Key Features:**
+      - Groups bronze snapshot data by coingecko_id and applies aggregation functions (MAX for categorical, AVG for numeric)
+      - Deduplicates to ensure one row per coingecko_id (handles cases where CoinGecko returns duplicate tokens)
+      - Keyed by (coingecko_id, date)
+      
+      **Deduplication Strategy:**
+      - MAX() for categorical/date fields: date, symbol, name, image, ath_date, atl_date, last_updated
+        - Rationale: These values should be identical across duplicates. MAX() is used for consistency.
+      - AVG() for numeric/metric fields: current_price, market_cap, volumes, supplies, price changes, etc.
+        - Rationale: Price variance is very low (<0.22% max observed), so averaging is safe and provides a stable,
+          representative value. 0 groups have price variance > 1%, making averaging appropriate.
+      - COALESCE() for calculated fields: fully_diluted_valuation (prefers calculated value: price * supply)
+        - Rationale: Calculated value is preferred when supply data is available (more accurate)
+      
+      **Risk Assessment:**
+      - Low Risk: If duplicates represent fundamentally different tokens (e.g., different chains), averaging would
+        produce incorrect results. However, CoinGecko's API structure and observed data patterns suggest duplicates
+        are reprints of the same token, not distinct entities.
+      - Low Risk: If there is high variance across metrics for the same token, averaging would produce incorrect
+        results. However, observed variance is very low (<0.22% max), so this risk is minimal.
+      - Alternative Approach: V2 model (bronze_coingecko_latest_metrics_deduplicated_v2) uses window functions
+        to select the most recent row instead of averaging, available for comparison.
+      
+      **Validation Results (2025-12-09):**
+      Comparison of V1 (AVG/MAX) vs V2 (most recent row) shows:
+      - 16,205 total tokens in both approaches (100% overlap)
+      - 0 tokens with different row selection (V1 and V2 select same source rows)
+      - 47 tokens with price differences (0.29% of total) - V1 averages duplicates, V2 uses single row
+      - Price differences are minimal: max 0.11%, avg 0.000031%
+      - Only 3 tokens have >0.1% price difference, 0 tokens have >1% difference
+      - 0 tokens with market cap differences
+      
+      **Conclusion:** V1 and V2 select the same source rows, but V1 averages duplicates while V2 uses a single row value.
+      The resulting price differences are negligible (<0.11% max), validating that averaging is safe and appropriate.
+      The averaging approach (V1) provides slightly more stable values by smoothing minor variations across duplicates.
+      
+      **Used By:**
+      - `silver_coingecko_token_unified` (Silver) - for latest snapshot prices (yesterday + today)
+      
+      **Replaces Legacy:**
+      - `fact_coingecko_token_realtime_data` table (accessed directly in macros)
+      
+      **Diagnostic Queries:**
+      - `agents/diagnostics/check_snapshot_duplicates_summary.sql` - Summary statistics on duplicates
+      - `agents/diagnostics/check_snapshot_duplicates_samples.sql` - Sample duplicate rows
+      - `agents/diagnostics/show_raw_table_duplicates.sql` - Detailed duplicate analysis from raw table
+    columns:
+      - name: date
+        description: "Date of the snapshot extraction (DATE type). Represents point-in-time state, not time-series"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: token_symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC). MAX() aggregation if duplicates exist"
+      - name: token_name
+        description: "Token full name (e.g., Bitcoin, Ethereum, USD Coin). MAX() aggregation if duplicates exist"
+      - name: token_image
+        description: "URL to token image. MAX() aggregation if duplicates exist"
+      - name: token_current_price
+        description: "Current token price in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_market_cap
+        description: "Current market capitalization in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_market_cap_rank
+        description: "Market cap ranking (INT). AVG() aggregation if duplicates exist"
+      - name: token_fully_diluted_valuation
+        description: "Fully diluted valuation in USD (FLOAT). Prefers calculated value (price * supply) over API value"
+      - name: token_total_volume
+        description: "24-hour trading volume in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_high_24h
+        description: "24-hour high price in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_low_24h
+        description: "24-hour low price in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_price_change_24h
+        description: "24-hour price change in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_price_change_percentage_24h
+        description: "24-hour price change percentage (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_market_cap_change_24h
+        description: "24-hour market cap change in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_market_cap_change_percentage_24h
+        description: "24-hour market cap change percentage (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_circulating_supply
+        description: "Circulating supply (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_total_supply
+        description: "Total supply (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_max_supply
+        description: "Maximum supply (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_ath
+        description: "All-time high price in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_ath_change_percentage
+        description: "All-time high change percentage (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_ath_date
+        description: "All-time high date (TIMESTAMP_NTZ). MAX() aggregation if duplicates exist"
+      - name: token_atl
+        description: "All-time low price in USD (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_atl_change_percentage
+        description: "All-time low change percentage (FLOAT). AVG() aggregation if duplicates exist"
+      - name: token_atl_date
+        description: "All-time low date (TIMESTAMP_NTZ). MAX() aggregation if duplicates exist"
+      - name: token_last_updated
+        description: "Last updated timestamp from CoinGecko API (TIMESTAMP_NTZ). MAX() aggregation if duplicates exist"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_latest_metrics')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's timestamp in milliseconds (BIGINT). Converted from last_updated timestamp using date_part('epoch_millisecond', last_updated). Unified with time-series data format"
+      - name: row_updated_at
+        description: "Timestamp when row was last updated in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_latest_metrics_deduplicated_v2
+    description: |
+      Deduplicate CoinGecko latest snapshot token data (V2 - Window Function Approach).
+      
+      Uses ROW_NUMBER() window function to select the MOST RECENT row per coingecko_id
+      instead of averaging across duplicates. This approach preserves original values and explicitly
+      selects the most recent data point based on timestamps.
+      
+      **V2 Approach Rationale:**
+      - Preserves original values instead of creating synthetic averages
+      - More explicit about which row is selected (auditable)
+      - Better handles timing differences by selecting most recent timestamp
+      - Avoids any risk of averaging metrics that may have variance (even if low)
+      - Window functions are more transparent about selection logic
+      
+      **Comparison with V1:**
+      - V1: Groups by coingecko_id and uses AVG() for numeric fields, MAX() for categorical
+      - V2: Uses ROW_NUMBER() to pick the most recent row (by extraction_date DESC, last_updated DESC)
+      - V1 produces synthetic averaged values, V2 produces original values from the most recent row
+      
+      **Validation Results (2025-12-09):**
+      - 16,205 total tokens in both approaches (100% overlap)
+      - 0 tokens with different row selection (V1 and V2 select same source rows)
+      - 47 tokens with price differences (0.29% of total) - V1 averages duplicates, V2 uses single row
+      - Price differences are minimal: max 0.11%, avg 0.000031%
+      - Only 3 tokens have >0.1% price difference, 0 tokens have >1% difference
+      
+      **Conclusion:** V2 preserves exact values from the most recent row, while V1 provides slightly more stable
+      values by averaging minor variations. Both approaches are valid; V2 is preferred when exact timestamp values
+      are important, V1 when stability is preferred.
+    columns:
+      - name: date
+        description: "Date of the snapshot extraction (DATE type). Represents point-in-time state, not time-series"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: token_symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC). From most recent row if duplicates exist"
+      - name: token_name
+        description: "Token full name (e.g., Bitcoin, Ethereum, USD Coin). From most recent row if duplicates exist"
+      - name: token_image
+        description: "URL to token image. From most recent row if duplicates exist"
+      - name: token_current_price
+        description: "Current token price in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_market_cap
+        description: "Current market capitalization in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_market_cap_rank
+        description: "Market cap ranking (INT). From most recent row if duplicates exist"
+      - name: token_fully_diluted_valuation
+        description: "Fully diluted valuation in USD (FLOAT). Prefers calculated value (price * supply) over API value"
+      - name: token_total_volume
+        description: "24-hour trading volume in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_high_24h
+        description: "24-hour high price in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_low_24h
+        description: "24-hour low price in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_price_change_24h
+        description: "24-hour price change in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_price_change_percentage_24h
+        description: "24-hour price change percentage (FLOAT). From most recent row if duplicates exist"
+      - name: token_market_cap_change_24h
+        description: "24-hour market cap change in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_market_cap_change_percentage_24h
+        description: "24-hour market cap change percentage (FLOAT). From most recent row if duplicates exist"
+      - name: token_circulating_supply
+        description: "Circulating supply (FLOAT). From most recent row if duplicates exist"
+      - name: token_total_supply
+        description: "Total supply (FLOAT). From most recent row if duplicates exist"
+      - name: token_max_supply
+        description: "Maximum supply (FLOAT). From most recent row if duplicates exist"
+      - name: token_ath
+        description: "All-time high price in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_ath_change_percentage
+        description: "All-time high change percentage (FLOAT). From most recent row if duplicates exist"
+      - name: token_ath_date
+        description: "All-time high date (TIMESTAMP_NTZ). From most recent row if duplicates exist"
+      - name: token_atl
+        description: "All-time low price in USD (FLOAT). From most recent row if duplicates exist"
+      - name: token_atl_change_percentage
+        description: "All-time low change percentage (FLOAT). From most recent row if duplicates exist"
+      - name: token_atl_date
+        description: "All-time low date (TIMESTAMP_NTZ). From most recent row if duplicates exist"
+      - name: token_last_updated
+        description: "Last updated timestamp from CoinGecko API (TIMESTAMP_NTZ). From most recent row if duplicates exist"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's timestamp in milliseconds (BIGINT). Converted from last_updated timestamp using date_part('epoch_millisecond', last_updated). Unified with time-series data format"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_latest_metrics')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+      - name: row_updated_at
+        description: "Timestamp when row was last updated in this table (TIMESTAMP_NTZ)"
+
+  - name: bronze_coingecko_prices_today
+    description: |
+      Assign today's date to latest snapshot pricing data.
+      
+      This model takes deduplicated snapshot data and assigns today's date to it.
+      This is a date transformation (business logic) and belongs in Bronze per layer rules.
+      
+      **Purpose:**
+      Latest snapshot data represents current prices, but we need to assign them to specific dates
+      for time-series analysis. Today's snapshot price is used for today's date.
+      
+      **Legacy Mapping:**
+      - Maps to: get_coingecko_price_with_current_day.sql lines 24-27 (today's price)
+      - Legacy: Selected from fact_coingecko_token_realtime_data with date = to_date(sysdate())
+      
+      **Key Features:**
+      - Takes deduplicated snapshot data from bronze_coingecko_latest_metrics_deduplicated
+      - Assigns today's date: to_date(sysdate())
+      - Keyed by (coingecko_id, date) - one row per token for today
+    columns:
+      - name: date
+        description: "Date assigned to the snapshot price (DATE type). Always today's date (to_date(sysdate()))"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: price
+        description: "Token price in USD (FLOAT). From token_current_price in deduplicated snapshot"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's timestamp in milliseconds (BIGINT). Propagated from deduplicated snapshot"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_latest_metrics_deduplicated')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+      - name: row_updated_at
+        description: "Timestamp when row was last updated in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: bronze_coingecko_prices_yesterday
+    description: |
+      Assign yesterday's date to latest snapshot pricing data.
+      
+      This model takes deduplicated snapshot data and assigns yesterday's date to it.
+      This is a date transformation (business logic) and belongs in Bronze per layer rules.
+      
+      **Purpose:**
+      Latest snapshot data represents current prices, but we need to assign them to specific dates
+      for time-series analysis. Yesterday's snapshot price is used for yesterday's date.
+      
+      **Legacy Mapping:**
+      - Maps to: get_coingecko_price_with_latest.sql lines 7-10 (yesterday only)
+      - Maps to: get_coingecko_price_with_current_day.sql lines 21-23 (yesterday)
+      - Legacy: Selected from fact_coingecko_token_realtime_data with date = dateadd('day', -1, to_date(sysdate()))
+      
+      **Key Features:**
+      - Takes deduplicated snapshot data from bronze_coingecko_latest_metrics_deduplicated
+      - Assigns yesterday's date: dateadd('day', -1, to_date(sysdate()))
+      - Keyed by (coingecko_id, date) - one row per token for yesterday
+    columns:
+      - name: date
+        description: "Date assigned to the snapshot price (DATE type). Always yesterday's date (dateadd('day', -1, to_date(sysdate())))"
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: price
+        description: "Token price in USD (FLOAT). From token_current_price in deduplicated snapshot"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's timestamp in milliseconds (BIGINT). Propagated from deduplicated snapshot"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_latest_metrics_deduplicated')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ)"
+      - name: row_updated_at
+        description: "Timestamp when row was last updated in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+

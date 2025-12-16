@@ -28,7 +28,7 @@
 
 ## Workflow
 
-1. Update `nextgen_dbt/models/dim_applications/seeds/dim_applications_seed.csv` or let the manual feed arrive in landing zone.
+1. Update `nextgen_dbt/models/dimensions/applications/seeds/dim_applications_seed.csv` or let the manual feed arrive in landing zone.
 2. Run `dbt seed --select dim_applications_seed` (if seed changed).
 3. Run `dbt run --select dim_applications` (builds raw views → bronze incrementals → silver SCD2 → gold unified dimension).
 4. Periodically run `dbt snapshot --select dim_applications.*` (weekly or after major seed loads).

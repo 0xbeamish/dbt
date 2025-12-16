@@ -1,0 +1,134 @@
+version: 2
+
+models:
+  - name: bronze_chain_contract_addresses_coingecko
+    description: |
+      Map CoinGecko chain names to our internal chain names.
+      
+      Business logic: Chain name normalization, Stellar normalization, address lowercasing.
+      Matches legacy dim_coingecko_token_map logic.
+      
+      **Key Features:**
+      - Processes only latest extraction_date from RAW (efficient)
+      - Maps CoinGecko chain names to internal chain names (e.g., 'binance-smart-chain' → 'bsc')
+      - Applies Stellar normalization (3 variants: 'symbol:issuer', 'symbol-issuer', 'issuer' → 'symbol-issuer')
+      - Lowercases all contract addresses
+      - Sets Stellar decimals to 7 (Stellar tokens stored as ONLY 7 decimals on ledger)
+      - Keyed by (coingecko_token_id, chain, contract_address) - preserves all historical mappings
+      
+      **Stellar Normalization:**
+      - 'symbol:issuer' → 'symbol-issuer' (replace colon with dash)
+      - 'symbol-issuer' → 'symbol-issuer' (already correct)
+      - 'issuer' (no symbol) → 'symbol-issuer' (prepend symbol)
+      
+      **Used By:**
+      - `silver_chain_contract_addresses_map` (Silver) - combined with seed data
+    columns:
+      - name: coingecko_token_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: chain
+        description: "Blockchain network identifier (mapped from CoinGecko chain names, e.g., ethereum, bsc, polygon, solana, stellar)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: contract_address
+        description: "Token contract address (lowercased for consistency, Stellar-normalized). Required for downstream joins"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: json
+        description: "Raw JSON metadata from CoinGecko API (VARIANT type). Preserved for audit trail"
+      - name: symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC)"
+      - name: decimals
+        description: "Token decimals (e.g., 18 for ERC-20, 9 for Solana, 7 for Stellar). Stellar tokens always set to 7"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: priority
+        description: "Priority for deduplication (always 1 for CoinGecko metadata, seed data has priority 2)"
+      - name: source_system
+        description: "Source system identifier (always 'raw_coingecko_token_metadata')"
+      - name: ingested_at
+        description: "Timestamp when row was ingested into this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_token_id
+            - chain
+            - contract_address
+          config:
+            severity: error
+
+  - name: bronze_chain_contract_addresses_seed
+    description: |
+      Process dim_chain_contract_addresses seed.
+      
+      Normalize column names, apply Stellar normalization, and lowercase addresses.
+      Seed file already has correct decimals (7 for Stellar), so no decimals adjustment needed.
+      
+      **Key Features:**
+      - Reads all rows from seed (via RAW view)
+      - Applies Stellar normalization (same logic as CoinGecko bronze model)
+      - Lowercases all contract addresses
+      - Keyed by (coingecko_token_id, chain, contract_address) - preserves all historical mappings
+      - Seed is static, so incremental runs typically process 0 rows (unless seed file changed)
+      
+      **Stellar Normalization:**
+      - 'symbol:issuer' → 'symbol-issuer' (replace colon with dash)
+      - 'symbol-issuer' → 'symbol-issuer' (already correct)
+      - 'issuer' (no symbol) → 'symbol-issuer' (prepend symbol)
+      
+      **Used By:**
+      - `silver_chain_contract_addresses_map` (Silver) - combined with CoinGecko metadata
+    columns:
+      - name: coingecko_token_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: chain
+        description: "Blockchain network identifier (e.g., ethereum, bsc, polygon, solana, stellar)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: contract_address
+        description: "Token contract address (lowercased for consistency, Stellar-normalized). Required for downstream joins"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: json
+        description: "Raw JSON metadata (VARIANT type, always NULL for seed data). Cast to VARIANT to match bronze_chain_contract_addresses_coingecko schema"
+      - name: symbol
+        description: "Token symbol (e.g., BTC, ETH, USDC)"
+      - name: decimals
+        description: "Token decimals (e.g., 18 for ERC-20, 9 for Solana, 7 for Stellar). Seed already has correct decimals (7 for Stellar)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: priority
+        description: "Priority for deduplication (always 2 for seed data, CoinGecko metadata has priority 1)"
+      - name: source_system
+        description: "Source system identifier (always 'dim_chain_contract_addresses_seed')"
+      - name: ingested_at
+        description: "Timestamp when row was ingested into this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_token_id
+            - chain
+            - contract_address
+          config:
+            severity: error
+

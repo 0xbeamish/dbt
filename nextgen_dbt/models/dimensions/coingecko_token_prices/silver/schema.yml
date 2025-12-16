@@ -1,0 +1,121 @@
+version: 2
+
+models:
+  - name: silver_coingecko_token_unified
+    description: |
+      Unified token pricing by coingecko_id and date (before chain expansion).
+      
+      Combines historical (date-adjusted) and latest snapshot pricing data.
+      This model provides a clean, deduplicated price per (coingecko_id, date).
+      It does NOT include chain-specific context (contract_address, decimals, symbol) yet.
+      That expansion happens in `silver_coingecko_token_unified_by_chain`.
+      
+      **Key Features:**
+      - Combines historical prices (from bronze_date_adjusted, dates < yesterday) with latest snapshot prices (yesterday + today)
+      - Latest snapshot prices come from deduplicated Bronze table (bronze_coingecko_latest_metrics_deduplicated)
+      - Deduplicates using max(price) grouped by (coingecko_id, date)
+      - Keyed by (coingecko_id, date) - no chain information at this stage
+      
+      **Used By:**
+      - `dim_daily_token_prices_by_id` (Gold) - for coingecko_id-level lookups
+      - `silver_coingecko_token_unified_by_chain` (Silver) - for chain expansion
+      
+      **Replaces Legacy:**
+      - `get_coingecko_price_with_latest()` macro
+      - `get_coingecko_price_with_current_day()` macro
+      - `get_multiple_coingecko_price_with_latest_by_ids()` macro
+    columns:
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: date
+        description: "Date of the price observation (DATE type)"
+      - name: price
+        description: "Token price in USD (FLOAT). Deduplicated using max() if multiple prices exist for same (coingecko_id, date)"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_historical_metrics_date_adjusted' or 'bronze_coingecko_latest_metrics_deduplicated')"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen. MAX() aggregation from upstream sources"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's timestamp in milliseconds (BIGINT). Unified from both historical time-series data (timestamp_ms) and latest snapshot data (converted from last_updated). MAX() aggregation from upstream sources"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'bronze_coingecko_historical_metrics_date_adjusted' or 'bronze_coingecko_latest_metrics_deduplicated')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ). Fresh timestamp (not from upstream)"
+      - name: row_updated_at
+        description: "Timestamp when row was last updated in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - date
+          config:
+            severity: error
+
+  - name: silver_coingecko_token_unified_by_chain
+    description: |
+      Expand unified pricing by chain to add chain-specific metadata.
+      
+      CoinGecko provides ONE price per (coingecko_id, date), but the same token can exist on multiple
+      chains with different contract_addresses, decimals, and symbols. This model joins unified pricing
+      to dim_chain_contract_addresses to create one row per (coingecko_id, chain, date) with correct
+      chain-specific metadata for downstream joins.
+      
+      **Key Features:**
+      - Takes unified pricing from silver_coingecko_token_unified (by coingecko_id only)
+      - Joins to dim_chain_contract_addresses to expand by chain
+      - Result: One price row × N chains = N rows with same price but different chain metadata
+      - Keyed by (coingecko_id, chain, date)
+      
+      **Why in Silver (not Gold)?**
+      - Enables bulk operations: Processed layer can join on (chain, contract_address) directly
+      - Prevents cartesian product issues in downstream models
+      - Makes chain context explicit early in the pipeline
+      
+      **Output:**
+      One row per (coingecko_id, chain, date) with:
+      - Same price for all chains (CoinGecko doesn't price by chain)
+      - Correct contract_address, decimals, symbol per chain (from dim_chain_contract_addresses)
+      
+      **Replaces Legacy:**
+      - `get_multiple_coingecko_price_with_latest()` macro
+      - `get_coingecko_prices_on_chains()` macro
+    columns:
+      - name: coingecko_id
+        description: "CoinGecko token identifier (e.g., bitcoin, ethereum, usd-coin)"
+      - name: chain
+        description: "Blockchain network identifier (e.g., ethereum, bsc, polygon, solana)"
+      - name: date
+        description: "Date of the price observation (DATE type)"
+      - name: price
+        description: "Token price in USD (FLOAT). Same price for all chains (CoinGecko doesn't price by chain)"
+      - name: contract_address
+        description: "Token contract address (lowercased). Required for downstream joins on (chain, contract_address)"
+      - name: decimals
+        description: "Chain-specific decimals (e.g., 18 on NEAR, 9 on Solana, 7 on Stellar)"
+      - name: symbol
+        description: "Chain-specific symbol (usually same, but can differ per chain)"
+      - name: extraction_date
+        description: "The actual extraction_date used from source (TIMESTAMP_NTZ). Critical for debugging timing deltas between Legacy and NextGen. Propagated from silver_coingecko_token_unified"
+      - name: coingecko_timestamp_ms
+        description: "CoinGecko's timestamp in milliseconds (BIGINT). Unified from both historical and latest snapshot data. Propagated from silver_coingecko_token_unified"
+      - name: source_system
+        description: "Source system identifier (always 'coingecko')"
+      - name: source_table
+        description: "Source table name for lineage tracking (e.g., 'silver_coingecko_token_unified')"
+      - name: row_created_at
+        description: "Timestamp when row was created in this table (TIMESTAMP_NTZ). Fresh timestamp (not from upstream)"
+      - name: row_updated_at
+        description: "Timestamp when row was last updated in this table (TIMESTAMP_NTZ)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_id
+            - chain
+            - date
+          config:
+            severity: error
+
