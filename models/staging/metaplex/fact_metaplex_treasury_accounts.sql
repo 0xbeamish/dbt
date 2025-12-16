@@ -19,6 +19,6 @@ select
     , 'solana' as chain
     , null as is_token
     , null as is_fungible
-    , 'treasury_pool' as type
+    , 'treasury' as type
     , TO_TIMESTAMP_NTZ('2025-08-29 15:00:00') as last_updated
 from token_accounts

@@ -21,6 +21,6 @@ select
     , 'solana' as chain
     , null as is_token
     , null as is_fungible
-    , 'treasury_pool' as type
+    , 'treasury' as type
     , sysdate()::timestamp_ntz as last_updated
 FROM all_treasury_accounts
