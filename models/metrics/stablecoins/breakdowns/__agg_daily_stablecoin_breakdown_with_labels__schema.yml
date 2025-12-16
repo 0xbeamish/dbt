@@ -1,0 +1,107 @@
+version: 2
+
+column_definitions:
+  date: &date
+    name: date
+    description: "Date in YYYY-MM-DD format. Data is aggregated on a daily basis."
+
+  address: &address
+    name: address
+    description: "The address associated with the stablecoin activity all metrics are aggregated to this address level by day"
+
+  name: &name
+    name: name
+    description: "The cleaned up name of address if identified otherwise could be null"
+
+  friendly_name: &friendly_name
+    name: friendly_name
+    description: "The friendly name of the application if identified otherwise could be null these are cleaned up"
+
+  icon: &icon
+    name: icon
+    description: "The icon URL of the application if identified otherwise could be null"
+
+  artemis_application_id: &artemis_application_id
+    name: artemis_application_id
+    description: "The application id associated with the address usually all lowercase no spaces could be null - artmies company's internal mapping of applications"
+
+  application: &application
+    name: application
+    description: "INITCAP(REPLACE(artemis_application_id, '_', ' ')) function applied to artemis_application_id for display purposes could be null - similar to the friendly_name but formatted from artemis_application_id"
+
+  artemis_category_id: &artemis_category_id
+    name: artemis_category_id
+    description: "The application category associated with the address (e.g., CeFi, DeFi, Infrastructure) could be null"
+
+  is_wallet: &is_wallet
+    name: is_wallet
+    description: "Boolean flag indicating if the address is identified as a wallet by Artemis"
+
+  contract_address: &contract_address
+    name: contract_address
+    description: "The contract address of the stablecoin token"
+
+  symbol: &symbol
+    name: symbol
+    description: "The symbol of the stablecoin token (e.g., USDC, USDT)"
+
+  stablecoin_daily_txns: &stablecoin_daily_txns
+    name: stablecoin_daily_txns
+    description: "The total number of stablecoin transactions involving the address on the given date"
+
+  stablecoin_transfer_volume: &stablecoin_transfer_volume
+    name: stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers involving the address on the given date"
+
+  artemis_stablecoin_transfer_volume: &artemis_stablecoin_transfer_volume
+    name: artemis_stablecoin_transfer_volume
+    description: "The volume of stablecoin transfers involving the address on the given date that are associated with Artemis proprietary methodology that fitlers out fake volume and wash trading"
+
+  artemis_stablecoin_daily_txns: &artemis_stablecoin_daily_txns
+    name: artemis_stablecoin_daily_txns
+    description: "The number of stablecoin transactions involving the address on the given date that are associated with Artemis proprietary methodology that fitlers out fake transactions and wash trading transactions"
+
+  p2p_stablecoin_transfer_volume: &p2p_stablecoin_transfer_volume
+    name: p2p_stablecoin_transfer_volume
+    description: "The volume of stablecoin transfers involving the address on the given date that are classified as peer to peer transfers not associated with any application"
+
+  p2p_stablecoin_daily_txns: &p2p_stablecoin_daily_txns
+    name: p2p_stablecoin_daily_txns
+    description: "The number of stablecoin transactions involving the address on the given date that are classified as peer to peer transfers not associated with any application"
+
+  stablecoin_supply: &stablecoin_supply
+    name: stablecoin_supply
+    description: "The total supply of stablecoins held by the address on the given date"
+
+  chain: &chain
+    name: chain
+    description: "The blockchain network where the aggregated stablecoin activity is being recorded"
+
+  unique_id: &unique_id
+    name: unique_id
+    description: "A unique identifier for each record in the format: date_address_contractaddress_chain"
+
+models:
+  - name: agg_daily_stablecoin_breakdown_with_labels
+    description: "Aggregated daily breakdown of stablecoin activity with labels for addresses across all chains artemis supports. This is a massive table only use with date filters and address filters to limit the data returned. Metrics include stablecoin transfer volume and daily transactions split by artemis identified application transfers and peer to peer transfers. Also includes stablecoin supply for the address if applicable."
+    columns:
+      - *date
+      - *address
+      - *name
+      - *friendly_name
+      - *icon
+      - *artemis_application_id
+      - *application
+      - *artemis_category_id
+      - *is_wallet
+      - *contract_address
+      - *symbol
+      - *stablecoin_transfer_volume
+      - *stablecoin_daily_txns
+      - *artemis_stablecoin_transfer_volume
+      - *artemis_stablecoin_daily_txns
+      - *p2p_stablecoin_transfer_volume
+      - *p2p_stablecoin_daily_txns
+      - *stablecoin_supply
+      - *chain
+      - *unique_id
