@@ -18,7 +18,7 @@ select
     txns,
     chain
 from daily_transactions
-where date < current_date()
+where date < to_date(sysdate())
 {% if is_incremental() %}
   and date > (select coalesce(max(date), '1900-01-01') from {{ this }})
 {% endif %}

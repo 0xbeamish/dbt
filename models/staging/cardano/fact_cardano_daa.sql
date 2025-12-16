@@ -17,7 +17,7 @@ with
             slot_no,
             txidx
         from {{ ref('fact_cardano_tx') }}
-        where block_time < current_date()
+        where block_time < to_date(sysdate())
         {% if is_incremental() %}
           and block_time >= dateadd(day, 1, (select max_date from max_date))
         {% endif %}
