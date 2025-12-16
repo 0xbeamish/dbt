@@ -497,3 +497,57 @@ column_definitions:
       description: "The median withdrawal for a project"
     - name: private_txns
       description: "The number of transactions where the details are hidden"
+
+  dat_metrics:
+    - name: mc
+      description: "The market cap of the DAT company in USD"
+    - name: nav
+      description: "The net asset value of the DAT company's crypto holdings in USD"
+    - name: fully_diluted_shares
+      description: "The total number of shares including all convertible securities and warrants"
+    - name: fully_diluted_market_cap
+      description: "The fully diluted market cap of the DAT company in USD"
+    - name: convertible_debt
+      description: "The total value of convertible debt instruments in USD"
+    - name: convertible_debt_shares
+      description: "The number of shares that convertible debt can be converted into"
+    - name: non_convertible_debt
+      description: "The total value of non-convertible debt instruments in USD"
+    - name: warrents
+      description: "The total value of warrants in USD"
+    - name: warrent_shares
+      description: "The number of shares that warrants can be exercised into"
+    - name: num_of_tokens
+      description: "The number of crypto tokens held by the DAT company"
+    - name: num_of_shares
+      description: "The total number of outstanding shares"
+    - name: share_price
+      description: "The price per share of the DAT company in USD"
+    - name: token_price
+      description: "The price of the underlying crypto token in USD"
+    - name: share_volume
+      description: "The daily trading volume of the DAT company's shares in USD"
+    - name: historical_volatility
+      description: "The historical volatility of the DAT company's share price"
+    - name: m_nav
+      description: "The ratio of market cap to NAV, indicating premium or discount"
+    - name: fdm_nav
+      description: "The ratio of fully diluted market cap to NAV, indicating premium or discount"
+    - name: token_per_share
+      description: "The number of crypto tokens per share"
+    - name: latest_cash
+      description: "The most recent reported cash balance in USD"
+    - name: ev_mNav
+      description: "The ratio of enterprise value to market NAV"
+    - name: fd_ev_mNav
+      description: "The ratio of fully diluted enterprise value to market NAV"
+    - name: nav_per_share
+      description: "The net asset value per share in USD"
+    - name: created_on
+      description: "Timestamp when the record was created"
+    - name: modified_on
+      description: "Timestamp when the record was last modified"
+    - name: circulating_supply_native
+      description: "The circulating supply of the underlying crypto token"
+    - name: pct_supply_held_by_dats
+      description: "The percentage of the token's circulating supply held by DAT companies"

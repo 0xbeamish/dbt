@@ -1,0 +1,145 @@
+# This file is auto-generated from the global schema definitions.
+# To override a column definition, add the 'override' tag to that column.
+
+version: 2
+
+column_definitions:
+  convertible_debt: &convertible_debt
+    name: convertible_debt
+    description: "The total value of convertible debt instruments in USD"
+
+  convertible_debt_shares: &convertible_debt_shares
+    name: convertible_debt_shares
+    description: "The number of shares that convertible debt can be converted into"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
+
+  ev_mNav: &ev_mNav
+    name: ev_mNav
+    description: "The ratio of enterprise value to market NAV"
+
+  fd_ev_mNav: &fd_ev_mNav
+    name: fd_ev_mNav
+    description: "The ratio of fully diluted enterprise value to market NAV"
+
+  fdm_nav: &fdm_nav
+    name: fdm_nav
+    description: "The ratio of fully diluted market cap to NAV, indicating premium or discount"
+
+  fully_diluted_market_cap: &fully_diluted_market_cap
+    name: fully_diluted_market_cap
+    description: "The fully diluted market cap of the DAT company in USD"
+
+  fully_diluted_shares: &fully_diluted_shares
+    name: fully_diluted_shares
+    description: "The total number of shares including all convertible securities and warrants"
+
+  historical_volatility: &historical_volatility
+    name: historical_volatility
+    description: "The historical volatility of the DAT company's share price"
+
+  latest_cash: &latest_cash
+    name: latest_cash
+    description: "The most recent reported cash balance in USD"
+
+  m_nav: &m_nav
+    name: m_nav
+    description: "The ratio of market cap to NAV, indicating premium or discount"
+
+  mc: &mc
+    name: mc
+    description: "The market cap of the DAT company in USD"
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
+  nav: &nav
+    name: nav
+    description: "The net asset value of the DAT company's crypto holdings in USD"
+
+  nav_per_share: &nav_per_share
+    name: nav_per_share
+    description: "The net asset value per share in USD"
+
+  non_convertible_debt: &non_convertible_debt
+    name: non_convertible_debt
+    description: "The total value of non-convertible debt instruments in USD"
+
+  num_of_shares: &num_of_shares
+    name: num_of_shares
+    description: "The total number of outstanding shares"
+
+  num_of_tokens: &num_of_tokens
+    name: num_of_tokens
+    description: "The number of crypto tokens held by the DAT company"
+
+  share_price: &share_price
+    name: share_price
+    description: "The price per share of the DAT company in USD"
+
+  share_volume: &share_volume
+    name: share_volume
+    description: "The daily trading volume of the DAT company's shares in USD"
+
+  token_per_share: &token_per_share
+    name: token_per_share
+    description: "The number of crypto tokens per share"
+
+  token_price: &token_price
+    name: token_price
+    description: "The price of the underlying crypto token in USD"
+
+  warrent_shares: &warrent_shares
+    name: warrent_shares
+    description: "The number of shares that warrants can be exercised into"
+
+  warrents: &warrents
+    name: warrents
+    description: "The total value of warrants in USD"
+
+models:
+  - name: ez_fgnexus_metrics
+    description: "This table stores metrics for the FGNEXUS protocol"
+    columns:
+      - *convertible_debt
+      - *convertible_debt_shares
+      - *created_on
+      - *ev_mNav
+      - *fd_ev_mNav
+      - *fdm_nav
+      - *fully_diluted_market_cap
+      - *fully_diluted_shares
+      - *historical_volatility
+      - *latest_cash
+      - *m_nav
+      - *mc
+      - *modified_on
+      - *nav
+      - *nav_per_share
+      - *non_convertible_debt
+      - *num_of_shares
+      - *num_of_tokens
+      - *share_price
+      - *share_volume
+      - *token_per_share
+      - *token_price
+      - *warrent_shares
+      - *warrents
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
