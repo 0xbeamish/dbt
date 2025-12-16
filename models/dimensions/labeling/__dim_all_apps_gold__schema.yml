@@ -1,0 +1,67 @@
+version: 2
+
+column_definitions:
+  address: &address
+    name: address
+    description: "The blockchain address being labeled"
+
+  name: &name
+    name: name
+    description: "The cleaned up name of address if identified otherwise could be null"
+
+  friendly_name: &friendly_name
+    name: friendly_name
+    description: "The friendly name of the application if identified otherwise could be null these are cleaned up"
+
+  artemis_application_id: &artemis_application_id
+    name: artemis_application_id
+    description: "The application id associated with the address usually all lowercase no spaces could be null - artmies company's internal mapping of applications"
+
+  artemis_category_id: &artemis_category_id
+    name: artemis_category_id
+    description: "The application category associated with the address (e.g., cefi, defi, infrastructure) could be null"
+
+  artemis_subcategory_id: &artemis_subcategory_id
+    name: artemis_subcategory_id
+    description: "The application subcategory associated with the address (e.g., centralized exchange, dex, lending) could be null"
+
+  chain: &chain
+    name: chain
+    description: "The blockchain network where the address is located and tagged to there can be multiple chains for the same address but they can have different labels"
+
+  address_type: &address_type
+    name: address_type
+    description: "The type of address such as contract, externally owned account (EOA), etc."
+
+  is_token: &is_token
+    name: is_token
+    description: "Boolean flag indicating if the address is a token contract"
+
+  is_fungible: &is_fungible
+    name: is_fungible
+    description: "Boolean flag indicating if the token is fungible"
+
+  type: &type
+    name: type
+    description: "The type address it is could be staking, bridge, contract, eoa etc"
+
+  last_updated: &last_updated
+    name: last_updated
+    description: "The last date when the label information for the address was updated"
+
+models:
+  - name: dim_all_addresses_labeled_gold
+    description: "This table stores aggregated metrics by address level for stablecoin transfers over the last 30 days."
+    columns:
+      - *address
+      - *name
+      - *friendly_name
+      - *artemis_application_id
+      - *artemis_category_id
+      - *artemis_subcategory_id
+      - *chain
+      - *address_type
+      - *is_token
+      - *is_fungible
+      - *type
+      - *last_updated
