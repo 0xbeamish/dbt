@@ -56,12 +56,37 @@ with
             , outstanding_shares
             , weighted_average_ordinary_shares_outstanding_basic
             , weighted_average_ordinary_shares_outstanding_diluted
+
+            -- revenue breakdown
+            , total_transaction_based_revenues
+            , total_net_interest_revenues
+            , total_other_revenues
+
+            -- transaction-based revenue breakdown
+            , options
+            , equities
+            , cryptocurrencies
+
+            -- net interest revenue breakdown
+            , interest_on_corporate_cash_and_investments
+            , securities_lending
+            , margin_interest
+            , interest_on_segregated_cash_and_securities
+            , other_interest_revenue
+            , interest_expenses_related_to_credit_facilities
+            , cash_sweep
+            , credit_card_net
+
+            -- gold subscribers
+            , gold_subscribers_in_000
         from {{ ref("fact_robinhood_equities_metrics_all") }}
     )
     , volume_metrics as (
         select
             date
-            , volume
+            , equities_volume
+            , crypto_volume
+            , options_volume
         from {{ ref("fact_robinhood_volume") }}
     )
     , date_spine as (
@@ -118,7 +143,7 @@ select
     , equities_metrics.ebitda as eq_ebitda
     , equities_metrics.assets_under_custody_auc as eq_auc
     , equities_metrics.outstanding_shares as eq_outstanding_shares
-    , volume_metrics.volume as eq_trading_volume
+    , volume_metrics.equities_volume + volume_metrics.crypto_volume + volume_metrics.options_volume as eq_trading_volume
     , equities_metrics.cash_and_cash_equivalents as eq_cash_and_cash_equivalents
     , coalesce(equities_metrics.short_term_debt, 0) + coalesce(equities_metrics.convertible_notes_non_current, 0) as eq_total_debt
     , mc + coalesce(eq_total_debt, 0) - coalesce(eq_cash_and_cash_equivalents, 0) as eq_ev
@@ -158,6 +183,26 @@ select
     , latest_mc / (pit_metrics.revenue * 4) as latest_price_to_sales
     , latest_mc / (pit_metrics.adjusted_ebitda * 4) as latest_price_to_adjusted_ebitda
     , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
+
+    -- Non-gaap metrics
+    , equities_metrics.total_transaction_based_revenues as eq_transaction_revenue
+    , equities_metrics.total_net_interest_revenues as eq_net_interest_revenue
+    , equities_metrics.total_other_revenues as eq_other_revenue
+    , volume_metrics.equities_volume as eq_equities_volume
+    , volume_metrics.crypto_volume as eq_crypto_volume
+    , volume_metrics.options_volume as eq_options_volume
+    , equities_metrics.gold_subscribers_in_000 as eq_gold_subscribers
+    , equities_metrics.interest_on_corporate_cash_and_investments as eq_interest_on_corporate_cash_and_investments
+    , equities_metrics.securities_lending as eq_securities_lending
+    , equities_metrics.margin_interest as eq_margin_interest
+    , equities_metrics.interest_on_segregated_cash_and_securities as eq_interest_on_segregated_cash_and_securities
+    , equities_metrics.other_interest_revenue as eq_other_interest_revenue
+    , equities_metrics.interest_expenses_related_to_credit_facilities as eq_interest_expenses_related_to_credit_facilities
+    , equities_metrics.cash_sweep as eq_cash_sweep
+    , equities_metrics.credit_card_net as eq_credit_card
+    , volume_metrics.crypto_volume / equities_metrics.cryptocurrencies as eq_crypto_take_rate
+    , volume_metrics.options_volume / equities_metrics.options as eq_options_take_rate
+    , volume_metrics.equities_volume / equities_metrics.equities as eq_equities_take_rate
 
     -- Timestamp columns
     , sysdate() as created_on

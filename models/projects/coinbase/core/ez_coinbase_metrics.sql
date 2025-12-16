@@ -88,6 +88,22 @@ with
     )
     , annualized_growth_values as ({{ get_annualized_growth_values('fact_coinbase_equities_metrics_all', 'date', 'total_net_revenue') }})
     , equity_data as ({{get_equity_data_with_latest('COIN')}})
+    , coinbase_seed_metrics as (
+        select
+            date
+            , consumer_trading_volume
+            , institutional_trading_volume
+            , consumer_revenue
+            , institutional_revenue
+            , market_cap_on_coinbase
+            , market_cap_off_platform
+            , total_market_cap
+            , usdc_on_platform_m
+            , usdc_off_platform_m
+            , total_usdc
+            , coinbase_stablecoin_revenue
+        from {{ ref("fact_coinbase_seed_metrics") }}
+    )
 select
     date_spine.date as date
     , file_name
@@ -163,6 +179,22 @@ select
     , cex_metrics.spot_volume
     , perp_metrics.perp_volume
     , oi_metrics.open_interest
+
+    -- Non-GAAP Metrics
+    , coinbase_seed_metrics.consumer_trading_volume as eq_consumer_volume
+    , coinbase_seed_metrics.institutional_trading_volume as eq_institutional_volume
+    , coinbase_seed_metrics.consumer_revenue as eq_consumer_revenue
+    , coinbase_seed_metrics.institutional_revenue as eq_institutional_revenue
+    , eq_consumer_revenue / eq_consumer_volume as eq_consumer_take_rate
+    , eq_institutional_revenue / eq_institutional_volume as eq_institutional_take_rate
+    , (eq_consumer_revenue + eq_institutional_revenue) / (eq_consumer_volume + eq_institutional_volume) as eq_crypto_take_rate
+    , coinbase_seed_metrics.market_cap_on_coinbase as eq_market_cap_on_coinbase
+    , coinbase_seed_metrics.market_cap_off_platform as eq_market_cap_off_platform
+    , coinbase_seed_metrics.total_market_cap as eq_total_market_cap
+    , coinbase_seed_metrics.usdc_on_platform_m as eq_usdc_on_platform
+    , coinbase_seed_metrics.usdc_off_platform_m as eq_usdc_off_platform
+    , coinbase_seed_metrics.total_usdc as eq_total_usdc
+    , coinbase_seed_metrics.coinbase_stablecoin_revenue as eq_coinbase_revenue
     
     -- Timestamp columns
     , sysdate() as created_on
@@ -176,6 +208,7 @@ left join equities_metrics using(date)
 cross join pit_metrics
 left join equity_data using(date)
 left join annualized_growth_values using(date)
+left join coinbase_seed_metrics using(date)
 where true 
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
