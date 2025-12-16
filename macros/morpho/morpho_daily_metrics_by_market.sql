@@ -22,8 +22,8 @@ with prices_daily as (
         sum(supply_amount) over (partition by id order by block_timestamp asc) as cum_supply_native,
         sum(borrow_amount) over (partition by id order by block_timestamp asc) as cum_borrow_native,
         sum(collat_amount) over (partition by id order by block_timestamp asc) as cum_collat_native,
-        case when action = 'borrow interest' then borrow_amount_usd ELSE 0 END as interest_fees,
-        case when action = 'borrow interest' then borrow_amount ELSE 0 END as interest_fees_native,
+        case when action = 'borrow interest' and borrow_amount_usd < 1e7 then borrow_amount_usd ELSE 0 END as interest_fees, -- Filter out massive fee events greater than $10m
+        case when action = 'borrow interest' and borrow_amount < 1e7 then borrow_amount ELSE 0 END as interest_fees_native, -- Filter out massive fee events greater than $10m
         supply_amount,
         borrow_amount,
         collat_amount,

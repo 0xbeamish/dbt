@@ -28,14 +28,14 @@ with supply_data as (
     from {{ ref("fact_polygon_supply") }}
 )
 , price_data as (
-    {{ get_coingecko_metrics("polygon-ecosystem-token") }}
+    {{ get_coingecko_metrics("matic-network") }} -- This is purposefully set to track the old, deprecated MATIC token
 )
 select 
     price_data.date
 
     -- Market Data  
     , price_data.price
-    , price_data.market_cap
+    , price_data.market_cap -- We pull this via the coingecko API, for some reason market cap becomes available again in October 2025 even though the token was deprecated so that data looks a bit weird
     , price_data.fdmc
     , price_data.token_volume
 

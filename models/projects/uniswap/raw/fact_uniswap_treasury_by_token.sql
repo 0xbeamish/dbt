@@ -141,6 +141,8 @@ full_table as (
 )
 SELECT
     date,
+    user_address,
+    contract_address,
     symbol as token,
     SUM(balance_daily) as treasury_native,
     SUM(usd_balance) as usd_balance
@@ -148,8 +150,11 @@ FROM
     full_table
 WHERE
     USD_BALANCE > 1
+    AND contract_address <> lower('0xf211b655431c10e72c1caeae37688ae9f7f7a549') -- MAGA token address that is mispriced
 GROUP BY
     1
     , 2
+    , 3
+    , 4
 ORDER BY
-    1 DESC
+    1 DESC  

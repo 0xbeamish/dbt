@@ -18,7 +18,7 @@ SELECT
     SUM(t.balance_native) as balance_native,
     SUM(t.balance_native * coalesce(lp.price, ep0.price)) as balance_usd
 FROM
-    convex.prod_raw.fact_convex_staked_tvl_by_token t
+    {{ ref('fact_convex_staked_tvl_by_token') }} t
     LEFT JOIN {{ ref('dim_curve_pools') }} cp on lower(cp.token) = lower(t.token_address)
     LEFT JOIN {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }} ep0 on (
         ep0.hour = t.date
@@ -27,6 +27,7 @@ FROM
     LEFT JOIN lp_token_prices lp on (
         t.date = lp.date
         AND lower(lp.contract_address) = lower(t.token_address)
+        AND lp.contract_address <> lower('0x5a6a4d54456819380173272a5e8e9b9904bdf41b') -- Bad token, was added into address balances when flispide migrated off of ez balance deltas and this specific token caused issues leading to TVL of trillions
     )
 WHERE
     1 = 1

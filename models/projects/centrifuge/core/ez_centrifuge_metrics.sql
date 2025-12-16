@@ -34,7 +34,7 @@ WITH
         FROM {{ ref("fact_centrifuge_fundamental_metrics") }}
     )
     , market_data AS (
-        {{ get_coingecko_metrics("centrifuge") }}
+        {{ get_coingecko_metrics("centrifuge-2") }}
     )
     , tokenized_metrics AS (
         SELECT

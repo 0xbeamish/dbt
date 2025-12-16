@@ -56,17 +56,19 @@ WITH
             date
             , 'ethereum' as chain
             , token
-            , treasury_native as treasury_value
+            , sum(treasury_native) as treasury_value
         FROM {{ ref('fact_uniswap_treasury_by_token') }}
+        GROUP BY 1, 2, 3
     )
     , treasury_native_cte AS(
         SELECT
             date
             , 'ethereum' as chain
             , token
-            , treasury_native as treasury_native_value
+            , sum(treasury_native) as treasury_native_value
         FROM {{ ref('fact_uniswap_treasury_by_token') }}
         WHERE token = 'UNI'
+        GROUP BY 1, 2, 3
     )
     , net_treasury_cte AS(
         SELECT

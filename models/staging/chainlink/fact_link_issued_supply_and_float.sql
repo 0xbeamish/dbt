@@ -1,11 +1,12 @@
 {{config(
-    materialized = 'table'
+    materialized = 'table',
+    snowflake_warehouse='CHAINLINK'
 )}}
 
 WITH dates AS (
-    SELECT DATEADD(day, ROW_NUMBER() OVER (ORDER BY SEQ4()) - 1, DATE('2017-09-16')) AS date
-    FROM TABLE(generator(rowcount => 3000))
-    WHERE DATEADD(day, seq4(), '2017-09-16') <= to_date(sysdate())
+    SELECT date
+    FROM {{ ref('dim_date_spine') }}
+    WHERE date between '2017-09-16' and to_date(sysdate())
 ),
 wallets AS (
     SELECT LOWER(column1) AS user_address

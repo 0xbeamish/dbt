@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         snowflake_warehouse="MORPHO",
-        unique_key="unique_id"
+        unique_key=["date", "address", "contract_address", "chain"]
     )
 
 }}

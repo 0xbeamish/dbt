@@ -54,7 +54,9 @@
             {% endif %}
         WHERE blockchain = '{{ chain }}'
         AND token_address IS NOT NULL
-        QUALIFY ROW_NUMBER() OVER (PARTITION BY token_address, hour ORDER BY modified_timestamp DESC) = 1
+        {% if chain != 'gnosis' %}
+            QUALIFY ROW_NUMBER() OVER (PARTITION BY token_address, hour ORDER BY modified_timestamp DESC) = 1
+        {% endif %}
     )
     , agg_swaps as (
         SELECT
