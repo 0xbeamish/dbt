@@ -194,7 +194,7 @@ select
     , coinbase_seed_metrics.usdc_on_platform_m as eq_usdc_on_platform
     , coinbase_seed_metrics.usdc_off_platform_m as eq_usdc_off_platform
     , coinbase_seed_metrics.total_usdc as eq_total_usdc
-    , coinbase_seed_metrics.coinbase_stablecoin_revenue as eq_coinbase_revenue
+    , coinbase_seed_metrics.coinbase_stablecoin_revenue as eq_stablecoin_revenue
     
     -- Timestamp columns
     , sysdate() as created_on
