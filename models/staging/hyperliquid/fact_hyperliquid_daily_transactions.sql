@@ -21,3 +21,4 @@ select
     , 'hyperliquid' as chain
     , 'DeFi' as category
 from extracted_daily_transactions
+where position(':' in token) = 0
