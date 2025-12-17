@@ -48,8 +48,9 @@ select
 
     -- Financial Statement
     , fees_metrics.fees_native as revenue_native
-    , fees_metrics.fees_native * market_metrics.price as revenue
     , fees_metrics.fees_native * market_metrics.price as active_revenue -- validators/delegators (bakers)
+    , 0 as passive_revenue
+    , fees_metrics.fees_native * market_metrics.price + passive_revenue as revenue
 
     -- Supply Data
     , fees_metrics.gross_emissions_native as gross_emissions_native
