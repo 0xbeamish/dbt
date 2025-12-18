@@ -69,4 +69,6 @@ SELECT
     , symbol as source_token_symbol
     , symbol as destination_token_symbol
     , decimals
+    , 'bridge2' as rail
+    , IFF(lower(to_address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7'), 'deposit', 'withdraw') as direction
 FROM hyperliquid_transfers
