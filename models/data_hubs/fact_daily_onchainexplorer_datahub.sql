@@ -10,7 +10,7 @@ WITH last_30_days AS (
         real_users,
         total_gas_usd
     FROM {{ ref('all_chains_gas_dau_txns_by_contract_v2') }}
-    WHERE date >= DATEADD(DAY, -30, CURRENT_DATE)
+    WHERE category <> 'EOA' and date >= DATEADD(DAY, -30, CURRENT_DATE)
 ),
 last_30_days_name_augmented AS (
     SELECT
