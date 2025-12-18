@@ -31,6 +31,7 @@ with restaked_eth_metrics as (
     select
         date,
         daily_insider_unlocked_native,
+        total_supply_native,
         outstanding_supply_native,
         circulating_supply_native
     from {{ ref('fact_etherfi_daily_supply_data') }}
@@ -116,11 +117,13 @@ SELECT
     --Token Turnover Metrics
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , market_metrics.token_turnover_fdv as token_turnover_fdv
-    --ETHFI Token Supply Data
+
+    -- Supply Data
     , 0 as gross_emissions_native
     , daily_supply_data.daily_insider_unlocked_native as premine_unlocks_native
     , 0 as burns_native
     , daily_supply_data.daily_insider_unlocked_native as net_supply_change_native
+    , daily_supply_data.total_supply_native
     , daily_supply_data.outstanding_supply_native
     , daily_supply_data.circulating_supply_native
 

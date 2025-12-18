@@ -79,6 +79,7 @@ WITH
             date
             , sum(issued_supply_sky) as sky_issued_supply
             , sum(circulating_supply_sky) as sky_circulating_supply
+            , sum(total_supply_sky_less_converter) as sky_total_supply
         from {{ ref("fact_maker_supply_data")}}
         group by date
     )
@@ -158,6 +159,7 @@ select
     -- Supply Metrics
     , COALESCE(sky_issued_supply, 0) AS outstanding_supply_native
     , COALESCE(sky_circulating_supply, 0) AS circulating_supply_native
+    , COALESCE(sky_total_supply, 0) AS total_supply_native
 
     -- Token Turnover metrics
     , COALESCE(turnover.token_turnover_fdv, 0) AS token_turnover_fdv

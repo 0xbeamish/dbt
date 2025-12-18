@@ -55,7 +55,6 @@ WITH
             , outstanding_supply_native
             , circulating_supply_native
         FROM {{ ref("fact_bsc_supply_data") }}
-        where date > '2024-10-06'
     )
     , burns_supply_data AS (
         SELECT

@@ -47,8 +47,10 @@ SELECT
     , SUM(net_staking_flow) OVER (ORDER BY ds.date ASC) as cumulative_staked
     , t.daily_balance_native as treasury_balance_native
     , t.daily_balance as treasury_balance
+    , 270000000 as total_supply_native
     , 59985000 as initial_supply
-    , initial_supply + coalesce(cumulative_emissions,0) - coalesce(t.daily_balance_native,0) - coalesce(cumulative_staked, 0) as outstanding_supply
+    , initial_supply + coalesce(cumulative_emissions,0) - coalesce(t.daily_balance_native,0) - coalesce(cumulative_staked, 0) as outstanding_supply_native
+    , outstanding_supply_native as circulating_supply_native
 FROM
     date_spine ds
 LEFT JOIN base b ON ds.date = b.date

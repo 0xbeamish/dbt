@@ -39,6 +39,7 @@ select
     216000000 as treasury_allocation,
 
     1000000000 as max_supply_native,
+    1000000000 as total_supply_native,
     max_supply_native - treasury_native as outstanding_supply_native,
     outstanding_supply_native - insider_locked_native as circulating_supply_native
 

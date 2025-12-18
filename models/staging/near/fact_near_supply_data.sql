@@ -9,7 +9,7 @@
 WITH date_spine AS (
   SELECT date
   FROM {{ ref('dim_date_spine') }}
-  WHERE date BETWEEN DATE '2023-01-05' AND to_date(sysdate())
+  WHERE date BETWEEN DATE '2021-01-05' AND to_date(sysdate())
 ),
 
 total_supply_data AS (
@@ -91,10 +91,10 @@ ff AS (
 SELECT
     date,
     total_supply,
-    foundation_total,
-    locked_total,
-    (total_supply - COALESCE(locked_total,0) - COALESCE(foundation_total,0)) AS circulating_supply,
-    (total_supply - COALESCE(foundation_total,0)) AS issued_supply
+    COALESCE(foundation_total, 347085923.21) AS foundation_total_est, -- we hardcode 347,085,923.21 as foundation balance prior to 2023-01-01 (see foundation_balances_raw above) since we don't have the foundation balance prior to 2023-01-01
+    COALESCE(locked_total, 12981943.51) AS locked_total_est, -- we hardcode 12,981,943.51 as locked balance prior to 2023-01-01 (see locked_supply_raw above) since we don't have the locked balance prior to 2023-01-01
+    (total_supply - COALESCE(locked_total_est,0) - COALESCE(foundation_total_est,0)) AS circulating_supply,
+    (total_supply - COALESCE(foundation_total_est,0)) AS issued_supply
 FROM ff
 WHERE total_supply IS NOT NULL
 ORDER BY date

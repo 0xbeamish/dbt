@@ -23,6 +23,7 @@
 with supply_data as (
     select
         date
+        , sum(issued_supply_mkr) as mkr_total_supply
         , sum(issued_supply_mkr) as mkr_outstanding_supply
         , sum(circulating_supply_mkr) as mkr_circulating_supply
     from {{ ref("fact_maker_supply_data")}}
@@ -63,6 +64,7 @@ select
     , price_data.token_volume as token_volume
     
     -- Usage Metrics
+    , mkr_total_supply as total_supply_native
     , mkr_outstanding_supply as outstanding_supply_native
     , mkr_circulating_supply as circulating_supply_native 
     , mkr_burns.mkr_total_burned as burns_native

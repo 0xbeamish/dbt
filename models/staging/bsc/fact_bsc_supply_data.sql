@@ -105,20 +105,17 @@ SELECT
   cb.daily_burned,
   cb.cumulative_burned AS burned_tokens,
   200000000.0 - cb.cumulative_burned AS total_supply_native,
-  SUM(COALESCE(dna.daily_net_bnb, 0)) OVER (
-    ORDER BY cb.date
-    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-  ) AS balance_bnb,
-  (200000000.0 - cb.cumulative_burned) - 
-    SUM(COALESCE(dna.daily_net_bnb, 0)) OVER (
-      ORDER BY cb.date
-      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS outstanding_supply_native,
-  (200000000.0 - cb.cumulative_burned) - 
-    SUM(COALESCE(dna.daily_net_bnb, 0)) OVER (
-      ORDER BY cb.date
-      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS circulating_supply_native
+  CASE
+    WHEN cb.date < '2024-10-06' 
+      THEN 40411573 -- we hardcode 40,411,573 as foundation balance prior to 2024-10-06 (see daily_net_all above) since we don't have the foundation balance prior to 2024-10-06
+    ELSE 
+      SUM(dna.daily_net_bnb) OVER ( 
+        ORDER BY cb.date
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) END AS balance_bnb,
+  cb.cumulative_burned,
+  (200000000.0 - cb.cumulative_burned) - balance_bnb AS outstanding_supply_native,
+  (200000000.0 - cb.cumulative_burned) - balance_bnb AS circulating_supply_native
 FROM cumulative_burns cb
 LEFT JOIN daily_net_all dna
   ON dna.date = cb.date
