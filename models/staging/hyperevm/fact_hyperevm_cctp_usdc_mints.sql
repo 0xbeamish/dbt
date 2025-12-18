@@ -13,7 +13,7 @@ with cctp_received as (
         , nonce
     from {{ ref("fact_hyperevm_cctp_message_received") }}
     {% if is_incremental() %}
-      where block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+        where block_timestamp > (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
     {% endif %}
 )
 
@@ -33,7 +33,7 @@ with cctp_received as (
         , 6 as decimals
     from {{ ref("fact_hyperevm_token_transfers") }}
     where lower(contract_address) = lower('0xb88339cb7199b77e23db6e890353e22632ba630f') -- native USDC
-      and lower(from_address) = lower('0x0000000000000000000000000000000000000000') -- mint
+        and lower(from_address) = lower('0x0000000000000000000000000000000000000000') -- mint
 )
 
 select
@@ -67,7 +67,7 @@ select
     , m.token_address
 
     , 'arbitrum' as source_chain
-    , 'hyperevm' as destination_chain
+    , 'hyperliquid' as destination_chain
     , m.price_usd
     , 'USDC' as source_token_symbol
     , 'USDC' as destination_token_symbol
