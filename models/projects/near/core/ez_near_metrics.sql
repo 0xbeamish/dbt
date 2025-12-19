@@ -67,6 +67,12 @@ with
         from {{ ref("fact_near_intents_fees") }}
         group by date
     )
+    , near_intents_base_fees as (
+        select
+            date
+            , fee_usd
+        from {{ ref("fact_near_intents_base_fees") }}
+    )
 
 select
     fundamental_data.date
@@ -137,7 +143,7 @@ select
     , da_metrics.avg_cost_per_mib
     , coalesce(chain_fees, 0) + coalesce(blob_fees, 0) + coalesce(p2p_transfer_volume, 0) + coalesce(near_dex_volumes.dex_volumes, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
     , near_intents_volume.volume_usd as near_intents_volume
-    , near_intent_fees.fee_usd as near_intents_fees
+    , near_intent_fees.fee_usd + near_intents_base_fees.fee_usd as near_intents_fees
 
     -- Other Data
     , market_metrics.token_turnover_circulating
@@ -160,6 +166,7 @@ left join application_fees on fundamental_data.date = application_fees.date
 left join near_supply_data on fundamental_data.date = near_supply_data.date
 left join near_intents_volume on fundamental_data.date = near_intents_volume.date
 left join near_intent_fees on fundamental_data.date = near_intent_fees.date
+left join near_intents_base_fees on fundamental_data.date = near_intents_base_fees.date
 where true
 {{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
 and fundamental_data.date < to_date(sysdate())

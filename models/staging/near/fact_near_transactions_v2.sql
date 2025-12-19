@@ -66,7 +66,7 @@ with
             tx_hash,
             receiver_id,
             old_owner_id
-        from {{ source('NEAR_FLIPSIDE_DEFI', 'ez_intents') }}
+        from {{ source('NEAR_FLIPSIDE_INTENTS', 'ez_transactions') }}
         where 1=1
             {% if is_incremental() %}
                 and block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})

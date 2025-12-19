@@ -365,6 +365,16 @@ sources:
       - name: fact_blocks
       - name: fact_transactions
 
+  - name: NEAR_FLIPSIDE_INTENTS
+    schema: intents
+    database: near_flipside
+    tables:
+      - name: ez_fees
+      - name: ez_transactions
+      - name: fact_bridges
+      - name: fact_swaps
+      - name: fact_transactions
+
   - name: NEAR_FLIPSIDE_DEFI
     schema: defi
     database: near_flipside

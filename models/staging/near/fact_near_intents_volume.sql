@@ -19,7 +19,7 @@ with near_intents_volume as (
             when referral is not null and referral <> '' then referral
             else 'direct'
         end as referral_normalized
-    from {{ source("NEAR_FLIPSIDE_DEFI", "ez_intents") }}
+    from {{ source("NEAR_FLIPSIDE_INTENTS", "ez_transactions") }}
     where 1=1
       and log_event = 'mt_transfer'
       and amount_usd < 1000000000
