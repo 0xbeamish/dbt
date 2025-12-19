@@ -21,5 +21,6 @@ from
             ('USD3', '0xefb97aaf77993922ac4be4da8fbc9a2425322677', 18, 'web-3-dollar', 0),
             ('IDRX', '0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22', 2, 'idrx', 0), 
             ('WTGXX', '0x5096b85Ed11798fDdCB8b5CB27C399c04689c435', 18, 'fake-wtgxx', 0), 
-            ('BENJI', '0x60cfc2b186a4cf647486e42c42b11cc6d571d1e4', 18, 'franklin-templeton-benji', 0)
+            ('BENJI', '0x60cfc2b186a4cf647486e42c42b11cc6d571d1e4', 18, 'franklin-templeton-benji', 0),
+            ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

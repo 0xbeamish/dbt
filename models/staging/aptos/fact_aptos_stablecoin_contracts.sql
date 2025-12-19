@@ -7,4 +7,5 @@ from
             , ('USDT', '0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b', 6, 'tether', 0)
             , ('BUIDL', '0x50038be55be5b964cfa32cf128b5cf05f123959f286b4cc02b86cafd48945f89', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0)
             , ('BENJI', '0x7b5e9cac3433e9202f28527f707c89e1e47b19de2c33e4db9521a63ad219b739', 9, 'franklin-templeton-benji', 0)
+            , ('USDY', '0xcfea864b32833f157f042618bd845145256b1bf4c0da34a7013b76e42daa53cc::usdy::USDY', 6, 'ondo-us-dollar-yield', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

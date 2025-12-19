@@ -18,5 +18,6 @@ from
             ('cGBP', '0xccf663b1ff11028f0b19058d0f7b674004a40746', 18, 'celo-british-pound', 0),
             ('cAUD', '0x7175504C455076F15c04A2F90a8e352281F492F9', 18, 'celo-australian-dollar', 0),
             ('cCAD', '0xff4ab19391af240c311c54200a492233052b6325', 18, 'celo-canadian-dollar', 0),
-            ('cZAR', '0x4c35853a3b4e647fd266f4de678dcc8fec410bf6', 18, 'celo-south-african-rand', 0)
+            ('cZAR', '0x4c35853a3b4e647fd266f4de678dcc8fec410bf6', 18, 'celo-south-african-rand', 0), 
+            ('JTRSY', '0x27e8C820d05aEa8824b1aC35116f63f9833b54C8', 6, 'janus-henderson-anemoy-treasury-fund', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

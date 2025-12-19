@@ -28,5 +28,6 @@ from
             ('PYUSD', '0x46850aD61C2B7d64d08c9C754F45254596696984', 6, 'paypal-usd', 0),
             ('USDai', '0x0A1a1A107E45b7Ced86833863f482BC5f4ed82EF', 18, 'usdai', 0), 
             ('WTGXX', '0xfeb26f0943c3885b2cb85a9f933975356c81c33d', 18, 'fake-wtgxx', 0), 
-            ('BENJI', '0xb9e4765bce2609bc1949592059b17ea72fee6c6a', 18, 'franklin-templeton-benji', 0)
+            ('BENJI', '0xb9e4765bce2609bc1949592059b17ea72fee6c6a', 18, 'franklin-templeton-benji', 0),
+            ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

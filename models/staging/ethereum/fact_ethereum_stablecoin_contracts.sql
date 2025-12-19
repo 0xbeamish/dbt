@@ -72,5 +72,10 @@ from
             ('USYC', '0x136471a34f6ef19fe571effc1ca711fdb8e49f2b', 6, 'hashnote-usyc', 0),
             ('WTGXX', '0x1feCF3d9d4Fee7f2c02917A66028a48C6706c179', 18, 'fake-wtgxx', 0), 
             ('BENJI', '0x3ddc84940ab509c11b20b76b466933f40b750dc9', 18, 'franklin-templeton-benji', 0), 
-            ('MONY', '0x6a7c6aa2b8b8a6A891dE552bDEFFa87c3F53bD46', 4, 'mony', 0)
+            ('MONY', '0x6a7c6aa2b8b8a6A891dE552bDEFFa87c3F53bD46', 4, 'mony', 0), 
+            ('OUSG', '0x1b19c19393e2d034d8ff31ff34c81252fcbbee92', 18, 'ousg', 0), 
+            ('USDY', '0xe86845788d6e3E5C2393ADe1a051AE617D974C09', 18, 'ondo-us-dollar-yield', 0), 
+            ('FDIT', '0x48aB4e39AC59F4E88974804B04A991b3a402717f', 18, 'fidelity-digital-interest-token', 0), 
+            ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0), 
+            ('VBILL', '0x2255718832bC9fD3bE1CaF75084F4803DA14FF01', 6, 'vaneck-treasury-fund', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

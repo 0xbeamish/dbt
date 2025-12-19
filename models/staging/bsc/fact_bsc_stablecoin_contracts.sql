@@ -24,5 +24,6 @@ from
             ('USD1', '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d', 18, 'usd1-wlfi', 0),
             ('XUSD', '0xf81ac2e1a0373dde1bce01e2fe694a9b7e3bfcb9', 6, 'straitsx-xusd', 0),
             ('USYC', '0x8D0fA28f221eB5735BC71d3a0Da67EE5bC821311', 6, 'hashnote-usyc', 0), 
-            ('BUIDL', '0x2d5bdc96d9c8aabbdb38c9a27398513e7e5ef84f', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0)
+            ('BUIDL', '0x2d5bdc96d9c8aabbdb38c9a27398513e7e5ef84f', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0), 
+            ('VBILL', '0x14d72634328C4D03bBA184A48081Df65F1911279', 6, 'vaneck-treasury-fund', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
