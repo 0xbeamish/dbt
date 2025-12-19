@@ -51,6 +51,7 @@ SELECT
     -- Usage Data
     , lighter_metrics.deposit 
     , lighter_metrics.withdrawal
+    , lighter_metrics.deposit - lighter_metrics.withdrawal as net_deposits
     , lighter_metrics.tvl
     , lighter_metrics.distinct_depositor as distinct_depositors
     , coalesce(lighter_metrics.oi_notional_value, lighter_static_oi.open_interest) as open_interest
