@@ -33,7 +33,7 @@
 
 select 
     dateadd('day', -1, to_date(sysdate())) as date,  -- Assign yesterday's date
-    coingecko_id,
+    lower(coingecko_id) as coingecko_id,
     token_current_price as price,
     -- Propagate metadata columns from bronze snapshot
     extraction_date,

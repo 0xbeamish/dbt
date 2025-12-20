@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/applications/seeds", "models/dimensions/coingecko_token_contracts/seeds"]
+seed-paths: ["seeds", "models/dimensions/applications/seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/chains/evm/ethereum/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -35,14 +35,65 @@ models:
           +database: "{{ env_var('DIM_APPS_GOLD_DB', 'GOLD') }}"
           +schema: DIMENSIONS
           +materialized: view
+    chains:
+      ethereum:
+        raw:
+          +database: RAW
+          +schema: ETHEREUM
+          +materialized: view
+        bronze:
+          +database: BRONZE
+          +schema: ETHEREUM
+          +materialized: incremental
+        silver:
+          +database: SILVER
+          +schema: ETHEREUM
+          +materialized: incremental
+        gold:
+          +database: GOLD
+          +schema: ETHEREUM
+          +materialized: incremental
+    unified:
+      evm:
+        +database: GOLD
+        +schema: UNIFIED
+        +materialized: incremental  # Base tables: UNION ALL operations only
+      all:
+        +database: GOLD
+        +schema: UNIFIED
+        +materialized: incremental  # Master union: Cross-VM base tables (no VM prefix in name)
+    core:
+      evm:
+        +database: GOLD
+        +schema: OUTPUTS_EVM  # EVM-specific outputs schema
+        +materialized: incremental  # Processed tables: transformations/combinations on unified base tables
+      unified:
+        +database: GOLD
+        +schema: OUTPUTS  # Cross-VM outputs schema
+        +materialized: incremental  # Cross-VM processed tables
 
 vars:
   dbt_date:time_zone: "Etc/UTC"
+  # Test mode: Set to true to enable date filtering for testing with limited data
+  test_mode: false
+  # Test date range: Only used when test_mode is true (for most RAW models)
+  # If not provided, defaults to dateadd(day, -30, current_date) and current_date
+  # Can override with --vars '{"test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
+  test_start_date: null  # null = use relative date (30 days ago)
+  test_end_date: null    # null = use relative date (today)
+  # Test limit: Only used for genesis transactions (all from 2015-07-29, so LIMIT is more appropriate)
+  test_limit: 10000  # Default limit for genesis transactions in test mode
 
 seeds:
   artemis_nextgen:
     +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
     +schema: SEEDS
     dim_applications_seed: {}
+    chains_seed:
+      +database: RAW
+      +schema: CHAINS_METADATA
     dim_chain_contract_addresses_seed: {}
+    ethereum_builder_tags:
+      +database: RAW
+      +schema: SEEDS
 

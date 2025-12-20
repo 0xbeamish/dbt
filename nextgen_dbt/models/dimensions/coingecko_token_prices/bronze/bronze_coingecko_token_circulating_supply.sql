@@ -35,7 +35,7 @@ with max_extraction as (
 
 circulating_supply_raw as (
     select
-        r.coingecko_id,
+        lower(r.coingecko_id) as coingecko_id,
         r.timestamp_ms,
         r.circulating_supply,
         r.extraction_date

@@ -43,7 +43,7 @@
 -- EXACT SAME LOGIC: LEFT JOIN with dateadd('day', -1, t2.date)
 select
     t1.date,
-    t1.coingecko_id,
+    lower(t1.coingecko_id) as coingecko_id,
     -- Legacy: fact_coingecko_token_date_adjusted.sql line 12 - t2.token_price_usd as shifted_token_price_usd
     t2.token_price_usd as shifted_token_price_usd,
     -- Legacy: fact_coingecko_token_date_adjusted.sql line 13 - t2.token_market_cap as shifted_token_market_cap

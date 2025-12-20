@@ -34,7 +34,7 @@
 
 with seed_data as (
     select
-        coingecko_token_id,
+        lower(coingecko_token_id) as coingecko_token_id,
         chain,
         contract_address,
         cast(null as variant) as json,  -- Seed doesn't have JSON metadata, cast to VARIANT to match bronze_chain_contract_addresses_coingecko

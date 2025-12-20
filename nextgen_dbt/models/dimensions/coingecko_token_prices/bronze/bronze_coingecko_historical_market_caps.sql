@@ -35,7 +35,7 @@ with max_extraction as (
 market_caps_raw as (
     -- Use INNER JOIN to filter and flow extraction_date through CTEs
     select
-        r.coingecko_id,
+        lower(r.coingecko_id) as coingecko_id,
         r.timestamp_ms,
         r.market_cap,
         r.extraction_date

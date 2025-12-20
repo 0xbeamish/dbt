@@ -37,7 +37,7 @@ with max_extraction as (
 prices_raw as (
     -- Legacy: fact_coingecko_token.sql prices CTE filtering (lines 48-57, filtered by max_extraction)
     select
-        r.coingecko_id,
+        lower(r.coingecko_id) as coingecko_id,
         r.timestamp_ms,
         r.price_usd,
         r.extraction_date

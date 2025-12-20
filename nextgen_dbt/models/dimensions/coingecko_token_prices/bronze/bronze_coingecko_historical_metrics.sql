@@ -30,7 +30,7 @@
 
 select
     p.date,
-    p.coingecko_id,
+    lower(p.coingecko_id) as coingecko_id,
     p.token_price_usd,
     m.token_market_cap,
     t.token_h24_volume_usd,

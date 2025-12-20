@@ -305,7 +305,7 @@ models:
             - coingecko_id
             - extraction_date
           config:
-            severity: error
+            severity: warn  # Duplicates expected - API called multiple times per day, deduplicated downstream
 
   - name: bronze_coingecko_latest_metrics_deduplicated
     description: |

@@ -1,0 +1,361 @@
+version: 2
+
+models:
+  - name: raw_ethereum_traces
+    description: "Raw layer incremental table over Flipside fact_traces with explicit type enforcement"
+    config:
+      materialized: incremental
+      unique_key: ["tx_hash", "trace_index"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ETHEREUM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: tx_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: tx_position
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: trace_index
+        description: "Sequential index of trace within the transaction's execution"
+        data_type: number(19,0)
+      - name: from_address
+        description: "Address that initiated this specific internal call"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Destination address for this internal call"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Hex-encoded input data for this trace (function call data)"
+        data_type: varchar(16777216)
+      - name: output
+        description: "Hex-encoded output data from trace execution"
+        data_type: varchar(16777216)
+      - name: type
+        description: "The type of EVM operation performed (e.g., 'CALL', 'DELEGATECALL', 'STATICCALL')"
+        data_type: varchar(16777216)
+      - name: trace_address
+        description: "Array describing the trace's position in the execution tree"
+        data_type: varchar(16777216)
+      - name: sub_traces
+        description: "Count of immediate child traces spawned by this trace"
+        data_type: number(18,0)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values (usually in smallest unit)"
+        data_type: varchar(16777216)
+      - name: value_precise
+        description: "String representation of numeric values adjusted for human readability while maintaining precision"
+        data_type: varchar(16777216)
+      - name: value_hex
+        description: "Hexadecimal representation of transaction values as provided by the blockchain RPC"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas allocated to this specific trace execution"
+        data_type: number(38,0)
+      - name: gas_used
+        description: "Actual gas consumed by this trace execution"
+        data_type: number(38,0)
+      - name: origin_from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction"
+        data_type: varchar(16777216)
+      - name: origin_to_address
+        description: "The destination address for the transaction - either an EOA or contract address"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: trace_succeeded
+        description: "Boolean indicating if the trace executed successfully"
+        data_type: boolean
+      - name: error_reason
+        description: "Technical reason for trace failure"
+        data_type: varchar(16777216)
+      - name: revert_reason
+        description: "Human-readable revert message from contract require/revert statements"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: fact_traces_id
+        description: "Primary key - unique identifier for each row"
+        data_type: varchar(32)
+
+  - name: raw_ethereum_blocks
+    description: "Raw layer incremental table over Flipside fact_blocks with explicit type enforcement"
+    config:
+      materialized: incremental
+      unique_key: ["block_number"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ETHEREUM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: network
+        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
+        data_type: varchar(7)
+      - name: tx_count
+        description: "Number of transactions included in the block"
+        data_type: number(18,0)
+      - name: size
+        description: "Block size in bytes"
+        data_type: number(38,0)
+      - name: miner
+        description: "Address that received block rewards"
+        data_type: varchar(16777216)
+      - name: mix_hash
+        description: "256-bit hash used in PoW mining process. Post-merge, contains prevRandao for randomness"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in wei (EIP-1559 chains only)"
+        data_type: number(38,0)
+      - name: blob_gas_used
+        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
+        data_type: number(38,0)
+      - name: excess_blob_gas
+        description: "Excess blob gas above target, affects next block's blob base fee"
+        data_type: number(38,0)
+      - name: difficulty
+        description: "Mining difficulty at block production time"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
+        data_type: varchar(16777216)
+      - name: uncle_blocks
+        description: "Array of uncle block headers (PoW only)"
+        data_type: variant
+      - name: nonce
+        description: "Proof-of-Work nonce value. For PoW chains, this demonstrates computational work. Post-merge Ethereum and PoS chains typically show 0x0000000000000000"
+        data_type: number(38,0)
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts in the block"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+        data_type: varchar(16777216)
+      - name: parent_beacon_block_root
+        description: "Root hash of the parent beacon chain block (post-merge Ethereum)"
+        data_type: varchar(16777216)
+      - name: withdrawals
+        description: "Array of validator withdrawals from beacon chain"
+        data_type: variant
+      - name: withdrawals_root
+        description: "Merkle root of all withdrawals in the block"
+        data_type: varchar(16777216)
+      - name: requests_hash
+        description: "Hash of requests in the block"
+        data_type: varchar(16777216)
+      - name: fact_blocks_id
+        description: "Primary key - unique identifier for each row"
+        data_type: varchar(32)
+
+  - name: raw_ethereum_transactions
+    description: "Raw layer incremental table over Flipside fact_transactions with explicit type enforcement"
+    config:
+      materialized: incremental
+      unique_key: ["tx_hash"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ETHEREUM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: tx_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "The destination address for the transaction - either an EOA or contract address"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values (usually in smallest unit)"
+        data_type: varchar(16777216)
+      - name: value_precise
+        description: "String representation of numeric values adjusted for human readability while maintaining precision"
+        data_type: varchar(16777216)
+      - name: tx_fee
+        description: "Total fee paid for transaction execution in native token units"
+        data_type: float
+      - name: tx_fee_precise
+        description: "Exact transaction fee as string to prevent floating-point precision loss"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718)"
+        data_type: number(38,0)
+      - name: nonce
+        description: "Sequential counter of transactions sent by the from_address"
+        data_type: number(38,0)
+      - name: tx_position
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+        data_type: varchar(16777216)
+      - name: gas_price
+        description: "Price per gas unit in Gwei (1 Gwei = 1e-9 native token)"
+        data_type: float
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit for EIP-1559 transactions, in Gwei"
+        data_type: float
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas units the sender is willing to consume for this transaction"
+        data_type: number(38,0)
+      - name: cumulative_gas_used
+        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
+        data_type: number(38,0)
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Gwei"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Gwei"
+        data_type: float
+      - name: blob_versioned_hashes
+        description: "Array of blob commitment hashes for EIP-4844 transactions"
+        data_type: variant
+      - name: max_fee_per_blob_gas
+        description: "Maximum price sender will pay per blob gas unit"
+        data_type: float
+      - name: blob_gas_used
+        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
+        data_type: varchar(16777216)
+      - name: blob_gas_price
+        description: "Actual price paid per blob gas unit"
+        data_type: float
+      - name: y_parity
+        description: "Y coordinate parity for signature recovery (EIP-2098)"
+        data_type: number(38,0)
+      - name: access_list
+        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
+        data_type: variant
+      - name: authorization_list
+        description: "EIP-7702 authorization entries for EOA delegation"
+        data_type: variant
+      - name: r
+        description: "R component of ECDSA signature (32 bytes)"
+        data_type: varchar(16777216)
+      - name: s
+        description: "S component of ECDSA signature (32 bytes)"
+        data_type: varchar(16777216)
+      - name: v
+        description: "Recovery identifier for ECDSA signature"
+        data_type: number(38,0)
+      - name: fact_transactions_id
+        description: "Primary key - unique identifier for each row"
+        data_type: varchar(32)
+
+  - name: raw_ethereum_events
+    description: "Raw layer incremental table over Flipside fact_event_logs with explicit type enforcement"
+    config:
+      materialized: incremental
+      unique_key: ["tx_hash", "event_index"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ETHEREUM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: tx_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: tx_position
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "Smart contract address that emitted this event or received the transaction"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array containing all indexed parameters of the event"
+        data_type: variant
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization"
+        data_type: boolean
+      - name: origin_from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction"
+        data_type: varchar(16777216)
+      - name: origin_to_address
+        description: "The destination address for the transaction - either an EOA or contract address"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: fact_event_logs_id
+        description: "Primary key - unique identifier for each row"
+        data_type: varchar(32)
+

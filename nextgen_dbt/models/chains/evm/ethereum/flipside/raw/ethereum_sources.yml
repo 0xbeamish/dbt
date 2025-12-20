@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: ETHEREUM_FLIPSIDE
+    database: ethereum_flipside
+    schema: core
+    description: "Flipside Ethereum core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from Ethereum"
+      - name: fact_transactions
+        description: "Raw transaction data from Ethereum"
+      - name: fact_traces
+        description: "Raw internal transaction traces from Ethereum"
+      - name: fact_blocks
+        description: "Raw block data from Ethereum"
+
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_ethereum_genesis_transactions_parquet
+        description: "Parquet source for Ethereum genesis transactions (used in native token transfers)"
+

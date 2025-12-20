@@ -45,7 +45,7 @@ snapshot_data as (
     select
         extraction_date,
         extraction_date::date as date,
-        coingecko_id,
+        lower(coingecko_id) as coingecko_id,
         symbol,
         name,
         image,

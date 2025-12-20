@@ -92,7 +92,7 @@
 with bronze_data as (
     select
         date,
-        coingecko_id,
+        lower(coingecko_id) as coingecko_id,
         symbol,
         name,
         image,

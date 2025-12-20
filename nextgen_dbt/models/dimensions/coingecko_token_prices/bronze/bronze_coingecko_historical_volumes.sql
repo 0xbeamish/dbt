@@ -34,7 +34,7 @@ with max_extraction as (
 
 volumes_raw as (
     select
-        r.coingecko_id,
+        lower(r.coingecko_id) as coingecko_id,
         r.timestamp_ms,
         r.volume_usd,
         r.extraction_date

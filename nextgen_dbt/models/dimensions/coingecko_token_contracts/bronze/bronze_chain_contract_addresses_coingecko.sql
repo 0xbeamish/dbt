@@ -38,7 +38,7 @@ token_metadata as (
     -- Legacy: dim_coingecko_token_map.sql token_metadata CTE (lines 7-32)
     -- Processes CoinGecko metadata (not seed data - seed handled in separate bronze model)
     select
-        r.coingecko_token_id,
+        lower(r.coingecko_token_id) as coingecko_token_id,
         r.symbol,
         -- Legacy: dim_coingecko_token_map.sql chain mapping (lines 13-22)
         -- TODO: Replace hardcoded CASE with dim_chains lookup when available

@@ -1,0 +1,113 @@
+{{ config(
+    alias="fact_events",
+    materialized="incremental",
+    unique_key=["transaction_hash", "event_index"],
+    incremental_strategy="merge",
+    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
+    snowflake_warehouse="NEXT_GEN_XL",
+    tags=["realtime"],
+    database="BRONZE",
+    schema="ETHEREUM"
+) }}
+
+-- Bronze layer: Flipside-specific normalization for Ethereum events
+-- Inline approach: all logic visible, easy to copy for other chains
+
+with raw_events as (
+    select * from {{ ref("raw_ethereum_events") }}
+    where {{ timestamp_based_incremental_filter('block_timestamp', lookback_days=3) }}
+),
+
+chain_assignment as (
+    -- Get chain metadata from dimension table (source of truth)
+    select
+        artemis_chain_id,
+        vm_type  -- Chain-defined attribute from dimension table
+    from {{ ref("dim_chains") }}
+    where chain = 'ethereum'
+        and is_current = true
+)
+
+select
+    -- Keep same schema as RAW, only perform renames (maintain column order from CSV)
+    e.block_number,
+    e.block_timestamp,
+    e.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
+    e.tx_hash as transaction_hash,  -- Standardized naming: transaction_hash (matches transactions model)
+    e.tx_position as transaction_index,  -- Standardized naming: transaction_index (matches transactions model)
+    e.event_index,
+    -- Address normalization: lowercase all address columns
+    lower(e.contract_address) as contract_address,
+    e.topics,
+    e.topic_0,
+    e.topic_1,
+    e.topic_2,
+    e.topic_3,
+    e.data,
+    e.event_removed,
+    lower(e.origin_from_address) as origin_from_address,
+    lower(e.origin_to_address) as origin_to_address,
+    e.origin_function_signature,
+    e.tx_succeeded,
+    e.fact_event_logs_id,
+    -- Topic data concatenation (standard EVM pattern) - computed column
+    nullif(concat(
+        coalesce(substring(e.topic_1, 3), ''),
+        coalesce(substring(e.topic_2, 3), ''),
+        coalesce(substring(e.topic_3, 3), '')
+    ), '') as topic_data,
+    -- Chain metadata from dimension table (source of truth)
+    c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
+    -- Metadata
+    'flipside' as source_system,
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at,
+    -- Row hash for incremental efficiency (exclude metadata columns and unique key)
+    --
+    -- EXCLUDED (immutable blockchain data - never changes once event is emitted):
+    --   - block_number (immutable - part of unique key context)
+    --   - block_timestamp (immutable - block time never changes)
+    --   - transaction_hash (unique key component)
+    --   - event_index (unique key component)
+    --   - transaction_index (immutable - position in block)
+    --   - event_removed (immutable - historical fact about reorg status)
+    --   - tx_succeeded (immutable - transaction success status)
+    --   - origin_function_signature (immutable - from transaction, not event)
+    --
+    -- EXCLUDED (metadata/tracking columns):
+    --   - ingested_at, updated_at, source_system, source_row_hash
+    --   - fact_event_logs_id (source system internal ID)
+    --   - block_date (computed from block_timestamp)
+    --   - topic_data (computed from topic_1, topic_2, topic_3)
+    --
+    -- INCLUDED (mutable/correctable content fields):
+    --   - contract_address (could be corrected if misidentified)
+    --   - origin_from_address, origin_to_address (transaction origin addresses - could be corrected if misidentified)
+    --   - topic_0 (event signature - could be corrected if misidentified)
+    --   - topic_1, topic_2, topic_3 (individual indexed parameters - could be corrected)
+    --   - data (non-indexed event parameters - could be corrected)
+    --
+    -- Note: We hash individual topic fields (topic_0, topic_1, topic_2, topic_3) instead of
+    --       the topics VARIANT array to avoid VARIANT serialization inconsistencies.
+    --       Individual topics are VARCHAR fields, making them more reliable for hashing.
+    --
+    -- Best Practice: Hash only fields that CAN change and represent actual event content.
+    -- Immutable fields add noise without value since they never change for a given (transaction_hash, event_index).
+    md5(concat_ws('|',
+        coalesce(lower(e.contract_address), ''),
+        coalesce(lower(e.origin_from_address), ''),
+        coalesce(lower(e.origin_to_address), ''),
+        coalesce(e.topic_0, ''),
+        coalesce(e.topic_1, ''),
+        coalesce(e.topic_2, ''),
+        coalesce(e.topic_3, ''),
+        coalesce(e.data, '')
+    )) as source_row_hash
+-- Reference: flipside/raw/raw_ethereum_events.sql
+-- Timestamp filter applied on source (raw_events CTE) for performance
+-- Hash-based filter below handles change detection
+from raw_events e
+cross join chain_assignment c
+where {{ hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
+
