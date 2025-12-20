@@ -51,8 +51,13 @@
                     sum(tx_fee) as fees_native,
                 {% endif %}
                 sum(gas_usd) fees,
-                count(*) txns,
-                sum(gas_usd) / count(*) as avg_txn_fee,
+                {% if chain == "sei" %}
+                    count(distinct tx_hash) txns,
+                    sum(gas_usd) / count(distinct tx_hash) as avg_txn_fee,
+                {% else %}
+                    count(*) txns,
+                    sum(gas_usd) / count(*) as avg_txn_fee,
+                {% endif %}
                 count(distinct from_address) dau,
                 median(case when gas_usd is not null and gas_usd > 0 then gas_usd else null end) as median_txn_fee
             from {{ ref(model_name) }} as t

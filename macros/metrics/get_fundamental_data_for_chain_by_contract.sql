@@ -24,10 +24,11 @@
                 max(friendly_name) as friendly_name,
                 sum(tx_fee) gas,
                 sum(gas_usd) gas_usd,
-                count(*) txns,
                 {% if chain == 'sei' %}
+                    count(distinct tx_hash) txns,
                     count(distinct coalesce(m.account_abstraction_sca, m.from_address)) dau,
                 {% else %}
+                    count(*) txns,
                     count(distinct m.from_address) dau,
                 {% endif %}
                 count(distinct ru.user_address) real_users,
