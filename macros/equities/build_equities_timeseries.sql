@@ -1,4 +1,8 @@
-{% macro build_equities_timeseries(ticker, period, skip_scaling=false) %}
+{% macro build_equities_timeseries(ticker, period, skip_scaling=false, metric_start_dates=none) %}
+
+{% if metric_start_dates is none %}
+    {% set metric_start_dates = {} %}
+{% endif %}
 
 {% set metrics = dbt_utils.get_column_values(
     ref('fact_publiccomps_data'), 'metric',
@@ -70,7 +74,43 @@
     {% endif %}
 {% endfor %}
 
-with publiccomps_data as (
+{# Final select list: apply optional start-date cutoffs per metric (by normalized metric name) #}
+{% set final_metric_select = [] %}
+{% for m in metrics %}
+    {% set col = metric_col_map[m] %}
+    {% set m_norm = m | lower | replace(' ', '_') | replace('-', '_') %}
+    {% set start_date = metric_start_dates.get(m_norm) %}
+    {% if start_date %}
+        {% do final_metric_select.append("case when date < '" ~ start_date ~ "' then null else " ~ col ~ " end as " ~ col) %}
+    {% else %}
+        {% do final_metric_select.append(col) %}
+    {% endif %}
+{% endfor %}
+
+with
+    {{ build_equities_timeseries__pivot_ctes(ticker, period, pivot_values_for_where, pivot_values_for_pivot) }}
+    , {{ build_equities_timeseries__fill_ctes(metrics, metric_col_map, backfill_metrics_normalized, metric_select) }}
+
+select *
+from (
+    select
+        date,
+        period_end_date,
+        company_name,
+        file_name,
+        fiscal_quarter,
+        fiscal_year,
+        ticker,
+        {{ final_metric_select | join(',\n        ') }}
+    from forward_and_backfill_data
+) forward_and_backfill_data
+order by date desc
+
+{% endmacro %}
+
+
+{% macro build_equities_timeseries__pivot_ctes(ticker, period, pivot_values_for_where, pivot_values_for_pivot) %}
+publiccomps_data as (
     select
         period_end,
         company_name,
@@ -104,8 +144,11 @@ pivot_metrics as (
         max(value)
         for metric in ({{ pivot_values_for_pivot | join(', ') }})
     )
-),
+)
+{% endmacro %}
 
+
+{% macro build_equities_timeseries__fill_ctes(metrics, metric_col_map, backfill_metrics_normalized, metric_select) %}
 date_spine as (
     select date
     from {{ ref('dim_date_spine') }}
@@ -136,7 +179,6 @@ forward_and_backfill_data as (
         first_value(fiscal_quarter) ignore nulls over (order by date rows between current row and unbounded following) as fiscal_quarter,
         first_value(fiscal_year) ignore nulls over (order by date rows between current row and unbounded following) as fiscal_year,
         first_value(ticker) ignore nulls over (order by date rows between current row and unbounded following) as ticker,
-        {# Forward-fill all non-share metrics #}
         {% set non_share = [] %}
         {% set share_metrics = [] %}
         {% for m in metrics %}
@@ -152,12 +194,10 @@ forward_and_backfill_data as (
             {% set col = metric_col_map[m] %}
             first_value({{ col }}) ignore nulls over (order by date rows between current row and unbounded following) as {{ col }}{% if not loop.last or share_metrics | length > 0 %},{% endif %}
         {% endfor %}
-        {# Backfill share-count metrics #}
         {% for m in share_metrics %}
             {% set col = metric_col_map[m] %}
             {% set m_norm = m | lower | replace(' ', '_') | replace('-', '_') %}
             {% if m_norm == 'outstanding_shares' %}
-                {# Find the diluted shares column - check both possible names #}
                 {% set diluted_col = none %}
                 {% for metric in metrics %}
                     {% set metric_norm = metric | lower | replace(' ', '_') | replace('-', '_') %}
@@ -179,9 +219,4 @@ forward_and_backfill_data as (
         {% endfor %}
     from data_with_gaps
 )
-
-select *
-from forward_and_backfill_data
-order by date desc
-
 {% endmacro %}

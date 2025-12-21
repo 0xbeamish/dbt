@@ -97,12 +97,20 @@ with
             , institutional_revenue
             , market_cap_on_coinbase
             , market_cap_off_platform
+            , percentage_of_mc_on_platform
             , total_market_cap
             , usdc_on_platform_m
             , usdc_off_platform_m
             , total_usdc
             , coinbase_stablecoin_revenue
+            , coinbase_stablecoin_percentage
         from {{ ref("fact_coinbase_seed_metrics") }}
+    )
+    , total_economic_activity as (
+        select
+            date
+            , total_economic_activity
+        from {{ ref("ez_base_metrics") }}
     )
 select
     date_spine.date as date
@@ -195,6 +203,9 @@ select
     , coinbase_seed_metrics.usdc_off_platform_m as eq_usdc_off_platform
     , coinbase_seed_metrics.total_usdc as eq_total_usdc
     , coinbase_seed_metrics.coinbase_stablecoin_revenue as eq_stablecoin_revenue
+    , coinbase_seed_metrics.percentage_of_mc_on_platform as eq_percentage_of_mc_on_platform
+    , coinbase_seed_metrics.coinbase_stablecoin_percentage as eq_stablecoin_percentage
+    , total_economic_activity.total_economic_activity as total_economic_activity
     
     -- Timestamp columns
     , sysdate() as created_on
@@ -209,6 +220,7 @@ cross join pit_metrics
 left join equity_data using(date)
 left join annualized_growth_values using(date)
 left join coinbase_seed_metrics using(date)
+left join total_economic_activity using(date)
 where true 
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

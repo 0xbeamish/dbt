@@ -200,9 +200,9 @@ select
     , equities_metrics.interest_expenses_related_to_credit_facilities as eq_interest_expenses_related_to_credit_facilities
     , equities_metrics.cash_sweep as eq_cash_sweep
     , equities_metrics.credit_card_net as eq_credit_card
-    , volume_metrics.crypto_volume / equities_metrics.cryptocurrencies as eq_crypto_take_rate
-    , volume_metrics.options_volume / equities_metrics.options as eq_options_take_rate
-    , volume_metrics.equities_volume / equities_metrics.equities as eq_equities_take_rate
+    , equities_metrics.cryptocurrencies / volume_metrics.crypto_volume eq_crypto_take_rate
+    , volume_metrics.options_volume / equities_metrics.options as eq_options_take_rate -- option fees per contract
+    , equities_metrics.equities / volume_metrics.equities_volume eq_equities_take_rate
 
     -- Timestamp columns
     , sysdate() as created_on
