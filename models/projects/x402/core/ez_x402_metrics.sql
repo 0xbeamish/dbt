@@ -29,6 +29,10 @@ WITH
             date
             , COUNT(DISTINCT tx_hash) AS txns
             , SUM(amount_usd) AS volume
+            , COUNT(DISTINCT CASE WHEN fraud_flag = 0 THEN tx_hash END) AS real_txns
+            , COUNT(DISTINCT CASE WHEN fraud_flag = 1 THEN tx_hash END) AS gamed_txns
+            , SUM(CASE WHEN fraud_flag = 0 THEN amount_usd ELSE 0 END) AS real_volume
+            , SUM(CASE WHEN fraud_flag = 1 THEN amount_usd ELSE 0 END) AS gamed_volume
         FROM {{ ref('fact_x402_all_txns') }}
         GROUP BY 1
     )
@@ -38,6 +42,12 @@ SELECT
     , COALESCE(aggregated.txns, 0) AS txns
     , COALESCE(aggregated.volume, 0) AS volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
+    , COALESCE(aggregated.real_txns, 0) AS real_txns
+    , COALESCE(aggregated.gamed_txns, 0) AS gamed_txns
+    , COALESCE(aggregated.real_volume, 0) AS real_volume
+    , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
+    , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
+    , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
     
     -- timestamp columns
     , sysdate() AS created_on
