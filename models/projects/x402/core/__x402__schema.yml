@@ -168,11 +168,19 @@ models:
         description: "Facilitator label"
       - name: tx_hash
         description: "Transaction hash"
-      - name: contract_address
+      - name: token_address
         description: "Token contract address"
       - name: token_symbol
         description: "Token symbol or name"
-      - name: to_address
-        description: "Recipient/pay-to address"
+      - name: seller_address
+        description: "Array of seller/pay-to addresses (can contain multiple wallets aggregated by server_url)"
+      - name: category
+        description: "Category from coinbase_bazaar_categories"
+      - name: server_url
+        description: "Server URL (domain only)"
       - name: amount_usd
         description: "USD value of the transfer using coingecko prices"
+      - name: buyer_address
+        description: "Buyer address"
+      - name: fraud_flag
+        description: "Flag indicating if transaction is fraudulent (1 = buyer_address appears in seller_address array, 0 = not fraudulent)"

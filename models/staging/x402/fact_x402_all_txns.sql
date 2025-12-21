@@ -7,57 +7,404 @@
 
 WITH categories AS (
     SELECT
-        server_wallet
+        ARRAY_AGG(DISTINCT server_wallet) WITHIN GROUP (ORDER BY server_wallet) AS server_wallets
         , REPLACE(category, '-', ' ') AS category
-        , url AS server_url
+        , CASE 
+            WHEN REGEXP_INSTR(url, '/', 1, 3) > 0 
+            THEN LEFT(url, REGEXP_INSTR(url, '/', 1, 3) - 1)
+            ELSE url
+          END AS server_url
     FROM {{ source('PC_DBT_DB_PROD', 'dim_x402_server_categories') }}
+    GROUP BY 
+        REPLACE(category, '-', ' ')
+        , CASE 
+            WHEN REGEXP_INSTR(url, '/', 1, 3) > 0 
+            THEN LEFT(url, REGEXP_INSTR(url, '/', 1, 3) - 1)
+            ELSE url
+          END
+)
+, categories_flattened AS (
+    SELECT
+        c.category
+        , c.server_url
+        , c.server_wallets
+        , flattened.value::STRING AS server_wallet
+    FROM categories c
+    , LATERAL FLATTEN(input => c.server_wallets) AS flattened
+)
+, categories_with_lower AS (
+    SELECT
+        c.category
+        , c.server_url
+        , ARRAY_AGG(LOWER(flattened.value::STRING)) WITHIN GROUP (ORDER BY flattened.value::STRING) AS server_wallets_lower
+    FROM categories c
+    , LATERAL FLATTEN(input => c.server_wallets) AS flattened
+    GROUP BY c.category, c.server_url
+)
+
+, base_txns_deduped AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , seller_address AS original_seller_address
+        , amount_usd
+        , buyer_address
+    FROM {{ ref('fact_x402_base_txns') }}
+    WHERE amount_usd > 0
+        AND buyer_address NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6')
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY tx_hash
+        ORDER BY amount_usd DESC
+    ) = 1
+)
+, base_txns_raw AS (
+SELECT
+    f.date
+    , f.chain
+    , f.facilitator_name
+    , f.tx_hash
+    , f.token_address
+    , f.token_symbol
+        , f.original_seller_address
+    , f.amount_usd
+    , f.buyer_address
+        , cf.category
+        , cf.server_url
+        , c.server_wallets
+        , c_lower.server_wallets_lower
+    FROM base_txns_deduped f
+    LEFT JOIN categories_flattened cf
+        ON LOWER(f.original_seller_address) = LOWER(cf.server_wallet)
+    LEFT JOIN categories c
+        ON cf.category = c.category
+        AND cf.server_url = c.server_url
+    LEFT JOIN categories_with_lower c_lower
+        ON c.category = c_lower.category
+        AND c.server_url = c_lower.server_url
+)
+, base_txns_wallets AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , original_seller_address
+        , amount_usd
+        , buyer_address
+        , category
+        , server_url
+        , flattened.value::STRING AS server_wallet
+    FROM base_txns_raw
+    , LATERAL FLATTEN(input => COALESCE(server_wallets, ARRAY_CONSTRUCT(original_seller_address))) AS flattened
+)
+, base_txns_aggregated AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , original_seller_address
+        , amount_usd
+        , buyer_address
+        , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
+        , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
+        , MAX(category) AS category
+        , MAX(server_url) AS server_url
+    FROM base_txns_wallets
+    GROUP BY date, chain, facilitator_name, tx_hash, token_address, token_symbol, original_seller_address, amount_usd, buyer_address
+)
+, base_txns AS (
+    SELECT
+        t.date
+        , t.chain
+        , t.facilitator_name
+        , t.tx_hash
+        , t.token_address
+        , t.token_symbol
+        , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
+        , COALESCE(t.category, 'Other') AS category
+        , t.server_url
+        , t.amount_usd
+        , t.buyer_address
+        , CASE 
+            WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+            THEN 1
+            ELSE 0
+          END AS circular_txn_flag
+        , CASE 
+            WHEN s.seller_address IS NOT NULL THEN 1 
+            ELSE 0 
+          END AS funded_by_seller_flag
+        , CASE 
+            WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+               OR s.seller_address IS NOT NULL
+            THEN 1
+            ELSE 0
+          END AS fraud_flag
+    FROM base_txns_aggregated t
+    LEFT JOIN {{ ref('fact_x402_sellers') }} s
+        ON LOWER(t.buyer_address) = LOWER(s.receiver_address)
+        AND ARRAY_CONTAINS(LOWER(s.seller_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+        AND t.date > s.initial_transfer_time
+)
+, polygon_txns_deduped AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , seller_address AS original_seller_address
+        , amount_usd
+        , buyer_address
+    FROM {{ ref('fact_x402_polygon_txns') }}
+    WHERE amount_usd > 0
+        AND buyer_address NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6')
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY tx_hash
+        ORDER BY amount_usd DESC
+    ) = 1
+)
+, polygon_txns_raw AS (
+SELECT
+    f.date
+    , f.chain
+    , f.facilitator_name
+    , f.tx_hash
+    , f.token_address
+    , f.token_symbol
+        , f.original_seller_address
+    , f.amount_usd
+    , f.buyer_address
+        , cf.category
+        , cf.server_url
+        , c.server_wallets
+        , c_lower.server_wallets_lower
+    FROM polygon_txns_deduped f
+    LEFT JOIN categories_flattened cf
+        ON LOWER(f.original_seller_address) = lower(cf.server_wallet)
+    LEFT JOIN categories c
+        ON cf.category = c.category
+        AND cf.server_url = c.server_url
+    LEFT JOIN categories_with_lower c_lower
+        ON c.category = c_lower.category
+        AND c.server_url = c_lower.server_url
+)
+, polygon_txns_wallets AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , original_seller_address
+        , amount_usd
+        , buyer_address
+        , category
+        , server_url
+        , flattened.value::STRING AS server_wallet
+    FROM polygon_txns_raw
+    , LATERAL FLATTEN(input => COALESCE(server_wallets, ARRAY_CONSTRUCT(original_seller_address))) AS flattened
+)
+, polygon_txns_aggregated AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , original_seller_address
+        , amount_usd
+        , buyer_address
+        , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
+        , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
+        , MAX(category) AS category
+        , MAX(server_url) AS server_url
+    FROM polygon_txns_wallets
+    GROUP BY date, chain, facilitator_name, tx_hash, token_address, token_symbol, original_seller_address, amount_usd, buyer_address
+)
+, polygon_txns AS (
+    SELECT
+        t.date
+        , t.chain
+        , t.facilitator_name
+        , t.tx_hash
+        , t.token_address
+        , t.token_symbol
+        , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
+        , COALESCE(t.category, 'Other') AS category
+        , t.server_url
+        , t.amount_usd
+        , t.buyer_address
+        , CASE 
+            WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+            THEN 1
+            ELSE 0
+          END AS circular_txn_flag
+        , CASE 
+            WHEN s.seller_address IS NOT NULL THEN 1 
+            ELSE 0 
+          END AS funded_by_seller_flag
+        , CASE 
+            WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+               OR s.seller_address IS NOT NULL
+            THEN 1
+            ELSE 0
+          END AS fraud_flag
+    FROM polygon_txns_aggregated t
+    LEFT JOIN {{ ref('fact_x402_sellers') }} s
+        ON LOWER(t.buyer_address) = LOWER(s.receiver_address)
+        AND ARRAY_CONTAINS(LOWER(s.seller_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+        AND t.date > s.initial_transfer_time
+)
+, solana_txns_deduped AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , seller_address AS original_seller_address
+        , amount_usd
+        , buyer_address
+    FROM {{ ref('fact_x402_solana_txns') }}
+    WHERE amount_usd > 0
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY tx_hash
+        ORDER BY amount_usd DESC
+    ) = 1
+)
+, solana_txns_raw AS (
+SELECT
+    f.date
+    , f.chain
+    , f.facilitator_name
+    , f.tx_hash
+    , f.token_address
+    , f.token_symbol
+        , f.original_seller_address
+    , f.amount_usd
+    , f.buyer_address
+        , cf.category
+        , cf.server_url
+        , c.server_wallets
+        , c_lower.server_wallets_lower
+    FROM solana_txns_deduped f
+    LEFT JOIN categories_flattened cf
+        ON LOWER(f.original_seller_address) = lower(cf.server_wallet)
+    LEFT JOIN categories c
+        ON cf.category = c.category
+        AND cf.server_url = c.server_url
+    LEFT JOIN categories_with_lower c_lower
+        ON c.category = c_lower.category
+        AND c.server_url = c_lower.server_url
+)
+, solana_txns_wallets AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , original_seller_address
+        , amount_usd
+        , buyer_address
+        , category
+        , server_url
+        , flattened.value::STRING AS server_wallet
+    FROM solana_txns_raw
+    , LATERAL FLATTEN(input => COALESCE(server_wallets, ARRAY_CONSTRUCT(original_seller_address))) AS flattened
+)
+, solana_txns_aggregated AS (
+    SELECT
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , original_seller_address
+        , amount_usd
+        , buyer_address
+        , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
+        , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
+        , MAX(category) AS category
+        , MAX(server_url) AS server_url
+    FROM solana_txns_wallets
+    GROUP BY date, chain, facilitator_name, tx_hash, token_address, token_symbol, original_seller_address, amount_usd, buyer_address
+)
+, solana_txns AS (
+    SELECT
+        t.date
+        , t.chain
+        , t.facilitator_name
+        , t.tx_hash
+        , t.token_address
+        , t.token_symbol
+        , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
+        , COALESCE(t.category, 'Other') AS category
+        , t.server_url
+        , t.amount_usd
+        , t.buyer_address
+        , CASE 
+            WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+            THEN 1
+            ELSE 0
+          END AS circular_txn_flag
+        , CASE 
+            WHEN s.seller_address IS NOT NULL THEN 1 
+            ELSE 0 
+          END AS funded_by_seller_flag
+        , CASE 
+            WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+               OR s.seller_address IS NOT NULL
+            THEN 1
+            ELSE 0
+          END AS fraud_flag
+    FROM solana_txns_aggregated t
+    LEFT JOIN {{ ref('fact_x402_sellers') }} s
+        ON LOWER(t.buyer_address) = LOWER(s.receiver_address)
+        AND ARRAY_CONTAINS(LOWER(s.seller_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
+        AND t.date > s.initial_transfer_time
+)
+, all_txns AS (
+    SELECT * FROM base_txns
+    UNION ALL
+    SELECT * FROM polygon_txns
+    UNION ALL
+    SELECT * FROM solana_txns
 )
 
 SELECT
-    f.date
-    , f.chain
-    , f.facilitator_name
-    , f.tx_hash
-    , f.contract_address
-    , f.token_symbol
-    , f.to_address
-    , COALESCE(c.category, 'Other') AS category
-    , c.server_url
-    , f.amount_usd
-FROM {{ ref('fact_x402_base_txns') }} f
-LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
-WHERE f.amount_usd > 0
-
-UNION ALL
-
-SELECT
-    f.date
-    , f.chain
-    , f.facilitator_name
-    , f.tx_hash
-    , f.contract_address
-    , f.token_symbol
-    , f.to_address
-    , COALESCE(c.category, 'Other') AS category
-    , c.server_url
-    , f.amount_usd
-FROM {{ ref('fact_x402_polygon_txns') }} f
-LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
-WHERE f.amount_usd > 0
-
-UNION ALL
-
-SELECT
-    f.date
-    , f.chain
-    , f.facilitator_name
-    , f.tx_hash
-    , f.contract_address
-    , f.token_symbol
-    , f.to_address
-    , COALESCE(c.category, 'Other') AS category
-    , c.server_url
-    , f.amount_usd
-FROM {{ ref('fact_x402_solana_txns') }} f
-LEFT JOIN categories c ON LOWER(f.to_address) = LOWER(c.server_wallet)
-WHERE f.amount_usd > 0
+    date
+    , chain
+    , facilitator_name
+    , tx_hash
+    , token_address
+    , token_symbol
+    , seller_address
+    , category
+    , server_url
+    , amount_usd
+    , buyer_address
+    , circular_txn_flag
+    , funded_by_seller_flag
+    , fraud_flag
+FROM all_txns
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY tx_hash
+    ORDER BY amount_usd DESC, category NULLS LAST, server_url NULLS LAST
+) = 1

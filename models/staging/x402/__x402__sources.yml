@@ -22,4 +22,6 @@ sources:
     database: PC_DBT_DB
     tables:
       - name: dim_x402_server_categories
+      - name: fact_base_events
+      - name: fact_base_token_transfers
 

@@ -12,7 +12,7 @@
 with aggregated as (
     select
         date
-        , contract_address
+        , token_address
         , token_symbol
         , COUNT(DISTINCT tx_hash) as txns
         , SUM(amount_usd) as volume
@@ -27,7 +27,7 @@ with aggregated as (
 
 select
     date_spine.date
-    , aggregated.contract_address
+    , aggregated.token_address as contract_address
     , aggregated.token_symbol as token
     , aggregated.txns
     , aggregated.volume
@@ -35,6 +35,6 @@ select
 from date_spine
 left join aggregated
     on date_spine.date = aggregated.date
-where aggregated.contract_address is not null
+where aggregated.token_address is not null
     and date_spine.date < to_date(sysdate())
 
