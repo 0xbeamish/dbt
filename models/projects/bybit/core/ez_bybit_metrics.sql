@@ -30,18 +30,23 @@ cex_metrics as (
 , oi_metrics as (
     {{ get_cex_futures_oi_metrics("bybit") }}
 )
+, spot_txns as (
+    {{ get_cex_spot_trades("bybit") }}
+)
 
 select
     date
     , spot_volume
     , perp_volume
     , open_interest
+    , spot_txns.trade_count as spot_txns
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from cex_metrics
 left join perp_metrics using(date)
 left join oi_metrics using(date)
+left join spot_txns using(date)
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())

@@ -39,6 +39,15 @@ supply_data as (
 , cex_metrics as (
     {{ get_cex_metrics("bitget") }}
 )
+, spot_txns as (
+    {{ get_cex_spot_trades("bitget") }}
+)
+, perp_metrics as (
+    {{ get_cex_futures_metrics("bitget") }}
+)
+, oi_metrics as (
+    {{ get_cex_futures_oi_metrics("bitget") }}
+)
 select
     price.date
     -- price data
@@ -57,6 +66,9 @@ select
 
     -- CEX Metrics
     , cex_metrics.spot_volume
+    , spot_txns.trade_count as spot_txns
+    , perp_metrics.perp_volume
+    , oi_metrics.open_interest
 
     -- timestamp columns
     , sysdate() as created_on
@@ -65,6 +77,9 @@ from price
 left join revenue_data using(date)
 left join supply_data using(date)
 left join cex_metrics using(date)
+left join spot_txns using(date)
+left join perp_metrics using(date)
+left join oi_metrics using(date)
 where true
 {{ ez_metrics_incremental('price.date', backfill_date) }}
 and price.date > TO_DATE('2024-06-30','YYYY-MM-DD')

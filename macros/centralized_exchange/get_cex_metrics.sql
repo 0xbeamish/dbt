@@ -8,6 +8,17 @@ where market = '{{cex}}'
 group by 1
 {% endmacro %}
 
+{% macro get_cex_spot_trades(cex) %}
+
+select
+    date
+    , sum(total_trades) as trade_count
+from {{ ref("fact_centralized_exchange_ohlcv_cleaned") }}
+where market = '{{cex}}'
+group by 1
+
+{% endmacro %}
+
 {% macro get_cex_futures_metrics(cex) %}
 
 select

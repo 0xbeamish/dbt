@@ -21,14 +21,19 @@ with
 cex_metrics as (
     {{ get_cex_metrics("bitstamp") }}
 )
+, spot_txns as (
+    {{ get_cex_spot_trades("bitstamp") }}
+)
 
 select
     date
     , spot_volume
+    , spot_txns.trade_count as spot_txns
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from cex_metrics
+left join spot_txns using(date)
 where true
 {{ ez_metrics_incremental('date', backfill_date) }}
 and date < to_date(sysdate())

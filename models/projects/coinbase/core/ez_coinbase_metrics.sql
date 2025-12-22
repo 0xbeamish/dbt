@@ -112,6 +112,9 @@ with
             , total_economic_activity
         from {{ ref("ez_base_metrics") }}
     )
+    , spot_txns as (
+        {{ get_cex_spot_trades("coinbase") }}
+    )
 select
     date_spine.date as date
     , file_name
@@ -187,6 +190,7 @@ select
     , cex_metrics.spot_volume
     , perp_metrics.perp_volume
     , oi_metrics.open_interest
+    , spot_txns.trade_count as spot_txns
 
     -- Non-GAAP Metrics
     , coinbase_seed_metrics.consumer_trading_volume as eq_consumer_volume
@@ -221,6 +225,7 @@ left join equity_data using(date)
 left join annualized_growth_values using(date)
 left join coinbase_seed_metrics using(date)
 left join total_economic_activity using(date)
+left join spot_txns using(date)
 where true 
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
