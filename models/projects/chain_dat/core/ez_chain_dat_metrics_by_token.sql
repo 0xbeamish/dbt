@@ -1,0 +1,330 @@
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="chain_dat",
+        database="chain_dat",
+        schema="core",
+        alias="ez_metrics_by_token",
+        incremental_strategy="merge",
+        unique_key=["date", "token"],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=false,
+        tags=["dat_ez_metrics"],
+    )
+}}
+
+{% set backfill_date = var("backfill_date", none) %}
+
+with date_spine as (
+    select date
+    from {{ ref('dim_date_spine') }}
+    where date >= '2024-01-01'
+    and date <= to_date(sysdate())
+    and dayofweek(date) not in (0, 6)
+)
+
+-- Price CTEs
+, eth_price as (
+    {{ get_coingecko_price_with_current_day('ethereum') }}
+)
+
+, btc_price as (
+    {{ get_coingecko_price_with_current_day('bitcoin') }}
+)
+
+, sol_price as (
+    {{ get_coingecko_price_with_current_day('solana') }}
+)
+
+, bnb_price as (
+    {{ get_coingecko_price_with_current_day('binancecoin') }}
+)
+
+, hype_price as (
+    {{ get_coingecko_price_with_current_day('hyperliquid') }}
+)
+
+-- Supply CTEs
+, eth_supply as (
+    select
+        date
+        , circulating_supply_native
+    from {{ ref('ez_ethereum_metrics') }}
+)
+
+, btc_supply as (
+    select
+        date
+        , circulating_supply_native
+    from {{ ref('ez_bitcoin_metrics') }}
+)
+
+, sol_supply as (
+    select
+        date
+        , circulating_supply as circulating_supply_native
+    from {{ ref('fact_solana_supply_data') }}
+)
+
+, bnb_supply as (
+    select
+        date
+        , circulating_supply_native
+    from {{ ref('ez_bsc_metrics') }}
+)
+
+, hype_supply as (
+    select
+        date
+        , circulating_supply_native
+    from {{ ref('fact_hyperliquid_supply_data') }}
+)
+
+-- ETH DAT CTEs
+, bmnr as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_bmnr_metrics') }}
+)
+
+, sbet as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_sbet_metrics') }}
+)
+
+, ethz as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_ethz_metrics') }}
+)
+
+, ethm as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_ethm_metrics') }}
+)
+
+, btbt as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_btbt_metrics') }}
+)
+
+, btcs as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_btcs_metrics') }}
+)
+
+, fgnx as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_fgnexus_metrics') }}
+)
+
+-- BTC DAT CTEs
+, microstrategy as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_microstrategy_metrics') }}
+)
+
+, metaplanet as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_metaplanet_metrics') }}
+)
+
+, cep as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_cep_metrics') }}
+)
+
+, bstr as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_bstr_metrics') }}
+)
+
+, naka as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_naka_metrics') }}
+)
+
+-- SOL DAT CTEs
+, dfdv as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_dfdv_metrics') }}
+)
+
+, upxi as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_upxi_metrics') }}
+)
+
+, helius_dat as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_helius_dat_metrics') }}
+)
+
+, forward_industries as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_forward_industries_metrics') }}
+)
+
+, sharps_technology as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_sharps_technology_metrics') }}
+)
+
+-- BNB DAT CTEs
+, bnc as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_bnc_metrics') }}
+)
+
+-- HYPE DAT CTEs
+, hyperion_defi as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_hyperion_defi_metrics') }}
+)
+
+, hyperliquid_strategies as (
+    select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
+    from {{ ref('ez_hyperliquid_strategies_metrics') }}
+)
+
+-- ETH DAT Aggregation
+, eth_dat as (
+    select
+        date_spine.date
+        , 'ETH' as token
+        , coalesce(bmnr.mc, 0) + coalesce(sbet.mc, 0) + coalesce(ethz.mc, 0) + coalesce(ethm.mc, 0) + coalesce(btbt.mc, 0) + coalesce(btcs.mc, 0) + coalesce(fgnx.mc, 0) as mc
+        , coalesce(bmnr.fully_diluted_market_cap, 0) + coalesce(sbet.fully_diluted_market_cap, 0) + coalesce(ethz.fully_diluted_market_cap, 0) + coalesce(ethm.fully_diluted_market_cap, 0) + coalesce(btbt.fully_diluted_market_cap, 0) + coalesce(btcs.fully_diluted_market_cap, 0) + coalesce(fgnx.fully_diluted_market_cap, 0) as fully_diluted_market_cap
+        , coalesce(bmnr.nav, 0) + coalesce(sbet.nav, 0) + coalesce(ethz.nav, 0) + coalesce(ethm.nav, 0) + coalesce(btbt.nav, 0) + coalesce(btcs.nav, 0) + coalesce(fgnx.nav, 0) as nav
+        , coalesce(bmnr.num_of_tokens, 0) + coalesce(sbet.num_of_tokens, 0) + coalesce(ethz.num_of_tokens, 0) + coalesce(ethm.num_of_tokens, 0) + coalesce(btbt.num_of_tokens, 0) + coalesce(btcs.num_of_tokens, 0) + coalesce(fgnx.num_of_tokens, 0) as num_of_tokens
+        , coalesce(bmnr.share_volume, 0) + coalesce(sbet.share_volume, 0) + coalesce(ethz.share_volume, 0) + coalesce(ethm.share_volume, 0) + coalesce(btbt.share_volume, 0) + coalesce(btcs.share_volume, 0) + coalesce(fgnx.share_volume, 0) as share_volume
+        , eth_price.price as token_price
+        , eth_supply.circulating_supply_native
+    from date_spine
+    left join bmnr on date_spine.date = bmnr.date
+    left join sbet on date_spine.date = sbet.date
+    left join ethz on date_spine.date = ethz.date
+    left join ethm on date_spine.date = ethm.date
+    left join btbt on date_spine.date = btbt.date
+    left join btcs on date_spine.date = btcs.date
+    left join fgnx on date_spine.date = fgnx.date
+    left join eth_price on date_spine.date = eth_price.date
+    left join eth_supply on date_spine.date = eth_supply.date
+)
+
+-- BTC DAT Aggregation
+, btc_dat as (
+    select
+        date_spine.date
+        , 'BTC' as token
+        , coalesce(microstrategy.mc, 0) + coalesce(metaplanet.mc, 0) + coalesce(cep.mc, 0) + coalesce(bstr.mc, 0) + coalesce(naka.mc, 0) as mc
+        , coalesce(microstrategy.fully_diluted_market_cap, 0) + coalesce(metaplanet.fully_diluted_market_cap, 0) + coalesce(cep.fully_diluted_market_cap, 0) + coalesce(bstr.fully_diluted_market_cap, 0) + coalesce(naka.fully_diluted_market_cap, 0) as fully_diluted_market_cap
+        , coalesce(microstrategy.nav, 0) + coalesce(metaplanet.nav, 0) + coalesce(cep.nav, 0) + coalesce(bstr.nav, 0) + coalesce(naka.nav, 0) as nav
+        , coalesce(microstrategy.num_of_tokens, 0) + coalesce(metaplanet.num_of_tokens, 0) + coalesce(cep.num_of_tokens, 0) + coalesce(bstr.num_of_tokens, 0) + coalesce(naka.num_of_tokens, 0) as num_of_tokens
+        , coalesce(microstrategy.share_volume, 0) + coalesce(metaplanet.share_volume, 0) + coalesce(cep.share_volume, 0) + coalesce(bstr.share_volume, 0) + coalesce(naka.share_volume, 0) as share_volume
+        , btc_price.price as token_price
+        , btc_supply.circulating_supply_native
+    from date_spine
+    left join microstrategy on date_spine.date = microstrategy.date
+    left join metaplanet on date_spine.date = metaplanet.date
+    left join cep on date_spine.date = cep.date
+    left join bstr on date_spine.date = bstr.date
+    left join naka on date_spine.date = naka.date
+    left join btc_price on date_spine.date = btc_price.date
+    left join btc_supply on date_spine.date = btc_supply.date
+)
+
+-- SOL DAT Aggregation
+, sol_dat as (
+    select
+        date_spine.date
+        , 'SOL' as token
+        , coalesce(dfdv.mc, 0) + coalesce(upxi.mc, 0) + coalesce(helius_dat.mc, 0) + coalesce(forward_industries.mc, 0) + coalesce(sharps_technology.mc, 0) as mc
+        , coalesce(dfdv.fully_diluted_market_cap, 0) + coalesce(upxi.fully_diluted_market_cap, 0) + coalesce(helius_dat.fully_diluted_market_cap, 0) + coalesce(forward_industries.fully_diluted_market_cap, 0) + coalesce(sharps_technology.fully_diluted_market_cap, 0) as fully_diluted_market_cap
+        , coalesce(dfdv.nav, 0) + coalesce(upxi.nav, 0) + coalesce(helius_dat.nav, 0) + coalesce(forward_industries.nav, 0) + coalesce(sharps_technology.nav, 0) as nav
+        , coalesce(dfdv.num_of_tokens, 0) + coalesce(upxi.num_of_tokens, 0) + coalesce(helius_dat.num_of_tokens, 0) + coalesce(forward_industries.num_of_tokens, 0) + coalesce(sharps_technology.num_of_tokens, 0) as num_of_tokens
+        , coalesce(dfdv.share_volume, 0) + coalesce(upxi.share_volume, 0) + coalesce(helius_dat.share_volume, 0) + coalesce(forward_industries.share_volume, 0) + coalesce(sharps_technology.share_volume, 0) as share_volume
+        , sol_price.price as token_price
+        , sol_supply.circulating_supply_native
+    from date_spine
+    left join dfdv on date_spine.date = dfdv.date
+    left join upxi on date_spine.date = upxi.date
+    left join helius_dat on date_spine.date = helius_dat.date
+    left join forward_industries on date_spine.date = forward_industries.date
+    left join sharps_technology on date_spine.date = sharps_technology.date
+    left join sol_price on date_spine.date = sol_price.date
+    left join sol_supply on date_spine.date = sol_supply.date
+)
+
+-- BNB DAT Aggregation
+, bnb_dat as (
+    select
+        date_spine.date
+        , 'BNB' as token
+        , coalesce(bnc.mc, 0) as mc
+        , coalesce(bnc.fully_diluted_market_cap, 0) as fully_diluted_market_cap
+        , coalesce(bnc.nav, 0) as nav
+        , coalesce(bnc.num_of_tokens, 0) as num_of_tokens
+        , coalesce(bnc.share_volume, 0) as share_volume
+        , bnb_price.price as token_price
+        , bnb_supply.circulating_supply_native
+    from date_spine
+    left join bnc on date_spine.date = bnc.date
+    left join bnb_price on date_spine.date = bnb_price.date
+    left join bnb_supply on date_spine.date = bnb_supply.date
+)
+
+-- HYPE DAT Aggregation
+, hype_dat as (
+    select
+        date_spine.date
+        , 'HYPE' as token
+        , coalesce(hyperion_defi.mc, 0) + coalesce(hyperliquid_strategies.mc, 0) as mc
+        , coalesce(hyperion_defi.fully_diluted_market_cap, 0) + coalesce(hyperliquid_strategies.fully_diluted_market_cap, 0) as fully_diluted_market_cap
+        , coalesce(hyperion_defi.nav, 0) + coalesce(hyperliquid_strategies.nav, 0) as nav
+        , coalesce(hyperion_defi.num_of_tokens, 0) + coalesce(hyperliquid_strategies.num_of_tokens, 0) as num_of_tokens
+        , coalesce(hyperion_defi.share_volume, 0) + coalesce(hyperliquid_strategies.share_volume, 0) as share_volume
+        , hype_price.price as token_price
+        , hype_supply.circulating_supply_native
+    from date_spine
+    left join hyperion_defi on date_spine.date = hyperion_defi.date
+    left join hyperliquid_strategies on date_spine.date = hyperliquid_strategies.date
+    left join hype_price on date_spine.date = hype_price.date
+    left join hype_supply on date_spine.date = hype_supply.date
+)
+
+-- Union all token DATs
+, all_dats as (
+    select * from eth_dat
+    union all
+    select * from btc_dat
+    union all
+    select * from sol_dat
+    union all
+    select * from bnb_dat
+    union all
+    select * from hype_dat
+)
+
+select 
+    date
+    , token
+    
+    -- Aggregate fdm_nav = DATs Fully Diluted Market Cap / DATs NAV
+    , coalesce(fully_diluted_market_cap / nullif(nav, 0), 0) as fdm_nav
+    
+    -- % of Circulating Supply held by DATs
+    , coalesce(num_of_tokens / nullif(circulating_supply_native, 0), 0) as pct_supply_held_by_dats
+    
+    -- Total metrics
+    , nav
+    , share_volume
+    , mc
+    , fully_diluted_market_cap
+    , num_of_tokens
+    
+    -- Supporting metrics
+    , token_price
+    , circulating_supply_native
+from all_dats
+where true
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}
