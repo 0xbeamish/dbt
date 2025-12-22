@@ -69,10 +69,12 @@ bridge_flows_metrics as (
     FROM {{ ref("dim_date_spine") }}
     WHERE date between '2014-04-13' AND to_date(sysdate()) -- Dev data goes back to 2014
 )
-, application_fees AS (
+, protocol_datahub_data AS (
     SELECT 
         DATE_TRUNC(DAY, date) AS date 
         , SUM(COALESCE(fees, 0)) AS application_fees
+        , SUM(lending_deposits) AS lending_deposits
+        , SUM(lending_loans) AS lending_loans
     FROM {{ ref("ez_protocol_datahub_by_chain") }}
     WHERE chain = 'avalanche'
     GROUP BY 1
@@ -115,7 +117,7 @@ select
     , p2p_transfer_volume
     , coalesce(artemis_stablecoin_transfer_volume, 0) - coalesce(stablecoin_data.p2p_stablecoin_transfer_volume, 0) as non_p2p_stablecoin_transfer_volume
     , coalesce(dune_dex_volumes_avalanche_c.dex_volumes, 0) + coalesce(nft_trading_volume, 0) + coalesce(p2p_transfer_volume, 0) as settlement_volume
-    , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
+    , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(protocol_datahub_data.application_fees, 0) as total_economic_activity
     
     --Fee Data
     , fees_native
@@ -165,6 +167,9 @@ select
     , bridge_flows_metrics.outflow
     , bridge_daa
 
+    , protocol_datahub_data.lending_deposits as chain_lending_deposits
+    , protocol_datahub_data.lending_loans as chain_lending_loans
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -185,7 +190,7 @@ left join bridge_daa_metrics on staking_data.date = bridge_daa_metrics.date
 left join bridge_flows_metrics on staking_data.date = bridge_flows_metrics.date
 left join avalanche_c_dex_volumes as dune_dex_volumes_avalanche_c on staking_data.date = dune_dex_volumes_avalanche_c.date
 left join issued_supply_metrics on staking_data.date = issued_supply_metrics.date
-left join application_fees on staking_data.date = application_fees.date
+left join protocol_datahub_data on staking_data.date = protocol_datahub_data.date
 where true
 {{ ez_metrics_incremental("staking_data.date", backfill_date) }}
 and staking_data.date < to_date(sysdate())

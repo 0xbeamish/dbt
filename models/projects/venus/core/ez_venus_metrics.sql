@@ -18,17 +18,11 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 WITH
-    date_spine AS ( 
-        SELECT date
-        FROM {{ ref("dim_date_spine") }}
-        WHERE date >= '2020-11-24'
-        AND date < to_date(sysdate())
-    )
-    , venus_by_chain AS (
+    venus_by_chain AS (
         {{
             dbt_utils.union_relations(
                 relations=[
-                    ref("fact_venus_v4_lending_bsc_gold"),
+                    ref("fact_venus_v4_lending_bsc"),
                 ],
             )
         }}
@@ -38,6 +32,9 @@ WITH
             date
             , sum(daily_borrows_usd) as daily_borrows_usd
             , sum(daily_supply_usd) as daily_supply_usd
+            , sum(tvl) as tvl
+            , sum(interest_rate_fees) as lending_interest_fees
+            , sum(reserve_factor_fees) as revenue
         FROM venus_by_chain
         GROUP BY 1
     )
@@ -49,9 +46,12 @@ WITH
         FROM {{ ref("fact_venus_token_incentives") }}
     )
     , market_data AS ({{ get_coingecko_metrics("venus") }})
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=["venus_metrics", "market_data", "token_incentives"]) }}
+    )
 
 SELECT
-    date_spine.date
+    ds.date
     , 'venus' as artemis_id
 
     -- Standardized Metrics
@@ -65,9 +65,14 @@ SELECT
     -- Usage Data
     , venus_metrics.daily_borrows_usd as lending_loans
     , venus_metrics.daily_supply_usd as lending_deposits
+    , venus_metrics.tvl as tvl
 
     -- Financial Statements 
+    , venus_metrics.lending_interest_fees
+    , venus_metrics.lending_interest_fees as fees
+    , venus_metrics.revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
+    , coalesce(venus_metrics.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
     -- Turnover Data
     , market_data.token_turnover_circulating
@@ -76,11 +81,11 @@ SELECT
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM date_spine
+FROM date_spine ds
 LEFT JOIN venus_metrics USING (date)
 LEFT JOIN token_incentives USING (date)
 LEFT JOIN market_data USING (date)
 WHERE true
-{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
-AND date_spine.date < to_date(sysdate())
+{{ ez_metrics_incremental("ds.date", backfill_date) }}
+AND ds.date < to_date(sysdate())
 

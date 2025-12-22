@@ -18,24 +18,15 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with
-    compound_by_chain as (
-        {{
-            dbt_utils.union_relations(
-                relations=[
-                    ref("fact_compound_lending_arbitrum_gold"),
-                    ref("fact_compound_lending_base_gold"),
-                    ref("fact_compound_lending_ethereum_gold"),
-                    ref("fact_compound_lending_polygon_gold"),
-                ],
-            )
-        }}
-    )
-    , compound_metrics as (
-        select
-            date
-            , sum(daily_borrows_usd) as daily_borrows_usd
-            , sum(daily_supply_usd) as daily_supply_usd
-        from compound_by_chain
+    compound_metrics as (
+        SELECT 
+            date,
+            sum(daily_borrows_usd) as lending_loans,
+            sum(daily_supply_usd) as lending_deposits,
+            sum(tvl) as tvl,
+            sum(interest_rate_fees) as lending_interest_fees,
+            sum(reserve_factor_fees) as revenue,
+        from {{ ref("fact_compound_lending_by_date_token_chain") }}
         group by 1
     )
     , price_data as ({{ get_coingecko_metrics("compound-governance-token") }})
@@ -45,9 +36,11 @@ with
             total_usd_value as token_incentives
         from {{ref('fact_compound_token_incentives')}}
     )
-
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=["compound_metrics", "price_data", "token_incentives"]) }}
+    )
 select
-    compound_metrics.date
+    ds.date
     , 'compound' as artemis_id
 
     -- Standardized metrics
@@ -58,20 +51,23 @@ select
     , price_data.token_volume as token_volume
 
     -- Usage Metrics
-    , compound_metrics.daily_borrows_usd as lending_loans
-    , compound_metrics.daily_supply_usd as lending_deposits
+    , compound_metrics.lending_loans
+    , compound_metrics.lending_deposits
+    , compound_metrics.tvl
 
     -- Financial Metrics
+    , compound_metrics.lending_interest_fees
+    , compound_metrics.lending_interest_fees as fees
+    , compound_metrics.revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
-
+    , coalesce(compound_metrics.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from compound_metrics
-left join price_data
-    on compound_metrics.date = price_data.date
-left join token_incentives
-    on compound_metrics.date = token_incentives.date
+from date_spine ds
+left join compound_metrics using (date)
+left join price_data using (date)
+left join token_incentives using (date)
 where true
-{{ ez_metrics_incremental('compound_metrics.date', backfill_date) }}
-and compound_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

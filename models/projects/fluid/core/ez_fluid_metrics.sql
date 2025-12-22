@@ -75,7 +75,7 @@ select
     , sm.spot_volume as spot_volume
 
     -- Fee Metrics
-    , lm.interest_fees as lending_fees
+    , lm.interest_fees as lending_interest_fees
     , lm.interest_fees as fees
     -- TODO Add spot_fees and fees metric
     , ti.token_incentives as token_incentives

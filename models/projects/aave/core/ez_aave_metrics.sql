@@ -213,7 +213,7 @@ SELECT
     , liquidation_data.liquidation_bonus AS lending_liquidation_bonus
 
     -- Fee Data
-    , aave_key_lending_metrics.interest_rate_fees AS interest_rate_fees
+    , aave_key_lending_metrics.interest_rate_fees AS lending_interest_fees
     , aave_key_lending_metrics.supply_side_deposit_revenue AS deposit_fees
     , aave_flashloan_fees.flashloan_fees
     , gho_treasury_revenue.gho_revenue AS gho_fees

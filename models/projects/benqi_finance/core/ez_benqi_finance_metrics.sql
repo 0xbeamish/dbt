@@ -22,7 +22,7 @@ with
         {{
             dbt_utils.union_relations(
                 relations=[
-                    ref("fact_benqi_avalanche_borrows_deposits_gold"),
+                    ref("fact_benqi_avalanche_borrows_deposits"),
                 ],
             )
         }}
@@ -32,13 +32,19 @@ with
             date
             , coalesce(sum(daily_borrows_usd), 0) as daily_borrows_usd
             , coalesce(sum(daily_supply_usd), 0) as daily_supply_usd
+            , coalesce(sum(tvl), 0) as tvl
+            , coalesce(sum(interest_rate_fees), 0) as interest_rate_fees
+            , coalesce(sum(reserve_factor_fees), 0) as revenue
         from benqi_by_chain
         group by 1
     )
     , market_metrics as ({{ get_coingecko_metrics("benqi") }})
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=["benqi_metrics", "market_metrics"])}}
+    )
 
 select
-    benqi_metrics.date
+    ds.date
     , 'benqi_finance' as artemis_id
 
     -- Standardized Metrics
@@ -52,6 +58,14 @@ select
     -- Usage Data
     , benqi_metrics.daily_borrows_usd as lending_loans
     , benqi_metrics.daily_supply_usd as lending_deposits
+    , benqi_metrics.tvl
+    
+    -- Fee metrics
+    , benqi_metrics.interest_rate_fees as lending_interest_fees
+    , benqi_metrics.interest_rate_fees as fees
+    
+    -- Financial Metrics
+    , benqi_metrics.revenue
 
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_fdv
@@ -60,9 +74,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from benqi_metrics
-left join market_metrics
-    on benqi_metrics.date = market_metrics.date
+from 
+    date_spine ds
+left join benqi_metrics using (date)
+left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('benqi_metrics.date', backfill_date) }}
-and benqi_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

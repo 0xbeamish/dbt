@@ -155,6 +155,15 @@ WITH
         QUALIFY date = date_trunc(month, date) -- Can toggle here if we want to make this quarterly
     )
     , stablecoin_fees_data AS ({{ get_stablecoin_fees("ethereum") }})
+    , protocol_datahub_data AS (
+        SELECT
+            date,
+            sum(lending_deposits) as lending_deposits,
+            sum(lending_loans) as lending_loans,
+        FROM {{ ref("fact_protocol_datahub_by_chain_gold") }}
+        WHERE chain = 'ethereum'
+        GROUP BY 1
+    )
 
 select
     date_spine.date
@@ -296,6 +305,10 @@ select
     , stablecoin_fees_data.median_stablecoin_fees
     , stablecoin_fees_data.median_stablecoin_fees_native
 
+    -- Lending Data
+    , protocol_datahub_data.lending_deposits as chain_lending_deposits
+    , protocol_datahub_data.lending_loans as chain_lending_loans
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -323,6 +336,7 @@ LEFT JOIN application_fees USING (date)
 LEFT JOIN avg_tx_value avg USING (date)
 LEFT JOIN net_emissions_holder_revenue USING (date)
 LEFT JOIN stablecoin_fees_data USING (date)
+LEFT JOIN protocol_datahub_data USING (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())

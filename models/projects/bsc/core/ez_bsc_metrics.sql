@@ -71,6 +71,15 @@ WITH
         WHERE LOWER(to_address) = LOWER('0x000000000000000000000000000000000000dEaD')
         GROUP BY 1
     )
+    , protocol_datahub_data AS (
+        SELECT
+            date,
+            sum(lending_deposits) as lending_deposits,
+            sum(lending_loans) as lending_loans,
+        FROM {{ ref("fact_protocol_datahub_by_chain_gold") }}
+        WHERE chain = 'bsc'
+        GROUP BY 1
+    )
 SELECT
     date_spine.date
     , 'bsc' AS artemis_id
@@ -158,6 +167,10 @@ SELECT
     , fundamental_data.non_sybil_users
     , fundamental_data.dau_over_100 AS dau_over_100_balance
 
+    -- Lending Data
+    , protocol_datahub_data.lending_deposits as chain_lending_deposits
+    , protocol_datahub_data.lending_loans as chain_lending_loans
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -175,6 +188,7 @@ LEFT JOIN staked_eth_metrics USING (date)
 LEFT JOIN supply_data USING (date)
 LEFT JOIN burns USING (date)
 LEFT JOIN burns_supply_data USING (date)
+LEFT JOIN protocol_datahub_data USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

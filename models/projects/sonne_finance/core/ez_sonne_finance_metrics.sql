@@ -22,8 +22,8 @@ with
         {{
             dbt_utils.union_relations(
                 relations=[
-                    ref("fact_sonne_base_borrows_deposits_gold"),
-                    ref("fact_sonne_optimism_borrows_deposits_gold"),
+                    ref("fact_sonne_base_borrows_deposits"),
+                    ref("fact_sonne_optimism_borrows_deposits"),
                 ],
             )
         }}
@@ -33,12 +33,18 @@ with
             date
             , sum(daily_borrows_usd) as daily_borrows_usd
             , sum(daily_supply_usd) as daily_supply_usd
+            , sum(tvl) as tvl
+            , sum(interest_rate_fees) as interest_rate_fees
+            , sum(reserve_factor_fees) as revenue
         from sonne_by_chain
         group by 1
     )
     , price_data as ({{ get_coingecko_metrics("sonne-finance") }})
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=["sonne_metrics", "price_data"]) }}
+    )
 select
-    sonne_metrics.date
+    ds.date
     , 'sonne' as artemis_id
 
     --Market Data
@@ -47,16 +53,27 @@ select
     , price_data.fdmc
 
     --Usage Data
-    , sonne_metrics.daily_borrows_usd as lending_loans
-    , sonne_metrics.daily_supply_usd as lending_deposits
+
+    -- Sonne finance was hacked on 2024-05-13. For some reason the contracts still return values so must hardcode 0 post-hack
+
+    , case when ds.date <= '2024-05-13' then sonne_metrics.daily_borrows_usd else 0 end as lending_loans
+    , case when ds.date <= '2024-05-13' then sonne_metrics.daily_supply_usd else 0 end as lending_deposits
+    , case when ds.date <= '2024-05-13' then sonne_metrics.tvl else 0 end as tvl
+
+    --Fee Metrics
+    , case when ds.date <= '2024-05-13' then sonne_metrics.interest_rate_fees else 0 end as lending_interest_fees
+    , case when ds.date <= '2024-05-13' then sonne_metrics.interest_rate_fees else 0 end as fees
+    
+    --Financial Metrics
+    , case when ds.date <= '2024-05-13' then sonne_metrics.revenue else 0 end as revenue
 
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from sonne_metrics
-left join price_data
-    on sonne_metrics.date = price_data.date
+from date_spine ds
+left join sonne_metrics using (date)
+left join price_data using (date)
 where true
-{{ ez_metrics_incremental('sonne_metrics.date', backfill_date) }}
-and sonne_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

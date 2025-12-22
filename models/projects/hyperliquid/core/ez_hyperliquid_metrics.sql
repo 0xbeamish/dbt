@@ -160,6 +160,15 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_daily_dex_volumes") }}
     group by date
 )
+, protocol_datahub_data as (
+    select
+        date,
+        sum(lending_deposits) as lending_deposits,
+        sum(lending_loans) as lending_loans,
+    from {{ ref("fact_protocol_datahub_by_chain_gold") }}
+    where chain = 'hyperevm'
+    group by 1
+)
 select
     date_spine.date
     , 'hyperliquid' as artemis_id
@@ -218,6 +227,10 @@ select
     , first_principles_supply_data.premine_unlocks_native
     , hyperliquid_api_supply_data.circulating_supply_native
 
+    -- Lending Data
+    , protocol_datahub_data.lending_deposits as chain_lending_deposits
+    , protocol_datahub_data.lending_loans as chain_lending_loans
+
     -- Token Turnover
     , market_metrics.token_turnover_fdv
     , market_metrics.token_turnover_circulating
@@ -254,6 +267,7 @@ left join open_interest_data using(date)
 left join oi_and_funding_data using(date)
 left join liquidation_data using(date)
 left join chain_spot_volume_data using(date)
+left join protocol_datahub_data using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

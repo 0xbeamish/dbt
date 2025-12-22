@@ -11,16 +11,17 @@
 
 with
     compound_by_chain as (
-        {{
-            dbt_utils.union_relations(
-                relations=[
-                    ref("fact_compound_lending_arbitrum_gold"),
-                    ref("fact_compound_lending_base_gold"),
-                    ref("fact_compound_lending_ethereum_gold"),
-                    ref("fact_compound_lending_polygon_gold"),
-                ],
-            )
-        }}
+        SELECT 
+            date,
+            chain,
+            sum(daily_borrows_usd) as daily_borrows_usd,
+            sum(daily_supply_usd) as daily_supply_usd,
+            sum(tvl) as tvl,
+            sum(interest_rate_fees) as interest_rate_fees,
+            sum(reserve_factor_fees) as reserve_factor_fees,
+            max(borrow_apr) as borrow_apr
+        from {{ ref("fact_compound_lending_by_date_token_chain") }}
+        group by 1, 2
     ),
     token_incentives as (
         select
@@ -39,11 +40,15 @@ select
     -- Usage Metrics
     , compound_by_chain.daily_borrows_usd as lending_loans
     , compound_by_chain.daily_supply_usd as lending_deposits
+    , compound_by_chain.tvl
 
     -- Financial Metrics
+    , compound_by_chain.interest_rate_fees as lending_interest_fees
+    , compound_by_chain.interest_rate_fees as fees
+    , compound_by_chain.reserve_factor_fees as revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
+    , coalesce(compound_by_chain.reserve_factor_fees, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
+    
 from compound_by_chain
-left join token_incentives
-    on compound_by_chain.date = token_incentives.date
-   and compound_by_chain.chain = token_incentives.chain
+left join token_incentives using (date, chain)
 where compound_by_chain.date < to_date(sysdate())

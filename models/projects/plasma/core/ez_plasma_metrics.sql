@@ -49,6 +49,16 @@ stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("plasma", backfill_date) 
     where date >= '2025-08-31'
     and date < to_date(sysdate())
 )
+
+, protocol_datahub_data AS (
+    SELECT
+        date,
+        sum(lending_deposits) as lending_deposits,
+        sum(lending_loans) as lending_loans,
+    FROM {{ ref("fact_protocol_datahub_by_chain_gold") }}
+    WHERE chain = 'plasma'
+    GROUP BY 1
+)
 select
     ds.date
     , 'plasma' as artemis_id
@@ -106,3 +116,5 @@ left join fundamental_data f using (date)
 left join stablecoin_data sb using (date)
 left join supply_data sd using (date)
 left join market_data md using (date)
+left join protocol_datahub_data using (date)
+where ds.date < to_date(sysdate())

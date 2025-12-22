@@ -14,7 +14,7 @@ with
         {{
             dbt_utils.union_relations(
                 relations=[
-                    ref("fact_moonwell_base_borrows_deposits_gold"),
+                    ref("fact_moonwell_base_borrows_deposits"),
                 ],
             )
         }}

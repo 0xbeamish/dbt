@@ -59,6 +59,15 @@ WITH
     )
 
     , stablecoin_fees_data AS ({{ get_stablecoin_fees("base") }})
+    , protocol_datahub_data AS (
+        SELECT
+            date,
+            sum(lending_deposits) as lending_deposits,
+            sum(lending_loans) as lending_loans,
+        FROM {{ ref("fact_protocol_datahub_by_chain_gold") }}
+        WHERE chain = 'base'
+        GROUP BY 1
+    )
 
     , application_fees AS (
         select 
@@ -148,6 +157,10 @@ SELECT
     , stablecoin_fees_data.median_stablecoin_fees_native
     , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
 
+    -- Lending Data
+    , protocol_datahub_data.lending_deposits as chain_lending_deposits
+    , protocol_datahub_data.lending_loans as chain_lending_loans
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -167,6 +180,7 @@ LEFT JOIN base_dex_volumes USING (date)
 LEFT JOIN adjusted_dau_metrics USING (date)
 LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
 LEFT JOIN stablecoin_fees_data on date_spine.date = stablecoin_fees_data.date
+LEFT JOIN protocol_datahub_data on date_spine.date = protocol_datahub_data.date
 LEFT JOIN application_fees on date_spine.date = application_fees.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}

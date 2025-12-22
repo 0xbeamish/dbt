@@ -90,6 +90,16 @@ with
         from {{ ref("fact_arbitrum_revenue") }}
     )
 
+    , protocol_datahub_data AS (
+        SELECT
+            date,
+            sum(lending_deposits) as lending_deposits,
+            sum(lending_loans) as lending_loans,
+        FROM {{ ref("fact_protocol_datahub_by_chain_gold") }}
+        WHERE chain = 'arbitrum'
+        GROUP BY 1
+    )
+
 select
     date_spine.date
     , 'arbitrum' as artemis_id
@@ -195,6 +205,10 @@ select
     , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity  
     , avg.avg_tx_value AS average_transaction_value
 
+    -- Lending Data
+    , protocol_datahub_data.lending_deposits as chain_lending_deposits
+    , protocol_datahub_data.lending_loans as chain_lending_loans
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -220,6 +234,7 @@ left join foundation_owned_supply using (date)
 left join application_fees using (date)
 left join avg_tx_value avg using (date)
 left join revenue using (date)
+left join protocol_datahub_data using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 and date_spine.date < to_date(sysdate())
