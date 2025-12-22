@@ -38,7 +38,7 @@ WITH facilitators AS (
         {% endif %}
 )
 , token_prices AS (
-    {{ get_multiple_coingecko_price_with_latest("solana") }}
+    {{ get_coingecko_prices_on_chains(['solana']) }}
 )
 
 SELECT
@@ -58,9 +58,9 @@ INNER JOIN facilitators f
 LEFT JOIN token_prices p 
     ON ft.block_timestamp::date = p.date 
     AND lower(ft.token_address) = LOWER(p.contract_address)
-LEFT JOIN {{ ref('dim_flipside_contracts') }} token_meta
+    AND p.chain = 'solana'
+LEFT JOIN {{ ref('dim_flipside_solana_contracts') }} token_meta
     ON lower(ft.token_address) = LOWER(token_meta.address)
-    AND token_meta.chain = 'solana'
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY ft.tx_hash, ft.token_address, ft.from_address, ft.to_address, ft.amount_native * COALESCE(p.price, 0)
     ORDER BY ft.block_timestamp DESC
