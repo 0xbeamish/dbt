@@ -196,17 +196,17 @@ with
                 when sym in (
                     'BNB','AVAX','NEAR','SUI','SEI','APT','ATOM','DOT','TON','ADA',
                     'TRX','ICP','LTC','BCH','XLM','STX','MINA','CFX','BERA'
-                ) then 'L1s'
+                ) then 'L1'
 
                 /* ===== L2s ===== */
                 when sym in ('OP','ARB','STRK','ZK','BLAST','LINEA','BASE','MNT')
-                then 'L2s'
+                then 'L2'
 
                 /* ===== DeFi ===== */
                 when sym in (
                     'AAVE','UNI','COMP','MKR','CRV','SNX','PENDLE','MORPHO',
                     'LDO','RUNE','GMX','SUSHI','BAL','ENA'
-                ) then 'DeFi'
+                ) then 'Lending/Borrowing'
 
                 /* ===== Memecoins ===== */
                 when sym in (
