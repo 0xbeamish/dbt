@@ -101,8 +101,8 @@ column_definitions:
     description: "The total value of warrants in USD"
 
 models:
-  - name: ez_cep_metrics
-    description: "This table stores metrics for the CEP protocol"
+  - name: ez_xxi_metrics
+    description: "This table stores metrics for the XXI protocol"
     columns:
       - *convertible_debt
       - *convertible_debt_shares

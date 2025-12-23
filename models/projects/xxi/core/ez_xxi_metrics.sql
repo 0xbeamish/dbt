@@ -1,8 +1,8 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="CEP",
-        database="CEP",
+        snowflake_warehouse="xxi",
+        database="xxi",
         schema="core",
         alias="ez_metrics",
         incremental_strategy="merge",
@@ -30,7 +30,7 @@ select
     , coalesce(warrent_shares, 0) as warrent_shares
     , num_of_tokens
     , num_of_shares
-    , share_price
+    , price
     , token_price
     , share_volume
     , historical_volatility
@@ -44,7 +44,7 @@ select
      -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from {{ ref('fact_cep_fundamental_metrics') }}
+from {{ ref('fact_xxi_fundamental_metrics') }}
 where true
     and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 {{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

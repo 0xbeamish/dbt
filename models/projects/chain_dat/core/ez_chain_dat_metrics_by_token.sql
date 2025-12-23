@@ -129,9 +129,9 @@ with date_spine as (
     from {{ ref('ez_metaplanet_metrics') }}
 )
 
-, cep as (
+, xxi as (
     select date, mc, nav, num_of_tokens, share_volume, fully_diluted_market_cap
-    from {{ ref('ez_cep_metrics') }}
+    from {{ ref('ez_xxi_metrics') }}
 )
 
 , bstr as (
@@ -216,17 +216,17 @@ with date_spine as (
     select
         date_spine.date
         , 'BTC' as token
-        , coalesce(microstrategy.mc, 0) + coalesce(metaplanet.mc, 0) + coalesce(cep.mc, 0) + coalesce(bstr.mc, 0) + coalesce(naka.mc, 0) as mc
-        , coalesce(microstrategy.fully_diluted_market_cap, 0) + coalesce(metaplanet.fully_diluted_market_cap, 0) + coalesce(cep.fully_diluted_market_cap, 0) + coalesce(bstr.fully_diluted_market_cap, 0) + coalesce(naka.fully_diluted_market_cap, 0) as fully_diluted_market_cap
-        , coalesce(microstrategy.nav, 0) + coalesce(metaplanet.nav, 0) + coalesce(cep.nav, 0) + coalesce(bstr.nav, 0) + coalesce(naka.nav, 0) as nav
-        , coalesce(microstrategy.num_of_tokens, 0) + coalesce(metaplanet.num_of_tokens, 0) + coalesce(cep.num_of_tokens, 0) + coalesce(bstr.num_of_tokens, 0) + coalesce(naka.num_of_tokens, 0) as num_of_tokens
-        , coalesce(microstrategy.share_volume, 0) + coalesce(metaplanet.share_volume, 0) + coalesce(cep.share_volume, 0) + coalesce(bstr.share_volume, 0) + coalesce(naka.share_volume, 0) as share_volume
+        , coalesce(microstrategy.mc, 0) + coalesce(metaplanet.mc, 0) + coalesce(xxi.mc, 0) + coalesce(bstr.mc, 0) + coalesce(naka.mc, 0) as mc
+        , coalesce(microstrategy.fully_diluted_market_cap, 0) + coalesce(metaplanet.fully_diluted_market_cap, 0) + coalesce(xxi.fully_diluted_market_cap, 0) + coalesce(bstr.fully_diluted_market_cap, 0) + coalesce(naka.fully_diluted_market_cap, 0) as fully_diluted_market_cap
+        , coalesce(microstrategy.nav, 0) + coalesce(metaplanet.nav, 0) + coalesce(xxi.nav, 0) + coalesce(bstr.nav, 0) + coalesce(naka.nav, 0) as nav
+        , coalesce(microstrategy.num_of_tokens, 0) + coalesce(metaplanet.num_of_tokens, 0) + coalesce(xxi.num_of_tokens, 0) + coalesce(bstr.num_of_tokens, 0) + coalesce(naka.num_of_tokens, 0) as num_of_tokens
+        , coalesce(microstrategy.share_volume, 0) + coalesce(metaplanet.share_volume, 0) + coalesce(xxi.share_volume, 0) + coalesce(bstr.share_volume, 0) + coalesce(naka.share_volume, 0) as share_volume
         , btc_price.price as token_price
         , btc_supply.circulating_supply_native
     from date_spine
     left join microstrategy on date_spine.date = microstrategy.date
     left join metaplanet on date_spine.date = metaplanet.date
-    left join cep on date_spine.date = cep.date
+    left join xxi on date_spine.date = xxi.date
     left join bstr on date_spine.date = bstr.date
     left join naka on date_spine.date = naka.date
     left join btc_price on date_spine.date = btc_price.date
