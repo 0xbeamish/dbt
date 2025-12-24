@@ -27,8 +27,8 @@ with aggregated as (
 select
     date_spine.date
     , CASE 
-        WHEN aggregated.fraud_flag = 1 THEN 'gamed'
-        WHEN aggregated.fraud_flag = 0 THEN 'real'
+        WHEN aggregated.fraud_flag = 1 THEN 'Gamed'
+        WHEN aggregated.fraud_flag = 0 THEN 'Real'
         ELSE NULL
       END AS pool
     , COALESCE(aggregated.txns, 0) as txns
