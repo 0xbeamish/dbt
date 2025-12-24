@@ -1,7 +1,8 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="X402"
+        snowflake_warehouse="X402",
+        cluster_by=["server_wallet"]
     )
 }}
 

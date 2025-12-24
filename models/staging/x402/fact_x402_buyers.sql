@@ -1,11 +1,16 @@
 {{
     config(
-        materialized="table",
-        snowflake_warehouse="X402"
+        materialized="incremental",
+        unique_key=["tx_hash", "chain"],
+        incremental_strategy="merge",
+        snowflake_warehouse="X402",
+        cluster_by=["date", "chain"],
+        on_schema_change="append_new_columns"
     )
 }}
 
 -- BASE BUYERS
+-- OPTIMIZATION: Filter early and add incremental logic
 WITH base_txns AS (
     SELECT DISTINCT
         tx_hash
@@ -18,6 +23,9 @@ WITH base_txns AS (
         , amount_usd
     FROM {{ ref('fact_x402_all_txns') }}
     WHERE chain = 'base'
+    {% if is_incremental() %}
+        AND date >= (SELECT DATEADD('day', -7, MAX(date)) FROM {{ this }})
+    {% endif %}
 )
 , base_earliest_events AS (
     SELECT
@@ -52,6 +60,7 @@ WITH base_txns AS (
 )
 
 -- SOLANA BUYERS
+-- OPTIMIZATION: Filter early and add incremental logic
 , solana_txns AS (
     SELECT DISTINCT
         tx_hash
@@ -64,6 +73,9 @@ WITH base_txns AS (
         , amount_usd
     FROM {{ ref('fact_x402_all_txns') }}
     WHERE chain = 'solana'
+    {% if is_incremental() %}
+        AND date >= (SELECT DATEADD('day', -7, MAX(date)) FROM {{ this }})
+    {% endif %}
 )
 , solana_buyers AS (
     SELECT DISTINCT

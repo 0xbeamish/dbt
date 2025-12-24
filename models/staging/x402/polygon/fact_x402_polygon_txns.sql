@@ -3,11 +3,22 @@
         materialized="incremental",
         unique_key=["tx_hash", "token_address", "buyer_address", "seller_address"],
         incremental_strategy="merge",
-        snowflake_warehouse="X402"
+        snowflake_warehouse="X402",
+        cluster_by=["date", "facilitator_address"],
+        on_schema_change="append_new_columns"
     )
 }}
 
-WITH token_events AS (
+-- OPTIMIZATION: Pre-filter facilitators first to enable early filtering
+WITH facilitators AS (
+    SELECT 
+        facilitator_name
+        , LOWER(facilitator_address) AS facilitator_address
+    FROM {{ ref('dim_x402_facilitators') }}
+    WHERE chain IN ('polygon', 'base')
+)
+-- OPTIMIZATION: Filter events first, then join to transactions to get facilitator addresses early
+, token_events AS (
     SELECT DISTINCT
         e.transaction_hash AS tx_hash
         , e.block_timestamp
@@ -17,63 +28,91 @@ WITH token_events AS (
     WHERE e.topic_zero = '0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5' -- represents AuthorizationUsed event
         AND DATE(e.block_timestamp) >= '2025-05-01' -- when x402 was launched
         {% if is_incremental() %}
-            AND e.block_timestamp > (select dateadd('day', -3, max(date)::timestamp) from {{ this }})
+            -- OPTIMIZATION: Use 3-day lookback for late-arriving data
+            AND e.block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
         {% endif %}
 )
-, events_with_transfers AS (
-    SELECT
-        te.tx_hash
-        , te.block_timestamp
-        , LOWER(tt.contract_address) AS token_address
-        , LOWER(tt.to_address) AS to_address
-        , LOWER(tt.origin_from_address) AS from_address
-        , tt.amount
-        , te.topics
-        , te.event_index
-    FROM token_events te
-    LEFT JOIN {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} tt
-        ON te.tx_hash = tt.tx_hash
-    WHERE tt.contract_address IS NOT NULL 
-        AND tt.amount IS NOT NULL 
-        AND tt.amount > 0
-)
-, facilitators AS (
-    SELECT 
-        facilitator_name
-        , LOWER(facilitator_address) as facilitator_address
-    FROM {{ ref('dim_x402_facilitators') }}
-    WHERE chain = 'polygon' or chain = 'base'
-)
-, token_prices AS (
-    {{ get_coingecko_prices_on_chains(['polygon']) }}
-)
+-- OPTIMIZATION: Pre-compute transactions with normalized facilitator addresses
 , transactions AS (
     SELECT
         tx_hash
         , LOWER(from_address) AS facilitator_address
     FROM {{ ref('fact_polygon_transactions_v2') }}
+    {% if is_incremental() %}
+        WHERE block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
+    {% endif %}
 )
+-- OPTIMIZATION: Join events to transactions early to filter by facilitator before joining transfers
+, events_with_facilitators AS (
+    SELECT
+        te.tx_hash
+        , te.block_timestamp
+        , te.topics
+        , te.event_index
+        , t.facilitator_address
+        , f.facilitator_name
+    FROM token_events te
+    INNER JOIN transactions t
+        ON te.tx_hash = t.tx_hash
+    INNER JOIN facilitators f 
+        ON t.facilitator_address = f.facilitator_address
+)
+-- OPTIMIZATION: Join transfers only for events that have valid facilitators
+, events_with_transfers AS (
+    SELECT
+        ewf.tx_hash
+        , ewf.block_timestamp
+        , LOWER(tt.contract_address) AS token_address
+        , LOWER(tt.to_address) AS to_address
+        , LOWER(tt.origin_from_address) AS from_address
+        , tt.amount
+        , ewf.facilitator_address
+        , ewf.facilitator_name
+        , ewf.topics
+        , ewf.event_index
+    FROM events_with_facilitators ewf
+    INNER JOIN {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} tt
+        ON ewf.tx_hash = tt.tx_hash
+    WHERE tt.contract_address IS NOT NULL 
+        AND tt.amount IS NOT NULL 
+        AND tt.amount > 0
+        AND LOWER(tt.to_address) != '0x0000000000000000000000000000000000000000'
+)
+-- OPTIMIZATION: Use pre-materialized intermediate price model instead of macro
+, token_prices AS (
+    SELECT
+        date,
+        contract_address,
+        symbol,
+        price
+    FROM {{ ref('int_x402_token_prices_polygon') }}
+    {% if is_incremental() %}
+        WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
+)
+-- OPTIMIZATION: Pre-compute token metadata with normalized address
+, token_metadata AS (
+    SELECT DISTINCT
+        LOWER(address) AS address_lower,
+        symbol
+    FROM {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
+)
+
 SELECT DISTINCT
     DATE(ewt.block_timestamp) AS date
     , ewt.tx_hash
-    , 'polygon' as chain
-    , t.facilitator_address
-    , f.facilitator_name
-    , ewt.from_address as buyer_address
-    , ewt.to_address as seller_address
+    , 'polygon' AS chain
+    , ewt.facilitator_address
+    , ewt.facilitator_name
+    , ewt.from_address AS buyer_address
+    , ewt.to_address AS seller_address
     , ewt.token_address
     , COALESCE(token_meta.symbol, p.symbol) AS token_symbol
     , ewt.amount * COALESCE(p.price, 0) AS amount_usd
 FROM events_with_transfers ewt
-LEFT JOIN transactions t
-    ON ewt.tx_hash = t.tx_hash
-LEFT JOIN facilitators f 
-    ON LOWER(t.facilitator_address) = lower(f.facilitator_address)
 LEFT JOIN token_prices p
     ON DATE(ewt.block_timestamp) = p.date
-    AND lower(ewt.token_address) = LOWER(p.contract_address)
-LEFT JOIN {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }} token_meta
-    ON lower(ewt.token_address) = LOWER(token_meta.address)
-where f.facilitator_name is not null
-    AND LOWER(ewt.to_address) != '0x0000000000000000000000000000000000000000'
+    AND ewt.token_address = p.contract_address
+LEFT JOIN token_metadata token_meta
+    ON ewt.token_address = token_meta.address_lower
 

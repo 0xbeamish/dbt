@@ -3,49 +3,68 @@
         materialized="incremental",
         unique_key=["seller_address", "receiver_address"],
         incremental_strategy="merge",
-        snowflake_warehouse="X402"
+        snowflake_warehouse="X402",
+        cluster_by=["seller_address", "receiver_address"],
+        on_schema_change="append_new_columns"
     )
 }}
 
-WITH {% if is_incremental() %}
-existing_seller_receivers AS (
+-- OPTIMIZATION: Pre-compute normalized excluded addresses to avoid repeated LOWER() calls
+WITH excluded_addresses AS (
+    SELECT LOWER(addr) AS addr_lower
+    FROM VALUES
+        ('0xfd78ee919681417d192449715b2594ab58f5d002'),
+        ('0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4'),
+        ('0xe45b133ddc64be80252b0e9c75a8e74ef280eed6')
+    AS t(addr)
+)
+{% if is_incremental() %}
+, existing_seller_receivers AS (
     SELECT 
+        LOWER(seller_address) AS seller_address_lower,
+        LOWER(receiver_address) AS receiver_address_lower,
         seller_address,
         receiver_address,
         initial_transfer_time
     FROM {{ this }}
 )
 , existing_sellers AS (
-    SELECT DISTINCT seller_address
+    SELECT DISTINCT LOWER(seller_address) AS seller_address_lower
     FROM existing_seller_receivers
 )
 , cutoff_date AS (
-    SELECT dateadd('day', -3, current_timestamp()) AS cutoff_timestamp
+    SELECT dateadd('day', -7, current_timestamp()) AS cutoff_timestamp
 )
-, {% endif %}
+{% endif %}
 -- BASE SELLERS
-base_distinct_sellers AS (
+-- OPTIMIZATION: Pre-compute normalized seller addresses
+, base_distinct_sellers AS (
     SELECT DISTINCT
-        t.seller_address
+        t.seller_address,
+        LOWER(t.seller_address) AS seller_address_lower
     FROM {{ ref('fact_x402_base_txns') }} t
     WHERE t.seller_address IS NOT NULL
-        AND LOWER(t.buyer_address) NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6') --excluding bc they're contracts that are sending to the burn address
+        AND LOWER(t.buyer_address) NOT IN (SELECT addr_lower FROM excluded_addresses)
+    {% if is_incremental() %}
+        AND DATE(t.date) >= (SELECT DATEADD('day', -7, MAX(DATE(initial_transfer_time))) FROM {{ this }})
+    {% endif %}
 )
 {% if is_incremental() %}
 , base_new_sellers AS (
-    SELECT ds.seller_address
+    SELECT ds.seller_address, ds.seller_address_lower
     FROM base_distinct_sellers ds
     LEFT JOIN existing_sellers es
-        ON LOWER(ds.seller_address) = LOWER(es.seller_address)
-    WHERE es.seller_address IS NULL
+        ON ds.seller_address_lower = es.seller_address_lower
+    WHERE es.seller_address_lower IS NULL
 )
 , base_existing_sellers AS (
-    SELECT ds.seller_address
+    SELECT ds.seller_address, ds.seller_address_lower
     FROM base_distinct_sellers ds
     INNER JOIN existing_sellers es
-        ON LOWER(ds.seller_address) = LOWER(es.seller_address)
+        ON ds.seller_address_lower = es.seller_address_lower
 )
 {% endif %}
+-- OPTIMIZATION: Pre-compute normalized transfer addresses to avoid repeated LOWER() calls
 , base_new_seller_receivers AS (
     SELECT
         ds.seller_address
@@ -54,7 +73,7 @@ base_distinct_sellers AS (
         , MIN_BY(tt.tx_hash, tt.block_timestamp) AS tx_hash
     FROM {% if is_incremental() %}base_new_sellers{% else %}base_distinct_sellers{% endif %} ds
     INNER JOIN {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }} tt
-        ON LOWER(ds.seller_address) = LOWER(tt.from_address)
+        ON ds.seller_address_lower = LOWER(tt.from_address)
     WHERE tt.contract_address IS NOT NULL 
         AND tt.raw_amount IS NOT NULL 
         AND tt.raw_amount > 0
@@ -70,11 +89,11 @@ base_distinct_sellers AS (
     FROM base_existing_sellers ds
     CROSS JOIN cutoff_date cd
     INNER JOIN {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }} tt
-        ON LOWER(ds.seller_address) = LOWER(tt.from_address)
+        ON ds.seller_address_lower = LOWER(tt.from_address)
         AND tt.block_timestamp >= cd.cutoff_timestamp
     LEFT JOIN existing_seller_receivers esr
-        ON LOWER(ds.seller_address) = LOWER(esr.seller_address)
-        AND LOWER(tt.to_address) = LOWER(esr.receiver_address)
+        ON ds.seller_address_lower = esr.seller_address_lower
+        AND LOWER(tt.to_address) = esr.receiver_address_lower
     WHERE tt.contract_address IS NOT NULL 
         AND tt.raw_amount IS NOT NULL 
         AND tt.raw_amount > 0
@@ -95,24 +114,28 @@ base_distinct_sellers AS (
 -- POLYGON SELLERS
 , polygon_distinct_sellers AS (
     SELECT DISTINCT
-        t.seller_address
+        t.seller_address,
+        LOWER(t.seller_address) AS seller_address_lower
     FROM {{ ref('fact_x402_polygon_txns') }} t
     WHERE t.seller_address IS NOT NULL
-        AND LOWER(t.buyer_address) NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6') --excluding bc they're contracts that are sending to the burn address
+        AND LOWER(t.buyer_address) NOT IN (SELECT addr_lower FROM excluded_addresses)
+    {% if is_incremental() %}
+        AND DATE(t.date) >= (SELECT DATEADD('day', -7, MAX(DATE(initial_transfer_time))) FROM {{ this }})
+    {% endif %}
 )
 {% if is_incremental() %}
 , polygon_new_sellers AS (
-    SELECT ds.seller_address
+    SELECT ds.seller_address, ds.seller_address_lower
     FROM polygon_distinct_sellers ds
     LEFT JOIN existing_sellers es
-        ON LOWER(ds.seller_address) = LOWER(es.seller_address)
-    WHERE es.seller_address IS NULL
+        ON ds.seller_address_lower = es.seller_address_lower
+    WHERE es.seller_address_lower IS NULL
 )
 , polygon_existing_sellers AS (
-    SELECT ds.seller_address
+    SELECT ds.seller_address, ds.seller_address_lower
     FROM polygon_distinct_sellers ds
     INNER JOIN existing_sellers es
-        ON LOWER(ds.seller_address) = LOWER(es.seller_address)
+        ON ds.seller_address_lower = es.seller_address_lower
 )
 {% endif %}
 , polygon_new_seller_receivers AS (
@@ -123,7 +146,7 @@ base_distinct_sellers AS (
         , MIN_BY(tt.tx_hash, tt.block_timestamp) AS tx_hash
     FROM {% if is_incremental() %}polygon_new_sellers{% else %}polygon_distinct_sellers{% endif %} ds
     INNER JOIN {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} tt
-        ON LOWER(ds.seller_address) = LOWER(tt.from_address)
+        ON ds.seller_address_lower = LOWER(tt.from_address)
     WHERE tt.contract_address IS NOT NULL 
         AND tt.raw_amount IS NOT NULL 
         AND tt.raw_amount > 0
@@ -139,11 +162,11 @@ base_distinct_sellers AS (
     FROM polygon_existing_sellers ds
     CROSS JOIN cutoff_date cd
     INNER JOIN {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} tt
-        ON LOWER(ds.seller_address) = LOWER(tt.from_address)
+        ON ds.seller_address_lower = LOWER(tt.from_address)
         AND tt.block_timestamp >= cd.cutoff_timestamp
     LEFT JOIN existing_seller_receivers esr
-        ON LOWER(ds.seller_address) = LOWER(esr.seller_address)
-        AND LOWER(tt.to_address) = LOWER(esr.receiver_address)
+        ON ds.seller_address_lower = esr.seller_address_lower
+        AND LOWER(tt.to_address) = esr.receiver_address_lower
     WHERE tt.contract_address IS NOT NULL 
         AND tt.raw_amount IS NOT NULL 
         AND tt.raw_amount > 0
@@ -164,24 +187,28 @@ base_distinct_sellers AS (
 -- SOLANA SELLERS
 , solana_distinct_sellers AS (
     SELECT DISTINCT
-        t.seller_address
+        t.seller_address,
+        LOWER(t.seller_address) AS seller_address_lower
     FROM {{ ref('fact_x402_solana_txns') }} t
     WHERE t.seller_address IS NOT NULL
-        AND LOWER(t.buyer_address) NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6') --excluding bc they're contracts that are sending to the burn address
+        AND LOWER(t.buyer_address) NOT IN (SELECT addr_lower FROM excluded_addresses)
+    {% if is_incremental() %}
+        AND DATE(t.date) >= (SELECT DATEADD('day', -7, MAX(DATE(initial_transfer_time))) FROM {{ this }})
+    {% endif %}
 )
 {% if is_incremental() %}
 , solana_new_sellers AS (
-    SELECT ds.seller_address
+    SELECT ds.seller_address, ds.seller_address_lower
     FROM solana_distinct_sellers ds
     LEFT JOIN existing_sellers es
-        ON LOWER(ds.seller_address) = LOWER(es.seller_address)
-    WHERE es.seller_address IS NULL
+        ON ds.seller_address_lower = es.seller_address_lower
+    WHERE es.seller_address_lower IS NULL
 )
 , solana_existing_sellers AS (
-    SELECT ds.seller_address
+    SELECT ds.seller_address, ds.seller_address_lower
     FROM solana_distinct_sellers ds
     INNER JOIN existing_sellers es
-        ON LOWER(ds.seller_address) = LOWER(es.seller_address)
+        ON ds.seller_address_lower = es.seller_address_lower
 )
 {% endif %}
 , solana_new_seller_receivers AS (
@@ -192,7 +219,7 @@ base_distinct_sellers AS (
         , MIN_BY(tt.tx_id, tt.block_timestamp) AS tx_hash
     FROM {% if is_incremental() %}solana_new_sellers{% else %}solana_distinct_sellers{% endif %} ds
     INNER JOIN {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tt
-        ON LOWER(ds.seller_address) = LOWER(tt.tx_from)
+        ON ds.seller_address_lower = LOWER(tt.tx_from)
     WHERE tt.mint IS NOT NULL 
         AND tt.amount IS NOT NULL 
         AND tt.amount > 0
@@ -208,11 +235,11 @@ base_distinct_sellers AS (
     FROM solana_existing_sellers ds
     CROSS JOIN cutoff_date cd
     INNER JOIN {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tt
-        ON LOWER(ds.seller_address) = LOWER(tt.tx_from)
+        ON ds.seller_address_lower = LOWER(tt.tx_from)
         AND tt.block_timestamp >= cd.cutoff_timestamp
     LEFT JOIN existing_seller_receivers esr
-        ON LOWER(ds.seller_address) = LOWER(esr.seller_address)
-        AND LOWER(tt.tx_to) = LOWER(esr.receiver_address)
+        ON ds.seller_address_lower = esr.seller_address_lower
+        AND LOWER(tt.tx_to) = esr.receiver_address_lower
     WHERE tt.mint IS NOT NULL 
         AND tt.amount IS NOT NULL 
         AND tt.amount > 0
