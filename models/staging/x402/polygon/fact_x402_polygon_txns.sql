@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        unique_key=["tx_hash", "token_address", "buyer_address", "seller_address"],
+        unique_key=["tx_hash", "event_index"],
         incremental_strategy="merge",
         snowflake_warehouse="X402",
         cluster_by=["date", "facilitator_address"],
@@ -58,6 +58,7 @@ WITH facilitators AS (
         ON t.facilitator_address = f.facilitator_address
 )
 -- OPTIMIZATION: Join transfers only for events that have valid facilitators
+-- Include transfer's event_index to uniquely identify each transfer
 , events_with_transfers AS (
     SELECT
         ewf.tx_hash
@@ -69,7 +70,7 @@ WITH facilitators AS (
         , ewf.facilitator_address
         , ewf.facilitator_name
         , ewf.topics
-        , ewf.event_index
+        , COALESCE(tt.event_index, ewf.event_index) AS event_index
     FROM events_with_facilitators ewf
     INNER JOIN {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} tt
         ON ewf.tx_hash = tt.tx_hash
@@ -97,26 +98,45 @@ WITH facilitators AS (
         symbol
     FROM {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
 )
+, transfers_with_metadata AS (
+    SELECT
+        DATE(ewt.block_timestamp) AS date
+        , ewt.tx_hash
+        , ewt.block_timestamp
+        , ewt.event_index
+        , 'polygon' AS chain
+        , ewt.facilitator_address
+        , ewt.facilitator_name
+        , ewt.from_address AS buyer_address
+        , ewt.to_address AS seller_address
+        , ewt.token_address
+        , COALESCE(token_meta.symbol, p.symbol) AS token_symbol
+        , ewt.amount
+        , COALESCE(p.price, 0) AS price
+        , ewt.amount * COALESCE(p.price, 0) AS amount_usd
+    FROM events_with_transfers ewt
+    LEFT JOIN token_prices p
+        ON DATE(ewt.block_timestamp) = p.date
+        AND ewt.token_address = p.contract_address
+    LEFT JOIN token_metadata token_meta
+        ON ewt.token_address = token_meta.address_lower
+)
 
 SELECT
-    DATE(ewt.block_timestamp) AS date
-    , ewt.tx_hash
-    , 'polygon' AS chain
-    , ewt.facilitator_address
-    , ewt.facilitator_name
-    , ewt.from_address AS buyer_address
-    , ewt.to_address AS seller_address
-    , ewt.token_address
-    , COALESCE(token_meta.symbol, p.symbol) AS token_symbol
-    , ewt.amount * COALESCE(p.price, 0) AS amount_usd
-FROM events_with_transfers ewt
-LEFT JOIN token_prices p
-    ON DATE(ewt.block_timestamp) = p.date
-    AND ewt.token_address = p.contract_address
-LEFT JOIN token_metadata token_meta
-    ON ewt.token_address = token_meta.address_lower
+    date
+    , tx_hash
+    , event_index
+    , chain
+    , facilitator_address
+    , facilitator_name
+    , buyer_address
+    , seller_address
+    , token_address
+    , token_symbol
+    , amount_usd
+FROM transfers_with_metadata
 QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY ewt.tx_hash, ewt.token_address, ewt.from_address, ewt.to_address
-    ORDER BY ewt.block_timestamp DESC, ewt.event_index DESC
+    PARTITION BY tx_hash, event_index
+    ORDER BY block_timestamp DESC
 ) = 1
 

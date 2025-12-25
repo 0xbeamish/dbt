@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        unique_key=["tx_hash", "token_address", "buyer_address", "seller_address", "amount_usd"],
+        unique_key=["tx_hash", "event_index"],
         incremental_strategy="merge",
         snowflake_warehouse="X402",
         cluster_by=["date", "facilitator_address"],
@@ -27,6 +27,7 @@ WITH facilitators AS (
     SELECT
         tt.tx_id AS tx_hash
         , tt.block_timestamp
+        , tt.index AS event_index
         , LOWER(tt.mint) AS token_address_lower
         , tt.mint AS token_address
         , tt.tx_to AS to_address
@@ -87,6 +88,7 @@ WITH facilitators AS (
 SELECT
     DATE_TRUNC('day', ft.block_timestamp) AS date
     , ft.tx_hash
+    , ft.event_index
     , 'solana' AS chain
     , ft.facilitator_address_lower AS facilitator_address
     , ft.facilitator_name
@@ -102,7 +104,7 @@ LEFT JOIN token_prices p
 LEFT JOIN token_metadata token_meta
     ON ft.token_address_lower = token_meta.address_lower
 QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY ft.tx_hash, ft.token_address, ft.from_address, ft.to_address, ft.amount_native * COALESCE(p.price, 0)
+    PARTITION BY ft.tx_hash, ft.event_index
     ORDER BY ft.block_timestamp DESC
 ) = 1
 

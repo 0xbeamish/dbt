@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        unique_key=["tx_hash", "token_address", "buyer_address", "seller_address", "amount_usd"],
+        unique_key=["tx_hash", "event_index"],
         incremental_strategy="merge",
         snowflake_warehouse="X402",
         cluster_by=["date", "facilitator_address"],
@@ -124,6 +124,7 @@ WITH facilitators AS (
 SELECT
     date
     , tx_hash
+    , event_index
     , chain
     , facilitator_address
     , facilitator_name
@@ -134,7 +135,7 @@ SELECT
     , amount_usd
 FROM transfers_with_metadata
 QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY tx_hash, token_address, buyer_address, seller_address, amount_usd
-    ORDER BY block_timestamp DESC, event_index DESC
+    PARTITION BY tx_hash, event_index
+    ORDER BY block_timestamp DESC
 ) = 1
 
