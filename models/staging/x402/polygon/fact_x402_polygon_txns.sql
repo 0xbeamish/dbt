@@ -98,7 +98,7 @@ WITH facilitators AS (
     FROM {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
 )
 
-SELECT DISTINCT
+SELECT
     DATE(ewt.block_timestamp) AS date
     , ewt.tx_hash
     , 'polygon' AS chain
@@ -115,4 +115,8 @@ LEFT JOIN token_prices p
     AND ewt.token_address = p.contract_address
 LEFT JOIN token_metadata token_meta
     ON ewt.token_address = token_meta.address_lower
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY ewt.tx_hash, ewt.token_address, ewt.from_address, ewt.to_address
+    ORDER BY ewt.block_timestamp DESC, ewt.event_index DESC
+) = 1
 
