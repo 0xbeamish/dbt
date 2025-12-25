@@ -121,7 +121,7 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
-  - name: ez_x402_metrics_by_pool
+  - name: ez_x402_metrics_by_version
     tests:
       - not_null:
           column_name: date
