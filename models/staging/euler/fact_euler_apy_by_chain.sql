@@ -2,7 +2,7 @@
 
 with daily as (
     select date, chain, vault_address, borrow_apy, supply_apy
-    from {{ ref("fact_euler_borrow_and_lending_metrics_by_chain") }}
+    from {{ ref("fact_euler_ethereum_rpc_data") }} -- Change this
 )
 select
     date, chain, vault_address, borrow_apy, supply_apy,

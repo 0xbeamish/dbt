@@ -26,7 +26,7 @@ with lending_metrics as (
         , sum(available_amount_cumulative) as tvl
         , sum(fee_amount_cumulative) as lending_fees
         , sum(interest_amount_cumulative) as lending_interest_fees
-    from {{ ref("fact_euler_borrow_and_lending_metrics_by_chain") }}
+    from {{ ref("fact_euler_ethereum_rpc_data") }} -- change this
     group by 1
 )
 , apy_metrics as (
