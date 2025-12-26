@@ -59,9 +59,10 @@ All unified tables **must** include these columns in this order:
 ### 3. Chain & VM Metadata (Required)
 | Column | Type | Description | Notes |
 |--------|------|-------------|-------|
-| `chain` | VARCHAR | Chain identifier | e.g., 'ethereum', 'base', 'arbitrum' |
+| `artemis_chain_id` | VARCHAR | Immutable chain identifier | PK/FK to dim_chains, used for joins to get chain metadata |
 | `vm_type` | VARCHAR | VM type identifier | e.g., 'evm', 'movevm', 'hypercore' |
-| `chain_id` | VARCHAR | EIP-155 chain ID | e.g., 'eip155:1' for Ethereum, used for native token contract_address construction |
+
+**Note**: `chain` and `chain_id` strings are NOT stored in fact tables. Use `artemis_chain_id` for joins to `dim_chains` to get chain metadata (name, symbol, legacy_chain_agnostic_id, etc.).
 
 ### 4. Source Metadata (Required)
 | Column | Type | Description | Notes |
@@ -76,7 +77,7 @@ All unified tables **must** include these columns in this order:
 
 ### 1. `fact_blocks`
 
-**Unique Key:** `["block_number", "chain", "vm_type"]`
+**Unique Key:** `["block_number", "artemis_chain_id", "vm_type"]`
 
 **Standard Columns (in order):**
 ```sql
@@ -107,9 +108,8 @@ excess_blob_gas           NUMBER
 parent_beacon_block_root  VARCHAR
 block_burn                NUMBER
 -- Standard metadata
-chain                     VARCHAR        -- Required
+artemis_chain_id          VARCHAR        -- Required (immutable chain identifier, PK/FK to dim_chains)
 vm_type                   VARCHAR        -- Required
-chain_id                  VARCHAR        -- Required (EIP-155 format)
 source_system             VARCHAR        -- Required
 ingested_at               TIMESTAMP_NTZ  -- Required
 source_row_hash           VARCHAR        -- Required
@@ -119,12 +119,13 @@ source_row_hash           VARCHAR        -- Required
 - Block-specific fields vary by chain (e.g., EIP-1559 fields only on certain chains)
 - `miner` is lowercased in Bronze layer
 - All addresses are normalized to lowercase
+- `chain` and `chain_id` strings are NOT stored. Use `artemis_chain_id` for joins to `dim_chains` to get chain metadata.
 
 ---
 
 ### 2. `fact_transactions`
 
-**Unique Key:** `["transaction_hash", "chain", "vm_type"]`
+**Unique Key:** `["transaction_hash", "artemis_chain_id", "vm_type"]`
 
 **Standard Columns (in order):**
 ```sql
@@ -150,9 +151,8 @@ tx_succeeded              BOOLEAN        -- Transaction success status
 blob_gas_used             NUMBER         -- EIP-4844 (blobs)
 blob_gas_price            NUMBER         -- EIP-4844 (blobs)
 -- Standard metadata
-chain                     VARCHAR        -- Required
+artemis_chain_id          VARCHAR        -- Required (immutable chain identifier, PK/FK to dim_chains)
 vm_type                   VARCHAR        -- Required
-chain_id                  VARCHAR        -- Required (EIP-155 format)
 source_system             VARCHAR        -- Required
 ingested_at               TIMESTAMP_NTZ  -- Required
 fallback_price            NUMBER         -- Genesis transaction fallback price ($0.31), null otherwise
@@ -169,7 +169,7 @@ source_row_hash           VARCHAR        -- Required
 
 ### 3. `fact_traces`
 
-**Unique Key:** `["transaction_hash", "trace_index", "chain", "vm_type"]`
+**Unique Key:** `["transaction_hash", "trace_index", "artemis_chain_id", "vm_type"]`
 
 **Standard Columns (in order):**
 ```sql
@@ -212,7 +212,7 @@ source_row_hash           VARCHAR        -- Required
 
 ### 4. `fact_events`
 
-**Unique Key:** `["transaction_hash", "event_index", "chain", "vm_type"]`
+**Unique Key:** `["transaction_hash", "event_index", "artemis_chain_id", "vm_type"]`
 
 **Standard Columns (in order):**
 ```sql
@@ -251,21 +251,21 @@ All tables **must** follow this column order:
 1. Block context (`block_number`, `block_timestamp`, `block_date`)
 2. Transaction context (if applicable: `transaction_hash`, `transaction_index`)
 3. Table-specific fields (blocks, transactions, traces, events)
-4. Standard metadata (`chain`, `vm_type`, `chain_id`, `source_system`, `ingested_at`, `source_row_hash`)
+4. Standard metadata (`artemis_chain_id`, `vm_type`, `source_system`, `ingested_at`, `source_row_hash`)
 
 ### Naming Conventions
 - ✅ Use `transaction_hash` (not `tx_hash`)
 - ✅ Use `transaction_index` (not `tx_position`)
 - ✅ Use `block_date` (not `date` or `block_date_derived`)
 - ✅ Lowercase all address columns in Bronze layer
-- ✅ Use `chain_id` in EIP-155 format (e.g., 'eip155:1')
+- ✅ Use `artemis_chain_id` for chain identification (not `chain` or `chain_id` strings)
+- ✅ Join to `dim_chains` to get chain metadata (name, symbol, legacy_chain_agnostic_id, etc.)
 
 ### Data Types
 - ✅ `block_timestamp`: `TIMESTAMP_NTZ` (no timezone)
 - ✅ `block_date`: `DATE` (computed from `block_timestamp::date`)
-- ✅ `chain`: `VARCHAR` (lowercase chain name)
+- ✅ `artemis_chain_id`: `VARCHAR` (immutable chain identifier, PK/FK to dim_chains)
 - ✅ `vm_type`: `VARCHAR` (lowercase VM type)
-- ✅ `chain_id`: `VARCHAR` (EIP-155 format string)
 
 ---
 
@@ -273,12 +273,12 @@ All tables **must** follow this column order:
 
 For optimal query performance, consider clustering on:
 - **Primary:** `block_date` (enables date-range queries)
-- **Secondary:** `chain` (enables chain-specific queries)
+- **Secondary:** `artemis_chain_id` (enables chain-specific queries)
 - **Tertiary:** Table-specific keys (e.g., `transaction_hash` for transactions/events/traces)
 
 **Example:**
 ```sql
-cluster_by=["block_date", "chain", "transaction_hash"]
+cluster_by=["artemis_chain_id", "block_date", "transaction_hash"]
 ```
 
 ---

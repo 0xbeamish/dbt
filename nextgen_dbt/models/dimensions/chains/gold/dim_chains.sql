@@ -4,7 +4,9 @@
     unique_key="change_id",
     incremental_strategy="merge",
     database="GOLD",
-    schema="CHAINS_METADATA"
+    schema="CHAINS_METADATA",
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_protected", false)
 ) }}
 
 -- Gold layer: Unified Type 2 SCD dimension table for chains

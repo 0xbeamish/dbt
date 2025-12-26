@@ -5,7 +5,9 @@
     incremental_strategy="merge",
     snowflake_warehouse="NEXT_GEN_XL",
     database="RAW",
-    schema="COINGECKO_TOKEN_PRICES"
+    schema="COINGECKO_TOKEN_PRICES",
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_protected", false)
 ) }}
 -- NOTE: cluster_by disabled for initial load - sorting 1B+ rows after lateral flatten causes massive spilling (9TB+)
 -- After initial load completes, add clustering manually:

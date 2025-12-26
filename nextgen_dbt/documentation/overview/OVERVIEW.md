@@ -433,7 +433,7 @@ where {{ test_mode_filter(
 
 **Usage**:
 ```bash
-# Default: Last 30 days
+# Default: Last 14 days
 dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 
 # Custom range

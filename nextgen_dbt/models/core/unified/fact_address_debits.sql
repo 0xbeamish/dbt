@@ -1,15 +1,29 @@
 {{ config(
     alias="fact_address_debits",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index", "trace_index", "chain", "address", "contract_address"],
+    unique_key=["transaction_hash", "event_index", "trace_index", "artemis_chain_id", "address", "contract_address"],
     incremental_strategy="merge",
     snowflake_warehouse="ETHEREUM_LG",
     enabled=false
 ) }}
 
--- GOLD.UNIFIED: Address debit flows (outbound transfers)
--- Tracks all value flowing OUT OF addresses across all EVM chains
--- Operates on unified transfers table
+-- CORE.UNIFIED: Cross-VM address debit flows (outbound transfers)
+-- ⚠️ NOT IN PRODUCTION YET - Currently disabled, placeholder for future cross-VM analytics
+--
+-- FUTURE IMPLEMENTATION: This model will become a UNION ALL of VM-specific outputs:
+--   select * from {{ ref("fact_evm_address_debits") }}  -- from core/evm/
+--   union all
+--   select * from {{ ref("fact_movevm_address_debits") }}  -- from core/movevm/
+--   union all
+--   select * from {{ ref("fact_hypercore_address_debits") }}  -- from core/hypercore/
+--
+-- CURRENT APPROACH: Use VM-specific outputs directly (core/evm/, core/movevm/, etc.)
+--   - VM-specific outputs allow independent scaling by VM type
+--   - Combining outputs provides more flexibility than unified base tables
+--   - App-specific models consume from combined outputs when this is enabled
+--
+-- Purpose: Track all outbound value flows from addresses across all VM types
+-- Input: Will union fact_evm_address_debits + fact_movevm_address_debits + etc. (from core/<vm>/)
 
 select
     block_timestamp,

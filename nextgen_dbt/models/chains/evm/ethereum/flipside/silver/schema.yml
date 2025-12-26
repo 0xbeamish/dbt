@@ -41,9 +41,6 @@ models:
       - name: network
         description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
         data_type: varchar(7)
-      - name: blockchain
-        description: "Blockchain identifier - always 'ethereum' for this table"
-        data_type: varchar(16777216)
       - name: tx_count
         description: "Number of transactions included in the block"
         data_type: number(18,0)
@@ -113,15 +110,21 @@ models:
       - name: requests_hash
         description: "Hash of requests in the block"
         data_type: varchar(16777216)
+      - name: builder_name
+        description: "MEV builder name (enriched from ethereum_builder_tags seed, carried forward from Bronze)"
+        data_type: varchar(16777216)
+      - name: builder_censors
+        description: "MEV builder censorship status (enriched from ethereum_builder_tags seed, carried forward from Bronze)"
+        data_type: varchar(16777216)
+      - name: builder_entity
+        description: "MEV builder entity type (enriched from ethereum_builder_tags seed, carried forward from Bronze)"
+        data_type: varchar(16777216)
+      - name: builder_category
+        description: "MEV builder category (enriched from ethereum_builder_tags seed, carried forward from Bronze)"
+        data_type: varchar(16777216)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
         data_type: number(38,0)
-      - name: chain
-        description: "Chain identifier - always 'ethereum' for this table"
-        data_type: varchar(16777216)
-      - name: chain_id
-        description: "EIP-155 chain ID (e.g., 'eip155:1') for native token contract_address construction"
-        data_type: varchar(16777216)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -176,11 +179,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        tests:
-          - not_null
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz(9)
         tests:
           - not_null
       - name: from_address
@@ -278,12 +276,6 @@ models:
       - name: fallback_price
         description: "Fallback price for genesis transactions ($0.31), null for regular transactions"
         data_type: float
-      - name: chain
-        description: "Chain identifier - always 'ethereum' for this table"
-        data_type: varchar(16777216)
-      - name: chain_id
-        description: "EIP-155 chain ID (e.g., 'eip155:1') for native token contract_address construction"
-        data_type: varchar(16777216)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -393,12 +385,6 @@ models:
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
         data_type: varchar(16777216)
-      - name: chain
-        description: "Chain identifier - always 'ethereum' for this table"
-        data_type: varchar(16777216)
-      - name: chain_id
-        description: "EIP-155 chain ID (e.g., 'eip155:1') for native token contract_address construction"
-        data_type: varchar(16777216)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -409,6 +395,15 @@ models:
         data_type: varchar(16777216)
         tests:
           - not_null
+      - name: tx_to_address
+        description: "Transaction recipient address (for future investigations, enriched in Silver)"
+        data_type: varchar(16777216)
+      - name: tx_from_address
+        description: "Transaction sender address (for USDT Issue/Redeem standardization, enriched in Silver)"
+        data_type: varchar(16777216)
+      - name: bronze_source_row_hash
+        description: "Preserved Bronze hash for data lineage and debugging"
+        data_type: varchar(32)
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
@@ -529,12 +524,6 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: chain
-        description: "Chain identifier - always 'ethereum' for this table"
-        data_type: varchar(16777216)
-      - name: chain_id
-        description: "EIP-155 chain ID (e.g., 'eip155:1') for native token contract_address construction"
-        data_type: varchar(16777216)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)

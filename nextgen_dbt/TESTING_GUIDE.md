@@ -20,13 +20,13 @@ Test mode is now implemented in all RAW layer models! Simply use `--vars` to ena
 **How it works:**
 - All RAW models check for `test_mode` variable
 - When `test_mode: true`, they filter by date range
-- **Default**: Last 30 days (no date vars needed - uses `dateadd(day, -30, current_date)` to `current_date`)
+- **Default**: Last 14 days (no date vars needed - uses `dateadd(day, -14, current_date)` to `current_date`)
 - **Override**: Can provide custom dates via `--vars` to override defaults
 
 **Run with test variables:**
 
 ```bash
-# Test with default (last 30 days) - simplest!
+# Test with default (last 14 days) - simplest!
 dbt build --select raw_ethereum_event_logs+ \
   --vars '{"test_mode": true}'
 
@@ -45,7 +45,7 @@ dbt build --select chains.evm.ethereum.* \
 - ✅ Easy to toggle on/off
 - ✅ Can test incremental logic properly
 - ✅ No code changes needed in production
-- ✅ Always current (defaults to last 30 days)
+- ✅ Always current (defaults to last 14 days)
 
 **Special Case: Genesis Transactions**
 
@@ -158,7 +158,7 @@ dbt build --select processed.evm.fact_transfers \
 dbt seed --select chains_seed
 dbt run --select +dim_chains
 
-# 1. Test RAW → BRONZE with default (last 30 days)
+# 1. Test RAW → BRONZE with default (last 14 days)
 dbt build --select raw_ethereum_events+ bronze_ethereum_events \
   --vars '{"test_mode": true}'
 
@@ -174,7 +174,7 @@ dbt build --select silver_ethereum_events+ gold_ethereum_events \
 dbt build --select gold_ethereum_events+ fact_evm_decoded_events+ fact_evm_token_transfers \
   --vars '{"test_mode": true}'
 
-# 5. Test end-to-end (last 30 days)
+# 5. Test end-to-end (last 14 days)
 dbt build --select raw_ethereum_events+ \
   --vars '{"test_mode": true}'
 
@@ -190,7 +190,7 @@ dbt build --select raw_ethereum_events+ \
 dbt seed --select chains_seed
 dbt run --select +dim_chains
 
-# Test with default (last 30 days)
+# Test with default (last 14 days)
 dbt build --select chains.evm.ethereum.* \
   --vars '{"test_mode": true}'
 
@@ -198,7 +198,7 @@ dbt build --select chains.evm.ethereum.* \
 dbt build --select chains.evm.ethereum.* \
   --vars '{"test_mode": true, "test_start_date": "2024-12-01", "test_end_date": "2024-12-08"}'
 
-# Test outputs layer (last 30 days)
+# Test outputs layer (last 14 days)
 dbt build --select outputs.chain_derived.evm.* \
   --vars '{"test_mode": true}'
 
@@ -226,12 +226,12 @@ Test mode has been implemented in:
 ```yaml
 vars:
   test_mode: false  # Set to true for testing
-  test_start_date: null  # null = use relative date (30 days ago)
+  test_start_date: null  # null = use relative date (14 days ago)
   test_end_date: null    # null = use relative date (today)
 ```
 
 **Key Features:**
-- ✅ **Default behavior**: Last 30 days (no date vars needed)
+- ✅ **Default behavior**: Last 14 days (no date vars needed)
 - ✅ **Override support**: Can still provide custom dates via `--vars`
 - ✅ **Always current**: Relative dates ensure you're always testing recent data
 - ✅ **Centralized logic**: All filtering via reusable macros
@@ -244,10 +244,10 @@ vars:
 | Scenario | Command |
 |----------|---------|
 | Build chains dimension | `dbt seed --select chains_seed && dbt run --select +dim_chains` |
-| Test RAW layer only (last 30 days) | `dbt build --select raw_ethereum_events --vars '{"test_mode": true}'` |
-| Test full chain (last 30 days) | `dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'` |
+| Test RAW layer only (last 14 days) | `dbt build --select raw_ethereum_events --vars '{"test_mode": true}'` |
+| Test full chain (last 14 days) | `dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'` |
 | Test outputs layer | `dbt build --select outputs.chain_derived.evm.* --vars '{"test_mode": true}'` |
-| Full refresh test (last 30 days) | `dbt build --select raw_ethereum_events+ --full-refresh --vars '{"test_mode": true}'` |
+| Full refresh test (last 14 days) | `dbt build --select raw_ethereum_events+ --full-refresh --vars '{"test_mode": true}'` |
 | Test with custom date range | `dbt build --select raw_ethereum_events+ --vars '{"test_mode": true, "test_start_date": "2024-12-01", "test_end_date": "2024-12-08"}'` |
 | Test with 1 day of data | `dbt build --select raw_ethereum_events+ --vars '{"test_mode": true, "test_start_date": "2024-12-01", "test_end_date": "2024-12-02"}'` |
 

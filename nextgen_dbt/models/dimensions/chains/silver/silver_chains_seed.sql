@@ -4,11 +4,20 @@
     unique_key="change_id",
     incremental_strategy="merge",
     database="SILVER",
-    schema="CHAINS_METADATA"
+    schema="CHAINS_METADATA",
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_protected", false)
 ) }}
 
 -- Type 2 Slowly Changing Dimension (SCD) for chains from seed source
 -- Tracks historical changes to chain metadata with effective_start_ts and effective_end_ts
+--
+-- SCD2 INCREMENTAL LOGIC:
+-- When processing incrementally, we need to:
+-- 1. Pull existing rows from Silver table (to update their effective_end_ts)
+-- 2. Union with new rows from Bronze
+-- 3. Recompute effective_end_ts for ALL rows based on complete timeline
+-- This ensures previous versions are properly closed when new versions are created
 
 with bronze_source as (
     select *
@@ -17,9 +26,66 @@ with bronze_source as (
         where observed_at > (select max(ingested_at) from {{ this }})
     {% endif %}
 ),
-with_hash as (
+-- For incremental runs, pull existing rows from Silver table to update their effective_end_ts
+-- Only select base attributes needed for hash recomputation and SCD2 logic
+existing_rows as (
+    {% if is_incremental() %}
+        select
+            chain,
+            vm_type,
+            chain_id_format,
+            chain_id_number,
+            legacy_chain_agnostic_id,
+            native_token_symbol,
+            native_token_decimals,
+            chain_type,
+            chain_category,
+            coingecko_id,
+            wormhole_id,
+            is_stablecoin_supported,
+            is_bam_supported,
+            is_expensive,
+            is_testnet,
+            is_active,
+            added_by,
+            effective_start_ts as change_ts,  -- Use effective_start_ts as change_ts for existing rows
+            source_system,
+            source_rank,
+            ingested_at as observed_at,  -- Use ingested_at as observed_at for existing rows
+            change_id,
+            attribute_hash  -- For reference, but will be recomputed for consistency
+        from {{ this }}
+    {% else %}
+        select
+            null::varchar as chain,
+            null::varchar as vm_type,
+            null::varchar as chain_id_format,
+            null::number as chain_id_number,
+            null::varchar as legacy_chain_agnostic_id,
+            null::varchar as native_token_symbol,
+            null::number as native_token_decimals,
+            null::varchar as chain_type,
+            null::varchar as chain_category,
+            null::varchar as coingecko_id,
+            null::number as wormhole_id,
+            null::boolean as is_stablecoin_supported,
+            null::boolean as is_bam_supported,
+            null::boolean as is_expensive,
+            null::boolean as is_testnet,
+            null::boolean as is_active,
+            null::varchar as added_by,
+            null::timestamp_ntz as change_ts,
+            null::varchar as source_system,
+            null::number as source_rank,
+            null::timestamp_ntz as observed_at,
+            null::varchar as change_id,
+            null::varchar as attribute_hash
+        where false
+    {% endif %}
+),
+-- Prepare new rows from Bronze with hash computation
+new_rows_with_hash as (
     select
-        *,
         -- Create hash of all attribute columns to detect changes
         md5(
             concat_ws(
@@ -49,13 +115,123 @@ with_hash as (
             "vm_type",
             "change_ts",
             "source_system"
-        ]) }} as change_id
+        ]) }} as change_id,
+        chain,
+        vm_type,
+        chain_id_format,
+        chain_id_number,
+        legacy_chain_agnostic_id,
+        native_token_symbol,
+        native_token_decimals,
+        chain_type,
+        chain_category,
+        coingecko_id,
+        wormhole_id,
+        is_stablecoin_supported,
+        is_bam_supported,
+        is_expensive,
+        is_testnet,
+        is_active,
+        added_by,
+        change_ts,
+        source_system,
+        source_rank,
+        observed_at
     from bronze_source
+),
+-- Union existing and new rows for complete timeline
+all_rows as (
+    select
+        chain,
+        vm_type,
+        chain_id_format,
+        chain_id_number,
+        legacy_chain_agnostic_id,
+        native_token_symbol,
+        native_token_decimals,
+        chain_type,
+        chain_category,
+        coingecko_id,
+        wormhole_id,
+        is_stablecoin_supported,
+        is_bam_supported,
+        is_expensive,
+        is_testnet,
+        is_active,
+        added_by,
+        change_ts,
+        source_system,
+        source_rank,
+        observed_at,
+        change_id,
+        attribute_hash
+    from existing_rows
+    
+    union all
+    
+    select
+        chain,
+        vm_type,
+        chain_id_format,
+        chain_id_number,
+        legacy_chain_agnostic_id,
+        native_token_symbol,
+        native_token_decimals,
+        chain_type,
+        chain_category,
+        coingecko_id,
+        wormhole_id,
+        is_stablecoin_supported,
+        is_bam_supported,
+        is_expensive,
+        is_testnet,
+        is_active,
+        added_by,
+        change_ts,
+        source_system,
+        source_rank,
+        observed_at,
+        change_id,
+        attribute_hash
+    from new_rows_with_hash
+),
+with_hash as (
+    select
+        *,
+        -- Compute artemis_chain_id for all rows (existing rows already have it, but recompute for consistency)
+        {{ dbt_utils.generate_surrogate_key([
+            "chain",
+            "vm_type"
+        ]) }} as artemis_chain_id,
+        -- Recompute attribute_hash for existing rows (should match, but ensures consistency)
+        md5(
+            concat_ws(
+                '|',
+                coalesce(chain, ''),
+                coalesce(vm_type, ''),
+                coalesce(chain_id_format, ''),
+                coalesce(cast(chain_id_number as varchar), ''),
+                coalesce(legacy_chain_agnostic_id, ''),
+                coalesce(native_token_symbol, ''),
+                coalesce(cast(native_token_decimals as varchar), ''),
+                coalesce(chain_type, ''),
+                coalesce(chain_category, ''),
+                coalesce(coingecko_id, ''),
+                coalesce(cast(wormhole_id as varchar), ''),
+                coalesce(cast(is_stablecoin_supported as varchar), ''),
+                coalesce(cast(is_bam_supported as varchar), ''),
+                coalesce(cast(is_expensive as varchar), ''),
+                coalesce(cast(is_testnet as varchar), ''),
+                coalesce(cast(is_active as varchar), ''),
+                coalesce(added_by, '')
+            )
+        ) as recomputed_attribute_hash
+    from all_rows
 ),
 change_detection as (
     select
         *,
-        lag(attribute_hash) over (
+        lag(recomputed_attribute_hash) over (
             partition by chain, vm_type
             order by change_ts, source_rank
         ) as previous_hash
@@ -64,7 +240,7 @@ change_detection as (
 actual_changes as (
     select *
     from change_detection
-    where previous_hash is null or attribute_hash <> previous_hash
+    where previous_hash is null or recomputed_attribute_hash <> previous_hash
 ),
 scd_windowing as (
     select
@@ -80,10 +256,7 @@ select
     -- Artemis immutable chain identifier: deterministic hash of chain + vm_type
     -- This ID remains constant across all SCD2 versions for the same chain
     -- Used as PK/FK in fact tables for joins to dimension table
-    {{ dbt_utils.generate_surrogate_key([
-        "chain",
-        "vm_type"
-    ]) }} as artemis_chain_id,
+    artemis_chain_id,
     chain,
     vm_type,
     chain_id_format,
@@ -122,9 +295,9 @@ select
         "chain",
         "vm_type",
         "change_ts",
-        "attribute_hash",
+        "recomputed_attribute_hash",
         "source_rank"
     ]) }} as chain_sk,
-    attribute_hash
+    recomputed_attribute_hash as attribute_hash
 from scd_windowing
 

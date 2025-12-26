@@ -1,18 +1,29 @@
 {{ config(
     alias="fact_native_transfers",
     materialized="incremental",
-    unique_key=["transaction_hash", "trace_index", "chain", "vm_type"],
+    unique_key=["transaction_hash", "trace_index", "artemis_chain_id", "vm_type"],
     incremental_strategy="merge",
     snowflake_warehouse="ETHEREUM_LG",
     enabled=false
 ) }}
 
--- GOLD.UNIFIED: Cross-VM native token transfers
--- Extracts native token transfers (ETH/AVAX/etc.) from traces, transactions, and gas fees
--- Matches legacy logic: genesis (in transactions), trace transfers, and gas fees
--- Operates on unified cross-VM base tables (fact_traces, fact_transactions)
--- Phase 1: EVM only (native transfer extraction logic is EVM-specific)
--- Phase 2+: Will expand to support MoveVM, Hypercore, etc. as native transfer logic is added
+-- CORE.UNIFIED: Cross-VM native token transfers
+-- ⚠️ NOT IN PRODUCTION YET - Currently disabled, placeholder for future cross-VM analytics
+--
+-- FUTURE IMPLEMENTATION: This model will become a UNION ALL of VM-specific outputs:
+--   select * from {{ ref("fact_evm_native_transfers") }}  -- from core/evm/
+--   union all
+--   select * from {{ ref("fact_movevm_native_transfers") }}  -- from core/movevm/
+--   union all
+--   select * from {{ ref("fact_hypercore_native_transfers") }}  -- from core/hypercore/
+--
+-- CURRENT APPROACH: Use VM-specific outputs directly (core/evm/, core/movevm/, etc.)
+--   - VM-specific outputs allow independent scaling by VM type
+--   - Combining outputs provides more flexibility than unified base tables
+--   - App-specific models consume from combined outputs when this is enabled
+--
+-- Purpose: Single table for all cross-VM native transfers
+-- Input: Will union fact_evm_native_transfers + fact_movevm_native_transfers + etc. (from core/<vm>/)
 --
 -- IMPORTANT DESIGN DECISIONS:
 --

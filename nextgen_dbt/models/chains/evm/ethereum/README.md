@@ -64,8 +64,8 @@ chains/evm/ethereum/
 - Explicitly lists all columns (prevents schema drift)
 - Explicit type casting to enforce schema contract
 - Incremental filtering: 5-day lookback via `date_based_incremental_filter` macro
-- Test mode support: `test_mode_filter` macro limits to last 30 days when `test_mode=true`
-  - Default: Last 30 days (no vars needed)
+- Test mode support: `test_mode_filter` macro limits to last 14 days when `test_mode=true`
+  - Default: Last 14 days (no vars needed)
   - Override: Custom dates via `--vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'`
 - Genesis transactions unpacked from parquet (uses LIMIT in test mode)
 
@@ -87,7 +87,7 @@ chains/evm/ethereum/
 - ✅ **Row hashing**: MD5 hash of content columns for efficient change detection (`source_row_hash`)
 - ✅ **Chain metadata**: Sources `artemis_chain_id` and `vm_type` from `dim_chains` dimension table (replaces hardcoded values)
 - ✅ **Metadata**: Added `source_system='flipside'`, `ingested_at` timestamp
-- ✅ **Incremental strategy**: Separated filters - timestamp filter on source (3-day lookback), hash filter for change detection
+- ✅ **Incremental strategy**: Separated filters - date-based incremental filter on source (3-day lookback, works with timestamp columns), hash filter for change detection
 
 **Design Decision:**
 - **Inline SQL approach** (no chain-branching macros) for readability and easy copy-paste to other chains
@@ -114,7 +114,7 @@ chains/evm/ethereum/
 - Recomputes `source_row_hash` to include new enrichment fields
 - Preserves `bronze_source_row_hash` for data lineage
 - Carries forward `source_system` and `source_row_hash` from Bronze
-- Incremental filtering: Separated timestamp filter (3-day lookback) and hash filter (change detection)
+- Incremental filtering: Separated date-based incremental filter (3-day lookback, works with timestamp columns) and hash filter (change detection)
 
 **Future Multi-Source Pattern:**
 When Dune (or other sources) are added, Silver will move to `ethereum/silver/` and unify all sources:
@@ -163,7 +163,7 @@ from unified_txns
 - Thin selects from Silver (no additional logic)
 - 100% schema consistency (enables GOLD.UNIFIED stacking)
 - Clustering on `block_date` for production query performance
-- Incremental filtering: Separated timestamp filter (3-day lookback), hash filter (change detection), and test mode filter
+- Incremental filtering: Separated date-based incremental filter (3-day lookback, works with timestamp columns), hash filter (change detection), and test mode filter
 - Final validation tests
 - Ready for cross-chain union
 
@@ -237,7 +237,7 @@ where {{ hash_based_incremental_filter(unique_key_columns, hash_column='source_r
 **Macros Used:**
 - `date_based_incremental_filter`: Performance optimization (limits source data to last N days)
 - `hash_based_incremental_filter`: Pure change detection (checks if `(unique_key, hash)` exists in target)
-- `test_mode_filter`: Test mode support (limits to last 30 days when `test_mode=true`)
+- `test_mode_filter`: Test mode support (limits to last 14 days when `test_mode=true`)
 
 **How It Works:**
 1. **New Records**: Primary key doesn't exist → row is inserted
@@ -443,7 +443,7 @@ All Silver/Gold fact tables follow standardized schemas to enable:
 ### Test Mode Support
 All RAW and GOLD layer models support test mode via `test_mode_filter` macro:
 ```bash
-# Test with default (last 30 days)
+# Test with default (last 14 days)
 dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 
 # Test with custom date range

@@ -1,0 +1,56 @@
+{{ config(
+    alias="fact_transactions",
+    materialized="view",
+    database="GOLD",
+    schema="KAIA"
+) }}
+
+-- Gold layer: Production-grade transactions (view over Silver)
+-- Clustering and incremental logic handled in Silver layer
+-- Gold provides clean abstraction layer for unified/OUTPUTS consumption
+
+select
+    block_number,
+    block_timestamp,
+    block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
+    transaction_hash,  -- Standardized naming (from Silver)
+    from_address,
+    to_address,
+    origin_function_signature,
+    value,
+    value_precise_raw,
+    value_precise,
+    tx_fee,
+    tx_fee_precise,
+    tx_succeeded,
+    tx_type,
+    nonce,
+    transaction_index,  -- Standardized naming (from Silver)
+    input_data,
+    gas_price,
+    effective_gas_price,
+    gas_used,
+    gas_limit,
+    cumulative_gas_used,
+    max_fee_per_gas,
+    max_priority_fee_per_gas,
+    blob_versioned_hashes,
+    max_fee_per_blob_gas,
+    blob_gas_used,
+    blob_gas_price,
+    y_parity,
+    access_list,
+    authorization_list,
+    r,
+    s,
+    v,
+    fallback_price,  -- Null for Kaia (no genesis transactions)
+    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    source_system,
+    ingested_at,
+    updated_at,
+    source_row_hash
+-- Reference: dune/silver/silver_kaia_transactions.sql
+from {{ ref("silver_kaia_transactions") }}
+

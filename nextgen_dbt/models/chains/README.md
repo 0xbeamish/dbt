@@ -11,7 +11,7 @@ This directory contains the complete data pipeline from raw chain data to unifie
 1. **Per-Chain Processing** (`chains/<vm>/<chain>/`) - RAW → BRONZE → SILVER → GOLD
 2. **VM-Specific Unification** (`chains/<vm>/all/`) - UNION ALL by VM type, carries forward VM-specific attributes
 3. **Cross-VM Unification** (`chains/unified/`) - UNION ALL of all VM types (currently disabled/placeholder)
-4. **Output Processing** (`outputs/chain_derived/`) - Final transformations operating on VM-specific unified tables
+4. **Output Processing** (`core/<vm>/`) - Final transformations operating on VM-specific unified tables
 
 **Phase 1 Status:** Ethereum (EVM) only  
 **Phase 2+:** Will expand to Base, Arbitrum, Optimism, MoveVM (Sui, Aptos), Hypercore, etc.
@@ -41,8 +41,8 @@ graph TB
     end
     
     subgraph "Output Processing"
-        OUTPUTS_EVM[outputs/chain_derived/evm/<br/>fact_evm_decoded_events<br/>fact_evm_token_transfers<br/>fact_evm_native_transfers<br/>fact_evm_transfers<br/>fact_evm_address_credits<br/>fact_evm_address_debits<br/>agg_evm_address_balances]
-        OUTPUTS_UNIFIED[outputs/chain_derived/unified/<br/>Cross-VM outputs<br/>(placeholder)]
+        OUTPUTS_EVM[core/evm/<br/>fact_evm_decoded_events<br/>fact_evm_token_transfers<br/>fact_evm_native_transfers<br/>fact_evm_transfers<br/>fact_evm_address_credits<br/>fact_evm_address_debits<br/>agg_evm_address_balances]
+        OUTPUTS_UNIFIED[core/unified/<br/>Cross-VM outputs<br/>(placeholder)]
     end
     
     ETH --> EVM_ALL
@@ -155,12 +155,12 @@ chains/unified/
 - Must include `artemis_chain_id` and `vm_type` columns
 - Currently disabled until cross-VM schema alignment is complete
 
-### Outputs Folder (`outputs/chain_derived/`)
+### Outputs Folder (`core/<vm>/`)
 
 VM-specific and cross-VM outputs:
 
 ```
-outputs/chain_derived/
+core/
 ├── <vm>/                   # VM-specific outputs (e.g., evm/)
 │   ├── fact_<vm>_decoded_events.sql
 │   ├── fact_<vm>_token_transfers.sql
@@ -197,7 +197,7 @@ Each chain follows the standard RAW → BRONZE → SILVER → GOLD pattern:
 - **Row hashing** for incremental efficiency (`source_row_hash`)
 - **Chain metadata** from `dim_chains` dimension table (`artemis_chain_id`, `vm_type`) - sourced at Bronze layer
 - **Incremental filtering**: Separated hash-based (change detection) and timestamp-based (performance) filters
-- **Test mode support**: `test_mode_filter` macro limits data to last 30 days for testing
+- **Test mode support**: `test_mode_filter` macro limits data to last 14 days for testing
 - **Schema consistency** across all chains within a VM type
 - **Metadata columns**: `artemis_chain_id`, `vm_type`, `source_system`, `ingested_at`, `updated_at`
 
@@ -283,11 +283,11 @@ select * from unified_transactions
 
 See [`unified/README.md`](./unified/README.md) for details on cross-VM unified tables.
 
-### 4. Output Processing (`outputs/chain_derived/`)
+### 4. Output Processing (`core/<vm>/`)
 
 Final transformations operating on VM-specific unified tables:
 
-**VM-Specific Outputs** (`outputs/chain_derived/<vm>/`):
+**VM-Specific Outputs** (`core/<vm>/`):
 - **`fact_evm_decoded_events`** - Decoded event logs with event dimension (operates on `fact_evm_events`)
 - **`fact_evm_token_transfers`** - Token transfers (ERC-20 + USDT Issue/Redeem standardization)
 - **`fact_evm_native_transfers`** - Native transfers (from traces, transactions, gas fees)
@@ -296,7 +296,7 @@ Final transformations operating on VM-specific unified tables:
 - **`fact_evm_address_debits`** - Address debit flows (outbound transfers)
 - **`agg_evm_address_balances`** - Address token balances over time
 
-**Cross-VM Outputs** (`outputs/chain_derived/unified/`):
+**Cross-VM Outputs** (`core/unified/`):
 - Placeholder models for future cross-VM unification
 - Currently disabled until cross-VM schema alignment is complete
 
@@ -307,9 +307,9 @@ Final transformations operating on VM-specific unified tables:
 - **Future**: When cross-VM unified tables are enabled, processing will operate on `chains/unified/` tables
 - This enables single implementation of transfer/balance logic per VM type, with automatic inclusion of new chains
 
-**Database/Schema**: `GOLD.OUTPUTS_EVM` (temporary location, pending `OUTPUTS` database creation)
+**Database/Schema**: `CORE.EVM` (current location for EVM outputs)
 
-See [`outputs/chain_derived/evm/`](../../outputs/chain_derived/evm/) for EVM outputs implementation.
+See [`core/evm/`](../../core/evm/) for EVM outputs implementation.
 
 ---
 
@@ -367,7 +367,7 @@ SELECT
     DATE_TRUNC('day', t.block_timestamp) AS date,
     COUNT(*) AS transfer_count,
     SUM(t.amount_usd) AS total_volume_usd
-FROM GOLD.OUTPUTS_EVM.fact_evm_token_transfers t
+FROM CORE.EVM.fact_evm_token_transfers t
 INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
@@ -383,7 +383,7 @@ SELECT
     from_address AS address,
     COUNT(DISTINCT t.artemis_chain_id) AS chain_count,
     ARRAY_AGG(DISTINCT c.chain) AS chains
-FROM GOLD.OUTPUTS_EVM.fact_evm_transfers t
+FROM CORE.EVM.fact_evm_transfers t
 INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
@@ -401,7 +401,7 @@ SELECT
     DATE_TRUNC('day', t.block_timestamp) AS date,
     COUNT(*) AS transfer_count,
     SUM(t.amount_usd) AS total_volume_usd
-FROM GOLD.OUTPUTS_EVM.fact_evm_native_transfers t
+FROM CORE.EVM.fact_evm_native_transfers t
 INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
@@ -482,7 +482,7 @@ select * from unified_transactions
 ### Phase 4: Add Hypercore Chains
 Follow the same pattern for Hypercore chains.
 
-**Key Benefit**: Once a new chain is added to the unified layer, all `outputs/chain_derived/<vm>/` models automatically include it without modification.
+**Key Benefit**: Once a new chain is added to the unified layer, all `core/<vm>/` models automatically include it without modification.
 
 ---
 
@@ -518,30 +518,30 @@ Follow the same pattern for Hypercore chains.
 ## Downstream Consumers
 
 ### OUTPUT Layer
-Should read from `outputs/chain_derived/<vm>/` for processed data:
+Should read from `core/<vm>/` for processed data:
 
 ```sql
 -- OUTPUT.STABLECOINS.supply_by_issuer
 SELECT 
     contract_address,
     SUM(balance_native) AS total_supply
-FROM GOLD.OUTPUTS_EVM.agg_evm_address_balances
+FROM CORE.EVM.agg_evm_address_balances
 WHERE contract_address IN (SELECT address FROM dim_stablecoin_contracts)
 GROUP BY contract_address
 ```
 
 ### CUSTOMERS Layer
-Can read from `outputs/chain_derived/<vm>/` or `chains/<vm>/all/` depending on needs:
+Can read from `core/<vm>/` or `chains/<vm>/all/` depending on needs:
 
 ```sql
 -- CUSTOMERS.HEDGE_FUND_A.cross_chain_whale_transfers
 SELECT *
-FROM GOLD.OUTPUTS_EVM.fact_evm_transfers
+FROM CORE.EVM.fact_evm_transfers
 WHERE amount_usd > 1000000
 ```
 
 ### App-Specific Outputs
-Can reference `outputs/chain_derived/<vm>/` models and add app-specific logic:
+Can reference `core/<vm>/` models and add app-specific logic:
 
 ```sql
 -- outputs/stablecoins/fact_stablecoin_supply.sql
@@ -594,7 +594,7 @@ See [`dimensions/chains/README.md`](../dimensions/chains/README.md) for details.
 **Macros:**
 - `hash_based_incremental_filter` - Pure change detection (checks if `(unique_key, hash)` exists)
 - `date_based_incremental_filter` - Performance optimization (limits source data to last N days)
-- `test_mode_filter` - Test mode support (limits to last 30 days when `test_mode=true`)
+- `test_mode_filter` - Test mode support (limits to last 14 days when `test_mode=true`)
 - `chain_aware_incremental_filter` - Chain-aware incremental for unified layer (new chains get full load)
 
 **Pattern:**
@@ -616,7 +616,7 @@ where {{ hash_based_incremental_filter(unique_key_columns, hash_column='source_r
 - [`evm/ethereum/README.md`](./evm/ethereum/README.md) - Ethereum implementation details
 - [`evm/all/`](./evm/all/) - EVM-specific unified tables
 - [`unified/README.md`](./unified/README.md) - Cross-VM unified tables (placeholders)
-- [`outputs/chain_derived/evm/`](../outputs/chain_derived/evm/) - EVM outputs layer
+- [`core/evm/`](../core/evm/) - EVM outputs layer
 - [`dimensions/chains/README.md`](../dimensions/chains/README.md) - Chains dimension table
 - [`../TESTING_COMMANDS.md`](../TESTING_COMMANDS.md) - Testing guide
 - [`../TESTING_GUIDE.md`](../TESTING_GUIDE.md) - Test mode usage

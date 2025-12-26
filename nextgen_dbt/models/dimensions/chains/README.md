@@ -25,6 +25,7 @@ Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical cha
 
 ### Silver
 - Type-2 SCD model (`silver_chains_seed`)
+- **⚠️ Protected from full refresh**: Uses `full_refresh=var("allow_full_refresh_protected", false)` in config to prevent accidental full refresh that would lose all SCD2 historical data
 - **Change Detection Logic:**
   1. Compute `attribute_hash` of all attribute columns
   2. Use `LAG()` window function to compare with previous version's hash
@@ -41,13 +42,14 @@ Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical cha
 
 ### Gold
 - `dim_chains` consolidates all sources (currently just seed, structured for future manual/API sources)
+- **⚠️ Protected from full refresh**: Uses `full_refresh=var("allow_full_refresh_protected", false)` in config to prevent accidental full refresh that would lose all SCD2 historical data
 - **Incremental Strategy**: 
   - Materialized as incremental with `unique_key='change_id'`
   - Filters to only new `change_id`s not in target table: `where change_id not in (select change_id from {{ this }})`
   - Merges new changes while preserving all existing historical versions
 - **Deduplication**: Uses `QUALIFY ROW_NUMBER()` to handle multiple sources (future: manual/API sources)
 - Provides current view via `is_current` flag or `effective_end_ts = '9999-12-31'`
-- **Never full refresh** - this would lose all SCD2 historical data
+- **Never full refresh** - this would lose all SCD2 historical data (protected by config)
 
 ---
 
@@ -278,6 +280,11 @@ DBT_PROFILES_DIR=.. dbt test --select dim_chains+
 
 **⚠️ IMPORTANT: Do NOT full refresh SCD2 tables (silver/gold)**
 
+**SCD2 tables are protected from full refresh:**
+- `silver_chains_seed` and `dim_chains` use `full_refresh=var("allow_full_refresh_protected", false)` in config
+- This prevents accidental full refresh that would **lose all SCD2 historical data**
+- To allow full refresh, explicitly set: `--vars '{"allow_full_refresh_protected": true}'`
+
 **Only full refresh upstream layers if:**
 - Data quality issues in raw/bronze layers
 - Schema changes in seed file that require reprocessing
@@ -290,10 +297,17 @@ DBT_PROFILES_DIR=.. dbt run --full-refresh --select raw_chains_seed bronze_chain
 DBT_PROFILES_DIR=.. dbt run --select silver_chains_seed dim_chains  # Incremental merge preserves history
 ```
 
+**To exclude protected SCD2 tables from full refresh (recommended for testing):**
+```bash
+# Full refresh core.* but exclude protected SCD2 tables
+dbt run --select "core.*+" --exclude "tag:protect_from_full_refresh" --full-refresh
+```
+
 **Why this matters:**
 - Full refreshing silver/gold would **lose all SCD2 historical data**
 - Incremental merge on `change_id` correctly adds new changes while preserving history
 - Silver layer's change detection logic ensures only actual attribute changes create new versions
+- Protection ensures historical data is never accidentally lost during testing or full refresh operations
 
 ---
 

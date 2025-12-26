@@ -10,8 +10,11 @@
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement
 -- Explicitly list columns to prevent schema drift and force errors on upstream changes
--- Test mode: Use --vars '{"test_mode": true}' to limit data to last 30 days
+-- Incremental: 5-day lookback to ensure data availability
+-- Test mode: Use --vars '{"test_mode": true}' to limit data to last 14 days
 --            Or override with --vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
+
+{% set lookback_days = 5 %}
 
 -- Column order matches Flipside fact_blocks CSV exactly (from flipside_blocks.csv)
 -- Explicit type casting to enforce schema contract from Flipside
@@ -47,7 +50,7 @@ select
 from {{ source("ETHEREUM_FLIPSIDE", "fact_blocks") }}
 where {{ date_based_incremental_filter(
     date_column='block_timestamp',
-    lookback_days=5
+    lookback_days=lookback_days
 ) }}
   and {{ test_mode_filter() }}
 

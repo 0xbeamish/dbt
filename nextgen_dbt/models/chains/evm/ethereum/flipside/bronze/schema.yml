@@ -101,6 +101,24 @@ models:
       - name: fact_blocks_id
         description: "Primary key - unique identifier for each row from source system"
         data_type: varchar(32)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
+      - name: builder_name
+        description: "MEV builder name (enriched from ethereum_builder_tags seed)"
+        data_type: varchar(16777216)
+      - name: builder_censors
+        description: "MEV builder censorship status (enriched from ethereum_builder_tags seed)"
+        data_type: varchar(16777216)
+      - name: builder_entity
+        description: "MEV builder entity type (enriched from ethereum_builder_tags seed)"
+        data_type: varchar(16777216)
+      - name: builder_category
+        description: "MEV builder category (enriched from ethereum_builder_tags seed)"
+        data_type: varchar(16777216)
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)

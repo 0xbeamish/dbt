@@ -6,7 +6,9 @@
     cluster_by=["extraction_date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="RAW",
-    schema="COINGECKO_TOKEN_PRICES"
+    schema="COINGECKO_TOKEN_PRICES",
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_protected", false)
 ) }}
 
 -- RAW layer: Parse JSON and flatten prices array

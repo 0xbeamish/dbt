@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: dim_daily_chain_token_prices
+  - name: daily_token_prices_by_chain
     description: |
       Daily token pricing by chain and contract address.
       
@@ -17,7 +17,7 @@ models:
       
       **Usage:**
       - Join on (date, chain, contract_address) for token transfer pricing
-      - Use `dim_daily_token_prices_by_id` for coingecko_id-level lookups
+      - Use `daily_token_prices_by_id` for coingecko_id-level lookups
       
       **Replaces Legacy:**
       - `get_multiple_coingecko_price_with_latest()` macro
@@ -78,7 +78,7 @@ models:
           config:
             severity: error
 
-  - name: dim_daily_token_prices_by_id
+  - name: daily_token_prices_by_id
     description: |
       Daily token pricing by coingecko_id (no chain context).
       
@@ -96,7 +96,7 @@ models:
       - Replacing `get_coingecko_price_with_latest(coingecko_id)` macro calls
       
       **When NOT to use:**
-      - If you need to join on (chain, contract_address) - use `dim_daily_chain_token_prices` instead
+      - If you need to join on (chain, contract_address) - use `daily_token_prices_by_chain` instead
       - If the same coingecko_id exists on multiple chains with different prices (shouldn't happen, but be aware)
       
       **Replaces Legacy:**

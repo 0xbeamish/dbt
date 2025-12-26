@@ -359,7 +359,7 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 ### Test Mode
 All RAW and GOLD layer models support test mode:
 ```bash
-# Default: Last 30 days
+# Default: Last 14 days
 dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 
 # Custom range
@@ -369,7 +369,7 @@ dbt build --select chains.evm.ethereum.* \
 
 **How it works:**
 - `test_mode_filter` macro adds date range filter
-- Relative dates (30 days ago → today) by default
+- Relative dates (14 days ago → today) by default
 - Overridable with custom dates
 - Genesis transactions use LIMIT instead of dates
 

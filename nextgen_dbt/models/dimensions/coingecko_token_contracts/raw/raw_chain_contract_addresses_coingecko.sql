@@ -6,7 +6,9 @@
     cluster_by=["extraction_date"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="RAW",
-    schema="COINGECKO_TOKEN_CONTRACTS"
+    schema="COINGECKO_TOKEN_CONTRACTS",
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_protected", false)
 ) }}
 
 -- RAW layer: Unpack JSON and flatten detail_platforms

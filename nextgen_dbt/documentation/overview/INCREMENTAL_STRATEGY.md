@@ -95,7 +95,7 @@ block_timestamp >= dateadd(day, -5, (select max(block_timestamp) from {{ this }}
 
 with raw_events as (
     select * from {{ ref("raw_ethereum_events") }}
-    where {{ timestamp_based_incremental_filter('block_timestamp', lookback_days=3) }}
+    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=3) }}
 ),
 
 chain_assignment as (

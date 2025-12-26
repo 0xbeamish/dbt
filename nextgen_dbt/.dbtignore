@@ -1,0 +1,10 @@
+# Exclude agents/ directories - these contain analysis/diagnostic SQL scripts, not dbt models
+# These are raw SQL queries for manual analysis, not compiled dbt models
+# Patterns are relative to model-paths (which is "models/")
+# Match agents/ directories at any level
+**/agents/**
+# Also match if agents/ is at root of models/ (defensive)
+agents/
+# Explicit paths (defensive)
+dimensions/**/agents/**
+

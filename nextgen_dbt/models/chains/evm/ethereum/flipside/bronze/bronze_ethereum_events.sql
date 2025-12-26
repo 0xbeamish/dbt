@@ -15,7 +15,7 @@
 
 with raw_events as (
     select * from {{ ref("raw_ethereum_events") }}
-    where {{ timestamp_based_incremental_filter('block_timestamp', lookback_days=3) }}
+    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=3) }}
 ),
 
 chain_assignment as (
@@ -105,7 +105,7 @@ select
         coalesce(e.data, '')
     )) as source_row_hash
 -- Reference: flipside/raw/raw_ethereum_events.sql
--- Timestamp filter applied on source (raw_events CTE) for performance
+-- Date-based incremental filter applied on source (raw_events CTE) for performance (works with timestamp columns)
 -- Hash-based filter below handles change detection
 from raw_events e
 cross join chain_assignment c

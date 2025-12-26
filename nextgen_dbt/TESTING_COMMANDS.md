@@ -12,7 +12,7 @@ dbt build --select bronze_ethereum_events --vars '{"test_mode": true}'
 Here's what happens:
 1. ✅ dbt compiles `raw_ethereum_event_logs` view **with** the test_mode WHERE clause
 2. ✅ dbt builds `bronze_ethereum_events` table
-3. ✅ Bronze queries the RAW view, which **automatically filters** to last 30 days
+3. ✅ Bronze queries the RAW view, which **automatically filters** to last 14 days
 4. ✅ Bronze processes only the filtered data
 
 **Result:** You get a Bronze table with only test data, even though you only targeted Bronze!
@@ -35,7 +35,7 @@ dbt compile --select raw_ethereum_* \
 ### Phase 2: Test RAW → BRONZE (Single Model)
 
 ```bash
-# Test one bronze model end-to-end (default: last 30 days)
+# Test one bronze model end-to-end (default: last 14 days)
 dbt build --select bronze_ethereum_blocks \
   --vars '{"test_mode": true}'
 
@@ -58,7 +58,7 @@ dbt build --select bronze_ethereum_genesis_transactions \
 ### Phase 3: Test RAW → BRONZE (All Core Tables)
 
 ```bash
-# Test all bronze models with default (last 30 days)
+# Test all bronze models with default (last 14 days)
 dbt build --select chains.evm.ethereum.bronze.* \
   --vars '{"test_mode": true}'
 
@@ -168,7 +168,7 @@ SELECT
     COUNT(*) as row_count
 FROM BRONZE.ETHEREUM.BRONZE_ETHEREUM_BLOCKS;
 
--- Should show last 30 days (or your custom range)
+-- Should show last 14 days (or your custom range)
 
 -- Check row counts across layers
 SELECT 

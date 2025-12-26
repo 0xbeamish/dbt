@@ -45,9 +45,9 @@ GOLD.<CHAIN> (per-chain Gold tables)
   ↓ UNION ALL (by VM type)
 chains/evm/all/ (fact_evm_*)
   ↓ Transformations/Processing
-outputs/evm/ (fact_evm_decoded_events, fact_evm_transfers, etc.)
+core/evm/ (fact_evm_decoded_events, fact_evm_transfers, etc.)
   ↓ UNION ALL (combine outputs)
-outputs/all/ (fact_transfers_unified, agg_address_balances_unified, etc.)
+core/unified/ (fact_transfers_unified, agg_address_balances_unified, etc.)
   ↓ App-Specific Models
 outputs/stablecoins/ (stablecoin-specific models)
 outputs/apps/ (app-specific models)
@@ -84,14 +84,14 @@ models/
 │       ├── fact_events.sql           # UNION ALL of fact_evm_events, fact_movevm_events, etc.
 │       └── fact_traces.sql           # UNION ALL of fact_evm_traces, fact_movevm_traces, etc. (if applicable)
 │
-└── outputs/
+└── core/
     ├── evm/              # EVM-specific outputs (IN PRODUCTION)
     │   ├── fact_evm_decoded_events.sql
     │   ├── fact_evm_transfers.sql
     │   └── ...
     ├── movevm/           # MoveVM-specific outputs (FUTURE)
     │   └── ...
-    └── all/              # Combined outputs (FUTURE)
+    └── unified/          # Combined outputs (FUTURE)
         ├── fact_transfers_unified.sql  # UNION ALL of evm + movevm outputs
         └── ...
 ```
@@ -104,22 +104,22 @@ models/
 
 1. **`fact_blocks`** - Block data across all VM types
    - **Input**: `fact_evm_blocks`, `fact_movevm_blocks`, `fact_hypercore_blocks`, etc.
-   - **Unique Key**: `["block_number", "chain", "vm_type"]`
+   - **Unique Key**: `["block_number", "artemis_chain_id", "vm_type"]`
    - **Purpose**: Single table for all blockchain blocks
 
 2. **`fact_transactions`** - Transaction data across all VM types
    - **Input**: `fact_evm_transactions`, `fact_movevm_transactions`, `fact_hypercore_transactions`, etc.
-   - **Unique Key**: `["transaction_hash", "chain", "vm_type"]`
+   - **Unique Key**: `["transaction_hash", "artemis_chain_id", "vm_type"]`
    - **Purpose**: Single table for all blockchain transactions
 
 3. **`fact_events`** - Event logs across all VM types
    - **Input**: `fact_evm_events`, `fact_movevm_events`, `fact_hypercore_events`, etc.
-   - **Unique Key**: `["transaction_hash", "event_index", "chain", "vm_type"]`
+   - **Unique Key**: `["transaction_hash", "event_index", "artemis_chain_id", "vm_type"]`
    - **Purpose**: Single table for all blockchain events
 
 4. **`fact_traces`** - Trace data across all VM types (if applicable)
    - **Input**: `fact_evm_traces`, `fact_movevm_traces`, `fact_hypercore_traces`, etc.
-   - **Unique Key**: `["transaction_hash", "trace_index", "chain", "vm_type"]`
+   - **Unique Key**: `["transaction_hash", "trace_index", "artemis_chain_id", "vm_type"]`
    - **Purpose**: Single table for all blockchain traces
    - **Note**: Not all VMs support traces (e.g., MoveVM may not have trace concept)
 
@@ -132,13 +132,16 @@ models/
 ### Required Columns
 - `block_number` (integer)
 - `block_timestamp` (timestamp)
+- `block_date` (date) - computed from block_timestamp for clustering
 - `transaction_hash` (string) - for transactions, events, traces
 - `transaction_index` (integer) - for transactions, events, traces
-- `chain` (string) - chain identifier (e.g., 'ethereum', 'sui', 'aptos')
+- `artemis_chain_id` (string) - immutable chain identifier (PK/FK to dim_chains)
 - `vm_type` (string) - VM type identifier (e.g., 'evm', 'movevm', 'hypercore')
-- `source_system` (string) - data source (e.g., 'flipside', 'sui-indexer')
+- `source_system` (string) - data source (e.g., 'flipside', 'dune', 'sui-indexer')
 - `ingested_at` (timestamp) - ingestion timestamp
 - `source_row_hash` (string) - row hash for incremental efficiency
+
+**Note**: `chain` and `chain_id` strings are NOT stored in fact tables. Use `artemis_chain_id` for joins to `dim_chains` to get chain metadata (name, symbol, etc.).
 
 ### Schema Enforcement
 
@@ -155,12 +158,16 @@ models/
 
 ```sql
 -- Single table query (no manual UNION ALL needed)
+-- Join to dim_chains to get chain name
 SELECT 
     vm_type,
-    chain,
+    c.chain,
     DATE_TRUNC('day', block_timestamp) AS date,
     COUNT(*) AS transaction_count
-FROM GOLD.UNIFIED.fact_transactions  -- Not fact_evm_transactions
+FROM GOLD.UNIFIED.fact_transactions t  -- Not fact_evm_transactions
+INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+    ON t.artemis_chain_id = c.artemis_chain_id
+    AND c.is_current = true
 WHERE block_timestamp >= '2024-01-01'
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, 3
@@ -172,11 +179,14 @@ ORDER BY 1, 2, 3
 -- Find addresses active across multiple VM types
 SELECT 
     from_address AS address,
-    COUNT(DISTINCT vm_type) AS vm_type_count,
-    COUNT(DISTINCT chain) AS chain_count,
-    ARRAY_AGG(DISTINCT vm_type) AS vm_types,
-    ARRAY_AGG(DISTINCT chain) AS chains
-FROM GOLD.UNIFIED.fact_transactions
+    COUNT(DISTINCT t.vm_type) AS vm_type_count,
+    COUNT(DISTINCT t.artemis_chain_id) AS chain_count,
+    ARRAY_AGG(DISTINCT t.vm_type) AS vm_types,
+    ARRAY_AGG(DISTINCT c.chain) AS chains
+FROM GOLD.UNIFIED.fact_transactions t
+INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+    ON t.artemis_chain_id = c.artemis_chain_id
+    AND c.is_current = true
 WHERE block_timestamp >= '2024-01-01'
 GROUP BY address
 HAVING vm_type_count > 1
@@ -290,9 +300,9 @@ select * from {{ ref("fact_hypercore_transactions") }}
 ```
 chains/evm/all/ (fact_evm_*)
   ↓
-outputs/evm/ (fact_evm_decoded_events, fact_evm_transfers, etc.)
+core/evm/ (fact_evm_decoded_events, fact_evm_transfers, etc.)
   ↓
-outputs/all/ (combines evm + movevm outputs when schemas align)
+core/unified/ (combines evm + movevm outputs when schemas align)
   ↓
 outputs/stablecoins/ (app-specific models)
 outputs/apps/ (app-specific models)
@@ -300,11 +310,11 @@ outputs/apps/ (app-specific models)
 
 **Example:**
 ```sql
--- outputs/all/fact_transfers_unified.sql (future)
+-- core/unified/fact_transfers_unified.sql (future)
 -- Combines VM-specific outputs, not unified base tables
-select * from {{ ref("fact_evm_transfers") }}  -- from outputs/evm/
+select * from {{ ref("fact_evm_transfers") }}  -- from core/evm/
 union all
-select * from {{ ref("fact_movevm_transfers") }}  -- from outputs/movevm/
+select * from {{ ref("fact_movevm_transfers") }}  -- from core/movevm/
 ```
 
 ### Future: Direct Unified Table Usage (If Feasible)
@@ -316,7 +326,7 @@ If cross-VM schema alignment becomes feasible, these unified tables could be use
 SELECT 
     contract_address,
     SUM(balance_native) AS total_supply
-FROM GOLD.UNIFIED.agg_address_balances  -- From outputs/all/
+FROM CORE.UNIFIED.agg_address_balances  -- From core/unified/
 WHERE contract_address IN (SELECT address FROM dim_stablecoin_contracts)
 GROUP BY contract_address
 ```

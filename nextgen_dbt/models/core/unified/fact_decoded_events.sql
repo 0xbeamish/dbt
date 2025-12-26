@@ -1,17 +1,29 @@
 {{ config(
     alias="fact_decoded_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index", "chain", "vm_type"],
+    unique_key=["transaction_hash", "event_index", "artemis_chain_id", "vm_type"],
     incremental_strategy="merge",
     snowflake_warehouse="ETHEREUM_LG",
     enabled=false
 ) }}
 
--- GOLD.UNIFIED: Cross-VM decoded event logs
--- Operates on unified base table (fact_events) - cross-VM union
--- Joins to global event dimension and decodes via UDF
--- Phase 1: EVM only (decoding logic is EVM-specific)
--- Phase 2+: Will expand to support MoveVM, Hypercore, etc. as decoding logic is added
+-- CORE.UNIFIED: Cross-VM decoded event logs
+-- ⚠️ NOT IN PRODUCTION YET - Currently disabled, placeholder for future cross-VM analytics
+--
+-- FUTURE IMPLEMENTATION: This model will become a UNION ALL of VM-specific outputs:
+--   select * from {{ ref("fact_evm_decoded_events") }}  -- from core/evm/
+--   union all
+--   select * from {{ ref("fact_movevm_decoded_events") }}  -- from core/movevm/
+--   union all
+--   select * from {{ ref("fact_hypercore_decoded_events") }}  -- from core/hypercore/
+--
+-- CURRENT APPROACH: Use VM-specific outputs directly (core/evm/, core/movevm/, etc.)
+--   - VM-specific outputs allow independent scaling by VM type
+--   - Combining outputs provides more flexibility than unified base tables
+--   - App-specific models consume from combined outputs when this is enabled
+--
+-- Purpose: Single table for all cross-VM decoded events
+-- Input: Will union fact_evm_decoded_events + fact_movevm_decoded_events + etc. (from core/<vm>/)
 
 with events as (
     select

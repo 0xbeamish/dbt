@@ -12,7 +12,7 @@
 -- Bronze layer: Normalize raw blocks + address normalization + builder enrichment + row hashing
 with raw_blocks as (
     select * from {{ ref("raw_ethereum_blocks") }}
-    where {{ timestamp_based_incremental_filter('block_timestamp', lookback_days=3) }}
+    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=3) }}
 ), 
 
 chain_assignment as (

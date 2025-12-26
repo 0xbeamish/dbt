@@ -11,7 +11,7 @@
 ) }}
 
 -- GOLD.UNIFIED: Cross-chain EVM transactions
--- Phase 1: Ethereum only (includes genesis transactions)
+-- Phase 1: Ethereum (includes genesis transactions), Kaia
 -- Phase 2+: Add Base, Arbitrum, Optimism, Polygon, etc.
 -- Schema contract enforced in Gold layer - using SELECT * for maintainability
 -- 
@@ -51,6 +51,17 @@ unified_transactions as (
     select * from {{ ref("gold_ethereum_transactions") }} gtx
     where {{ chain_aware_incremental_filter(
         'gtx',
+        'transaction_hash',
+        date_column='block_date',
+        hash_column='source_row_hash',
+        lookback_days=lookback_days
+    ) }}
+    
+    UNION ALL
+    -- Reference: chains/evm/kaia/dune/gold/gold_kaia_transactions.sql
+    select * from {{ ref("gold_kaia_transactions") }} gtx_kaia
+    where {{ chain_aware_incremental_filter(
+        'gtx_kaia',
         'transaction_hash',
         date_column='block_date',
         hash_column='source_row_hash',

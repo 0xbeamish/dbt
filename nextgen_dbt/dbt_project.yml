@@ -77,9 +77,9 @@ vars:
   # Test mode: Set to true to enable date filtering for testing with limited data
   test_mode: false
   # Test date range: Only used when test_mode is true (for most RAW models)
-  # If not provided, defaults to dateadd(day, -30, current_date) and current_date
+  # If not provided, defaults to dateadd(day, -14, current_date) and current_date
   # Can override with --vars '{"test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
-  test_start_date: null  # null = use relative date (30 days ago)
+  test_start_date: null  # null = use relative date (14 days ago)
   test_end_date: null    # null = use relative date (today)
   # Test limit: Only used for genesis transactions (all from 2015-07-29, so LIMIT is more appropriate)
   test_limit: 10000  # Default limit for genesis transactions in test mode

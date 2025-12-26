@@ -1,6 +1,6 @@
 {% macro test_mode_filter(
     timestamp_column='block_timestamp',
-    lookback_days=30
+    lookback_days=14
 ) %}
     {#-
         Test mode filtering macro for limiting data during testing.
@@ -10,15 +10,15 @@
         
         Applies conditional logic:
         - test_mode=false: Returns '1=1' (no filtering, all data)
-        - test_mode=true with no date vars: Filters to last N days (default: 30)
+        - test_mode=true with no date vars: Filters to last N days (default: 14)
         - test_mode=true with date vars: Filters to custom date range
         
         Args:
             timestamp_column: Name of the timestamp column to filter on (default: 'block_timestamp')
-            lookback_days: Number of trailing days to include when no custom dates provided (default: 30)
+            lookback_days: Number of trailing days to include when no custom dates provided (default: 14)
         
         Usage Examples:
-            -- Default test mode (last 30 days):
+            -- Default test mode (last 14 days):
             where {{ test_mode_filter() }}
             
             -- Custom lookback (last 7 days):

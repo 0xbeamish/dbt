@@ -1,15 +1,29 @@
 {{ config(
     alias="agg_address_balances",
     materialized="incremental",
-    unique_key=["address", "contract_address", "block_timestamp", "chain"],
+    unique_key=["address", "contract_address", "block_timestamp", "artemis_chain_id"],
     incremental_strategy="merge",
     snowflake_warehouse="ETHEREUM_LG",
     enabled=false
 ) }}
 
--- GOLD.UNIFIED: Address token balances over time (AGGREGATE/DERIVED)
--- Calculates running balance from credits and debits using window functions
--- Operates on unified credits/debits tables
+-- CORE.UNIFIED: Cross-VM address token balances over time (AGGREGATE/DERIVED)
+-- ⚠️ NOT IN PRODUCTION YET - Currently disabled, placeholder for future cross-VM analytics
+--
+-- FUTURE IMPLEMENTATION: This model will become a UNION ALL of VM-specific outputs:
+--   select * from {{ ref("agg_evm_address_balances") }}  -- from core/evm/
+--   union all
+--   select * from {{ ref("agg_movevm_address_balances") }}  -- from core/movevm/
+--   union all
+--   select * from {{ ref("agg_hypercore_address_balances") }}  -- from core/hypercore/
+--
+-- CURRENT APPROACH: Use VM-specific outputs directly (core/evm/, core/movevm/, etc.)
+--   - VM-specific outputs allow independent scaling by VM type
+--   - Combining outputs provides more flexibility than unified base tables
+--   - App-specific models consume from combined outputs when this is enabled
+--
+-- Purpose: Time-series balance tracking for addresses across all VM types
+-- Input: Will union agg_evm_address_balances + agg_movevm_address_balances + etc. (from core/<vm>/)
 -- Note: This is an aggregate table (derived via window functions), not a transactional fact
 --
 -- TODO: OPTIMIZATION OPPORTUNITY - Consider calculating directly from fact_transfers

@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: KAIA_DUNE
+    database: zksync_dune
+    schema: kaia
+    description: "Dune Analytics Kaia blockchain tables"
+    tables:
+      - name: blocks
+        description: "Raw block data from Kaia blockchain"
+      - name: transactions
+        description: "Raw transaction data from Kaia blockchain"
+      - name: logs
+        description: "Raw event logs from Kaia blockchain (equivalent to events)"
+      - name: traces
+        description: "Raw internal transaction traces from Kaia blockchain"
+

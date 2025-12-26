@@ -13,7 +13,7 @@
 
 with raw_traces as (
     select * from {{ ref("raw_ethereum_traces") }}
-    where {{ timestamp_based_incremental_filter('block_timestamp', lookback_days=3) }}
+    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=3) }}
 ),
 
 chain_assignment as (
@@ -111,7 +111,7 @@ select
             coalesce(r.gas_used::varchar, '')
         )) as source_row_hash
 -- Reference: flipside/raw/raw_ethereum_traces.sql
--- Timestamp filter applied on source (raw_traces CTE) for performance
+-- Date-based incremental filter applied on source (raw_traces CTE) for performance (works with timestamp columns)
 -- Hash-based filter below handles change detection
 from raw_traces r
 cross join chain_assignment c

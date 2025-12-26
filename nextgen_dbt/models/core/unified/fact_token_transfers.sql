@@ -1,17 +1,29 @@
 {{ config(
     alias="fact_token_transfers",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index", "chain", "vm_type"],
+    unique_key=["transaction_hash", "event_index", "artemis_chain_id", "vm_type"],
     incremental_strategy="merge",
     snowflake_warehouse="ETHEREUM_LG",
     enabled=false
 ) }}
 
--- GOLD.UNIFIED: Cross-VM token transfers
--- Extracts Transfer events from decoded events and joins to pricing
--- Operates on unified decoded events table (fact_decoded_events)
--- Phase 1: EVM only (ERC-20 Transfer events + USDT Issue/Redeem events)
--- Phase 2+: Will expand to support MoveVM, Hypercore, etc. as token transfer logic is added
+-- CORE.UNIFIED: Cross-VM token transfers
+-- ⚠️ NOT IN PRODUCTION YET - Currently disabled, placeholder for future cross-VM analytics
+--
+-- FUTURE IMPLEMENTATION: This model will become a UNION ALL of VM-specific outputs:
+--   select * from {{ ref("fact_evm_token_transfers") }}  -- from core/evm/
+--   union all
+--   select * from {{ ref("fact_movevm_token_transfers") }}  -- from core/movevm/
+--   union all
+--   select * from {{ ref("fact_hypercore_token_transfers") }}  -- from core/hypercore/
+--
+-- CURRENT APPROACH: Use VM-specific outputs directly (core/evm/, core/movevm/, etc.)
+--   - VM-specific outputs allow independent scaling by VM type
+--   - Combining outputs provides more flexibility than unified base tables
+--   - App-specific models consume from combined outputs when this is enabled
+--
+-- Purpose: Single table for all cross-VM token transfers
+-- Input: Will union fact_evm_token_transfers + fact_movevm_token_transfers + etc. (from core/<vm>/)
 --
 -- Implementation uses Hybrid Standardization Logic:
 -- 1. Trust standard Transfer events (decoded log)

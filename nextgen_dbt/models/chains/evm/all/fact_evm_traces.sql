@@ -11,7 +11,7 @@
 ) }}
 
 -- GOLD.UNIFIED: Cross-chain EVM traces
--- Phase 1: Ethereum only
+-- Phase 1: Ethereum, Kaia
 -- Phase 2+: Add Base, Arbitrum, Optimism, Polygon, etc.
 -- Schema contract enforced in Gold layer - using SELECT * for maintainability
 -- 
@@ -51,6 +51,17 @@ unified_traces as (
     select * from {{ ref("gold_ethereum_traces") }} gt
     where {{ chain_aware_incremental_filter(
         'gt',
+        ['transaction_hash', 'trace_index'],
+        date_column='block_date',
+        hash_column='source_row_hash',
+        lookback_days=lookback_days
+    ) }}
+    
+    UNION ALL
+    -- Reference: chains/evm/kaia/dune/gold/gold_kaia_traces.sql
+    select * from {{ ref("gold_kaia_traces") }} gt_kaia
+    where {{ chain_aware_incremental_filter(
+        'gt_kaia',
         ['transaction_hash', 'trace_index'],
         date_column='block_date',
         hash_column='source_row_hash',

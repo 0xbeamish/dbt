@@ -1,40 +1,27 @@
 {{ config(
     alias="fact_transfers",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index", "trace_index", "chain", "vm_type", "transfer_type"],
+    unique_key=["transaction_hash", "event_index", "trace_index", "artemis_chain_id", "vm_type", "transfer_type"],
     incremental_strategy="merge",
     snowflake_warehouse="ETHEREUM_LG",
     enabled=false
 ) }}
 
--- GOLD.UNIFIED: All transfers (token + native)
--- Union of token transfers and native transfers for single unified view
--- Operates on processed transfer tables (fact_token_transfers, fact_native_transfers)
--- Phase 1: EVM only
--- Phase 2+: Will expand to support MoveVM, Hypercore, etc. as transfer logic is added
+-- CORE.UNIFIED: Cross-VM unified transfers (token + native)
+-- ⚠️ NOT IN PRODUCTION YET - Currently disabled, placeholder for future cross-VM analytics
 --
--- NOTE: Legacy filtering removed - This model processes ALL transfers across all chains/VMs
---   - Legacy approach: Used `chain_agnostic_id` to filter transfers by contract_address
---     (e.g., `contract_address = 'eip155:{chain_agnostic_id}:native'` for native,
---           `contract_address <> 'eip155:{chain_agnostic_id}:native'` for token)
---   - New approach: No contract_address filtering - processes all transfers from unified tables
---   - Rationale: Upstream tables (fact_token_transfers, fact_native_transfers) already
---     separate native vs token transfers, and we're building a unified cross-chain view
---   - Impact: Simpler logic, no subset filtering needed, full coverage of all transfers
-
--- GOLD.UNIFIED: All transfers (token + native)
--- Clean UNION ALL - schemas aligned upstream in fact_token_transfers and fact_native_transfers
--- Both tables now include: event_index, trace_index, token_symbol, transfer_type for union compatibility
-
-select * from {{ ref("fact_token_transfers") }}
-{% if is_incremental() %}
-    where block_date >= dateadd(day, -3, (select max(block_date) from {{ this }}))
-{% endif %}
-
-union all
-
-select * from {{ ref("fact_native_transfers") }}
-{% if is_incremental() %}
-    where block_date >= dateadd(day, -3, (select max(block_date) from {{ this }}))
-{% endif %}
+-- FUTURE IMPLEMENTATION: This model will become a UNION ALL of VM-specific outputs:
+--   select * from {{ ref("fact_evm_transfers") }}  -- from core/evm/
+--   union all
+--   select * from {{ ref("fact_movevm_transfers") }}  -- from core/movevm/
+--   union all
+--   select * from {{ ref("fact_hypercore_transfers") }}  -- from core/hypercore/
+--
+-- CURRENT APPROACH: Use VM-specific outputs directly (core/evm/, core/movevm/, etc.)
+--   - VM-specific outputs allow independent scaling by VM type
+--   - Combining outputs provides more flexibility than unified base tables
+--   - App-specific models consume from combined outputs when this is enabled
+--
+-- Purpose: Single unified view of all transfer activity across all VM types
+-- Input: Will union fact_evm_transfers + fact_movevm_transfers + fact_hypercore_transfers (from core/<vm>/)
 

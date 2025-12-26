@@ -1,2 +1,3 @@
 chain,vm_type,chain_id_format,chain_id_number,legacy_chain_agnostic_id,native_token_symbol,native_token_decimals,chain_type,chain_category,coingecko_id,wormhole_id,is_stablecoin_supported,is_bam_supported,is_expensive,is_testnet,is_active,added_by
 ethereum,evm,eip155,1,eip155:1,ETH,18,layer-1,smart-contracts,ethereum,2,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
+kaia,evm,eip155,8217,eip155:8217,KLAY,18,layer-1,smart-contracts,klay-token,,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers

@@ -440,7 +440,7 @@ where
 ```jinja
 {{ test_mode_filter(
     timestamp_column='block_timestamp',
-    lookback_days=30
+    lookback_days=14
 ) }}
 ```
 
@@ -449,7 +449,7 @@ where
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `timestamp_column` | string | `'block_timestamp'` | Timestamp/date column for filtering |
-| `lookback_days` | int | `30` | Days to include when no custom dates provided |
+| `lookback_days` | int | `14` | Days to include when no custom dates provided |
 
 **Note**: `timestamp_column` parameter name is legacy - accepts both timestamp and date columns.
 
@@ -468,9 +468,9 @@ dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 ```
 ```sql
 -- Output:
-block_timestamp >= dateadd(day, -30, current_date)
+block_timestamp >= dateadd(day, -14, current_date)
 and block_timestamp < current_date
--- Result: Last 30 days only
+-- Result: Last 14 days only
 ```
 
 **Test Mode Enabled** (custom date range):
@@ -494,7 +494,7 @@ select *
 from EXTERNAL_FLIPSIDE.ETHEREUM.TRANSACTIONS
 where {{ test_mode_filter(
     timestamp_column='block_timestamp',
-    lookback_days=30
+    lookback_days=14
 ) }}
 {% if is_incremental() %}
     and block_timestamp >= dateadd(day, -5, sysdate())
@@ -535,7 +535,7 @@ where {{ test_mode_filter(
 # Disable test mode (default)
 dbt build --select chains.evm.ethereum.*
 
-# Enable test mode (last 30 days)
+# Enable test mode (last 14 days)
 dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 
 # Custom date range
@@ -846,7 +846,7 @@ where {{ chain_aware_incremental_filter('gt', 'transaction_hash') }}
 
 **Development Workflow**:
 ```bash
-# Step 1: Test with small dataset (30 days)
+# Step 1: Test with small dataset (14 days)
 dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 
 # Step 2: Validate results
@@ -931,7 +931,7 @@ with existing_chains as (
 ```sql
 where {{ test_mode_filter(
     timestamp_column='block_timestamp',
-    lookback_days=30
+    lookback_days=14
 ) }}
 ```
 
