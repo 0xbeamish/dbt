@@ -85,13 +85,7 @@
         )
 
     {% elif chain == 'solana' %}
-        {% if is_incremental() %}
-            WITH max_timestamp AS (
-                SELECT dateadd('day', -3, MAX(BLOCK_TIMESTAMP)) as max_ts
-                FROM {{ this }}
-            )
-        {% endif %}
-        , transfers as (
+        with transfers as (
             SELECT
                 'SOLANA' AS chain,
                 s.BLOCK_TIMESTAMP,
@@ -120,11 +114,11 @@
                     '8r2hZoDfk5hDWJ1sDujAi2Qr45ZyZw5EQxAXiMZWLKh2'
                 )
                 {% if is_incremental() %}
-                    AND ft.BLOCK_TIMESTAMP > (SELECT max_ts FROM max_timestamp)
+                    AND ft.BLOCK_TIMESTAMP > (SELECT max(block_timestamp) FROM {{ this }})
                 {% endif %}
             )
             {% if is_incremental() %}
-                AND s.BLOCK_TIMESTAMP > (SELECT max_ts FROM max_timestamp)
+                AND s.BLOCK_TIMESTAMP > (SELECT max(block_timestamp) FROM {{ this }})
             {% endif %}
         )
         SELECT
@@ -132,7 +126,7 @@
             BLOCK_TIMESTAMP,
             transaction_hash,
             trader_address,
-            min(amount_in_usd) as amount_in_usd,
+            max(amount_in_usd) as amount_in_usd,
             dex_platform,
             max(trade_type) as trade_type
         FROM transfers

@@ -1,7 +1,7 @@
 {{ config(
     materialized="incremental", 
     snowflake_warehouse="TEMPO_ANDANTINO", 
-    unique_key=["transaction_hash", "transaction_index"]
+    unique_key=["transaction_hash", "log_index"]
 ) }}
 
 WITH
@@ -26,6 +26,7 @@ SELECT
     tt.block_timestamp
     , tt.transaction_index
     , tt.transaction_hash
+    , tt.log_index
     , tt.from_address
     , tt.to_address
     , tat.contract_address

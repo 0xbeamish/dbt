@@ -25,8 +25,9 @@ with
             , chain
             , sum(daily_borrows_usd) as daily_borrows_usd
             , sum(daily_supply_usd) as daily_supply_usd
+            , sum(tvl) as tvl
             , sum(interest_rate_fees) as interest_rate_fees
-            , sum(reserve_factor_fees) as revenue
+            , sum(reserve_factor_fees) as reserve_factor_fees
         from benqi_by_market
         group by 1, 2
     )
