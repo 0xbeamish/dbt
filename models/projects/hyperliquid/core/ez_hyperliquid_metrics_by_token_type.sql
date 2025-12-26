@@ -35,11 +35,25 @@ with
           and ds.date < to_date(sysdate())
     )
     , perp_volume_data as (
-        select date, trading_volume as perp_volume, token
+        select date, trading_volume as perp_volume,
+        case
+            when upper(token) in ('USOL','UPUMP','UXPL','UFART','UBTC','UETH','UBONK','UMON','UENA')
+                then substr(upper(token), 2)
+            when upper(token) ilike 'HYNA:%'
+                then substr(upper(token), 6)
+            else upper(token)
+        end as token
         from {{ ref('fact_hyperliquid_perp_volume') }}
     )
     , open_interest_data as (
-        select date, open_interest, token
+        select date, open_interest,
+        case
+            when upper(token) in ('USOL','UPUMP','UXPL','UFART','UBTC','UETH','UBONK','UMON','UENA')
+                then substr(upper(token), 2)
+            when upper(token) ilike 'HYNA:%'
+                then substr(upper(token), 6)
+            else upper(token)
+        end as token
         from {{ ref('fact_hyperliquid_open_interest') }}
     )
     , daily_transactions_data as (
@@ -69,7 +83,7 @@ with
         from {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type') }}
     )
     , oi_and_funding_custom_dexs as (
-        select date, symbol as token, open_interest as custom_dex_open_interest, funding_rate
+        select date, upper(symbol) as token, open_interest as custom_dex_open_interest, funding_rate
         from {{ ref('fact_hyperliquid_oi_and_funding_custom_dexs') }}
     )
     , combined_data as (
@@ -124,14 +138,11 @@ with
                     when position(':' in upper(token)) > 0 then split_part(upper(token), ':', 2)
                     else upper(token)
                 end as sym_raw
-                , regexp_replace(
-                    case
-                        when position(':' in upper(token)) > 0 then split_part(upper(token), ':', 2)
-                        else upper(token)
-                    end,
-                    '[0-9]+$',
-                    ''
-                ) as sym_no_suffix
+                , case
+                    when position(':' in upper(token)) > 0
+                        then trim(split_part(upper(token), ':', 2))
+                    else regexp_replace(upper(token), '[0-9]+$', '')
+                end as sym_no_suffix
             from base
         )
         , final as (
