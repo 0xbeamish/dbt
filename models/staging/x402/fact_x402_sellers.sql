@@ -9,7 +9,7 @@
     )
 }}
 
--- OPTIMIZATION: Pre-compute normalized excluded addresses to avoid repeated LOWER() calls
+-- these are contract addresses that are not valid sellers
 WITH excluded_addresses AS (
     SELECT LOWER(addr) AS addr_lower
     FROM VALUES
@@ -33,38 +33,51 @@ WITH excluded_addresses AS (
     FROM existing_seller_receivers
 )
 , cutoff_date AS (
-    SELECT dateadd('day', -7, current_timestamp()) AS cutoff_timestamp
+    -- OPTIMIZATION: 3-day lookback for late-arriving transfers (reduced from 7 days since model runs daily)
+    -- This catches transfers that might arrive 1-3 days late in the source tables
+    SELECT dateadd('day', -3, current_timestamp()) AS cutoff_timestamp
+)
+, incremental_date_cutoff AS (
+    -- OPTIMIZATION: Pre-compute date cutoff to avoid repeated subquery calls
+    -- OPTIMIZATION: Look back 1 day from MAX date to catch any sellers we might have missed
+    -- If model runs daily, MAX date should be yesterday, so this looks at yesterday and today
+    SELECT DATEADD('day', -1, COALESCE(MAX(DATE(initial_transfer_time)), DATEADD('day', -30, CURRENT_DATE()))) AS cutoff_date
+    FROM {{ this }}
 )
 {% endif %}
 -- BASE SELLERS
 -- OPTIMIZATION: Pre-compute normalized seller addresses
+-- OPTIMIZATION: Use date range filter (t.date >= DATE(...)) instead of DATE(t.date) for better index usage
 , base_distinct_sellers AS (
-    SELECT DISTINCT
+    SELECT
         t.seller_address,
-        LOWER(t.seller_address) AS seller_address_lower
+        LOWER(t.seller_address) AS seller_address_lower,
+        MIN(t.date) AS first_seen_date
     FROM {{ ref('fact_x402_base_txns') }} t
     WHERE t.seller_address IS NOT NULL
         AND LOWER(t.buyer_address) NOT IN (SELECT addr_lower FROM excluded_addresses)
     {% if is_incremental() %}
-        AND DATE(t.date) >= (SELECT DATEADD('day', -7, MAX(DATE(initial_transfer_time))) FROM {{ this }})
+        AND t.date >= (SELECT cutoff_date FROM incremental_date_cutoff)
     {% endif %}
+    GROUP BY t.seller_address
 )
 {% if is_incremental() %}
 , base_new_sellers AS (
-    SELECT ds.seller_address, ds.seller_address_lower
+    SELECT ds.seller_address, ds.seller_address_lower, ds.first_seen_date
     FROM base_distinct_sellers ds
     LEFT JOIN existing_sellers es
         ON ds.seller_address_lower = es.seller_address_lower
     WHERE es.seller_address_lower IS NULL
 )
 , base_existing_sellers AS (
-    SELECT ds.seller_address, ds.seller_address_lower
+    SELECT ds.seller_address, ds.seller_address_lower, ds.first_seen_date
     FROM base_distinct_sellers ds
     INNER JOIN existing_sellers es
         ON ds.seller_address_lower = es.seller_address_lower
 )
 {% endif %}
 -- OPTIMIZATION: Pre-compute normalized transfer addresses to avoid repeated LOWER() calls
+-- OPTIMIZATION: Add date filter to transfer join to limit scan window (use first_seen_date as lower bound)
 , base_new_seller_receivers AS (
     SELECT
         ds.seller_address
@@ -74,6 +87,10 @@ WITH excluded_addresses AS (
     FROM {% if is_incremental() %}base_new_sellers{% else %}base_distinct_sellers{% endif %} ds
     INNER JOIN {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }} tt
         ON ds.seller_address_lower = LOWER(tt.from_address)
+        -- OPTIMIZATION: Filter transfers to date range starting from seller's first appearance
+        -- CRITICAL: Hard cutoff at x402 start date (2025-05-01) - no transfers before this
+        AND DATE(tt.block_timestamp) >= GREATEST(ds.first_seen_date, DATE('2025-05-01'))
+        AND DATE(tt.block_timestamp) >= DATE('2025-05-01')
     WHERE tt.contract_address IS NOT NULL 
         AND tt.raw_amount IS NOT NULL 
         AND tt.raw_amount > 0
@@ -90,7 +107,9 @@ WITH excluded_addresses AS (
     CROSS JOIN cutoff_date cd
     INNER JOIN {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }} tt
         ON ds.seller_address_lower = LOWER(tt.from_address)
-        AND tt.block_timestamp >= cd.cutoff_timestamp
+        -- CRITICAL: Ensure we don't look before x402 start date (2025-05-01), even if cutoff_date is earlier
+        AND tt.block_timestamp >= GREATEST(cd.cutoff_timestamp, TO_TIMESTAMP_NTZ('2025-05-01'))
+        AND DATE(tt.block_timestamp) >= DATE('2025-05-01')
     LEFT JOIN existing_seller_receivers esr
         ON ds.seller_address_lower = esr.seller_address_lower
         AND LOWER(tt.to_address) = esr.receiver_address_lower
@@ -112,32 +131,36 @@ WITH excluded_addresses AS (
 {% endif %}
 
 -- POLYGON SELLERS
+-- OPTIMIZATION: Use date range filter (t.date >= DATE(...)) instead of DATE(t.date) for better index usage
 , polygon_distinct_sellers AS (
-    SELECT DISTINCT
+    SELECT
         t.seller_address,
-        LOWER(t.seller_address) AS seller_address_lower
+        LOWER(t.seller_address) AS seller_address_lower,
+        MIN(t.date) AS first_seen_date
     FROM {{ ref('fact_x402_polygon_txns') }} t
     WHERE t.seller_address IS NOT NULL
         AND LOWER(t.buyer_address) NOT IN (SELECT addr_lower FROM excluded_addresses)
     {% if is_incremental() %}
-        AND DATE(t.date) >= (SELECT DATEADD('day', -7, MAX(DATE(initial_transfer_time))) FROM {{ this }})
+        AND t.date >= (SELECT cutoff_date FROM incremental_date_cutoff)
     {% endif %}
+    GROUP BY t.seller_address
 )
 {% if is_incremental() %}
 , polygon_new_sellers AS (
-    SELECT ds.seller_address, ds.seller_address_lower
+    SELECT ds.seller_address, ds.seller_address_lower, ds.first_seen_date
     FROM polygon_distinct_sellers ds
     LEFT JOIN existing_sellers es
         ON ds.seller_address_lower = es.seller_address_lower
     WHERE es.seller_address_lower IS NULL
 )
 , polygon_existing_sellers AS (
-    SELECT ds.seller_address, ds.seller_address_lower
+    SELECT ds.seller_address, ds.seller_address_lower, ds.first_seen_date
     FROM polygon_distinct_sellers ds
     INNER JOIN existing_sellers es
         ON ds.seller_address_lower = es.seller_address_lower
 )
 {% endif %}
+-- OPTIMIZATION: Add date filter to transfer join to limit scan window
 , polygon_new_seller_receivers AS (
     SELECT
         ds.seller_address
@@ -147,6 +170,10 @@ WITH excluded_addresses AS (
     FROM {% if is_incremental() %}polygon_new_sellers{% else %}polygon_distinct_sellers{% endif %} ds
     INNER JOIN {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} tt
         ON ds.seller_address_lower = LOWER(tt.from_address)
+        -- OPTIMIZATION: Filter transfers to date range starting from seller's first appearance
+        -- CRITICAL: Hard cutoff at x402 start date (2025-05-01) - no transfers before this
+        AND DATE(tt.block_timestamp) >= GREATEST(ds.first_seen_date, DATE('2025-05-01'))
+        AND DATE(tt.block_timestamp) >= DATE('2025-05-01')
     WHERE tt.contract_address IS NOT NULL 
         AND tt.raw_amount IS NOT NULL 
         AND tt.raw_amount > 0
@@ -163,7 +190,9 @@ WITH excluded_addresses AS (
     CROSS JOIN cutoff_date cd
     INNER JOIN {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }} tt
         ON ds.seller_address_lower = LOWER(tt.from_address)
-        AND tt.block_timestamp >= cd.cutoff_timestamp
+        -- CRITICAL: Ensure we don't look before x402 start date (2025-05-01), even if cutoff_date is earlier
+        AND tt.block_timestamp >= GREATEST(cd.cutoff_timestamp, TO_TIMESTAMP_NTZ('2025-05-01'))
+        AND DATE(tt.block_timestamp) >= DATE('2025-05-01')
     LEFT JOIN existing_seller_receivers esr
         ON ds.seller_address_lower = esr.seller_address_lower
         AND LOWER(tt.to_address) = esr.receiver_address_lower
@@ -185,32 +214,36 @@ WITH excluded_addresses AS (
 {% endif %}
 
 -- SOLANA SELLERS
+-- OPTIMIZATION: Use date range filter (t.date >= DATE(...)) instead of DATE(t.date) for better index usage
 , solana_distinct_sellers AS (
-    SELECT DISTINCT
+    SELECT
         t.seller_address,
-        LOWER(t.seller_address) AS seller_address_lower
+        LOWER(t.seller_address) AS seller_address_lower,
+        MIN(t.date) AS first_seen_date
     FROM {{ ref('fact_x402_solana_txns') }} t
     WHERE t.seller_address IS NOT NULL
         AND LOWER(t.buyer_address) NOT IN (SELECT addr_lower FROM excluded_addresses)
     {% if is_incremental() %}
-        AND DATE(t.date) >= (SELECT DATEADD('day', -7, MAX(DATE(initial_transfer_time))) FROM {{ this }})
+        AND t.date >= (SELECT cutoff_date FROM incremental_date_cutoff)
     {% endif %}
+    GROUP BY t.seller_address
 )
 {% if is_incremental() %}
 , solana_new_sellers AS (
-    SELECT ds.seller_address, ds.seller_address_lower
+    SELECT ds.seller_address, ds.seller_address_lower, ds.first_seen_date
     FROM solana_distinct_sellers ds
     LEFT JOIN existing_sellers es
         ON ds.seller_address_lower = es.seller_address_lower
     WHERE es.seller_address_lower IS NULL
 )
 , solana_existing_sellers AS (
-    SELECT ds.seller_address, ds.seller_address_lower
+    SELECT ds.seller_address, ds.seller_address_lower, ds.first_seen_date
     FROM solana_distinct_sellers ds
     INNER JOIN existing_sellers es
         ON ds.seller_address_lower = es.seller_address_lower
 )
 {% endif %}
+-- OPTIMIZATION: Add date filter to transfer join to limit scan window
 , solana_new_seller_receivers AS (
     SELECT
         ds.seller_address
@@ -220,6 +253,10 @@ WITH excluded_addresses AS (
     FROM {% if is_incremental() %}solana_new_sellers{% else %}solana_distinct_sellers{% endif %} ds
     INNER JOIN {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tt
         ON ds.seller_address_lower = LOWER(tt.tx_from)
+        -- OPTIMIZATION: Filter transfers to date range starting from seller's first appearance
+        -- CRITICAL: Hard cutoff at x402 start date (2025-05-01) - no transfers before this
+        AND DATE(tt.block_timestamp) >= GREATEST(ds.first_seen_date, DATE('2025-05-01'))
+        AND DATE(tt.block_timestamp) >= DATE('2025-05-01')
     WHERE tt.mint IS NOT NULL 
         AND tt.amount IS NOT NULL 
         AND tt.amount > 0
@@ -236,7 +273,9 @@ WITH excluded_addresses AS (
     CROSS JOIN cutoff_date cd
     INNER JOIN {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }} tt
         ON ds.seller_address_lower = LOWER(tt.tx_from)
-        AND tt.block_timestamp >= cd.cutoff_timestamp
+        -- CRITICAL: Ensure we don't look before x402 start date (2025-05-01), even if cutoff_date is earlier
+        AND tt.block_timestamp >= GREATEST(cd.cutoff_timestamp, TO_TIMESTAMP_NTZ('2025-05-01'))
+        AND DATE(tt.block_timestamp) >= DATE('2025-05-01')
     LEFT JOIN existing_seller_receivers esr
         ON ds.seller_address_lower = esr.seller_address_lower
         AND LOWER(tt.tx_to) = esr.receiver_address_lower
@@ -291,6 +330,8 @@ SELECT
     , initial_transfer_time
     , tx_hash
 FROM all_seller_receivers
+-- CRITICAL: Final safety filter - exclude any rows with initial_transfer_time before x402 start date (2025-05-01)
+WHERE DATE(initial_transfer_time) >= DATE('2025-05-01')
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY seller_address, receiver_address 
     ORDER BY initial_transfer_time ASC
