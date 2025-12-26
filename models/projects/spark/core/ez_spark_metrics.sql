@@ -22,8 +22,8 @@ with
         {{
             dbt_utils.union_relations(
                 relations=[
-                    ref("fact_spark_ethereum_borrows_deposits_gold"),
-                    ref("fact_spark_gnosis_borrows_deposits_gold"),
+                    ref("fact_spark_ethereum_deposits_borrows_lender_revenue"),
+                    ref("fact_spark_gnosis_deposits_borrows_lender_revenue"),
                 ],
             )
         }}
@@ -31,8 +31,10 @@ with
     , spark_metrics as (
         select
             date
-            , sum(daily_borrows_usd) as daily_borrows_usd
-            , sum(daily_supply_usd) as daily_supply_usd
+            , sum(borrows_usd) as daily_borrows_usd
+            , sum(supply_usd) as daily_supply_usd
+            , sum(interest_rate_fees) as lending_interest_fees
+            , sum(reserve_factor_revenue) as reserve_factor_revenue
         from spark_by_chain
         group by 1
     )
@@ -43,16 +45,25 @@ with
         from {{ ref("fact_spark_token_incentives") }}
         group by 1
     )
-    , spark_revenue_fees as (
+    , spark_sll_revenue_fees as (
         select
             date,
             revenue,
             fees
-        from {{ ref('fact_spark_metrics') }}
+        from {{ ref('fact_spark_sll_dune_metrics') }}
+    )
+    , spark_liquidation_data as (
+        select
+            date
+            , SUM(protocol_fee_usd) AS liquidation_fee
+            , SUM(liquidation_bonus_usd) AS liquidation_bonus
+            , SUM(liquidated_collateral_amount_usd) AS liquidations
+        from {{ ref('fact_spark_ethereum_liquidation_revenue') }}
+        group by 1
     )
     , market_metrics as ( {{ get_coingecko_metrics("spark-2") }} )
     , date_spine as (
-        {{ custom_date_spine(ctes_list=["spark_metrics", "token_incentives", "market_metrics", "spark_revenue_fees"]) }}
+        {{ custom_date_spine(ctes_list=["spark_metrics", "token_incentives", "market_metrics", "spark_sll_revenue_fees"]) }}
     )
 
 select
@@ -70,14 +81,21 @@ select
     -- Usage Data
     , spark_metrics.daily_borrows_usd as lending_loans
     , spark_metrics.daily_supply_usd as lending_deposits
+    , spark_liquidation_data.liquidations as lending_liquidations
+    , spark_liquidation_data.liquidation_bonus as lending_liquidation_bonus
+    , spark_liquidation_data.liquidation_fee as liquidation_fees
 
     -- Fee Data
-   , spark_revenue_fees.fees
-    
-    -- Financial Metrics
-    , spark_revenue_fees.revenue
+   , spark_metrics.lending_interest_fees
+   , spark_sll_revenue_fees.fees as sll_fees
+   , coalesce(spark_metrics.lending_interest_fees, 0) + coalesce(spark_sll_revenue_fees.fees, 0) + coalesce(spark_liquidation_data.liquidation_bonus, 0) as fees
+
+    -- Revenue Data
+   , spark_sll_revenue_fees.revenue as sll_revenue
+   , spark_metrics.reserve_factor_revenue as lending_interest_revenue
+   , coalesce(spark_sll_revenue_fees.revenue, 0) + coalesce(spark_metrics.reserve_factor_revenue, 0) + coalesce(spark_liquidation_data.liquidation_fee, 0) as revenue
     , token_incentives.token_incentives
-    , coalesce(spark_revenue_fees.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
+    , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
@@ -89,7 +107,8 @@ select
 from date_spine
 left join spark_metrics using (date)
 left join token_incentives using (date)
-left join spark_revenue_fees using (date)
+left join spark_sll_revenue_fees using (date)
+left join spark_liquidation_data using (date)
 left join market_metrics using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
