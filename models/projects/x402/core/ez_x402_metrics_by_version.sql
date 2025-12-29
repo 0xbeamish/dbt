@@ -39,5 +39,5 @@ left join aggregated
     on date_spine.date = aggregated.date
 where aggregated.fraud_flag is not null
     and date_spine.date < to_date(sysdate())
-
+order by date desc, version asc
 

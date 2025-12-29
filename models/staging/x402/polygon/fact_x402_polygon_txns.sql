@@ -93,15 +93,15 @@ WITH facilitators AS (
 )
 -- OPTIMIZATION: Pre-compute token metadata with normalized address
 , token_metadata AS (
-    SELECT DISTINCT
+SELECT DISTINCT
         LOWER(address) AS address_lower,
         symbol
     FROM {{ source('POLYGON_FLIPSIDE', 'dim_contracts') }}
 )
 , transfers_with_metadata AS (
     SELECT
-        DATE(ewt.block_timestamp) AS date
-        , ewt.tx_hash
+    DATE(ewt.block_timestamp) AS date
+    , ewt.tx_hash
         , ewt.block_timestamp
         , ewt.event_index
         , 'polygon' AS chain
@@ -109,14 +109,14 @@ WITH facilitators AS (
         , ewt.facilitator_name
         , ewt.from_address AS buyer_address
         , ewt.to_address AS seller_address
-        , ewt.token_address
-        , COALESCE(token_meta.symbol, p.symbol) AS token_symbol
+    , ewt.token_address
+    , COALESCE(token_meta.symbol, p.symbol) AS token_symbol
         , ewt.amount
         , COALESCE(p.price, 0) AS price
-        , ewt.amount * COALESCE(p.price, 0) AS amount_usd
-    FROM events_with_transfers ewt
-    LEFT JOIN token_prices p
-        ON DATE(ewt.block_timestamp) = p.date
+    , ewt.amount * COALESCE(p.price, 0) AS amount_usd
+FROM events_with_transfers ewt
+LEFT JOIN token_prices p
+    ON DATE(ewt.block_timestamp) = p.date
         AND ewt.token_address = p.contract_address
     LEFT JOIN token_metadata token_meta
         ON ewt.token_address = token_meta.address_lower
