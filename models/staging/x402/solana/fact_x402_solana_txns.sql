@@ -95,7 +95,10 @@ SELECT
     , ft.from_address AS buyer_address
     , ft.to_address AS seller_address
     , ft.token_address
-    , COALESCE(token_meta.name, p.symbol) AS token_symbol
+    , CASE 
+        WHEN ft.token_address = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' THEN 'USDC'
+        ELSE COALESCE(token_meta.name, p.symbol)
+      END AS token_symbol
     , ft.amount_native * COALESCE(p.price, 0) AS amount_usd
 FROM filtered_transfers ft
 LEFT JOIN token_prices p 
