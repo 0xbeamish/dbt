@@ -523,6 +523,9 @@ column_definitions:
       description: "The total number of outstanding shares"
     - name: share_price
       description: "The price per share of the DAT company in USD"
+    - &price
+      name: price
+      description: "Price of the asset in USD"
     - name: token_price
       description: "The price of the underlying crypto token in USD"
     - name: share_volume
@@ -537,10 +540,12 @@ column_definitions:
       description: "The number of crypto tokens per share"
     - name: latest_cash
       description: "The most recent reported cash balance in USD"
-    - name: ev_mNav
-      description: "The ratio of enterprise value to market NAV"
-    - name: fd_ev_mNav
-      description: "The ratio of fully diluted enterprise value to market NAV"
+    - name: eq_ev
+      description: "The enterprise value of the DAT company in USD"
+    - name: eq_ev_mNav
+      description: "The mNAV of the DAT company calculated using enterprise value"
+    - name: eq_fd_ev_mNav
+      description: "The fully diluted mNAV of the DAT company calculated using enterprise value"
     - name: nav_per_share
       description: "The net asset value per share in USD"
     - name: created_on

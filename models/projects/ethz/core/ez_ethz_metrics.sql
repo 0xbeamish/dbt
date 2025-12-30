@@ -39,9 +39,10 @@ select
     , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
      -- timestamp columns
     , coalesce(latest_cash, 0) as latest_cash
+    , eq_ev
     , nav_per_share
-    , ev_mNav
-    , fd_ev_mNav
+    , eq_ev_mNav
+    , eq_fd_ev_mNav
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_ethz_fundamental_metrics') }}

@@ -26,7 +26,7 @@ select
     , btc_nav as nav
     , trading_volume as share_volume
     , debt
-    , enterprise_value as ev
+    , enterprise_value as eq_ev
     , market_cap as mc
     , debt_by_nav
     , m_nav
@@ -42,8 +42,8 @@ select
     , fdm_nav
     , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
     , coalesce(latest_cash, 0) as latest_cash
-    , ev_mNav
-    , fd_ev_mNav
+    , eq_ev_mNav
+    , eq_fd_ev_mNav
     , nav_per_share
     -- timestamp columns
     , sysdate() as created_on

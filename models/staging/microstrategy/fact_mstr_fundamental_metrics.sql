@@ -101,8 +101,9 @@ select
     , coalesce(historical_volatility, 0) as historical_volatility
     , coalesce(share_volume, 0) as share_volume
     , coalesce(latest_cash, 0) as latest_cash
-    , coalesce(((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) - coalesce(convertible_debt, 0) - coalesce(non_convertible_debt, 0) + coalesce(latest_cash, 0)) / nullif(nav, 0), 0) as ev_mNav
-    , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(warrent_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as fd_ev_mNav
+    , coalesce((coalesce(fully_diluted_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(warrents, 0) - coalesce(latest_cash, 0), 0) as eq_ev
+    , coalesce(((coalesce(fully_diluted_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(warrents, 0) - coalesce(latest_cash, 0)) / nullif(nav, 0), 0) as eq_ev_mNav
+    , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(warrent_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as eq_fd_ev_mNav
     , coalesce(nav / nullif(fully_diluted_shares, 0), 0) as nav_per_share
     , coalesce(market_cap / nullif(nav, 0), 0) as m_nav
     , coalesce(fully_diluted_market_cap / nullif(nav, 0), 0) as fdm_nav

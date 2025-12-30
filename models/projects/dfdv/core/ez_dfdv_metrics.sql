@@ -40,8 +40,9 @@ select
      -- timestamp columns
     , coalesce(latest_cash, 0) as latest_cash
     , nav_per_share
-    , ev_mNav
-    , fd_ev_mNav
+    , eq_ev
+    , eq_ev_mNav
+    , eq_fd_ev_mNav
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_dfdv_fundamental_metrics') }}

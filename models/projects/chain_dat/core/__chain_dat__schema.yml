@@ -1,0 +1,74 @@
+# This file is auto-generated from the global schema definitions.
+# To override a column definition, add the 'override' tag to that column.
+
+version: 2
+
+column_definitions:
+  circulating_supply_native: &circulating_supply_native
+    name: circulating_supply_native
+    description: "The circulating supply of the underlying crypto token"
+
+  fdm_nav: &fdm_nav
+    name: fdm_nav
+    description: "The ratio of fully diluted market cap to NAV, indicating premium or discount"
+
+  fully_diluted_market_cap: &fully_diluted_market_cap
+    name: fully_diluted_market_cap
+    description: "The fully diluted market cap of the DAT company in USD"
+
+  mc: &mc
+    name: mc
+    description: "The market cap of the DAT company in USD"
+
+  nav: &nav
+    name: nav
+    description: "The net asset value of the DAT company's crypto holdings in USD"
+
+  num_of_tokens: &num_of_tokens
+    name: num_of_tokens
+    description: "The number of crypto tokens held by the DAT company"
+
+  pct_supply_held_by_dats: &pct_supply_held_by_dats
+    name: pct_supply_held_by_dats
+    description: "The percentage of the token's circulating supply held by DAT companies"
+
+  share_volume: &share_volume
+    name: share_volume
+    description: "The daily trading volume of the DAT company's shares in USD"
+
+  token_price: &token_price
+    name: token_price
+    description: "The price of the underlying crypto token in USD"
+
+models:
+  - name: ez_chain_dat_metrics_by_token
+    description: "This table stores metrics for the CHAIN_DAT protocol"
+    columns:
+      - *circulating_supply_native
+      - *fdm_nav
+      - *fully_diluted_market_cap
+      - *mc
+      - *nav
+      - *num_of_tokens
+      - *pct_supply_held_by_dats
+      - *share_volume
+      - *token_price
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error

@@ -16,13 +16,17 @@ column_definitions:
     name: created_on
     description: "Timestamp when the record was created"
 
-  ev_mNav: &ev_mNav
-    name: ev_mNav
-    description: "The ratio of enterprise value to market NAV"
+  eq_ev: &eq_ev
+    name: eq_ev
+    description: "The enterprise value of the DAT company in USD"
 
-  fd_ev_mNav: &fd_ev_mNav
-    name: fd_ev_mNav
-    description: "The ratio of fully diluted enterprise value to market NAV"
+  eq_ev_mNav: &eq_ev_mNav
+    name: eq_ev_mNav
+    description: "The mNAV of the DAT company calculated using enterprise value"
+
+  eq_fd_ev_mNav: &eq_fd_ev_mNav
+    name: eq_fd_ev_mNav
+    description: "The fully diluted mNAV of the DAT company calculated using enterprise value"
 
   fdm_nav: &fdm_nav
     name: fdm_nav
@@ -76,9 +80,9 @@ column_definitions:
     name: num_of_tokens
     description: "The number of crypto tokens held by the DAT company"
 
-  share_price: &share_price
-    name: share_price
-    description: "The price per share of the DAT company in USD"
+  price: &price
+    name: price
+    description: "Price of the asset in USD"
 
   share_volume: &share_volume
     name: share_volume
@@ -107,8 +111,9 @@ models:
       - *convertible_debt
       - *convertible_debt_shares
       - *created_on
-      - *ev_mNav
-      - *fd_ev_mNav
+      - *eq_ev
+      - *eq_ev_mNav
+      - *eq_fd_ev_mNav
       - *fdm_nav
       - *fully_diluted_market_cap
       - *fully_diluted_shares
@@ -122,7 +127,7 @@ models:
       - *non_convertible_debt
       - *num_of_shares
       - *num_of_tokens
-      - *share_price
+      - *price
       - *share_volume
       - *token_per_share
       - *token_price

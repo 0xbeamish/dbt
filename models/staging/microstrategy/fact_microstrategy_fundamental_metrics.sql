@@ -91,7 +91,7 @@ realtime_bitcoin_kpi as (
 )
 , mstr_source_data as (
     select
-        date 
+        date
         , market_cap
         , nav
         , fully_diluted_shares
@@ -110,8 +110,9 @@ realtime_bitcoin_kpi as (
         , m_nav
         , fdm_nav
         , latest_cash
-        , ev_mNav
-        , fd_ev_mNav
+        , eq_ev
+        , eq_ev_mNav
+        , eq_fd_ev_mNav
         , nav_per_share
     from {{ref('fact_mstr_fundamental_metrics')}}
 )
@@ -125,7 +126,6 @@ SELECT
     , coalesce(btc_nav, lag(btc_nav) ignore nulls over (order by ds.date)) as btc_nav
     , coalesce(trading_volume, lag(trading_volume) ignore nulls over (order by ds.date)) as trading_volume
     , coalesce(debt, lag(debt) ignore nulls over (order by ds.date)) as debt
-    , coalesce(enterprise_value, lag(enterprise_value) ignore nulls over (order by ds.date)) as enterprise_value
     , coalesce(market_cap, lag(market_cap) ignore nulls over (order by ds.date)) as market_cap
     , coalesce(debt_by_nav, lag(debt_by_nav) ignore nulls over (order by ds.date)) as debt_by_nav
     , coalesce(mstr_source_data.m_nav, lag(mstr_source_data.m_nav) ignore nulls over (order by ds.date)) as m_nav
@@ -139,8 +139,9 @@ SELECT
     , num_of_shares
     , fdm_nav
     , latest_cash
-    , ev_mNav
-    , fd_ev_mNav
+    , eq_ev as enterprise_value
+    , eq_ev_mNav
+    , eq_fd_ev_mNav
     , nav_per_share
 FROM date_spine as ds
 LEFT JOIN mstr_data using (date)
