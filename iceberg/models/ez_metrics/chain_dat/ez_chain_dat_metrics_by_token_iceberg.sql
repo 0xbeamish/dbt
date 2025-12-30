@@ -3,7 +3,7 @@
     materialized="table",
     table_format="iceberg",
     database="ARTEMIS_ICEBERG",
-    schema="CORE",
+    schema="CHAIN_DAT",
     external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
     alias="EZ_METRICS_BY_TOKEN",
     post_hook = "{{ merge_tags_dict({
