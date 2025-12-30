@@ -80,9 +80,9 @@ column_definitions:
     name: num_of_tokens
     description: "The number of crypto tokens held by the DAT company"
 
-  share_price: &price
+  price: &price
     name: price
-    description: "The price per share of the DAT company in USD"
+    description: "Price of the asset in USD"
 
   share_volume: &share_volume
     name: share_volume

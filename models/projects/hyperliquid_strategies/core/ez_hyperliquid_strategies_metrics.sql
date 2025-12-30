@@ -30,7 +30,7 @@ select
     , coalesce(warrent_shares, 0) as warrent_shares
     , num_of_tokens
     , num_of_shares
-    , share_price as price
+    , price
     , token_price
     , share_volume
     , historical_volatility
