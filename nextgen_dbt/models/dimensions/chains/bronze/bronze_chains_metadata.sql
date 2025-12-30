@@ -1,5 +1,5 @@
 {{ config(
-    alias="bronze_chains_seed",
+    alias="chains",
     materialized="incremental",
     unique_key=["chain", "vm_type", "observed_at"],
     incremental_strategy="merge",
@@ -9,7 +9,7 @@
 
 with source_seed as (
     select *
-    from {{ ref("raw_chains_seed") }}
+    from {{ ref("raw_chains_metadata") }}
 )
 
 select

@@ -147,7 +147,7 @@ SELECT
     COUNT(*) AS transfer_count,
     SUM(t.amount_usd) AS total_volume_usd
 FROM CORE.UNIFIED.fact_token_transfers t
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE t.block_timestamp >= '2024-01-01'
@@ -165,7 +165,7 @@ SELECT
     SUM(b.balance_native) AS total_balance_native,
     SUM(b.balance_usd) AS total_balance_usd
 FROM CORE.UNIFIED.agg_address_balances b
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON b.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE b.block_timestamp = (
@@ -187,7 +187,7 @@ SELECT
     t.amount_usd,
     t.block_timestamp
 FROM CORE.UNIFIED.fact_transfers t
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE t.amount_usd > 1000000

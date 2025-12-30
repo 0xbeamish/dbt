@@ -82,7 +82,7 @@ select
     legacy_chain_agnostic_id,
     native_token_symbol,
     is_current
-from GOLD.CHAINS_METADATA.dim_chains
+from GOLD.CHAINS_METADATA.chains
 where chain = '<chain>'
     and is_current = true;
 ```
@@ -125,7 +125,7 @@ chain_assignment as (
 - Check that seed file was saved correctly
 - Verify `dbt seed` ran without errors
 - Check that `dbt run` completed successfully
-- Query `BRONZE.CHAINS_METADATA.bronze_chains_seed` to see if entry is there
+- Query `BRONZE.CHAINS_METADATA.bronze_chains_metadata` to see if entry is there
 
 ### Multiple Rows with `is_current = true`
 

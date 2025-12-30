@@ -1,5 +1,5 @@
 {{ config(
-    alias="raw_chains_seed",
+    alias="chains",
     materialized="view",
     database="RAW",
     schema="CHAINS_METADATA"

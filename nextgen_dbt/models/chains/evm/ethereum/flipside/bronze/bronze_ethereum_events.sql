@@ -5,7 +5,6 @@
     incremental_strategy="merge",
     merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     snowflake_warehouse="NEXT_GEN_XL",
-    tags=["realtime"],
     database="BRONZE",
     schema="ETHEREUM"
 ) }}

@@ -368,7 +368,7 @@ SELECT
     COUNT(*) AS transfer_count,
     SUM(t.amount_usd) AS total_volume_usd
 FROM CORE.EVM.fact_evm_token_transfers t
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE t.block_timestamp >= '2024-01-01'
@@ -384,7 +384,7 @@ SELECT
     COUNT(DISTINCT t.artemis_chain_id) AS chain_count,
     ARRAY_AGG(DISTINCT c.chain) AS chains
 FROM CORE.EVM.fact_evm_transfers t
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE t.block_timestamp >= '2024-01-01'
@@ -402,7 +402,7 @@ SELECT
     COUNT(*) AS transfer_count,
     SUM(t.amount_usd) AS total_volume_usd
 FROM CORE.EVM.fact_evm_native_transfers t
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE t.block_timestamp >= '2024-01-01'

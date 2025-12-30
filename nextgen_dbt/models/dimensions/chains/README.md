@@ -24,7 +24,7 @@ Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical cha
 - Adds `change_ts` (same as `observed_at` for seed source)
 
 ### Silver
-- Type-2 SCD model (`silver_chains_seed`)
+- Type-2 SCD model (`silver_chains_metadata`)
 - **⚠️ Protected from full refresh**: Uses `full_refresh=var("allow_full_refresh_protected", false)` in config to prevent accidental full refresh that would lose all SCD2 historical data
 - **Change Detection Logic:**
   1. Compute `attribute_hash` of all attribute columns
@@ -281,7 +281,7 @@ DBT_PROFILES_DIR=.. dbt test --select dim_chains+
 **⚠️ IMPORTANT: Do NOT full refresh SCD2 tables (silver/gold)**
 
 **SCD2 tables are protected from full refresh:**
-- `silver_chains_seed` and `dim_chains` use `full_refresh=var("allow_full_refresh_protected", false)` in config
+- `silver_chains_metadata` and `dim_chains` use `full_refresh=var("allow_full_refresh_protected", false)` in config
 - This prevents accidental full refresh that would **lose all SCD2 historical data**
 - To allow full refresh, explicitly set: `--vars '{"allow_full_refresh_protected": true}'`
 
@@ -293,8 +293,8 @@ DBT_PROFILES_DIR=.. dbt test --select dim_chains+
 **Full refresh upstream only:**
 ```bash
 # Only refresh raw/bronze, NOT silver/gold
-DBT_PROFILES_DIR=.. dbt run --full-refresh --select raw_chains_seed bronze_chains_seed
-DBT_PROFILES_DIR=.. dbt run --select silver_chains_seed dim_chains  # Incremental merge preserves history
+DBT_PROFILES_DIR=.. dbt run --full-refresh --select raw_chains_metadata bronze_chains_metadata
+DBT_PROFILES_DIR=.. dbt run --select silver_chains_metadata dim_chains  # Incremental merge preserves history
 ```
 
 **To exclude protected SCD2 tables from full refresh (recommended for testing):**

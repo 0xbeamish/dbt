@@ -165,7 +165,7 @@ SELECT
     DATE_TRUNC('day', block_timestamp) AS date,
     COUNT(*) AS transaction_count
 FROM GOLD.UNIFIED.fact_transactions t  -- Not fact_evm_transactions
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE block_timestamp >= '2024-01-01'
@@ -184,7 +184,7 @@ SELECT
     ARRAY_AGG(DISTINCT t.vm_type) AS vm_types,
     ARRAY_AGG(DISTINCT c.chain) AS chains
 FROM GOLD.UNIFIED.fact_transactions t
-INNER JOIN GOLD.CHAINS_METADATA.dim_chains c
+INNER JOIN GOLD.CHAINS_METADATA.chains c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE block_timestamp >= '2024-01-01'

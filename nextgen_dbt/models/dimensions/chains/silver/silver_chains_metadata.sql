@@ -1,5 +1,5 @@
 {{ config(
-    alias="silver_chains_seed",
+    alias="chains",
     materialized="incremental",
     unique_key="change_id",
     incremental_strategy="merge",
@@ -21,7 +21,7 @@
 
 with bronze_source as (
     select *
-    from {{ ref("bronze_chains_seed") }}
+    from {{ ref("bronze_chains_metadata") }}
     {% if is_incremental() %}
         where observed_at > (select max(ingested_at) from {{ this }})
     {% endif %}

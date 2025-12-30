@@ -17,10 +17,10 @@ Dimensions provide:
 ```
 models/dimensions/
 ├── chains/                           # Chain metadata (SCD Type 2)
-│   ├── raw/raw_chains_seed.sql      # Source: chains_seed (dbt seed or external)
-│   ├── bronze/bronze_chains_seed.sql
-│   ├── silver/silver_chains_seed.sql
-│   └── gold/dim_chains.sql          # FINAL: GOLD.CHAINS_METADATA.dim_chains
+│   ├── raw/raw_chains_metadata.sql      # Source: chains_seed (dbt seed or external)
+│   ├── bronze/bronze_chains_metadata.sql
+│   ├── silver/silver_chains_metadata.sql
+│   └── gold/dim_chains.sql          # FINAL: GOLD.CHAINS_METADATA.chains
 │
 ├── coingecko_token_contracts/       # Token contract addresses by chain
 │   ├── raw/
@@ -73,7 +73,7 @@ models/dimensions/
 
 ### 1. dim_chains
 
-**Location**: `GOLD.CHAINS_METADATA.dim_chains`
+**Location**: `GOLD.CHAINS_METADATA.chains`
 **Type**: SCD Type 2 (tracks historical changes)
 **Purpose**: Authoritative source for chain metadata
 

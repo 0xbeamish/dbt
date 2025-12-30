@@ -1,5 +1,5 @@
 {{ config(
-    alias="dim_chains",
+    alias="chains",
     materialized="incremental",
     unique_key="change_id",
     incremental_strategy="merge",
@@ -16,7 +16,7 @@
 with combined_sources as (
     -- Seed source (authoritative for initial chain metadata)
     select *
-    from {{ ref("silver_chains_seed") }}
+    from {{ ref("silver_chains_metadata") }}
     {% if is_incremental() %}
         where change_id not in (select change_id from {{ this }})
     {% endif %}
