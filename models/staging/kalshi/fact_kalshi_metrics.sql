@@ -16,11 +16,18 @@ WITH vol_and_oi_old AS (
 ),
 vol_and_oi_new AS (
   SELECT
-    TO_DATE(t.JSON_RAW:date::string) AS date,
-    SUM(t.JSON_RAW:open_interest::number) AS open_interest,
-    SUM(t.JSON_RAW:daily_volume::number)  AS spot_volume
-  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t
-  WHERE t.JSON_RAW:date::varchar IS NOT NULL
+    date,
+    SUM(open_interest) AS open_interest,
+    SUM(spot_volume) AS spot_volume
+  FROM (
+    // Adding deduplication to avoid duplicate records
+    SELECT DISTINCT
+      TO_DATE(t.JSON_RAW:date::string) AS date,
+      t.JSON_RAW:open_interest::number AS open_interest,
+      t.JSON_RAW:daily_volume::number  AS spot_volume
+    FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t
+    WHERE t.JSON_RAW:date::varchar IS NOT NULL 
+  )
   GROUP BY 1
 ),
 vol_and_oi AS (
@@ -38,8 +45,7 @@ vol_and_oi AS (
 trades_old AS (
   SELECT
     TO_DATE(f.value:date::string) AS date,
-    COUNT(*) AS spot_txns,
-    SUM(f.value:contracts_traded::number * f.value:price::number) AS trade_notional_volume
+    COUNT(*) AS spot_txns
   FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_TRADE_DATA t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE t.JSON_RAW:date IS NULL
@@ -48,8 +54,7 @@ trades_old AS (
 trades_new AS (
   SELECT
     TO_DATE(t.JSON_RAW:date::string) AS date,
-    COUNT(*) AS spot_txns,
-    SUM(t.JSON_RAW:contracts_traded::number * t.JSON_RAW:price::number) AS trade_notional_volume
+    COUNT(*) AS spot_txns
   FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_TRADE_DATA t
   WHERE t.JSON_RAW:date::varchar IS NOT NULL
   GROUP BY 1
@@ -57,8 +62,7 @@ trades_new AS (
 trades AS (
   SELECT
     date,
-    SUM(spot_txns)             AS spot_txns,
-    SUM(trade_notional_volume) AS trade_notional_volume
+    SUM(spot_txns) AS spot_txns
   FROM (
     SELECT * FROM trades_old
     UNION ALL
@@ -77,8 +81,7 @@ SELECT
   v.date,
   v.open_interest,
   v.spot_volume,
-  COALESCE(t.spot_txns, 0)            AS spot_txns,
-  COALESCE(t.trade_notional_volume,0) AS trade_notional_volume,
+  COALESCE(t.spot_txns, 0) AS spot_txns,
   am.active_markets AS active_markets
 FROM vol_and_oi v
 LEFT JOIN trades t USING (date)
