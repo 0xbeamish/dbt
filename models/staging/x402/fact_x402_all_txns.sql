@@ -18,6 +18,7 @@ WITH categories AS (
             THEN LEFT(url, REGEXP_INSTR(url, '/', 1, 3) - 1)
             ELSE url
           END AS server_url
+        , MAX(url) AS full_server_url
     FROM {{ source('PC_DBT_DB_PROD', 'dim_x402_server_categories') }}
     GROUP BY 
         REPLACE(category, '-', ' ')
@@ -31,6 +32,7 @@ WITH categories AS (
     SELECT
         c.category
         , c.server_url
+        , c.full_server_url
         , c.server_wallets
         , flattened.value::STRING AS server_wallet
     FROM categories c
@@ -40,6 +42,7 @@ WITH categories AS (
     SELECT
         c.category
         , c.server_url
+        , MAX(c.full_server_url) AS full_server_url
         , ARRAY_AGG(LOWER(flattened.value::STRING)) WITHIN GROUP (ORDER BY flattened.value::STRING) AS server_wallets_lower
     FROM categories c
     , LATERAL FLATTEN(input => c.server_wallets) AS flattened
@@ -82,6 +85,7 @@ SELECT
     , f.buyer_address
         , cf.category
         , cf.server_url
+        , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
         , c_lower.server_wallets_lower
     FROM base_txns_deduped f
@@ -107,6 +111,7 @@ SELECT
         , buyer_address
         , category
         , server_url
+        , full_server_url
         , flattened.value::STRING AS server_wallet
     FROM base_txns_raw
     , LATERAL FLATTEN(input => COALESCE(server_wallets, ARRAY_CONSTRUCT(original_seller_address))) AS flattened
@@ -126,6 +131,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
         , MAX(server_url) AS server_url
+        , MAX(full_server_url) AS full_server_url
     FROM base_txns_wallets
     GROUP BY date, chain, facilitator_name, tx_hash, token_address, token_symbol, original_seller_address, amount_usd, buyer_address
 )
@@ -140,6 +146,7 @@ SELECT
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(t.category, 'Other') AS category
         , t.server_url
+        , t.full_server_url
         , t.amount_usd
         , t.buyer_address
         , CASE 
@@ -199,6 +206,7 @@ SELECT
     , f.buyer_address
         , cf.category
         , cf.server_url
+        , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
         , c_lower.server_wallets_lower
     FROM polygon_txns_deduped f
@@ -224,6 +232,7 @@ SELECT
         , buyer_address
         , category
         , server_url
+        , full_server_url
         , flattened.value::STRING AS server_wallet
     FROM polygon_txns_raw
     , LATERAL FLATTEN(input => COALESCE(server_wallets, ARRAY_CONSTRUCT(original_seller_address))) AS flattened
@@ -243,6 +252,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
         , MAX(server_url) AS server_url
+        , MAX(full_server_url) AS full_server_url
     FROM polygon_txns_wallets
     GROUP BY date, chain, facilitator_name, tx_hash, token_address, token_symbol, original_seller_address, amount_usd, buyer_address
 )
@@ -257,6 +267,7 @@ SELECT
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(t.category, 'Other') AS category
         , t.server_url
+        , t.full_server_url
         , t.amount_usd
         , t.buyer_address
         , CASE 
@@ -315,6 +326,7 @@ SELECT
     , f.buyer_address
         , cf.category
         , cf.server_url
+        , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
         , c_lower.server_wallets_lower
     FROM solana_txns_deduped f
@@ -340,6 +352,7 @@ SELECT
         , buyer_address
         , category
         , server_url
+        , full_server_url
         , flattened.value::STRING AS server_wallet
     FROM solana_txns_raw
     , LATERAL FLATTEN(input => COALESCE(server_wallets, ARRAY_CONSTRUCT(original_seller_address))) AS flattened
@@ -359,6 +372,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
         , MAX(server_url) AS server_url
+        , MAX(full_server_url) AS full_server_url
     FROM solana_txns_wallets
     GROUP BY date, chain, facilitator_name, tx_hash, token_address, token_symbol, original_seller_address, amount_usd, buyer_address
 )
@@ -373,6 +387,7 @@ SELECT
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(t.category, 'Other') AS category
         , t.server_url
+        , t.full_server_url
         , t.amount_usd
         , t.buyer_address
         , CASE 
@@ -414,6 +429,7 @@ SELECT
     , seller_address
     , category
     , server_url
+    , full_server_url
     , amount_usd
     , buyer_address
     , circular_txn_flag
