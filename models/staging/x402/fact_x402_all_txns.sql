@@ -1,8 +1,11 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="merge",
+        unique_key=["tx_hash", "chain"],
         snowflake_warehouse="X402",
-        cluster_by=["date", "chain"]
+        cluster_by=["date", "chain"],
+        on_schema_change="append_new_columns"
     )
 }}
 
@@ -57,6 +60,10 @@ WITH categories AS (
     FROM {{ ref('fact_x402_base_txns') }}
     WHERE amount_usd > 0
         AND buyer_address NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6')
+        {% if is_incremental() %}
+            -- Reprocess previous 5 days to catch late-arriving data
+            AND date >= DATEADD('day', -5, CURRENT_DATE())
+        {% endif %}
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY tx_hash
         ORDER BY amount_usd DESC
@@ -170,6 +177,10 @@ SELECT
     FROM {{ ref('fact_x402_polygon_txns') }}
     WHERE amount_usd > 0
         AND buyer_address NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6')
+        {% if is_incremental() %}
+            -- Reprocess previous 5 days to catch late-arriving data
+            AND date >= DATEADD('day', -5, CURRENT_DATE())
+        {% endif %}
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY tx_hash
         ORDER BY amount_usd DESC
@@ -282,6 +293,10 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_solana_txns') }}
     WHERE amount_usd > 0
+        {% if is_incremental() %}
+            -- Reprocess previous 5 days to catch late-arriving data
+            AND date >= DATEADD('day', -5, CURRENT_DATE())
+        {% endif %}
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY tx_hash
         ORDER BY amount_usd DESC
