@@ -6,3 +6,4 @@ sources:
       - name: raw_lighter_daily_candlestick_data
       - name: raw_lighter_funding_rates
       - name: raw_lighter_revenue
+      - name: raw_lighter_daily_candles
