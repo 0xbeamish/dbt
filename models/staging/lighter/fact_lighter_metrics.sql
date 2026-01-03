@@ -64,7 +64,7 @@ SELECT
     oi_data.oi_notional_value,
     daily_stats_data.trade_count,
     oi_data.market_count,
-    volume_data.perp_volume as volume,
+    coalesce(volume_data.perp_volume, daily_stats_data.volume) as volume,
     revenue_data.revenue,
     revenue_data.revenue as fees
 FROM date_spine ds
