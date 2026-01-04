@@ -5,6 +5,12 @@ sources:
     tables:
       - name: raw_x402_facilitators
 
+  - name: DLT_LANDING_WATCH_FACILITATORS
+    schema: raw_x402_watch_facilitators
+    database: DLT_LANDING
+    tables:
+      - name: raw_x402_watch_facilitators
+
   - name: DLT_LANDING_SERVER_LABELS
     schema: x402_server_labels
     database: DLT_LANDING

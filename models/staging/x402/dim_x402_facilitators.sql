@@ -13,12 +13,23 @@ WITH latest_snapshot AS (
     FROM {{ source('DLT_LANDING', 'raw_x402_facilitators') }}
     WHERE _dlt_load_id = (SELECT MAX(_dlt_load_id) FROM {{ source('DLT_LANDING', 'raw_x402_facilitators') }})
 )
+, watch_facilitators AS (
+    SELECT 
+        CASE 
+            WHEN LOWER(name) ILIKE '%polygon%' THEN 'polygon labs'
+            ELSE LOWER(name)
+        END as facilitator_name
+        , LOWER(network) as chain
+        , address as facilitator_address
+    FROM {{ source('DLT_LANDING_WATCH_FACILITATORS', 'raw_x402_watch_facilitators') }}
+    WHERE _dlt_load_id = (SELECT MAX(_dlt_load_id) FROM {{ source('DLT_LANDING_WATCH_FACILITATORS', 'raw_x402_watch_facilitators') }})
+)
 ,
 manual_facilitators AS (
     SELECT
         LOWER(facilitator_name) AS facilitator_name
         , LOWER(chain) AS chain
-        , LOWER(facilitator_address) AS facilitator_address
+        , facilitator_address
     FROM (
         SELECT *
         FROM VALUES
@@ -82,6 +93,7 @@ SELECT
     facilitator_name
     , chain
     , facilitator_address
+    , source_priority
 FROM (
     SELECT
         facilitator_name
@@ -96,11 +108,24 @@ FROM (
         facilitator_name
         , chain
         , facilitator_address
+        , 'x402.watch' AS source_priority
+    FROM watch_facilitators
+
+    UNION ALL
+
+    SELECT
+        facilitator_name
+        , chain
+        , facilitator_address
         , 'manual' AS source_priority
     FROM manual_facilitators
 ) combined
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY chain, facilitator_address
-    ORDER BY CASE source_priority WHEN 'x402scan repo' THEN 0 ELSE 1 END
+    ORDER BY CASE source_priority 
+        WHEN 'x402scan repo' THEN 0 
+        WHEN 'x402.watch' THEN 1 
+        ELSE 2 
+    END
 ) = 1
 
