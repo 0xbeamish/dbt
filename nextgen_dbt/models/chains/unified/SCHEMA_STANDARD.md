@@ -150,6 +150,8 @@ transaction_index         INTEGER        -- Position in block (standardized nami
 tx_succeeded              BOOLEAN        -- Transaction success status
 blob_gas_used             NUMBER         -- EIP-4844 (blobs)
 blob_gas_price            NUMBER         -- EIP-4844 (blobs)
+l1_fee                    NUMBER         -- L1 fee for L2 chains (NULL for L1 chains). Used in revenue: fees = (gas_price * gas_used) + l1_fee
+l1_transaction_metadata   VARIANT        -- L1 transaction metadata JSON for L2 chains (NULL for L1 chains). Contains: l1_gas_used, l1_gas_price, l1_fee_scalar, l1_block_number, l1_base_fee_scalar, l1_blob_base_fee, l1_blob_base_fee_scalar
 -- Standard metadata
 artemis_chain_id          VARCHAR        -- Required (immutable chain identifier, PK/FK to dim_chains)
 vm_type                   VARCHAR        -- Required
@@ -164,6 +166,8 @@ source_row_hash           VARCHAR        -- Required
 - `transaction_index` uses standardized naming (not `tx_position`)
 - `from_address` and `to_address` are lowercased in Bronze layer
 - `fallback_price` is only populated for genesis transactions (Ethereum July 30, 2015)
+- `l1_fee`: NULL for L1 chains, populated for L2 chains. Critical field used in revenue calculations.
+- `l1_transaction_metadata`: NULL for L1 chains, JSON object for L2 chains. Contains extended L1 metadata fields (l1_gas_used, l1_gas_price, l1_fee_scalar, l1_block_number, l1_base_fee_scalar, l1_blob_base_fee, l1_blob_base_fee_scalar). Access via: `l1_transaction_metadata:l1_block_number::integer`
 
 ---
 

@@ -104,62 +104,123 @@
 | 12 | `topic_3` | `varchar(16777216)` | YES | Third indexed parameter |
 | 13 | `data` | `varchar(16777216)` | YES | Non-indexed event parameters |
 | 14 | `event_removed` | `boolean` | YES | Always false for Dune (no reorg tracking) |
-| 15 | `origin_from_address` | `varchar(16777216)` | YES | Lowercased in Bronze |
-| 16 | `origin_to_address` | `varchar(16777216)` | YES | Lowercased in Bronze |
-| 17 | `origin_function_signature` | `varchar(16777216)` | YES | From transactions join (Bronze) |
-| 18 | `tx_succeeded` | `boolean` | YES | From transactions join (Bronze) |
-| 19 | `topic_data` | `varchar(16777216)` | YES | Computed in Bronze |
+| 15 | `origin_function_signature` | `varchar(16777216)` | YES | ⚠️ Always NULL for Dune/Goldsky (only Flipside provides) |
+| 16 | `tx_succeeded` | `boolean` | YES | ⚠️ Always NULL for Dune/Goldsky events (not used in Core) |
+| 17 | `topic_data` | `varchar(16777216)` | YES | Computed in Bronze |
+| 18 | `tx_from_address` | `varchar(16777216)` | YES | **From Bronze** (provider-specific: Dune/Flipside in RAW, Goldsky from Silver join) |
+| 19 | `tx_to_address` | `varchar(16777216)` | YES | **From Bronze** (provider-specific: Dune/Flipside in RAW, Goldsky from Silver join) |
 | 20 | `artemis_chain_id` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
 | 21 | `vm_type` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
-| 22 | `source_system` | `varchar(16777216)` | YES | 'dune' for Kaia |
+| 22 | `source_system` | `varchar(16777216)` | YES | 'dune' for Kaia, 'flipside' for Ethereum, 'goldsky' for Abstract |
 | 23 | `ingested_at` | `timestamp_ntz(9)` | YES | From Bronze |
-| 24 | `bronze_source_row_hash` | `varchar(32)` | YES | **PRESERVED:** Original Bronze hash |
-| 25 | `tx_to_address` | `varchar(16777216)` | YES | **ENRICHED:** From transactions join |
-| 26 | `tx_from_address` | `varchar(16777216)` | YES | **ENRICHED:** From transactions join |
-| 27 | `source_row_hash` | `varchar(32)` | YES | **RECOMPUTED:** Includes tx_to_address and tx_from_address |
-| 28 | `updated_at` | `timestamp_ntz(9)` | YES | `current_timestamp` (recomputed) |
+| 24 | `source_row_hash` | `varchar(32)` | YES | **From Bronze** (Dune/Flipside) OR **Recomputed** (Goldsky Silver join) |
+| 25 | `updated_at` | `timestamp_ntz(9)` | YES | `current_timestamp` (recomputed) |
 
 ### Key Differences from Bronze
 
 1. **Removed:** `fact_event_logs_id` (not needed in Silver)
 2. **Renamed:** `tx_position` → `transaction_index` (standardized naming)
-3. **Added:** `tx_to_address` (from transactions join, lowercased)
-4. **Added:** `tx_from_address` (from transactions join, lowercased)
-5. **Added:** `bronze_source_row_hash` (preserved for lineage)
-6. **Recomputed:** `source_row_hash` (includes new enrichment fields)
-7. **Updated:** `updated_at` is recomputed
+3. **Updated:** `updated_at` is recomputed
+4. **Provider-Specific:** Transaction address handling varies by provider (see below)
 
-### ⚠️ DUNE-SPECIFIC SIMPLIFICATION
+### Provider-Based Transaction Address Pattern ✅ **CURRENT IMPLEMENTATION**
 
-**IMPORTANT:** Dune's Kaia logs table already includes `TX_FROM` and `TX_TO` columns!
+#### **Flipside (Ethereum)**
+- ✅ **NO JOIN NEEDED** - Transaction addresses provided in RAW as `origin_from_address`/`origin_to_address`
+- ✅ **Bronze**: Renames to `tx_from_address`/`tx_to_address`
+- ✅ **Silver**: Simple pass-through from Bronze
+- ✅ **Hash**: Computed in Bronze, carried forward to Silver
 
-**This means:**
-- ✅ **NO JOIN NEEDED** - `tx_to_address` and `tx_from_address` are already in Bronze (from RAW)
-- ✅ **Simpler hash recomputation** - Just use the existing Bronze hash (which already includes tx addresses)
-- ✅ **Faster processing** - No join overhead in Silver layer
-
-**Simplified Silver Logic:**
 ```sql
--- NO JOIN NEEDED! tx_to_address and tx_from_address already in Bronze
+-- Silver: Simple pass-through (NO JOIN)
 select
-    -- ... all Bronze columns ...
-    e.tx_to_address,  -- Already in Bronze (from Dune logs)
-    e.tx_from_address,  -- Already in Bronze (from Dune logs)
-    -- Hash already includes tx addresses (computed in Bronze)
-    e.source_row_hash  -- Already includes tx_to_address and tx_from_address
-from bronze_kaia_events e
+    block_number,
+    block_timestamp,
+    -- ... other columns ...
+    origin_function_signature,  -- Flipside provides (has data)
+    tx_succeeded,  -- Flipside provides (has data) - NOTE: Not used in Core
+    topic_data,
+    tx_from_address,  -- From Bronze (renamed from origin_from_address)
+    tx_to_address,  -- From Bronze (renamed from origin_to_address)
+    -- ... metadata ...
+    source_row_hash  -- From Bronze (no recomputation)
+from {{ ref("bronze_ethereum_events") }}
 ```
 
-**Note:** Bronze hash should already include `tx_to_address` and `tx_from_address` since they're in the RAW data. Silver just carries them forward - no recomputation needed!
+#### **Dune (Kaia)**
+- ✅ **NO JOIN NEEDED** - Transaction addresses provided in RAW logs as `TX_FROM_HEX`/`TX_TO_HEX`
+- ✅ **Bronze**: Renames to `tx_from_address`/`tx_to_address`
+- ✅ **Silver**: Simple pass-through from Bronze
+- ✅ **Hash**: Computed in Bronze (WITHOUT tx addresses - immutable), carried forward to Silver
+
+```sql
+-- Silver: Simple pass-through (NO JOIN)
+select
+    block_number,
+    block_timestamp,
+    -- ... other columns ...
+    null as origin_function_signature,  -- Dune doesn't provide (schema alignment)
+    null as tx_succeeded,  -- Dune doesn't provide (schema alignment)
+    topic_data,
+    tx_from_address,  -- From Bronze (renamed from TX_FROM_HEX)
+    tx_to_address,  -- From Bronze (renamed from TX_TO_HEX)
+    -- ... metadata ...
+    source_row_hash  -- From Bronze (no recomputation)
+from {{ ref("bronze_kaia_events") }}
+```
+
+#### **Goldsky (Abstract)**
+- ⚠️ **JOIN REQUIRED** - Transaction addresses NOT in RAW logs
+- ✅ **Bronze**: No transaction address fields, sets `origin_function_signature`/`tx_succeeded` to NULL
+- ✅ **Silver**: Joins to transactions to enrich with `tx_from_address`/`tx_to_address`
+- ✅ **Hash**: Computed in Bronze (events only), recomputed in Silver to include tx addresses
+
+```sql
+-- Silver: Join to transactions (GOLDSKY ONLY)
+with bronze_events as (
+    select * from {{ ref("bronze_abstract_events") }}
+    where {{ date_based_incremental_filter(...) }}
+)
+
+select
+    e.block_number,
+    e.block_timestamp,
+    -- ... other columns ...
+    null as origin_function_signature,  -- Goldsky doesn't provide (schema alignment)
+    null as tx_succeeded,  -- Goldsky doesn't provide (schema alignment)
+    e.topic_data,
+    lower(t.from_address) as tx_from_address,  -- From Silver join
+    lower(t.to_address) as tx_to_address,  -- From Silver join
+    -- ... metadata ...
+    md5(concat_ws('|',
+        e.source_row_hash,  -- Bronze hash
+        coalesce(lower(t.from_address), ''),
+        coalesce(lower(t.to_address), '')
+    )) as source_row_hash  -- Recomputed with enrichment
+from bronze_events e
+inner join {{ ref("silver_abstract_transactions") }} t
+    on e.transaction_hash = t.transaction_hash
+    and e.block_number = t.block_number
+```
+
+### Key Takeaway
+
+**Current State (2025-12-30)**:
+- ✅ **Flipside/Dune**: Simple pass-through in Silver (NO join, NO hash recomputation)
+- ✅ **Goldsky**: Join in Silver with hash recomputation (provider limitation)
+- ✅ **Standardized Naming**: All chains use `tx_from_address`/`tx_to_address` (removed legacy `origin_*` naming)
 
 ### Validation Checklist
 
-- [ ] All 28 columns present in exact order
-- [ ] `tx_to_address` and `tx_from_address` carried forward from Bronze (already in Dune logs)
-- [ ] `bronze_source_row_hash` preserved (original Bronze hash)
-- [ ] `source_row_hash` carried forward from Bronze (already includes tx addresses)
-- [ ] **NO JOIN NEEDED** - tx addresses already in Bronze (Dune provides them)
-- [ ] All addresses lowercased (done in RAW/Bronze)
+- [ ] All 25 columns present in exact order (reduced from 28 - removed bronze_source_row_hash, origin_from/to_address)
+- [ ] `tx_from_address` and `tx_to_address` in correct positions (columns 18-19)
+- [ ] `origin_function_signature` set to NULL for Dune/Goldsky (column 15)
+- [ ] `tx_succeeded` set to NULL for Dune/Goldsky events (column 16)
+- [ ] Provider-specific pattern implemented:
+  - [ ] **Flipside**: Simple pass-through, no join, no hash recomputation
+  - [ ] **Dune**: Simple pass-through, no join, no hash recomputation
+  - [ ] **Goldsky**: Join in Silver, hash recomputation with tx addresses
+- [ ] All addresses lowercased (done in RAW/Bronze or Silver join)
 - [ ] `transaction_index` used (not `tx_position`)
 
 ---
@@ -205,12 +266,14 @@ from bronze_kaia_events e
 | 33 | `s` | `varchar(16777216)` | YES | May be null (not provided by Dune) |
 | 34 | `v` | `number(38,0)` | YES | May be null (not provided by Dune) |
 | 35 | `fallback_price` | `float` | YES | Genesis transaction fallback price (may be null) |
-| 36 | `artemis_chain_id` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
-| 37 | `vm_type` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
-| 38 | `source_system` | `varchar(16777216)` | YES | 'dune' for Kaia |
-| 39 | `ingested_at` | `timestamp_ntz(9)` | YES | From Bronze |
-| 40 | `updated_at` | `timestamp_ntz(9)` | YES | `current_timestamp` (recomputed) |
-| 41 | `source_row_hash` | `varchar(32)` | YES | From Bronze (MD5 hash) |
+| 36 | `l1_fee` | `float` | YES | L1 fee for L2 chains (NULL for L1 chains). Used in revenue: fees = (gas_price * gas_used) + l1_fee |
+| 37 | `l1_transaction_metadata` | `variant` | YES | L1 transaction metadata JSON for L2 chains (NULL for L1 chains). Contains: l1_gas_used, l1_gas_price, l1_fee_scalar, l1_block_number, l1_base_fee_scalar, l1_blob_base_fee, l1_blob_base_fee_scalar |
+| 38 | `artemis_chain_id` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
+| 39 | `vm_type` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
+| 40 | `source_system` | `varchar(16777216)` | YES | 'dune' for Kaia |
+| 41 | `ingested_at` | `timestamp_ntz(9)` | YES | From Bronze |
+| 42 | `updated_at` | `timestamp_ntz(9)` | YES | `current_timestamp` (recomputed) |
+| 43 | `source_row_hash` | `varchar(32)` | YES | From Bronze (MD5 hash) |
 
 ### Key Differences from Bronze
 
@@ -227,11 +290,11 @@ from bronze_kaia_events e
 ```sql
 with bronze_transactions as (
     select * from {{ ref("bronze_kaia_transactions") }}
-    where {{ date_based_incremental_filter(...) }}
+    where {{ incremental_processing(...) }}
 ),
 bronze_genesis as (
     select * from {{ ref("bronze_kaia_genesis_transactions") }}
-    where {{ date_based_incremental_filter(...) }}
+    where {{ incremental_processing(...) }}
 ),
 unified_txns as (
     select * from bronze_transactions
@@ -242,7 +305,7 @@ unified_txns as (
 
 ### Validation Checklist
 
-- [ ] All 41 columns present in exact order
+- [ ] All 43 columns present in exact order
 - [ ] `transaction_index` used (not `tx_position`)
 - [ ] Genesis transactions handled (if applicable)
 - [ ] `fallback_price` included (even if null for non-genesis)
@@ -276,16 +339,16 @@ unified_txns as (
 | 17 | `value_hex` | `varchar(16777216)` | YES | Hexadecimal representation |
 | 18 | `gas` | `number(38,0)` | YES | Gas allocated |
 | 19 | `gas_used` | `number(38,0)` | YES | Gas consumed |
-| 20 | `origin_from_address` | `varchar(16777216)` | YES | Lowercased in Bronze |
-| 21 | `origin_to_address` | `varchar(16777216)` | YES | Lowercased in Bronze |
-| 22 | `origin_function_signature` | `varchar(16777216)` | YES | From transactions join (Bronze) |
+| 20 | `tx_from_address` | `varchar(16777216)` | YES | **From Bronze** (provider-specific: Dune/Flipside in RAW) |
+| 21 | `tx_to_address` | `varchar(16777216)` | YES | **From Bronze** (provider-specific: Dune/Flipside in RAW) |
+| 22 | `origin_function_signature` | `varchar(16777216)` | YES | ⚠️ Always NULL for Dune (only Flipside provides) |
 | 23 | `trace_succeeded` | `boolean` | YES | Trace success flag |
 | 24 | `error_reason` | `varchar(16777216)` | YES | Technical error reason |
 | 25 | `revert_reason` | `varchar(16777216)` | YES | Human-readable revert message |
-| 26 | `tx_succeeded` | `boolean` | YES | Transaction success flag |
+| 26 | `tx_succeeded` | `boolean` | YES | Transaction success flag (Dune provides in RAW traces) |
 | 27 | `artemis_chain_id` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
 | 28 | `vm_type` | `varchar(16777216)` | NO | From `dim_chains` (Bronze) |
-| 29 | `source_system` | `varchar(16777216)` | YES | 'dune' for Kaia |
+| 29 | `source_system` | `varchar(16777216)` | YES | 'dune' for Kaia, 'flipside' for Ethereum |
 | 30 | `ingested_at` | `timestamp_ntz(9)` | YES | From Bronze |
 | 31 | `updated_at` | `timestamp_ntz(9)` | YES | `current_timestamp` (recomputed) |
 | 32 | `source_row_hash` | `varchar(32)` | YES | From Bronze (MD5 hash) |
@@ -302,8 +365,11 @@ unified_txns as (
 - [ ] All 32 columns present in exact order
 - [ ] `transaction_index` used (not `tx_position`)
 - [ ] `identifier` used (not `trace_address`)
+- [ ] `tx_from_address` and `tx_to_address` in correct positions (columns 20-21)
+- [ ] `origin_function_signature` set to NULL for Dune (column 22, only Flipside provides)
 - [ ] `updated_at` uses `current_timestamp::timestamp_ntz`
 - [ ] All nullable columns match Ethereum's nullability
+- [ ] **NO JOIN NEEDED** for Dune/Flipside - tx addresses already in Bronze (from RAW)
 
 ---
 
@@ -328,7 +394,7 @@ unified_txns as (
 **Two-stage filtering:**
 1. **Date-based filter** on Bronze source (3-day lookback):
    ```sql
-   where {{ date_based_incremental_filter(
+   where {{ incremental_processing(
        date_column='block_date',
        lookback_days=3
    ) }}
@@ -519,6 +585,22 @@ FROM SILVER.KAIA.silver_kaia_traces;
 
 ---
 
-**Last Updated:** 2025-01-XX  
-**Status:** Ready for Kaia Silver implementation
+**Last Updated:** 2025-12-30
+**Status:** ✅ Implemented for Ethereum (Flipside), Kaia (Dune), Abstract (Goldsky)
+
+## Recent Updates (2025-12-30)
+
+### Transaction Address Standardization
+- ✅ Removed legacy `origin_from_address`/`origin_to_address` naming
+- ✅ Standardized to `tx_from_address`/`tx_to_address` across all chains
+- ✅ Implemented provider-based enrichment pattern:
+  - **Flipside**: Rename in Bronze (provided in RAW)
+  - **Dune**: Rename in Bronze (provided in RAW)
+  - **Goldsky**: Join in Silver (not in RAW)
+
+### Field Simplification
+- ✅ Set `origin_function_signature` to NULL for Dune/Goldsky (only Flipside provides)
+- ✅ Set `tx_succeeded` to NULL for Dune/Goldsky events (not used in Core)
+- ✅ Removed unnecessary joins in Bronze layer (improved performance)
+- ✅ Simplified Silver to pass-through for Dune/Flipside (no join, no hash recomputation)
 

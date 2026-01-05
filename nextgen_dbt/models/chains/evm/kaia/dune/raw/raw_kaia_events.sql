@@ -48,7 +48,7 @@ select
     TX_TO_HEX::varchar(16777216) as TX_TO_HEX  -- ✅ Dune provides this (will be mapped in Bronze)
 from {{ source("KAIA_DUNE", "logs") }}
 where {{ date_based_incremental_filter(
-    date_column='BLOCK_TIME',
+    date_column='BLOCK_DATE',
     lookback_days=lookback_days
 ) }}
-  and {{ test_mode_filter(timestamp_column='BLOCK_TIME') }}
+  and {{ test_mode_filter(timestamp_column='BLOCK_DATE') }}

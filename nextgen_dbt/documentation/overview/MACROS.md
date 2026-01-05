@@ -17,7 +17,7 @@ The `macros/utils/` folder contains reusable Jinja2 macros that standardize incr
 | Macro | Purpose | Used By |
 |-------|---------|---------|
 | `chain_aware_incremental_filter` | Chain-aware + hash-based filtering | Unified, Core layers |
-| `date_based_incremental_filter` | Simple date-based filtering | Bronze, Silver, Gold layers |
+| `incremental_processing` | Simple date-based filtering | Bronze, Silver, Gold layers |
 | `hash_based_incremental_filter` | Pure hash-based change detection | Bronze, Silver, Gold layers |
 | `test_mode_filter` | Limit data for testing/development | RAW, Gold layers |
 
@@ -211,16 +211,16 @@ where {{ chain_aware_incremental_filter('gt', 'transaction_hash') }}
 
 ---
 
-## 2. date_based_incremental_filter
+## 2. incremental_processing
 
-**Location**: `macros/utils/date_based_incremental_filter.sql`
+**Location**: `macros/utils/incremental_processing.sql`
 
 **Purpose**: Simple date-based incremental filtering using `max(date)` from target table. Used in Bronze, Silver, and Gold layers for models that don't require hash-based filtering.
 
 ### Signature
 
 ```jinja
-{{ date_based_incremental_filter(
+{{ incremental_processing(
     date_column='block_date',
     target_table=this,
     lookback_days=3
@@ -259,7 +259,7 @@ block_date >= dateadd(day, -3, (select max(block_date) from {{ this }}))
 -- chains/evm/ethereum/flipside/silver/silver_ethereum_transactions.sql
 select *
 from {{ ref("bronze_ethereum_transactions") }}
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -271,7 +271,7 @@ where {{ date_based_incremental_filter(
 -- chains/evm/ethereum/flipside/gold/gold_ethereum_events.sql
 select *
 from {{ ref("silver_ethereum_events") }}
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -287,7 +287,7 @@ and {{ test_mode_filter(
 -- Raw layer with 5-day lookback
 select *
 from source_table
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_timestamp',
     lookback_days=5
 ) }}
@@ -368,7 +368,7 @@ select
         coalesce(miner, '')
     )) as source_row_hash
 from {{ ref("raw_ethereum_blocks") }}
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -390,7 +390,7 @@ select
         coalesce(topics, '')
     )) as source_row_hash
 from {{ ref("raw_ethereum_events") }}
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -408,7 +408,7 @@ select *
 from upstream_table
 where
     -- Step 1: Date filter (performance optimization)
-    {{ date_based_incremental_filter(
+    {{ incremental_processing(
         date_column='block_date',
         lookback_days=3
     ) }}
@@ -425,7 +425,7 @@ where
 
 **Solution**: Macro handles single vs multi-column keys automatically, generates clean SQL.
 
-**Performance Benefit**: 60-70% efficiency gain by skipping unchanged records.
+**Performance Benefit**: 90-95% efficiency gain by skipping unchanged records (1% typical change rate across Ethereum/Flipside, Kaia/Dune, and Abstract/Goldsky).
 
 ---
 
@@ -507,7 +507,7 @@ where {{ test_mode_filter(
 -- chains/evm/ethereum/flipside/gold/gold_ethereum_events.sql
 select *
 from {{ ref("silver_ethereum_events") }}
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -564,10 +564,10 @@ dbt build --select "+core.evm.*" --vars '{"test_mode": true}'
 |----------|-------------------|-----------|
 | Unified layer (cross-chain) | `chain_aware_incremental_filter` | New chains need full load, existing chains need incremental |
 | Core layer (business logic) | `chain_aware_incremental_filter` | Inherits chain-aware logic, supports two-stage hashing |
-| Bronze/Silver/Gold (single-chain) | `date_based_incremental_filter` + `hash_based_incremental_filter` | Combine date (performance) + hash (change detection) |
+| Bronze/Silver/Gold (single-chain) | `incremental_processing` + `hash_based_incremental_filter` | Combine date (performance) + hash (change detection) |
 | Aggregate models | `chain_aware_incremental_filter(hash_column=none)` | Date-only filtering (no hash) |
 | RAW layer | `test_mode_filter` | Development support |
-| Gold layer (final) | `date_based_incremental_filter` + `test_mode_filter` | Incremental + development support |
+| Gold layer (final) | `incremental_processing` + `test_mode_filter` | Incremental + development support |
 
 ### Macro Feature Matrix
 
@@ -599,7 +599,7 @@ dbt build --select "+core.evm.*" --vars '{"test_mode": true}'
 
 with source_data as (
     select * from {{ ref("raw_ethereum_transactions") }}
-    where {{ date_based_incremental_filter(
+    where {{ incremental_processing(
         date_column='block_timestamp',  -- RAW uses timestamp
         lookback_days=3
     ) }}
@@ -633,7 +633,7 @@ where {{ hash_based_incremental_filter(
 
 select *
 from {{ ref("bronze_ethereum_transactions") }}
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -811,7 +811,7 @@ where {{ chain_aware_incremental_filter(
 ```sql
 where
     -- Step 1: Date filter (reduce scan to 3 days)
-    {{ date_based_incremental_filter(
+    {{ incremental_processing(
         date_column='block_date',
         lookback_days=3
     ) }}

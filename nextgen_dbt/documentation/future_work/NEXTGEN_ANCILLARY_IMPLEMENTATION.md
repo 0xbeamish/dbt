@@ -94,7 +94,7 @@ This document outlines the implementation plan for bringing **contract discovery
 
 with ethereum_chain_metadata as (
     select artemis_chain_id, chain
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum' and is_current = true
 ),
 
@@ -222,7 +222,7 @@ from GOLD.ETHEREUM.dim_ethereum_contract_addresses
 
 with ethereum_chain_metadata as (
     select artemis_chain_id, chain
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum' and is_current = true
 ),
 
@@ -323,7 +323,7 @@ group by artemis_chain_id, chain
 
 with ethereum_chain_metadata as (
     select artemis_chain_id
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum' and is_current = true
 ),
 
@@ -403,7 +403,7 @@ select * from enriched_blocks
 
 with ethereum_chain_metadata as (
     select artemis_chain_id, chain
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum' and is_current = true
 ),
 
@@ -547,7 +547,7 @@ stablecoin_per_chain as (
         c.vm_type
     from stablecoin_data s,
     lateral flatten(input => s.chains) f
-    inner join {{ ref("dim_chains") }} c
+    inner join {{ ref("gold_chains_metadata") }} c
         on f.value = c.chain
         and c.is_current = true
 )

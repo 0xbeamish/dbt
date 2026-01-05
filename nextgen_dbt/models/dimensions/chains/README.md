@@ -119,7 +119,7 @@ SELECT
     native_token_contract_address,
     native_token_symbol,
     native_token_decimals
-FROM {{ ref("dim_chains") }}
+FROM {{ ref("gold_chains_metadata") }}
 WHERE is_current = true
 ```
 
@@ -131,7 +131,7 @@ SELECT
     c.native_token_contract_address,
     c.native_token_symbol
 FROM {{ ref("fact_evm_native_transfers") }} t
-INNER JOIN {{ ref("dim_chains") }} c
+INNER JOIN {{ ref("gold_chains_metadata") }} c
     ON t.artemis_chain_id = c.artemis_chain_id  -- Use immutable ID for joins
     AND c.is_current = true
 ```
@@ -149,7 +149,7 @@ SELECT
     effective_start_ts,
     effective_end_ts,
     is_current
-FROM {{ ref("dim_chains") }}
+FROM {{ ref("gold_chains_metadata") }}
 WHERE chain = 'ethereum'
 ORDER BY effective_start_ts DESC
 ```
@@ -163,7 +163,7 @@ SELECT
     artemis_chain_id,
     coingecko_id,
     native_token_symbol
-FROM {{ ref("dim_chains") }}
+FROM {{ ref("gold_chains_metadata") }}
 WHERE chain = 'ethereum'
     AND '2024-03-15'::timestamp_ntz >= effective_start_ts
     AND '2024-03-15'::timestamp_ntz < effective_end_ts
@@ -182,7 +182,7 @@ SELECT
     is_current,
     change_id,
     attribute_hash
-FROM {{ ref("dim_chains") }}
+FROM {{ ref("gold_chains_metadata") }}
 WHERE artemis_chain_id = 'abc123'  -- Use immutable ID
 ORDER BY effective_start_ts ASC
 ```

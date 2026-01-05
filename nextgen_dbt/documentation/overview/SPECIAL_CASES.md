@@ -406,6 +406,197 @@ CREATE TABLE dim_token_transfer_standardization (
 
 ---
 
+## Case 4: L2 Chains (Abstract and Rollups)
+
+### The Problem
+
+**L1 Chain Assumption:**
+Transaction fees consist only of gas fees (gas_used × gas_price).
+
+**L2 Chain Reality:**
+L2 chains (rollups like Abstract, Base, Arbitrum, Optimism) have TWO fee components:
+1. **L2 execution fee**: Gas for executing on L2 (same as L1)
+2. **L1 data availability (DA) fee**: Cost to post transaction data to L1 for security
+
+### Solution: Unified Schema with NULL-Padding
+
+**Approach:**
+- Add `l1_fee` and `l1_transaction_metadata` columns to ALL chains
+- **L1 chains** (Ethereum, Kaia): NULL-pad these fields
+- **L2 chains** (Abstract, Base, Arbitrum, Optimism): Populate these fields
+
+**Schema:**
+```sql
+-- All chains (L1 and L2) have these columns
+l1_fee                    VARCHAR       -- NULL for L1, populated for L2
+l1_transaction_metadata   VARIANT       -- NULL for L1, JSON for L2
+```
+
+**Implementation** (Bronze Layer):
+```sql
+-- Ethereum (L1 - Flipside provider)
+select
+    ...,
+    null as l1_fee,
+    null as l1_transaction_metadata
+from raw_ethereum_transactions
+
+-- Kaia (L1 - Dune provider)
+select
+    ...,
+    null as l1_fee,
+    null as l1_transaction_metadata
+from raw_kaia_transactions
+
+-- Abstract (L2 - Goldsky provider)
+select
+    ...,
+    l1_fee::varchar as l1_fee,  -- Populated
+    l1_transaction_metadata::variant as l1_transaction_metadata  -- JSON with L1 gas details
+from raw_abstract_transactions
+```
+
+### Benefits
+
+1. **Unified Schema**: Same columns for all EVM chains (L1 and L2)
+2. **Provider-Agnostic**: Flipside, Dune, and Goldsky all normalize to this pattern
+3. **Accurate L2 Costs**: Total transaction cost = execution_fee + l1_fee
+4. **Minimal Storage Cost**: NULL compression is efficient in Snowflake
+5. **Future-Proof**: New L2 chains follow the same pattern
+
+### Production Examples
+
+**Ethereum (L1)**:
+```
+tx_fee: "420000000000000"  (0.00042 ETH execution fee)
+l1_fee: NULL
+l1_transaction_metadata: NULL
+Total cost: 0.00042 ETH
+```
+
+**Abstract (L2)**:
+```
+tx_fee: "5000000000000"  (0.000005 ETH L2 execution fee)
+l1_fee: "15000000000000"  (0.000015 ETH L1 DA fee)
+l1_transaction_metadata: {"l1GasUsed": "2500", "l1GasPrice": "15000000000"}
+Total cost: 0.00002 ETH (0.000005 + 0.000015)
+```
+
+### Why NOT Separate Tables?
+
+**Alternative Considered:** Separate `fact_evm_l1_transactions` and `fact_evm_l2_transactions`
+
+**Problems:**
+- ❌ Duplicates ~95% of logic (only fee fields differ)
+- ❌ Downstream queries must UNION both tables
+- ❌ Schema drift risk between L1 and L2 implementations
+- ❌ Complicates chain-aware incremental logic
+
+**Current Approach Benefits:**
+- ✅ Single `fact_evm_transactions` table (simple UNION ALL)
+- ✅ Downstream queries work for both L1 and L2
+- ✅ NULL compression makes storage cost negligible
+- ✅ Clear which chains are L2 via `l1_fee IS NOT NULL`
+
+### Provider-Specific Notes
+
+**Goldsky** (Abstract):
+- Provides `l1_fee` directly in transaction data
+- Provides `l1_transaction_metadata` as JSON variant
+- No additional calculation needed at Bronze
+
+**Dune** (if used for L2 chains):
+- May provide L1 fee in different format
+- Bronze layer normalizes to standard format
+- Same Gold schema regardless of provider
+
+**Flipside** (if used for L2 chains):
+- May provide separate L1 fee columns
+- Bronze layer normalizes to standard format
+- Same Gold schema regardless of provider
+
+### Testing L2 Support
+
+**Validation Query:**
+```sql
+-- Verify L2 fields are NULL for L1 chains, populated for L2 chains
+select
+    artemis_chain_id,
+    count(*) as tx_count,
+    count(l1_fee) as l2_tx_count,
+    avg(case when l1_fee is not null then l1_fee::float else 0 end) as avg_l1_fee
+from gold.evm.fact_evm_transactions
+group by artemis_chain_id
+order by artemis_chain_id;
+
+-- Expected results:
+-- eip155:1 (Ethereum):     l2_tx_count=0
+-- eip155:8217 (Kaia):      l2_tx_count=0
+-- eip155:2741 (Abstract):  l2_tx_count=tx_count (100%)
+```
+
+---
+
+## Case 5: origin_function_signature Provider Differences
+
+### The Problem
+
+**Ideal State:**
+All providers supply `origin_function_signature` (the function signature of the top-level transaction) for events and traces.
+
+**Reality:**
+- **Flipside**: Provides `origin_function_signature` in RAW events and traces (has data)
+- **Dune**: Does NOT provide `origin_function_signature` in RAW logs or traces
+- **Goldsky**: Does NOT provide `origin_function_signature` in RAW logs (no traces data)
+
+### The Solution: Provider-Based NULL Padding
+
+**Decision:** Set `origin_function_signature` to NULL for providers that don't supply it, rather than joining to transactions to extract it.
+
+**Rationale:**
+1. **No Core Usage**: Field not actively used in nextgen Core layer (fact_evm_decoded_events, fact_evm_token_transfers, etc.)
+2. **Performance**: Eliminates unnecessary joins in Bronze layer for Dune/Goldsky
+3. **Provider Consistency**: Only populate when provider gives it for free (Flipside)
+4. **Schema Alignment**: Field kept for UNION ALL compatibility but set to NULL where not provided
+
+**Implementation:**
+
+```sql
+-- Ethereum (Flipside): Has data
+select
+    e.origin_function_signature,  -- Provided in RAW
+    ...
+from raw_ethereum_events e
+
+-- Kaia (Dune): Set to NULL
+select
+    null as origin_function_signature,  -- Dune doesn't provide
+    ...
+from raw_kaia_events re
+
+-- Abstract (Goldsky): Set to NULL
+select
+    null as origin_function_signature,  -- Goldsky doesn't provide
+    ...
+from raw_abstract_events re
+```
+
+**Gold Layer Comments:**
+- Ethereum: `origin_function_signature,  -- Flipside provides (has data)`
+- Kaia: `origin_function_signature,  -- ⚠️ Always NULL (Dune doesn't provide) - SCHEMA ALIGNMENT ONLY`
+- Abstract: `origin_function_signature,  -- ⚠️ Always NULL (Goldsky doesn't provide) - SCHEMA ALIGNMENT ONLY`
+
+**Performance Impact:**
+- **Before**: 3 unnecessary joins (Kaia Bronze events, Kaia Bronze traces, Abstract Bronze events)
+- **After**: 0 joins (eliminated all for origin_function_signature)
+- **Result**: Simplified Bronze layer, faster builds
+
+**Future Consideration:** If Core layer usage emerges, can add joins back (field is nullable, no schema changes needed).
+
+**Reference:** See [ORIGIN_FUNCTION_SIGNATURE_USAGE_ANALYSIS.md](../analyses/ORIGIN_FUNCTION_SIGNATURE_USAGE_ANALYSIS.md) for detailed analysis.
+
+---
+
 ## References
 
 **Source Documents:**

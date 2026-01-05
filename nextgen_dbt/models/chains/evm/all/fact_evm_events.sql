@@ -11,7 +11,7 @@
 ) }}
 
 -- GOLD.UNIFIED: Cross-chain EVM event logs
--- Phase 1: Ethereum, Kaia
+-- Phase 1: Ethereum, Kaia, Abstract
 -- Phase 2+: Add Base, Arbitrum, Optimism, Polygon, etc.
 -- Schema contract enforced in Gold layer - using SELECT * for maintainability
 -- 
@@ -68,6 +68,17 @@ unified_events as (
         lookback_days=lookback_days
     ) }}
     
+    UNION ALL
+    -- Reference: chains/evm/abstract/goldsky/gold/gold_abstract_events.sql
+    select * from {{ ref("gold_abstract_events") }} ge_abstract
+    where {{ chain_aware_incremental_filter(
+        'ge_abstract',
+        ['transaction_hash', 'event_index'],
+        date_column='block_date',
+        hash_column='source_row_hash',
+        lookback_days=lookback_days
+    ) }}
+    
     -- Future: Add more chains (each uses the same macro for clean, maintainable code)
     {# UNION ALL
     select * from {{ ref("gold_base_events") }} ge_base
@@ -116,8 +127,6 @@ select
     topic_3,
     data,
     event_removed,
-    origin_from_address,
-    origin_to_address,
     origin_function_signature,
     tx_succeeded,
     topic_data,

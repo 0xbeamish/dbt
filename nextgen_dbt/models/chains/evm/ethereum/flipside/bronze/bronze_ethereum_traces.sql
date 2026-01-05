@@ -21,7 +21,7 @@ chain_assignment as (
     select
         artemis_chain_id,
         vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
         and is_current = true
 )
@@ -52,9 +52,9 @@ select
         r.value_hex,
         r.gas,
         r.gas_used,
-        lower(r.origin_from_address) as origin_from_address,
-        lower(r.origin_to_address) as origin_to_address,
-        r.origin_function_signature,
+        lower(r.origin_from_address) as tx_from_address,  -- Renamed from origin_from_address (Flipside provides in RAW)
+        lower(r.origin_to_address) as tx_to_address,  -- Renamed from origin_to_address (Flipside provides in RAW)
+        r.origin_function_signature,  -- Flipside provides in RAW (has data)
         r.trace_succeeded,
         r.error_reason,
         r.revert_reason,
@@ -81,6 +81,7 @@ select
         --   - trace_succeeded (immutable - trace execution status)
         --   - error_reason, revert_reason (immutable - historical facts about execution)
         --   - origin_function_signature (immutable - from transaction, not trace)
+        --   - tx_from_address, tx_to_address (transaction origin addresses - immutable)
         --
         -- EXCLUDED (metadata/tracking columns):
         --   - ingested_at, updated_at, source_system, source_row_hash
@@ -90,7 +91,6 @@ select
         --
         -- INCLUDED (mutable/correctable content fields):
         --   - from_address, to_address (trace addresses - could be corrected if misidentified)
-        --   - origin_from_address, origin_to_address (transaction origin addresses - could be corrected if misidentified)
         --   - value_precise_raw (source of truth for value - could be corrected)
         --   - input, output (trace execution data - could be corrected if misidentified)
         --   - type (trace operation type - could be corrected if misidentified)
@@ -101,8 +101,6 @@ select
         md5(concat_ws('|',
             coalesce(lower(r.from_address), ''),
             coalesce(lower(r.to_address), ''),
-            coalesce(lower(r.origin_from_address), ''),
-            coalesce(lower(r.origin_to_address), ''),
             coalesce(r.value_precise_raw::varchar, ''),  -- Use original raw value_precise_raw (source of truth)
             coalesce(r.input, ''),
             coalesce(r.output, ''),

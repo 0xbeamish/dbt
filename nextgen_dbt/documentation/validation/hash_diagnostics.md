@@ -36,7 +36,7 @@ with block_versions as (
         array_agg(distinct mix_hash) within group (order by mix_hash) as mix_hash_values,
         max(updated_at) as last_updated,
         count(*) as total_versions
-    from ETHEREUM_FLIPSIDE.CORE.FACT_BLOCKS  -- REPLACE WITH YOUR TABLE
+    from BRONZE.ETHEREUM.bronze_ethereum_blocks  -- Replace with your table (e.g., BRONZE.KAIA.bronze_kaia_blocks for Kaia)
     group by block_number
     having 
         distinct_block_hashes > 1

@@ -81,6 +81,8 @@ select
     s,
     v,
     fallback_price,
+    l1_fee,  -- NULL for L1 chains
+    l1_transaction_metadata,  -- NULL for L1 chains
     -- Chain metadata (carried forward from Bronze)
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)

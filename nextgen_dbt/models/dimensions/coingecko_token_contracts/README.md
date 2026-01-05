@@ -392,7 +392,7 @@ Create a `dim_chains` dimension table with:
 1. Create `dim_chains` dimension (RAW → BRONZE → SILVER → GOLD)
 2. Update `bronze_chain_contract_addresses_coingecko.sql` to join to `dim_chains`:
    ```sql
-   left join {{ ref("dim_chains") }} dc
+   left join {{ ref("gold_chains_metadata") }} dc
        on dc.coingecko_chain_name = r.chain_raw
    select coalesce(dc.chain_name, r.chain_raw) as chain  -- Fallback to raw if not found
    ```

@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: dim_chains
+  - name: gold_chains_metadata
     description: "Type 2 SCD dimension table for chains. Tracks historical changes to chain metadata."
     columns:
       - name: chain
@@ -11,7 +11,7 @@ models:
           # Note: chain is NOT unique in SCD Type 2 (multiple historical versions allowed)
           # Uniqueness is enforced by change_id (tested below)
           - accepted_values:
-              values: ['ethereum']
+              values: ['ethereum', 'kaia', 'abstract']
       
       - name: vm_type
         description: "VM type identifier (e.g., 'evm', 'movevm', 'hypercore')"
@@ -20,13 +20,24 @@ models:
           - accepted_values:
               values: ['evm']
       
-      - name: chain_id_format
-        description: "Chain ID format prefix (e.g., 'eip155' for EVM chains)"
+      - name: chain_id_number
+        description: "Chain ID number (VARCHAR for consistency with settlement_chain_id)"
         tests:
           - not_null
       
-      - name: chain_id_number
-        description: "Chain ID number (e.g., '1' for Ethereum mainnet)"
+      - name: settlement_chain_id
+        description: "Chain ID (VARCHAR) of the network this chain settles to (NULL for L1s, chain_id_number for L2s/L3s)"
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "settlement_chain_id IS NULL OR EXISTS (SELECT 1 FROM {{ this }} parent WHERE parent.chain_id_number = {{ this }}.settlement_chain_id AND parent.is_current = true)"
+              config:
+                severity: warn
+                where: "is_current = true AND settlement_chain_id IS NOT NULL"
+              meta:
+                description: "Ensures settlement_chain_id references a valid chain. Warns if invalid reference found."
+      
+      - name: chain_id_format
+        description: "Chain ID format prefix (e.g., 'eip155' for EVM chains)"
         tests:
           - not_null
       
@@ -50,7 +61,7 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('dim_chains')
+              to: ref('gold_chains_metadata')
               field: native_token_decimals
               config:
                 where: "native_token_decimals between 0 and 18"

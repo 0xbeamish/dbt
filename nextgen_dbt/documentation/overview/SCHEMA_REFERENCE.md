@@ -47,6 +47,20 @@ All Core processed tables inherit these columns from Unified layer tables:
 | `updated_at` | TIMESTAMP_NTZ | Last update timestamp | From unified tables |
 | `source_row_hash` | VARCHAR | Content hash | For change detection |
 
+### L2-Specific Fields (Optional - Unified/Gold Layer Only)
+
+**Note**: These fields are present in Unified/Gold layer transaction tables but typically not carried to Core layer.
+
+| Column | Type | Description | Notes |
+|--------|------|-------------|-------|
+| `l1_fee` | VARCHAR | L1 data availability fee | NULL for L1 chains (Ethereum, Kaia); Populated for L2 chains (Abstract) |
+| `l1_transaction_metadata` | VARIANT | L1 metadata JSON | NULL for L1 chains; Contains L1 gas details for L2 chains |
+
+**Production Examples**:
+- **Ethereum (L1)**: `l1_fee=NULL`, `l1_transaction_metadata=NULL`
+- **Kaia (L1)**: `l1_fee=NULL`, `l1_transaction_metadata=NULL`
+- **Abstract (L2)**: `l1_fee='5000000000000'`, `l1_transaction_metadata={"l1GasUsed": "2500", "l1GasPrice": "15000000000"}`
+
 ---
 
 ## Table-Specific Schemas

@@ -25,19 +25,16 @@ select
     topic_3,
     data,
     event_removed,
-    origin_from_address,
-    origin_to_address,
-    origin_function_signature,
-    tx_succeeded,
+    origin_function_signature,  -- Flipside provides (has data)
+    tx_succeeded,  -- Flipside provides (has data) - NOTE: Not used in Core for events
     topic_data,
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
-    tx_to_address,  -- Transaction recipient address (for future investigations)
     tx_from_address,  -- Transaction sender address (for USDT Issue/Redeem standardization)
+    tx_to_address,  -- Transaction recipient address (for future investigations)
     source_system,
     ingested_at,
     updated_at,
-    bronze_source_row_hash,  -- Preserved Bronze hash for data lineage
     source_row_hash
 -- Reference: flipside/silver/silver_ethereum_events.sql
 from {{ ref("silver_ethereum_events") }}

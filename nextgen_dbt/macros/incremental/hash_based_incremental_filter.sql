@@ -31,7 +31,7 @@
         
         Note:
         - Macro handles incremental check internally, so no {% if is_incremental() %} needed
-        - Date-based performance filtering should be applied separately on source data using date_based_incremental_filter
+        - Date-based performance filtering should be applied separately on source data using incremental_processing
         - This macro focuses purely on change detection (hash-based), not performance optimization
     -#}
     {% if is_incremental() %}

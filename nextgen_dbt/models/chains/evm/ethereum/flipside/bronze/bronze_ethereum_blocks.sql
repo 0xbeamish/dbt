@@ -20,7 +20,7 @@ chain_assignment as (
     select
         artemis_chain_id,
         vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
         and is_current = true
 ),

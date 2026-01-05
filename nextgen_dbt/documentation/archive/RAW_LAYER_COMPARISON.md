@@ -43,7 +43,7 @@ Both implementations use identical config patterns:
 
 **Ethereum:**
 ```sql
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='block_timestamp',
     lookback_days=5
 ) }}
@@ -51,7 +51,7 @@ where {{ date_based_incremental_filter(
 
 **Kaia:**
 ```sql
-where {{ date_based_incremental_filter(
+where {{ incremental_processing(
     date_column='BLOCK_TIME',
     lookback_days=5
 ) }}
@@ -59,8 +59,8 @@ where {{ date_based_incremental_filter(
 
 ### Macro Usage
 
-Both correctly use `date_based_incremental_filter` for all layers:
-- `date_based_incremental_filter`: Works with both DATE and TIMESTAMP columns (used in all layers)
+Both correctly use `incremental_processing` for all layers:
+- `incremental_processing`: Works with both DATE and TIMESTAMP columns (used in all layers)
 - Accepts `date_column` parameter which can be a DATE or TIMESTAMP column
 
 **Status:** ✅ **ALIGNED** (both use unified macro for all layers)
@@ -145,8 +145,8 @@ Both implementations include:
 
 ### ✅ Issues Fixed
 
-1. **Incremental filter macro**: ✅ **CONSOLIDATED** - Both now use unified `date_based_incremental_filter` for all layers
-   - **Status**: Consolidated `timestamp_based_incremental_filter` into `date_based_incremental_filter` (works with both DATE and TIMESTAMP)
+1. **Incremental filter macro**: ✅ **CONSOLIDATED** - Both now use unified `incremental_processing` for all layers
+   - **Status**: Consolidated `timestamp_based_incremental_filter` into `incremental_processing` (works with both DATE and TIMESTAMP)
 
 ### ✅ Intentional Differences
 
@@ -163,7 +163,7 @@ Both implementations include:
 
 ### ✅ All Issues Resolved
 
-1. **Incremental filter macro**: ✅ **CONSOLIDATED** - All models now use unified `date_based_incremental_filter`
+1. **Incremental filter macro**: ✅ **CONSOLIDATED** - All models now use unified `incremental_processing`
    - Ethereum: Updated all RAW and Bronze models
    - Kaia: Updated all RAW and Bronze models
    - Removed redundant `timestamp_based_incremental_filter` macro
@@ -185,7 +185,7 @@ All other aspects are properly aligned:
 The implementations are fully aligned on approach, config, and incrementals. All issues have been resolved:
 
 1. ✅ Config patterns match
-2. ✅ Incremental filtering uses unified macro (`date_based_incremental_filter` - works with both DATE and TIMESTAMP)
+2. ✅ Incremental filtering uses unified macro (`incremental_processing` - works with both DATE and TIMESTAMP)
 3. ✅ Test mode filtering matches
 4. ✅ Querying patterns match (AS-IS selection with type casting)
 5. ✅ Documentation matches

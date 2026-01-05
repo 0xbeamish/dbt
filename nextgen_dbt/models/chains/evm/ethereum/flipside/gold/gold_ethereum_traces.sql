@@ -29,9 +29,9 @@ select
     value_hex,
     gas,
     gas_used,
-    origin_from_address,
-    origin_to_address,
-    origin_function_signature,
+    tx_from_address,
+    tx_to_address,
+    origin_function_signature,  -- Flipside provides (has data)
     trace_succeeded,
     error_reason,
     revert_reason,

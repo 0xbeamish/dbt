@@ -60,18 +60,23 @@ with existing_chains as (
 
 chain_metadata as (
     -- Get chain metadata for native token address construction and pricing
+    -- UPDATED: Now selecting GAS token attributes specifically for pricing
     -- NOTE: native_token_contract_address and native_token_symbol are IMMUTABLE chain identifiers
     --   - These values are stable and will not change for a given chain
     --   - Safe to store in fact tables without reprocessing risk from dimension changes
     --   - Stored for query convenience (avoids joins) while maintaining data integrity
+    -- L2 ARCHITECTURE: Use Gas Token ID for pricing native transfers/gas (e.g. 'ethereum' for Abstract)
+    --   - For L2s: gas_token_coingecko_id = 'ethereum' (prices gas fees as ETH)
+    --   - For L1s: gas_token_coingecko_id = coingecko_id (same as chain identity)
     select
         artemis_chain_id,
         legacy_chain_agnostic_id,  -- For native token contract_address construction (temporary, used in CTEs only)
-        coingecko_id,  -- For native token pricing (temporary, used in pricing CTE only)
+        gas_token_coingecko_id as coingecko_id_for_pricing,  -- Use Gas Token ID for pricing native transfers/gas
         native_token_contract_address,  -- IMMUTABLE: Synthetic native token address (e.g., 'eip155:1:native' for Ethereum)
-        native_token_symbol,  -- IMMUTABLE: Native token symbol (e.g., 'ETH' for Ethereum)
-        native_token_decimals
-    from {{ ref("dim_chains") }}
+        -- Map GAS attributes to the columns used downstream
+        gas_token_symbol as native_token_symbol,  -- Gas token symbol (e.g., 'ETH' for L2s)
+        gas_token_decimals as native_token_decimals  -- Gas token decimals (usually 18)
+    from {{ ref("gold_chains_metadata") }}
     where is_current = true
 ),
 
@@ -242,18 +247,21 @@ native_transfers_from_transactions as (
 --     - Consistent pattern across both transfer types
 native_prices as (
     -- Cross-chain native token pricing (ETH, AVAX, BNB, etc.)
+    -- UPDATED: Joins on the specific GAS token ID for pricing
     -- Note: No date filter here - pricing data needs vary by chain:
     --   - New chains: Full historical load requires all pricing data
     --   - Existing chains: 3-day lookback, but join naturally limits pricing rows used
     -- The join condition (block_date = date) ensures only relevant pricing is used
+    -- L2 ARCHITECTURE: Use gas_token_coingecko_id for pricing (e.g., 'ethereum' for Abstract L2)
     select
         p.date,
         c.artemis_chain_id,
         p.price
     from {{ ref("daily_token_prices_by_chain") }} p
     inner join chain_metadata c
-        on p.coingecko_id = c.coingecko_id
-    where c.coingecko_id is not null  -- Only include chains with valid coingecko_id
+        -- CRITICAL CHANGE: Join using the gas token ID, not the chain ID
+        on p.coingecko_id = c.coingecko_id_for_pricing
+    where c.coingecko_id_for_pricing is not null  -- Only include chains with valid gas_token_coingecko_id
         and p.date < to_date(sysdate())  -- Exclude today (incomplete pricing data)
 ),
 

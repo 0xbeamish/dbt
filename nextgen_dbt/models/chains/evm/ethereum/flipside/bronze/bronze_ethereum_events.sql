@@ -22,7 +22,7 @@ chain_assignment as (
     select
         artemis_chain_id,
         vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
         and is_current = true
 )
@@ -44,8 +44,8 @@ select
     e.topic_3,
     e.data,
     e.event_removed,
-    lower(e.origin_from_address) as origin_from_address,
-    lower(e.origin_to_address) as origin_to_address,
+    lower(e.origin_from_address) as tx_from_address,  -- Renamed from origin_from_address (Flipside provides in RAW)
+    lower(e.origin_to_address) as tx_to_address,  -- Renamed from origin_to_address (Flipside provides in RAW)
     e.origin_function_signature,
     e.tx_succeeded,
     e.fact_event_logs_id,
@@ -82,7 +82,7 @@ select
     --
     -- INCLUDED (mutable/correctable content fields):
     --   - contract_address (could be corrected if misidentified)
-    --   - origin_from_address, origin_to_address (transaction origin addresses - could be corrected if misidentified)
+    --   - tx_from_address, tx_to_address (transaction addresses - could be corrected if misidentified)
     --   - topic_0 (event signature - could be corrected if misidentified)
     --   - topic_1, topic_2, topic_3 (individual indexed parameters - could be corrected)
     --   - data (non-indexed event parameters - could be corrected)

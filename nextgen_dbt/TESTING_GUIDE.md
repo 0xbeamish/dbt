@@ -213,7 +213,7 @@ dbt build --select chains.evm.ethereum.* outputs.chain_derived.evm.* \
 
 Test mode has been implemented in:
 - ✅ `test_mode_filter` macro - Centralized test mode filtering logic
-- ✅ `date_based_incremental_filter` macro - Standardized date-based filtering
+- ✅ `incremental_processing` macro - Standardized date-based filtering
 - ✅ All RAW layer models - Use macros for filtering
   - `raw_ethereum_events.sql`
   - `raw_ethereum_transactions.sql`

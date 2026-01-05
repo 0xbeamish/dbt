@@ -1,0 +1,70 @@
+{{ config(
+    alias="fact_events",
+    materialized="incremental",
+    unique_key=["transaction_hash", "event_index"],
+    incremental_strategy="merge",
+    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
+    cluster_by=["block_date"],
+    snowflake_warehouse="NEXT_GEN_XL",
+    database="SILVER",
+    schema="ABSTRACT"
+) }}
+
+-- Silver layer: VM-agnostic event schema
+-- Reads from Bronze, enriches with transaction addresses, recomputes row_hash
+-- Goldsky does NOT provide tx_from/tx_to in logs (unlike Dune), so we join to transactions
+
+{% set lookback_days = 3 %}
+
+with bronze_events as (
+    -- Reference: goldsky/bronze/bronze_abstract_events.sql
+    select * from {{ ref("bronze_abstract_events") }}
+    where {{ date_based_incremental_filter(
+        date_column='block_date',
+        lookback_days=lookback_days
+    ) }}
+),
+
+events_enriched as (
+    -- Join to transactions to get tx_to_address and tx_from_address, then recompute hash
+    -- Preserve Bronze hash for data lineage and debugging
+    -- Goldsky limitation: tx addresses not in logs, must join to transactions
+    select
+        e.block_number,
+        e.block_timestamp,
+        e.block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
+        e.transaction_hash,
+        e.transaction_index,
+        e.event_index,
+        e.contract_address,
+        e.topics,
+        e.topic_0,
+        e.topic_1,
+        e.topic_2,
+        e.topic_3,
+        e.data,
+        e.event_removed,
+        null::varchar(16777216) as origin_function_signature,  -- Goldsky doesn't provide (schema alignment)
+        null::boolean as tx_succeeded,  -- Goldsky doesn't provide (schema alignment)
+        e.topic_data,  -- Computed column from Bronze
+        lower(t.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
+        lower(t.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
+        e.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
+        e.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+        e.source_system,
+        e.ingested_at,
+        md5(concat_ws('|',
+            e.source_row_hash,  -- Existing Bronze hash
+            coalesce(lower(t.to_address), ''),
+            coalesce(lower(t.from_address), '')  -- New Silver enrichment
+        )) as source_row_hash,  -- Recomputed Silver hash including tx_to_address and tx_from_address
+        current_timestamp::timestamp_ntz as updated_at
+    from bronze_events e
+    inner join {{ ref("silver_abstract_transactions") }} t
+        on e.transaction_hash = t.transaction_hash
+        and e.block_number = t.block_number
+)
+
+select * from events_enriched
+where {{ hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
+

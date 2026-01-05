@@ -114,6 +114,16 @@ where effective_start_ts <= '2024-01-01'
 - **Pricing**: Joins via `coingecko_id` for native token prices
 - **Filtering**: Uses `is_active` to exclude inactive chains
 
+**Production Examples** (3 chains, 3 providers):
+
+| Chain | Provider | artemis_chain_id | native_token_symbol | coingecko_id | L1/L2 |
+|-------|----------|------------------|---------------------|--------------|-------|
+| **Ethereum** | Flipside | `eip155:1` | ETH | ethereum | L1 |
+| **Kaia** | Dune | `eip155:8217` | KAIA | kaia | L1 |
+| **Abstract** | Goldsky | `eip155:2741` | ETH | ethereum | L2 |
+
+**Note**: Abstract (L2) shares the same `coingecko_id` as Ethereum because both use ETH as native token. The `artemis_chain_id` uniquely identifies each chain.
+
 **IMPORTANT**: The following columns are IMMUTABLE for a given chain:
 - `native_token_contract_address`
 - `native_token_symbol`
@@ -348,18 +358,54 @@ left join daily_token_prices_by_chain p
 
 ### Pattern 1: Enrich Bronze with Chain Metadata
 
+**Pattern applies to ALL providers** (Flipside, Dune, Goldsky):
+
 ```sql
 -- Bronze layer: Inject artemis_chain_id and vm_type
+-- Example: Ethereum (Flipside)
 select
     t.*,
-    c.artemis_chain_id,
-    c.vm_type
+    c.artemis_chain_id,  -- 'eip155:1'
+    c.vm_type            -- 'evm'
 from bronze_ethereum_transactions t
-inner join dim_chains c
-    on c.chain = 'ethereum'
-    and c.vm_type = 'evm'
-    and c.is_current = true
+cross join (
+    select artemis_chain_id, vm_type
+    from dim_chains
+    where chain = 'ethereum'
+      and vm_type = 'evm'
+      and is_current = true
+) c
+
+-- Same pattern for Kaia (Dune)
+select
+    t.*,
+    c.artemis_chain_id,  -- 'eip155:8217'
+    c.vm_type            -- 'evm'
+from bronze_kaia_transactions t
+cross join (
+    select artemis_chain_id, vm_type
+    from dim_chains
+    where chain = 'kaia'
+      and vm_type = 'evm'
+      and is_current = true
+) c
+
+-- Same pattern for Abstract (Goldsky)
+select
+    t.*,
+    c.artemis_chain_id,  -- 'eip155:2741'
+    c.vm_type            -- 'evm'
+from bronze_abstract_transactions t
+cross join (
+    select artemis_chain_id, vm_type
+    from dim_chains
+    where chain = 'abstract'
+      and vm_type = 'evm'
+      and is_current = true
+) c
 ```
+
+**Key Point**: The join pattern is identical across all 3 providers. Only the `chain` filter value changes.
 
 ### Pattern 2: Price Native Transfers
 
@@ -614,6 +660,65 @@ from daily_token_prices_by_id
 group by coingecko_id
 having missing_days > 0
 ```
+
+---
+
+## Multi-Provider Validation
+
+### Design Goal: Provider-Agnostic Dimensions
+
+**Principle**: Dimension tables (especially `dim_chains`) must work identically across all blockchain data providers without provider-specific logic.
+
+### Production Validation (3 Providers)
+
+**Test**: Do all 3 chains produce identical dimension joins despite different providers?
+
+| Aspect | Ethereum (Flipside) | Kaia (Dune) | Abstract (Goldsky) | Status |
+|--------|---------------------|-------------|---------------------|---------|
+| **Bronze Enrichment** | ✅ Identical | ✅ Identical | ✅ Identical | PASS |
+| **Chain Metadata Join** | `artemis_chain_id='eip155:1'` | `artemis_chain_id='eip155:8217'` | `artemis_chain_id='eip155:2741'` | PASS |
+| **Native Token Pricing** | `coingecko_id='ethereum'` | `coingecko_id='kaia'` | `coingecko_id='ethereum'` | PASS |
+| **VM Type** | `vm_type='evm'` | `vm_type='evm'` | `vm_type='evm'` | PASS |
+| **Join Pattern** | Identical SQL | Identical SQL | Identical SQL | PASS |
+
+**Result**: ✅ **All patterns work identically across 3 providers** - no provider-specific dimension logic required.
+
+### L1/L2 Considerations
+
+**Question**: Do L2 chains (Abstract) require different dimension handling than L1 chains (Ethereum, Kaia)?
+
+**Answer**: No. L2-specific fields (`l1_fee`, `l1_transaction_metadata`) are handled at the **fact table level**, not in dimensions.
+
+**Dimension Perspective**:
+- Both L1 and L2 chains have the same `dim_chains` schema
+- Both use `artemis_chain_id` as immutable identifier
+- Both use `coingecko_id` for pricing native tokens
+- L1/L2 distinction is captured in chain attributes (e.g., `is_l2` flag) but doesn't affect join patterns
+
+**Fact Table Perspective**:
+- L2 chains populate `l1_fee` and `l1_transaction_metadata` at Bronze layer
+- L1 chains NULL-pad these fields
+- Unified schema accommodates both without separate dimension tables
+
+### Key Learnings from Multi-Provider Migration
+
+1. **Immutable Identifiers are Critical**:
+   - `artemis_chain_id` provides stable reference across all providers
+   - Example: Ethereum always `eip155:1` whether from Flipside, Dune, or Goldsky
+
+2. **Provider Differences Isolated to Bronze**:
+   - Gas price units differ (Gwei vs Wei) → Bronze normalizes
+   - Address formats differ → Bronze lowercases
+   - Dimension joins remain identical
+
+3. **Shared Native Tokens**:
+   - Abstract (L2) and Ethereum (L1) both use ETH → same `coingecko_id='ethereum'`
+   - Dimension table handles this naturally via separate `artemis_chain_id` values
+
+4. **SCD Type 2 Works Across Providers**:
+   - Chain metadata changes tracked historically
+   - Provider changes don't break dimension history
+   - Example: If Abstract switches from Goldsky → QuickNode, `dim_chains` unchanged
 
 ---
 

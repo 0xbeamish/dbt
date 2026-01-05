@@ -33,7 +33,7 @@ chain_assignment as (
     select
         artemis_chain_id,
         vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
         and is_current = true
 )
@@ -79,6 +79,8 @@ select
         null as fact_transactions_id,  -- Genesis doesn't have fact_transactions_id
         -- Fallback price injection (for genesis period where no market data exists)
         0.31 as fallback_price,  -- Injected fallback price - preserved via COALESCE when CoinGecko pricing applied
+        null::float as l1_fee,  -- L1 chains don't have L1 fees (NULL for L1)
+        null::variant as l1_transaction_metadata,  -- L1 chains don't have L1 metadata (NULL for L1)
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)

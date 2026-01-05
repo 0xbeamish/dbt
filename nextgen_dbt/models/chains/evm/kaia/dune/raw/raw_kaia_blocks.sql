@@ -45,7 +45,7 @@ select
     DATE::date as DATE
 from {{ source("KAIA_DUNE", "blocks") }}
 where {{ date_based_incremental_filter(
-    date_column='TIME',
+    date_column='DATE',
     lookback_days=lookback_days
 ) }}
-  and {{ test_mode_filter(timestamp_column='TIME') }}
+  and {{ test_mode_filter(timestamp_column='DATE') }}

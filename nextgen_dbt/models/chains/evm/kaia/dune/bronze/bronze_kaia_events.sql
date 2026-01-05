@@ -16,22 +16,12 @@
 
 with raw_events as (
     select * from {{ ref("raw_kaia_events") }}
-    where {{ date_based_incremental_filter(date_column='BLOCK_TIME', lookback_days=3) }}
-),
-
-raw_transactions as (
-    -- Join to get origin_function_signature and tx_succeeded
-    -- Note: tx_from_address and tx_to_address are already in raw_events (from Dune logs)
-    select
-        HASH_HEX,
-        BLOCK_NUMBER,
-        -- Extract function signature from DATA_HEX (first 4 bytes = 0x + 8 hex chars)
-        case
-            when length(DATA_HEX) >= 10 then substring(DATA_HEX, 1, 10)
-            else null
-        end::varchar(16777216) as origin_function_signature,
-        SUCCESS as tx_succeeded
-    from {{ ref("raw_kaia_transactions") }}
+    -- Use BLOCK_DATE (DATE column) - easier and computed upstream
+    where {{ date_based_incremental_filter(
+        date_column='BLOCK_DATE',
+        target_date_column='block_date',
+        lookback_days=3
+    ) }}
 ),
 
 chain_assignment as (
@@ -39,7 +29,7 @@ chain_assignment as (
     select
         artemis_chain_id,
         vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'kaia'
         and is_current = true
 )
@@ -68,15 +58,11 @@ select
     re.DATA_HEX::varchar(16777216) as data,
     -- Dune doesn't track reorgs, so event_removed is always false
     false::boolean as event_removed,
-    -- Address normalization: lowercase origin addresses
-    lower(re.TX_FROM_HEX)::varchar(16777216) as origin_from_address,
-    lower(re.TX_TO_HEX)::varchar(16777216) as origin_to_address,
-    -- ✅ DUNE SIMPLIFICATION: Transaction addresses already in logs! Map for Bronze/Silver use
-    lower(re.TX_FROM_HEX)::varchar(16777216) as tx_from_address,  -- ✅ Already in logs! No join needed in Silver
-    lower(re.TX_TO_HEX)::varchar(16777216) as tx_to_address,  -- ✅ Already in logs! No join needed in Silver
-    -- Join to transactions for missing fields
-    coalesce(t.origin_function_signature, null)::varchar(16777216) as origin_function_signature,
-    coalesce(t.tx_succeeded, null)::boolean as tx_succeeded,
+    -- ✅ DUNE SIMPLIFICATION: Transaction addresses already in logs!
+    lower(re.TX_FROM_HEX)::varchar(16777216) as tx_from_address,  -- From Dune logs (no join needed in Silver)
+    lower(re.TX_TO_HEX)::varchar(16777216) as tx_to_address,  -- From Dune logs (no join needed in Silver)
+    null::varchar(16777216) as origin_function_signature,  -- Dune doesn't provide in logs (not used in Core)
+    null::boolean as tx_succeeded,  -- Dune doesn't provide in logs (not used in Core for events)
     -- Computed: topic_data (standard EVM pattern)
     nullif(concat(
         coalesce(substring(re.TOPIC1_HEX, 3), ''),  -- Remove '0x' prefix
@@ -99,18 +85,17 @@ select
     --   - event_index (unique key component)
     --   - transaction_index (immutable - position in block)
     --   - event_removed (immutable - historical fact about reorg status)
-    --   - tx_succeeded (immutable - transaction success status)
-    --   - origin_function_signature (immutable - from transaction, not event)
     --
     -- EXCLUDED (metadata/tracking columns):
     --   - ingested_at, updated_at, source_system, source_row_hash
     --   - block_date (computed from Dune's BLOCK_DATE column)
     --   - topic_data (computed from topic_1, topic_2, topic_3)
+    --   - origin_function_signature (always NULL - not provided by Dune)
+    --   - tx_succeeded (always NULL - not provided by Dune, not used in Core for events)
     --
     -- INCLUDED (mutable/correctable content fields):
     --   - contract_address (could be corrected if misidentified)
-    --   - origin_from_address, origin_to_address (transaction origin addresses - could be corrected if misidentified)
-    --   - tx_from_address, tx_to_address (✅ Include since Dune provides them! - could be corrected if misidentified)
+    --   - tx_from_address, tx_to_address (from Dune logs - could be corrected if misidentified)
     --   - topic_0 (event signature - could be corrected if misidentified)
     --   - topic_1, topic_2, topic_3 (individual indexed parameters - could be corrected)
     --   - data (non-indexed event parameters - could be corrected)
@@ -123,10 +108,8 @@ select
     -- Immutable fields add noise without value since they never change for a given (transaction_hash, event_index).
     md5(concat_ws('|',
         coalesce(lower(re.CONTRACT_ADDRESS_HEX), ''),
-        coalesce(lower(re.TX_FROM_HEX), ''),  -- origin_from_address
-        coalesce(lower(re.TX_TO_HEX), ''),  -- origin_to_address
-        coalesce(lower(re.TX_FROM_HEX), ''),  -- ✅ tx_from_address (Dune provides it!)
-        coalesce(lower(re.TX_TO_HEX), ''),  -- ✅ tx_to_address (Dune provides it!)
+        coalesce(lower(re.TX_FROM_HEX), ''),  -- tx_from_address (from Dune logs)
+        coalesce(lower(re.TX_TO_HEX), ''),  -- tx_to_address (from Dune logs)
         coalesce(re.TOPIC0_HEX, ''),
         coalesce(re.TOPIC1_HEX, ''),
         coalesce(re.TOPIC2_HEX, ''),
@@ -137,9 +120,6 @@ select
 -- Timestamp filter applied on source (raw_events CTE) for performance
 -- Hash-based filter below handles change detection
 from raw_events re
-left join raw_transactions t
-    on lower(re.TX_HASH_HEX) = lower(t.HASH_HEX)
-    and re.BLOCK_NUMBER = t.BLOCK_NUMBER
 cross join chain_assignment c
 where {{ hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
 

@@ -15,7 +15,13 @@
 
 with raw_transactions as (
     select * from {{ ref("raw_kaia_transactions") }}
-    where {{ date_based_incremental_filter(date_column='BLOCK_TIME', lookback_days=3) }}
+    -- Filter to 3-day lookback for incremental performance
+    -- Use BLOCK_DATE (DATE column) - easier and computed upstream
+    where {{ date_based_incremental_filter(
+        date_column='BLOCK_DATE',
+        target_date_column='block_date',
+        lookback_days=3
+    ) }}
 ),
 
 chain_assignment as (
@@ -23,7 +29,7 @@ chain_assignment as (
     select
         artemis_chain_id,
         vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'kaia'
         and is_current = true
 )
@@ -108,6 +114,8 @@ select
     null::varchar(16777216) as s,  -- Not provided by Dune
     null::number(38,0) as v,  -- Not provided by Dune
     null::float as fallback_price,  -- Regular transactions don't have fallback price (genesis only, not applicable to Kaia)
+    null::float as l1_fee,  -- L1 chains don't have L1 fees (NULL for L1)
+    null::variant as l1_transaction_metadata,  -- L1 chains don't have L1 metadata (NULL for L1)
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)

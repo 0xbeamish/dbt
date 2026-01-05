@@ -299,7 +299,7 @@ select
 from {{ ref("fact_evm_traces") }}
 where type in ('CREATE', 'CREATE2')
     and to_address is not null
-    and artemis_chain_id = (select artemis_chain_id from {{ ref("dim_chains") }} where chain = 'ethereum' and is_current = true)
+    and artemis_chain_id = (select artemis_chain_id from {{ ref("gold_chains_metadata") }} where chain = 'ethereum' and is_current = true)
 {% if is_incremental() %}
     and block_date >= dateadd(day, -3, current_date())
 {% endif %}

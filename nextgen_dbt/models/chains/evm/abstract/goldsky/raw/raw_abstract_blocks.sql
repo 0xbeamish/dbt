@@ -1,0 +1,60 @@
+{{ config(
+    alias="fact_blocks",
+    materialized="incremental",
+    unique_key=["number"],
+    incremental_strategy="merge",
+    snowflake_warehouse="NEXT_GEN_XL",
+    database="RAW",
+    schema="ABSTRACT"
+) }}
+
+-- RAW layer: Incremental table over Goldsky parquet source with explicit type enforcement
+-- Explicitly list columns to prevent schema drift and force errors on upstream changes
+-- Incremental: 5-day lookback to ensure data availability
+-- Test mode: Use --vars '{"test_mode": true}' to limit data to trailing 14 days
+--            Or override with --vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
+--
+-- RAW layer rules:
+-- - No renames: Keep original field names from source
+-- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
+-- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
+
+{% set lookback_days = 5 %}
+
+-- Column order matches Goldsky parquet structure
+-- Extract from parquet_raw JSON column and cast to appropriate types
+-- Note: Type casting is for type safety, NOT data transformation (no LOWER(), no value conversions, etc.)
+--
+-- PERFORMANCE OPTIMIZATION: Extract all fields once in CTE, then filter on extracted timestamp
+-- This avoids redundant JSON extraction and allows use of date_based_incremental_filter macro
+with source_data as (
+    select
+        parquet_raw:base_fee_per_gas::varchar(16777216) as base_fee_per_gas,  -- Keep as string in RAW
+        parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
+        parquet_raw:difficulty::varchar(16777216) as difficulty,  -- Keep as string in RAW
+        parquet_raw:extra_data::varchar(16777216) as extra_data,
+        parquet_raw:gas_limit::varchar(16777216) as gas_limit,  -- Keep as string in RAW
+        parquet_raw:gas_used::varchar(16777216) as gas_used,  -- Keep as string in RAW
+        parquet_raw:hash::varchar(16777216) as hash,
+        parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
+        parquet_raw:logs_bloom::varchar(16777216) as logs_bloom,
+        parquet_raw:miner::varchar(16777216) as miner,
+        parquet_raw:nonce::varchar(16777216) as nonce,
+        parquet_raw:number::number(38,0) as number,
+        parquet_raw:parent_hash::varchar(16777216) as parent_hash,
+        parquet_raw:sha3_uncles::varchar(16777216) as sha3_uncles,
+        parquet_raw:size::varchar(16777216) as size,  -- Keep as string in RAW
+        parquet_raw:state_root::varchar(16777216) as state_root,
+        parquet_raw:total_difficulty::varchar(16777216) as total_difficulty,  -- Keep as string in RAW
+        parquet_raw:transaction_count::number(38,0) as transaction_count
+    from {{ source("PROD_LANDING", "raw_abstract_blocks_parquet") }}
+)
+select *
+from source_data
+where {{ date_based_incremental_filter(
+    date_column='block_timestamp',
+    lookback_days=lookback_days
+) }}
+  and {{ test_mode_filter(timestamp_column='block_timestamp') }}
+qualify row_number() over (partition by number order by block_timestamp desc) = 1
+

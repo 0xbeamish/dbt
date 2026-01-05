@@ -11,7 +11,7 @@
 ) }}
 
 -- GOLD.UNIFIED: Cross-chain EVM transactions
--- Phase 1: Ethereum (includes genesis transactions), Kaia
+-- Phase 1: Ethereum (includes genesis transactions), Kaia, Abstract
 -- Phase 2+: Add Base, Arbitrum, Optimism, Polygon, etc.
 -- Schema contract enforced in Gold layer - using SELECT * for maintainability
 -- 
@@ -62,6 +62,17 @@ unified_transactions as (
     select * from {{ ref("gold_kaia_transactions") }} gtx_kaia
     where {{ chain_aware_incremental_filter(
         'gtx_kaia',
+        'transaction_hash',
+        date_column='block_date',
+        hash_column='source_row_hash',
+        lookback_days=lookback_days
+    ) }}
+    
+    UNION ALL
+    -- Reference: chains/evm/abstract/goldsky/gold/gold_abstract_transactions.sql
+    select * from {{ ref("gold_abstract_transactions") }} gtx_abstract
+    where {{ chain_aware_incremental_filter(
+        'gtx_abstract',
         'transaction_hash',
         date_column='block_date',
         hash_column='source_row_hash',
@@ -137,6 +148,8 @@ select
     s,
     v,
     fallback_price,
+    l1_fee,  -- L1 fee for L2 chains (NULL for L1 chains). Used in revenue: fees = (gas_price * gas_used) + l1_fee
+    l1_transaction_metadata,  -- L1 transaction metadata JSON for L2 chains (NULL for L1 chains)
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
     vm_type,  -- Chain-defined VM type from dimension table (carried through from Bronze)
     source_system,

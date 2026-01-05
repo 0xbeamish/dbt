@@ -63,7 +63,7 @@ chains/evm/ethereum/
 **Key Features:**
 - Explicitly lists all columns (prevents schema drift)
 - Explicit type casting to enforce schema contract
-- Incremental filtering: 5-day lookback via `date_based_incremental_filter` macro
+- Incremental filtering: 5-day lookback via `incremental_processing` macro
 - Test mode support: `test_mode_filter` macro limits to last 14 days when `test_mode=true`
   - Default: Last 14 days (no vars needed)
   - Override: Custom dates via `--vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'`
@@ -227,7 +227,7 @@ Separated filters for clarity and correctness:
 -- Performance filter (on source data)
 with raw_data as (
     select * from {{ ref("upstream") }}
-    where {{ date_based_incremental_filter(date_column='block_date', lookback_days=3) }}
+    where {{ incremental_processing(date_column='block_date', lookback_days=3) }}
 )
 
 -- Change detection filter (on output)
@@ -235,7 +235,7 @@ where {{ hash_based_incremental_filter(unique_key_columns, hash_column='source_r
 ```
 
 **Macros Used:**
-- `date_based_incremental_filter`: Performance optimization (limits source data to last N days)
+- `incremental_processing`: Performance optimization (limits source data to last N days)
 - `hash_based_incremental_filter`: Pure change detection (checks if `(unique_key, hash)` exists in target)
 - `test_mode_filter`: Test mode support (limits to last 14 days when `test_mode=true`)
 

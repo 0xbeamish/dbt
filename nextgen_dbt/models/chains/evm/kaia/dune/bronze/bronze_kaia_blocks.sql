@@ -15,7 +15,13 @@
 
 with raw_blocks as (
     select * from {{ ref("raw_kaia_blocks") }}
-    where {{ date_based_incremental_filter(date_column='TIME', lookback_days=3) }}
+    -- Use DATE (DATE column) - easier and computed upstream
+    -- Note: Source has DATE, target has block_date - use target_date_column parameter
+    where {{ date_based_incremental_filter(
+        date_column='DATE',
+        target_date_column='block_date',
+        lookback_days=3
+    ) }}
 ), 
 
 chain_assignment as (
@@ -23,7 +29,7 @@ chain_assignment as (
     select
         artemis_chain_id,
         vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("dim_chains") }}
+    from {{ ref("gold_chains_metadata") }}
     where chain = 'kaia'
         and is_current = true
 )

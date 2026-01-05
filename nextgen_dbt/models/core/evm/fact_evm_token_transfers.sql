@@ -114,8 +114,13 @@ filtered_transfers as (
 -- Join strategy uses coingecko_id as the primary join key for better performance and alignment
 -- This table already includes decimals, symbol, and coingecko_id, so no separate join needed
 --
+-- L2 ARCHITECTURE: Use Chain Identity ID (coingecko_id) for finding ecosystem tokens
+--   - This separates "Chain Identity" (governance token, ecosystem tokens) from "Gas Token" (used in fact_evm_native_transfers)
+--   - For L2s: coingecko_id = 'abstract' (for Abstract ecosystem tokens), gas_token_coingecko_id = 'ethereum' (for gas pricing)
+--   - For L1s: coingecko_id = gas_token_coingecko_id (same value)
+--
 -- Implementation:
---   1. Get coingecko_id from dim_chains (via artemis_chain_id)
+--   1. Get coingecko_id (Chain Identity) from dim_chains (via artemis_chain_id)
 --   2. Join prices table using coingecko_id (natural key for token prices)
 --   3. Final join uses (date, contract_address, artemis_chain_id) for precise token matching
 -- Benefits:
@@ -123,13 +128,18 @@ filtered_transfers as (
 --   - Better alignment with how pricing data is organized (keyed by coingecko_id)
 --   - Consistent with native_transfers pricing approach (uses coingecko_id)
 chain_metadata as (
+    -- L2 ARCHITECTURE: Use Chain Identity ID (coingecko_id) for finding ecosystem tokens
+    --   - This separates "Chain Identity" (governance token, ecosystem tokens) from "Gas Token" (used in fact_evm_native_transfers)
+    --   - For L2s: coingecko_id = 'abstract' (for Abstract ecosystem tokens), gas_token_coingecko_id = 'ethereum' (for gas pricing)
+    --   - For L1s: coingecko_id = gas_token_coingecko_id (same value)
     select 
         artemis_chain_id,
-        coingecko_id
-    from {{ ref("dim_chains") }}
+        coingecko_id as chain_ecosystem_id  -- Use Chain Identity ID for ecosystem tokens
+    from {{ ref("gold_chains_metadata") }}
     where is_current = true
 ),
 prices as (
+    -- Join using the ecosystem ID (not gas token ID)
     select 
         p.date,
         c.artemis_chain_id,
@@ -139,7 +149,8 @@ prices as (
         p.price
     from {{ ref("daily_token_prices_by_chain") }} p
     inner join chain_metadata c
-        on p.coingecko_id = c.coingecko_id
+        -- Join using the ecosystem ID
+        on p.coingecko_id = c.chain_ecosystem_id
 ),
 
 transfers_with_pricing as (

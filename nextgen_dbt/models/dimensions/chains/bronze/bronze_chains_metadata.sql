@@ -16,7 +16,8 @@ select
     lower(nullif(chain, '')) as chain,
     lower(nullif(vm_type, '')) as vm_type,
     nullif(chain_id_format, '') as chain_id_format,
-    try_to_number(nullif(trim(chain_id_number), '')) as chain_id_number,
+    -- chain_id_number: VARCHAR for consistency with settlement_chain_id and easier topology joins
+    nullif(trim(chain_id_number), '')::varchar as chain_id_number,
     nullif(legacy_chain_agnostic_id, '') as legacy_chain_agnostic_id,
     nullif(native_token_symbol, '') as native_token_symbol,
     try_to_number(nullif(trim(native_token_decimals), '')) as native_token_decimals,
@@ -24,6 +25,16 @@ select
     nullif(chain_category, '') as chain_category,
     lower(nullif(coingecko_id, '')) as coingecko_id,
     try_to_number(nullif(trim(wormhole_id), '')) as wormhole_id,
+    nullif(gas_token_symbol, '') as gas_token_symbol,
+    try_to_number(nullif(trim(gas_token_decimals), '')) as gas_token_decimals,
+    lower(nullif(gas_token_coingecko_id, '')) as gas_token_coingecko_id,
+    -- settlement_chain_id: VARCHAR, nullable (NULL for L1 chains, chain_id for L2 chains)
+    -- Explicitly cast to VARCHAR to prevent numeric type inference from "1" value
+    nullif(trim(settlement_chain_id), '')::varchar as settlement_chain_id,
+    nullif(tech_stack, '') as tech_stack,
+    lower(nullif(da_layer, '')) as da_layer,
+    nullif(display_name, '') as display_name,
+    nullif(block_explorer_url, '') as block_explorer_url,
     case
         when upper(coalesce(is_stablecoin_supported, 'TRUE')) = 'TRUE' then true
         when upper(is_stablecoin_supported) = 'FALSE' then false

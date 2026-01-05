@@ -11,7 +11,7 @@
 ) }}
 
 -- GOLD.UNIFIED: Cross-chain EVM blocks
--- Phase 1: Ethereum, Kaia
+-- Phase 1: Ethereum, Kaia, Abstract
 -- Phase 2+: Add Base, Arbitrum, Optimism, Polygon, etc.
 -- Schema contract enforced in Gold layer - using SELECT * for maintainability
 -- 
@@ -62,6 +62,17 @@ unified_blocks as (
     select * from {{ ref("gold_kaia_blocks") }} gb_kaia
     where {{ chain_aware_incremental_filter(
         'gb_kaia',
+        'block_number',
+        date_column='block_date',
+        hash_column='source_row_hash',
+        lookback_days=lookback_days
+    ) }}
+    
+    UNION ALL
+    -- Reference: chains/evm/abstract/goldsky/gold/gold_abstract_blocks.sql
+    select * from {{ ref("gold_abstract_blocks") }} gb_abstract
+    where {{ chain_aware_incremental_filter(
+        'gb_abstract',
         'block_number',
         date_column='block_date',
         hash_column='source_row_hash',

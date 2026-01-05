@@ -550,7 +550,7 @@ SELECT
     c.chain,
     SUM(t.balance_native) AS total_supply
 FROM {{ ref("agg_evm_address_balances") }} t
-INNER JOIN {{ ref("dim_chains") }} c
+INNER JOIN {{ ref("gold_chains_metadata") }} c
     ON t.artemis_chain_id = c.artemis_chain_id
     AND c.is_current = true
 WHERE t.contract_address IN (SELECT address FROM dim_stablecoin_contracts)
@@ -593,7 +593,7 @@ See [`dimensions/chains/README.md`](../dimensions/chains/README.md) for details.
 
 **Macros:**
 - `hash_based_incremental_filter` - Pure change detection (checks if `(unique_key, hash)` exists)
-- `date_based_incremental_filter` - Performance optimization (limits source data to last N days)
+- `incremental_processing` - Performance optimization (limits source data to last N days)
 - `test_mode_filter` - Test mode support (limits to last 14 days when `test_mode=true`)
 - `chain_aware_incremental_filter` - Chain-aware incremental for unified layer (new chains get full load)
 
@@ -602,7 +602,7 @@ See [`dimensions/chains/README.md`](../dimensions/chains/README.md) for details.
 -- Performance filter (on source data)
 with raw_data as (
     select * from {{ ref("upstream") }}
-    where {{ date_based_incremental_filter(date_column='block_date', lookback_days=3) }}
+    where {{ incremental_processing(date_column='block_date', lookback_days=3) }}
 )
 
 -- Change detection filter (on output)
