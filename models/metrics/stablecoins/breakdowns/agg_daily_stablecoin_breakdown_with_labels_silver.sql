@@ -1,3 +1,29 @@
+-- depends_on: {{ ref('fact_arbitrum_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_avalanche_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_base_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_bsc_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_celo_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_ethereum_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_mantle_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_optimism_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_polygon_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_solana_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_sui_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_ton_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_tron_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_sonic_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_kaia_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_aptos_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_ripple_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_stellar_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_sei_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_hyperevm_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_katana_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_linea_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_plasma_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_near_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_monad_stablecoin_contracts') }}
+
 {{ config(
     materialized="incremental"
     , unique_key="unique_id"
