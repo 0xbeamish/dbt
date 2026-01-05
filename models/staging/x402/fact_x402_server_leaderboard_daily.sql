@@ -63,6 +63,7 @@ total_stats AS (
     GROUP BY date
 )
 SELECT
+    CONCAT(DATE(date), '|', server_url) AS unique_id,
     DATE(date) AS date,
     server_url,
     pct_gamed_txns,
