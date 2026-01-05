@@ -11,6 +11,8 @@ WITH all_contracts AS (
             {{ source('BLAST_FLIPSIDE', 'fact_traces') }}
         {% elif chain == 'ethereum' %}
             {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
+        {% elif chain == 'bsc' %}
+            {{ source('BSC_FLIPSIDE', 'fact_traces') }}
         {% endif %}
     WHERE
         TYPE = 'CREATE'

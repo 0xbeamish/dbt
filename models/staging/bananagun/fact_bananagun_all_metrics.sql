@@ -47,6 +47,17 @@ WITH all_metrics AS (
         "daily_txns",
         "fees_usd"
     FROM {{ ref('fact_bananagun_solana_metrics') }}
+
+    UNION ALL
+
+    SELECT
+        'bsc' as chain,
+        trade_date,
+        "trading_volume",
+        "dau",
+        "daily_txns",
+        "fees_usd"
+    FROM {{ ref('fact_bananagun_bsc_metrics') }}
 )
 
 SELECT

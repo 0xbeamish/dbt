@@ -66,6 +66,7 @@ SELECT
     , metrics.dau AS dau
     , metrics.daily_txns AS aggregator_txns
     , metrics.daily_txns AS txns
+    , trading_volume as aggregator_volume
 
     -- Fee Data 
     , metrics.fees_usd AS fees

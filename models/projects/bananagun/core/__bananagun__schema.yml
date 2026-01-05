@@ -45,6 +45,10 @@ column_definitions:
     tags:
       - override
 
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
+
   fdmc: &fdmc
     name: fdmc
     description: "The fully diluted market cap of $BANANA token in USD"
@@ -66,6 +70,10 @@ column_definitions:
     tags:
       - artemis_gaap
       - override
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
 
   net_supply_change_native: &net_supply_change_native
     name: net_supply_change_native
@@ -146,13 +154,16 @@ models:
       - *active_revenue
       - *aggregator_dau
       - *aggregator_txns
+      - *aggregator_volume
       - *burned_fee_allocation
       - *burns_native
       - *circulating_supply_native
+      - *created_on
       - *fdmc
       - *fees
       - *gross_emissions_native
       - *market_cap
+      - *modified_on
       - *net_supply_change_native
       - *passive_revenue
       - *premine_unlocks_native
