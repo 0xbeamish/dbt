@@ -77,5 +77,6 @@ from
             ('USDY', '0xe86845788d6e3E5C2393ADe1a051AE617D974C09', 18, 'ondo-us-dollar-yield', 0), 
             ('FDIT', '0x48aB4e39AC59F4E88974804B04A991b3a402717f', 18, 'fidelity-digital-interest-token', 0), 
             ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0), 
-            ('VBILL', '0x2255718832bC9fD3bE1CaF75084F4803DA14FF01', 6, 'vaneck-treasury-fund', 0)
+            ('VBILL', '0x2255718832bC9fD3bE1CaF75084F4803DA14FF01', 6, 'vaneck-treasury-fund', 0), 
+            ('A7A5', '0x6fA0BE17e4beA2fCfA22ef89BF8ac9aab0AB0fc9', 6, 'a7a5', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
