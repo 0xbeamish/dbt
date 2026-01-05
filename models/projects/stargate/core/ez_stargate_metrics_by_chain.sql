@@ -112,11 +112,20 @@ WITH
         from hydra_models
         group by date, chain
     )
+    , date_chain_spine as (
+        select
+            date
+            , chain
+        from {{ ref("dim_date_spine") }}
+        cross join (select distinct chain from aggregated_data)
+        where date >= (select min(date) from aggregated_data)
+        and date < to_date(sysdate())
+    )
 
 SELECT 
-    chain_metrics.date
+    date_chain_spine.date
     , 'stargate' as artemis_id
-    , chain_metrics.chain
+    , date_chain_spine.chain
 
     --Standardized Metrics
 
@@ -137,9 +146,9 @@ SELECT
     , flows.inflow
     , flows.outflow
 
-FROM chain_metrics
+FROM date_chain_spine
+left join chain_metrics using (date, chain)
 left join flows using (date, chain)
-full outer join treasury_metrics using (date, chain)
+left join treasury_metrics using (date, chain)
 left join tvl_metrics using (date, chain)
 left join hydra_metrics using (date, chain)
-where date < to_date(sysdate())

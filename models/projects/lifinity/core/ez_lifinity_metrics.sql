@@ -24,31 +24,38 @@ with lifinity_dex_volumes as (
 , market_metrics as (
     {{ get_coingecko_metrics('lifinity') }}
 )
-
+, date_spine AS (
+    SELECT
+        date
+    FROM {{ ref("dim_date_spine") }}
+    WHERE date >= (SELECT MIN(date) FROM lifinity_dex_volumes)
+    AND date < to_date(sysdate())
+)
 select
-    date
+    ds.date
     , 'lifinity' as artemis_id
     
     -- Standardized Metrics
     
     -- Market Metrics
-    , market_metrics.price
-    , market_metrics.market_cap
-    , market_metrics.fdmc
-    , market_metrics.token_volume
+    , mm.price
+    , mm.market_cap
+    , mm.fdmc
+    , mm.token_volume
 
     -- Usage Data
-    , dex_volumes as spot_volume
+    , ldv.dex_volumes as spot_volume
 
     -- Token Turnover/Other Data
-    , market_metrics.token_turnover_circulating
-    , market_metrics.token_turnover_fdv
+    , mm.token_turnover_circulating
+    , mm.token_turnover_fdv
     
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from lifinity_dex_volumes   
-left join market_metrics using (date)
+from date_spine ds
+left join lifinity_dex_volumes ldv using (date)
+left join market_metrics mm using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

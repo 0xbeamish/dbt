@@ -85,7 +85,7 @@ with swap_metrics as (
     FROM {{ ref('fact_balancer_token_incentives') }}
     group by 1,2
 )
-,date_token_spine as (
+, date_token_spine as (
     SELECT
         distinct
         date,
@@ -138,9 +138,9 @@ select
 
 
 from date_token_spine
-full outer join treasury_by_token using (date, token)
-full outer join net_treasury using (date, token)
-full outer join treasury_native using (date, token)
+left join treasury_by_token using (date, token)
+left join net_treasury using (date, token)
+left join treasury_native using (date, token)
 left join swap_metrics using (date, token)
 left join tvl using (date, token)
 left join token_incentives using (date, token)

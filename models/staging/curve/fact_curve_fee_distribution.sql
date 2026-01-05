@@ -23,6 +23,7 @@ with
                 lower('0xA464e6DCda8AC41e03616F95f4BC98a13b8922Dc'), -- 3CRV distributor
                 lower('0xD16d5eC345Dd86Fb63C6a9C43c517210F1027914')  -- crvUSD distributor
             )
+            and symbol in ('crvUSD', '3CRV')
     )
 
 select

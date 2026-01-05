@@ -20,10 +20,17 @@ with
     )
     , github_data as ({{ get_github_metrics("zcash") }})
     , price_data as ({{ get_coingecko_metrics('zcash') }})
-
+    , date_spine as (
+        select
+            date
+        from {{ ref("dim_date_spine") }}
+        where date >= (select min(date) from fundamental_data)
+        and date < to_date(sysdate())
+    )
 select 
-    f.date
+    ds.date
     , 'zcash' as chain
+    , 'zcash' as artemis_id
     -- Standardized Metrics
     -- Market Data
     , price
@@ -42,7 +49,7 @@ select
     , token_turnover_circulating
     , token_turnover_fdv
 
-from fundamental_data f
+from date_spine ds
+left join fundamental_data f using (date)
 left join github_data using (date)
-left join price_data on f.date = price_data.date
-where f.date < to_date(sysdate())
+left join price_data using (date)

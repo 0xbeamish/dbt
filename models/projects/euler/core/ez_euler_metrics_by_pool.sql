@@ -14,14 +14,15 @@ with lending_metrics as (
         date
         , chain
         , vault_address
-        , vault_name
-        , supplied_amount_cumulative as lending_loan_capacity
-        , borrow_amount_cumulative as lending_loans
-        , available_amount_cumulative as lending_deposits
-        , available_amount_cumulative as tvl
-        , fee_amount_cumulative as lending_fees
-        , interest_amount_cumulative as lending_interest_fees
+        , name as vault_name
+        , SUM(total_supply_usd + total_borrows_usd) as lending_loan_capacity
+        , SUM(total_borrows_usd) as lending_loans
+        , SUM(total_supply_usd) as lending_deposits
+        , SUM(total_supply_usd) as tvl
+        , SUM(total_fees_usd) as lending_fees
+        , SUM(gross_interest_usd) as lending_interest_fees
     from {{ ref("fact_euler_ethereum_rpc_data") }} -- Change this
+    group by 1, 2, 3, 4
 )
 , apy_metrics as (
     select
