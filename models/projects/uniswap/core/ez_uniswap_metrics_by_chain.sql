@@ -38,6 +38,8 @@ with
             sum(trading_volume_by_pool.trading_volume) as trading_volume,
             sum(trading_volume_by_pool.trading_fees) as trading_fees,
             sum(trading_volume_by_pool.unique_traders) as unique_traders,
+            sum(trading_volume_by_pool.lp_fee_allocation) as lp_fee_allocation,
+            sum(trading_volume_by_pool.revenue) as revenue,
             sum(trading_volume_by_pool.gas_cost_native) as gas_cost_native,
             sum(trading_volume_by_pool.gas_cost_usd) as gas_cost_usd
         from trading_volume_by_pool
@@ -126,11 +128,11 @@ with
         GROUP BY 1,2
     )
     , metrics_union AS (
-        SELECT date, LOWER(chain) AS chain, SUM(trading_volume) AS volume, SUM(trading_fees) AS fees, SUM(unique_traders) AS dau
+        SELECT date, LOWER(chain) AS chain, SUM(trading_volume) AS volume, SUM(trading_fees) AS fees, SUM(unique_traders) AS dau, sum(lp_fee_allocation) as lp_fee_allocation, sum(revenue) as revenue
         FROM trading_volume_by_chain
         GROUP BY 1,2
         UNION ALL
-        SELECT date, LOWER(chain) AS chain, SUM(volume) AS volume, SUM(fees) AS fees, SUM(dau) AS dau
+        SELECT date, LOWER(chain) AS chain, SUM(volume) AS volume, SUM(fees) AS fees, SUM(dau) AS dau, SUM(fees) as lp_fee_allocation, 0 as revenue
         FROM {{ ref('fact_uniswap_v4_volume_and_fees') }}
         GROUP BY 1,2
     )
@@ -145,7 +147,9 @@ with
             END AS chain, 
             SUM(volume) AS volume, 
             SUM(fees) AS fees, 
-            SUM(dau) AS dau
+            SUM(dau) AS dau,
+            SUM(lp_fee_allocation) as lp_fee_allocation,
+            SUM(revenue) as revenue
         FROM metrics_union
         GROUP BY 1,2
     )
@@ -165,11 +169,10 @@ select
     , metrics_by_chain.fees as fees
 
     --Fee Allocation
-    , metrics_by_chain.fees as lp_fee_allocation
+    , metrics_by_chain.lp_fee_allocation as lp_fee_allocation
 
     --Financial Statements
-    , 0 as revenue_native
-    , 0 as revenue
+    , metrics_by_chain.revenue as revenue
     , coalesce(token_incentives_usd, 0) as token_incentives
     , 0 as operating_expenses
     , coalesce(revenue, 0) - coalesce(token_incentives_usd, 0) as earnings

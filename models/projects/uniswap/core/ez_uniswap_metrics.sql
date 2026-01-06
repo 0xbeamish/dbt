@@ -45,7 +45,9 @@ WITH
             trading_metrics_by_pool.date,
             SUM(trading_metrics_by_pool.trading_volume) AS spot_volume,
             SUM(trading_metrics_by_pool.trading_fees) AS fees,
-            SUM(trading_metrics_by_pool.unique_traders) AS spot_dau
+            SUM(trading_metrics_by_pool.unique_traders) AS spot_dau,
+            SUM(trading_metrics_by_pool.revenue) AS revenue,
+            SUM(trading_metrics_by_pool.lp_fee_allocation) AS lp_fee_allocation
         FROM trading_metrics_by_pool
         GROUP BY 1
     )
@@ -110,6 +112,7 @@ WITH
     , supply_metrics AS (
         SELECT
             date,
+            total_daily_burns as burns_native,
             max_supply,
             total_supply,
             issued_supply,
@@ -133,13 +136,7 @@ WITH
         FROM monthly_supply
         LEFT JOIN price_data_cte p USING (date)
     )
-    , date_spine as (
-        select
-            date
-        from {{ ref("dim_date_spine") }}
-        where date < to_date(sysdate()) and date >= (select min(date) from trading_metrics_by_pool)
-    )
-
+    
     , metrics_v4 AS (
         SELECT 
             date,
@@ -181,15 +178,15 @@ SELECT
     , COALESCE(trading_metrics_by_date.fees, 0) + COALESCE(metrics_v4.fees, 0) AS fees
 
     --Fee Allocation
-    , COALESCE(trading_metrics_by_date.fees, 0) + COALESCE(metrics_v4.fees, 0) AS lp_fee_allocation
+    , COALESCE(trading_metrics_by_date.lp_fee_allocation, 0) + COALESCE(metrics_v4.fees, 0) AS lp_fee_allocation -- at time of writing all v4 fees go to lps
+    , COALESCE(trading_metrics_by_date.revenue, 0) AS treasury_fee_allocation
 
     --Financial Statement
-    , 0 AS revenue_native
-    , 0 AS passive_revenue
-    , 0 AS revenue
+    , trading_metrics_by_date.revenue AS passive_revenue
+    , trading_metrics_by_date.revenue AS revenue
     , COALESCE(token_incentives_cte.token_incentives_usd, 0) AS token_incentives
     , 0 AS operating_expenses
-    , 0 - COALESCE(token_incentives_cte.token_incentives_usd, 0) AS earnings
+    , COALESCE(trading_metrics_by_date.revenue, 0) - COALESCE(token_incentives_cte.token_incentives_usd, 0) AS earnings
 
     --Treasury Metrics
     , treasury_usd_cte.treasury_usd AS treasury
@@ -201,6 +198,8 @@ SELECT
     , supply_metrics.total_supply AS total_supply_native
     , supply_metrics.issued_supply AS outstanding_supply_native
     , supply_metrics.circulating_supply AS circulating_supply_native
+    , supply_metrics.burns_native AS burns_native
+    , supply_metrics.burns_native * price_data_cte.price AS burns
 
     --Token Turnover/Other Data
     , price_data_cte.token_turnover_fdv
@@ -232,3 +231,4 @@ LEFT JOIN metrics_v4 USING(date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
+
