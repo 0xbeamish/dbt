@@ -43,6 +43,7 @@ select
     -- Identifiers
     f.date,
     f.vault as vault_address,
+    l.vault_name as vault_name,
     f.asset as asset_address,
     f.symbol,
     f.name,

@@ -15,13 +15,12 @@ with lending_metrics as (
         , chain
         , vault_address
         , name as vault_name
-        , SUM(total_supply_usd + total_borrows_usd) as lending_loan_capacity
-        , SUM(total_borrows_usd) as lending_loans
-        , SUM(total_supply_usd) as lending_deposits
-        , SUM(total_supply_usd) as tvl
-        , SUM(total_fees_usd) as lending_fees
-        , SUM(gross_interest_usd) as lending_interest_fees
-    from {{ ref("fact_euler_ethereum_rpc_data") }} -- Change this
+        , sum(total_assets_usd) as lending_deposits
+        , sum(total_borrows_usd) as lending_loans
+        , sum(total_fees_usd) as lending_interest_fees
+        , sum(cash_usd) as tvl
+        , sum(protocol_fees_usd) as revenue
+    from {{ ref("fact_euler_data_by_vault") }}
     group by 1, 2, 3, 4
 )
 , apy_metrics as (
@@ -54,14 +53,13 @@ select
     , lending_metrics.vault_name
 
     -- Standardized Metrics
-    , lending_metrics.lending_loan_capacity
     , lending_metrics.lending_loans 
     , lending_metrics.lending_deposits
     , lending_metrics.tvl
 
     -- Fee Metrics
-    , lending_metrics.lending_fees
     , lending_metrics.lending_interest_fees
+    , lending_metrics.revenue
 
     -- APY Metrics
     , apy_metrics.borrow_apy
@@ -70,9 +68,6 @@ select
     , apy_metrics.supply_apy_7d
     , apy_metrics.borrow_apy_30d
     , apy_metrics.supply_apy_30d
-
-    -- Bespoke Data
-    , lending_metrics.lending_loans / nullif(lending_metrics.lending_loan_capacity, 0) as utilization_ratio
 from date_spine
 left join lending_metrics using (date, chain, vault_address)
 left join apy_metrics using (date, chain, vault_address)

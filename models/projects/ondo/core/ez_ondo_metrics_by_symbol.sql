@@ -48,6 +48,6 @@ SELECT
     , COALESCE(f.spot_volume, 0) AS spot_volume
     , COALESCE(f.spot_txns, 0) AS spot_txns
     , COALESCE(f.spot_dau, 0) AS spot_dau
-FROM date_spine ds
+FROM date_symbol_spine ds
 LEFT JOIN tvl t USING (date, symbol)
 LEFT JOIN fundamentals f USING (date, symbol)

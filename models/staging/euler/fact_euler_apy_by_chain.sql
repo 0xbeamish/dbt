@@ -2,7 +2,7 @@
 
 with daily as (
     select date, chain, vault_address, borrow_apr as borrow_apy, supplier_apr as supply_apy
-    from {{ ref("fact_euler_ethereum_rpc_data") }} -- Change this
+    from {{ ref("fact_euler_data_by_vault") }}
 )
 select
     date, chain, vault_address, borrow_apy, supply_apy,
