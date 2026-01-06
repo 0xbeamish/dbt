@@ -17,7 +17,7 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-WITH 
+WITH
     defillama_tvl AS (
         SELECT date, avg(tvl) as tvl
         FROM {{ ref("fact_defillama_protocol_tvls") }}
@@ -48,7 +48,7 @@ WITH
     )
 
 SELECT
-    d.date, 
+    d.date,
     'suilend' AS app,
     'DeFi' AS category,
     m.price,
