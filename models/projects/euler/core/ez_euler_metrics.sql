@@ -22,7 +22,7 @@ with lending_metrics as (
         date
         , sum(total_assets_usd) as lending_deposits
         , sum(total_borrows_usd) as lending_loans
-        , sum(total_fees_usd) as lending_interest_fees
+        , sum(gross_interest_usd) as lending_interest_fees
         , sum(cash_usd) as tvl
         , sum(protocol_fees_usd) as revenue
     from {{ ref("fact_euler_data_by_vault") }}
@@ -88,7 +88,7 @@ select
     , market_metrics.token_turnover_fdv
 
     -- Bespoke Data
-    , lending_metrics.lending_loans / nullif(lending_metrics.lending_loan_capacity, 0) as utilization_ratio
+    , lending_metrics.lending_loans / nullif(lending_metrics.lending_deposits, 0) as utilization_ratio
     , apy_metrics.borrow_apy
     , apy_metrics.supply_apy
     , apy_metrics.borrow_apy_7d

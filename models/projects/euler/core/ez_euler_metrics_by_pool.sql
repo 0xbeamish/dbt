@@ -17,7 +17,7 @@ with lending_metrics as (
         , name as vault_name
         , sum(total_assets_usd) as lending_deposits
         , sum(total_borrows_usd) as lending_loans
-        , sum(total_fees_usd) as lending_interest_fees
+        , sum(gross_interest_usd) as lending_interest_fees
         , sum(cash_usd) as tvl
         , sum(protocol_fees_usd) as revenue
     from {{ ref("fact_euler_data_by_vault") }}
@@ -68,6 +68,9 @@ select
     , apy_metrics.supply_apy_7d
     , apy_metrics.borrow_apy_30d
     , apy_metrics.supply_apy_30d
+
+    -- Bespoke Data
+    , lending_metrics.lending_loans / nullif(lending_metrics.lending_deposits, 0) as utilization_ratio
 from date_spine
 left join lending_metrics using (date, chain, vault_address)
 left join apy_metrics using (date, chain, vault_address)
