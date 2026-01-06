@@ -32,5 +32,6 @@ from
             ('CASH', 'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH', 6, 'cash-4', 0), 
             ('BENJI', '5Tu84fKBpe9vfXeotjvfvWdWbAjy3hqsExvuHgFqFxA1', 9, 'franklin-templeton-benji', 0), 
             ('OUSG', 'i7u4r16TcsJTgq1kAG8opmVZyVnAKBwLKu6ZPMwzxNc', 6, 'ousg', 0), 
-            ('VBILL', '34mJztT9am2jybSukvjNqRjgJBZqHJsHnivArx1P4xy1', 6, 'vaneck-treasury-fund', 0)
+            ('VBILL', '34mJztT9am2jybSukvjNqRjgJBZqHJsHnivArx1P4xy1', 6, 'vaneck-treasury-fund', 0), 
+            ('jupUSD', 'JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD', 6, 'jupusd', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
