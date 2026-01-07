@@ -4,6 +4,10 @@
 version: 2
 
 column_definitions:
+  historical_volatility: &historical_volatility
+    name: historical_volatility
+    description: "Market-cap weighted average historical volatility of DAT companies for this token"
+
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
     description: "The circulating supply of the underlying crypto token"
@@ -44,6 +48,7 @@ models:
   - name: ez_chain_dat_metrics_by_token
     description: "This table stores metrics for the CHAIN_DAT protocol"
     columns:
+      - *historical_volatility
       - *circulating_supply_native
       - *fdm_nav
       - *fully_diluted_market_cap
