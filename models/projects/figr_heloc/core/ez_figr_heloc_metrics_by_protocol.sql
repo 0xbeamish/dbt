@@ -35,12 +35,12 @@ with figr_heloc as (
     where date = '2025-11-30'
 )
 
-, trufi as (
+, truefi as (
     select
         date
-        , 'TruFi' as protocol
+        , 'TrueFi' as protocol
         , lending_loans
-    from {{ ref('ez_trufi_metrics') }}
+    from {{ ref('ez_truefi_metrics') }}
 )
 
 , pact as (
@@ -71,7 +71,7 @@ select * from figr_heloc
 union all
 select * from tradable
 union all
-select * from trufi
+select * from truefi
 union all
 select * from pact
 union all

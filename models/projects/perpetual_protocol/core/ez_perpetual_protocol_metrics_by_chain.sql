@@ -58,18 +58,27 @@ with
         from {{ ref("fact_perpetual_protocol_veperp_fee_distributions") }}
         group by date
     )
+    , date_chain_spine as (
+        SELECT
+            date,
+            chain
+        FROM {{ ref("dim_date_spine") }}
+        CROSS JOIN (SELECT DISTINCT chain FROM all_date_chain_combinations)
+        WHERE date >= (SELECT MIN(date) FROM trading_volume_data)
+        AND date < to_date(sysdate())
+    )
 
 select
-    base.date as date
+    dcs.date as date
     , 'perpetual-protocol' as artemis_id
-    , base.chain
+    , dcs.chain
     
     -- Standardized Metrics
     -- Usage Metrics
     , tvd.trading_volume as perp_volume
     , utd.unique_traders as perp_dau
     , tvl_data.tvl as tvl
-    , (coalesce(tvl_data.tvl, 0) - LAG(coalesce(tvl_data.tvl, 0)) OVER (PARTITION BY base.chain ORDER BY base.date)) / NULLIF(LAG(coalesce(tvl_data.tvl, 0)) OVER (PARTITION BY base.chain ORDER BY base.date), 0) * 100 as tvl_pct_change
+    , (coalesce(tvl_data.tvl, 0) - LAG(coalesce(tvl_data.tvl, 0)) OVER (PARTITION BY dcs.chain ORDER BY dcs.date)) / NULLIF(LAG(coalesce(tvl_data.tvl, 0)) OVER (PARTITION BY dcs.chain ORDER BY dcs.date), 0) * 100 as tvl_pct_change
     
     -- Fees Metrics
     , fd.fees as perp_fees
@@ -84,11 +93,10 @@ select
     , ar.active_revenue as active_revenue
     , ti.token_incentives as token_incentives
     , coalesce(fd.fees, 0) - coalesce(ti.token_incentives, 0) as earnings
-from all_date_chain_combinations base
-left join trading_volume_data tvd on tvd.date = base.date and tvd.chain = base.chain
-left join active_revenue ar on ar.date = base.date and ar.chain = base.chain
-left join unique_traders_data utd on utd.date = base.date and utd.chain = base.chain
-left join fees_data fd on fd.date = base.date and fd.chain = base.chain
-left join tvl_data tvl_data on tvl_data.date = base.date and tvl_data.chain = base.chain
-left join token_incentives ti on ti.date = base.date and ti.chain = base.chain
-where base.date < to_date(sysdate())
+from date_chain_spine dcs
+left join trading_volume_data tvd using (date, chain)
+left join active_revenue ar using (date, chain)
+left join unique_traders_data utd using (date, chain)
+left join fees_data fd using (date, chain)
+left join tvl_data tvl_data using (date, chain)
+left join token_incentives ti using (date, chain)

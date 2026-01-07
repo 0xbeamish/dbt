@@ -225,13 +225,12 @@ SELECT
     , COALESCE(deposits.median_deposit, 0) as median_deposit
     , COALESCE(deposits.median_withdrawal, 0) as median_withdrawal
 FROM date_token_spine dts
-full join fees using(date, token)
-full join revenues using(date, token)
-full join token_incentives using(date, token)
-full join treasury using(date, token)
-full join treasury_native using(date, token)
-full join net_treasury using(date, token)
-full join tvl using(date, token)
-full join usage_ratios using(date, token)
-full join deposits using(date, token)
-WHERE dts.date < to_date(sysdate())
+LEFT JOIN fees using(date, token)
+LEFT JOIN revenues using(date, token)
+LEFT JOIN token_incentives using(date, token)
+LEFT JOIN treasury using(date, token)
+LEFT JOIN treasury_native using(date, token)
+LEFT JOIN net_treasury using(date, token)
+LEFT JOIN tvl using(date, token)
+LEFT JOIN usage_ratios using(date, token)
+LEFT JOIN deposits using(date, token)

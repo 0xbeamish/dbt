@@ -20,13 +20,12 @@
 with lending_metrics as (
     select
         date
-        , sum(supplied_amount_cumulative) as lending_loan_capacity
-        , sum(borrow_amount_cumulative) as lending_loans
-        , sum(available_amount_cumulative) as lending_deposits
-        , sum(available_amount_cumulative) as tvl
-        , sum(fee_amount_cumulative) as lending_fees
-        , sum(interest_amount_cumulative) as lending_interest_fees
-    from {{ ref("fact_euler_ethereum_rpc_data") }} -- change this
+        , sum(total_assets_usd) as lending_deposits
+        , sum(total_borrows_usd) as lending_loans
+        , sum(gross_interest_usd) as lending_interest_fees
+        , sum(cash_usd) as tvl
+        , sum(protocol_fees_usd) as revenue
+    from {{ ref("fact_euler_data_by_vault") }}
     group by 1
 )
 , apy_metrics as (
@@ -75,19 +74,21 @@ select
     -- Lending Metrics
     , lending_metrics.lending_deposits
     , lending_metrics.lending_loans
-    , lending_metrics.lending_loan_capacity
     , lending_metrics.tvl
     
     -- Fee Metrics
-    , lending_metrics.lending_fees
     , lending_metrics.lending_interest_fees
+    , lending_metrics.lending_interest_fees as fees
+
+    -- Revenue Metrics
+    , lending_metrics.revenue
 
     -- Other Metrics
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
 
     -- Bespoke Data
-    , lending_metrics.lending_loans / nullif(lending_metrics.lending_loan_capacity, 0) as utilization_ratio
+    , lending_metrics.lending_loans / nullif(lending_metrics.lending_deposits, 0) as utilization_ratio
     , apy_metrics.borrow_apy
     , apy_metrics.supply_apy
     , apy_metrics.borrow_apy_7d

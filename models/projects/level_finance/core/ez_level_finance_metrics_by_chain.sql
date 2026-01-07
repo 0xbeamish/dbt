@@ -19,17 +19,25 @@ with
         select date, unique_traders, chain
         from {{ ref("fact_level_finance_unique_traders") }}
         where chain is not null
+    ), 
+    date_chain_spine AS (
+        SELECT
+            date
+            , chain
+        FROM {{ ref("dim_date_spine") }}
+        CROSS JOIN (SELECT DISTINCT chain FROM trading_volume_data)
+        WHERE date >= (SELECT MIN(date) FROM trading_volume_data)
+        AND date < to_date(sysdate())
     )
-
 select 
-    date as date
+    dcs.date as date
     , 'level_finance' as app
     , 'DeFi' as category
-    , chain
+    , dcs.chain
     
     -- Standardized Metrics
     , trading_volume as perp_volume
     , unique_traders as perp_dau
-from unique_traders_data
+from date_chain_spine dcs
+left join unique_traders_data utd using(date, chain)
 left join trading_volume_data using(date, chain)
-where date > '2022-12-10' and date < to_date(sysdate())

@@ -25,4 +25,9 @@ SELECT
     , max(accumulated_protocol_fees) - lag(max(accumulated_protocol_fees)) over (partition by market, reserve order by date) as daily_protocol_fees
     , (avg(total_borrows) * avg(borrow_interest_apy)) / 365 as interest_fees_accrued
 FROM {{ ref('fact_kamino_lending_data_hourly') }}
+WHERE TRUE
+    AND not (
+        market = 'ByYiZxp8QrdN9qbdtaAiePN8AAr3qvTPppNJDpf5DVJ5' -- Filter out BONK market on 2 dates where interest fees accrued were abnormally high
+        AND timestamp::date between '2024-04-10' and '2024-04-11'
+    )
 GROUP BY 1, 2, 3, 4

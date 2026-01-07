@@ -65,7 +65,9 @@ with
             sum(tvl_by_pool.tvl) as tvl,
             sum(trading_volume_by_pool.unique_traders) as unique_traders,
             sum(trading_volume_by_pool.trading_volume) as trading_volume,
-            sum(trading_volume_by_pool.trading_fees) as trading_fees
+            sum(trading_volume_by_pool.trading_fees) as trading_fees,
+            sum(trading_volume_by_pool.lp_fee_allocation) as lp_fee_allocation,
+            sum(trading_volume_by_pool.revenue) as revenue
         from tvl_by_pool
         left join trading_volume_by_pool using(date, chain, version, pool)
         group by 1, 2, 3
@@ -78,6 +80,8 @@ select
     unique_traders as spot_dau,
     trading_volume as spot_volume,
     trading_fees as spot_fees,
+    lp_fee_allocation as lp_fee_allocation,
+    revenue as revenue,
     trading_fees as fees
 from joined
 where date < to_date(sysdate())

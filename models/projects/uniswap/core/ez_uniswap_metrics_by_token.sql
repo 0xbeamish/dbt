@@ -37,8 +37,15 @@ WITH
             date
             , chain
             , token_fee_amount_native_symbol as token
+
             , SUM(token_fee_amount_native) as fees_native
             , SUM(trading_fees) as spot_fees
+
+            , SUM(revenue) as revenue
+            , SUM(revenue_native) as revenue_native
+
+            , SUM(lp_fee_allocation) as lp_fee_allocation
+            , SUM(lp_fee_allocation_native) as lp_fee_allocation_native
         FROM fees_cte
         GROUP BY 1, 2, 3
     )
@@ -121,11 +128,12 @@ SELECT
     , spot_fees as fees
 
     --Fee Allocation 
-    , fees as lp_fee_allocation
+    , lp_fee_allocation as lp_fee_allocation
+    , lp_fee_allocation_native as lp_fee_allocation_native
 
     --Financial Statements
-    , 0 as revenue_native
-    , 0 as revenue
+    , revenue_native as revenue_native
+    , revenue as revenue
     , coalesce(token_incentives_usd, 0) as token_incentives
     , 0 as operating_expenses
     , coalesce(revenue, 0) - coalesce(token_incentives_usd, 0) as earnings

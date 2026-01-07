@@ -16,7 +16,9 @@ with v4_metrics as (
         volume as spot_volume,
         fees,
         dau,
-        tvl
+        tvl,
+        0 as revenue,
+        fees as lp_fee_allocation
     from {{ ref('fact_uniswap_v4_metrics') }}
 ),
 
@@ -30,7 +32,9 @@ trading_metrics_v2 as (
         date,
         sum(trading_volume) as spot_volume,
         sum(trading_fees)   as fees,
-        sum(unique_traders) as dau
+        sum(unique_traders) as dau,
+        sum(revenue) as revenue,
+        sum(lp_fee_allocation) as lp_fee_allocation
     from trading_volume_by_pool_v2
     group by 1
 ),
@@ -57,7 +61,9 @@ trading_metrics_v3 as (
         date,
         sum(trading_volume) as spot_volume,
         sum(trading_fees)   as fees,
-        sum(unique_traders) as dau
+        sum(unique_traders) as dau,
+        sum(revenue) as revenue,
+        sum(lp_fee_allocation) as lp_fee_allocation
     from trading_volume_by_pool_v3
     group by 1
 ),
@@ -107,6 +113,8 @@ v2_metrics as (
         tm.spot_volume,
         tm.fees,
         tm.dau,
+        tm.revenue,
+        tm.lp_fee_allocation,
         coalesce(tv.tvl, 0) as tvl
     from trading_metrics_v2 tm
     left join tvl_v2_by_date tv using(date)
@@ -119,6 +127,8 @@ v3_metrics as (
         tm.spot_volume,
         tm.fees,
         tm.dau,
+        tm.revenue,
+        tm.lp_fee_allocation,
         coalesce(tv.tvl, 0) as tvl
     from trading_metrics_v3 tm
     left join tvl_v3_by_date tv using(date)
@@ -138,7 +148,9 @@ select
     spot_volume,
     fees as spot_fees,
     dau as spot_dau,
-    tvl
+    tvl,
+    revenue,
+    lp_fee_allocation
 from metrics_union
 where date < to_date(sysdate())
 order by 1 desc, 2

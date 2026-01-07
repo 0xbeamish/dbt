@@ -28,14 +28,9 @@ WITH
             , sum(active_revenue) as active_revenue
             , sum(passive_revenue) as passive_revenue
             , sum(tvl) as tvl
-            -- standardize metrics
-            , sum(perp_volume) as perp_volume
-            , sum(perp_dau) as perp_dau
-            , sum(fees) as fees
             , sum(tvl_pct_change) as tvl_pct_change
             , sum(treasury_fee_allocation) as treasury_fee_allocation
             , sum(staking_fee_allocation) as staking_fee_allocation
-            , sum(treasury_fee_allocation) as treasury_fee_allocation
             , sum(lp_fee_allocation) as lp_fee_allocation
         FROM {{ ref("ez_perpetual_protocol_metrics_by_chain") }}
         WHERE date < to_date(sysdate())
@@ -56,9 +51,16 @@ WITH
         from {{ref('fact_perpetual_token_incentives')}}
         group by 1
     )
+    , date_spine AS (
+        SELECT
+            date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= (SELECT MIN(date) FROM perp_data)
+        AND date < to_date(sysdate())
+    )
 
 SELECT
-    date
+    ds.date
     , 'perpetual-protocol' as artemis_id
 
     -- Standardized Metrics
@@ -92,9 +94,10 @@ SELECT
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM perp_data
+FROM date_spine ds
+LEFT JOIN perp_data USING(date)
 LEFT JOIN market_data USING(date)
 LEFT JOIN token_incentives USING(date)
 WHERE true
-{{ ez_metrics_incremental('date', backfill_date) }}
-AND date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+AND ds.date < to_date(sysdate())

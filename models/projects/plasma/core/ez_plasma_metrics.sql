@@ -92,6 +92,10 @@ select
     , sb.p2p_stablecoin_tokenholder_count
     , sb.p2p_stablecoin_total_supply
 
+    -- Lending Data
+    , pdd.lending_deposits as chain_lending_deposits
+    , pdd.lending_loans as chain_lending_loans
+
     -- Financial Statements
     , f.passive_revenue
     , f.active_revenue
@@ -116,5 +120,5 @@ left join fundamental_data f using (date)
 left join stablecoin_data sb using (date)
 left join supply_data sd using (date)
 left join market_data md using (date)
-left join protocol_datahub_data using (date)
-where ds.date < to_date(sysdate())
+left join protocol_datahub_data pdd using (date)
+where ds.date < to_date(sysdate()) 

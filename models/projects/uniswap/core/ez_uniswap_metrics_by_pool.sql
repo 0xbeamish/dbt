@@ -68,7 +68,10 @@ select
     , trading_volume_pool.trading_fees as fees
 
     --Fee Allocation
-    , trading_volume_pool.trading_fees as lp_fee_allocation
+    , trading_volume_pool.lp_fee_allocation as lp_fee_allocation
+
+    --Financial Statements
+    , trading_volume_pool.revenue as revenue
 
 from tvl_by_pool
 left join trading_volume_pool using(date, chain, version, pool)

@@ -59,6 +59,8 @@ with
             trading_volume_by_pool.unique_traders,
             trading_volume_by_pool.trading_volume,
             trading_volume_by_pool.trading_fees,
+            trading_volume_by_pool.lp_fee_allocation,
+            trading_volume_by_pool.revenue,
             tvl_by_pool.tvl
         from trading_volume_by_pool
         left join tvl_by_pool using(date, chain, version, pool)
@@ -70,6 +72,8 @@ SELECT
     sum(joined.trading_volume) as spot_volume,
     sum(joined.trading_fees) as spot_fees,
     sum(joined.trading_fees) as fees,
+    sum(joined.lp_fee_allocation) as lp_fee_allocation,
+    sum(joined.revenue) as revenue,
     sum(joined.tvl) as tvl
 FROM joined
 GROUP BY 1, 2

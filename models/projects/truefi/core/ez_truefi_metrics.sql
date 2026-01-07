@@ -1,8 +1,8 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="TRUFI",
-        database="trufi",
+        snowflake_warehouse="TRUEFI",
+        database="truefi",
         schema="core",
         alias="ez_metrics",
         incremental_strategy="merge",
@@ -26,7 +26,7 @@ with hardcoded_data as (
 
 select
     date
-    , 'trufi' as artemis_id
+    , 'truefi' as artemis_id
     , lending_loans
     , sysdate() as created_on
     , sysdate() as modified_on

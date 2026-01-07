@@ -20,7 +20,7 @@
 with supply_data as (
     select
         date,
-        outstanding_supply
+        outstanding_supply_native
     from {{ ref('fact_axie_supply_data') }}
 )
 , revenue_data as (
@@ -60,8 +60,8 @@ select
     td.treasury,
 
     -- Supply Metrics
-    sd.outstanding_supply as outstanding_supply_native,
-    sd.outstanding_supply as circulating_supply_native,
+    sd.outstanding_supply_native, 
+    sd.outstanding_supply_native as circulating_supply_native,
 
     -- Other Metrics
     pd.token_turnover_circulating,

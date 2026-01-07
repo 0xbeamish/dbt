@@ -35,9 +35,6 @@ make build_dev_schema_target
 # Compare your changes with production
 make compare_dev_schema_target
 
-# Grant permissions
-make dbt-perms
-
 # Generate schema files
 make generate_schema
 ```
@@ -83,13 +80,12 @@ All models use Snowflake warehouses specified in `dbt_project.yml`. Each protoco
 
 #### Required Columns for Fact Tables
 - `date` [DATETIME]: The timestamp for the metric
-- `chain` [STRING]: Blockchain network (must match `assets.csv`)
-- `protocol` [STRING]: Protocol name (must match `databases.csv`)
+- `chain` [STRING]: Blockchain network
+- `protocol` [STRING]: Protocol name
 - Metric-specific columns (e.g., `fees`, `tvl`, `trading_volume`)
 
 ### Adding New Protocols/Metrics
 
-1. **Add Asset First**: Update `databases.csv` with the new protocol
 2. **Create Fact Tables**: Add fact tables in `models/projects/<protocol>/core/fact_*.sql`
 3. **Create EZ Metrics**: Aggregate fact tables in `models/projects/<protocol>/core/ez_<protocol>_metrics.sql`
 4. **Test Changes**: View results in GitHub Actions CI ("Show Changed Models" step)

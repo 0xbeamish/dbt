@@ -31,14 +31,23 @@ with
     unique_traders_data as (
         select date, unique_traders, chain
         from {{ ref("fact_holdstation_unique_traders") }}
+    ), 
+    date_chain_spine AS (
+        SELECT
+            date
+            , chain
+        FROM {{ ref("dim_date_spine") }}
+        CROSS JOIN (SELECT DISTINCT chain FROM agg_volume_data) 
+        WHERE date >= (SELECT MIN(date) FROM agg_volume_data)
+        AND date < to_date(sysdate())
     )
 select
-    date
+    dcs.date
     , 'holdstation' as artemis_id
-    , chain
+    , dcs.chain
     -- standardize metrics
-    , perp_volume
-    , unique_traders as perp_dau
-from agg_volume_data
-left join unique_traders_data using(date, chain)
-where date < to_date(sysdate())
+    , ad.perp_volume
+    , utd.unique_traders as perp_dau
+from date_chain_spine dcs
+left join agg_volume_data ad using(date, chain)
+left join unique_traders_data utd using(date, chain)

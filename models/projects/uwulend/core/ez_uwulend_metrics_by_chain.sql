@@ -19,14 +19,23 @@ with
             )
         }}
     )
+    , date_spine as (
+        select
+            date,
+            chain
+        from {{ ref("dim_date_spine") }}
+        cross join (select distinct chain from uwulend_by_chain)
+        where date >= (select min(date) from uwulend_by_chain)
+        and date < to_date(sysdate())
+    )
 select
-    uwulend_by_chain.date
+    dcs.date
     , 'uwulend' as artemis_id
-    , uwulend_by_chain.chain
+    , dcs.chain
 
     --Usage Data
     , uwulend_by_chain.daily_borrows_usd as lending_loans
     , uwulend_by_chain.daily_supply_usd as lending_deposits
 
-from uwulend_by_chain
-where uwulend_by_chain.date < to_date(sysdate())
+from date_spine dcs
+left join uwulend_by_chain uwulend_by_chain on dcs.date = uwulend_by_chain.date and dcs.chain = uwulend_by_chain.chain

@@ -120,10 +120,19 @@ with
         from {{ ref("fact_synthetix_token_cashflow_by_token_and_chain") }}
         group by 1,2
     )
+    , date_chain_spine as (
+        SELECT
+            date,
+            chain
+        FROM {{ ref("dim_date_spine") }}
+        CROSS JOIN (SELECT DISTINCT chain FROM unique_traders_data)
+        WHERE date >= (SELECT MIN(date) FROM unique_traders_data)
+        AND date < to_date(sysdate())
+    )
 select
-    date
+    dcs.date
     , 'synthetix' as artemis_id
-    , chain
+    , dcs.chain
 
     -- Standardized Metrics
 
@@ -156,7 +165,8 @@ select
     , treasury_native.own_token_treasury as own_token_treasury
     , treasury_native.own_token_treasury_native as own_token_treasury_native
     , token_holder_count as token_holder_count
-from unique_traders_data
+from date_chain_spine dcs
+left join unique_traders_data using(date, chain)
 left join trading_volume_data using(date, chain)
 left join tvl using(date, chain)
 left join token_incentives using(date, chain)
@@ -169,4 +179,3 @@ left join service_cashflow using(date, chain)
 left join treasury_cashflow using(date, chain)
 left join fee_sharing_cashflow using(date, chain)
 left join token_cashflow using(date, chain)
-where date < to_date(sysdate())

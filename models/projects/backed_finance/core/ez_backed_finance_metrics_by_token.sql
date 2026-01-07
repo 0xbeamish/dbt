@@ -30,7 +30,7 @@ WITH
         SELECT
             date
             , LOWER(token) AS token
-            , AVG(dex_volumes_native) / AVG(equity_volumes_native) AS dex_to_equity_volume_ratio
+            , AVG(dex_volumes_native) / NULLIF(AVG(equity_volumes_native), 0) AS dex_to_equity_volume_ratio
             , SUM(dex_volumes) AS dex_volumes 
         FROM {{ ref("fact_xstocks_agg_volumes") }}
         GROUP BY 1, 2

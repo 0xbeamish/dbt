@@ -14,15 +14,22 @@ with
         select date, daily_volume as dex_volumes
         from {{ ref("fact_lifinity_dex_volumes") }}
     )
+    , date_spine AS (
+        SELECT
+            date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= (SELECT MIN(date) FROM lifinity_dex_volumes)
+        AND date < to_date(sysdate())
+    )
 select
-    date
+    ds.date
     , 'lifinity' as artemis_id
     , 'solana' as chain
 
     -- Standardized Metrics
 
     -- Usage Data
-    , dex_volumes as spot_volume
+    , ldv.dex_volumes as spot_volume
 
-from lifinity_dex_volumes   
-where date < to_date(sysdate())
+from date_spine ds
+left join lifinity_dex_volumes ldv using (date)

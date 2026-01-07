@@ -37,7 +37,7 @@ SELECT
     supply,
     borrow_native,
     borrow,
-    tvl,
+    case when tvl < 0 then 0 else tvl end as tvl,
     interest_fees_native,
     interest_fees
 FROM unioned

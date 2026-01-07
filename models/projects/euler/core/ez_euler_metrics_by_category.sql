@@ -14,11 +14,9 @@ with base as (
         date,
         vault_address,
         vault_name,
-        lending_loan_capacity,
         lending_loans,
         lending_deposits,
         tvl,
-        lending_fees,
         lending_interest_fees,
         borrow_apy,
         supply_apy,
@@ -108,11 +106,9 @@ with base as (
         n.date
         , n.vault_address
         , n.vault_name
-        , n.lending_loan_capacity
         , n.lending_loans
         , n.lending_deposits
         , n.tvl
-        , n.lending_fees
         , n.lending_interest_fees
         , n.borrow_apy
         , n.supply_apy
@@ -151,12 +147,10 @@ select
     , sum(tvl) as tvl
     , sum(lending_deposits) as lending_deposits
     , sum(lending_loans) as lending_loans
-    , sum(lending_loan_capacity) as lending_loan_capacity
-    , sum(lending_fees) as lending_fees
     , sum(lending_interest_fees) as lending_interest_fees
 
     -- Bespoke Data
-    , sum(lending_loans) / nullif(sum(lending_loan_capacity), 0) as utilization_ratio
+    , sum(lending_loans) / nullif(sum(lending_deposits), 0) as utilization_ratio
     , avg(borrow_apy) as borrow_apy
     , avg(supply_apy) as supply_apy
     , avg(borrow_apy_7d) as borrow_apy_7d

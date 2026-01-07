@@ -79,42 +79,49 @@ with
             circulating_supply
         FROM {{ ref("fact_litecoin_supply") }}
     )
+    , date_spine AS (
+        SELECT
+            date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= (SELECT MIN(date) FROM transaction_metrics)
+        AND date < to_date(sysdate())
+    )
 select
-    transaction_metrics.date,
+    ds.date,
+    'litecoin' as artemis_id, 
 
     -- Standardized Metrics
-    transaction_metrics.chain,
-    transaction_metrics.txns,
-    active_addresses.dau,
-    rolling_metrics.wau,
-    rolling_metrics.mau,
-    transaction_metrics.fees_native,
-    transaction_metrics.fees_native * price_data.price as fees,
-    transaction_metrics.avg_txn_fee,
+    tm.txns,
+    aa.dau,
+    rm.wau,
+    rm.mau,
+    tm.fees_native,
+    tm.fees_native * pd.price as fees,
+    tm.avg_txn_fee,
     0 as revenue_native,
     0 as passive_revenue,
     0 as revenue,
-    block_metrics.issuance,
-    supply_metrics.circulating_supply as circulating_supply_native,
-    supply_metrics.total_supply as total_supply_native,
-    supply_metrics.issued_supply as outstanding_supply_native,
-    github_data.weekly_commits_core_ecosystem,
-    github_data.weekly_commits_sub_ecosystem,
-    github_data.weekly_developers_core_ecosystem,
-    github_data.weekly_developers_sub_ecosystem,
-    price_data.price,
-    price_data.price * supply_metrics.circulating_supply as market_cap,
-    price_data.price * supply_metrics.circulating_supply as fdmc,
+    bm.issuance,
+    sm.circulating_supply as circulating_supply_native,
+    sm.total_supply as total_supply_native,
+    sm.issued_supply as outstanding_supply_native,
+    gd.weekly_commits_core_ecosystem,
+    gd.weekly_commits_sub_ecosystem,
+    gd.weekly_developers_core_ecosystem,
+    pd.price,
+    pd.price * sm.circulating_supply as market_cap,
+    pd.price * sm.circulating_supply as fdmc,
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on
-from transaction_metrics
-left join block_metrics on transaction_metrics.date = block_metrics.date
-left join supply_metrics on transaction_metrics.date = supply_metrics.date
-left join active_addresses on transaction_metrics.date = active_addresses.date
-left join rolling_metrics on transaction_metrics.date = rolling_metrics.date
-left join price_data on transaction_metrics.date = price_data.date
-left join github_data on transaction_metrics.date = github_data.date
+from date_spine ds
+left join transaction_metrics tm using(date)
+left join block_metrics bm using(date)
+left join supply_metrics sm using(date)
+left join active_addresses aa using(date)
+left join rolling_metrics rm using(date)
+left join price_data pd using(date)
+left join github_data gd using(date)
 where true
-{{ ez_metrics_incremental('transaction_metrics.date', backfill_date) }}
-and transaction_metrics.date < to_date(sysdate()) 
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate()) 

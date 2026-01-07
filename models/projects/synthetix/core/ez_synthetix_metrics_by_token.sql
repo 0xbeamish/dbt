@@ -46,10 +46,9 @@ with
         select
             date
             , case
-                when lower(contract_address) = lower('0xC011a73ee8576Fb46F5E1c5751cA3B9Fe0af2a6F') then 'SNX'
-                when lower(contract_address) = lower('0xb2f30a7c980f052f02563fb518dcc39e6bf38175') then 'snxUSD'
-                when lower(contract_address) = lower('0x8700daec35af8ff88c16bdf0418774cb3d7599b4') then 'sUSD'
-                else null
+                when symbol IS NULL AND lower(contract_address) = lower('0xb2f30a7c980f052f02563fb518dcc39e6bf38175') then 'snxUSD'
+                when symbol IS NULL AND lower(contract_address) = lower('0x8700daec35af8ff88c16bdf0418774cb3d7599b4') then 'sUSD'
+                else symbol
             end as token
             , sum(balance_raw) as tvl_raw
             , sum(balance_native) as tvl_native
@@ -72,7 +71,7 @@ with
                     UNION
                     SELECT distinct token from tvl
                     )
-        where date between '2019-08-11' and to_date(sysdate())
+        where date between '2019-08-11' and to_date(sysdate()) AND token is not null
     ), 
     token_cashflow as (
         select
@@ -143,12 +142,12 @@ select
     , coalesce(treasury_native.own_token_treasury, 0) as own_token_treasury
     , coalesce(treasury_native.own_token_treasury_native, 0) as own_token_treasury_native
 from date_token_spine
-full outer join treasury_by_token using(date, token)
-full outer join net_treasury using(date, token)
-full outer join treasury_native using(date, token)
-full outer join tvl using(date, token)
-full outer join fees using(date, token)
-full outer join token_cashflow using(date, token)
-full outer join service_cashflow using(date, token)
-full outer join treasury_cashflow using(date, token)
-full outer join fee_sharing_cashflow using(date, token)
+left join treasury_by_token using(date, token)
+left join net_treasury using(date, token)
+left join treasury_native using(date, token)
+left join tvl using(date, token)
+left join fees using(date, token)
+left join token_cashflow using(date, token)
+left join service_cashflow using(date, token)
+left join treasury_cashflow using(date, token)
+left join fee_sharing_cashflow using(date, token)

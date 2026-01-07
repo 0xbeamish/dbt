@@ -31,12 +31,23 @@ WITH tvl AS (
     GROUP BY 1, 2 
 )
 
+, date_symbol_spine AS (
+    SELECT 
+        date,
+        symbol
+    FROM {{ ref("dim_date_spine") }}
+    CROSS JOIN (SELECT DISTINCT symbol FROM tvl)
+    WHERE date >= (SELECT MIN(date) FROM tvl)
+    AND date < to_date(sysdate())
+)
+
 SELECT 
-    t.date 
-    , t.symbol AS symbol
+    ds.date 
+    , ds.symbol AS symbol
     , COALESCE(t.rwa_supply_usd, 0) AS tokenized_market_cap
     , COALESCE(f.spot_volume, 0) AS spot_volume
     , COALESCE(f.spot_txns, 0) AS spot_txns
     , COALESCE(f.spot_dau, 0) AS spot_dau
-FROM tvl t
+FROM date_symbol_spine ds
+LEFT JOIN tvl t USING (date, symbol)
 LEFT JOIN fundamentals f USING (date, symbol)

@@ -21,20 +21,28 @@ WITH drift_data AS (
     GROUP BY
         block_date
 )
+, date_spine AS (
+    SELECT
+        date
+    FROM {{ ref("dim_date_spine") }}
+    WHERE date >= (SELECT MIN(block_date) FROM {{ ref("fact_drift_parsed_logs") }})
+    AND date < to_date(sysdate())
+)
 select
-    date
+    ds.date
     , 'drift' as app
     , 'DeFi' as category
     , 'solana' as chain
-    , perp_trading_volume as trading_volume
+    , dd.perp_trading_volume as trading_volume
 
     -- Standardized metrics
-    , trading_volume as perp_volume
-    , spot_trading_volume as spot_volume
+    , dd.perp_trading_volume as perp_volume
+    , dd.spot_trading_volume as spot_volume
     
     -- Cashflow metrics
-    , perp_fees
-    , spot_fees
-    , coalesce(perp_fees, 0) + coalesce(spot_fees, 0) as fees
-from drift_data
-where date < to_date(sysdate())
+    , dd.perp_fees
+    , dd.spot_fees
+    , coalesce(dd.perp_fees, 0) + coalesce(dd.spot_fees, 0) as fees
+from date_spine ds
+left join drift_data dd using (date)
+where ds.date < to_date(sysdate())
