@@ -1,4 +1,4 @@
-# Adding New Stablecoin(s) (End-to-End Guide)
+# Adding New Stablecoin(s) To Existing Chain (End-to-End Guide)
 
 This document defines the **complete workflow** for adding one or more stablecoins to the Artemis stack, from **dbt ingestion** through **backend service integration** and **Iceberg generation**.
 
@@ -10,13 +10,21 @@ This document defines the **complete workflow** for adding one or more stablecoi
 
 ### Execution Model:
 1. **Agent prompts user** for intake data at the beginning
-2. **Agent executes** file modifications, config generation, and job commands
-3. **User validates** at checkpoints by running SQL queries in Snowflake
-4. **Agent pauses** at validation checkpoints and waits for user confirmation before proceeding
-5. **Agent troubleshoots** with user if validation fails
+2. **Agent executes** file modifications, config generation, and job commands in **new terminal windows**
+3. **Agent monitors** job execution and alerts user when jobs complete
+4. **User validates** at checkpoints by running SQL queries in Snowflake
+5. **Agent pauses** at validation checkpoints and waits for user confirmation before proceeding
+6. **Agent troubleshoots** with user if validation fails
+
+### Terminal Monitoring Protocol:
+- **All Dagster jobs** must be executed in a new terminal window
+- **Agent continuously monitors** the terminal output for completion signals
+- **Agent alerts user** when jobs finish (success or failure)
+- **Agent captures** any error messages for troubleshooting
 
 ### User Interaction Points:
 - **Start:** Provide stablecoin intake data
+- **Job Completion:** Receive alerts when each job finishes
 - **Checkpoints:** Validate data in Snowflake at specified points
 - **Troubleshooting:** Assist if jobs fail or validation doesn't pass
 
@@ -155,8 +163,6 @@ dbt/models/staging/{chain}/fact_{chain}_stablecoin_contracts.sql
 ---
 
 ### Step 2: Generate Configuration Files
-
-**All YAML configuration files must be created fresh for each run of this workflow.**
 
 **All YAML configuration files must be created fresh for each run of this workflow.**
 
@@ -343,9 +349,18 @@ Approve the authentication prompt when it appears.
 
 #### 3.3 Execute Chain-Specific Jobs (Parallel)
 
-For each chain with new stablecoins, execute the corresponding job. **These can run in parallel.**
+**Agent Instruction:** For each chain job, open a NEW terminal window and execute the job in that window. Monitor the output continuously for completion signals.
 
-**Single chain example:**
+For each chain with new stablecoins, execute the corresponding job in a **new terminal window**. **These can run in parallel.**
+
+**Terminal Monitoring Instructions:**
+- Open a new terminal for EACH chain job
+- Execute the job command in that terminal
+- Monitor for completion signal: `RUN_SUCCESS - Finished execution of run for "{chain}_stablecoin_job"`
+- Watch for error signals: `RUN_FAILURE` or `ERROR` in the output
+- Keep terminals open until user validation completes
+
+**Single chain example (execute in NEW terminal):**
 
 ```bash
 export OP_ACCOUNT=artemisxyz.1password.com && \
@@ -357,32 +372,58 @@ dagster job execute \
   -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/{chain}_stablecoin_config.yaml
 ```
 
-**Multi-chain parallel execution example (3 chains):**
+**Multi-chain parallel execution example (3 separate terminals):**
 
+**Terminal 1 (Solana):**
 ```bash
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
-unset AWS_ACCESS_KEY_ID
-
-# Run all chain jobs in parallel
+unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j solana_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/solana_stablecoin_config.yaml &
+  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/solana_stablecoin_config.yaml
+```
 
+**Terminal 2 (Base):**
+```bash
+export OP_ACCOUNT=artemisxyz.1password.com && \
+source syncenv && \
+unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j base_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/base_stablecoin_config.yaml &
+  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/base_stablecoin_config.yaml
+```
 
+**Terminal 3 (Ethereum):**
+```bash
+export OP_ACCOUNT=artemisxyz.1password.com && \
+source syncenv && \
+unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j ethereum_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/ethereum_stablecoin_config.yaml &
-
-# Wait for all to complete before proceeding
-wait
+  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/ethereum_stablecoin_config.yaml
 ```
+
+**Agent Monitoring Protocol:**
+1. Open a new terminal for each job
+2. Execute the job command
+3. Continuously scan terminal output for:
+   - Success: `RUN_SUCCESS - Finished execution of run`
+   - Failure: `RUN_FAILURE`, `ERROR`, or exception messages
+4. When ALL jobs complete, alert user with summary:
+   ```
+   🎉 All chain-specific jobs have completed!
+   
+   Results:
+   ✅ Solana job: COMPLETED SUCCESSFULLY
+   ✅ Base job: COMPLETED SUCCESSFULLY  
+   ✅ Ethereum job: COMPLETED SUCCESSFULLY
+   
+   Ready to proceed to Validation Checkpoint 1.
+   ```
 
 **Note:** `unset AWS_ACCESS_KEY_ID` is required because `syncenv` sets this variable and can cause failures.
 
@@ -409,7 +450,7 @@ wait
 - `hyperevm_stablecoin_job`
 - `linea_stablecoin_job`
 
-**Expected Output:**
+**Expected Output (per terminal):**
 
 ```
 Completed successfully
@@ -421,11 +462,16 @@ RUN_SUCCESS - Finished execution of run for "{chain}_stablecoin_job"
 
 ### ⏸️ VALIDATION CHECKPOINT 1
 
-**Agent Instruction:** Pause execution here and prompt the user to validate the data.
+**Agent Instruction:** Once ALL chain jobs complete, immediately alert the user and pause execution.
 
-**Message to User:**
+**Alert Message Template:**
 ```
-✅ All chain-specific jobs have completed successfully!
+🎉 All chain-specific jobs have completed successfully!
+
+Job Summary:
+✅ {chain1} job: COMPLETED SUCCESSFULLY (Terminal 1)
+✅ {chain2} job: COMPLETED SUCCESSFULLY (Terminal 2)
+✅ {chain3} job: COMPLETED SUCCESSFULLY (Terminal 3)
 
 ⏸️ VALIDATION CHECKPOINT - Manual Verification Required
 
@@ -473,7 +519,7 @@ ORDER BY date DESC LIMIT 10;
 I see there's an issue with the validation. Can you tell me:
 1. Which specific query failed?
 2. What did you see instead of the expected result?
-3. Were there any errors in the Dagster job logs?
+3. Were there any errors in the Dagster job logs (check the terminal windows)?
 
 This will help me diagnose the problem.
 ```
@@ -483,6 +529,15 @@ This will help me diagnose the problem.
 #### 3.4 Run Silver/Gold Job
 
 **⚠️ Dependency:** Must wait for **ALL chain-specific jobs** to complete first.
+
+**Agent Instruction:** Open a NEW terminal window for this job and monitor continuously.
+
+**Terminal Monitoring Instructions:**
+- Open a new terminal for the silver/gold job
+- Execute the job command
+- Monitor for completion signal: `RUN_SUCCESS - Finished execution of run for "stablecoin_silver_gold_job"`
+- Watch for error signals
+- Alert user immediately when job completes
 
 ```bash
 export OP_ACCOUNT=artemisxyz.1password.com && \
@@ -494,13 +549,23 @@ dagster job execute \
   -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/silver_gold_config.yaml
 ```
 
+**Agent Alert When Complete:**
+```
+🎉 Silver/Gold job has completed successfully!
+
+Job Summary:
+✅ stablecoin_silver_gold_job: COMPLETED SUCCESSFULLY
+
+Ready to proceed to Validation Checkpoint 2.
+```
+
 ---
 
 ### ⏸️ VALIDATION CHECKPOINT 2
 
-**Agent Instruction:** Pause execution here and prompt the user to validate the data.
+**Agent Instruction:** Immediately alert the user when the silver/gold job completes, then pause execution.
 
-**Message to User:**
+**Alert Message:**
 ```
 ✅ Silver/Gold job completed successfully!
 
@@ -526,6 +591,17 @@ ORDER BY date DESC LIMIT 10;
 
 **⚠️ Dependency:** Must wait for `stablecoin_silver_gold_job` to complete.
 
+**Agent Instruction:** Open a NEW terminal window for this job and monitor continuously. This job requires special monitoring for the `agg_daily_stablecoin_breakdown_category_symbol` model completion.
+
+**Terminal Monitoring Instructions:**
+- Open a new terminal for the aggregation breakdown job
+- Execute the job command
+- Monitor for TWO signals:
+  1. **Early signal:** `"agg_daily_stablecoin_breakdown_category_symbol" - PASS` (triggers Step 3.6)
+  2. **Final signal:** `RUN_SUCCESS - Finished execution of run for "stablecoin_agg_breakdown_job"`
+- When early signal detected, alert user and proceed to Step 3.6 while job continues
+- Keep monitoring until final completion
+
 ```bash
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
@@ -536,16 +612,31 @@ dagster job execute \
   -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/agg_breakdown_config.yaml
 ```
 
+**Agent Alert When Model Completes (Early):**
+```
+🔔 IMPORTANT: The 'agg_daily_stablecoin_breakdown_category_symbol' model has completed!
+
+This is the signal to proceed with Step 3.6 (Create Project Structure).
+
+Note: The full aggregation breakdown job is still running in the background.
+I will continue monitoring it and alert you when it fully completes.
+
+Proceeding to Step 3.6 now...
+```
+
 ---
 
 #### 3.6 Monitor Agg Job & Create Project Structure
+
+**Agent Instruction:** This step should begin automatically when the agent detects the `agg_daily_stablecoin_breakdown_category_symbol` model completion, even while the full job is still running.
 
 **Timing:** While `stablecoin_agg_breakdown_job` is running, actively monitor for the completion of the **`agg_daily_stablecoin_breakdown_category_symbol`** dbt model.
 
 **Monitoring Instructions:**
 - This is a specific model within the `stablecoin_agg_breakdown_job`
-- Check Dagster UI or logs for: `"agg_daily_stablecoin_breakdown_category_symbol" - PASS`
+- Check terminal output for: `"agg_daily_stablecoin_breakdown_category_symbol" - PASS`
 - Once this specific model completes (even if the full job is still running), proceed with folder creation
+- Continue monitoring the job in the background
 
 **Actions for each stablecoin symbol:**
 
@@ -605,13 +696,24 @@ Replace warehouse and database references:
 - `database="usdc"` → `database="{symbol_lowercase}"`
 - `get_stablecoin_metrics("USDC"` → `get_stablecoin_metrics("{Symbol}"`
 
+**Agent Alert When Agg Job Fully Completes:**
+```
+🎉 Aggregation Breakdown job has completed successfully!
+
+Job Summary:
+✅ stablecoin_agg_breakdown_job: COMPLETED SUCCESSFULLY
+✅ Project structures created for all stablecoins
+
+Ready to proceed to Validation Checkpoint 3.
+```
+
 ---
 
 ### ⏸️ VALIDATION CHECKPOINT 3
 
-**Agent Instruction:** Pause execution here and prompt the user to validate the data.
+**Agent Instruction:** Alert the user when the aggregation breakdown job fully completes, then pause execution.
 
-**Message to User:**
+**Alert Message:**
 ```
 ✅ Aggregation Breakdown job completed successfully!
 ✅ Project structure created for all stablecoins!
@@ -682,6 +784,39 @@ daily_stablecoin_metrics_job = define_asset_job(
 - Examine the existing `daily_stablecoin_metrics_job` structure
 - Add each new stablecoin following the exact same pattern
 - Maintain alphabetical order if present, or append to the end of the list
+
+---
+
+#### 3.8 Run Daily Stablecoin Metrics Job
+
+**Agent Instruction:** Open a NEW terminal window for this job and monitor continuously.
+
+**Terminal Monitoring Instructions:**
+- Open a new terminal for the metrics job
+- Execute the job command
+- Monitor for completion signal: `RUN_SUCCESS - Finished execution of run for "daily_stablecoin_metrics_job"`
+- Watch for errors related to warehouse/database access
+- Alert user immediately when job completes
+
+```bash
+export OP_ACCOUNT=artemisxyz.1password.com && \
+source syncenv && \
+unset AWS_ACCESS_KEY_ID && \
+dagster job execute \
+  -f artemis_dagster/primary_definitions.py \
+  -j daily_stablecoin_metrics_job
+```
+
+**Agent Alert When Complete:**
+```
+🎉 Daily Stablecoin Metrics job has completed successfully!
+
+Job Summary:
+✅ daily_stablecoin_metrics_job: COMPLETED SUCCESSFULLY
+
+All stablecoin metrics have been updated.
+Ready to proceed to Part 2 (Backend Services).
+```
 
 ---
 
@@ -821,7 +956,16 @@ def get_pegged_currency(cls, symbol: str) -> str:
 
 ### Step 7: Run Iceberg Job
 
-**⚠️ Dependency:** Must wait for **ALL of Part 1** to complete (including Step 3.7).
+**⚠️ Dependency:** Must wait for **ALL of Part 1** to complete (including Step 3.8).
+
+**Agent Instruction:** Open a NEW terminal window for this job and monitor continuously.
+
+**Terminal Monitoring Instructions:**
+- Open a new terminal for the Iceberg job
+- Execute the job command
+- Monitor for completion signal: `RUN_SUCCESS - Finished execution of run for "daily_duckdb_file_generation_job"`
+- Watch for file generation errors
+- Alert user immediately when job completes
 
 ```bash
 export OP_ACCOUNT=artemisxyz.1password.com && \
@@ -834,13 +978,24 @@ dagster job execute \
 
 **Purpose:** Generate Iceberg/DuckDB files for the new stablecoin data.
 
+**Agent Alert When Complete:**
+```
+🎉 Iceberg job has completed successfully!
+
+Job Summary:
+✅ daily_duckdb_file_generation_job: COMPLETED SUCCESSFULLY
+
+DuckDB files have been generated for all stablecoins.
+Ready to proceed to Validation Checkpoint 4.
+```
+
 ---
 
 ### ⏸️ VALIDATION CHECKPOINT 4
 
-**Agent Instruction:** Pause execution here and prompt the user to validate the data.
+**Agent Instruction:** Alert the user when the Iceberg job completes, then pause execution.
 
-**Message to User:**
+**Alert Message:**
 ```
 ✅ Iceberg job completed successfully!
 
@@ -850,7 +1005,7 @@ Please verify that the DuckDB files were generated correctly.
 
 You can check:
 1. File system for new Iceberg/DuckDB files related to your stablecoins
-2. Or confirm in the Dagster logs that all files were created without errors
+2. Or confirm in the Dagster logs (check the terminal window) that all files were created without errors
 
 If you see any file generation errors or missing files, let me know.
 ```
@@ -888,6 +1043,26 @@ Should show no `*_stablecoin_config.yaml`, `silver_gold_config.yaml`, or `agg_br
 
 **Note:** Keep only the markdown file (`add_new_stablecoin.md`) and the config generator script (`generate_stablecoin_configs.py`) in version control.
 
+**Agent Final Message:**
+```
+🎉🎉🎉 WORKFLOW COMPLETE! 🎉🎉🎉
+
+All stablecoins have been successfully added to the Artemis stack!
+
+Summary of completed steps:
+✅ Part 1: dbt Pipeline - All jobs completed and validated
+✅ Part 2: Backend Services - Catalog adapters and symbols updated
+✅ Part 3: Iceberg Generation - DuckDB files generated
+✅ Part 4: Cleanup - Configuration files deleted
+
+You can now close all terminal windows.
+
+Stablecoins added:
+{list all stablecoins from intake table}
+
+If you need to verify anything, you can run the validation queries again in Snowflake.
+```
+
 ---
 
 ## Troubleshooting Failed Jobs
@@ -906,8 +1081,9 @@ Ask the user:
 ```
 I see there's an issue. To help troubleshoot, please tell me:
 1. Which job or validation step failed?
-2. What error message did you see (from Dagster or Snowflake)?
+2. What error message did you see (from Dagster terminal output or Snowflake)?
 3. What query results did you get vs. what was expected?
+4. Can you copy the last 20-30 lines from the failed job's terminal window?
 ```
 
 **Step 2: Apply Appropriate Fix**
@@ -930,7 +1106,7 @@ Based on the failure, follow the relevant troubleshooting guide below.
    - **Fix:** Go back to Step 1, re-add the contract, then rerun the chain job
 
    **If row exists but job still failed:**
-   - Check Dagster logs for the specific error
+   - Check Dagster terminal output for the specific error
    - Common issues: Invalid contract address, wrong decimals, network issues
 
 2. **Verify config file format**
@@ -946,8 +1122,11 @@ Based on the failure, follow the relevant troubleshooting guide below.
    ```
 
 **Resolution:**
+
+**Agent Instruction:** After the user confirms the fix, execute the rerun in a NEW terminal window with monitoring.
+
 ```bash
-# After fixing the issue, rerun ONLY the failed chain job:
+# After fixing the issue, rerun ONLY the failed chain job in a NEW terminal:
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
 unset AWS_ACCESS_KEY_ID && \
@@ -955,6 +1134,13 @@ dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j {chain}_stablecoin_job \
   -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/{chain}_stablecoin_config.yaml
+```
+
+**Agent Alert Template:**
+```
+🔄 Rerunning {chain}_stablecoin_job in a new terminal window...
+
+I'm monitoring the job execution and will alert you when it completes.
 ```
 
 **Agent Instruction:** After the rerun completes, return to Validation Checkpoint 1.
@@ -966,7 +1152,7 @@ dagster job execute \
 **Diagnosis Steps:**
 
 1. **Verify ALL chain jobs completed successfully**
-   - Ask user: "Did all chain-specific jobs complete without errors?"
+   - Ask user: "Did all chain-specific jobs complete without errors? Check the terminal windows for RUN_SUCCESS messages."
    - If not, go back and fix/rerun the failed chain jobs first
 
 2. **Check upstream data exists**
@@ -1000,8 +1186,11 @@ dagster job execute \
 **Resolution:**
 
 If data looks correct in all upstream tables:
+
+**Agent Instruction:** Execute the rerun in a NEW terminal window with monitoring.
+
 ```bash
-# Rerun the silver/gold job
+# Rerun the silver/gold job in a NEW terminal
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
 unset AWS_ACCESS_KEY_ID && \
@@ -1009,6 +1198,13 @@ dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j stablecoin_silver_gold_job \
   -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/silver_gold_config.yaml
+```
+
+**Agent Alert:**
+```
+🔄 Rerunning stablecoin_silver_gold_job in a new terminal window...
+
+I'm monitoring the job execution and will alert you when it completes.
 ```
 
 **Agent Instruction:** After the rerun completes, return to Validation Checkpoint 2.
@@ -1020,7 +1216,7 @@ dagster job execute \
 **Diagnosis Steps:**
 
 1. **Verify silver/gold job completed successfully**
-   - Ask user: "Did the stablecoin_silver_gold_job complete without errors?"
+   - Ask user: "Did the stablecoin_silver_gold_job complete without errors? Check the terminal window for RUN_SUCCESS."
    - If not, go back and fix/rerun the silver/gold job first
 
 2. **Check upstream aggregation tables**
@@ -1058,8 +1254,11 @@ dagster job execute \
 **Resolution:**
 
 If data looks correct in upstream tables:
+
+**Agent Instruction:** Execute the rerun in a NEW terminal window with monitoring.
+
 ```bash
-# Rerun the agg breakdown job
+# Rerun the agg breakdown job in a NEW terminal
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
 unset AWS_ACCESS_KEY_ID && \
@@ -1067,6 +1266,14 @@ dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j stablecoin_agg_breakdown_job \
   -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/agg_breakdown_config.yaml
+```
+
+**Agent Alert:**
+```
+🔄 Rerunning stablecoin_agg_breakdown_job in a new terminal window...
+
+I'm monitoring the job execution and will alert you when it completes.
+Remember: I'll notify you when 'agg_daily_stablecoin_breakdown_category_symbol' completes so you can proceed with Step 3.6.
 ```
 
 **Agent Instruction:** After the rerun completes, return to Validation Checkpoint 3.
@@ -1132,14 +1339,24 @@ dagster job execute \
 **Resolution:**
 
 After fixing any issues:
+
+**Agent Instruction:** Execute the rerun in a NEW terminal window with monitoring.
+
 ```bash
-# Rerun the metrics job
+# Rerun the metrics job in a NEW terminal
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
 unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j daily_stablecoin_metrics_job
+```
+
+**Agent Alert:**
+```
+🔄 Rerunning daily_stablecoin_metrics_job in a new terminal window...
+
+I'm monitoring the job execution and will alert you when it completes.
 ```
 
 ---
@@ -1162,9 +1379,9 @@ dagster job execute \
    Ask user:
    - "Do you have write permissions to the output directory?"
    - "Is there enough disk space?"
-   - Check Dagster logs for specific file system errors
+   - "Check the terminal window for specific file system errors"
 
-3. **Check Dagster logs for specific errors**
+3. **Check terminal output for specific errors**
    - Network issues connecting to data source
    - Memory issues processing large datasets
    - File path issues
@@ -1172,14 +1389,24 @@ dagster job execute \
 **Resolution:**
 
 After fixing any issues:
+
+**Agent Instruction:** Execute the rerun in a NEW terminal window with monitoring.
+
 ```bash
-# Rerun the Iceberg job
+# Rerun the Iceberg job in a NEW terminal
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
 unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j daily_duckdb_file_generation_job
+```
+
+**Agent Alert:**
+```
+🔄 Rerunning daily_duckdb_file_generation_job in a new terminal window...
+
+I'm monitoring the job execution and will alert you when it completes.
 ```
 
 **Agent Instruction:** After the rerun completes, return to Validation Checkpoint 4.
@@ -1205,9 +1432,9 @@ dagster job execute \
 - Table name typo in SQL queries
 
 **Agent Instruction:** When encountering errors not covered in this guide:
-1. Share the full error message with the user
+1. Share the full error message from the terminal window with the user
 2. Ask if they recognize the error or have seen it before
-3. Suggest checking Dagster logs for more context
+3. Suggest checking the complete terminal output for more context
 4. Offer to research the specific error if needed
 
 ---
@@ -1218,13 +1445,14 @@ dagster job execute \
 
 - [ ] All contracts added to respective `fact_{chain}_stablecoin_contracts.sql` files
 - [ ] Config files generated (automated script or manual)
-- [ ] All chain-specific jobs completed successfully
+- [ ] All chain-specific jobs completed successfully (monitored in separate terminals)
 - [ ] Silver/gold job completed (`stablecoin_silver_gold_job`)
 - [ ] Aggregation breakdown job completed (`stablecoin_agg_breakdown_job`)
 - [ ] `agg_daily_stablecoin_breakdown_category_symbol` model completed
 - [ ] Project folders created for all stablecoins (`dbt/models/projects/{symbol}/core/`)
 - [ ] `ez_{symbol}_metrics.sql` files created and configured
 - [ ] Metrics files registered in `daily_stablecoin_metrics_job`
+- [ ] Daily stablecoin metrics job completed
 
 ### Part 2: Backend Services
 
@@ -1239,6 +1467,7 @@ dagster job execute \
 ### Part 4: Cleanup
 
 - [ ] All YAML config files deleted
+- [ ] All terminal windows closed
 
 ### Prerequisites (Verified Before Start)
 
