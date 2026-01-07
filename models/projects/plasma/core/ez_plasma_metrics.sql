@@ -1,13 +1,23 @@
 {{
     config(
-        materialized="table",
-        snowflake_warehouse="PLASMA",
-        tags=["realtime"],
-        database="plasma",
-        schema="core",
-        alias="ez_metrics",
+        materialized = 'incremental',
+        incremental_strategy = 'merge',
+        database = 'plasma',
+        schema = 'core',
+        snowflake_warehouse = 'PLASMA',
+        alias = 'ez_metrics',
+        tags=["ez_metrics"],
+        unique_key = ["date"],
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        on_schema_change = "append_new_columns",
+        full_refresh = var("full_refresh", false),
     )
 }}
+-- 2026-01-07: Removed realtime tag since model was already using a date filter and the Plasma team never pinged us about the data not being realtime. If they ping us, we just have to add back the "realtine" tag.
+-- See this conversation for more context: https://artemisxyz.slack.com/archives/C08MQF8ATP1/p1767797566284049
+
+{% set backfill_date = var("backfill_date", none) %}
 
 with
 stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("plasma", backfill_date) }})
@@ -122,3 +132,4 @@ left join supply_data sd using (date)
 left join market_data md using (date)
 left join protocol_datahub_data pdd using (date)
 where ds.date < to_date(sysdate()) 
+{{ ez_metrics_incremental('date', backfill_date) }}
