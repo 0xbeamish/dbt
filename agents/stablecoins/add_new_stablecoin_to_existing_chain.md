@@ -597,8 +597,9 @@ ORDER BY date DESC LIMIT 10;
 - Open a new terminal for the aggregation breakdown job
 - Execute the job command
 - Monitor for TWO signals:
-  1. **Early signal:** `"agg_daily_stablecoin_breakdown_category_symbol" - PASS` (triggers Step 3.6)
+  1. **Early signal:** `"agg_daily_stablecoin_breakdown_symbol" - PASS` (triggers Step 3.6)
   2. **Final signal:** `RUN_SUCCESS - Finished execution of run for "stablecoin_agg_breakdown_job"`
+- **Important:** Do NOT wait for `"dim_stablecoin_table_breakdown_precomputed"` to complete - proceed when you see `"agg_daily_stablecoin_breakdown_symbol" - PASS`
 - When early signal detected, alert user and proceed to Step 3.6 while job continues
 - Keep monitoring until final completion
 
@@ -614,7 +615,7 @@ dagster job execute \
 
 **Agent Alert When Model Completes (Early):**
 ```
-🔔 IMPORTANT: The 'agg_daily_stablecoin_breakdown_category_symbol' model has completed!
+🔔 IMPORTANT: The 'agg_daily_stablecoin_breakdown_symbol' model has completed!
 
 This is the signal to proceed with Step 3.6 (Create Project Structure).
 
@@ -628,14 +629,15 @@ Proceeding to Step 3.6 now...
 
 #### 3.6 Monitor Agg Job & Create Project Structure
 
-**Agent Instruction:** This step should begin automatically when the agent detects the `agg_daily_stablecoin_breakdown_category_symbol` model completion, even while the full job is still running.
+**Agent Instruction:** This step should begin automatically when the agent detects the `agg_daily_stablecoin_breakdown_symbol` model completion, even while the full job is still running.
 
-**Timing:** While `stablecoin_agg_breakdown_job` is running, actively monitor for the completion of the **`agg_daily_stablecoin_breakdown_category_symbol`** dbt model.
+**Timing:** While `stablecoin_agg_breakdown_job` is running, actively monitor for the completion of the **`agg_daily_stablecoin_breakdown_symbol`** dbt model (NOT `dim_stablecoin_table_breakdown_precomputed`).
 
 **Monitoring Instructions:**
 - This is a specific model within the `stablecoin_agg_breakdown_job`
-- Check terminal output for: `"agg_daily_stablecoin_breakdown_category_symbol" - PASS`
-- Once this specific model completes (even if the full job is still running), proceed with folder creation
+- Check terminal output for: `"agg_daily_stablecoin_breakdown_symbol" - PASS`
+- **Important:** The agent may see `"dim_stablecoin_table_breakdown_precomputed"` running first - DO NOT wait for this to complete
+- Once `agg_daily_stablecoin_breakdown_symbol` completes (even if the full job is still running), proceed with folder creation
 - Continue monitoring the job in the background
 
 **Actions for each stablecoin symbol:**
@@ -696,6 +698,61 @@ Replace warehouse and database references:
 - `database="usdc"` → `database="{symbol_lowercase}"`
 - `get_stablecoin_metrics("USDC"` → `get_stablecoin_metrics("{Symbol}"`
 
+##### 5. Build the metrics table (dbt):
+
+**Agent Instruction:** Navigate to the dbt repository and run dbt build for each stablecoin.
+
+**For each stablecoin, execute:**
+
+```bash
+cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+dbt build -s ez_{symbol}_metrics --target prod
+```
+
+**Example for jupUSD:**
+
+```bash
+cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+dbt build -s ez_jupusd_metrics --target prod
+```
+
+**Agent Monitoring:** Watch for successful completion message.
+
+##### 6. Generate schema for each stablecoin:
+
+**Agent Instruction:** For each stablecoin, run the schema generator and provide the Artemis ID when prompted.
+
+**For each stablecoin:**
+
+```bash
+cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+make generate_schema
+```
+
+**When prompted with `"Enter Asset: "`**, enter the **Artemis ID** of the stablecoin:
+- For jupUSD, enter: `jupusd`
+- For newUSD, enter: `newusd`
+- For eurUSD, enter: `eurusd`
+
+**Important Notes:**
+- The Artemis ID is the **lowercase symbol** from the intake table
+- You must run `make generate_schema` separately for each stablecoin
+- Wait for each schema generation to complete before running the next one
+
+**Agent Alert When All Complete:**
+```
+🎉 Project structure setup completed successfully!
+
+Summary:
+✅ Folders created for all stablecoins
+✅ Metrics files created and configured
+✅ dbt build completed for all ez_{symbol}_metrics
+✅ Schemas generated for all stablecoins
+
+Aggregation Breakdown job is still running in the background.
+I will continue monitoring and alert you when it fully completes.
+```
+
 **Agent Alert When Agg Job Fully Completes:**
 ```
 🎉 Aggregation Breakdown job has completed successfully!
@@ -751,39 +808,9 @@ ORDER BY date DESC LIMIT 10;
 
 #### 3.7 Update Metrics Job Registration
 
-**File:** `gokustats-back-end/artemis_dagster/jobs/primary_jobs/stablecoin_jobs.py`
+**⚠️ Note:** This step should now be completed AUTOMATICALLY as part of Step 3.6 above (dbt build + schema generation). You do NOT need to manually update `stablecoin_jobs.py` as the schema generation handles this registration.
 
-Add new `ez_{symbol}_metrics` entries to the `daily_stablecoin_metrics_job` selection list.
-
-**Location in file:** Find `daily_stablecoin_metrics_job = define_asset_job(...)` and add entries to the `selection` list.
-
-**Format:**
-
-```python
-"core/ez_{symbol}_metrics",
-```
-
-**Example additions:**
-
-```python
-daily_stablecoin_metrics_job = define_asset_job(
-    "daily_stablecoin_metrics_job",
-    tags={"owner": "Chris Rogers"},
-    selection=[
-        # ... existing entries ...
-        "core/ez_usdc_metrics",
-        # Add new stablecoins:
-        "core/ez_jupusd_metrics",
-        "core/ez_newusd_metrics",
-        "core/ez_eurusd_metrics",
-    ],
-)
-```
-
-**Instructions:**
-- Examine the existing `daily_stablecoin_metrics_job` structure
-- Add each new stablecoin following the exact same pattern
-- Maintain alphabetical order if present, or append to the end of the list
+**Agent Instruction:** Skip this step - proceed directly to Step 3.8.
 
 ---
 
@@ -1273,7 +1300,7 @@ dagster job execute \
 🔄 Rerunning stablecoin_agg_breakdown_job in a new terminal window...
 
 I'm monitoring the job execution and will alert you when it completes.
-Remember: I'll notify you when 'agg_daily_stablecoin_breakdown_category_symbol' completes so you can proceed with Step 3.6.
+Remember: I'll notify you when 'agg_daily_stablecoin_breakdown_symbol' completes so you can proceed with Step 3.6.
 ```
 
 **Agent Instruction:** After the rerun completes, return to Validation Checkpoint 3.
@@ -1448,10 +1475,12 @@ I'm monitoring the job execution and will alert you when it completes.
 - [ ] All chain-specific jobs completed successfully (monitored in separate terminals)
 - [ ] Silver/gold job completed (`stablecoin_silver_gold_job`)
 - [ ] Aggregation breakdown job completed (`stablecoin_agg_breakdown_job`)
-- [ ] `agg_daily_stablecoin_breakdown_category_symbol` model completed
+- [ ] `agg_daily_stablecoin_breakdown_symbol` model completed
 - [ ] Project folders created for all stablecoins (`dbt/models/projects/{symbol}/core/`)
 - [ ] `ez_{symbol}_metrics.sql` files created and configured
-- [ ] Metrics files registered in `daily_stablecoin_metrics_job`
+- [ ] dbt build completed for all ez_{symbol}_metrics tables
+- [ ] Schemas generated for all stablecoins (Artemis IDs provided)
+- [ ] Metrics files automatically registered in `daily_stablecoin_metrics_job` via schema generation
 - [ ] Daily stablecoin metrics job completed
 
 ### Part 2: Backend Services
