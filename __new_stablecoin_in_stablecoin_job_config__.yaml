@@ -1,8 +1,0 @@
-execution: {}
-loggers: {}
-ops:
-  open_source_snowflake_dbt_assets:
-    config:
-      full_refresh: False
-      contract_address: "<contract_address>"
-resources: {}
