@@ -74,6 +74,43 @@ Ensure the following exist in Snowflake **before** starting this workflow:
 - For stablecoins without a CoinGecko ID, use format: `placeholder-{lowercase_symbol}`
 - Pegged currency should be the ISO currency code (usd, eur, jpy, etc.)
 - Add as many rows as needed for all stablecoins being added
+- **Multi-chain stablecoins:** The same symbol can appear on multiple chains with different contract addresses (see example below)
+
+---
+
+#### Understanding Unique Symbols vs Unique Chains
+
+**Important:** This workflow distinguishes between:
+- **Per-chain operations** — Done once for each unique chain in the intake table
+- **Per-symbol operations** — Done once for each unique stablecoin symbol (regardless of how many chains it's on)
+
+**Multi-Chain Example:**
+
+| # | Symbol | Lowercase | Chain    | Contract Address | Decimals | Initial Supply | CoinGecko ID | Pegged Currency |
+|---|--------|-----------|----------|------------------|----------|----------------|--------------|-----------------|
+| 1 | newUSD | newusd    | ethereum | 0xabc123...      | 18       | 0              | placeholder-newusd | usd   |
+| 2 | newUSD | newusd    | arbitrum | 0xdef456...      | 18       | 0              | placeholder-newusd | usd   |
+| 3 | eurUSD | eurusd    | ethereum | 0x789ghi...      | 18       | 0              | placeholder-eurusd | eur   |
+
+**From this intake table:**
+
+| Category | Items | Count |
+|----------|-------|-------|
+| **Unique symbols** | newusd, eurusd | 2 |
+| **Unique chains** | ethereum, arbitrum | 2 |
+| **Chain jobs to run** | ethereum_stablecoin_job, arbitrum_stablecoin_job | 2 |
+| **Project folders to create** | `newusd/core/`, `eurusd/core/` | 2 |
+| **Catalog adapters to create** | `newusd.py`, `eurusd.py` | 2 |
+| **Snowflake databases needed** | newusd, eurusd | 2 |
+| **Snowflake warehouses needed** | NEWUSD, EURUSD | 2 |
+
+**Config file contents:**
+- `ethereum_stablecoin_config.yaml` — Contains **both** newUSD and eurUSD addresses (2 addresses)
+- `arbitrum_stablecoin_config.yaml` — Contains **only** newUSD address (1 address)
+- `silver_gold_config.yaml` — Contains **all 3** addresses
+- `agg_breakdown_config.yaml` — Contains **all 3** addresses
+
+---
 
 **Agent Instruction:** After presenting the table, ask the user:
 - "Does this look correct? Type 'yes' to proceed or tell me what needs to be changed."
@@ -92,35 +129,57 @@ Ensure the following exist in Snowflake **before** starting this workflow:
 └─────────┼──────────────────┼─────────────────┼──────┘
           └──────────────────┼─────────────────┘
                              ▼
+                   ⏸️ VALIDATION CHECKPOINT 1
+                             ▼
                 ┌────────────────────────┐
                 │ Silver/Gold Job        │
                 │ (Sequential - Wait)    │
                 └───────────┬────────────┘
+                            ▼
+                   ⏸️ VALIDATION CHECKPOINT 2
                             ▼
                 ┌────────────────────────┐
                 │ Agg Breakdown Job      │
                 │ (Sequential - Wait)    │
                 └───────────┬────────────┘
                             │
-                ┌───────────┴────────────┐
-                ▼                        ▼
-    ┌───────────────────┐    ┌──────────────────┐
-    │ Create Project    │    │ Continue Agg Job │
-    │ Structure (3.7)   │    │ Execution        │
-    │ - Monitor for     │    └──────────────────┘
-    │   agg_daily_*     │
-    │   completion      │
-    └─────────┬─────────┘
-              ▼
-    ┌──────────────────┐
-    │ Update Metrics   │
-    │ Job (3.8)        │
-    └─────────┬────────┘
-              ▼
-    ┌──────────────────┐
-    │ Run Iceberg Job  │
-    │ (Part 3)         │
-    └──────────────────┘
+        ┌───────────────────┴───────────────────┐
+        ▼                                       ▼
+┌───────────────────────────┐    ┌──────────────────────────┐
+│ agg_daily_*_symbol        │    │ dim_stablecoin_table_    │
+│ completes                 │    │ breakdown_precomputed    │
+│                           │    │ (continues in background)│
+└───────────┬───────────────┘    └────────────┬─────────────┘
+            ▼                                 │
+   ⏸️ VALIDATION CHECKPOINT 3                 │
+            ▼                                 │
+┌───────────────────────────┐                 │
+│ File Work Phase:          │                 │
+│ - Create Project Structure│                 │
+│ - Backend Services        │                 │
+│ - Delete Config Files     │                 │
+└───────────┬───────────────┘                 │
+            ▼                                 │
+   ⏸️ VALIDATION CHECKPOINT 4                 │
+   (Verify ez_metrics tables)                 │
+            ▼                                 │
+┌───────────────────────────┐                 │
+│ Create GitHub PRs         │                 │
+│ (3 repos)                 │                 │
+└───────────┬───────────────┘                 │
+            └─────────────┬───────────────────┘
+                          ▼
+                ┌──────────────────┐
+                │ Run Iceberg Job  │
+                │ (Part 3)         │
+                └────────┬─────────┘
+                         ▼
+               ⏸️ VALIDATION CHECKPOINT 5
+                         ▼
+                ┌──────────────────┐
+                │ WORKFLOW         │
+                │ COMPLETE         │
+                └──────────────────┘
 ```
 
 ---
@@ -129,7 +188,9 @@ Ensure the following exist in Snowflake **before** starting this workflow:
 
 ### Step 1: Add Stablecoin(s) to the Contracts Table
 
-For **each chain** in your intake table, edit the corresponding stablecoin contracts SQL file.
+**This is a PER-INTAKE-ROW operation** — Add one row to the contracts file for each row in the intake table.
+
+For **each row** in your intake table, edit the corresponding chain's stablecoin contracts SQL file.
 
 **File pattern:**
 
@@ -159,6 +220,8 @@ dbt/models/staging/{chain}/fact_{chain}_stablecoin_contracts.sql
 ```sql
 ('newUSD', '0x123456789abcdef', 18, 'placeholder-newusd', 0)
 ```
+
+**Multi-chain note:** If a stablecoin (e.g., newUSD) is on multiple chains, add a row to EACH chain's contracts file with the chain-specific contract address.
 
 ---
 
@@ -349,12 +412,16 @@ Approve the authentication prompt when it appears.
 
 #### 3.3 Execute Chain-Specific Jobs (Parallel)
 
+**This is a PER-UNIQUE-CHAIN operation** — Run one job for each unique chain in the intake table (not per intake row).
+
 **Agent Instruction:** For each chain job, open a NEW terminal window and execute the job in that window. Monitor the output continuously for completion signals.
 
-For each chain with new stablecoins, execute the corresponding job in a **new terminal window**. **These can run in parallel.**
+For each **unique chain** in the intake table, execute the corresponding job in a **new terminal window**. **These can run in parallel.**
+
+**Multi-chain note:** If newUSD appears on both Ethereum and Arbitrum, you run TWO chain jobs (ethereum_stablecoin_job and arbitrum_stablecoin_job), not one job per intake row. The config file for each chain contains all addresses for that chain.
 
 **Terminal Monitoring Instructions:**
-- Open a new terminal for EACH chain job
+- Open a new terminal for EACH unique chain job
 - Execute the job command in that terminal
 - Monitor for completion signal: `RUN_SUCCESS - Finished execution of run for "{chain}_stablecoin_job"`
 - Watch for error signals: `RUN_FAILURE` or `ERROR` in the output
@@ -591,16 +658,16 @@ ORDER BY date DESC LIMIT 10;
 
 **⚠️ Dependency:** Must wait for `stablecoin_silver_gold_job` to complete.
 
-**Agent Instruction:** Open a NEW terminal window for this job and monitor continuously. This job requires special monitoring for the `agg_daily_stablecoin_breakdown_category_symbol` model completion.
+**Agent Instruction:** Open a NEW terminal window for this job and monitor continuously. This job requires special monitoring for the `agg_daily_stablecoin_breakdown_symbol` model completion.
 
 **Terminal Monitoring Instructions:**
 - Open a new terminal for the aggregation breakdown job
 - Execute the job command
 - Monitor for TWO signals:
-  1. **Early signal:** `"agg_daily_stablecoin_breakdown_symbol" - PASS` (triggers Step 3.6)
+  1. **Early signal:** `"agg_daily_stablecoin_breakdown_symbol" - PASS` (triggers Validation Checkpoint 3)
   2. **Final signal:** `RUN_SUCCESS - Finished execution of run for "stablecoin_agg_breakdown_job"`
 - **Important:** Do NOT wait for `"dim_stablecoin_table_breakdown_precomputed"` to complete - proceed when you see `"agg_daily_stablecoin_breakdown_symbol" - PASS`
-- When early signal detected, alert user and proceed to Step 3.6 while job continues
+- When early signal detected, alert user and proceed to Validation Checkpoint 3 while job continues
 - Keep monitoring until final completion
 
 ```bash
@@ -617,32 +684,72 @@ dagster job execute \
 ```
 🔔 IMPORTANT: The 'agg_daily_stablecoin_breakdown_symbol' model has completed!
 
-This is the signal to proceed with Step 3.6 (Create Project Structure).
+This is the signal to proceed with Validation Checkpoint 3.
 
 Note: The full aggregation breakdown job is still running in the background.
 I will continue monitoring it and alert you when it fully completes.
 
-Proceeding to Step 3.6 now...
+Proceeding to Validation Checkpoint 3 now...
 ```
 
 ---
 
-#### 3.6 Monitor Agg Job & Create Project Structure
+### ⏸️ VALIDATION CHECKPOINT 3
 
-**Agent Instruction:** This step should begin automatically when the agent detects the `agg_daily_stablecoin_breakdown_symbol` model completion, even while the full job is still running.
+**Agent Instruction:** Alert the user when `agg_daily_stablecoin_breakdown_symbol` completes, then pause execution. Do NOT wait for the full agg job to complete.
 
-**Timing:** While `stablecoin_agg_breakdown_job` is running, actively monitor for the completion of the **`agg_daily_stablecoin_breakdown_symbol`** dbt model (NOT `dim_stablecoin_table_breakdown_precomputed`).
+**Alert Message:**
+```
+✅ agg_daily_stablecoin_breakdown_symbol model completed!
 
-**Monitoring Instructions:**
-- This is a specific model within the `stablecoin_agg_breakdown_job`
-- Check terminal output for: `"agg_daily_stablecoin_breakdown_symbol" - PASS`
-- **Important:** The agent may see `"dim_stablecoin_table_breakdown_precomputed"` running first - DO NOT wait for this to complete
-- Once `agg_daily_stablecoin_breakdown_symbol` completes (even if the full job is still running), proceed with folder creation
-- Continue monitoring the job in the background
+⏸️ VALIDATION CHECKPOINT - Manual Verification Required
 
-**Actions for each stablecoin symbol:**
+Please run these SQL queries in Snowflake to verify the aggregation data:
+```
 
-##### 1. Create folder structure:
+```sql
+-- 1. Verify silver aggregation data
+SELECT * FROM agg_daily_stablecoin_breakdown_with_labels_silver
+WHERE symbol IN ('jupusd', 'newusd', 'anotherusd')  -- Use actual symbols from intake
+ORDER BY date DESC LIMIT 10;
+-- Expected: Data should be present for all new stablecoins
+
+-- 2. Verify gold aggregation data
+SELECT * FROM agg_daily_stablecoin_breakdown_with_labels
+WHERE symbol IN ('jupusd', 'newusd', 'anotherusd')  -- Use actual symbols from intake
+ORDER BY date DESC LIMIT 10;
+-- Expected: Data should be present for all new stablecoins
+
+-- 3. Verify category breakdown data
+SELECT * FROM agg_daily_stablecoin_breakdown_category_symbol
+WHERE symbol IN ('jupusd', 'newusd', 'anotherusd')  -- Use actual symbols from intake
+ORDER BY date DESC LIMIT 10;
+-- Expected: Data should be present for all new stablecoins
+```
+
+**Note:** The `dim_stablecoin_table_breakdown_precomputed` table is still materializing in the background. This is expected and you can proceed with the file work phase while it runs.
+
+**Agent Instruction:** Wait for user response:
+- ✅ "validated" → Proceed to Step 3.6 (File Work Phase)
+- ❌ "issue found" → Troubleshoot (see Troubleshooting section)
+
+---
+
+#### 3.6 File Work Phase
+
+**Agent Instruction:** This step begins immediately after Validation Checkpoint 3. The `dim_stablecoin_table_breakdown_precomputed` table may still be materializing in the background - that's fine. Proceed with all file work now.
+
+**Important:** Continue monitoring the agg breakdown job terminal in the background while performing these steps.
+
+##### 3.6.1 Create Project Structure (dbt)
+
+**This is a PER-UNIQUE-SYMBOL operation** — Create one project folder, one metrics file, run one dbt build, and generate one schema for each unique stablecoin symbol (not per intake row).
+
+**Multi-chain note:** If newUSD appears on both Ethereum and Arbitrum in the intake table, create only ONE project folder (`newusd/core/`), ONE metrics file (`ez_newusd_metrics.sql`), run `dbt build` ONCE, and run `make generate_schema` ONCE with `newusd`. The metrics file aggregates data from ALL chains automatically.
+
+**Actions for each UNIQUE stablecoin symbol:**
+
+###### 1. Create folder structure:
 
 ```bash
 mkdir -p /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/models/projects/{symbol}/core
@@ -654,16 +761,16 @@ Example for jupUSD:
 mkdir -p /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/models/projects/jupusd/core
 ```
 
-##### 2. Create metrics file:
+###### 2. Create metrics file:
 
 **Path:** `dbt/models/projects/{symbol}/core/ez_{symbol}_metrics.sql`
 
-##### 3. Copy template content:
+###### 3. Copy template content:
 
 - **Source:** `dbt/models/projects/usdc/core/ez_usdc_metrics.sql`
 - **Destination:** `dbt/models/projects/{symbol}/core/ez_{symbol}_metrics.sql`
 
-##### 4. Update the new file:
+###### 4. Update the new file:
 
 Replace warehouse and database references:
 
@@ -698,7 +805,7 @@ Replace warehouse and database references:
 - `database="usdc"` → `database="{symbol_lowercase}"`
 - `get_stablecoin_metrics("USDC"` → `get_stablecoin_metrics("{Symbol}"`
 
-##### 5. Build the metrics table (dbt):
+###### 5. Build the metrics table (dbt):
 
 **Agent Instruction:** Navigate to the dbt repository and run dbt build for each stablecoin.
 
@@ -718,7 +825,7 @@ dbt build -s ez_jupusd_metrics --target prod
 
 **Agent Monitoring:** Watch for successful completion message.
 
-##### 6. Generate schema for each stablecoin:
+###### 6. Generate schema for each stablecoin:
 
 **Agent Instruction:** For each stablecoin, run the schema generator and provide the Artemis ID when prompted.
 
@@ -739,121 +846,17 @@ make generate_schema
 - You must run `make generate_schema` separately for each stablecoin
 - Wait for each schema generation to complete before running the next one
 
-**Agent Alert When All Complete:**
-```
-🎉 Project structure setup completed successfully!
-
-Summary:
-✅ Folders created for all stablecoins
-✅ Metrics files created and configured
-✅ dbt build completed for all ez_{symbol}_metrics
-✅ Schemas generated for all stablecoins
-
-Aggregation Breakdown job is still running in the background.
-I will continue monitoring and alert you when it fully completes.
-```
-
-**Agent Alert When Agg Job Fully Completes:**
-```
-🎉 Aggregation Breakdown job has completed successfully!
-
-Job Summary:
-✅ stablecoin_agg_breakdown_job: COMPLETED SUCCESSFULLY
-✅ Project structures created for all stablecoins
-
-Ready to proceed to Validation Checkpoint 3.
-```
-
 ---
 
-### ⏸️ VALIDATION CHECKPOINT 3
+##### 3.6.2 Add Stablecoin(s) to Backend Services
 
-**Agent Instruction:** Alert the user when the aggregation breakdown job fully completes, then pause execution.
+**This is a PER-UNIQUE-SYMBOL operation** — Create one catalog adapter and one enum entry for each unique stablecoin symbol (not per intake row).
 
-**Alert Message:**
-```
-✅ Aggregation Breakdown job completed successfully!
-✅ Project structure created for all stablecoins!
+**Multi-chain note:** If newUSD appears on both Ethereum and Arbitrum in the intake table, create only ONE catalog adapter (`newusd.py`) and add only ONE entry to `StablecoinSymbols` (`NEWUSD = "newusd"`). The backend handles multi-chain data automatically.
 
-⏸️ VALIDATION CHECKPOINT - Manual Verification Required
+**Agent Instruction:** Perform these file changes for all **unique stablecoin symbols** while the agg job continues running in the background.
 
-Please run these SQL queries in Snowflake to verify the aggregation data:
-```
-
-```sql
--- 1. Verify silver aggregation data
-SELECT * FROM agg_daily_stablecoin_breakdown_with_labels_silver
-WHERE symbol IN ('jupusd', 'newusd', 'anotherusd')  -- Use actual symbols from intake
-ORDER BY date DESC LIMIT 10;
--- Expected: Data should be present for all new stablecoins
-
--- 2. Verify gold aggregation data
-SELECT * FROM agg_daily_stablecoin_breakdown_with_labels
-WHERE symbol IN ('jupusd', 'newusd', 'anotherusd')  -- Use actual symbols from intake
-ORDER BY date DESC LIMIT 10;
--- Expected: Data should be present for all new stablecoins
-
--- 3. Verify category breakdown data
-SELECT * FROM agg_daily_stablecoin_breakdown_category_symbol
-WHERE symbol IN ('jupusd', 'newusd', 'anotherusd')  -- Use actual symbols from intake
-ORDER BY date DESC LIMIT 10;
--- Expected: Data should be present for all new stablecoins
-```
-
-**Agent Instruction:** Wait for user response:
-- ✅ "validated" → Proceed to Step 3.7
-- ❌ "issue found" → Troubleshoot (see Troubleshooting section)
-
----
-
-#### 3.7 Update Metrics Job Registration
-
-**⚠️ Note:** This step should now be completed AUTOMATICALLY as part of Step 3.6 above (dbt build + schema generation). You do NOT need to manually update `stablecoin_jobs.py` as the schema generation handles this registration.
-
-**Agent Instruction:** Skip this step - proceed directly to Step 3.8.
-
----
-
-#### 3.8 Run Daily Stablecoin Metrics Job
-
-**Agent Instruction:** Open a NEW terminal window for this job and monitor continuously.
-
-**Terminal Monitoring Instructions:**
-- Open a new terminal for the metrics job
-- Execute the job command
-- Monitor for completion signal: `RUN_SUCCESS - Finished execution of run for "daily_stablecoin_metrics_job"`
-- Watch for errors related to warehouse/database access
-- Alert user immediately when job completes
-
-```bash
-export OP_ACCOUNT=artemisxyz.1password.com && \
-source syncenv && \
-unset AWS_ACCESS_KEY_ID && \
-dagster job execute \
-  -f artemis_dagster/primary_definitions.py \
-  -j daily_stablecoin_metrics_job
-```
-
-**Agent Alert When Complete:**
-```
-🎉 Daily Stablecoin Metrics job has completed successfully!
-
-Job Summary:
-✅ daily_stablecoin_metrics_job: COMPLETED SUCCESSFULLY
-
-All stablecoin metrics have been updated.
-Ready to proceed to Part 2 (Backend Services).
-```
-
----
-
-## Part 2: Add Stablecoin(s) to Backend Services
-
-This section assumes the stablecoin is **successfully flowing through dbt**.
-
----
-
-### Step 4: Create the Catalog Adapter
+###### Create the Catalog Adapter
 
 **Directory:**
 
@@ -895,9 +898,7 @@ class JUPUSD(
         super().__init__("jupusd", None, "jupusd", 1, None, None, None)
 ```
 
----
-
-### Step 5: Add Symbol to `StablecoinSymbols`
+###### Add Symbol to `StablecoinSymbols`
 
 **File:**
 
@@ -914,13 +915,11 @@ class StablecoinSymbols(ExtendedEnum):
     EURUSD = "eurusd"
 ```
 
----
-
-### Step 6: Update Pegged Currency (Non-USD Only)
+###### Update Pegged Currency (Non-USD Only)
 
 **Skip this step entirely if all stablecoins are USD-denominated.**
 
-#### 6.1 Update `gokustats-back-end`
+**Update `gokustats-back-end`:**
 
 **File:**
 
@@ -937,7 +936,7 @@ def get_pegged_currency(cls, symbol):
         # Add other non-USD stablecoins...
 ```
 
-#### 6.2 Update `artemis-data-svc`
+**Update `artemis-data-svc`:**
 
 **File:**
 
@@ -953,9 +952,7 @@ def get_pegged_currency(cls, symbol: str) -> str:
     # Add other non-USD stablecoins...
 ```
 
----
-
-### Currency Code Reference
+###### Currency Code Reference
 
 | Currency           | Code  |
 | ------------------ | ----- |
@@ -979,11 +976,207 @@ def get_pegged_currency(cls, symbol: str) -> str:
 
 ---
 
-## Part 3: Iceberg Generation
+##### 3.6.3 Delete Configuration Files
 
-### Step 7: Run Iceberg Job
+Delete the generated YAML config files:
 
-**⚠️ Dependency:** Must wait for **ALL of Part 1** to complete (including Step 3.8).
+```bash
+cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+
+# Delete chain-specific configs
+rm -f *_stablecoin_config.yaml
+
+# Delete silver/gold and agg configs
+rm -f silver_gold_config.yaml
+rm -f agg_breakdown_config.yaml
+```
+
+**Verify deletion:**
+
+```bash
+ls -la *.yaml
+```
+
+Should show no `*_stablecoin_config.yaml`, `silver_gold_config.yaml`, or `agg_breakdown_config.yaml` files.
+
+---
+
+### ⏸️ VALIDATION CHECKPOINT 4
+
+**Agent Instruction:** After completing all file work, pause and alert the user to verify the ez_metrics tables.
+
+**Alert Message:**
+```
+✅ File work phase completed!
+
+Summary:
+✅ Project folders created for all stablecoins
+✅ Metrics files created and configured  
+✅ dbt build completed for all ez_{symbol}_metrics
+✅ Schemas generated for all stablecoins
+✅ Backend service files created/updated
+✅ Config files deleted
+
+⏸️ VALIDATION CHECKPOINT - Verify ez_metrics Tables
+
+Before creating GitHub PRs, please verify the ez_metrics tables in Snowflake:
+```
+
+```sql
+-- For each stablecoin, verify metrics data exists
+SELECT * FROM {symbol}.core.ez_{symbol}_metrics
+ORDER BY date DESC LIMIT 10;
+-- Expected: Data should be present for the new stablecoin
+
+-- Example for jupUSD:
+SELECT * FROM jupusd.core.ez_jupusd_metrics
+ORDER BY date DESC LIMIT 10;
+```
+
+**Agent Instruction:** Wait for user response:
+- ✅ "validated" → Proceed to Step 3.7 (Create GitHub PRs)
+- ❌ "issue found" → Troubleshoot (see Troubleshooting section)
+
+---
+
+#### 3.7 Create GitHub Pull Requests
+
+**Agent Instruction:** Create PRs for all 3 repositories with the changes made in this workflow.
+
+##### Branch Naming Convention
+
+| Repository | Branch Format | Example |
+|------------|---------------|---------|
+| dbt | `akhil/{stablecoin}` | `akhil/jupusd` |
+| gokustats-back-end | `akhil/{stablecoin}-backend` | `akhil/jupusd-backend` |
+| artemis-data-svc | `akhil/{stablecoin}-svc` | `akhil/jupusd-svc` |
+
+##### PR 1: dbt Repository
+
+```bash
+cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+
+# Create and checkout branch
+git checkout -b akhil/{stablecoin}
+
+# Stage all changes
+git add models/staging/*/fact_*_stablecoin_contracts.sql
+git add models/projects/{symbol}/
+
+# Commit with descriptive message
+git commit -m "Add {Symbol} stablecoin to {chain}
+
+- Added contract to fact_{chain}_stablecoin_contracts.sql
+- Created ez_{symbol}_metrics.sql
+- Generated schema for {symbol}"
+
+# Push to remote
+git push -u origin akhil/{stablecoin}
+```
+
+**Create PR via GitHub CLI (if available):**
+
+```bash
+gh pr create --title "Add {Symbol} stablecoin" --body "Adds {Symbol} stablecoin support to {chain}."
+```
+
+**Or create PR manually** by navigating to the repository in GitHub.
+
+##### PR 2: gokustats-back-end Repository
+
+```bash
+cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/gokustats-back-end
+
+# Create and checkout branch
+git checkout -b akhil/{stablecoin}-backend
+
+# Stage all changes
+git add artemis/catalog/adapters/{symbol}.py
+git add artemis/core/stablecoins/utils.py
+
+# Commit with descriptive message
+git commit -m "Add {Symbol} stablecoin backend support
+
+- Created catalog adapter
+- Added to StablecoinSymbols enum
+- Updated pegged currency (if applicable)"
+
+# Push to remote
+git push -u origin akhil/{stablecoin}-backend
+```
+
+**Create PR via GitHub CLI (if available):**
+
+```bash
+gh pr create --title "Add {Symbol} stablecoin backend support" --body "Adds backend support for {Symbol} stablecoin."
+```
+
+##### PR 3: artemis-data-svc Repository (if changes were made)
+
+**Only create this PR if pegged currency updates were made for non-USD stablecoins.**
+
+```bash
+cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/artemis-data-svc
+
+# Create and checkout branch
+git checkout -b akhil/{stablecoin}-svc
+
+# Stage all changes
+git add src/app/helpers/stablecoin_helpers.py
+
+# Commit with descriptive message
+git commit -m "Add {Symbol} pegged currency support
+
+- Updated get_pegged_currency for {Symbol}"
+
+# Push to remote
+git push -u origin akhil/{stablecoin}-svc
+```
+
+**Create PR via GitHub CLI (if available):**
+
+```bash
+gh pr create --title "Add {Symbol} pegged currency support" --body "Adds pegged currency support for {Symbol} stablecoin."
+```
+
+**Agent Alert When PRs Created:**
+```
+🎉 GitHub Pull Requests created successfully!
+
+PR Summary:
+✅ dbt: akhil/{stablecoin} - PR created
+✅ gokustats-back-end: akhil/{stablecoin}-backend - PR created
+✅ artemis-data-svc: akhil/{stablecoin}-svc - PR created (if applicable)
+
+Now waiting for dim_stablecoin_table_breakdown_precomputed to complete...
+```
+
+---
+
+#### 3.8 Wait for Agg Job Completion
+
+**Agent Instruction:** Continue monitoring the agg breakdown job terminal until `dim_stablecoin_table_breakdown_precomputed` completes.
+
+**Monitor for:** `RUN_SUCCESS - Finished execution of run for "stablecoin_agg_breakdown_job"`
+
+**Agent Alert When Complete:**
+```
+🎉 Aggregation Breakdown job has fully completed!
+
+Job Summary:
+✅ stablecoin_agg_breakdown_job: COMPLETED SUCCESSFULLY
+✅ dim_stablecoin_table_breakdown_precomputed: MATERIALIZED
+
+Ready to proceed to Part 2 (Iceberg Generation).
+```
+
+---
+
+## Part 2: Iceberg Generation
+
+### Step 4: Run Iceberg Job
+
+**⚠️ Dependency:** Must wait for `stablecoin_agg_breakdown_job` to **fully complete** (including `dim_stablecoin_table_breakdown_precomputed`).
 
 **Agent Instruction:** Open a NEW terminal window for this job and monitor continuously.
 
@@ -1013,12 +1206,12 @@ Job Summary:
 ✅ daily_duckdb_file_generation_job: COMPLETED SUCCESSFULLY
 
 DuckDB files have been generated for all stablecoins.
-Ready to proceed to Validation Checkpoint 4.
+Ready to proceed to Validation Checkpoint 5.
 ```
 
 ---
 
-### ⏸️ VALIDATION CHECKPOINT 4
+### ⏸️ VALIDATION CHECKPOINT 5
 
 **Agent Instruction:** Alert the user when the Iceberg job completes, then pause execution.
 
@@ -1038,37 +1231,12 @@ If you see any file generation errors or missing files, let me know.
 ```
 
 **Agent Instruction:** Wait for user response:
-- ✅ "validated" → Proceed to Part 4 (Cleanup)
+- ✅ "validated" → Proceed to Part 3 (Workflow Complete)
 - ❌ "issue found" → Troubleshoot (see Troubleshooting section)
 
 ---
 
-## Part 4: Cleanup
-
-### Step 8: Delete Configuration Files
-
-After **successful completion** of all jobs, delete the generated YAML config files:
-
-```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
-
-# Delete chain-specific configs
-rm -f *_stablecoin_config.yaml
-
-# Delete silver/gold and agg configs
-rm -f silver_gold_config.yaml
-rm -f agg_breakdown_config.yaml
-```
-
-**Verify deletion:**
-
-```bash
-ls -la *.yaml
-```
-
-Should show no `*_stablecoin_config.yaml`, `silver_gold_config.yaml`, or `agg_breakdown_config.yaml` files.
-
-**Note:** Keep only the markdown file (`add_new_stablecoin.md`) and the config generator script (`generate_stablecoin_configs.py`) in version control.
+## Part 3: Workflow Complete
 
 **Agent Final Message:**
 ```
@@ -1078,14 +1246,19 @@ All stablecoins have been successfully added to the Artemis stack!
 
 Summary of completed steps:
 ✅ Part 1: dbt Pipeline - All jobs completed and validated
-✅ Part 2: Backend Services - Catalog adapters and symbols updated
-✅ Part 3: Iceberg Generation - DuckDB files generated
-✅ Part 4: Cleanup - Configuration files deleted
+✅ File Work Phase - Project structure, backend services, configs deleted
+✅ GitHub PRs - All pull requests created
+✅ Part 2: Iceberg Generation - DuckDB files generated
 
 You can now close all terminal windows.
 
 Stablecoins added:
 {list all stablecoins from intake table}
+
+GitHub PRs created:
+- dbt: akhil/{stablecoin}
+- gokustats-back-end: akhil/{stablecoin}-backend
+- artemis-data-svc: akhil/{stablecoin}-svc (if applicable)
 
 If you need to verify anything, you can run the validation queries again in Snowflake.
 ```
@@ -1307,87 +1480,6 @@ Remember: I'll notify you when 'agg_daily_stablecoin_breakdown_symbol' completes
 
 ---
 
-### If `daily_stablecoin_metrics_job` Fails
-
-**Diagnosis Steps:**
-
-1. **Verify project structure was created correctly in Step 3.6**
-   
-   Ask user to check:
-   ```bash
-   ls -la /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/models/projects/
-   ```
-   
-   Should see folders for each new stablecoin:
-   - `jupusd/core/ez_jupusd_metrics.sql`
-   - `newusd/core/ez_newusd_metrics.sql`
-   - etc.
-   
-   **If folders or files are missing:**
-   - **Fix:** Go back to Step 3.6 and create the missing structure
-
-2. **Verify metrics files are properly configured**
-   
-   Ask user to open each `ez_{symbol}_metrics.sql` file and verify:
-   - `snowflake_warehouse="{SYMBOL_UPPERCASE}"` (e.g., `JUPUSD`)
-   - `database="{symbol_lowercase}"` (e.g., `jupusd`)
-   - `get_stablecoin_metrics("{Symbol}"` (e.g., `jupUSD`)
-   
-   **If incorrect:**
-   - **Fix:** Correct the SQL files and save
-
-3. **Verify Snowflake databases and warehouses exist**
-   
-   Ask user to run in Snowflake:
-   ```sql
-   -- Check databases
-   SHOW DATABASES LIKE '%jupusd%';  -- Replace with your symbols
-   SHOW DATABASES LIKE '%newusd%';
-   
-   -- Check warehouses
-   SHOW WAREHOUSES LIKE '%JUPUSD%';  -- Replace with your symbols
-   SHOW WAREHOUSES LIKE '%NEWUSD%';
-   ```
-   
-   **If missing:**
-   - **Fix:** Create the required databases and warehouses in Snowflake
-
-4. **Verify metrics files were added to stablecoin_jobs.py**
-   
-   Check that Step 3.7 was completed correctly:
-   ```python
-   selection=[
-       "core/ez_jupusd_metrics",
-       "core/ez_newusd_metrics",
-       # ... should include all new stablecoins
-   ]
-   ```
-
-**Resolution:**
-
-After fixing any issues:
-
-**Agent Instruction:** Execute the rerun in a NEW terminal window with monitoring.
-
-```bash
-# Rerun the metrics job in a NEW terminal
-export OP_ACCOUNT=artemisxyz.1password.com && \
-source syncenv && \
-unset AWS_ACCESS_KEY_ID && \
-dagster job execute \
-  -f artemis_dagster/primary_definitions.py \
-  -j daily_stablecoin_metrics_job
-```
-
-**Agent Alert:**
-```
-🔄 Rerunning daily_stablecoin_metrics_job in a new terminal window...
-
-I'm monitoring the job execution and will alert you when it completes.
-```
-
----
-
 ### If `daily_duckdb_file_generation_job` Fails
 
 **Diagnosis Steps:**
@@ -1436,7 +1528,7 @@ dagster job execute \
 I'm monitoring the job execution and will alert you when it completes.
 ```
 
-**Agent Instruction:** After the rerun completes, return to Validation Checkpoint 4.
+**Agent Instruction:** After the rerun completes, return to Validation Checkpoint 5.
 
 ---
 
@@ -1468,37 +1560,49 @@ I'm monitoring the job execution and will alert you when it completes.
 
 ## Final Checklist
 
-### Part 1: dbt Pipeline
-
-- [ ] All contracts added to respective `fact_{chain}_stablecoin_contracts.sql` files
-- [ ] Config files generated (automated script or manual)
-- [ ] All chain-specific jobs completed successfully (monitored in separate terminals)
-- [ ] Silver/gold job completed (`stablecoin_silver_gold_job`)
-- [ ] Aggregation breakdown job completed (`stablecoin_agg_breakdown_job`)
-- [ ] `agg_daily_stablecoin_breakdown_symbol` model completed
-- [ ] Project folders created for all stablecoins (`dbt/models/projects/{symbol}/core/`)
-- [ ] `ez_{symbol}_metrics.sql` files created and configured
-- [ ] dbt build completed for all ez_{symbol}_metrics tables
-- [ ] Schemas generated for all stablecoins (Artemis IDs provided)
-- [ ] Metrics files automatically registered in `daily_stablecoin_metrics_job` via schema generation
-- [ ] Daily stablecoin metrics job completed
-
-### Part 2: Backend Services
-
-- [ ] Catalog adapters created (`gokustats-back-end/artemis/catalog/adapters/{symbol}.py`)
-- [ ] Symbols added to `StablecoinSymbols` enum
-- [ ] Pegged currency updated in both repos (if non-USD)
-
-### Part 3: Iceberg Generation
-
-- [ ] DuckDB file generation job completed (`daily_duckdb_file_generation_job`)
-
-### Part 4: Cleanup
-
-- [ ] All YAML config files deleted
-- [ ] All terminal windows closed
+**Reminder:** Count unique symbols and unique chains from your intake table:
+- **Per-intake-row:** Contract additions (one per row)
+- **Per-unique-chain:** Chain jobs, chain config files
+- **Per-unique-symbol:** Project folders, metrics files, catalog adapters, enum entries, Snowflake databases/warehouses
 
 ### Prerequisites (Verified Before Start)
 
-- [ ] Snowflake databases exist: `{symbol}`
-- [ ] Snowflake warehouses exist: `{SYMBOL}`
+- [ ] Snowflake databases exist: one per **unique symbol** (`{symbol}`)
+- [ ] Snowflake warehouses exist: one per **unique symbol** (`{SYMBOL}`)
+
+### Part 1: dbt Pipeline Jobs (Per-Chain Operations)
+
+- [ ] All contracts added to respective `fact_{chain}_stablecoin_contracts.sql` files (one row per intake row)
+- [ ] Config files generated (one per unique chain + silver/gold + agg)
+- [ ] All chain-specific jobs completed successfully - one per **unique chain** (Validation Checkpoint 1)
+- [ ] Silver/gold job completed - `stablecoin_silver_gold_job` (Validation Checkpoint 2)
+- [ ] Agg breakdown job started - `stablecoin_agg_breakdown_job`
+- [ ] `agg_daily_stablecoin_breakdown_symbol` model completed (Validation Checkpoint 3)
+
+### File Work Phase - Per-Symbol Operations (While dim_stablecoin_table runs in background)
+
+- [ ] Project folders created - one per **unique symbol** (`dbt/models/projects/{symbol}/core/`)
+- [ ] `ez_{symbol}_metrics.sql` files created - one per **unique symbol**
+- [ ] dbt build completed - once per **unique symbol**
+- [ ] Schemas generated - once per **unique symbol** (Artemis IDs provided)
+- [ ] Catalog adapters created - one per **unique symbol** (`gokustats-back-end/artemis/catalog/adapters/{symbol}.py`)
+- [ ] Symbols added to `StablecoinSymbols` enum - one entry per **unique symbol**
+- [ ] Pegged currency updated in both repos (if non-USD)
+- [ ] All YAML config files deleted
+- [ ] ez_metrics tables verified (Validation Checkpoint 4)
+
+### GitHub PRs
+
+- [ ] dbt PR created: `akhil/{stablecoin}`
+- [ ] gokustats-back-end PR created: `akhil/{stablecoin}-backend`
+- [ ] artemis-data-svc PR created: `akhil/{stablecoin}-svc` (if non-USD)
+
+### Part 2: Iceberg Generation (After dim_stablecoin_table completes)
+
+- [ ] `dim_stablecoin_table_breakdown_precomputed` completed
+- [ ] DuckDB file generation job completed - `daily_duckdb_file_generation_job` (Validation Checkpoint 5)
+
+### Part 3: Workflow Complete
+
+- [ ] All terminal windows closed
+- [ ] User notified of completion
