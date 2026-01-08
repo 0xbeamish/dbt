@@ -55,7 +55,12 @@ WITH
     , github_data AS ({{ get_github_metrics("Axelar Network") }})
     , market_data AS ({{ get_coingecko_metrics("axelar") }})
     , supply_data AS (
-        SELECT *
+        SELECT
+            date
+            , circulatingsupply
+            , maxsupply
+            , total_burned_change
+            , total_burned_cumulative
         FROM {{ ref("fact_axelar_supply") }}
     )
 SELECT
@@ -85,10 +90,10 @@ SELECT
     , validator_fees_data.validator_fees AS chain_fees
     , COALESCE(crosschain_data.fees, 0) + COALESCE(validator_fees_data.validator_fees, 0) AS fees
     , crosschain_data.fees / crosschain_data.bridge_txns AS chain_avg_txn_fee
-    , COALESCE(supply_data.totalBurned, 0) * market_data.price AS burned_fee_allocation
+    , COALESCE(supply_data.total_burned_change, 0) * market_data.price AS burned_fee_allocation
 
     -- Financial Statements
-    , COALESCE(supply_data.totalBurned, 0) * market_data.price AS passive_revenue
+    , COALESCE(supply_data.total_burned_change, 0) * market_data.price AS passive_revenue
     , validator_fees_data.validator_fees AS active_revenue
     , COALESCE(passive_revenue, 0) + COALESCE(active_revenue, 0) AS revenue
 

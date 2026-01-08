@@ -62,6 +62,11 @@ with_filled as (
     from with_filtered_circulating
 )
 
-select * 
+select
+    date,
+    circulatingsupply,
+    maxsupply,
+    totalburned as total_burned_cumulative,
+    totalburned - lag(totalburned) over (order by date) as total_burned_change
 from with_filled
 order by date desc
