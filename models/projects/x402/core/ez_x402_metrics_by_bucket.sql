@@ -12,14 +12,14 @@
 with aggregated as (
     select
         date
-        , category || ' (' || INITCAP(chain) || ')' as category_chain
-        , COUNT(DISTINCT tx_hash) as txns
-        , SUM(amount_usd) as volume
-        , COUNT(DISTINCT CASE WHEN fraud_flag = 0 THEN tx_hash END) AS real_txns
-        , COUNT(DISTINCT CASE WHEN fraud_flag = 1 THEN tx_hash END) AS gamed_txns
-        , SUM(CASE WHEN fraud_flag = 0 THEN amount_usd ELSE 0 END) AS real_volume
-        , SUM(CASE WHEN fraud_flag = 1 THEN amount_usd ELSE 0 END) AS gamed_volume
-    from {{ ref('fact_x402_all_txns') }}
+        , category_chain
+        , SUM(txns) as txns
+        , SUM(volume) as volume
+        , SUM(real_txns) AS real_txns
+        , SUM(gamed_txns) AS gamed_txns
+        , SUM(real_volume) AS real_volume
+        , SUM(gamed_volume) AS gamed_volume
+    from {{ ref('fact_x402_agg_txns') }}
     group by 1, 2
 )
 , date_spine as (

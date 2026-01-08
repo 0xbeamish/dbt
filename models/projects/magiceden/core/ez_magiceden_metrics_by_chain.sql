@@ -9,33 +9,39 @@
     )
 }}
 
-WITH date_spine AS (
-    SELECT * 
-    FROM {{ ref('dim_date_spine') }}
-    WHERE date BETWEEN '2020-03-16' AND TO_DATE(SYSDATE())
-)
-, magiceden_metrics AS (
-    SELECT
-        date
-        , chain
-        , SUM(trading_volume) AS daily_trading_volume
-        , SUM(active_wallets) AS dau 
-        , SUM(total_trades) AS txns
-        , SUM(total_platform_fees) AS revenue
-        , SUM(total_creator_fees) AS supply_side_fees
-        , SUM(total_fees_usd) AS fees
-    FROM
-        {{ ref('fact_magiceden_metrics_by_chain') }}
-    GROUP BY
-        date, 
-        chain
-)
+WITH
+    magiceden_metrics AS (
+        SELECT
+            date
+            , chain
+            , SUM(trading_volume) AS daily_trading_volume
+            , SUM(active_wallets) AS dau 
+            , SUM(total_trades) AS txns
+            , SUM(total_platform_fees) AS revenue
+            , SUM(total_creator_fees) AS supply_side_fees
+            , SUM(total_fees_usd) AS fees
+        FROM
+            {{ ref('fact_magiceden_metrics_by_chain') }}
+        GROUP BY
+            date, 
+            chain
+    )
+    , date_chain_spine AS (
+        SELECT
+            date
+            , chain
+        FROM {{ ref('dim_date_spine') }}
+        CROSS JOIN (SELECT DISTINCT chain FROM magiceden_metrics)
+        WHERE 1=1
+            AND date < to_date(sysdate())
+            AND date >= (SELECT MIN(date) FROM magiceden_metrics)
+            AND chain IS NOT NULL
+    )
 
 SELECT 
-
-    date_spine.date
+    dcs.date
     , 'magiceden' as artemis_id
-    , chain
+    , dcs.chain
 
     -- Standardized Metrics
 
@@ -57,7 +63,6 @@ SELECT
     , COALESCE(revenue, 0) AS passive_revenue
     , COALESCE(revenue, 0) AS revenue
 
-FROM date_spine
-LEFT JOIN magiceden_metrics m ON date_spine.date = m.date
-WHERE date_spine.date < to_date(SYSDATE())
-ORDER BY date_spine.date, chain
+FROM date_chain_spine dcs
+LEFT JOIN magiceden_metrics m USING (date, chain)
+ORDER BY dcs.date, dcs.chain

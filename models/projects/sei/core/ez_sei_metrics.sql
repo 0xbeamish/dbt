@@ -19,7 +19,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with
-    sei_combined_fundamental_metrics as ( {{ get_fundamental_data_for_chain("sei", "v2") }} )
+    sei_combined_fundamental_metrics as ( SELECT * FROM {{ ref("fact_sei_fundamental_data") }} )
     , sei_fundamental_metrics as (
         select * 
         from {{ ref("fact_sei_daa_txns_gas_gas_usd_revenue") }}
@@ -81,9 +81,9 @@ select
     , sei_dex_volumes.adjusted_dex_volumes as adjusted_dex_volumes
 
     -- Fee Data
-    , sei_combined_fundamental_metrics.fees_native as fees_native
-    , sei_combined_fundamental_metrics.fees as chain_fees
-    , sei_combined_fundamental_metrics.fees as fees
+    , sei_evm_fundamental_metrics.evm_gas as fees_native
+    , sei_evm_fundamental_metrics.evm_gas_usd as chain_fees
+    , sei_evm_fundamental_metrics.evm_gas_usd as fees
     , sei_combined_fundamental_metrics.median_txn_fee as chain_median_txn_fee
     , sei_combined_fundamental_metrics.avg_txn_fee as chain_avg_txn_fee
     , sei_combined_fundamental_metrics.avg_txn_fee as avg_txn_fee

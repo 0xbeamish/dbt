@@ -10,4 +10,4 @@
     ) 
 }}
 
-{{get_cohort_retention_for_application("kaiching", "near")}}
+SELECT * FROM {{ ref("fact_kaiching_retention") }}

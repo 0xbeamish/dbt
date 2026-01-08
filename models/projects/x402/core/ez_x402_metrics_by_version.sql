@@ -13,9 +13,9 @@ with aggregated as (
     select
         date
         , fraud_flag
-        , COUNT(DISTINCT tx_hash) as txns
-        , SUM(amount_usd) as volume
-    from {{ ref('fact_x402_all_txns') }}
+        , SUM(txns) as txns
+        , SUM(volume) as volume
+    from {{ ref('fact_x402_agg_txns') }}
     group by 1, 2
 )
 , date_spine as (

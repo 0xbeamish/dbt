@@ -62,15 +62,6 @@ WITH
             , daily_burned AS burns_native
         FROM {{ ref("fact_bsc_supply_data") }}
     )
-    , burns AS (
-        SELECT 
-            DATE(block_timestamp) AS date
-            , SUM(amount) AS burns_native
-            , SUM(COALESCE(amount_usd, 0)) AS burns
-        FROM {{ source("BSC_FLIPSIDE", "ez_native_transfers") }}
-        WHERE LOWER(to_address) = LOWER('0x000000000000000000000000000000000000dEaD')
-        GROUP BY 1
-    )
     , protocol_datahub_data AS (
         SELECT
             date,
@@ -186,7 +177,6 @@ LEFT JOIN rolling_metrics USING (date)
 LEFT JOIN bsc_dex_volumes USING (date)
 LEFT JOIN staked_eth_metrics USING (date)
 LEFT JOIN supply_data USING (date)
-LEFT JOIN burns USING (date)
 LEFT JOIN burns_supply_data USING (date)
 LEFT JOIN protocol_datahub_data USING (date)
 WHERE true
