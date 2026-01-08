@@ -111,9 +111,9 @@ with source_data as (
             when latest_cash = 0 then 0
             else coalesce(latest_cash, lag(latest_cash) ignore nulls over (order by date)) 
         end as latest_cash,
-        share_price_volume.price as share_price,
-        share_price_volume.volume as share_volume,
-        share_price_volume.historical_volatility as historical_volatility,
+        coalesce(share_price_volume.price, lag(share_price_volume.price) ignore nulls over (order by data_with_date_spine.date)) as share_price,
+        coalesce(share_price_volume.volume, lag(share_price_volume.volume) ignore nulls over (order by data_with_date_spine.date)) as share_volume,
+        coalesce(share_price_volume.historical_volatility, lag(share_price_volume.historical_volatility) ignore nulls over (order by data_with_date_spine.date)) as historical_volatility,
         token_price.price as token_price
     from data_with_date_spine
     left join share_price_volume using (date)
