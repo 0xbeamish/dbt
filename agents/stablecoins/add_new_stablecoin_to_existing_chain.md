@@ -1,5 +1,4 @@
 # Adding New Stablecoin(s) To Existing Chain (End-to-End Guide)
-
 This document defines the **complete workflow** for adding one or more stablecoins to the Artemis stack, from **dbt ingestion** through **backend service integration** and **Iceberg generation**.
 
 ---
@@ -33,9 +32,110 @@ This document defines the **complete workflow** for adding one or more stablecoi
 ## Important Notes
 
 **Before executing *any* steps in this document:**
-- The **Pre-Execution User Intake** section below must be fully completed
+- The **Environment Setup** section below must be fully completed
+- The **Pre-Execution User Intake** section must be fully completed
 - The **Prerequisites** must be verified
 - All downstream steps assume these inputs are correct and final
+
+---
+
+## Environment Setup (Required Before Starting)
+
+**Agent Instruction:** Detect or prompt the user for their environment configuration.
+
+### Path Configuration
+
+The agent should detect or ask the user for their **project root directory** - where the main repositories are located.
+
+**Detection Strategy:**
+
+```bash
+# Try to detect automatically
+echo "Detecting your environment..."
+
+# Get user home directory
+USER_HOME=$(echo ~)
+
+# Try to find project root by looking for key repositories
+# Common patterns: ~/DuneAnalytics/, ~/projects/, ~/code/, ~/work/
+if [ -d "$USER_HOME/DuneAnalytics/dex_trades" ]; then
+    PROJECT_ROOT="$USER_HOME/DuneAnalytics/dex_trades"
+elif [ -d "$USER_HOME/projects/dex_trades" ]; then
+    PROJECT_ROOT="$USER_HOME/projects/dex_trades"
+elif [ -d "$USER_HOME/code/dex_trades" ]; then
+    PROJECT_ROOT="$USER_HOME/code/dex_trades"
+elif [ -d "$USER_HOME/work/dex_trades" ]; then
+    PROJECT_ROOT="$USER_HOME/work/dex_trades"
+else
+    echo "Could not auto-detect project location."
+    echo "Please provide the full path to your dex_trades directory:"
+    read PROJECT_ROOT
+fi
+
+echo "Using project root: $PROJECT_ROOT"
+```
+
+**Manual Prompt (if auto-detection fails):**
+
+```
+I need to know where your project files are located.
+
+Please provide the full path to your main project directory.
+This is the parent folder containing:
+- dbt/
+- gokustats-back-end/
+- artemis-data-svc/
+
+Example: /Users/yourname/DuneAnalytics/dex_trades
+Or: /Users/yourname/projects/dex_trades
+
+Your path: 
+```
+
+### Validation
+
+After obtaining paths, verify they exist:
+
+```bash
+# Verify critical directories exist
+if [ ! -d "$PROJECT_ROOT/dbt" ]; then
+    echo "❌ Error: dbt directory not found at $PROJECT_ROOT/dbt"
+    exit 1
+fi
+
+if [ ! -d "$PROJECT_ROOT/gokustats-back-end" ]; then
+    echo "❌ Error: gokustats-back-end directory not found at $PROJECT_ROOT/gokustats-back-end"
+    exit 1
+fi
+
+echo "✅ All required directories found"
+```
+
+### Set Environment Variables
+
+**Agent Instruction:** Once paths are confirmed, set these as environment variables for the session:
+
+```bash
+export PROJECT_ROOT="<detected_or_provided_path>"
+export DBT_DIR="$PROJECT_ROOT/dbt"
+export BACKEND_DIR="$PROJECT_ROOT/gokustats-back-end"
+export DATA_SVC_DIR="$PROJECT_ROOT/artemis-data-svc"
+```
+
+**Agent Confirmation Message:**
+
+```
+✅ Environment configured successfully!
+
+Using the following paths:
+📁 Project Root: $PROJECT_ROOT
+📁 dbt: $DBT_DIR
+📁 Backend: $BACKEND_DIR
+📁 Data Service: $DATA_SVC_DIR
+
+These paths will be used throughout the workflow.
+Ready to proceed with Prerequisites verification.
+```
 
 ---
 
@@ -48,11 +148,75 @@ Ensure the following exist in Snowflake **before** starting this workflow:
 
 ---
 
+## Environment Verification Checklist
+
+Before proceeding with Part 1, verify:
+
+**Agent Instruction:** Run these checks and confirm with the user:
+
+```bash
+echo "🔍 Verifying environment setup..."
+
+# Check environment variables are set
+if [ -z "$PROJECT_ROOT" ]; then
+    echo "❌ PROJECT_ROOT not set"
+    exit 1
+fi
+
+if [ -z "$DBT_DIR" ]; then
+    echo "❌ DBT_DIR not set"
+    exit 1
+fi
+
+if [ -z "$BACKEND_DIR" ]; then
+    echo "❌ BACKEND_DIR not set"
+    exit 1
+fi
+
+# Check directories exist
+for dir in "$DBT_DIR" "$BACKEND_DIR"; do
+    if [ -d "$dir" ]; then
+        echo "✅ Found: $dir"
+    else
+        echo "❌ Missing: $dir"
+        exit 1
+    fi
+done
+
+# Check for required files
+if [ -f "$DBT_DIR/dbt_project.yml" ]; then
+    echo "✅ dbt project configuration found"
+else
+    echo "❌ dbt_project.yml not found at $DBT_DIR"
+    exit 1
+fi
+
+# Check if DATA_SVC_DIR exists (optional)
+if [ -d "$DATA_SVC_DIR" ]; then
+    echo "✅ Found: $DATA_SVC_DIR"
+else
+    echo "⚠️  Warning: $DATA_SVC_DIR not found (only needed for non-USD stablecoins)"
+fi
+
+echo "✅ All environment checks passed!"
+```
+
+**Checklist:**
+- [ ] `$PROJECT_ROOT` is set correctly
+- [ ] `$DBT_DIR` directory exists
+- [ ] `$BACKEND_DIR` directory exists  
+- [ ] `$DATA_SVC_DIR` directory exists (if applicable)
+- [ ] dbt project files are accessible
+- [ ] Git repositories are initialized
+
+---
+
 ## Pre-Execution User Intake (Required)
 
 **Agent Instruction:** Prompt the user to provide the following information for all stablecoins they want to add. You can ask for this data in any format the user prefers (table, list, JSON, Q&A).
 
 **Required Information Per Stablecoin:**
+
 1. Symbol (e.g., jupUSD)
 2. Lowercase symbol (e.g., jupusd)
 3. Chain (e.g., solana, ethereum, base)
@@ -193,30 +357,26 @@ Ensure the following exist in Snowflake **before** starting this workflow:
 For **each row** in your intake table, edit the corresponding chain's stablecoin contracts SQL file.
 
 **File pattern:**
-
 ```
-dbt/models/staging/{chain}/fact_{chain}_stablecoin_contracts.sql
+$DBT_DIR/models/staging/{chain}/fact_{chain}_stablecoin_contracts.sql
 ```
 
 **Examples:**
-- `dbt/models/staging/solana/fact_solana_stablecoin_contracts.sql`
-- `dbt/models/staging/ethereum/fact_ethereum_stablecoin_contracts.sql`
-- `dbt/models/staging/base/fact_base_stablecoin_contracts.sql`
+- `$DBT_DIR/models/staging/solana/fact_solana_stablecoin_contracts.sql`
+- `$DBT_DIR/models/staging/ethereum/fact_ethereum_stablecoin_contracts.sql`
+- `$DBT_DIR/models/staging/base/fact_base_stablecoin_contracts.sql`
 
 **Row format:**
-
 ```sql
 ('SYMBOL', 'CONTRACT_ADDRESS', DECIMALS, 'COINGECKO_ID', INITIAL_SUPPLY)
 ```
 
 **Example (jupUSD on Solana):**
-
 ```sql
 ('jupUSD', 'JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD', 6, 'jupusd', 0)
 ```
 
 **Example (no CoinGecko ID):**
-
 ```sql
 ('newUSD', '0x123456789abcdef', 18, 'placeholder-newusd', 0)
 ```
@@ -233,12 +393,11 @@ The agent should create the following config files based on the intake table dat
 
 #### Chain-Specific Configs
 
-**Location:** `/Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/{chain}_stablecoin_config.yaml`
+**Location:** `$DBT_DIR/{chain}_stablecoin_config.yaml`
 
 For **each unique chain** in the intake table, create a config file named `{chain}_stablecoin_config.yaml`.
 
 **If 1 stablecoin on the chain**, use this format:
-
 ```yaml
 execution: {}
 loggers: {}
@@ -251,7 +410,6 @@ resources: {}
 ```
 
 **If 2+ stablecoins on the same chain**, use this format:
-
 ```yaml
 execution: {}
 loggers: {}
@@ -268,7 +426,7 @@ resources: {}
 
 **Example:** For the intake table shown above with jupUSD on Solana, newUSD on Base, and eurUSD on Ethereum, create:
 
-1. `/Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/solana_stablecoin_config.yaml`:
+1. `$DBT_DIR/solana_stablecoin_config.yaml`:
 ```yaml
 execution: {}
 loggers: {}
@@ -280,7 +438,7 @@ ops:
 resources: {}
 ```
 
-2. `/Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/base_stablecoin_config.yaml`:
+2. `$DBT_DIR/base_stablecoin_config.yaml`:
 ```yaml
 execution: {}
 loggers: {}
@@ -292,7 +450,7 @@ ops:
 resources: {}
 ```
 
-3. `/Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/ethereum_stablecoin_config.yaml`:
+3. `$DBT_DIR/ethereum_stablecoin_config.yaml`:
 ```yaml
 execution: {}
 loggers: {}
@@ -308,7 +466,7 @@ resources: {}
 
 #### Silver/Gold Config
 
-**Location:** `/Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/silver_gold_config.yaml`
+**Location:** `$DBT_DIR/silver_gold_config.yaml`
 
 This config should contain **ALL contract addresses** from **ALL chains** in the intake table:
 
@@ -345,7 +503,7 @@ resources: {}
 
 #### Aggregation Breakdown Config
 
-**Location:** `/Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/agg_breakdown_config.yaml`
+**Location:** `$DBT_DIR/agg_breakdown_config.yaml`
 
 This config should also contain **ALL contract addresses** from **ALL chains** (same as silver/gold):
 
@@ -396,10 +554,10 @@ resources: {}
 
 ### Step 3: Run the Dagster Jobs
 
-#### 3.1 Navigate to `gokustats-back-end`
+#### 3.1 Navigate to Backend Directory
 
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/gokustats-back-end
+cd $BACKEND_DIR
 ```
 
 #### 3.2 Sign in to 1Password (Artemis Analytics)
@@ -428,7 +586,6 @@ For each **unique chain** in the intake table, execute the corresponding job in 
 - Keep terminals open until user validation completes
 
 **Single chain example (execute in NEW terminal):**
-
 ```bash
 export OP_ACCOUNT=artemisxyz.1password.com && \
 source syncenv && \
@@ -436,7 +593,7 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j {chain}_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/{chain}_stablecoin_config.yaml
+  -c $DBT_DIR/{chain}_stablecoin_config.yaml
 ```
 
 **Multi-chain parallel execution example (3 separate terminals):**
@@ -449,7 +606,7 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j solana_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/solana_stablecoin_config.yaml
+  -c $DBT_DIR/solana_stablecoin_config.yaml
 ```
 
 **Terminal 2 (Base):**
@@ -460,7 +617,7 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j base_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/base_stablecoin_config.yaml
+  -c $DBT_DIR/base_stablecoin_config.yaml
 ```
 
 **Terminal 3 (Ethereum):**
@@ -471,7 +628,7 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j ethereum_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/ethereum_stablecoin_config.yaml
+  -c $DBT_DIR/ethereum_stablecoin_config.yaml
 ```
 
 **Agent Monitoring Protocol:**
@@ -483,7 +640,6 @@ dagster job execute \
 4. When ALL jobs complete, alert user with summary:
    ```
    🎉 All chain-specific jobs have completed!
-   
    Results:
    ✅ Solana job: COMPLETED SUCCESSFULLY
    ✅ Base job: COMPLETED SUCCESSFULLY  
@@ -518,7 +674,6 @@ dagster job execute \
 - `linea_stablecoin_job`
 
 **Expected Output (per terminal):**
-
 ```
 Completed successfully
 Done. PASS=11 WARN=0 ERROR=0 SKIP=0 TOTAL=11
@@ -613,7 +768,7 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j stablecoin_silver_gold_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/silver_gold_config.yaml
+  -c $DBT_DIR/silver_gold_config.yaml
 ```
 
 **Agent Alert When Complete:**
@@ -677,7 +832,7 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j stablecoin_agg_breakdown_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/agg_breakdown_config.yaml
+  -c $DBT_DIR/agg_breakdown_config.yaml
 ```
 
 **Agent Alert When Model Completes (Early):**
@@ -752,23 +907,22 @@ ORDER BY date DESC LIMIT 10;
 ###### 1. Create folder structure:
 
 ```bash
-mkdir -p /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/models/projects/{symbol}/core
+mkdir -p $DBT_DIR/models/projects/{symbol}/core
 ```
 
 Example for jupUSD:
-
 ```bash
-mkdir -p /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/models/projects/jupusd/core
+mkdir -p $DBT_DIR/models/projects/jupusd/core
 ```
 
 ###### 2. Create metrics file:
 
-**Path:** `dbt/models/projects/{symbol}/core/ez_{symbol}_metrics.sql`
+**Path:** `$DBT_DIR/models/projects/{symbol}/core/ez_{symbol}_metrics.sql`
 
 ###### 3. Copy template content:
 
-- **Source:** `dbt/models/projects/usdc/core/ez_usdc_metrics.sql`
-- **Destination:** `dbt/models/projects/{symbol}/core/ez_{symbol}_metrics.sql`
+- **Source:** `$DBT_DIR/models/projects/usdc/core/ez_usdc_metrics.sql`
+- **Destination:** `$DBT_DIR/models/projects/{symbol}/core/ez_{symbol}_metrics.sql`
 
 ###### 4. Update the new file:
 
@@ -810,16 +964,14 @@ Replace warehouse and database references:
 **Agent Instruction:** Navigate to the dbt repository and run dbt build for each stablecoin.
 
 **For each stablecoin, execute:**
-
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+cd $DBT_DIR
 dbt build -s ez_{symbol}_metrics --target prod
 ```
 
 **Example for jupUSD:**
-
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+cd $DBT_DIR
 dbt build -s ez_jupusd_metrics --target prod
 ```
 
@@ -830,9 +982,8 @@ dbt build -s ez_jupusd_metrics --target prod
 **Agent Instruction:** For each stablecoin, run the schema generator and provide the Artemis ID when prompted.
 
 **For each stablecoin:**
-
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+cd $DBT_DIR
 make generate_schema
 ```
 
@@ -859,9 +1010,8 @@ make generate_schema
 ###### Create the Catalog Adapter
 
 **Directory:**
-
 ```
-gokustats-back-end/artemis/catalog/adapters/
+$BACKEND_DIR/artemis/catalog/adapters/
 ```
 
 Create `{symbol}.py` if it does not exist.
@@ -886,7 +1036,6 @@ class {SYMBOL_UPPERCASE}(
 ```
 
 **Example (jupUSD):**
-
 ```python
 from ..base_asset import BaseAsset
 
@@ -901,14 +1050,14 @@ class JUPUSD(
 ###### Add Symbol to `StablecoinSymbols`
 
 **File:**
-
 ```
-gokustats-back-end/artemis/core/stablecoins/utils.py
+$BACKEND_DIR/artemis/core/stablecoins/utils.py
 ```
 
 ```python
 class StablecoinSymbols(ExtendedEnum):
     __query_param__ = "symbols"
+
     # existing symbols ...
     JUPUSD = "jupusd"
     NEWUSD = "newusd"
@@ -922,9 +1071,8 @@ class StablecoinSymbols(ExtendedEnum):
 **Update `gokustats-back-end`:**
 
 **File:**
-
 ```
-gokustats-back-end/artemis/core/stablecoins/utils.py
+$BACKEND_DIR/artemis/core/stablecoins/utils.py
 ```
 
 ```python
@@ -939,9 +1087,8 @@ def get_pegged_currency(cls, symbol):
 **Update `artemis-data-svc`:**
 
 **File:**
-
 ```
-artemis-data-svc/src/app/helpers/stablecoin_helpers.py
+$DATA_SVC_DIR/src/app/helpers/stablecoin_helpers.py
 ```
 
 ```python
@@ -981,7 +1128,7 @@ def get_pegged_currency(cls, symbol: str) -> str:
 Delete the generated YAML config files:
 
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+cd $DBT_DIR
 
 # Delete chain-specific configs
 rm -f *_stablecoin_config.yaml
@@ -992,7 +1139,6 @@ rm -f agg_breakdown_config.yaml
 ```
 
 **Verify deletion:**
-
 ```bash
 ls -la *.yaml
 ```
@@ -1054,7 +1200,7 @@ ORDER BY date DESC LIMIT 10;
 ##### PR 1: dbt Repository
 
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt
+cd $DBT_DIR
 
 # Create and checkout branch
 git checkout -b akhil/{stablecoin}
@@ -1075,7 +1221,6 @@ git push -u origin akhil/{stablecoin}
 ```
 
 **Create PR via GitHub CLI (if available):**
-
 ```bash
 gh pr create --title "Add {Symbol} stablecoin" --body "Adds {Symbol} stablecoin support to {chain}."
 ```
@@ -1085,7 +1230,7 @@ gh pr create --title "Add {Symbol} stablecoin" --body "Adds {Symbol} stablecoin 
 ##### PR 2: gokustats-back-end Repository
 
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/gokustats-back-end
+cd $BACKEND_DIR
 
 # Create and checkout branch
 git checkout -b akhil/{stablecoin}-backend
@@ -1106,7 +1251,6 @@ git push -u origin akhil/{stablecoin}-backend
 ```
 
 **Create PR via GitHub CLI (if available):**
-
 ```bash
 gh pr create --title "Add {Symbol} stablecoin backend support" --body "Adds backend support for {Symbol} stablecoin."
 ```
@@ -1116,7 +1260,7 @@ gh pr create --title "Add {Symbol} stablecoin backend support" --body "Adds back
 **Only create this PR if pegged currency updates were made for non-USD stablecoins.**
 
 ```bash
-cd /Users/akhilvajjhala/DuneAnalytics/dex_trades/artemis-data-svc
+cd $DATA_SVC_DIR
 
 # Create and checkout branch
 git checkout -b akhil/{stablecoin}-svc
@@ -1134,7 +1278,6 @@ git push -u origin akhil/{stablecoin}-svc
 ```
 
 **Create PR via GitHub CLI (if available):**
-
 ```bash
 gh pr create --title "Add {Symbol} pegged currency support" --body "Adds pegged currency support for {Symbol} stablecoin."
 ```
@@ -1206,6 +1349,7 @@ Job Summary:
 ✅ daily_duckdb_file_generation_job: COMPLETED SUCCESSFULLY
 
 DuckDB files have been generated for all stablecoins.
+
 Ready to proceed to Validation Checkpoint 5.
 ```
 
@@ -1300,7 +1444,7 @@ Based on the failure, follow the relevant troubleshooting guide below.
    ```sql
    SELECT * FROM fact_{chain}_stablecoin_contracts WHERE symbol = 'YourSymbol';
    ```
-   
+
    **If no rows returned:**
    - The contract wasn't added to `fact_{chain}_stablecoin_contracts.sql`
    - **Fix:** Go back to Step 1, re-add the contract, then rerun the chain job
@@ -1333,13 +1477,12 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j {chain}_stablecoin_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/{chain}_stablecoin_config.yaml
+  -c $DBT_DIR/{chain}_stablecoin_config.yaml
 ```
 
 **Agent Alert Template:**
 ```
 🔄 Rerunning {chain}_stablecoin_job in a new terminal window...
-
 I'm monitoring the job execution and will alert you when it completes.
 ```
 
@@ -1356,18 +1499,17 @@ I'm monitoring the job execution and will alert you when it completes.
    - If not, go back and fix/rerun the failed chain jobs first
 
 2. **Check upstream data exists**
-   
    For **each chain** in the intake table, have the user verify:
    ```sql
    SELECT * FROM ez_{chain}_stablecoin_metrics_by_address_with_labels 
    WHERE symbol IN ('symbol1', 'symbol2')  -- Your new stablecoins
    ORDER BY date DESC LIMIT 100;
    ```
-   
+
    **If no data or incomplete data:**
    - The chain job didn't populate the metrics table
    - **Fix:** Rerun the specific chain job(s) that are missing data
-   
+
    **Example chains to check:**
    - Solana: `ez_solana_stablecoin_metrics_by_address_with_labels`
    - Ethereum: `ez_ethereum_stablecoin_metrics_by_address_with_labels`
@@ -1397,13 +1539,12 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j stablecoin_silver_gold_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/silver_gold_config.yaml
+  -c $DBT_DIR/silver_gold_config.yaml
 ```
 
 **Agent Alert:**
 ```
 🔄 Rerunning stablecoin_silver_gold_job in a new terminal window...
-
 I'm monitoring the job execution and will alert you when it completes.
 ```
 
@@ -1420,7 +1561,6 @@ I'm monitoring the job execution and will alert you when it completes.
    - If not, go back and fix/rerun the silver/gold job first
 
 2. **Check upstream aggregation tables**
-   
    Have the user run:
    ```sql
    -- Check silver aggregation table
@@ -1435,11 +1575,11 @@ I'm monitoring the job execution and will alert you when it completes.
    WHERE symbol IN ('symbol1', 'symbol2')  -- Your new stablecoins
    ORDER BY date DESC LIMIT 100;
    ```
-   
+
    **If no data in these tables:**
    - Silver/gold job didn't complete properly
    - **Fix:** Rerun `stablecoin_silver_gold_job`
-   
+
    **Note:** These are aggregate tables across ALL chains, so no chain-specific filtering needed
 
 3. **Verify config file**
@@ -1465,14 +1605,14 @@ unset AWS_ACCESS_KEY_ID && \
 dagster job execute \
   -f artemis_dagster/primary_definitions.py \
   -j stablecoin_agg_breakdown_job \
-  -c /Users/akhilvajjhala/DuneAnalytics/dex_trades/dbt/agg_breakdown_config.yaml
+  -c $DBT_DIR/agg_breakdown_config.yaml
 ```
 
 **Agent Alert:**
 ```
 🔄 Rerunning stablecoin_agg_breakdown_job in a new terminal window...
-
 I'm monitoring the job execution and will alert you when it completes.
+
 Remember: I'll notify you when 'agg_daily_stablecoin_breakdown_symbol' completes so you can proceed with Step 3.6.
 ```
 
@@ -1485,7 +1625,6 @@ Remember: I'll notify you when 'agg_daily_stablecoin_breakdown_symbol' completes
 **Diagnosis Steps:**
 
 1. **Verify all upstream tables have data**
-   
    Ask user to check that data exists for the new stablecoins:
    ```sql
    SELECT COUNT(*) FROM agg_daily_stablecoin_breakdown_with_labels
@@ -1494,7 +1633,6 @@ Remember: I'll notify you when 'agg_daily_stablecoin_breakdown_symbol' completes
    ```
 
 2. **Check for file system issues**
-   
    Ask user:
    - "Do you have write permissions to the output directory?"
    - "Is there enough disk space?"
@@ -1524,7 +1662,6 @@ dagster job execute \
 **Agent Alert:**
 ```
 🔄 Rerunning daily_duckdb_file_generation_job in a new terminal window...
-
 I'm monitoring the job execution and will alert you when it completes.
 ```
 
@@ -1581,11 +1718,11 @@ I'm monitoring the job execution and will alert you when it completes.
 
 ### File Work Phase - Per-Symbol Operations (While dim_stablecoin_table runs in background)
 
-- [ ] Project folders created - one per **unique symbol** (`dbt/models/projects/{symbol}/core/`)
+- [ ] Project folders created - one per **unique symbol** (`$DBT_DIR/models/projects/{symbol}/core/`)
 - [ ] `ez_{symbol}_metrics.sql` files created - one per **unique symbol**
 - [ ] dbt build completed - once per **unique symbol**
 - [ ] Schemas generated - once per **unique symbol** (Artemis IDs provided)
-- [ ] Catalog adapters created - one per **unique symbol** (`gokustats-back-end/artemis/catalog/adapters/{symbol}.py`)
+- [ ] Catalog adapters created - one per **unique symbol** (`$BACKEND_DIR/artemis/catalog/adapters/{symbol}.py`)
 - [ ] Symbols added to `StablecoinSymbols` enum - one entry per **unique symbol**
 - [ ] Pegged currency updated in both repos (if non-USD)
 - [ ] All YAML config files deleted
