@@ -69,7 +69,9 @@
         {% endif %}
     from {{ ref(source_table) }} swaps
     left join prices on swaps.block_timestamp::date = prices.date
+    {% if app == 'uniswap' %}
     left join fee_tier_map on fee_tier_map.version = swaps.version and fee_tier_map.fee_tier = swaps.fee_percent
+    {% endif %}
     where swaps.block_timestamp::date is not null
     group by
         swaps.block_timestamp::date,
