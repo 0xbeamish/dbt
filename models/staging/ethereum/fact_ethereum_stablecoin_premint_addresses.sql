@@ -67,6 +67,11 @@ from
                 '0xf939e0a03fb07f59a73314e73794be0e57ac1b4e',
                 '0x652aEa6B22310C89DCc506710CaD24d2Dba56B11'
             ),
+            -- crvUSD Yield Basis Factory: Pre-minted credit line facility - reserves not yet deployed into circulation
+            (
+                '0xf939e0a03fb07f59a73314e73794be0e57ac1b4e',
+                '0x370a449FeBb9411c95bf897021377fe0B7D100c0'
+            ),
             -- Ethena OFT address
             (
                 '0x4c9EDD5852cd905f086C759E8383e09bff1E68B3',
