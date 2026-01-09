@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: bronze_protocol_contracts
+    description: "Bronze layer for protocol contracts with artemis_chain_id and destination_chain_id resolved via JOINs to chains dimension. This layer demonstrates the natural key pattern: seeds store human-readable keys, bronze generates surrogate keys."
+    columns:
+      - name: artemis_protocol_contract_id
+        description: "Immutable surrogate key: artemis_chain_id:contract_address (generated via JOIN)"
+        tests:
+          - not_null
+          - unique
+      - name: artemis_protocol_id
+        description: "Foreign key to protocols.artemis_protocol_id"
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Foreign key to chains.artemis_chain_id (obtained via JOIN, single source of truth)"
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name (natural key, preserved for queries)"
+      - name: vm_type
+        description: "VM type (natural key, preserved for validation)"
+      - name: contract_address
+        description: "Contract address (normalized to lowercase)"
+        tests:
+          - not_null
+      - name: contract_type
+        description: "Contract type (token, router, pool, etc.)"
+      - name: is_active
+        description: "Whether the contract is currently active"

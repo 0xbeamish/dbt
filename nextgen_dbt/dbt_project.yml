@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/applications/seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/chains/evm/ethereum/seeds"]
+seed-paths: ["seeds", "models/dimensions/applications/seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/chains/evm/ethereum/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -88,11 +88,25 @@ seeds:
   artemis_nextgen:
     +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
     +schema: SEEDS
+
+    # Legacy seed (backup)
     dim_applications_seed: {}
+
+    # Protocol dimensions seeds
+    protocols_seed:
+      +database: RAW
+      +schema: PROTOCOLS_METADATA
+    protocol_contracts_seed:
+      +database: RAW
+      +schema: PROTOCOLS_METADATA
+
+    # Chain metadata
     chains_seed:
       +database: RAW
       +schema: CHAINS_METADATA
     dim_chain_contract_addresses_seed: {}
+
+    # Other seeds
     ethereum_builder_tags:
       +database: RAW
       +schema: SEEDS

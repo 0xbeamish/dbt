@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: raw_protocol_contracts
+    description: "Raw view of protocol contracts seed with type casting"
+    columns:
+      - name: protocol
+        description: "Protocol identifier"
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name"
+        tests:
+          - not_null
+      - name: vm_type
+        description: "Virtual machine type"
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Contract address"
+        tests:
+          - not_null
