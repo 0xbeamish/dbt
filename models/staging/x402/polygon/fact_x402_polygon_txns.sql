@@ -3,7 +3,7 @@
         materialized="incremental",
         unique_key=["tx_hash", "event_index"],
         incremental_strategy="merge",
-        snowflake_warehouse="X402",
+        snowflake_warehouse="X402_SM",
         cluster_by=["date", "facilitator_address"],
         on_schema_change="append_new_columns"
     )

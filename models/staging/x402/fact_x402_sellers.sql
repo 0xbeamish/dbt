@@ -3,7 +3,7 @@
         materialized="incremental",
         unique_key=["seller_address", "receiver_address"],
         incremental_strategy="merge",
-        snowflake_warehouse="X402",
+        snowflake_warehouse="X402_MD",
         cluster_by=["seller_address", "receiver_address"],
         on_schema_change="append_new_columns"
     )

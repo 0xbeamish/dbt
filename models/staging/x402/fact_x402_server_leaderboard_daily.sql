@@ -1,7 +1,7 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="X402",
+        snowflake_warehouse="X402_SM",
         cluster_by=["sort_order"]
     )
 }}
