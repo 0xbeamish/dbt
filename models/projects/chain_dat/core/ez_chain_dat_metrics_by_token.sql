@@ -17,12 +17,13 @@
 
 {% set backfill_date = var("backfill_date", none) %}
 
+-- Note: This date_spine now includes weekends (previously filtered out with dayofweek not in (0,6))
+-- Weekends are needed for chart continuity and are forward-filled in all_dats_with_weekends CTE
 with date_spine as (
     select date
     from {{ ref('dim_date_spine') }}
     where date >= '2024-01-01'
-    and date <= to_date(sysdate())
-    and dayofweek(date) not in (0, 6)
+    and date <= dateadd(day, -1, to_date(sysdate()))  -- Exclude today to avoid incomplete data
 )
 
 -- Price CTEs
@@ -316,6 +317,39 @@ with date_spine as (
     select * from hype_dat
 )
 
+-- Create full date spine with all tokens (including weekends)
+, date_spine_with_tokens as (
+    select
+        ds.date,
+        t.token
+    from (
+        select date
+        from {{ ref('dim_date_spine') }}
+        where date >= '2024-01-01'
+        and date <= dateadd(day, -1, to_date(sysdate()))
+    ) ds
+    cross join (
+        select distinct token from all_dats
+    ) t
+)
+
+-- Forward fill weekend data to prevent chart line breaks
+, all_dats_with_weekends as (
+    select
+        dst.date,
+        dst.token,
+        last_value(case when all_dats.mc > 0 then all_dats.mc end) ignore nulls over (partition by dst.token order by dst.date rows between unbounded preceding and current row) as mc,
+        last_value(case when all_dats.fully_diluted_market_cap > 0 then all_dats.fully_diluted_market_cap end) ignore nulls over (partition by dst.token order by dst.date rows between unbounded preceding and current row) as fully_diluted_market_cap,
+        last_value(case when all_dats.nav > 0 then all_dats.nav end) ignore nulls over (partition by dst.token order by dst.date rows between unbounded preceding and current row) as nav,
+        last_value(case when all_dats.num_of_tokens > 0 then all_dats.num_of_tokens end) ignore nulls over (partition by dst.token order by dst.date rows between unbounded preceding and current row) as num_of_tokens,
+        coalesce(all_dats.share_volume, 0) as share_volume,  -- Don't forward fill volume, set to 0 on weekends
+        last_value(case when all_dats.historical_volatility > 0 then all_dats.historical_volatility end) ignore nulls over (partition by dst.token order by dst.date rows between unbounded preceding and current row) as historical_volatility,
+        last_value(case when all_dats.token_price > 0 then all_dats.token_price end) ignore nulls over (partition by dst.token order by dst.date rows between unbounded preceding and current row) as token_price,
+        last_value(case when all_dats.circulating_supply_native > 0 then all_dats.circulating_supply_native end) ignore nulls over (partition by dst.token order by dst.date rows between unbounded preceding and current row) as circulating_supply_native
+    from date_spine_with_tokens dst
+    left join all_dats on dst.date = all_dats.date and dst.token = all_dats.token
+)
+
 select
     date
     , token
@@ -339,6 +373,6 @@ select
     -- Supporting metrics
     , token_price
     , circulating_supply_native
-from all_dats
+from all_dats_with_weekends
 where true
 {{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `macros/utils/` folder contains reusable Jinja2 macros that standardize incremental processing patterns across all layers of the NextGen DBT pipeline. These macros encapsulate complex filtering logic, making models cleaner and ensuring consistent behavior across the codebase.
+The `macros/incremental/` folder contains reusable Jinja2 macros that standardize incremental processing patterns across all layers of the NextGen DBT pipeline. These macros encapsulate complex filtering logic, making models cleaner and ensuring consistent behavior across the codebase.
 
 **Key Benefits**:
 - ✅ **Standardization**: Single source of truth for incremental patterns
@@ -17,7 +17,7 @@ The `macros/utils/` folder contains reusable Jinja2 macros that standardize incr
 | Macro | Purpose | Used By |
 |-------|---------|---------|
 | `chain_aware_incremental_filter` | Chain-aware + hash-based filtering | Unified, Core layers |
-| `incremental_processing` | Simple date-based filtering | Bronze, Silver, Gold layers |
+| `date_based_incremental_filter` | Simple date-based filtering | Bronze, Silver, Gold layers |
 | `hash_based_incremental_filter` | Pure hash-based change detection | Bronze, Silver, Gold layers |
 | `test_mode_filter` | Limit data for testing/development | RAW, Gold layers |
 
@@ -25,7 +25,7 @@ The `macros/utils/` folder contains reusable Jinja2 macros that standardize incr
 
 ## 1. chain_aware_incremental_filter
 
-**Location**: `macros/utils/chain_aware_incremental_filter.sql`
+**Location**: `macros/incremental/chain_aware_incremental_filter.sql`
 
 **Purpose**: Combines chain-aware logic (new chains get full load) with optional hash-based filtering (existing chains skip unchanged records). This is the **most powerful** macro, used in Unified and Core layers where cross-chain processing occurs.
 
@@ -211,16 +211,16 @@ where {{ chain_aware_incremental_filter('gt', 'transaction_hash') }}
 
 ---
 
-## 2. incremental_processing
+## 2. date_based_incremental_filter
 
-**Location**: `macros/utils/incremental_processing.sql`
+**Location**: `macros/incremental/date_based_incremental_filter.sql`
 
 **Purpose**: Simple date-based incremental filtering using `max(date)` from target table. Used in Bronze, Silver, and Gold layers for models that don't require hash-based filtering.
 
 ### Signature
 
 ```jinja
-{{ incremental_processing(
+{{ date_based_incremental_filter(
     date_column='block_date',
     target_table=this,
     lookback_days=3
@@ -259,7 +259,7 @@ block_date >= dateadd(day, -3, (select max(block_date) from {{ this }}))
 -- chains/evm/ethereum/flipside/silver/silver_ethereum_transactions.sql
 select *
 from {{ ref("bronze_ethereum_transactions") }}
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -271,7 +271,7 @@ where {{ incremental_processing(
 -- chains/evm/ethereum/flipside/gold/gold_ethereum_events.sql
 select *
 from {{ ref("silver_ethereum_events") }}
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -287,7 +287,7 @@ and {{ test_mode_filter(
 -- Raw layer with 5-day lookback
 select *
 from source_table
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_timestamp',
     lookback_days=5
 ) }}
@@ -303,7 +303,7 @@ where {{ incremental_processing(
 
 ## 3. hash_based_incremental_filter
 
-**Location**: `macros/utils/hash_based_incremental_filter.sql`
+**Location**: `macros/incremental/hash_based_incremental_filter.sql`
 
 **Purpose**: Pure change detection using hash comparison. Filters out records where `(unique_key, hash)` already exists in target table. Used in Bronze, Silver, and Gold layers for efficient incremental processing.
 
@@ -368,7 +368,7 @@ select
         coalesce(miner, '')
     )) as source_row_hash
 from {{ ref("raw_ethereum_blocks") }}
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -390,7 +390,7 @@ select
         coalesce(topics, '')
     )) as source_row_hash
 from {{ ref("raw_ethereum_events") }}
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -408,7 +408,7 @@ select *
 from upstream_table
 where
     -- Step 1: Date filter (performance optimization)
-    {{ incremental_processing(
+    {{ date_based_incremental_filter(
         date_column='block_date',
         lookback_days=3
     ) }}
@@ -431,7 +431,7 @@ where
 
 ## 4. test_mode_filter
 
-**Location**: `macros/utils/test_mode_filter.sql`
+**Location**: `macros/incremental/test_mode_filter.sql`
 
 **Purpose**: Limit data to recent dates during development/testing. Enabled via `--vars '{"test_mode": true}'` flag. Used in RAW and Gold layers for rapid development cycles.
 
@@ -507,7 +507,7 @@ where {{ test_mode_filter(
 -- chains/evm/ethereum/flipside/gold/gold_ethereum_events.sql
 select *
 from {{ ref("silver_ethereum_events") }}
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -564,10 +564,10 @@ dbt build --select "+core.evm.*" --vars '{"test_mode": true}'
 |----------|-------------------|-----------|
 | Unified layer (cross-chain) | `chain_aware_incremental_filter` | New chains need full load, existing chains need incremental |
 | Core layer (business logic) | `chain_aware_incremental_filter` | Inherits chain-aware logic, supports two-stage hashing |
-| Bronze/Silver/Gold (single-chain) | `incremental_processing` + `hash_based_incremental_filter` | Combine date (performance) + hash (change detection) |
+| Bronze/Silver/Gold (single-chain) | `date_based_incremental_filter` + `hash_based_incremental_filter` | Combine date (performance) + hash (change detection) |
 | Aggregate models | `chain_aware_incremental_filter(hash_column=none)` | Date-only filtering (no hash) |
 | RAW layer | `test_mode_filter` | Development support |
-| Gold layer (final) | `incremental_processing` + `test_mode_filter` | Incremental + development support |
+| Gold layer (final) | `date_based_incremental_filter` + `test_mode_filter` | Incremental + development support |
 
 ### Macro Feature Matrix
 
@@ -599,7 +599,7 @@ dbt build --select "+core.evm.*" --vars '{"test_mode": true}'
 
 with source_data as (
     select * from {{ ref("raw_ethereum_transactions") }}
-    where {{ incremental_processing(
+    where {{ date_based_incremental_filter(
         date_column='block_timestamp',  -- RAW uses timestamp
         lookback_days=3
     ) }}
@@ -633,7 +633,7 @@ where {{ hash_based_incremental_filter(
 
 select *
 from {{ ref("bronze_ethereum_transactions") }}
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_date',
     lookback_days=3
 ) }}
@@ -811,7 +811,7 @@ where {{ chain_aware_incremental_filter(
 ```sql
 where
     -- Step 1: Date filter (reduce scan to 3 days)
-    {{ incremental_processing(
+    {{ date_based_incremental_filter(
         date_column='block_date',
         lookback_days=3
     ) }}
@@ -939,7 +939,9 @@ where {{ test_mode_filter(
 
 ## Related Documentation
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture
+- [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture and directory structure
 - [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Data flow with macro usage examples
 - [OVERVIEW.md](./OVERVIEW.md) - Key system features (chain-aware, hash-based)
+- [INCREMENTAL_STRATEGY.md](./INCREMENTAL_STRATEGY.md) - Detailed incremental loading strategies
+- [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) - Architectural design decisions
 - [DIMENSIONS.md](./DIMENSIONS.md) - Dimension tables (referenced in pricing enrichment)

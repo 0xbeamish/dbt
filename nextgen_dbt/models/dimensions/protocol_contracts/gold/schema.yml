@@ -1,0 +1,151 @@
+version: 2
+
+models:
+  - name: gold_protocol_contracts
+    description: "Gold layer: Unified protocol contract and special address registry with full historical tracking (SCD Type 2). Contains all protocol-associated addresses: smart contracts (tokens, pools, routers, bridges, vaults), treasury addresses, and special-purpose addresses (fee collectors, multisigs, pegkeepers). Enables joining to protocols dimension via artemis_protocol_id."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_current_contracts
+          combination_of_columns:
+            - artemis_protocol_contract_id
+          config:
+            where: "is_current = true"
+            severity: error
+            error_if: ">= 1"
+            warn_if: ">= 1"
+          meta:
+            description: "Ensures only one current version exists per artemis_protocol_contract_id. Critical for SCD Type 2 integrity."
+    columns:
+      - name: artemis_protocol_contract_id
+        description: "Immutable surrogate key (constant across SCD2 versions): artemis_chain_id:contract_address. Use this for JOINs and as the unique identifier for contracts."
+        tests:
+          - not_null
+
+      - name: artemis_protocol_id
+        description: "Foreign key to protocols.artemis_protocol_id (immutable surrogate key). Use for joins to protocols dimension."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('gold_protocols')
+              field: artemis_protocol_id
+              where: "is_current = true"
+
+      - name: protocol_code
+        description: "Natural business key for protocol (e.g., 'circle', 'tether', 'mento')"
+        tests:
+          - not_null
+
+      - name: protocol_name
+        description: "Human-readable protocol name (denormalized from protocols dimension for convenience)"
+
+      - name: artemis_chain_id
+        description: "Foreign key to chains.artemis_chain_id (immutable surrogate key)"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('gold_chains_metadata')
+              field: artemis_chain_id
+              where: "is_current = true"
+
+      - name: chain
+        description: "Chain name for human readability"
+        tests:
+          - not_null
+
+      - name: vm_type
+        description: "Virtual machine type (evm, svm, move)"
+        tests:
+          - not_null
+
+      - name: contract_address
+        description: "Contract address (lowercase normalized)"
+        tests:
+          - not_null
+
+      - name: change_id
+        description: "Unique identifier for this contract version"
+        tests:
+          - not_null
+          - unique
+
+      - name: protocol_contract_sk
+        description: "Version-specific surrogate key (unique per SCD2 version)"
+        tests:
+          - not_null
+      - name: contract_type
+        description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, pegkeeper)"
+        tests:
+          - accepted_values:
+              values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper']
+      - name: contract_subtype
+        description: "Level 2 classification - How it's IMPLEMENTED. For tokens: erc20/erc721/erc1155/spl_token. For bridges: wormhole/layerzero_oft/circle_cctp/stargate/axelar. For treasuries: reserve/primary_reserve/minter/protocol_owned_liquidity."
+      - name: asset_class
+        description: "Level 3 classification - Economic FUNCTION (tokens only). Values: stablecoin, governance_token, lp_token, wrapped_token, yield_bearing, rwa, utility_token, memecoin, synthetic, rebasing, nft_token. NULL for non-tokens."
+      - name: token_symbol
+        description: "Token symbol (for token contracts)"
+      - name: token_name
+        description: "Token name (for token contracts)"
+      - name: decimals
+        description: "Token decimals (for token contracts)"
+      - name: deployment_block
+        description: "Block number where contract was deployed"
+      - name: deployment_date
+        description: "Date when contract was deployed"
+      - name: deployment_tx_hash
+        description: "Transaction hash of deployment"
+      - name: deployer_address
+        description: "Address that deployed the contract"
+      - name: description
+        description: "Human-readable description of the contract"
+      - name: parent_contract_address
+        description: "Self-referential FK: Parent contract address for relationships. Examples: Bridge → Token (bridge references its token), Treasury → Token (treasury references the token it backs). NULL if no parent relationship."
+      - name: destination_chain_id
+        description: "For bridges only: Foreign key to chains.artemis_chain_id of destination chain. NULL for non-bridges."
+      - name: destination_chain
+        description: "For bridges only: Destination chain name (natural key). NULL for non-bridges."
+      - name: destination_vm_type
+        description: "For bridges only: Destination chain VM type. NULL for non-bridges."
+      - name: bridge_direction
+        description: "For bridges only: Direction of bridge flow (inbound, outbound, bidirectional). NULL for non-bridges."
+      - name: is_proxy
+        description: "Whether this is a proxy contract"
+      - name: implementation_address
+        description: "Implementation address (for proxy contracts)"
+      - name: is_active
+        description: "Whether the contract is currently active"
+        tests:
+          - not_null
+      - name: deprecated_date
+        description: "Date when contract was deprecated"
+      - name: replacement_contract_id
+        description: "Contract ID of replacement (if deprecated)"
+      - name: source_system
+        description: "Source system: seed, manual, automated_discovery"
+      - name: source_identifier
+        description: "Identifier from source system"
+      - name: first_observed_run_id
+        description: "Pipeline run ID when first observed"
+      - name: effective_start_ts
+        description: "When this version became effective"
+        tests:
+          - not_null
+      - name: effective_end_ts
+        description: "When this version stopped being effective"
+        tests:
+          - not_null
+      - name: is_current
+        description: "Whether this is the current/active version"
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "When this record was ingested"
+        tests:
+          - not_null
+      - name: updated_at
+        description: "When this record was last updated"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "Hash of mutable attributes for change detection"
+        tests:
+          - not_null

@@ -17,10 +17,24 @@ Dimensions provide:
 ```
 models/dimensions/
 ├── chains/                           # Chain metadata (SCD Type 2)
-│   ├── raw/raw_chains_metadata.sql      # Source: chains_seed (dbt seed or external)
+│   ├── raw/raw_chains_metadata.sql
 │   ├── bronze/bronze_chains_metadata.sql
 │   ├── silver/silver_chains_metadata.sql
-│   └── gold/dim_chains.sql          # FINAL: GOLD.CHAINS_METADATA.chains
+│   └── gold/gold_chains_metadata.sql     # FINAL: GOLD.CHAIN_METADATA.chains
+│
+├── protocols/                        # Protocol metadata (SCD Type 2)
+│   ├── seeds/protocols_seed.csv          # Source: protocol definitions
+│   ├── raw/raw_protocols.sql
+│   ├── bronze/bronze_protocols.sql
+│   ├── silver/silver_protocols.sql
+│   └── gold/gold_protocols.sql           # FINAL: GOLD.PROTOCOL_METADATA.protocols
+│
+├── protocol_contracts/               # Protocol contract addresses (SCD Type 2)
+│   ├── seeds/protocol_contracts_seed.csv # Source: contract definitions
+│   ├── raw/raw_protocol_contracts.sql
+│   ├── bronze/bronze_protocol_contracts.sql
+│   ├── silver/silver_protocol_contracts.sql
+│   └── gold/gold_protocol_contracts.sql  # FINAL: GOLD.PROTOCOL_METADATA.protocol_contracts
 │
 ├── coingecko_token_contracts/       # Token contract addresses by chain
 │   ├── raw/
@@ -32,48 +46,34 @@ models/dimensions/
 │   ├── silver/silver_chain_contract_addresses_map.sql
 │   └── gold/coingecko_contract_metadata.sql  # FINAL: GOLD.COINGECKO_TOKEN_CONTRACTS.contract_metadata
 │
-├── coingecko_token_prices/          # Token pricing data
-│   ├── raw/                          # CoinGecko API snapshots
-│   │   ├── raw_coingecko_metrics_snapshots.sql
-│   │   ├── raw_coingecko_token_prices.sql
-│   │   ├── raw_coingecko_token_market_caps.sql
-│   │   ├── raw_coingecko_token_volumes.sql
-│   │   └── raw_coingecko_token_circulating_supply.sql
-│   ├── bronze/                       # Normalization + deduplication
-│   │   ├── bronze_coingecko_historical_metrics.sql
-│   │   ├── bronze_coingecko_latest_metrics_deduplicated_v2.sql
-│   │   ├── bronze_coingecko_prices_today.sql
-│   │   └── bronze_coingecko_prices_yesterday.sql
-│   ├── silver/                       # Unified pricing view
-│   │   ├── silver_coingecko_token_unified.sql       # By coingecko_id
-│   │   └── silver_coingecko_token_unified_by_chain.sql  # By chain + contract
-│   ├── gold/                         # Production pricing tables
-│   │   ├── daily_token_prices_by_id.sql    # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_id
-│   │   └── daily_token_prices_by_chain.sql # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_chain
-│   └── agents/                       # Diagnostic and analysis queries
-│       ├── diagnostics/
-│       └── performance/
-│
-└── applications/                     # Application/protocol metadata (SCD Type 2)
-    ├── raw/
-    │   ├── raw_applications_seed.sql
-    │   └── raw_applications_manual.sql
-    ├── bronze/
-    │   ├── bronze_applications_seed.sql
-    │   └── bronze_applications_manual.sql
-    ├── silver/
-    │   ├── silver_applications_seed.sql
-    │   └── silver_applications_manual.sql
-    └── gold/dim_applications.sql     # FINAL: dim_applications
+└── coingecko_token_prices/          # Token pricing data
+    ├── raw/                          # CoinGecko API snapshots
+    │   ├── raw_coingecko_metrics_snapshots.sql
+    │   ├── raw_coingecko_token_prices.sql
+    │   ├── raw_coingecko_token_market_caps.sql
+    │   ├── raw_coingecko_token_volumes.sql
+    │   └── raw_coingecko_token_circulating_supply.sql
+    ├── bronze/                       # Normalization + deduplication
+    │   ├── bronze_coingecko_historical_metrics.sql
+    │   ├── bronze_coingecko_latest_metrics_deduplicated_v2.sql
+    │   ├── bronze_coingecko_prices_today.sql
+    │   └── bronze_coingecko_prices_yesterday.sql
+    ├── silver/                       # Unified pricing view
+    │   ├── silver_coingecko_token_unified.sql       # By coingecko_id
+    │   └── silver_coingecko_token_unified_by_chain.sql  # By chain + contract
+    ├── gold/                         # Production pricing tables
+    │   ├── daily_token_prices_by_id.sql    # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_id
+    │   └── daily_token_prices_by_chain.sql # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_chain
+    └── agents/                       # Diagnostic and analysis queries; agentic helper documentation, etc.
 ```
 
 ---
 
 ## Key Dimension Tables
 
-### 1. dim_chains
+### 1. gold_chains_metadata (chains)
 
-**Location**: `GOLD.CHAINS_METADATA.chains`
+**Location**: `GOLD.CHAIN_METADATA.chains`
 **Type**: SCD Type 2 (tracks historical changes)
 **Purpose**: Authoritative source for chain metadata
 
@@ -96,14 +96,14 @@ models/dimensions/
 **SCD Type 2 Pattern**:
 ```sql
 -- Current chains only
-select * from dim_chains where is_current = true
+select * from GOLD.CHAINS_METADATA.chains where is_current = true
 
 -- Historical view (all versions)
-select * from dim_chains order by artemis_chain_id, effective_start_ts
+select * from GOLD.CHAINS_METADATA.chains order by artemis_chain_id, effective_start_ts
 
 -- Point-in-time query
 select *
-from dim_chains
+from GOLD.CHAINS_METADATA.chains
 where effective_start_ts <= '2024-01-01'
   and (effective_end_ts > '2024-01-01' or effective_end_ts is null)
 ```
@@ -133,10 +133,161 @@ These values are stored directly in fact tables for query convenience (avoids jo
 
 ---
 
-### 2. coingecko_contract_metadata
+### 2. protocols
+
+**Location**: `GOLD.PROTOCOL_METADATA.protocols`
+**Type**: SCD Type 2 (tracks historical changes)
+**Purpose**: Centralized protocol metadata (names, types, external IDs)
+
+**Replaces**: `dim_all_apps_gold` with enhanced metadata and true IDs
+
+**Key Columns**:
+- `artemis_protocol_id` (VARCHAR) - Immutable protocol identifier for PK/FK relationships
+- `protocol_code` (VARCHAR) - Human-readable protocol code (e.g., 'circle', 'uniswap')
+- `protocol_name` (VARCHAR) - Display name (e.g., 'Circle', 'Uniswap')
+- `protocol_type` (VARCHAR) - Protocol type (e.g., 'stablecoin', 'dex', 'lending')
+- `category_code` (VARCHAR) - Category classification
+- `subcategory_code` (VARCHAR) - Subcategory classification
+- `coingecko_id` (VARCHAR) - CoinGecko identifier for pricing
+- `defillama_protocol_id` (VARCHAR) - DeFiLlama identifier
+- `website_url` (VARCHAR) - Protocol website
+- `icon_url` (VARCHAR) - Protocol icon URL
+- `description` (TEXT) - Protocol description
+- `is_visible` (BOOLEAN) - Whether visible in UI
+- `is_current` (BOOLEAN) - SCD Type 2 current row indicator
+- `effective_start_ts` (TIMESTAMP) - When this version became effective
+- `effective_end_ts` (TIMESTAMP) - When this version was superseded
+
+**Usage in Pipeline**:
+- **Protocol enrichment**: Joined by `artemis_protocol_id` to enrich protocol contracts
+- **External integrations**: `coingecko_id` and `defillama_protocol_id` for pricing/TVL data
+- **UI/Reporting**: Display names, icons, descriptions for user-facing applications
+
+**Example Query**:
+```sql
+-- Get all stablecoin protocols
+SELECT
+    protocol_code,
+    protocol_name,
+    coingecko_id,
+    defillama_protocol_id
+FROM GOLD.PROTOCOL_METADATA.protocols
+WHERE category_code = 'stablecoin'
+  AND is_current = true
+ORDER BY protocol_name;
+```
+
+---
+
+### 3. protocol_contracts
+
+**Location**: `GOLD.PROTOCOL_METADATA.protocol_contracts`
+**Type**: SCD Type 2 (tracks historical changes)
+**Purpose**: Unified registry of all protocol-associated addresses (tokens, bridges, treasuries, pools, etc.)
+
+**Replaces**: Legacy per-chain stablecoin contract tables (19+ separate tables) and protocol special addresses dimension
+
+**Key Columns**:
+  - `artemis_protocol_contract_id` (VARCHAR) - Immutable identifier: `{chain_id}:{contract_address}`
+  - `artemis_chain_id` (VARCHAR) - FK to chains dimension
+  - `artemis_protocol_id` (VARCHAR) - FK to protocols dimension
+  - `chain` (VARCHAR) - Chain name
+  - `vm_type` (VARCHAR) - VM type from chain
+  - `contract_address` (VARCHAR) - Contract address (lowercased)
+  - `protocol_code` (VARCHAR) - Protocol code (natural key)
+  - `protocol_name` (VARCHAR) - Protocol display name (denormalized)
+- **Three-tier classification**:
+  - `contract_type` (VARCHAR) - Level 1: token, bridge, treasury, pool, router, vault, etc.
+  - `contract_subtype` (VARCHAR) - Level 2: erc20, erc721, reserve, liquidity_pool, etc.
+  - `asset_class` (VARCHAR) - Level 3: stablecoin, governance_token, utility_token, etc. (NULL for non-tokens)
+- **Token metadata**:
+  - `token_symbol` (VARCHAR) - Token symbol
+  - `token_name` (VARCHAR) - Token name
+  - `decimals` (INTEGER) - Token decimals
+- **Bridge relationships**:
+  - `destination_chain_id` (VARCHAR) - FK to chains (for bridges only)
+  - `destination_chain` (VARCHAR) - Destination chain name
+  - `bridge_direction` (VARCHAR) - Bridge direction (inbound/outbound/bidirectional)
+- **Parent-child linking**:
+  - `parent_contract_address` (VARCHAR) - Links bridges→tokens, treasuries→tokens
+- **Deployment info**:
+  - `deployment_block` (BIGINT) - Block number deployed
+  - `deployment_date` (DATE) - Deployment date
+  - `deployment_tx_hash` (VARCHAR) - Deployment transaction hash
+  - `deployer_address` (VARCHAR) - Deployer address
+- **Contract metadata**:
+  - `is_proxy` (BOOLEAN) - Is proxy contract
+  - `implementation_address` (VARCHAR) - Implementation address (if proxy)
+  - `description` (TEXT) - Contract description
+- **Lifecycle tracking**:
+  - `is_active` (BOOLEAN) - Currently active
+  - `deprecated_date` (DATE) - When deprecated
+  - `replacement_contract_id` (VARCHAR) - Replacement contract
+- **SCD Type 2**:
+  - `is_current` (BOOLEAN) - Current version indicator
+  - `effective_start_ts` (TIMESTAMP) - Version effective date
+  - `effective_end_ts` (TIMESTAMP) - Version superseded date
+
+**Usage in Pipeline - Stablecoin Example**:
+```sql
+-- Filter token transfers to stablecoins only
+SELECT
+    t.transaction_hash,
+    t.from_address,
+    t.to_address,
+    t.amount_native,
+    pc.token_symbol,
+    pc.protocol_name
+FROM GOLD.EVM.fact_evm_token_transfers t
+INNER JOIN GOLD.PROTOCOL_METADATA.protocol_contracts pc
+    ON t.contract_address = pc.contract_address
+    AND t.artemis_chain_id = pc.artemis_chain_id
+    AND pc.is_current = true
+WHERE pc.asset_class = 'stablecoin'
+  AND t.block_date >= '2024-01-01';
+
+-- Replaces 9 jobs per chain × 20 chains = 180 separate legacy stablecoin jobs!
+```
+
+**Three-Tier Classification Examples**:
+```sql
+-- Level 1: All tokens
+WHERE contract_type = 'token'
+
+-- Level 2: All ERC-20 tokens
+WHERE contract_subtype = 'erc20'
+
+-- Level 3: All stablecoins
+WHERE asset_class = 'stablecoin'
+```
+
+**Parent-Child Relationship Example**:
+```sql
+-- Find all bridges for USDC
+SELECT
+    bridge.contract_address as bridge_address,
+    bridge.destination_chain,
+    token.token_symbol,
+    token.contract_address as token_address
+FROM GOLD.PROTOCOL_METADATA.protocol_contracts bridge
+INNER JOIN GOLD.PROTOCOL_METADATA.protocol_contracts token
+    ON bridge.parent_contract_address = token.contract_address
+    AND bridge.artemis_chain_id = token.artemis_chain_id
+WHERE bridge.contract_type = 'bridge'
+  AND token.token_symbol = 'USDC'
+  AND bridge.is_current = true
+  AND token.is_current = true;
+```
+
+**Treasury/Special Addresses**:
+Legacy "premint" addresses are now `contract_type = 'treasury'` with `contract_subtype = 'reserve'`.
+
+---
+
+### 4. coingecko_contract_metadata
 
 **Location**: `GOLD.COINGECKO_TOKEN_CONTRACTS.contract_metadata`
-**Type**: View (always reflects current state)
+**Type**: View (always reflects current state - created off of materialized silver table)
 **Purpose**: Maps CoinGecko token IDs to contract addresses per chain
 
 **Key Columns**:
@@ -174,7 +325,7 @@ left join daily_token_prices_by_chain p
 
 ---
 
-### 3. daily_token_prices_by_id
+### 5. daily_token_prices_by_id
 
 **Location**: `GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_id`
 **Type**: Incremental table
@@ -193,7 +344,7 @@ left join daily_token_prices_by_chain p
 **Clustering**: `["date", "coingecko_id"]`
 
 **When to Use**:
-- You already have `coingecko_id` (e.g., from `dim_chains.coingecko_id`)
+- You already have `coingecko_id` (e.g., from `gold_chains_metadata.coingecko_id`)
 - Token-level analysis that doesn't care about specific chains
 - Native token pricing (ETH, AVAX, BNB, etc.)
 
@@ -202,13 +353,13 @@ left join daily_token_prices_by_chain p
 
 **Example Usage**:
 ```sql
--- Price native transfers using coingecko_id from dim_chains
+-- Price native transfers using coingecko_id from gold_chains_metadata
 select
     nt.*,
     p.price as native_token_price_usd,
     nt.amount_native * p.price as amount_usd
 from fact_evm_native_transfers nt
-inner join dim_chains c
+inner join gold_chains_metadata c
     on nt.artemis_chain_id = c.artemis_chain_id
     and c.is_current = true
 left join daily_token_prices_by_id p
@@ -223,7 +374,7 @@ left join daily_token_prices_by_id p
 
 ---
 
-### 4. daily_token_prices_by_chain
+### 6. daily_token_prices_by_chain
 
 **Location**: `GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_chain`
 **Type**: Incremental table
@@ -271,35 +422,6 @@ left join daily_token_prices_by_chain p
 - Deduplicates with `max()` aggregations grouped by `(date, chain, contract_address)`
 - Handles dimension table updates gracefully
 
----
-
-### 5. dim_applications
-
-**Location**: `dim_applications` (schema TBD)
-**Type**: SCD Type 2 (tracks historical changes)
-**Purpose**: Application and protocol metadata
-
-**Key Columns**:
-- `application_id` (VARCHAR) - Immutable application identifier
-- `app_name` (VARCHAR) - Application name
-- `category_code` (VARCHAR) - Application category
-- `sub_category_code` (VARCHAR) - Sub-category
-- `coingecko_id` (VARCHAR) - CoinGecko identifier for token pricing
-- `defillama_protocol_id` (VARCHAR) - DeFiLlama identifier
-- `token_symbol` (VARCHAR) - Application token symbol
-- `website_url` (VARCHAR) - Application website
-- `is_visible` (BOOLEAN) - Whether application is visible in UI
-- `is_current` (BOOLEAN) - SCD Type 2 current row indicator
-- `effective_start_ts` (TIMESTAMP) - When this version became effective
-- `effective_end_ts` (TIMESTAMP) - When this version was superseded
-
-**Usage**:
-- Protocol-level analysis and reporting
-- Token identification and filtering
-- Integration with external data sources (CoinGecko, DeFiLlama)
-
----
-
 ## Data Sourcing Patterns
 
 ### Pattern 1: Seed-Based Dimensions (chains, applications)
@@ -338,6 +460,7 @@ left join daily_token_prices_by_chain p
    - `raw_coingecko_metrics_snapshots` (latest prices)
    - `raw_coingecko_token_prices` (historical prices)
    - Raw JSON unpacking (slow for full refresh)
+   - Blocked from full refresh
 
 2. **BRONZE**: Deduplication + normalization
    - Handle overlapping snapshots (historical + latest)
@@ -354,114 +477,6 @@ left join daily_token_prices_by_chain p
 
 ---
 
-## Join Patterns
-
-### Pattern 1: Enrich Bronze with Chain Metadata
-
-**Pattern applies to ALL providers** (Flipside, Dune, Goldsky):
-
-```sql
--- Bronze layer: Inject artemis_chain_id and vm_type
--- Example: Ethereum (Flipside)
-select
-    t.*,
-    c.artemis_chain_id,  -- 'eip155:1'
-    c.vm_type            -- 'evm'
-from bronze_ethereum_transactions t
-cross join (
-    select artemis_chain_id, vm_type
-    from dim_chains
-    where chain = 'ethereum'
-      and vm_type = 'evm'
-      and is_current = true
-) c
-
--- Same pattern for Kaia (Dune)
-select
-    t.*,
-    c.artemis_chain_id,  -- 'eip155:8217'
-    c.vm_type            -- 'evm'
-from bronze_kaia_transactions t
-cross join (
-    select artemis_chain_id, vm_type
-    from dim_chains
-    where chain = 'kaia'
-      and vm_type = 'evm'
-      and is_current = true
-) c
-
--- Same pattern for Abstract (Goldsky)
-select
-    t.*,
-    c.artemis_chain_id,  -- 'eip155:2741'
-    c.vm_type            -- 'evm'
-from bronze_abstract_transactions t
-cross join (
-    select artemis_chain_id, vm_type
-    from dim_chains
-    where chain = 'abstract'
-      and vm_type = 'evm'
-      and is_current = true
-) c
-```
-
-**Key Point**: The join pattern is identical across all 3 providers. Only the `chain` filter value changes.
-
-### Pattern 2: Price Native Transfers
-
-```sql
--- Use coingecko_id from dim_chains for native token pricing
-select
-    nt.transaction_hash,
-    nt.amount_native,
-    p.price as eth_price_usd,
-    nt.amount_native * p.price as amount_usd
-from fact_evm_native_transfers nt
-inner join dim_chains c
-    on nt.artemis_chain_id = c.artemis_chain_id
-    and c.is_current = true
-left join daily_token_prices_by_id p
-    on c.coingecko_id = p.coingecko_id
-    and nt.block_date = p.date
-```
-
-### Pattern 3: Price Token Transfers
-
-```sql
--- Use chain + contract_address for token pricing
-select
-    tt.transaction_hash,
-    tt.contract_address,
-    tt.amount_raw,
-    p.decimals,
-    p.symbol,
-    p.price as token_price_usd,
-    (tt.amount_raw / pow(10, p.decimals)) * p.price as amount_usd
-from fact_evm_token_transfers tt
-left join daily_token_prices_by_chain p
-    on tt.chain = p.chain
-    and tt.contract_address = p.contract_address
-    and tt.block_date = p.date
-```
-
-### Pattern 4: Lookup Token Metadata
-
-```sql
--- Get token symbol and decimals via contract address
-select
-    tt.transaction_hash,
-    tt.contract_address,
-    cm.symbol,
-    cm.decimals,
-    tt.amount_raw / pow(10, cm.decimals) as amount_native
-from fact_evm_token_transfers tt
-left join coingecko_contract_metadata cm
-    on tt.contract_address = cm.contract_address
-    and tt.chain = cm.chain
-```
-
----
-
 ## Performance Considerations
 
 ### 1. Dimension Table Materialization
@@ -471,14 +486,14 @@ left join coingecko_contract_metadata cm
 - Pattern: When freshness > storage cost
 
 **Incremental Tables (Historical + Current)**:
-- `dim_chains`: SCD Type 2 tracking
+- `gold_chains_metadata`: SCD Type 2 tracking
 - `daily_token_prices_by_id`: Large historical dataset
 - `daily_token_prices_by_chain`: Large historical dataset
 - Pattern: When storage + query performance > freshness
 
 ### 2. Clustering Strategies
 
-**dim_chains**:
+**gold_chains_metadata**:
 - No explicit clustering (small table, <1000 rows)
 - SCD queries use `is_current` filter (indexed)
 
@@ -493,7 +508,7 @@ left join coingecko_contract_metadata cm
 ### 3. Join Optimization
 
 **Broadcast Joins** (small dimensions):
-- `dim_chains` (broadcast to all nodes)
+- `gold_chains_metadata` (broadcast to all nodes)
 - `coingecko_contract_metadata` (view, relatively small)
 
 **Partition-Aligned Joins** (large dimensions):
@@ -575,13 +590,13 @@ is_current            -- Boolean flag for current version
 
 **Current State Query**:
 ```sql
-select * from dim_chains where is_current = true
+select * from GOLD.CHAINS_METADATA.CHAINS where is_current = true
 ```
 
 **Point-in-Time Query**:
 ```sql
 select *
-from dim_chains
+from GOLD.CHAINS_METADATA.CHAINS
 where effective_start_ts <= '2024-01-01'
   and (effective_end_ts > '2024-01-01' or effective_end_ts is null)
 ```
@@ -605,7 +620,7 @@ The following dimension tables are **external references** (not in dbt lineage):
    - Status: Currently external, **will be migrated to GOLD.COINGECKO_TOKEN_PRICES**
 
 3. **chains_seed** (source table)
-   - Used by: `dim_chains` pipeline
+   - Used by: `gold_chains_metadata` pipeline
    - Purpose: Chain metadata seed data
    - Status: External reference (not managed by dbt)
 
@@ -622,7 +637,7 @@ See: `/Users/chris/Projects/dbt/nextgen_dbt/models/core/evm/agents/roadmaps/EXTE
 ```yaml
 # models/dimensions/chains/gold/schema.yml
 models:
-  - name: dim_chains
+  - name: gold_chains_metadata
     columns:
       - name: artemis_chain_id
         tests:
@@ -642,7 +657,7 @@ select
     artemis_chain_id,
     count(*) as version_count,
     sum(case when is_current then 1 else 0 end) as current_count
-from dim_chains
+from GOLD.CHAINS_METADATA.CHAINS
 group by artemis_chain_id
 having current_count != 1  -- Should always be exactly 1
 ```
@@ -656,7 +671,7 @@ select
     datediff(day, min(date), max(date)) as days_span,
     count(distinct date) as days_with_data,
     days_span - days_with_data + 1 as missing_days
-from daily_token_prices_by_id
+from GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_id
 group by coingecko_id
 having missing_days > 0
 ```
@@ -667,7 +682,7 @@ having missing_days > 0
 
 ### Design Goal: Provider-Agnostic Dimensions
 
-**Principle**: Dimension tables (especially `dim_chains`) must work identically across all blockchain data providers without provider-specific logic.
+**Principle**: Dimension tables (especially `GOLD.CHAINS_METADATA.CHAINS`) must work identically across all blockchain data providers without provider-specific logic.
 
 ### Production Validation (3 Providers)
 
@@ -690,15 +705,10 @@ having missing_days > 0
 **Answer**: No. L2-specific fields (`l1_fee`, `l1_transaction_metadata`) are handled at the **fact table level**, not in dimensions.
 
 **Dimension Perspective**:
-- Both L1 and L2 chains have the same `dim_chains` schema
+- Both L1 and L2 chains have the same `gold_chains_metadata` schema
 - Both use `artemis_chain_id` as immutable identifier
 - Both use `coingecko_id` for pricing native tokens
 - L1/L2 distinction is captured in chain attributes (e.g., `is_l2` flag) but doesn't affect join patterns
-
-**Fact Table Perspective**:
-- L2 chains populate `l1_fee` and `l1_transaction_metadata` at Bronze layer
-- L1 chains NULL-pad these fields
-- Unified schema accommodates both without separate dimension tables
 
 ### Key Learnings from Multi-Provider Migration
 
@@ -706,19 +716,14 @@ having missing_days > 0
    - `artemis_chain_id` provides stable reference across all providers
    - Example: Ethereum always `eip155:1` whether from Flipside, Dune, or Goldsky
 
-2. **Provider Differences Isolated to Bronze**:
-   - Gas price units differ (Gwei vs Wei) → Bronze normalizes
-   - Address formats differ → Bronze lowercases
-   - Dimension joins remain identical
-
-3. **Shared Native Tokens**:
+2. **Shared Native Tokens**:
    - Abstract (L2) and Ethereum (L1) both use ETH → same `coingecko_id='ethereum'`
    - Dimension table handles this naturally via separate `artemis_chain_id` values
 
-4. **SCD Type 2 Works Across Providers**:
+3. **SCD Type 2 Works Across Providers**:
    - Chain metadata changes tracked historically
    - Provider changes don't break dimension history
-   - Example: If Abstract switches from Goldsky → QuickNode, `dim_chains` unchanged
+   - Example: If Abstract switches from Goldsky → QuickNode, `gold_chains_metadata` unchanged
 
 ---
 

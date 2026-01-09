@@ -8,7 +8,7 @@ This document provides practical guidance for implementing and maintaining incre
 
 | Layer | Strategy | Macro | Lookback | Example |
 |-------|----------|-------|----------|---------|
-| **RAW** | Timestamp | `incremental_processing` | 3-5 days | `where {{ incremental_processing('block_timestamp', lookback_days=5) }}` |
+| **RAW** | Timestamp | `date_based_incremental_filter` | 3-5 days | `where {{ date_based_incremental_filter('block_timestamp', lookback_days=5) }}` |
 | **BRONZE** | Hash + Unique Key | `hash_based_incremental_filter` | 3 days | `where {{ hash_based_incremental_filter(['tx_hash', 'event_index']) }}` |
 | **SILVER** | Hash Only | Manual `NOT IN` | 3 days | `where source_row_hash not in (select source_row_hash from {{ this }} where ...)` |
 | **GOLD** | **VIEW** (no incremental) | N/A | N/A | `materialized="view"` - views Silver layer, no filtering |
@@ -37,7 +37,7 @@ This document provides practical guidance for implementing and maintaining incre
 ) }}
 
 select * from {{ source("ETHEREUM_FLIPSIDE", "fact_blocks") }}
-where {{ incremental_processing(
+where {{ date_based_incremental_filter(
     date_column='block_timestamp',
     lookback_days=5
 ) }}
@@ -103,7 +103,7 @@ block_timestamp >= dateadd(day, -5, (select max(block_timestamp) from {{ this }}
 
 with raw_events as (
     select * from {{ ref("raw_ethereum_events") }}
-    where {{ incremental_processing(date_column='block_timestamp', lookback_days=3) }}
+    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=3) }}
 ),
 
 chain_assignment as (

@@ -100,7 +100,7 @@ with swap_metrics as (
                 UNION
                 SELECT distinct token from tvl
                 )
-    where date between '2020-03-01' and to_date(sysdate())
+    where date between '2020-03-01' and to_date(sysdate()) and token is not null
 )
 select
     date_token_spine.date

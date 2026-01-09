@@ -1,0 +1,96 @@
+version: 2
+
+models:
+  - name: gold_protocols
+    description: "Type 2 SCD dimension table for protocols. Tracks historical changes to protocol metadata."
+    columns:
+      - name: artemis_protocol_id
+        description: "Immutable Artemis protocol identifier (deterministic hash of protocol_code). Constant across all SCD2 versions for the same protocol. Used as PK/FK in fact tables."
+        tests:
+          - not_null
+
+      - name: protocol_code
+        description: "Protocol business identifier (e.g., 'uniswap', 'aave', 'compound')"
+        tests:
+          - not_null
+          # Note: protocol_code is NOT unique in SCD Type 2 (multiple historical versions allowed)
+          # Uniqueness is enforced by change_id (tested below)
+
+      - name: protocol_name
+        description: "Display name of the protocol"
+        tests:
+          - not_null
+
+      - name: protocol_type
+        description: "Type of protocol (e.g., 'dex', 'lending', 'bridge')"
+
+      - name: category_code
+        description: "Category classification code"
+
+      - name: subcategory_code
+        description: "Subcategory classification code"
+
+      - name: coingecko_id
+        description: "CoinGecko ID for protocol token pricing lookups"
+
+      - name: ecosystem_id
+        description: "Reference to ecosystem dimension"
+
+      - name: defillama_protocol_id
+        description: "DefiLlama protocol ID for TVL and metrics lookups"
+
+      - name: is_visible
+        description: "Whether protocol is visible in public interfaces"
+        tests:
+          - not_null
+
+      - name: token_symbol
+        description: "Protocol's native token symbol"
+
+      - name: updated_by
+        description: "User or system that last updated this protocol record"
+
+      - name: is_current
+        description: "Whether this is the current version of the protocol metadata (effective_end_ts = 9999-12-31)"
+        tests:
+          - not_null
+
+      - name: effective_start_ts
+        description: "Timestamp when this version of protocol metadata became effective"
+        tests:
+          - not_null
+
+      - name: effective_end_ts
+        description: "Timestamp when this version of protocol metadata stopped being effective (9999-12-31 for current)"
+        tests:
+          - not_null
+
+      - name: change_id
+        description: "Unique identifier for this specific change"
+        tests:
+          - not_null
+          - unique
+
+      - name: protocol_sk
+        description: "Version-specific surrogate key (includes change_ts). Unique per SCD2 version."
+        tests:
+          - not_null
+
+      - name: attribute_hash
+        description: "MD5 hash of all mutable attributes for change detection"
+        tests:
+          - not_null
+
+    # SCD Type 2 Integrity Tests
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_current_protocols
+          combination_of_columns:
+            - protocol_code
+          config:
+            where: "is_current = true"
+            severity: error
+            error_if: ">= 1"
+            warn_if: ">= 1"
+          meta:
+            description: "Ensures only one current version exists per protocol_code. Critical for SCD Type 2 integrity."

@@ -79,41 +79,41 @@ with source_data as (
 , forward_fill_data as (
     select
         date,
-        case 
+        case
             when num_of_shares = 0 then 0
-            else coalesce(num_of_shares, lag(num_of_shares) ignore nulls over (order by date)) 
+            else coalesce(num_of_shares, lag(num_of_shares) ignore nulls over (order by date))
         end as num_of_shares,
-        case 
+        case
             when num_of_tokens = 0 then 0
-            else coalesce(num_of_tokens, lag(num_of_tokens) ignore nulls over (order by date)) 
+            else coalesce(num_of_tokens, lag(num_of_tokens) ignore nulls over (order by date))
         end as num_of_tokens,
-        case 
+        case
             when convertible_debt = 0 then 0
-            else coalesce(convertible_debt, lag(convertible_debt) ignore nulls over (order by date)) 
+            else coalesce(convertible_debt, lag(convertible_debt) ignore nulls over (order by date))
         end as convertible_debt,
-        case 
+        case
             when convertible_debt_shares = 0 then 0
-            else coalesce(convertible_debt_shares, lag(convertible_debt_shares) ignore nulls over (order by date)) 
+            else coalesce(convertible_debt_shares, lag(convertible_debt_shares) ignore nulls over (order by date))
         end as convertible_debt_shares,
-        case 
+        case
             when non_convertible_debt = 0 then 0
-            else coalesce(non_convertible_debt, lag(non_convertible_debt) ignore nulls over (order by date)) 
+            else coalesce(non_convertible_debt, lag(non_convertible_debt) ignore nulls over (order by date))
         end as non_convertible_debt,
-        case 
+        case
             when warrents = 0 then 0
-            else coalesce(warrents, lag(warrents) ignore nulls over (order by date)) 
+            else coalesce(warrents, lag(warrents) ignore nulls over (order by date))
         end as warrents,
-        case 
+        case
             when warrent_shares = 0 then 0
-            else coalesce(warrent_shares, lag(warrent_shares) ignore nulls over (order by date)) 
+            else coalesce(warrent_shares, lag(warrent_shares) ignore nulls over (order by date))
         end as warrent_shares,
-        case 
+        case
             when latest_cash = 0 then 0
-            else coalesce(latest_cash, lag(latest_cash) ignore nulls over (order by date)) 
+            else coalesce(latest_cash, lag(latest_cash) ignore nulls over (order by date))
         end as latest_cash,
-        share_price_volume.price as share_price,
-        share_price_volume.volume as share_volume,
-        share_price_volume.historical_volatility as historical_volatility,
+        coalesce(share_price_volume.price, lag(share_price_volume.price) ignore nulls over (order by data_with_date_spine.date)) as share_price,
+        coalesce(share_price_volume.volume, lag(share_price_volume.volume) ignore nulls over (order by data_with_date_spine.date)) as share_volume,
+        coalesce(share_price_volume.historical_volatility, lag(share_price_volume.historical_volatility) ignore nulls over (order by data_with_date_spine.date)) as historical_volatility,
         token_price.price as token_price
     from data_with_date_spine
     left join share_price_volume using (date)

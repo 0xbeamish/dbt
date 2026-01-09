@@ -9,107 +9,12 @@
     )
 }}
 
-WITH cat AS (
-  SELECT DISTINCT
-         SERIES_TICKER AS report_ticker,
-         CATEGORY AS category
-  FROM {{ source("DLT_LANDING", "kalshi_market_metadata") }}
-  WHERE SERIES_TICKER IS NOT NULL
-),
-market_data_old AS (
-  SELECT
-    TO_DATE(f.value:date::string)  AS date,
-    f.value:report_ticker::string  AS report_ticker,
-    f.value:open_interest::number  AS open_interest,
-    f.value:daily_volume::number   AS daily_volume
-  FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t,
-       LATERAL FLATTEN(input => t.JSON_RAW) f
-  WHERE f.value:report_ticker IS NOT NULL
-),
-market_data_new AS (
-    SELECT
-        TO_DATE(t.JSON_RAW:date::STRING)   AS date,
-        t.JSON_RAW:report_ticker::STRING   AS report_ticker,
-        t.JSON_RAW:open_interest::NUMBER   AS open_interest,
-        t.JSON_RAW:daily_volume::NUMBER    AS daily_volume
-    FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t
-    WHERE t.JSON_RAW:date::VARCHAR IS NOT NULL
-    AND t.JSON_RAW:report_ticker IS NOT NULL
-),
-market_data AS (
-    SELECT * FROM market_data_old
-    UNION ALL
-    SELECT * FROM market_data_new
-),
-market_data_agg AS (
-  SELECT
-    date,
-    report_ticker,
-    SUM(daily_volume) AS daily_volume,
-    SUM(open_interest) AS open_interest
-  FROM market_data
-  GROUP BY 1, 2
-),
-trades_old AS (
-  SELECT 
-    TO_DATE(f.value:date::string)         AS date,
-    f.value:report_ticker::string         AS report_ticker,
-    SUM(f.value:contracts_traded::number) AS contracts_traded,
-    COUNT(*)                              AS spot_txns
-  FROM {{ source("PROD_LANDING", "raw_kalshi_trade_data") }} t,
-       LATERAL FLATTEN(input => t.JSON_RAW) f
-  WHERE f.value:report_ticker IS NOT NULL
-  GROUP BY 1, 2
-),
-trades_new AS (
-  SELECT
-    TO_DATE(t.JSON_RAW:date::STRING)         AS date,
-    t.JSON_RAW:report_ticker::STRING         AS report_ticker,
-    SUM(t.JSON_RAW:contracts_traded::NUMBER) AS contracts_traded,
-    COUNT(*)                                AS spot_txns
-  FROM {{ source("PROD_LANDING", "raw_kalshi_trade_data") }} t
-  WHERE t.JSON_RAW:date::VARCHAR IS NOT NULL
-  AND t.JSON_RAW:report_ticker IS NOT NULL
-  GROUP BY 1, 2
-),
-trades AS (
-  SELECT * FROM trades_old
-  UNION ALL
-  SELECT * FROM trades_new
-),
-combined AS (
-  SELECT
-    COALESCE(m.date, t.date)                 AS date,
-    COALESCE(m.report_ticker, t.report_ticker) AS report_ticker,
-    COALESCE(m.daily_volume, 0)              AS volume,
-    COALESCE(m.open_interest, 0)             AS open_interest,
-    COALESCE(t.contracts_traded, 0)          AS contracts_traded,
-    COALESCE(t.spot_txns, 0)                 AS spot_txns
-  FROM market_data_agg m
-  FULL OUTER JOIN trades t
-    ON m.report_ticker = t.report_ticker
-   AND m.date = t.date
-),
-active_markets as (
-  SELECT
-    date,
-    category,
-    total_active_markets AS active_markets
-  FROM {{ ref("fact_kalshi_active_markets_by_category") }}
-)
 SELECT
-  cb.date AS date,
-  COALESCE(NULLIF(TRIM(c.CATEGORY), ''), 'Other') AS category,
-  SUM(cb.volume)                       AS spot_volume,
-  SUM(cb.open_interest)                AS open_interest,
-  SUM(cb.contracts_traded)             AS contracts_traded,
-  SUM(cb.spot_txns)                    AS spot_txns,
-  MAX(am.active_markets)               AS active_markets
-FROM combined cb
-LEFT JOIN cat c
-  ON cb.report_ticker = c.report_ticker
-LEFT JOIN active_markets am
-  ON cb.date = am.date
-  AND COALESCE(NULLIF(TRIM(c.CATEGORY), ''), 'Other') = am.category
-GROUP BY 1, 2
-ORDER BY 1, 2
+  date,
+  category,
+  spot_volume,
+  open_interest,
+  contracts_traded,
+  spot_txns,
+  active_markets
+FROM {{ ref("fact_kalshi_metrics_by_category") }}

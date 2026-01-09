@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: silver_protocol_contracts
+    description: "Silver layer for protocol contracts with SCD Type 2 change tracking. Includes parent-child relationships (bridge → token, treasury → token) and bridge-specific destination fields."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_protocol_contract_id
+            - effective_start_ts
+    columns:
+      - name: change_id
+        description: "Unique identifier for this version of the contract"
+        tests:
+          - not_null
+          - unique
+      - name: protocol_contract_sk
+        description: "Surrogate key for this contract version"
+        tests:
+          - not_null
+      - name: artemis_protocol_contract_id
+        description: "Immutable surrogate key: artemis_chain_id:contract_address"
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        description: "Foreign key to protocols"
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Foreign key to chains"
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Contract address (lowercase)"
+        tests:
+          - not_null
+      - name: effective_start_ts
+        description: "Start timestamp for this version"
+        tests:
+          - not_null
+      - name: effective_end_ts
+        description: "End timestamp for this version"
+        tests:
+          - not_null
+      - name: is_current
+        description: "Whether this is the current version"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 hash of mutable attributes for change detection"
+        tests:
+          - not_null

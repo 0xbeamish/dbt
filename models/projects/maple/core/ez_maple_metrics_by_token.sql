@@ -144,7 +144,7 @@ with fees as (
                 UNION
                 SELECT distinct token from deposits
                 )
-    where date >= '2020-03-01' and date < to_date(sysdate())
+    where date >= '2020-03-01' and date < to_date(sysdate()) AND token is not null
 )
 
 SELECT
