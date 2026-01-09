@@ -49,7 +49,9 @@ nextgen_dbt/
 │   │       └── agg_evm_address_balances.sql
 │   │
 │   └── dimensions/                # Shared dimension tables
-│       ├── chains/                # Chain metadata
+│       ├── chains/                # Chain metadata (SCD Type 2)
+│       ├── protocols/             # Protocol metadata (SCD Type 2)
+│       ├── protocol_contracts/    # Protocol contract addresses (SCD Type 2)
 │       ├── coingecko_token_contracts/  # Token metadata
 │       └── coingecko_token_prices/     # Pricing data
 │
@@ -78,7 +80,7 @@ nextgen_dbt/
 - Explicit column selection (prevents schema drift)
 - Type enforcement (explicit casting)
 - Source-specific (one folder per provider: flipside, dune, etc.)
-- 5-day lookback for incremental filtering
+- Variable-controlled lookback for incremental filtering
 - Test mode support via `test_mode_filter` macro
 
 **Key Features:**
@@ -102,9 +104,9 @@ nextgen_dbt/
 - ✅ **Metadata columns:** Adds `source_system`, `ingested_at`, `updated_at`
 - ✅ **Genesis handling:** Separate model for genesis transactions with fallback pricing
 - ✅ **Provider-specific normalization:**
-  - **Flipside (Ethereum)**: Gas prices in Gwei → multiply by 1e9 to convert to Wei
-  - **Dune (Kaia)**: Gas prices already in Wei, hex value conversion to decimal
-  - **Goldsky (Abstract)**: Gas prices in Wei, L2 `l1_fee` field populated
+- ✅ **Flipside (Ethereum)**: Gas prices in Gwei → multiply by 1e9 to convert to Wei
+- ✅ **Dune (Kaia)**: Gas prices already in Wei, hex value conversion to decimal
+- ✅ **Goldsky (Abstract)**: Gas prices in Wei, L2 `l1_fee` field populated
 
 **Incremental Strategy:**
 - Date-based filtering on source (3-day lookback)
@@ -265,8 +267,10 @@ where {{ chain_aware_incremental_filter(
 - `CORE.MOVEVM` - MoveVM business logic (future)
 
 **Shared schemas:**
-- `GOLD.CHAINS_METADATA` - Chain dimension tables
-- `GOLD.DIMENSIONS` - Pricing and token metadata
+- `GOLD.CHAIN_METADATA` - Chain dimension tables
+- `GOLD.PROTOCOL_METADATA` - Protocol and protocol_contracts dimension tables
+- `GOLD.COINGECKO_TOKEN_PRICES` - Pricing data
+- `GOLD.COINGECKO_TOKEN_CONTRACTS` - Token metadata
 
 ---
 

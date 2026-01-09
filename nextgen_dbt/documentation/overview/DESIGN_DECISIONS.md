@@ -295,6 +295,166 @@ events_with_hash as (
 
 ---
 
+## 6.5. Chain Metadata Injection via gold_chains_metadata
+
+### Decision: Inject Immutable Chain Identifiers at Bronze Layer via Dimension Join
+
+**Problem:** How do we assign consistent chain identifiers (`artemis_chain_id`, `vm_type`) to blockchain data from different chains and providers?
+
+**Solution:** CROSS JOIN to `gold_chains_metadata` dimension table at Bronze layer to inject chain metadata.
+
+### Pattern (Identical Across ALL Providers)
+
+**Ethereum (Flipside)**:
+```sql
+-- Bronze layer: models/chains/evm/ethereum/flipside/bronze/bronze_ethereum_transactions.sql
+with raw_source as (
+    select * from {{ ref("raw_ethereum_transactions") }}
+),
+
+chain_assignment as (
+    -- Get chain metadata from dimension table (source of truth)
+    select
+        artemis_chain_id,  -- 'eip155:1'
+        vm_type            -- 'evm'
+    from {{ ref("gold_chains_metadata") }}
+    where chain = 'ethereum'
+        and is_current = true
+)
+
+select
+    s.*,
+    c.artemis_chain_id,  -- Injected: 'eip155:1'
+    c.vm_type            -- Injected: 'evm'
+from raw_source s
+cross join chain_assignment c
+```
+
+**Kaia (Dune)**:
+```sql
+-- Bronze layer: models/chains/evm/kaia/dune/bronze/bronze_kaia_transactions.sql
+with raw_source as (
+    select * from {{ ref("raw_kaia_transactions") }}
+),
+
+chain_assignment as (
+    select
+        artemis_chain_id,  -- 'eip155:8217'
+        vm_type            -- 'evm'
+    from {{ ref("gold_chains_metadata") }}
+    where chain = 'kaia'
+        and is_current = true
+)
+
+select
+    s.*,
+    c.artemis_chain_id,  -- Injected: 'eip155:8217'
+    c.vm_type            -- Injected: 'evm'
+from raw_source s
+cross join chain_assignment c
+```
+
+**Abstract (Goldsky)**:
+```sql
+-- Bronze layer: models/chains/evm/abstract/goldsky/bronze/bronze_abstract_transactions.sql
+with raw_source as (
+    select * from {{ ref("raw_abstract_transactions") }}
+),
+
+chain_assignment as (
+    select
+        artemis_chain_id,  -- 'eip155:2741'
+        vm_type            -- 'evm'
+    from {{ ref("gold_chains_metadata") }}
+    where chain = 'abstract'
+        and is_current = true
+)
+
+select
+    s.*,
+    c.artemis_chain_id,  -- Injected: 'eip155:2741'
+    c.vm_type            -- Injected: 'evm'
+from raw_source s
+cross join chain_assignment c
+```
+
+### Key Benefits
+
+1. **Immutable Identifiers**: `artemis_chain_id` is the same across all providers
+   - Ethereum: Always `eip155:1` (Flipside, Dune hypothetical, Goldsky hypothetical)
+   - Kaia: Always `eip155:8217` (Dune, Flipside hypothetical)
+   - Abstract: Always `eip155:2741` (Goldsky, Dune hypothetical)
+
+2. **Provider Independence**: Pattern identical across Flipside, Dune, Goldsky
+   - Only the `chain` filter value changes
+   - No provider-specific logic in dimension join
+   - Dimension table is completely provider-agnostic
+
+3. **Single Source of Truth**: All chain metadata comes from `gold_chains_metadata`
+   - Native token symbol, decimals, coingecko_id
+   - Chain identifiers, VM type
+   - Active/inactive status
+
+4. **Downstream Simplicity**: Once injected at Bronze, carried forward through all layers
+   - Silver: `select *, artemis_chain_id, vm_type from bronze`
+   - Gold: `select *, artemis_chain_id, vm_type from silver`
+   - Unified: UNION ALL with `artemis_chain_id` as clustering key
+   - Core: Chain-aware filtering via `artemis_chain_id`
+
+5. **Cross-Chain Joins**: Enables efficient fact table joins across chains
+   ```sql
+   -- Unified layer clustering
+   cluster_by=["artemis_chain_id", "block_date"]
+
+   -- Efficient filtering
+   where artemis_chain_id = 'eip155:1'  -- Partition pruning
+   ```
+
+### Why CROSS JOIN?
+
+**Question**: Why CROSS JOIN instead of LEFT JOIN?
+
+**Answer**: The `chain_metadata` CTE returns exactly 1 row (filtered to single chain with `is_current = true`).
+
+- **CROSS JOIN**: Simpler, clearer intent (cartesian product of N rows × 1 row = N rows)
+- **LEFT JOIN**: Would require `ON 1=1` (ugly) or arbitrary join condition
+- **Performance**: Identical (Snowflake optimizes both to same execution plan)
+
+### Native Token Metadata
+
+In addition to `artemis_chain_id` and `vm_type`, Bronze can also inject **immutable** native token attributes from `gold_chains_metadata`:
+
+```sql
+chain_assignment as (
+    select
+        artemis_chain_id,
+        vm_type,
+        native_token_symbol,              -- 'ETH', 'KAIA', etc.
+        native_token_decimals,            -- 18
+        native_token_contract_address,    -- 'eip155:1:native'
+        coingecko_id                      -- 'ethereum', 'kaia', etc.
+    from {{ ref("gold_chains_metadata") }}
+    where chain = 'ethereum'
+        and is_current = true
+)
+```
+
+**These fields are IMMUTABLE** for a given chain, so safe to store in fact tables without risk of dimension drift requiring reprocessing.
+
+### Validation: Multi-Provider Consistency
+
+**Test**: Do all 3 providers produce identical `artemis_chain_id` assignments?
+
+| Chain | Provider | artemis_chain_id | vm_type | Dimension Join Pattern |
+|-------|----------|------------------|---------|------------------------|
+| Ethereum | Flipside | `eip155:1` | `evm` | ✅ Identical |
+| Kaia | Dune | `eip155:8217` | `evm` | ✅ Identical |
+| Abstract | Goldsky | `eip155:2741` | `evm` | ✅ Identical |
+
+**Result**: ✅ **All 3 providers use identical dimension join pattern** - only the `chain` filter value differs.
+
+---
+
 ## 7. Merge Configuration Best Practices
 
 ### Decision: Use `merge_exclude_columns` to Preserve `ingested_at`
@@ -450,40 +610,6 @@ Single unified model with CASE statements to handle both transfer types in one q
 - Each model has single, clear responsibility
 - Simpler SQL (no complex CASE statements for conditional joins)
 - Easier to maintain and understand
-
-### What the Unified Approach Would Require
-
-If combining into a single model:
-```sql
--- Conditional address mapping
-case
-    when transfer_type = 'token' then from_address_raw
-    else from_address
-end as from_address
-
--- Conditional amount calculation
-case
-    when transfer_type = 'token' then
-        amount_raw / pow(10, coalesce(decimals, 18))
-    when transfer_type = 'native' then
-        case
-            when trace_index = -1 then amount_raw / 1e9  -- Gas fees
-            else amount_raw / 1e18  -- Regular transfers
-        end
-end as amount_native
-
--- Conditional pricing joins
-left join token_prices tp
-    on transfer_type = 'token'
-    and block_date = tp.date
-    and contract_address = tp.contract_address
-left join native_prices np
-    on transfer_type = 'native'
-    and block_date = np.date
-    and chain = np.chain
-```
-
-**Complexity trade-off:** This adds significant complexity for minimal benefit (single model instead of three).
 
 ### Benefits of Current Approach
 

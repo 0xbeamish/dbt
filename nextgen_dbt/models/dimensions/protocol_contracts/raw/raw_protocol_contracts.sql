@@ -7,7 +7,7 @@
 ) }}
 
 select
-    protocol::varchar as protocol,
+    protocol_code::varchar as protocol_code,
     chain::varchar as chain,
     vm_type::varchar as vm_type,
     contract_address::varchar as contract_address,

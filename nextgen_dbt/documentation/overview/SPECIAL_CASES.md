@@ -17,7 +17,97 @@ This document captures how the NextGen DBT pipeline handles non-standard blockch
 
 ---
 
-## Case 1: Non-Standard ERC-20 Tokens (USDT on Ethereum)
+## Case 1: Provider-Specific Transaction Address Availability in Events
+
+### The Problem
+
+**Provider Inconsistency:**
+Not all providers supply transaction sender/recipient addresses (`tx_from_address`, `tx_to_address`) in event log data.
+
+**Provider Reality:**
+- **Flipside**: ✅ Provides `origin_from_address` and `origin_to_address` in RAW events (already has transaction context)
+- **Dune**: ✅ Provides `TX_FROM_HEX` in RAW events (no join needed)
+- **Goldsky**: ❌ Does NOT provide transaction addresses in RAW event logs (requires join to transactions)
+
+**Impact:**
+- Non-standard token events (like USDT Issue/Redeem) need `tx_from_address` to determine minter/burner
+- Goldsky cannot derive this from events alone
+
+### The Solution: Provider-Specific Enrichment
+
+**Strategy:**
+1. **Flipside & Dune (Bronze):** Rename provider fields to `tx_from_address`/`tx_to_address` - no join needed
+2. **Goldsky (Silver):** Join events to transactions to enrich with `tx_from_address`/`tx_to_address`
+3. **Core Layer:** All providers have uniform schema with transaction addresses available
+
+### Implementation
+
+#### Flipside (Ethereum) - Bronze Layer
+
+**File:** `bronze_ethereum_events.sql`
+
+**What:** Rename existing RAW fields (no join needed)
+
+```sql
+select
+    lower(e.origin_from_address) as tx_from_address,  -- Flipside provides in RAW
+    lower(e.origin_to_address) as tx_to_address,      -- Flipside provides in RAW
+    ...
+from raw_ethereum_events e
+```
+
+**Silver Layer:** Simple pass-through from Bronze (no enrichment)
+
+#### Dune (Kaia) - Bronze Layer
+
+**File:** `bronze_kaia_events.sql`
+
+**What:** Rename existing RAW fields (no join needed)
+
+```sql
+select
+    lower(re.TX_FROM_HEX)::varchar(16777216) as tx_from_address,  -- Dune provides in RAW
+    ...
+from raw_kaia_events re
+```
+
+**Silver Layer:** Simple pass-through from Bronze (no enrichment)
+
+#### Goldsky (Abstract) - Silver Layer
+
+**File:** `silver_abstract_events.sql`
+
+**What:** Join to transactions to enrich with transaction addresses
+
+```sql
+events_enriched as (
+    -- Goldsky limitation: tx addresses not in logs, must join to transactions
+    select
+        e.*,
+        lower(t.from_address) as tx_from_address,  -- Enriched from transactions
+        lower(t.to_address) as tx_to_address,      -- Enriched from transactions
+        -- Recompute hash including new enrichment
+        md5(concat_ws('|',
+            e.source_row_hash,  -- Existing Bronze hash
+            coalesce(lower(t.to_address), ''),
+            coalesce(lower(t.from_address), '')
+        )) as source_row_hash
+    from bronze_events e
+    inner join {{ ref("silver_abstract_transactions") }} t
+        on e.transaction_hash = t.transaction_hash
+        and e.block_number = t.block_number
+)
+```
+
+**Why Here:**
+- Goldsky doesn't provide transaction addresses in event logs
+- Silver layer is appropriate for provider-specific enrichment
+- Hash recomputation includes new enrichment (detects transaction address changes)
+- Bronze hash preserved for lineage
+
+---
+
+## Case 2: Non-Standard ERC-20 Tokens (USDT Issue/Redeem Events)
 
 ### The Problem
 
@@ -37,71 +127,37 @@ event Redeem(uint256 amount)  // Burn: NO from/to addresses
 **Impact:**
 - Missing address data breaks balance calculations
 - Can't determine who received minted tokens or who burned tokens
-- Represents ~$100B+ in transfers that would be lost
+- Requires `tx_from_address` (transaction sender) to derive minter/burner
 
 ### The Solution: Hybrid Standardization
 
 **Strategy:**
-1. **Enrich Upstream (Silver):** Join events to transactions to inject `tx_from_address`
-2. **Flag Upstream (Unified):** Expand `is_token_transfer` to include USDT events
-3. **Standardize Downstream (Core):** Map non-standard events to standard Transfer pattern
+1. **Transaction addresses available:** All providers supply `tx_from_address` via Bronze (Flipside, Dune) or Silver (Goldsky) enrichment (see Case 1)
+2. **Flag at Core Layer:** Expand `is_token_transfer` to include USDT Issue/Redeem events
+3. **Standardize at Core Layer:** Map non-standard events to standard Transfer pattern using `tx_from_address`
 
 ### Implementation
 
-#### Step 1: Enrich at Silver Layer
+#### Step 1: Flag Token Transfers at Core Layer
 
-**File:** `silver_ethereum_events.sql`
-
-**What:** Join to transactions to get the transaction sender address
-
-```sql
-events_with_tx_info as (
-    select
-        e.*,
-        t.from_address as tx_from_address  -- Transaction sender
-    from bronze_events e
-    inner join {{ ref("silver_ethereum_transactions") }} t
-        on e.transaction_hash = t.transaction_hash
-        and e.block_number = t.block_number
-)
-```
-
-**Why Here:**
-- Silver layer is closest to source data
-- Transaction table already has the address we need
-- Join happens once, carried forward to all downstream layers
-- Keeps enrichment surgical and explicit
-
-#### Step 2: Expand Transfer Flag at Unified Layer
-
-**File:** `fact_evm_events.sql`
+**File:** `fact_evm_decoded_events.sql`
 
 **What:** Include USDT Issue/Redeem events in `is_token_transfer` flag
 
 ```sql
 (
-    -- Standard ERC-20 Transfer
-    topic_0 = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
-    AND data != '0x'
-)
-OR (
-    -- USDT Ethereum Issue/Redeem (Mint/Burn)
-    LOWER(contract_address) = LOWER('0xdAC17F958D2ee523a2206206994597C13D831ec7')
-    AND chain = 'ethereum'
-    AND topic_0 IN (
-        '0x5d99f0e159ab38b97d8c47b198150499691624c8712a4ec54199c00b0790101b', -- Issue
-        '0x2b8006e8fb2634d0b00a7b458d926c043e06141a0e7193f444c186835a64319c'  -- Redeem
-    )
-) AS is_token_transfer
+    (event_name = 'Transfer' and data != '0x')  -- Standard Transfer events (filter out empty data)
+    or event_name in ('Issue', 'Redeem')        -- USDT Issue/Redeem events (non-standard mint/burn)
+) as is_token_transfer
 ```
 
 **Why Here:**
-- Unified layer is where we aggregate cross-chain events
-- Flag is used by all downstream consumers
+- Uses decoded `event_name` instead of raw `topic_0` hashes (cleaner, more maintainable)
+- Flag used by downstream fact_evm_token_transfers
 - Makes USDT exception explicit and visible
-- Contract address + chain check ensures specificity
+- Eventually _should_ use the dim_events table
 
-#### Step 3: Standardize at Core Layer
+#### Step 2: Standardize at Core Layer
 
 **File:** `fact_token_transfers.sql`
 
@@ -148,9 +204,9 @@ END AS amount_raw
 - ❌ Duplicating logic across multiple layers
 
 **What We Achieved:**
-- ✅ Single enrichment point (Silver events)
-- ✅ Explicit flagging (Unified events)
-- ✅ Centralized standardization (Core transfers)
+- ✅ Provider-agnostic transaction address availability (Case 1 handles provider differences)
+- ✅ Explicit flagging (Core decoded events)
+- ✅ Centralized standardization (Core token transfers)
 - ✅ Core decoding pipeline remains generic for all tokens
 - ✅ Easy to extend to other non-standard tokens
 
@@ -170,7 +226,7 @@ END AS amount_raw
 
 ---
 
-## Case 2: Genesis Transactions (Ethereum Launch Day)
+## Case 3: Genesis Transactions (Ethereum Launch Day)
 
 ### The Problem
 
@@ -216,51 +272,62 @@ null as tx_type,                                  -- Legacy transactions
 
 ---
 
-## Case 3: Silver Events Hash Recomputation
+## Case 4: Silver Events Hash Recomputation (Goldsky Only)
 
 ### The Problem
 
 **Normal Silver Behavior:**
-Most Silver tables pass through Bronze `source_row_hash` unchanged.
+Most Silver tables pass through Bronze `source_row_hash` unchanged (Flipside, Dune).
 
-**Silver Events Exception:**
-Silver events enriches data with `tx_from_address`, requiring hash recomputation.
+**Goldsky Silver Events Exception:**
+Goldsky Silver events enriches data with `tx_from_address` and `tx_to_address` (via join to transactions), requiring hash recomputation.
 
 ### The Solution
 
-**Preserve Both Hashes for Lineage:**
+**Provider-Specific Pattern:**
+
+**Flipside & Dune:** Bronze provides transaction addresses → Silver pass-through (no hash recomputation)
+
+**Goldsky:** Bronze lacks transaction addresses → Silver joins to transactions → Recompute hash
+
+**Goldsky Implementation:**
 ```sql
-events_with_hash as (
+events_enriched as (
     select
-        *,
-        source_row_hash as bronze_source_row_hash,  -- Preserve original
+        e.*,
+        lower(t.from_address) as tx_from_address,
+        lower(t.to_address) as tx_to_address,
+        -- Recompute hash including new enrichment
         md5(concat_ws('|',
-            source_row_hash,                         -- Existing Bronze hash
-            coalesce(lower(tx_from_address), '')     -- New enrichment
+            e.source_row_hash,                       -- Existing Bronze hash
+            coalesce(lower(t.to_address), ''),
+            coalesce(lower(t.from_address), '')      -- New Silver enrichment
         )) as source_row_hash                        -- Recomputed Silver hash
-    from events_with_tx_info
+    from bronze_events e
+    inner join {{ ref("silver_abstract_transactions") }} t
+        on e.transaction_hash = t.transaction_hash
+        and e.block_number = t.block_number
 )
 ```
 
-**Why Both:**
-- **Data Lineage:** Can trace back to original Bronze hash
-- **Debugging:** Identify if change was due to Bronze field vs `tx_from_address`
-- **Auditing:** Better data quality visibility
-- **Low Cost:** Minimal storage overhead (~32GB per billion events)
+**Why Recompute:**
+- **Change Detection:** Detects transaction address corrections/changes
+- **Incremental Efficiency:** Silver hash includes enrichment, not just Bronze fields
+- **Data Lineage:** Bronze hash implicitly preserved (part of Silver hash computation)
 
 **Downstream Usage:**
-- Silver incremental filtering uses `source_row_hash` (Silver hash)
-- Gold/Unified/Core carry forward `source_row_hash` (Silver hash)
-- Debugging queries can reference `bronze_source_row_hash` for lineage
+- Silver incremental filtering uses recomputed `source_row_hash`
+- Gold/Core carry forward Silver hash (includes both Bronze data and transaction addresses)
+- No need for separate `bronze_source_row_hash` column (Bronze hash is input to Silver hash)
 
 ---
 
-## Case 4: Chain-Specific Native Token Handling
+## Case 5: Chain-Specific Native Token Handling
 
 ### The Problem
 
 **Cross-Chain Challenge:**
-- Different chains have different native tokens (ETH, AVAX, BNB, etc.)
+- Different chains have different native tokens (ETH, KAIA, etc.)
 - Native tokens don't have contract addresses (they're not ERC-20)
 - Need synthetic contract address for unified processing
 
@@ -273,12 +340,12 @@ native_token_contract_address = 'eip155:1:native'
 
 -- Pattern: {legacy_chain_agnostic_id}:native
 -- - eip155:1:native (Ethereum ETH)
--- - eip155:43114:native (Avalanche AVAX)
--- - eip155:56:native (BSC BNB)
+-- - eip155:8217:native (Kaia KAIA)
+-- - eip155:2741:native (Abstract ETH)
 ```
 
 **Source of Truth:**
-- Stored in `dim_chains` dimension table
+- Stored in `gold_chains_metadata`
 - Controlled in seed file (`chains_seed.csv`)
 - Consistent across all models
 
@@ -289,7 +356,7 @@ native_token_contract_address = 'eip155:1:native'
 
 ---
 
-## Case 5: Multi-Chain Block Number Collisions
+## Case 6: Multi-Chain Block Number Collisions
 
 ### The Problem
 
@@ -297,31 +364,31 @@ native_token_contract_address = 'eip155:1:native'
 Block numbers are unique identifiers (Ethereum block 18,000,000 is unique)
 
 **Multi-Chain Reality:**
-Block 18,000,000 exists on Ethereum AND Base AND Arbitrum, etc.
+Block 18,000,000 exists on Ethereum AND Base AND Kaia, etc.
 
 ### The Solution
 
 **Unique Key Enhancement:**
 ```sql
--- Single-chain (Gold layer)
+-- Single-chain (Gold layer per chain)
 unique_key = "block_number"
 
--- Multi-chain (Unified layer)
+-- Multi-chain (Unified layer - all EVM chains)
 unique_key = ["artemis_chain_id", "block_number"]
 ```
 
 **Applied To All Entity Types:**
-| Entity | Single-Chain | Multi-Chain |
-|--------|--------------|-------------|
+| Entity | Single-Chain (Gold) | Multi-Chain (Unified) |
+|--------|---------------------|----------------------|
 | Blocks | `block_number` | `[artemis_chain_id, block_number]` |
 | Transactions | `transaction_hash` | `[artemis_chain_id, transaction_hash]` |
-| Events | `[tx_hash, event_index]` | `[artemis_chain_id, tx_hash, event_index]` |
-| Traces | `[tx_hash, trace_index]` | `[artemis_chain_id, tx_hash, trace_index]` |
+| Events | `[transaction_hash, event_index]` | `[artemis_chain_id, transaction_hash, event_index]` |
+| Traces | `[transaction_hash, trace_index]` | `[artemis_chain_id, transaction_hash, trace_index]` |
 
 **Why `artemis_chain_id`:**
-- Immutable identifier (deterministic hash of chain + vm_type)
+- Immutable identifier (UUID derived from chain code + vm_type)
 - Doesn't change even if chain metadata changes
-- Consistent across all SCD2 versions of dim_chains
+- Consistent across all SCD Type 2 versions of `gold_chains_metadata`
 
 ---
 
@@ -335,29 +402,11 @@ unique_key = ["artemis_chain_id", "block_number"]
 - Apply standardization logic at Core layer
 
 **Don't:**
-- Create special-case Bronze/Silver models
+- Create special-case logic past Silver layers
 - Bypass core pipeline logic
 - Duplicate standardization across layers
 
-### 2. Make Exceptions Explicit
-
-**Do:**
-```sql
--- ✅ Clear, explicit exception
-AND (
-    LOWER(contract_address) = LOWER('0xdAC17F958D2ee523a2206206994597C13D831ec7')
-    AND chain = 'ethereum'
-    AND topic_0 IN (...)
-)
-```
-
-**Don't:**
-```sql
--- ❌ Hidden in complex logic
-AND (topic_0 = '0x...' OR topic_0 = '0x...' OR ...)
-```
-
-### 3. Document Edge Cases
+### 2. Document Edge Cases
 
 **Required:**
 - Comment explaining WHY the edge case exists
@@ -365,7 +414,7 @@ AND (topic_0 = '0x...' OR topic_0 = '0x...' OR ...)
 - Example of the non-standard pattern
 - Link to evaluation document if complex
 
-### 4. Test Edge Cases Explicitly
+### 3. Test Edge Cases Explicitly
 
 **Recommended:**
 - Unit tests for USDT Issue/Redeem events
@@ -406,7 +455,7 @@ CREATE TABLE dim_token_transfer_standardization (
 
 ---
 
-## Case 4: L2 Chains (Abstract and Rollups)
+## L2 Chains (Abstract and Rollups)
 
 ### The Problem
 
@@ -482,22 +531,6 @@ l1_transaction_metadata: {"l1GasUsed": "2500", "l1GasPrice": "15000000000"}
 Total cost: 0.00002 ETH (0.000005 + 0.000015)
 ```
 
-### Why NOT Separate Tables?
-
-**Alternative Considered:** Separate `fact_evm_l1_transactions` and `fact_evm_l2_transactions`
-
-**Problems:**
-- ❌ Duplicates ~95% of logic (only fee fields differ)
-- ❌ Downstream queries must UNION both tables
-- ❌ Schema drift risk between L1 and L2 implementations
-- ❌ Complicates chain-aware incremental logic
-
-**Current Approach Benefits:**
-- ✅ Single `fact_evm_transactions` table (simple UNION ALL)
-- ✅ Downstream queries work for both L1 and L2
-- ✅ NULL compression makes storage cost negligible
-- ✅ Clear which chains are L2 via `l1_fee IS NOT NULL`
-
 ### Provider-Specific Notes
 
 **Goldsky** (Abstract):
@@ -537,7 +570,7 @@ order by artemis_chain_id;
 
 ---
 
-## Case 5: origin_function_signature Provider Differences
+## Case 8: origin_function_signature Provider Differences
 
 ### The Problem
 
@@ -599,11 +632,9 @@ from raw_abstract_events re
 
 ## References
 
-**Source Documents:**
-- `models/chains/agents/plans/USDT_ON_ETHEREUM_HANDLING.md`
-- `models/chains/agents/plans/BACKGROUND_ON_USDT_ETHEREUM_ISSUE.md`
-
 **Related Documentation:**
-- `agents/DESIGN_DECISIONS.md` - Core architectural decisions
-- `agents/ARCHITECTURE.md` - Overall system architecture
-- `agents/PROCESS_FLOW.md` - Layer-by-layer data flow
+- [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) - Core architectural decisions
+- [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture
+- [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Layer-by-layer data flow through layers
+- [DIMENSIONS.md](./DIMENSIONS.md) - Dimension tables and SCD Type 2 implementation
+- [OVERVIEW.md](./OVERVIEW.md) - High-level system overview

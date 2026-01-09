@@ -37,7 +37,6 @@ All Core processed tables inherit these columns from Unified layer tables:
 |--------|------|-------------|-------|
 | `artemis_chain_id` | VARCHAR | Immutable Artemis chain ID | For PK/FK relationships |
 | `vm_type` | VARCHAR | VM type identifier | From unified tables |
-| `chain_id` | VARCHAR | EIP-155 chain ID | From unified tables |
 
 ### Source Metadata (Required)
 | Column | Type | Description | Notes |
@@ -92,7 +91,6 @@ data                      VARCHAR        -- Event data hex string
 -- Chain metadata
 artemis_chain_id          VARCHAR
 vm_type                   VARCHAR
-chain_id                  VARCHAR
 
 -- Decoded event fields
 event_name                VARCHAR        -- From dim_events_silver
@@ -108,9 +106,10 @@ source_row_hash           VARCHAR
 ```
 
 **Notes:**
-- Joins to `dim_events_silver` on `topic_0` and `indexed_topic_count`
+- Joins to `dim_events_silver` (external to nextgen dbt - migration planned) on `topic_0` and `indexed_topic_count`
 - Uses UDF for decoding: `decode_evm_event_log()`
 - `decoded_log` is JSON object: `{"from": "...", "to": "...", "value": "..."}`
+- TODO: Replace external dim_events_silver reference with dbt model (see EXTERNAL_DEPENDENCIES.md)
 
 ---
 
@@ -152,7 +151,6 @@ transfer_type             VARCHAR        -- Always 'token'
 -- Chain metadata
 artemis_chain_id          VARCHAR
 vm_type                   VARCHAR
-chain_id                  VARCHAR
 
 -- Source metadata
 source_system             VARCHAR
@@ -163,10 +161,10 @@ source_row_hash           VARCHAR
 
 **Notes:**
 - Extracts Transfer events (topic_0 = `0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef`)
-- Joins to `daily_token_prices_by_chain` on `(block_date, chain, contract_address)`
+- Joins to `daily_token_prices_by_chain` on `(date, artemis_chain_id, contract_address)` using coingecko_id
 - Uses `coalesce(p.decimals, 18)` for decimals fallback
 - Uses `coalesce(p.symbol, 'UNKNOWN')` for symbol fallback
-- Special handling for USDT Issue/Redeem events (see SPECIAL_CASES.md)
+- Special handling for USDT Issue/Redeem events (see SPECIAL_CASES.md Case 2)
 
 ---
 
@@ -208,7 +206,6 @@ transfer_type             VARCHAR        -- Always 'native'
 -- Chain metadata
 artemis_chain_id          VARCHAR
 vm_type                   VARCHAR
-chain_id                  VARCHAR
 
 -- Source metadata
 source_system             VARCHAR
@@ -219,10 +216,11 @@ source_row_hash           VARCHAR
 
 **Notes:**
 - Combines three sources: traces (native transfers), transactions (tx value), gas fees
-- Joins to `dim_daily_token_prices_by_id` on `(block_date, coingecko_id)`
+- Joins to `daily_token_prices_by_chain` on `(date, coingecko_id)` using `coingecko_id_for_pricing` (gas token ID)
+- L2 chains use gas token pricing (e.g., Abstract uses 'ethereum' for ETH gas token)
 - Uses `fallback_price` for genesis transactions ($0.31 for Ethereum)
-- Synthetic `contract_address`: `chain_id || ':native'` (e.g., 'eip155:1:native')
-- Source from `dim_chains.native_token_contract_address`
+- Synthetic `contract_address`: `legacy_chain_agnostic_id || ':native'` (e.g., 'eip155:1:native')
+- Source from `gold_chains_metadata.native_token_contract_address`
 
 ---
 
@@ -284,7 +282,6 @@ transfer_type             VARCHAR        -- 'token' or 'native'
 -- Chain metadata
 artemis_chain_id          VARCHAR
 vm_type                   VARCHAR
-chain_id                  VARCHAR
 
 -- Source metadata
 source_system             VARCHAR
@@ -338,7 +335,6 @@ transfer_type             VARCHAR        -- 'token' or 'native'
 -- Chain metadata
 artemis_chain_id          VARCHAR
 vm_type                   VARCHAR
-chain_id                  VARCHAR
 
 -- Source metadata
 source_system             VARCHAR
@@ -386,7 +382,6 @@ transfer_type             VARCHAR        -- 'token' or 'native'
 -- Chain metadata
 artemis_chain_id          VARCHAR
 vm_type                   VARCHAR
-chain_id                  VARCHAR
 
 -- Source metadata
 source_system             VARCHAR
@@ -480,14 +475,17 @@ When adding new chains or VM types:
 2. Processed tables automatically inherit from unified tables
 3. Test schema compatibility with `SELECT *` unions
 4. Verify pricing joins work for new chains
-5. Update chain→coingecko_id mapping for native transfers
-6. Verify synthetic `native_token_contract_address` in `dim_chains`
+5. Update chain→coingecko_id mapping in `chains_seed.csv` for native transfers
+6. Verify synthetic `native_token_contract_address` in `gold_chains_metadata` (from chains_seed.csv)
 
 ---
 
 ## Related Documentation
 
-- `DESIGN_DECISIONS.md` - Why certain schema patterns were chosen
-- `SPECIAL_CASES.md` - Edge cases (USDT, genesis transactions, etc.)
-- `INCREMENTAL_STRATEGY.md` - How incremental loading works per layer
-- `ARCHITECTURE.md` - Overall system architecture
+- [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) - Why certain schema patterns were chosen
+- [SPECIAL_CASES.md](./SPECIAL_CASES.md) - Edge cases (provider differences, USDT, genesis transactions, L2 chains, etc.)
+- [INCREMENTAL_STRATEGY.md](./INCREMENTAL_STRATEGY.md) - How incremental loading works per layer
+- [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture
+- [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Data flow through layers with examples
+- [DIMENSIONS.md](./DIMENSIONS.md) - Dimension tables and SCD Type 2 implementation
+- [OVERVIEW.md](./OVERVIEW.md) - High-level system overview

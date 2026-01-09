@@ -809,6 +809,116 @@ Output (CORE.EVM.fact_evm_native_transfers):
 
 ---
 
+## Dimension Join Patterns
+
+This section shows how to join dimension tables to fact tables in queries. These patterns are used throughout the pipeline for metadata enrichment and pricing.
+
+### Pattern 1: Enrich Bronze with Chain Metadata
+
+**Pattern applies to ALL providers** (Flipside, Dune, Goldsky):
+
+```sql
+-- Bronze layer: Inject artemis_chain_id and vm_type
+-- Example: Ethereum (Flipside)
+select
+    t.*,
+    c.artemis_chain_id,  -- 'eip155:1'
+    c.vm_type            -- 'evm'
+from bronze_ethereum_transactions t
+cross join (
+    select artemis_chain_id, vm_type
+    from gold_chains_metadata
+    where chain = 'ethereum'
+      and vm_type = 'evm'
+      and is_current = true
+) c
+
+-- Same pattern for Kaia (Dune)
+select
+    t.*,
+    c.artemis_chain_id,  -- 'eip155:8217'
+    c.vm_type            -- 'evm'
+from bronze_kaia_transactions t
+cross join (
+    select artemis_chain_id, vm_type
+    from gold_chains_metadata
+    where chain = 'kaia'
+      and vm_type = 'evm'
+      and is_current = true
+) c
+
+-- Same pattern for Abstract (Goldsky)
+select
+    t.*,
+    c.artemis_chain_id,  -- 'eip155:2741'
+    c.vm_type            -- 'evm'
+from bronze_abstract_transactions t
+cross join (
+    select artemis_chain_id, vm_type
+    from gold_chains_metadata
+    where chain = 'abstract'
+      and vm_type = 'evm'
+      and is_current = true
+) c
+```
+
+**Key Point**: The join pattern is identical across all 3 providers. Only the `chain` filter value changes.
+
+### Pattern 2: Price Native Transfers
+
+```sql
+-- Use coingecko_id from gold_chains_metadata for native token pricing
+select
+    nt.transaction_hash,
+    nt.amount_native,
+    p.price as eth_price_usd,
+    nt.amount_native * p.price as amount_usd
+from fact_evm_native_transfers nt
+inner join gold_chains_metadata c
+    on nt.artemis_chain_id = c.artemis_chain_id
+    and c.is_current = true
+left join daily_token_prices_by_id p
+    on c.coingecko_id = p.coingecko_id
+    and nt.block_date = p.date
+```
+
+### Pattern 3: Price Token Transfers
+
+```sql
+-- Use chain + contract_address for token pricing
+select
+    tt.transaction_hash,
+    tt.contract_address,
+    tt.amount_raw,
+    p.decimals,
+    p.symbol,
+    p.price as token_price_usd,
+    (tt.amount_raw / pow(10, p.decimals)) * p.price as amount_usd
+from fact_evm_token_transfers tt
+left join daily_token_prices_by_chain p
+    on tt.chain = p.chain
+    and tt.contract_address = p.contract_address
+    and tt.block_date = p.date
+```
+
+### Pattern 4: Lookup Token Metadata
+
+```sql
+-- Get token symbol and decimals via contract address
+select
+    tt.transaction_hash,
+    tt.contract_address,
+    cm.symbol,
+    cm.decimals,
+    tt.amount_raw / pow(10, cm.decimals) as amount_native
+from fact_evm_token_transfers tt
+left join coingecko_contract_metadata cm
+    on tt.contract_address = cm.contract_address
+    and tt.chain = cm.chain
+```
+
+---
+
 ## Special Flows
 
 ### Flow 1: Genesis Transactions

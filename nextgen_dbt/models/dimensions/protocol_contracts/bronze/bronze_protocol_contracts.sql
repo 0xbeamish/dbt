@@ -66,7 +66,7 @@ select
     -- PROTOCOL DIMENSION (group all protocol-related fields together)
     -- ============================================================================
     p.artemis_protocol_id,                         -- FK to protocols (surrogate key)
-    lower(nullif(pc.protocol, '')) as protocol_code,  -- Natural key
+    lower(nullif(pc.protocol_code, '')) as protocol_code,  -- Natural key
     p.protocol_name,                               -- Denormalized display name
 
     -- ============================================================================
@@ -140,9 +140,9 @@ inner join chains_lookup cl
     on pc.chain = cl.chain
     and pc.vm_type = cl.vm_type
 inner join protocols_lookup p
-    on lower(nullif(pc.protocol, '')) = p.protocol_code
+    on lower(nullif(pc.protocol_code, '')) = p.protocol_code
 left join destination_chains_lookup dcl
     on nullif(pc.destination_chain, '') = dcl.chain
     and nullif(pc.destination_vm_type, '') = dcl.vm_type
 where pc.contract_address is not null
-  and pc.protocol is not null
+  and pc.protocol_code is not null
