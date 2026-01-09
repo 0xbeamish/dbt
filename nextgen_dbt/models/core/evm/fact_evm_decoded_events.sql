@@ -35,7 +35,7 @@
 --     - UDF change detection (Stage 4 final hash includes UDF output)
 --     - Chain-aware logic preserved (new chains get full load at each stage)
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)

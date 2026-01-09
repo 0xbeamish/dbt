@@ -13,7 +13,7 @@
 -- Goldsky provides topics as comma-separated string, need to parse into array
 -- Schema alignment: Map Goldsky columns to standardized schema
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with raw_events as (
     select * from {{ ref("raw_abstract_events") }}

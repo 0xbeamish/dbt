@@ -14,7 +14,7 @@
 -- Test mode: Use --vars '{"test_mode": true}' to limit data to trailing 14 days
 --            Or override with --vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
 
-{% set lookback_days = 5 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 -- Column order matches Dune transactions table
 -- Explicit type casting to enforce schema contract from Dune

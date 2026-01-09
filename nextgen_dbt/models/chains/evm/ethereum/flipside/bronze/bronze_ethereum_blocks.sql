@@ -10,9 +10,12 @@
 ) }}
 
 -- Bronze layer: Normalize raw blocks + address normalization + builder enrichment + row hashing
+
+{% set lookback_days = var('lookback_days', 3) %}
+
 with raw_blocks as (
     select * from {{ ref("raw_ethereum_blocks") }}
-    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=3) }}
+    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ), 
 
 chain_assignment as (

@@ -12,7 +12,7 @@
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing
 -- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with raw_blocks as (
     select * from {{ ref("raw_abstract_blocks") }}

@@ -15,7 +15,7 @@
 -- Silver only passes through Bronze data (no genesis transactions for Abstract)
 -- Matches Ethereum Silver transactions schema exactly
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with bronze_transactions as (
     -- Reference: goldsky/bronze/bronze_abstract_transactions.sql

@@ -14,12 +14,14 @@
 -- Reads from Bronze, adds computed columns (block_burn), matches Ethereum schema exactly
 -- Schema alignment: All columns must match Ethereum's Silver blocks schema
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with bronze_blocks as (
     -- Reference: dune/bronze/bronze_kaia_blocks.sql
     select * from {{ ref("bronze_kaia_blocks") }}
     where {{ date_based_incremental_filter(
         date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 )
 

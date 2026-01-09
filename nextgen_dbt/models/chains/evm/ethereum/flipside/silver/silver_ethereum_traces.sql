@@ -13,12 +13,14 @@
 -- Silver layer: Standardized traces (VM-agnostic schema)
 -- Reads from Bronze, adds chain/vm_type, carries forward row_hash
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with bronze_traces as (
     -- Reference: flipside/bronze/bronze_ethereum_traces.sql
     select * from {{ ref("bronze_ethereum_traces") }}
     where {{ date_based_incremental_filter(
         date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 )
 

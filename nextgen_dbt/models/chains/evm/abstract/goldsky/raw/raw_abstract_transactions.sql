@@ -19,7 +19,7 @@
 -- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
 
-{% set lookback_days = 5 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 -- Column order matches Goldsky parquet structure
 -- Extract from parquet_raw JSON column and cast to appropriate types

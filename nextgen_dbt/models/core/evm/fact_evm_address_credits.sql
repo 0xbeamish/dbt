@@ -23,7 +23,7 @@
 --   - Uses hash-based filtering to skip unchanged records
 --   - Chain-aware logic handled upstream (new chains get full load)
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)

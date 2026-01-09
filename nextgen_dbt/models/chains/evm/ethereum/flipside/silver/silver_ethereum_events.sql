@@ -14,6 +14,8 @@
 -- Reads from Bronze (Flipside provides tx addresses in RAW, already in Bronze)
 -- Simple pass-through from Bronze - no enrichment needed
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 select
     block_number,
     block_timestamp,
@@ -44,7 +46,7 @@ select
 from {{ ref("bronze_ethereum_events") }}
 where {{ date_based_incremental_filter(
     date_column='block_date',
-    lookback_days=3
+    lookback_days=lookback_days
 ) }}
 and {{ hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
 

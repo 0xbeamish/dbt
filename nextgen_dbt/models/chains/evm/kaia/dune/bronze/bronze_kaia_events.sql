@@ -14,13 +14,15 @@
 -- Transformations: LOWER(), CONVERT_TIMEZONE(), topics array construction
 -- DUNE SIMPLIFICATION: BLOCK_DATE, TX_FROM_HEX, TX_TO_HEX already in logs!
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with raw_events as (
     select * from {{ ref("raw_kaia_events") }}
     -- Use BLOCK_DATE (DATE column) - easier and computed upstream
     where {{ date_based_incremental_filter(
         date_column='BLOCK_DATE',
         target_date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 ),
 
