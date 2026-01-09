@@ -2,7 +2,7 @@
     materialized="incremental",
     unique_key=["unique_id", "chain"],
     snowflake_warehouse="STABLECOIN_V2_LG",
-    cluster_by=['date', 'chain']
+    cluster_by=['chain', 'date']
 )}}
 
 {% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad'] %}
