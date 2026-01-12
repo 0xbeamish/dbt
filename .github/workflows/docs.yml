@@ -12,6 +12,16 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: root
+            project-path: "."
+            target-directory: "dbt"
+          - project: nextgen_dbt
+            project-path: "nextgen_dbt"
+            target-directory: "nextgen_dbt"
     steps:
       - name: Check out
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -31,14 +41,18 @@ jobs:
 
       - name: Init dbt
         uses: ./.github/actions/init-dbt
+        with:
+          project-path: ${{ matrix.project-path }}
+          cache-path: ${{ matrix.target-directory }}
 
       - name: Generate docs
         id: generateDocs
+        working-directory: ${{ matrix.project-path }}
         run: |
           dbt deps
           dbt docs generate --threads 16 --target prod
           git diff
-          mkdir generated_dbt_docs
+          mkdir -p generated_dbt_docs
           mv "target/index.html" "target/manifest.json" "target/catalog.json" "target/partial_parse.msgpack" generated_dbt_docs
 
       - name: Send Slack Alert
@@ -53,7 +67,7 @@ jobs:
               - type: "header"
                 text:
                   type: "plain_text"
-                  text: "🚨🚨🚨 DBT Deploy FAILURE 🚨🚨🚨"
+                  text: "🚨🚨🚨 DBT Deploy FAILURE (${{ matrix.project }}) 🚨🚨🚨"
                   emoji: true
               - type: "section"
                 text:
@@ -65,9 +79,9 @@ jobs:
         env:
           API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
         with:
-          source-directory: 'generated_dbt_docs'
-          target-directory: 'dbt'
+          source-directory: '${{ matrix.project-path }}/generated_dbt_docs'
+          target-directory: '${{ matrix.target-directory }}'
           destination-github-username: 'artemis-xyz'
           destination-repository-name: 'artemis-xyz.github.io'
           user-name: 'Artemis CI'
-          commit-message: 'update DBT docs'
+          commit-message: 'update DBT docs (${{ matrix.project }})'

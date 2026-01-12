@@ -1,4 +1,13 @@
 name: init dbt
+inputs:
+  project-path:
+    description: 'Path to the dbt project directory'
+    required: false
+    default: '.'
+  cache-path:
+    description: 'Path in GitHub Pages for partial_parse.msgpack (e.g., dbt or nextgen_dbt)'
+    required: false
+    default: 'dbt'
 runs:
   using: "composite"
   steps:
@@ -18,6 +27,6 @@ runs:
     - name: Download DBT Manifest
       shell: bash
       run: |
-        wget https://artemis-xyz.github.io/dbt/partial_parse.msgpack
-        mkdir -p target/
-        mv partial_parse.msgpack target/
+        wget https://artemis-xyz.github.io/${{ inputs.cache-path }}/partial_parse.msgpack || true
+        mkdir -p ${{ inputs.project-path }}/target/
+        mv partial_parse.msgpack ${{ inputs.project-path }}/target/ || true
