@@ -14,12 +14,14 @@
 -- Reads from Bronze, carries forward builder enrichment columns
 -- Builder enrichment added in Bronze layer (flows through all layers)
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with bronze_blocks as (
     -- Reference: flipside/bronze/bronze_ethereum_blocks.sql
     select * from {{ ref("bronze_ethereum_blocks") }}
     where {{ date_based_incremental_filter(
         date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 )
 

@@ -33,5 +33,10 @@ from
             ('BENJI', '5Tu84fKBpe9vfXeotjvfvWdWbAjy3hqsExvuHgFqFxA1', 9, 'franklin-templeton-benji', 0), 
             ('OUSG', 'i7u4r16TcsJTgq1kAG8opmVZyVnAKBwLKu6ZPMwzxNc', 6, 'ousg', 0), 
             ('VBILL', '34mJztT9am2jybSukvjNqRjgJBZqHJsHnivArx1P4xy1', 6, 'vaneck-treasury-fund', 0), 
-            ('jupUSD', 'JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD', 6, 'jupusd', 0)
+            ('jupUSD', 'JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD', 6, 'jupusd', 0),
+            ('EURCV', 'DghpMkatCiUsofbTmid3M3kAbDTPqDwKiYHnudXeGG52', 2, 'societe-generale-forge-eurcv', 0),
+            ('USDP', 'HVbpJAQGNpkgBaYBZQBR1t7yFdvaYVp2vCQQfKKEN4tM', 6, 'paxos-standard', 0),
+            ('USDCV', '8smindLdDuySY6i2bStQX9o8DVhALCXCMbNxD98unx35', 2, 'usd-coinvertible', 0),
+            ('SBC', 'DBAzBUXaLj1qANCseUPZz4sp9F8d2sc78C4vKjhbTGMA', 9, 'stable-coin-2', 0),
+            ('USDtb', '5hVfCMHKKcb4rcB9BLYkM3ZRkvvyjaUU1LVcSAQyASbS', 9, 'usdtb', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

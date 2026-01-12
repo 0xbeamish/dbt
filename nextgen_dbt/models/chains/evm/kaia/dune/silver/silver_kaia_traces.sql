@@ -14,12 +14,14 @@
 -- Reads from Bronze, carries forward row_hash
 -- Matches Ethereum Silver traces schema exactly
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with bronze_traces as (
     -- Reference: dune/bronze/bronze_kaia_traces.sql
     select * from {{ ref("bronze_kaia_traces") }}
     where {{ date_based_incremental_filter(
         date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 )
 

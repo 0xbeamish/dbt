@@ -20,7 +20,7 @@
 --   - Benefits: Eliminate 2 materialized tables, reduce storage/compute costs, simplify architecture
 --   - Trade-off: No direct access to credits/debits (but they're only consumed by balances anyway)
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with credit_and_debit as (
     -- Credits: Positive amounts (already processed upstream in fact_evm_address_credits)

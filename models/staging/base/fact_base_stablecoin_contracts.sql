@@ -22,5 +22,9 @@ from
             ('IDRX', '0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22', 2, 'idrx', 0), 
             ('WTGXX', '0x5096b85Ed11798fDdCB8b5CB27C399c04689c435', 18, 'fake-wtgxx', 0), 
             ('BENJI', '0x60cfc2b186a4cf647486e42c42b11cc6d571d1e4', 18, 'franklin-templeton-benji', 0),
-            ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0)
+            ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0), 
+            ('reUSD', '0x7d214438d0f27afccc23b3d1e1a53906ace5cfea', 18, 're-protocol-reusd', 0),
+            ('USD0', '0xad55aebc9b8c03fc43cd9f62260391c13c23e7c0', 18, 'usual-usd', 0),
+            ('SBC', '0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798', 18, 'stable-coin-2', 0),
+            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

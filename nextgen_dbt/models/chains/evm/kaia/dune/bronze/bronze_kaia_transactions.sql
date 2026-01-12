@@ -13,6 +13,8 @@
 -- Schema alignment: Map Dune columns to standardized schema
 -- Transformations: LOWER(), CONVERT_TIMEZONE(), value conversions, gas price handling, tx_fee computation
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with raw_transactions as (
     select * from {{ ref("raw_kaia_transactions") }}
     -- Filter to 3-day lookback for incremental performance
@@ -20,7 +22,7 @@ with raw_transactions as (
     where {{ date_based_incremental_filter(
         date_column='BLOCK_DATE',
         target_date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 ),
 

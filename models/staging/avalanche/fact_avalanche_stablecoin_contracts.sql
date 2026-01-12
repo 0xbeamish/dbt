@@ -23,5 +23,9 @@ from
             ('BENJI', '0xe08b4c1005603427420e64252a8b120cace4d122', 18, 'franklin-templeton-benji', 0), 
             ('BUIDL', '0x53fc82f14f009009b440a706e31c9021e1196a2f', 6, 'blackrock-usd-institutional-digital-liquidity-fund', 0), 
             ('JTRSY', '0xa5d465251fbcc907f5dd6bb2145488dfc6a2627b', 6, 'janus-henderson-anemoy-treasury-fund', 0), 
-            ('VBILL', '0x7f4546ef315efc65336187fe3765ea779ac90183', 6, 'vaneck-treasury-fund', 0)
+            ('VBILL', '0x7f4546ef315efc65336187fe3765ea779ac90183', 6, 'vaneck-treasury-fund', 0),
+            ('reUSD', '0x180af87b47bf272b2df59dccf2d76a6eafa625bf', 18, 're-protocol-reusd', 0),
+            ('avUSD', '0x24de8771bc5ddb3362db529fc3358f2df3a0e346', 18, 'avant-usd', 0),
+            ('XSGD', '0xb2f85b7ab3c2b6f62df06de6ae7d09c010a5096e', 6, 'xsgd', 0),
+            ('SBC', '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16', 18, 'stable-coin-2', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

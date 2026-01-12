@@ -15,7 +15,7 @@
 -- Silver only passes through Bronze data (no enrichment needed for blocks)
 -- Matches Ethereum Silver blocks schema (with null padding for missing fields)
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with bronze_blocks as (
     -- Reference: goldsky/bronze/bronze_abstract_blocks.sql

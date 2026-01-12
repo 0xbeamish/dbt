@@ -12,9 +12,11 @@
 -- Bronze layer: Flipside-specific normalization for Ethereum events
 -- Inline approach: all logic visible, easy to copy for other chains
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with raw_events as (
     select * from {{ ref("raw_ethereum_events") }}
-    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=3) }}
+    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
 chain_assignment as (

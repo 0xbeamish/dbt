@@ -78,5 +78,14 @@ from
             ('FDIT', '0x48aB4e39AC59F4E88974804B04A991b3a402717f', 18, 'fidelity-digital-interest-token', 0), 
             ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0), 
             ('VBILL', '0x2255718832bC9fD3bE1CaF75084F4803DA14FF01', 6, 'vaneck-treasury-fund', 0), 
-            ('A7A5', '0x6fA0BE17e4beA2fCfA22ef89BF8ac9aab0AB0fc9', 6, 'a7a5', 0)
+            ('A7A5', '0x6fA0BE17e4beA2fCfA22ef89BF8ac9aab0AB0fc9', 6, 'a7a5', 0),
+            ('M', '0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b', 6, 'wrappedm-by-m0', 0),
+            ('reUSD', '0x5086bf358635b81d8c47c66d1c8b9e567db70c72', 18, 're-protocol-reusd', 0),
+            ('USD0', '0x8238884ec9668ef77b90c6dff4d1a9f4f4823bfe', 18, 'usual-usd', 0), 
+            ('USDQ', '0xc83e27f270cce0a3a3a29521173a83f402c1768b', 6, 'quantoz-usdq', 0),
+            ('USDoN', '0xace8e719899f6e91831b18ae746c9a965c2119f1', 18, 'placeholder-usdon', 0),
+            ('USDCV', '0x5422374b27757da72d5265cc745ea906e0446634', 18, 'usd-coinvertible', 0),
+            ('EURQ', '0x8df723295214ea6f21026eeeb4382d475f146f9f', 6, 'quantoz-eurq', 0),
+            ('SBC', '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16', 18, 'stable-coin-2', 0),
+            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

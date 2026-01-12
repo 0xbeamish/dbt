@@ -3,7 +3,7 @@
         materialized="incremental",
         incremental_strategy="merge",
         unique_key=["date", "chain", "fraud_flag", "category_chain", "category", "token_address", "token_symbol", "facilitator_name"],
-        snowflake_warehouse="X402",
+        snowflake_warehouse="X402_SM",
         cluster_by=["date", "chain"],
         on_schema_change="append_new_columns"
     )

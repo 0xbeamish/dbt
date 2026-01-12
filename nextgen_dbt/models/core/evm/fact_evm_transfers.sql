@@ -39,7 +39,7 @@
 --   - Reduces sort cost during UNION ALL (minimal re-sorting needed, data already grouped by type)
 --   - Enables partition pruning for queries filtering by transfer_type
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)

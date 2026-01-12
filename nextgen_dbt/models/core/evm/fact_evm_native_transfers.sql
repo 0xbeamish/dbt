@@ -46,7 +46,7 @@
 --    - Rationale: Native tokens don't have actual contract addresses, so we create synthetic ones
 --      to allow native transfers to union cleanly with token transfers in fact_transfers
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)

@@ -30,7 +30,7 @@
 --     - Pricing change detection (price updates trigger reprocessing)
 --     - Chain-aware logic preserved (new chains get full load)
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)

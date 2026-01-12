@@ -14,12 +14,14 @@
 -- Schema standardization done 100% in Bronze layer
 -- Silver only unions bronze tables and adds chain/chain_id metadata
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with bronze_transactions as (
     -- Reference: flipside/bronze/bronze_ethereum_transactions.sql
     select * from {{ ref("bronze_ethereum_transactions") }}
     where {{ date_based_incremental_filter(
         date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 ),
 
@@ -31,7 +33,7 @@ bronze_genesis as (
     select * from {{ ref("bronze_ethereum_genesis_transactions") }}
     where {{ date_based_incremental_filter(
         date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 ),
 

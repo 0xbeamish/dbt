@@ -13,7 +13,7 @@
 -- Abstract is an L2, so we extract L1 fees and metadata
 -- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with raw_transactions as (
     select * from {{ ref("raw_abstract_transactions") }}

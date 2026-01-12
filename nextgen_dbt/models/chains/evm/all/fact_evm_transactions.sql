@@ -33,7 +33,7 @@
 --   - Enables efficient filtering and GROUP BY operations across chains
 --   - Note: vm_type excluded from clustering (always 'evm' in EVM-specific tables)
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)

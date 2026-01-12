@@ -23,7 +23,7 @@ with date_spine as (
     select date
     from {{ ref('dim_date_spine') }}
     where date >= '2024-01-01'
-    and date <= dateadd(day, -1, to_date(sysdate()))  -- Exclude today to avoid incomplete data
+    and date < to_date(sysdate())  -- Exclude today to avoid incomplete data
 )
 
 -- Price CTEs
@@ -326,7 +326,7 @@ with date_spine as (
         select date
         from {{ ref('dim_date_spine') }}
         where date >= '2024-01-01'
-        and date <= dateadd(day, -1, to_date(sysdate()))
+        and date < to_date(sysdate())
     ) ds
     cross join (
         select distinct token from all_dats
@@ -374,5 +374,5 @@ select
     , token_price
     , circulating_supply_native
 from all_dats_with_weekends
-where true
+where date < to_date(sysdate())  -- Always exclude today to avoid incomplete data
 {{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

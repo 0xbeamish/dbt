@@ -15,12 +15,14 @@
 -- Silver only passes through Bronze data (no genesis transactions for Kaia)
 -- Matches Ethereum Silver transactions schema exactly
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with bronze_transactions as (
     -- Reference: dune/bronze/bronze_kaia_transactions.sql
     select * from {{ ref("bronze_kaia_transactions") }}
     where {{ date_based_incremental_filter(
         date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 )
 

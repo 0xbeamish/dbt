@@ -13,6 +13,8 @@
 -- Schema alignment: Map Dune columns to standardized schema
 -- Transformations: LOWER(), CONVERT_TIMEZONE(), null padding
 
+{% set lookback_days = var('lookback_days', 3) %}
+
 with raw_blocks as (
     select * from {{ ref("raw_kaia_blocks") }}
     -- Use DATE (DATE column) - easier and computed upstream
@@ -20,7 +22,7 @@ with raw_blocks as (
     where {{ date_based_incremental_filter(
         date_column='DATE',
         target_date_column='block_date',
-        lookback_days=3
+        lookback_days=lookback_days
     ) }}
 ), 
 

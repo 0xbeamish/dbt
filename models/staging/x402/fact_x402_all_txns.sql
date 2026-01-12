@@ -3,7 +3,7 @@
         materialized="incremental",
         incremental_strategy="merge",
         unique_key=["tx_hash", "chain"],
-        snowflake_warehouse="X402",
+        snowflake_warehouse="X402_MD",
         cluster_by=["date", "chain"],
         on_schema_change="append_new_columns"
     )

@@ -14,7 +14,7 @@
 -- Reads from Bronze, enriches with transaction addresses, recomputes row_hash
 -- Goldsky does NOT provide tx_from/tx_to in logs (unlike Dune), so we join to transactions
 
-{% set lookback_days = 3 %}
+{% set lookback_days = var('lookback_days', 3) %}
 
 with bronze_events as (
     -- Reference: goldsky/bronze/bronze_abstract_events.sql

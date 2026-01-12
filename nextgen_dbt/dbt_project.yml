@@ -74,6 +74,8 @@ models:
 
 vars:
   dbt_date:time_zone: "Etc/UTC"
+  # Lookback days: Number of days to look back for incremental models (can override with --vars '{"lookback_days": 5}')
+  lookback_days: 3
   # Test mode: Set to true to enable date filtering for testing with limited data
   test_mode: false
   # Test date range: Only used when test_mode is true (for most RAW models)
