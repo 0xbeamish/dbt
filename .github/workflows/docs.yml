@@ -86,6 +86,10 @@ jobs:
           user-name: 'Artemis CI'
           commit-message: 'update DBT docs (${{ matrix.project }})'
 
+  trigger-gokustats:
+    needs: write-dbt-to-pages-repo
+    runs-on: ubuntu-22.04
+    steps:
       - name: Trigger gokustats-back-end data workflow
         env:
           GH_TOKEN: ${{ secrets.GOKUSTATS_REPO_PAT }}
