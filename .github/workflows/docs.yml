@@ -85,3 +85,9 @@ jobs:
           destination-repository-name: 'artemis-xyz.github.io'
           user-name: 'Artemis CI'
           commit-message: 'update DBT docs (${{ matrix.project }})'
+
+      - name: Trigger gokustats-back-end data workflow
+        env:
+          GH_TOKEN: ${{ secrets.GOKUSTATS_REPO_PAT }}
+        run: |
+          gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main
