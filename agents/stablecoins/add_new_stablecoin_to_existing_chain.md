@@ -804,8 +804,186 @@ ORDER BY date DESC LIMIT 10;
 ```
 
 **Agent Instruction:** Wait for user response:
-- ✅ "validated" → Proceed to Step 3.5
+- ✅ "validated" → Proceed to Step 3.4.5
 - ❌ "issue found" → Troubleshoot (see Troubleshooting section)
+
+---
+
+#### 3.4.5 Modify `stablecoin_breakdown` Macro for Aggregate Backfill
+
+**⚠️ Important:** This step modifies the `stablecoin_breakdown` macro to enable proper backfilling of aggregate tables (tables without `symbol` in their breakdown). This modification ensures that aggregate tables recalculate from the earliest date new stablecoins appear, including all stablecoins in the aggregates.
+
+**Agent Instruction:** Before running the aggregation breakdown job, modify the macro to handle aggregate table backfilling correctly.
+
+**File to modify:**
+```
+$DBT_DIR/macros/stablecoins/stablecoin_breakdown.sql
+```
+
+**Complete replacement for the macro:**
+
+Replace the entire contents of `$DBT_DIR/macros/stablecoins/stablecoin_breakdown.sql` with the following:
+
+```sql
+{% macro stablecoin_breakdown(breakdowns=[], granularity='day') %}
+
+{% set list_stablecoin_address = var('list_stablecoin_address', []) %}
+{% set has_symbol_breakdown = 'symbol' in breakdowns %}
+{% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad'] %}
+
+with max_date as (
+    select max(date) as max_date
+    from {{ ref("agg_daily_stablecoin_breakdown_with_labels_silver") }}
+)
+
+{% if not has_symbol_breakdown and is_incremental() and list_stablecoin_address | length > 0 %}
+    -- For aggregate tables: find earliest date for new stablecoins
+    , earliest_stablecoin_date as (
+        select min(date) as earliest_date
+        from {{ ref("agg_daily_stablecoin_breakdown_with_labels_silver") }}
+        where lower(contract_address) IN (
+            {% for address in list_stablecoin_address %}
+                lower('{{ address }}'){% if not loop.last %}, {% endif %}
+            {% endfor %}
+        )
+    )
+{% endif %}
+
+{% if has_symbol_breakdown and is_incremental() and list_stablecoin_address | length > 0 %}
+    -- For tables with symbol breakdown: read from filtered silver table (only new stablecoins)
+    , source_data as (
+        select *
+        from {{ ref("agg_daily_stablecoin_breakdown_with_labels_silver") }}
+        where lower(contract_address) IN (
+            {% for address in list_stablecoin_address %}
+                lower('{{ address }}'){% if not loop.last %}, {% endif %}
+            {% endfor %}
+        )
+    )
+{% else %}
+    -- For aggregate tables without symbol: read directly from chain tables to get ALL stablecoins
+    -- This ensures aggregates include all stablecoins, not just the filtered subset
+    , source_data as (
+        {% for chain in chain_list %}
+            select *
+            from {{ ref("ez_" ~ chain ~ "_stablecoin_metrics_by_address_with_labels") }}
+            {% if is_incremental() %}
+                {% if not has_symbol_breakdown and list_stablecoin_address | length > 0 %}
+                    -- Use earliest date from new stablecoins if found, otherwise fall back to 3-day window
+                    where date >= coalesce(
+                        (select earliest_date from earliest_stablecoin_date),
+                        (select DATEADD('day', -3, max_date) from max_date)
+                    )
+                {% else %}
+                    where date >= (select DATEADD('day', -3, max_date) from max_date)
+                {% endif %}
+            {% endif %}
+            {% if not loop.last %} union all {% endif %}
+        {% endfor %}
+    )
+{% endif %}
+
+select
+    date_trunc('{{granularity}}', date) as date_granularity
+    {% for breakdown in breakdowns %}
+        {% if breakdown == 'application' %}
+            , coalesce(application, 'Unlabeled') as {{ breakdown }}
+        {% elif breakdown == 'category' %}
+            , coalesce(artemis_category_id, 'Unlabeled') as {{ breakdown }}
+        {% else %}
+            , {{ breakdown }}
+        {% endif %}
+    {% endfor %}
+    , count(distinct case when stablecoin_daily_txns > 0 then address end) as stablecoin_dau
+    , sum(stablecoin_transfer_volume) as stablecoin_transfer_volume
+    , sum(stablecoin_daily_txns) as stablecoin_daily_txns
+    , case 
+        when sum(stablecoin_daily_txns) > 0 then sum(stablecoin_transfer_volume) / sum(stablecoin_daily_txns) 
+        else 0
+    end as stablecoin_avg_txn_value
+    , count(distinct case when artemis_stablecoin_daily_txns > 0 then address end) as artemis_stablecoin_dau
+    , sum(artemis_stablecoin_transfer_volume) as artemis_stablecoin_transfer_volume
+    , sum(artemis_stablecoin_daily_txns) as artemis_stablecoin_daily_txns
+    , case
+        when sum(artemis_stablecoin_daily_txns) > 0 then sum(artemis_stablecoin_transfer_volume) / sum(artemis_stablecoin_daily_txns) 
+        else 0
+    end as artemis_stablecoin_avg_txn_value
+    , count(distinct case when p2p_stablecoin_daily_txns > 0 then address end) as p2p_stablecoin_dau
+    , sum(p2p_stablecoin_transfer_volume) as p2p_stablecoin_transfer_volume
+    , sum(p2p_stablecoin_daily_txns) as p2p_stablecoin_daily_txns
+    , case
+        when sum(p2p_stablecoin_daily_txns) > 0 then sum(p2p_stablecoin_transfer_volume) / sum(p2p_stablecoin_daily_txns) 
+        else 0
+    end as p2p_stablecoin_avg_txn_value
+    {% if granularity == 'day' and breakdowns | length == 1 and (breakdowns[0] == 'symbol' or breakdowns[0] == 'chain') %}
+        , count(distinct case when stablecoin_supply > 0 then address end) as stablecoin_tokenholder_count
+        , count(distinct case when is_wallet::number = 1 and stablecoin_supply > 0 then address end) as p2p_stablecoin_tokenholder_count
+    {% endif %}
+    {% if granularity == 'day' %}
+        , sum(stablecoin_supply) as stablecoin_supply
+        , sum(case when is_wallet::number = 1 then stablecoin_supply else 0 end) as p2p_stablecoin_supply
+    {% else %}
+        , sum(case when date = 
+            case
+                when date_trunc('{{granularity}}', date) = date_trunc('{{granularity}}', (select max_date from max_date))
+                    then (select max_date from max_date)
+                else last_day(date, '{{granularity}}')
+            end 
+        then stablecoin_supply else 0 end) as stablecoin_supply
+        , sum(case when is_wallet::number = 1 and date = 
+            case
+                when date_trunc('{{granularity}}', date) = date_trunc('{{granularity}}', (select max_date from max_date))
+                    then (select max_date from max_date)
+                else last_day(date, '{{granularity}}')
+            end
+        then stablecoin_supply else 0 end) as p2p_stablecoin_supply
+    {% endif %}
+from source_data
+{% if 'application' in breakdowns %}
+    {% if not is_incremental() %}
+        where application is not null
+    {% else %}
+        and application is not null
+    {% endif %}
+{% endif %}
+group by date_granularity {% for breakdown in breakdowns %}, {{ breakdown }} {% endfor %}
+order by date_granularity
+{% endmacro %}
+```
+
+**Key Changes Explained:**
+
+1. **Variable Setup:** Added `list_stablecoin_address`, `has_symbol_breakdown`, and `chain_list` variables at the top
+2. **Earliest Date CTE:** For aggregate tables (without `symbol`), finds the minimum date across all new stablecoins from the silver table
+3. **Conditional Source Selection:**
+   - **Tables WITH `symbol` breakdown:** Reads from filtered silver table (only new stablecoins) - preserves existing behavior
+   - **Tables WITHOUT `symbol` breakdown:** Reads directly from chain tables (ALL stablecoins) to ensure aggregates include everything
+4. **Extended Date Range:** For aggregate tables, uses the earliest date found (or falls back to 3-day window if none found)
+5. **Applies to All Granularities:** Works for daily, weekly, and monthly breakdowns
+
+**Important Notes:**
+- This modification only applies when `list_stablecoin_address` is provided
+- If no stablecoins are found in the silver table, it gracefully falls back to the 3-day window (no job failure)
+- For tables with `symbol` breakdown: Only backfills the new stablecoins (one row per symbol)
+- For aggregate tables: Recalculates ALL stablecoins from the earliest date, ensuring new stablecoins are included in totals
+- The incremental materialization handles the backfill efficiently
+
+**After Workflow Completion:** 
+- The agent should note whether this macro change should be committed permanently or reverted
+- If this is a permanent improvement, include it in the dbt PR
+- If it's temporary, revert it after the workflow completes
+
+**Agent Confirmation:**
+```
+✅ Macro modification completed!
+
+The stablecoin_breakdown macro has been updated to:
+- Filter by new stablecoins for symbol breakdown tables
+- Recalculate all stablecoins for aggregate tables from earliest date
+- Apply to daily, weekly, and monthly granularities
+
+Ready to proceed to Step 3.5 (Run Aggregation Breakdown Job).
+```
 
 ---
 
@@ -1001,9 +1179,9 @@ make generate_schema
 
 ##### 3.6.2 Add Stablecoin(s) to Backend Services
 
-**This is a PER-UNIQUE-SYMBOL operation** — Create one catalog adapter and one enum entry for each unique stablecoin symbol (not per intake row).
+**This is a PER-UNIQUE-SYMBOL operation** — Create one catalog adapter, one enum entry, and one metrics job entry for each unique stablecoin symbol (not per intake row).
 
-**Multi-chain note:** If newUSD appears on both Ethereum and Arbitrum in the intake table, create only ONE catalog adapter (`newusd.py`) and add only ONE entry to `StablecoinSymbols` (`NEWUSD = "newusd"`). The backend handles multi-chain data automatically.
+**Multi-chain note:** If newUSD appears on both Ethereum and Arbitrum in the intake table, create only ONE catalog adapter (`newusd.py`), add only ONE entry to `StablecoinSymbols` (`NEWUSD = "newusd"`), and add only ONE entry to `daily_stablecoin_metrics_job`. The backend handles multi-chain data automatically.
 
 **Agent Instruction:** Perform these file changes for all **unique stablecoin symbols** while the agg job continues running in the background.
 
@@ -1063,6 +1241,45 @@ class StablecoinSymbols(ExtendedEnum):
     NEWUSD = "newusd"
     EURUSD = "eurusd"
 ```
+
+###### Add Metrics to `daily_stablecoin_metrics_job`
+
+**File:**
+```
+$BACKEND_DIR/artemis_dagster/jobs/primary_jobs/stablecoin_jobs.py
+```
+
+**Location:** Find the `daily_stablecoin_metrics_job` definition (around line 670) and add the new stablecoin metrics entry to the `selection` list.
+
+**Format:** Add `"core/ez_{symbol}_metrics"` to the selection list. The entries are roughly in alphabetical order, so insert the new entry in the appropriate position.
+
+**Example (jupUSD):**
+```python
+daily_stablecoin_metrics_job = define_asset_job(
+    "daily_stablecoin_metrics_job",
+    tags={"owner": "Chris Rogers"},
+    selection=[
+        "core/ez_a7a5_metrics",
+        # ... existing entries ...
+        "core/ez_jupusd_metrics",  # Add new entry here
+    ],
+)
+```
+
+**Example (newUSD):**
+```python
+        # ... existing entries ...
+        "core/ez_mim_metrics",
+        "core/ez_newusd_metrics",  # Insert alphabetically
+        "core/ez_pyusd_metrics",
+        # ... existing entries ...
+```
+
+**Important Notes:**
+- Add one entry per **unique stablecoin symbol** (not per intake row)
+- Insert the entry in alphabetical order within the list
+- Use the format: `"core/ez_{lowercase_symbol}_metrics"`
+- If a stablecoin appears on multiple chains, still add only ONE entry (the metrics file aggregates across all chains)
 
 ###### Update Pegged Currency (Non-USD Only)
 
@@ -1209,12 +1426,18 @@ git checkout -b akhil/{stablecoin}
 git add models/staging/*/fact_*_stablecoin_contracts.sql
 git add models/projects/{symbol}/
 
+# Stage macro modification (if it should be committed permanently)
+# Note: Only include this if the macro modification is a permanent improvement
+# If it's temporary, revert the macro after the workflow completes
+git add macros/stablecoins/stablecoin_breakdown.sql
+
 # Commit with descriptive message
 git commit -m "Add {Symbol} stablecoin to {chain}
 
 - Added contract to fact_{chain}_stablecoin_contracts.sql
 - Created ez_{symbol}_metrics.sql
-- Generated schema for {symbol}"
+- Generated schema for {symbol}
+- Updated stablecoin_breakdown macro for aggregate backfill (if permanent)"
 
 # Push to remote
 git push -u origin akhil/{stablecoin}
@@ -1238,12 +1461,14 @@ git checkout -b akhil/{stablecoin}-backend
 # Stage all changes
 git add artemis/catalog/adapters/{symbol}.py
 git add artemis/core/stablecoins/utils.py
+git add artemis_dagster/jobs/primary_jobs/stablecoin_jobs.py
 
 # Commit with descriptive message
 git commit -m "Add {Symbol} stablecoin backend support
 
 - Created catalog adapter
 - Added to StablecoinSymbols enum
+- Added to daily_stablecoin_metrics_job
 - Updated pegged currency (if applicable)"
 
 # Push to remote
@@ -1700,7 +1925,7 @@ I'm monitoring the job execution and will alert you when it completes.
 **Reminder:** Count unique symbols and unique chains from your intake table:
 - **Per-intake-row:** Contract additions (one per row)
 - **Per-unique-chain:** Chain jobs, chain config files
-- **Per-unique-symbol:** Project folders, metrics files, catalog adapters, enum entries, Snowflake databases/warehouses
+- **Per-unique-symbol:** Project folders, metrics files, catalog adapters, enum entries, metrics job entries, Snowflake databases/warehouses
 
 ### Prerequisites (Verified Before Start)
 
@@ -1713,6 +1938,7 @@ I'm monitoring the job execution and will alert you when it completes.
 - [ ] Config files generated (one per unique chain + silver/gold + agg)
 - [ ] All chain-specific jobs completed successfully - one per **unique chain** (Validation Checkpoint 1)
 - [ ] Silver/gold job completed - `stablecoin_silver_gold_job` (Validation Checkpoint 2)
+- [ ] `stablecoin_breakdown` macro modified for aggregate backfill (Step 3.4.5)
 - [ ] Agg breakdown job started - `stablecoin_agg_breakdown_job`
 - [ ] `agg_daily_stablecoin_breakdown_symbol` model completed (Validation Checkpoint 3)
 
@@ -1724,6 +1950,7 @@ I'm monitoring the job execution and will alert you when it completes.
 - [ ] Schemas generated - once per **unique symbol** (Artemis IDs provided)
 - [ ] Catalog adapters created - one per **unique symbol** (`$BACKEND_DIR/artemis/catalog/adapters/{symbol}.py`)
 - [ ] Symbols added to `StablecoinSymbols` enum - one entry per **unique symbol**
+- [ ] Metrics added to `daily_stablecoin_metrics_job` - one entry per **unique symbol** (`artemis_dagster/jobs/primary_jobs/stablecoin_jobs.py`)
 - [ ] Pegged currency updated in both repos (if non-USD)
 - [ ] All YAML config files deleted
 - [ ] ez_metrics tables verified (Validation Checkpoint 4)
