@@ -568,6 +568,185 @@ eval $(op signin --account artemisxyz.1password.com)
 
 Approve the authentication prompt when it appears.
 
+#### 3.2.5 Modify Macros and Models for `list_stablecoin_address` Support
+
+**⚠️ Important:** This step modifies macros and chain-specific models to support `list_stablecoin_address` instead of `contract_address`/`new_stablecoin_address`. This enables backfilling multiple stablecoins on the same chain. These modifications are temporary and will be automatically reverted in Part 3 after all chain jobs complete.
+
+**Agent Instruction:** Before running chain-specific jobs, modify the following files for each chain in the intake table:
+
+**Files to modify (per chain in intake table):**
+
+1. **`ez_{chain}_stablecoin_metrics_by_address_with_labels.sql` models**
+2. **`fact_{chain}_p2p_stablecoin_transfers.sql` models**
+3. **`stablecoin_metrics_automatic_labels` macro** (modify once, used by all chains)
+4. **`p2p_stablecoin_transfers` macro** (modify once, used by all chains)
+
+**Step 1: Modify `ez_{chain}_stablecoin_metrics_by_address_with_labels.sql` models**
+
+**For each chain in the intake table**, modify the corresponding file:
+```
+$DBT_DIR/models/projects/{chain}/core/ez_{chain}_stablecoin_metrics_by_address_with_labels.sql
+```
+
+**Original:**
+```sql
+{% set contract_address = var('contract_address', "") %} 
+
+{{stablecoin_metrics_automatic_labels("chain", contract_address) }}
+```
+
+**Modified:**
+```sql
+{% set list_stablecoin_address = var('list_stablecoin_address', []) %} 
+
+{{stablecoin_metrics_automatic_labels("chain", list_stablecoin_address) }}
+```
+
+**Example for Ethereum:**
+```sql
+{% set list_stablecoin_address = var('list_stablecoin_address', []) %} 
+
+{{stablecoin_metrics_automatic_labels("ethereum", list_stablecoin_address) }}
+```
+
+**Step 2: Modify `fact_{chain}_p2p_stablecoin_transfers.sql` models**
+
+**For each chain in the intake table**, modify the corresponding file:
+```
+$DBT_DIR/models/staging/{chain}/fact_{chain}_p2p_stablecoin_transfers.sql
+```
+
+**Original:**
+```sql
+{% set contract_address = var('contract_address', "") %} 
+
+{{ p2p_stablecoin_transfers("chain", contract_address) }}
+```
+
+**Modified:**
+```sql
+{% set list_stablecoin_address = var('list_stablecoin_address', []) %} 
+
+{{ p2p_stablecoin_transfers("chain", list_stablecoin_address) }}
+```
+
+**Example for Ethereum:**
+```sql
+{% set list_stablecoin_address = var('list_stablecoin_address', []) %} 
+
+{{ p2p_stablecoin_transfers("ethereum", list_stablecoin_address) }}
+```
+
+**Step 3: Modify `stablecoin_metrics_automatic_labels` macro**
+
+**File:** `$DBT_DIR/macros/stablecoins/stablecoin_metrics_automatic_labels.sql`
+
+**Changes required:**
+
+1. **Change macro signature:**
+   - From: `{% macro stablecoin_metrics_automatic_labels(chain, new_stablecoin_address) %}`
+   - To: `{% macro stablecoin_metrics_automatic_labels(chain, list_stablecoin_address) %}`
+
+2. **Replace all occurrences of `new_stablecoin_address == ''` with `list_stablecoin_address | length == 0`**
+
+3. **Replace all occurrences of `new_stablecoin_address != ''` with `list_stablecoin_address | length > 0`**
+
+4. **Replace all filtering conditions from:**
+   ```sql
+   {% if new_stablecoin_address != '' %}
+       where lower(contract_address) = lower('{{ new_stablecoin_address }}')
+   {% endif %}
+   ```
+   
+   **To:**
+   ```sql
+   {% if list_stablecoin_address | length > 0 %}
+       where lower(contract_address) IN (
+           {% for address in list_stablecoin_address %}
+               lower('{{ address }}'){% if not loop.last %}, {% endif %}
+           {% endfor %}
+       )
+   {% endif %}
+   ```
+
+5. **Apply these changes in the following CTEs within the macro:**
+   - `stablecoin_supply` (around line 42, 52-58)
+   - `all_metrics` (around line 70, 80-86)
+   - `artemis_metrics` (around line 98, 108-114)
+   - `p2p_metrics` (around line 126, 136-142)
+
+**Step 4: Modify `p2p_stablecoin_transfers` macro**
+
+**File:** `$DBT_DIR/macros/p2p/p2p_stablecoin_transfers.sql`
+
+**Changes required:**
+
+1. **Change macro signature:**
+   - From: `{% macro p2p_stablecoin_transfers(chain, new_stablecoin_address) %}`
+   - To: `{% macro p2p_stablecoin_transfers(chain, list_stablecoin_address) %}`
+
+2. **Replace all occurrences of `new_stablecoin_address == ''` with `list_stablecoin_address | length == 0`**
+
+3. **Replace all occurrences of `new_stablecoin_address != ''` with `list_stablecoin_address | length > 0`**
+
+4. **Replace filtering conditions in `stablecoin_transfers_with_prices` CTE:**
+
+   **For chains like Solana, Near, TON, Ripple, HyperEVM (around lines 42-50):**
+   ```sql
+   {% if is_incremental() and new_stablecoin_address == '' %} 
+       and block_timestamp >= (
+           select dateadd('day', -{{ backfill_days }}, max(block_timestamp))
+           from {{ this }}
+       )
+   {% endif %}
+   {% if new_stablecoin_address != '' %}
+       and lower(token_address) = lower('{{ new_stablecoin_address }}')
+   {% endif %}
+   ```
+   
+   **To:**
+   ```sql
+   {% if is_incremental() and list_stablecoin_address | length == 0 %} 
+       and block_timestamp >= (
+           select dateadd('day', -{{ backfill_days }}, max(block_timestamp))
+           from {{ this }}
+       )
+   {% endif %}
+   {% if list_stablecoin_address | length > 0 %}
+       and lower(token_address) IN (
+           {% for address in list_stablecoin_address %}
+               lower('{{ address }}'){% if not loop.last %}, {% endif %}
+           {% endfor %}
+       )
+   {% endif %}
+   ```
+
+   **For other chains (around lines 76-84):**
+   - Apply the same replacement pattern
+
+5. **Replace filtering conditions in final SELECT (around lines 123-131):**
+   - Apply the same replacement pattern
+
+**Important Notes:**
+- Only modify files for chains that appear in the intake table
+- The macro modifications apply to all chains (they're shared), so modify them once
+- When `list_stablecoin_address` is empty, behavior falls back to the 3-day incremental window
+- When `list_stablecoin_address` has values, it filters to only those addresses
+- **These modifications are temporary and will be automatically reverted in Part 3 after all chain jobs complete**
+
+**Agent Confirmation:**
+```
+✅ Macros and models modified for list_stablecoin_address support!
+
+Modified files:
+- Macros: stablecoin_metrics_automatic_labels, p2p_stablecoin_transfers
+- Models for chains: {chain1}, {chain2}, {chain3} (from intake table)
+
+Ready to proceed to Step 3.3 (Execute Chain-Specific Jobs).
+```
+
+---
+
 #### 3.3 Execute Chain-Specific Jobs (Parallel)
 
 **This is a PER-UNIQUE-CHAIN operation** — Run one job for each unique chain in the intake table (not per intake row).
@@ -733,7 +912,7 @@ ORDER BY date DESC LIMIT 10;
 ```
 
 **Agent Instruction:** Wait for user response. Acceptable responses:
-- ✅ "validated", "looks good", "all checks pass", or similar → Proceed to Step 3.4
+- ✅ "validated", "looks good", "all checks pass", or similar → Proceed to Step 3.3.5 (Revert Chain-Specific Temporary Modifications), then continue to Step 3.4
 - ❌ "issue found", "problem", "missing data", or similar → Enter troubleshooting mode (see Troubleshooting section)
 
 **If validation fails, ask:**
@@ -968,10 +1147,8 @@ order by date_granularity
 - For aggregate tables: Recalculates ALL stablecoins from the earliest date, ensuring new stablecoins are included in totals
 - The incremental materialization handles the backfill efficiently
 
-**After Workflow Completion:** 
-- The agent should note whether this macro change should be committed permanently or reverted
-- If this is a permanent improvement, include it in the dbt PR
-- If it's temporary, revert it after the workflow completes
+**Important Notes:**
+- **This modification is temporary and will be automatically reverted in Part 3 after all chain jobs complete**
 
 **Agent Confirmation:**
 ```
@@ -1063,8 +1240,44 @@ ORDER BY date DESC LIMIT 10;
 **Note:** The `dim_stablecoin_table_breakdown_precomputed` table is still materializing in the background. This is expected and you can proceed with the file work phase while it runs.
 
 **Agent Instruction:** Wait for user response:
-- ✅ "validated" → Proceed to Step 3.6 (File Work Phase)
+- ✅ "validated" → Proceed to Step 3.5.5 (Revert stablecoin_breakdown Macro), then continue to Step 3.6
 - ❌ "issue found" → Troubleshoot (see Troubleshooting section)
+
+---
+
+#### 3.5.5 Revert `stablecoin_breakdown` Macro
+
+**⚠️ Important:** After the aggregation breakdown job's `agg_daily_stablecoin_breakdown_symbol` model completes, revert the `stablecoin_breakdown` macro modification. The full aggregation breakdown job will continue running in the background, but the macro modification is no longer needed.
+
+**Agent Instruction:** Revert the `stablecoin_breakdown` macro modification.
+
+**File to revert:**
+```
+$DBT_DIR/macros/stablecoins/stablecoin_breakdown.sql
+```
+
+**Command:**
+```bash
+cd $DBT_DIR
+git checkout HEAD -- macros/stablecoins/stablecoin_breakdown.sql
+```
+
+**Verify reversion:**
+```bash
+cd $DBT_DIR
+git status macros/stablecoins/stablecoin_breakdown.sql
+```
+
+**Expected output:** The file should show as clean (no modifications).
+
+**Agent Confirmation:**
+```
+✅ stablecoin_breakdown macro has been reverted!
+
+The macro modification is no longer needed. The aggregation breakdown job will continue running in the background with the original macro.
+
+Proceeding to Step 3.6 (File Work Phase).
+```
 
 ---
 
@@ -1426,18 +1639,17 @@ git checkout -b akhil/{stablecoin}
 git add models/staging/*/fact_*_stablecoin_contracts.sql
 git add models/projects/{symbol}/
 
-# Stage macro modification (if it should be committed permanently)
-# Note: Only include this if the macro modification is a permanent improvement
-# If it's temporary, revert the macro after the workflow completes
-git add macros/stablecoins/stablecoin_breakdown.sql
+# Note: Do NOT stage macro and model modifications - these are temporary and will be reverted
+# Only stage permanent changes:
+git add models/staging/*/fact_*_stablecoin_contracts.sql
+git add models/projects/{symbol}/
 
 # Commit with descriptive message
 git commit -m "Add {Symbol} stablecoin to {chain}
 
 - Added contract to fact_{chain}_stablecoin_contracts.sql
 - Created ez_{symbol}_metrics.sql
-- Generated schema for {symbol}
-- Updated stablecoin_breakdown macro for aggregate backfill (if permanent)"
+- Generated schema for {symbol}"
 
 # Push to remote
 git push -u origin akhil/{stablecoin}
@@ -1605,6 +1817,7 @@ If you see any file generation errors or missing files, let me know.
 
 ---
 
+
 ## Part 3: Workflow Complete
 
 **Agent Final Message:**
@@ -1618,6 +1831,7 @@ Summary of completed steps:
 ✅ File Work Phase - Project structure, backend services, configs deleted
 ✅ GitHub PRs - All pull requests created
 ✅ Part 2: Iceberg Generation - DuckDB files generated
+✅ Temporary Modifications - All temporary macro and model changes automatically reverted
 
 You can now close all terminal windows.
 
@@ -1936,11 +2150,14 @@ I'm monitoring the job execution and will alert you when it completes.
 
 - [ ] All contracts added to respective `fact_{chain}_stablecoin_contracts.sql` files (one row per intake row)
 - [ ] Config files generated (one per unique chain + silver/gold + agg)
+- [ ] Macros and models modified for `list_stablecoin_address` support (Step 3.2.5)
 - [ ] All chain-specific jobs completed successfully - one per **unique chain** (Validation Checkpoint 1)
+- [ ] Chain-specific temporary modifications reverted (Step 3.3.5)
 - [ ] Silver/gold job completed - `stablecoin_silver_gold_job` (Validation Checkpoint 2)
 - [ ] `stablecoin_breakdown` macro modified for aggregate backfill (Step 3.4.5)
 - [ ] Agg breakdown job started - `stablecoin_agg_breakdown_job`
 - [ ] `agg_daily_stablecoin_breakdown_symbol` model completed (Validation Checkpoint 3)
+- [ ] `stablecoin_breakdown` macro reverted (Step 3.5.5)
 
 ### File Work Phase - Per-Symbol Operations (While dim_stablecoin_table runs in background)
 
