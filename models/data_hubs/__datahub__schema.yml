@@ -1,0 +1,147 @@
+version: 2
+
+column_definitions:
+  # Shared columns
+  unique_id: &unique_id
+    name: unique_id
+    description: "Unique identifier combining ticker/slug and platform"
+
+  platform: &platform
+    name: platform
+    description: "Prediction market platform ('kalshi' or 'polymarket')"
+
+  parent_market_id: &parent_market_id
+    name: parent_market_id
+    description: "Internal ID linking to the parent market record"
+
+  # fact_prediction_market_datahub columns
+  series_ticker: &series_ticker
+    name: series_ticker
+    description: "Series-level ticker grouping related events (Kalshi only)"
+
+  series_title: &series_title
+    name: series_title
+    description: "Human-readable title for the series (Kalshi only)"
+
+  event_ticker: &event_ticker
+    name: event_ticker
+    description: "Event-level ticker identifier"
+
+  event_description: &event_description
+    name: event_description
+    description: "Detailed description of the event (Polymarket only)"
+
+  event_subtitle: &event_subtitle
+    name: event_subtitle
+    description: "Additional context or subtitle for the event (Kalshi only)"
+
+  event_title: &event_title
+    name: event_title
+    description: "Human-readable title for the event/market"
+
+  category: &category
+    name: category
+    description: "Market category (e.g., Politics, Crypto, Sports)"
+
+  total_series_volume: &total_series_volume
+    name: total_series_volume
+    description: "Total trading volume across all events in the series (Kalshi only)"
+
+  total_volume: &total_volume
+    name: total_volume
+    description: "Total trading volume for this event"
+
+  total_market_count: &total_market_count
+    name: total_market_count
+    description: "Total number of sub-markets within this event (Kalshi only)"
+
+  active_market_count: &active_market_count
+    name: active_market_count
+    description: "Number of currently active sub-markets (Kalshi only)"
+
+  is_trending: &is_trending
+    name: is_trending
+    description: "Whether the market is currently trending/featured"
+
+  is_new: &is_new
+    name: is_new
+    description: "Whether the market is newly created"
+
+  # fact_prediction_market_submarket_datahub columns
+  ticker: &ticker
+    name: ticker
+    description: "Market ticker/slug identifier"
+
+  yes_subtitle: &yes_subtitle
+    name: yes_subtitle
+    description: "Label for the Yes outcome (e.g., candidate name, option name)"
+
+  no_subtitle: &no_subtitle
+    name: no_subtitle
+    description: "Label for the No outcome (Kalshi only)"
+
+  yes_bid: &yes_bid
+    name: yes_bid
+    description: "Current highest bid price for the Yes outcome (0-1 scale)"
+
+  yes_ask: &yes_ask
+    name: yes_ask
+    description: "Current lowest ask price for the Yes outcome (0-1 scale)"
+
+  last_price: &last_price
+    name: last_price
+    description: "Last traded price for the Yes outcome (0-1 scale)"
+
+  price_delta: &price_delta
+    name: price_delta
+    description: "Price change over the last hour or day"
+
+  close_ts: &close_ts
+    name: close_ts
+    description: "Timestamp when the market closes/closed"
+
+  open_ts: &open_ts
+    name: open_ts
+    description: "Timestamp when the market opened"
+
+  result: &result
+    name: result
+    description: "Market resolution ('yes', 'no', 'draw', or empty if unresolved)"
+
+models:
+  - name: fact_prediction_market_datahub
+    description: "Parent market/event level data from prediction market platforms (Kalshi and Polymarket)"
+    columns:
+      - *unique_id
+      - *series_ticker
+      - *series_title
+      - *event_ticker
+      - *event_description
+      - *event_subtitle
+      - *event_title
+      - *category
+      - *total_series_volume
+      - *total_volume
+      - *total_market_count
+      - *active_market_count
+      - *is_trending
+      - *is_new
+      - *platform
+      - *parent_market_id
+
+  - name: fact_prediction_market_submarket_datahub
+    description: "Individual market/contract level data from prediction market platforms (Kalshi and Polymarket)"
+    columns:
+      - *unique_id
+      - *ticker
+      - *yes_subtitle
+      - *no_subtitle
+      - *yes_bid
+      - *yes_ask
+      - *last_price
+      - *price_delta
+      - *close_ts
+      - *open_ts
+      - *result
+      - *platform
+      - *parent_market_id
