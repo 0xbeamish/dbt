@@ -1,0 +1,9 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_probable_volume      
+      - name: raw_probable_users      
+      - name: raw_probable_tvl
+      - name: raw_probable_transactions

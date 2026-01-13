@@ -1,0 +1,9 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_predict_volume      
+      - name: raw_predict_transactions      
+      - name: raw_predict_tvl
+      - name: raw_predict_users
