@@ -19,7 +19,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with
-    sei_combined_fundamental_metrics as ( SELECT * FROM {{ ref("fact_sei_fundamental_data") }} )
+    sei_combined_fundamental_metrics as ( SELECT * FROM {{ ref("fact_sei_fundamental_data") }} ) -- Calculating fundamental metrics outside the EZ Metrics table to save time in the EZ Metrics Job
     , sei_fundamental_metrics as (
         select * 
         from {{ ref("fact_sei_daa_txns_gas_gas_usd_revenue") }}

@@ -1,26 +1,31 @@
+-- This table was originally generated from the get_fundamental_data_for_chain macro,
+-- but due to long computation times, it was moved to a dedicated fact table and
+-- made incremental to significantly improve performance.
+--
+-- IMPORTANT: This table depends on fact_sei_evm_transactions_v2 and NOT
+-- fact_sei_transactions_v2. The latter includes WASM transaction
+-- data, which we exclude from metrics calculations as it massively bloats the data.
+
 {{ config(materialized="incremental", unique_key=["date"], snowflake_warehouse="SEI_LG") }}
 
 with
-    -- min_date scans full history to correctly identify first appearance of each user
-    min_date as (
-        select min(block_timestamp) as start_timestamp, from_address
-        from {{ ref('fact_sei_transactions_v2') }}
-        where block_timestamp < to_date(sysdate())
-        group by from_address
-    ),
+    -- Get new users count per day from the incremental table
     new_users as (
         select
             count(distinct from_address) as new_users,
-            start_timestamp::date as start_date
-        from min_date
-        group by start_date
+            first_seen_date as start_date
+        from {{ ref('fact_sei_new_users') }}
+        {% if is_incremental() %}
+            where first_seen_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
+        group by first_seen_date
     ),
     bot as (
         select
             raw_date::date as raw_date,
             count(distinct from_address) as low_sleep_users,
             count(*) as tx_n
-        from {{ ref('fact_sei_transactions_v2') }}
+        from {{ ref('fact_sei_evm_transactions_v2') }}
         where user_type = 'LOW_SLEEP'
         and raw_date::date < to_date(sysdate())
         {% if is_incremental() %}
@@ -34,7 +39,7 @@ with
             engagement_type,
             count(distinct from_address) as sybil_users,
             count(*) as tx_n
-        from {{ ref('fact_sei_transactions_v2') }}
+        from {{ ref('fact_sei_evm_transactions_v2') }}
         where engagement_type = 'sybil'
         and raw_date::date < to_date(sysdate())
         {% if is_incremental() %}
@@ -52,7 +57,7 @@ with
             sum(gas_usd) / count(distinct tx_hash) as avg_txn_fee,
             count(distinct from_address) dau,
             median(case when gas_usd is not null and gas_usd > 0 then gas_usd else null end) as median_txn_fee
-        from {{ ref('fact_sei_transactions_v2') }} as t
+        from {{ ref('fact_sei_evm_transactions_v2') }} as t
         where raw_date::date < to_date(sysdate())
         {% if is_incremental() %}
             and raw_date::date >= (select dateadd('day', -3, max(date)) from {{ this }})
@@ -63,7 +68,7 @@ with
         select
             count(distinct from_address) as dau_over_100,
             raw_date as balance_date
-        from {{ ref('fact_sei_transactions_v2') }}
+        from {{ ref('fact_sei_evm_transactions_v2') }}
         where balance_usd >= 100
         and raw_date < to_date(sysdate())
         {% if is_incremental() %}
