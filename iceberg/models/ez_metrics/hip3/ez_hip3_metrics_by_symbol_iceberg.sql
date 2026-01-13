@@ -3,7 +3,7 @@
         materialized="table",
         table_format="iceberg",
         database="ARTEMIS_ICEBERG",
-        schema="HYPERLIQUID",
+        schema="HIP3",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
         alias="EZ_METRICS_BY_SYMBOL",
         post_hook = "{{ merge_tags_dict({
@@ -16,5 +16,5 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM hyperliquid.prod_core.ez_metrics_by_symbol
+FROM hip3.prod_core.ez_metrics_by_symbol
 
