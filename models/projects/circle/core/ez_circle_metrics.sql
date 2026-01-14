@@ -37,10 +37,16 @@ with
             , weighted_average_ordinary_shares_outstanding_diluted
         from {{ ref("fact_circle_equities_metrics_all") }}
     )
+    , stablecoin_metrics as (
+        select
+            date
+            , stablecoin_total_supply
+        from {{ ref("ez_usdc_metrics") }}
+    )
     , date_spine as (
         select date
         from {{ ref("dim_date_spine") }}
-        where date between (select min(date) from equities_metrics) and to_date(sysdate())
+        where date between (select min(date) from stablecoin_metrics) and to_date(sysdate())
     )
     , pit_metrics as (
         select
@@ -60,7 +66,7 @@ with
     , annualized_growth_values as ({{ get_annualized_growth_values('fact_circle_equities_metrics_all', 'date', 'total_revenue') }})
     , equity_data as ({{get_equity_data_with_latest('CRCL')}})
 select
-    cast(date_spine.date as date) as date
+    date_spine.date
     , 'CRCL' as ticker
     , file_name
     , fiscal_quarter
@@ -120,6 +126,9 @@ select
     , latest_mc / (pit_metrics.adjusted_ebitda * 4) as latest_price_to_adjusted_ebitda
     , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
 
+    -- Stablecoins data
+    , stablecoin_metrics.stablecoin_total_supply
+
     -- Timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -128,6 +137,7 @@ left join equities_metrics using(date)
 cross join pit_metrics
 left join equity_data using(date)
 left join annualized_growth_values using(date)
+left join stablecoin_metrics using(date)
 where true 
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
