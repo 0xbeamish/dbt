@@ -38,5 +38,12 @@ from
             ('USDP', 'HVbpJAQGNpkgBaYBZQBR1t7yFdvaYVp2vCQQfKKEN4tM', 6, 'paxos-standard', 0),
             ('USDCV', '8smindLdDuySY6i2bStQX9o8DVhALCXCMbNxD98unx35', 2, 'usd-coinvertible', 0),
             ('SBC', 'DBAzBUXaLj1qANCseUPZz4sp9F8d2sc78C4vKjhbTGMA', 9, 'stable-coin-2', 0),
-            ('USDtb', '5hVfCMHKKcb4rcB9BLYkM3ZRkvvyjaUU1LVcSAQyASbS', 9, 'usdtb', 0)
+            ('USDtb', '5hVfCMHKKcb4rcB9BLYkM3ZRkvvyjaUU1LVcSAQyASbS', 9, 'usdtb', 0), 
+            ('GGUSD', 'GGUSDyBUPFg5RrgWwqEqhXoha85iYGs6cL57SyK4G2Y7', 6, 'good-game-us-dollar', 0),
+            ('syrupUSDC', 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj', 6, 'syrupusdc', 0),
+            ('VEUR', 'C4Kkr9NZU3VbyedcgutU6LKmi6MKz81sx6gRmk5pX519', 19, 'vnx-euro', 90),
+            ('USDu', '9ckR7pPPvyPadACDTzLwK2ZAEeUJ3qGSnzPs8bVaHrSy', 6, 'uusdu', 0),
+            ('KZTE', '7FpVvhn3wgd959qvJymnRSHT4XE48P4mfqm5KoFkVKFD', 6, 'placeholder-kzte', 0),
+            ('AUDD', 'AUDDttiEpCydTm7joUMbYddm72jAWXZnCpPZtDoxqBSw', 6, 'novatti-australian-digital-dollar', 0),
+            ('cfUSD', '9Qh5igeYVb9ZC6s6BfNaffycTiNTqv9KhL432LdqyT4Y', 9, 'placeholder-cfusd', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
