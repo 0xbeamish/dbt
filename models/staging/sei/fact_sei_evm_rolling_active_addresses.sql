@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         unique_key=["date"],
-        snowflake_warehouse="SEI",
+        snowflake_warehouse="SEI_LG",
     )
 }}
 

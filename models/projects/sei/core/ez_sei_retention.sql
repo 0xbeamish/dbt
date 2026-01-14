@@ -1,7 +1,7 @@
-{{ 
+{{
     config(
         materialized="table",
-        snowflake_warehouse="sei",
+        snowflake_warehouse="SEI_LG",
         database="sei",
         schema="core",
         alias="ez_cohort_retention",
