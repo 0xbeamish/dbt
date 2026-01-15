@@ -1,4 +1,4 @@
-{% macro morpho_event_AccrueInterest(chain, morpho_blue_contract) %}
+{% macro morpho_event_AccrueInterest(chain, morpho_blue_contract, protocol_name) %}
 select
     {% if chain == 'polygon' %} distinct {% endif %} -- DISTINCT is required for polygon due to duplicates in source table
     e.block_timestamp
@@ -9,7 +9,7 @@ select
     , (DECODED_LOG:interest::bigint / POW(10,COALESCE( d.decimals,18))) AS interest
     , (DECODED_LOG:prevBorrowRate::bigint / 1E18) AS prev_borrow_rate
 from {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
-left join {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)
+left join {{ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)
 left join {{ref('dim_coingecko_token_map')}} d on lower(m.loan_token) = lower(d.contract_address)
 where lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 and event_name = 'AccrueInterest'

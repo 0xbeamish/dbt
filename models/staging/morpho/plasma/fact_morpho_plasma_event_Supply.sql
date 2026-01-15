@@ -6,5 +6,5 @@
     )
 }}
 
-{{morpho_event_Supply('plasma', '0x2fF74A46536f5c67ef5A42FD5B4e2Ed8A2cee249')}}
+{{morpho_event_Supply('plasma', '0x2fF74A46536f5c67ef5A42FD5B4e2Ed8A2cee249', 'morpho')}}
     

@@ -6,4 +6,4 @@
     )
 }}
 
-{{morpho_event_Liquidate('katana', '0xD50F2DffFd62f94Ee4AEd9ca05C61d0753268aBc')}}
+{{morpho_event_Liquidate('katana', '0xD50F2DffFd62f94Ee4AEd9ca05C61d0753268aBc', 'morpho')}}

@@ -1,4 +1,4 @@
-{% macro morpho_event_WithdrawCollateral(chain, morpho_blue_contract) %}
+{% macro morpho_event_WithdrawCollateral(chain, morpho_blue_contract, protocol_name) %}
 
 {% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'worldchain','plume'] %}
 
@@ -27,7 +27,7 @@ SELECT
     , DECODED_LOG:onBehalf::string AS on_behalf
     , DECODED_LOG:receiver::string AS receiver
 FROM {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
-LEFT JOIN {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m ON lower(m.market_id) = lower(e.DECODED_LOG:id::string)
+LEFT JOIN {{ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_CreateMarket')}} m ON lower(m.market_id) = lower(e.DECODED_LOG:id::string)
 LEFT JOIN {{ref('dim_coingecko_token_map')}} d ON lower(m.collateral_token) = lower(d.contract_address) and d.chain = '{{ chain }}'
 {% if chain not in no_pendle_chains %}
 LEFT JOIN pendle_assets p ON pt_address = collateral_token AND p.chain = '{{ chain }}'

@@ -6,4 +6,4 @@
     )
 }}
 
-{{morpho_event_Repay('plume', '0x42b18785CE0Aed7BF7Ca43a39471ED4C0A3e0bB5')}}
+{{morpho_event_Repay('plume', '0x42b18785CE0Aed7BF7Ca43a39471ED4C0A3e0bB5', 'morpho')}}

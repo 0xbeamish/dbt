@@ -6,5 +6,5 @@
     )
 }}
 
-{{morpho_event_AccrueInterest('arbitrum', '0x6c247b1F6182318877311737BaC0844bAa518F5e')}}
+{{morpho_event_AccrueInterest('arbitrum', '0x6c247b1F6182318877311737BaC0844bAa518F5e', 'morpho')}}
 

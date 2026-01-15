@@ -147,3 +147,5 @@ syrupusdt,syrupusdt,plasma,0x8dfb9a39dfab16bffe77f15544b5bf03e377e419,6
 usdc-coin,usdc,unichain,0x14d9143becc348920b68d123687045db49a016c6,6
 kelp-dao-restaked-eth,rseth,unichain,0xc3eacf0612346366db554c991d7858716db09f58,18
 wrapped-bitcoin,wbtc,unichain,0x927b51f251480a681271180da4de28d44ec4afb8,8
+wrapped-bitcoin,lfbtc-Avalon-bsc,bsc,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8
+wrapped-bitcoin,lfbtc-Avalon-bsc,ethereum,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8

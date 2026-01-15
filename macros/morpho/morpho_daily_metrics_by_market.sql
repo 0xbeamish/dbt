@@ -1,4 +1,4 @@
-{% macro morpho_daily_metrics_by_market(chain) %}
+{% macro morpho_daily_metrics_by_market(chain, protocol_name) %}
 
 {% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'plume', 'worldchain'] %}
 
@@ -14,8 +14,8 @@ with prices_daily as (
         m.loan_token,
         m.collateral_token
     from {{ref('dim_date_spine')}} d
-    cross join {{ ref('fact_morpho_' ~ chain ~ '_events_agg') }} m
-    WHERE d.date between (select min(block_timestamp) from {{ ref('fact_morpho_' ~ chain ~ '_events_agg') }}) and to_date(sysdate())
+    cross join {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_events_agg') }} m
+    WHERE d.date between (select min(block_timestamp) from {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_events_agg') }}) and to_date(sysdate())
 )
 , sparse as (
     SELECT
@@ -36,7 +36,7 @@ with prices_daily as (
         transaction_hash,
         block_timestamp,
         action
-    FROM {{ ref('fact_morpho_' ~ chain ~ '_events_agg') }}
+    FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_events_agg') }}
 )
 , eod_values as (
     SELECT

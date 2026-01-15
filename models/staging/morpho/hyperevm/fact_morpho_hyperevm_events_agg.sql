@@ -3,4 +3,4 @@
     snowflake_warehouse="MORPHO",
 ) }}
 
-{{ morpho_events_agg('hyperevm') }}
+{{ morpho_events_agg('hyperevm', 'morpho') }}

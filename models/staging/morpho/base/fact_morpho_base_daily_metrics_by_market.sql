@@ -5,4 +5,4 @@
     )
 }}
 
-{{ morpho_daily_metrics_by_market('base') }}
+{{ morpho_daily_metrics_by_market('base', 'morpho') }}

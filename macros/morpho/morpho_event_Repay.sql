@@ -1,4 +1,4 @@
-{% macro morpho_event_Repay(chain, morpho_blue_contract) %}
+{% macro morpho_event_Repay(chain, morpho_blue_contract, protocol_name) %}
 select
     {% if chain == 'polygon' %} distinct {% endif %} -- DISTINCT is required for polygon due to duplicates in source table
     e.block_timestamp
@@ -10,7 +10,7 @@ select
     , DECODED_LOG:onBehalf::string AS on_behalf
     , (DECODED_LOG:shares::bigint / 1E18) AS shares
 from {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
-left join {{ref('fact_morpho_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)
+left join {{ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)
 left join {{ref('dim_coingecko_token_map')}} d on lower(m.loan_token) = lower(d.contract_address)
 where lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 and event_name = 'Repay'

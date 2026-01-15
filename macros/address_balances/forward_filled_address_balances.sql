@@ -36,14 +36,23 @@ with
                 , amount AS balance_raw
                 , ab.decimals
             {% else %}
-                    , balance_token AS balance_raw
+
+            {% if chain == 'ethereum'%}
+                , balance_raw as balance_raw
+            {% else %}
+                , balance_token AS balance_raw
+            {% endif %}
                     , decimals
                 , case
-                    when right(ab.contract_address, 6) = 'native' then balance_raw
+                    when right(ab.contract_address, 6) = 'native' then balance_raw {% if chain == 'ethereum'%} / pow(10, 18) {% endif %}
                     else balance_raw / pow(10, decimals)
                 end as balance_native
             {% endif %}
-        from {{ ref("fact_" ~ chain ~ "_address_balances_by_token") }} ab
+        {% if chain == 'ethereum' %}
+            from {{ ref("fact_" ~ chain ~ "_address_balances") }} ab -- The by_token table has incorrect/missing data for ethereum
+        {% else %}
+            from {{ ref("fact_" ~ chain ~ "_address_balances_by_token") }} ab
+        {% endif %}
             inner join tagged_addresses
                 on lower(ab.address) = lower(tagged_addresses.address)
             left join token_metadata
@@ -58,7 +67,7 @@ with
             , balance_raw
             , {% if chain != 'solana' %}
                 case
-                    when right(ab.contract_address, 6) = 'native' then balance_raw
+                    when right(ab.contract_address, 6) = 'native' then balance_raw {% if chain == 'ethereum'%} / pow(10, 18) {% endif %}
                     else balance_raw / pow(10, decimals)
                 end as balance_native
             {% else %}

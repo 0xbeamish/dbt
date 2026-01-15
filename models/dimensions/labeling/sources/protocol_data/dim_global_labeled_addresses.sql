@@ -19,6 +19,7 @@ with unioned_labels as (
                 ref("fact_meteora_lbpair_pools"),
                 ref("fact_meteora_lbpair_vaults"),
                 ref("fact_marginfi_lending_tvl_tags"),
+                ref("fact_avalon_addresses"),
                 ref("fact_maker_tvl_addresses"), 
                 ref("fact_orca_tvl_addresses"),
                 ref("fact_pancakeswap_masterchef_v3_arbitrum"),
@@ -46,6 +47,7 @@ with unioned_labels as (
                 ref("fact_world_liberty_financial_vesting_wallet"),
                 ref("dim_thesandbox_treasury_insider_addresses"),
                 ref("dim_morpho_treasury_addresses"),
+                ref("fact_lista_cdp_vault_addresses"),
                 ref("dim_avantis_tvl_addresses")
             ]
         )

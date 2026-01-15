@@ -3,4 +3,4 @@
     snowflake_warehouse="MORPHO",
 ) }}
 
-{{ morpho_events_agg('katana') }}
+{{ morpho_events_agg('katana', 'morpho') }}

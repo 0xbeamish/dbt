@@ -6,5 +6,5 @@
     )
 }}
 
-{{morpho_event_Supply('worldchain', '0xE741BC7c34758b4caE05062794E8Ae24978AF432')}}
+{{morpho_event_Supply('worldchain', '0xE741BC7c34758b4caE05062794E8Ae24978AF432', 'morpho')}}
     

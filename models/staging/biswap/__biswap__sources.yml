@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: biswap_landing
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    tables:
+      - name: raw_biswap_tvl
+        description: "Raw BiSwap TVL data from DefiLlama API"
+        columns:
+          - name: date
+            description: "Date of the TVL snapshot"
+          - name: chain
+            description: "Blockchain network"
+          - name: tvl
+            description: "Total Value Locked in USD"
+          - name: protocol
+            description: "Protocol identifier (biswap)"
+          - name: extracted_at
+            description: "Timestamp when data was extracted"
+          - name: source
+            description: "Data source (defillama)"

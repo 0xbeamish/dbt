@@ -5,4 +5,4 @@
     )
 }}
 
-{{ morpho_daily_metrics_by_market('katana') }}
+{{ morpho_daily_metrics_by_market('katana', 'morpho') }}

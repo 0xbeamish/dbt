@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: mdex_landing
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    tables:
+      - name: raw_mdex_tvl
+        description: "Raw MDEX TVL data from DefiLlama API"
+        columns:
+          - name: date
+            description: "Date of the TVL snapshot"
+          - name: chain
+            description: "Blockchain network"
+          - name: tvl
+            description: "Total Value Locked in USD"
+          - name: protocol
+            description: "Protocol identifier (mdex)"
+          - name: extracted_at
+            description: "Timestamp when data was extracted"
+          - name: source
+            description: "Data source (defillama)"

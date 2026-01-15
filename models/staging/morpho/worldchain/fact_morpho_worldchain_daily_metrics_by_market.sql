@@ -5,4 +5,4 @@
     )
 }}
 
-{{ morpho_daily_metrics_by_market('worldchain') }}
+{{ morpho_daily_metrics_by_market('worldchain', 'morpho') }}

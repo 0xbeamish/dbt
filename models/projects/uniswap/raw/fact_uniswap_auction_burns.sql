@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental"
-        , snowflake_warehouse='ANALYTICS_XL'
+        , snowflake_warehouse='UNISWAP_SM'
         , unique_key=['transaction_hash', 'event_index']
     )
 }}
