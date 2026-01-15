@@ -8,8 +8,8 @@
     database="CORE",
     schema="REGISTRIES",
     alias="evm_chain_event_registry",
-    tags=["registry", "protect_from_full_refresh_registry"],
-    full_refresh=var("allow_full_refresh_registry", false)
+    tags=["registry", "protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_registries", false)
 ) }}
 
 /*

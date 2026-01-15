@@ -35,7 +35,8 @@ with raw_blocks as (
 chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
-        artemis_chain_id,
+        artemis_chain_id, -- surrogate key of chain and vm_type
+        chain,
         vm_type  -- Chain-defined attribute from dimension table
     from {{ ref("gold_chains_metadata") }}
     where chain = 'abstract'
@@ -122,6 +123,7 @@ select
     null::varchar(16777216) as requests_hash,  -- Not provided by Goldsky
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    c.chain,  -- Chain name for filtering
     c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
     -- Metadata
     'goldsky' as source_system,

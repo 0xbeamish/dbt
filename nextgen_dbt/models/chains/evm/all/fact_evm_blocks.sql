@@ -93,6 +93,7 @@ select
     builder_category,
     block_burn,
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (carried through from Bronze)
     source_system,
     ingested_at,

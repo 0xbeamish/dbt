@@ -49,6 +49,7 @@ select
     l1_fee,  -- L1 fee for L2 chains (Abstract is L2)
     l1_transaction_metadata,  -- L1 metadata JSON for L2 chains (Abstract is L2)
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
     source_system,
     ingested_at,

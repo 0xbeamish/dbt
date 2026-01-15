@@ -29,6 +29,7 @@ select
     tx_succeeded,  -- ⚠️ Always NULL (Goldsky doesn't provide, not used in Core for events) - SCHEMA ALIGNMENT ONLY
     topic_data,
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
     tx_from_address,  -- Transaction sender address (enriched in Silver)
     tx_to_address,  -- Transaction recipient address (enriched in Silver)

@@ -62,8 +62,8 @@
         {% set cte_expected = "-" ~ lookback_days %}
         {% set pred_has_correct_buffer = pred_expected in pred_result %}
         {% set cte_has_correct_buffer = cte_expected in cte_result and pred_expected not in cte_result %}
-        {% set pred_has_forced = "artemis_chain_id IN" in pred_result if force_full_chains|length > 0 else true %}
-        {% set cte_has_forced = "artemis_chain_id IN" in cte_result if force_full_chains|length > 0 else true %}
+        {% set pred_has_forced = "chain IN" in pred_result if force_full_chains|length > 0 else true %}
+        {% set cte_has_forced = "chain IN" in cte_result if force_full_chains|length > 0 else true %}
         
         {{ log("SAFETY BUFFER VERIFICATION:", info=true) }}
         {{ log("  Predicate buffer (" ~ pred_expected ~ " days):", info=true) }}
@@ -71,9 +71,9 @@
         {{ log("  CTE filter buffer (" ~ cte_expected ~ " days):", info=true) }}
         {{ log("    " ~ ("✅" if cte_has_correct_buffer else "❌"), info=true) }}
         {% if force_full_chains|length > 0 %}
-        {{ log("  Forced chain clause:", info=true) }}
-        {{ log("    PRED: " ~ ("✅ (inline IDs)" if pred_has_forced else "❌"), info=true) }}
-        {{ log("    CTE:  " ~ ("✅ (subquery)" if cte_has_forced else "❌"), info=true) }}
+        {{ log("  Forced chain clause (direct chain name filter):", info=true) }}
+        {{ log("    PRED: " ~ ("✅" if pred_has_forced else "❌"), info=true) }}
+        {{ log("    CTE:  " ~ ("✅" if cte_has_forced else "❌"), info=true) }}
         {% endif %}
         {{ log("", info=true) }}
         
@@ -82,7 +82,7 @@
         {% if test_passed %}
             {{ log("✅ SAFETY BUFFER: Predicate is 1 day wider than CTE filter", info=true) }}
             {% if force_full_chains|length > 0 %}
-            {{ log("  NOTE: Pred uses inline chain IDs, CTE uses subquery - both resolve same chains", info=true) }}
+            {{ log("  NOTE: Both use direct chain name filtering (no ID mapping needed)", info=true) }}
             {% endif %}
             {% do results.append({"test": "chain_date", "passed": true}) %}
         {% else %}
@@ -111,8 +111,8 @@
         {# Verify safety buffer pattern #}
         {% set event_pred_has_correct_buffer = pred_expected in event_pred_result %}
         {% set event_cte_has_correct_buffer = cte_expected in event_cte_result and pred_expected not in event_cte_result %}
-        {% set event_pred_has_chains = "artemis_chain_id IN" in event_pred_result if force_full_chains|length > 0 else true %}
-        {% set event_cte_has_chains = "artemis_chain_id IN" in event_cte_result if force_full_chains|length > 0 else true %}
+        {% set event_pred_has_chains = "chain IN" in event_pred_result if force_full_chains|length > 0 else true %}
+        {% set event_cte_has_chains = "chain IN" in event_cte_result if force_full_chains|length > 0 else true %}
         {% set event_pred_has_topics = "topic_0 IN" in event_pred_result if force_full_events|length > 0 else true %}
         {% set event_cte_has_topics = "topic_0 IN" in event_cte_result if force_full_events|length > 0 else true %}
         
@@ -182,38 +182,31 @@
         {{ log("", info=true) }}
         
         {{ log("=" * 80, info=true) }}
-        {{ log("TEST 4: Forced Chain ID Resolution", info=true) }}
+        {{ log("TEST 4: Forced Chain Name Resolution", info=true) }}
         {{ log("=" * 80, info=true) }}
         {{ log("", info=true) }}
         
         {% if force_full_chains|length > 0 %}
-            {% set chain_map = get_artemis_chain_id_map() %}
-            {{ log("Chain ID Mappings (from get_artemis_chain_id_map):", info=true) }}
+            {{ log("Chain Names (direct filtering on 'chain' column):", info=true) }}
             {% for chain in force_full_chains %}
-                {% set chain_id = chain_map.get(chain) %}
-                {% if chain_id %}
-                    {{ log("  " ~ chain ~ " → " ~ chain_id, info=true) }}
-                {% else %}
-                    {{ log("  " ~ chain ~ " → ❌ NOT FOUND", info=true) }}
-                {% endif %}
+                {{ log("  " ~ chain, info=true) }}
             {% endfor %}
             {{ log("", info=true) }}
             
-            {# Verify chain IDs are in predicate output #}
+            {# Verify chain names are in predicate output #}
             {% set all_chains_found = true %}
             {% for chain in force_full_chains %}
-                {% set chain_id = chain_map.get(chain) %}
-                {% if chain_id and chain_id in pred_result %}
-                    {{ log("✅ Chain ID for '" ~ chain ~ "' found in predicate output", info=true) }}
+                {% if chain|lower in pred_result|lower %}
+                    {{ log("✅ Chain name '" ~ chain ~ "' found in predicate output", info=true) }}
                 {% else %}
-                    {{ log("❌ Chain ID for '" ~ chain ~ "' NOT found in predicate output", info=true) }}
+                    {{ log("❌ Chain name '" ~ chain ~ "' NOT found in predicate output", info=true) }}
                     {% set all_chains_found = false %}
                 {% endif %}
             {% endfor %}
-            {% do results.append({"test": "chain_id_resolution", "passed": all_chains_found}) %}
+            {% do results.append({"test": "chain_name_resolution", "passed": all_chains_found}) %}
         {% else %}
-            {{ log("(No forced chains specified - skipping chain ID resolution test)", info=true) }}
-            {% do results.append({"test": "chain_id_resolution", "passed": true}) %}
+            {{ log("(No forced chains specified - skipping chain name resolution test)", info=true) }}
+            {% do results.append({"test": "chain_name_resolution", "passed": true}) %}
         {% endif %}
         {{ log("", info=true) }}
         

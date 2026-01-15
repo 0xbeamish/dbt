@@ -77,6 +77,7 @@ select
     tx_succeeded,
     topic_data,
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (carried through from Bronze)
     tx_to_address,  -- Transaction recipient address (for future investigations)
     tx_from_address,  -- Transaction sender address (for USDT Issue/Redeem standardization)

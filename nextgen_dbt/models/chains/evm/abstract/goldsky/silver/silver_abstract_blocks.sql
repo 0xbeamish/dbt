@@ -79,6 +79,7 @@ select
     gas_used * base_fee_per_gas as block_burn,
     -- Chain metadata (carried forward from Bronze)
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
     -- Carry forward metadata
     source_system,

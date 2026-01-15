@@ -29,7 +29,7 @@
 
         Example Output (lookback_days=3, forced chains=["ethereum"], alias='gb'):
             gb.block_date >= dateadd(day, -3, sysdate())
-            OR gb.artemis_chain_id IN (SELECT DISTINCT artemis_chain_id FROM GOLD.CHAIN_METADATA.CHAINS WHERE lower(chain) IN ('ethereum'))
+            OR gb.chain IN ('ethereum')
 
         Safety Design:
             - CTE filter (source): Uses exact lookback_days
@@ -39,6 +39,6 @@
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
     {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate())
     {% if force_full_chains|length > 0 %}
-    OR {{ prefix }}artemis_chain_id IN ({{ get_forced_chain_ids_sql(force_full_chains) }})
+    OR {{ prefix }}chain IN ({{ "'" ~ (force_full_chains | map('lower') | list | join("', '")) ~ "'" }})
     {% endif %}
 {% endmacro %}

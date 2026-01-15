@@ -42,6 +42,7 @@ select
     tx_from_address,  -- From Bronze (Flipside provides in RAW)
     tx_to_address,  -- From Bronze (Flipside provides in RAW)
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
     source_system,
     ingested_at,

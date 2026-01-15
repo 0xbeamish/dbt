@@ -32,7 +32,6 @@ with raw_events as (
 
     where {{ build_date_cte_filter(
         date_column='BLOCK_DATE',
-        target_date_column='block_date',
         lookback_days=lookback_days
     ) }}
 
@@ -43,6 +42,7 @@ chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
         artemis_chain_id,
+        chain,
         vm_type  -- Chain-defined attribute from dimension table
     from {{ ref("gold_chains_metadata") }}
     where chain = 'kaia'
@@ -86,6 +86,7 @@ select
     ), '') as topic_data,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    c.chain,  -- Chain name for filtering
     c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
     -- Metadata
     'dune' as source_system,

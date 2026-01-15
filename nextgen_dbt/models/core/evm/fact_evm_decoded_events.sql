@@ -92,11 +92,14 @@ existing_event_signatures as (
     from registry_data
 ),
 
-forced_chain_ids as (
-    -- UX ENHANCEMENT: Map human-readable chain names to artemis_chain_id
-    -- Allows users to specify chains as "ethereum", "kaia" instead of hashes of chain/vm_type
+forced_chains as (
+    -- UX ENHANCEMENT: Direct chain name filtering (no ID mapping needed)
     -- Example: --vars '{"force_full_chains": ["ethereum", "kaia"]}'
-    {{ get_forced_chain_ids_sql(force_full_chains) }}
+    {% if force_full_chains|length > 0 %}
+    select chain from (values {{ "'" ~ (force_full_chains | map('lower') | list | join("'), ('")) ~ "'" }}) as t(chain)
+    {% else %}
+    select null::varchar as chain where false
+    {% endif %}
 ),
 
 downstream_hashes as (
@@ -159,7 +162,7 @@ events as (
         case
             when ec.artemis_chain_id is null then 'NEW_CHAIN'
             when ees.topic_0 is null then 'NEW_EVENT'
-            when fc.artemis_chain_id is not null then 'FORCED_CHAIN'
+            when fc.chain is not null then 'FORCED_CHAIN'
             {% if force_full_events|length > 0 %}
             when e.topic_0 in ({{ get_forced_event_topics_sql(force_full_events) }}) then 'FORCED_EVENT'
             {% endif %}
@@ -172,8 +175,8 @@ events as (
         on e.topic_0 = ees.topic_0
         and array_size(e.topics) - 1 = ees.indexed_topic_count
         and e.artemis_chain_id = ees.artemis_chain_id
-    left join forced_chain_ids fc
-        on e.artemis_chain_id = fc.artemis_chain_id
+    left join forced_chains fc
+        on e.chain = fc.chain
     where
         {% if not is_incremental() %}
             -- Full refresh: Load all data (no filtering)

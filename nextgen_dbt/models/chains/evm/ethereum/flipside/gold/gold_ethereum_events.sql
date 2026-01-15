@@ -29,6 +29,7 @@ select
     tx_succeeded,  -- Flipside provides (has data) - NOTE: Not used in Core for events
     topic_data,
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
     tx_from_address,  -- Transaction sender address (for USDT Issue/Redeem standardization)
     tx_to_address,  -- Transaction recipient address (for future investigations)

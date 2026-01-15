@@ -81,6 +81,7 @@ select
     l1_transaction_metadata,  -- L1 metadata JSON for L2 chains (Abstract is L2)
     -- Chain metadata (carried forward from Bronze)
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
     -- Carry forward metadata
     source_system,

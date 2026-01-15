@@ -96,6 +96,7 @@ select
     l1_fee,  -- L1 fee for L2 chains (NULL for L1 chains). Used in revenue: fees = (gas_price * gas_used) + l1_fee
     l1_transaction_metadata,  -- L1 transaction metadata JSON for L2 chains (NULL for L1 chains)
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
+    chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (carried through from Bronze)
     source_system,
     ingested_at,

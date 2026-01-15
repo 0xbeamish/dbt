@@ -1,9 +1,10 @@
 {#
   Dynamic Warehouse Selection Pre-hook
   
-  Switches warehouse based on --full-refresh flag:
-  - Normal run (incremental): Uses small warehouse  
-  - Full refresh (--full-refresh): Uses large warehouse
+  Switches warehouse based on run mode:
+  - test_mode=true: Always SMALL (overrides everything - limited data)
+  - full-refresh (without test_mode): LARGE warehouse
+  - Normal incremental: SMALL warehouse
   
   Usage in model config:
     {{ config(
@@ -11,18 +12,21 @@
         ...
     ) }}
   
-  Note: We can only reliably check flags.FULL_REFRESH at compile time.
+  Note: We can only reliably check flags and vars at compile time.
   Table existence checks don't work because `this` and `config` aren't 
   resolved during manifest compilation when pre-hook SQL is generated.
   
   Workflow:
-  - Initial load: dbt run --full-refresh → XL warehouse
-  - Daily incremental: dbt run → SMALL warehouse  
-  - Rebuild: dbt run --full-refresh → XL warehouse
+  - Test mode (any): dbt run --vars '{"test_mode": true}' → SMALL
+  - Test mode + full refresh: dbt run --full-refresh --vars '{"test_mode": true}' → SMALL
+  - Full refresh: dbt run --full-refresh → XL
+  - Daily incremental: dbt run → SMALL
 #}
 
 {% macro dynamic_warehouse_prehook(small_warehouse, large_warehouse) %}
-{%- if flags.FULL_REFRESH %}
+{%- if var('test_mode', false) %}
+USE WAREHOUSE {{ small_warehouse }}
+{%- elif flags.FULL_REFRESH %}
 USE WAREHOUSE {{ large_warehouse }}
 {%- else %}
 USE WAREHOUSE {{ small_warehouse }}

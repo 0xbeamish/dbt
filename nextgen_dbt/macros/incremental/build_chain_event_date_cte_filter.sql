@@ -6,6 +6,8 @@
         CTE filters use exact lookback_days (no buffer) while predicate uses +1 buffer.
         This ensures predicate opens a slightly wider window for safe MERGE matching.
 
+        SIMPLIFIED: No subquery needed for chains. Filters directly on `chain` column.
+
         Args:
             lookback_days: Number of days to look back (exact, no buffer added)
             force_full_chains: List of chain names to force full reprocessing (e.g., ["ethereum"])
@@ -33,7 +35,7 @@
 
         Example Output (lookback_days=3, forced chains=["ethereum"], alias='e'):
             e.block_date >= dateadd(day, -3, sysdate())
-            OR e.artemis_chain_id IN (SELECT DISTINCT artemis_chain_id FROM ... WHERE lower(chain) IN ('ethereum'))
+            OR e.chain IN ('ethereum')
 
         Example Output (lookback_days=3, forced events=["0xabc..."], no alias):
             block_date >= dateadd(day, -3, sysdate())
@@ -47,7 +49,7 @@
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
     {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate())
     {% if force_full_chains|length > 0 %}
-    OR {{ prefix }}artemis_chain_id IN ({{ get_forced_chain_ids_sql(force_full_chains) }})
+    OR {{ prefix }}chain IN ({{ "'" ~ (force_full_chains | map('lower') | list | join("', '")) ~ "'" }})
     {% endif %}
     {% if force_full_events|length > 0 %}
     OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(force_full_events) }})

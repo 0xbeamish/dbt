@@ -14,11 +14,12 @@
         - Cold start (target doesn't exist): All chains use FULL LOAD (correct for first run)
 
         Key Features:
-        ✅ Automatic new chain detection via target table query
+        ✅ Automatic new chain detection via target table query (using 'chain' column)
         ✅ No registry dependency (simpler architecture)
+        ✅ No chain ID mapping needed (uses chain names directly)
         ✅ No post-hooks needed
         ✅ Works correctly on same run when chain is added
-        ✅ Fast (metadata-only scan on clustered artemis_chain_id)
+        ✅ Fast (metadata-only scan on clustered chain column)
         ✅ Gracefully handles cold start
         ✅ No seed file dependency
         ✅ Supports forced chain reprocessing
@@ -45,41 +46,43 @@
     {% endif %}
 
     {#- Query TARGET TABLE directly to detect new vs existing chains -#}
-    {#- SIMPLIFIED: No registry dependency, no post-hooks needed -#}
+    {#- SIMPLIFIED: Uses 'chain' column directly (no ID mapping needed) -#}
     {#- Queries {{ this }} (the table being built) instead of separate registry -#}
-    {% set existing_chain_ids = [] %}
+    {% set existing_chains = [] %}
 
     {% if is_incremental() and execute %}
-        {#- Query target table for chains that already exist -#}
-        {#- Fast: artemis_chain_id is clustered, so this is metadata-only scan -#}
-        {% set existing_chains_query %}
-            select distinct artemis_chain_id
-            from {{ this }}
-        {% endset %}
+        {#- Check if 'chain' column exists in target table (migration safety) -#}
+        {% set target_columns = adapter.get_columns_in_relation(this) %}
+        {% set column_names = target_columns | map(attribute='name') | map('lower') | list %}
+        {% set has_chain_column = 'chain' in column_names %}
 
-        {% set existing_chain_results = run_query(existing_chains_query) %}
-        {% if existing_chain_results | length > 0 %}
-            {% set existing_chain_ids = existing_chain_results.columns[0].values() %}
-            {{ log("INFO: Found " ~ existing_chain_ids|length ~ " existing chains in target table for " ~ fact_type ~ ": " ~ existing_chain_ids|join(", "), info=true) }}
+        {% if has_chain_column %}
+            {#- Query target table for chains that already exist (using chain column) -#}
+            {#- Fast: chain column can be clustered for metadata-only scan -#}
+            {% set existing_chains_query %}
+                select distinct chain
+                from {{ this }}
+                where chain is not null
+            {% endset %}
+
+            {% set existing_chain_results = run_query(existing_chains_query) %}
+            {% if existing_chain_results | length > 0 %}
+                {% set existing_chains = existing_chain_results.columns[0].values() %}
+                {{ log("INFO: Found " ~ existing_chains|length ~ " existing chains in target table for " ~ fact_type ~ ": " ~ existing_chains|join(", "), info=true) }}
+            {% else %}
+                {{ log("INFO: No existing chains found in target. All chains will use FULL LOAD (cold start behavior).", info=true) }}
+            {% endif %}
         {% else %}
-            {{ log("INFO: No existing chains found in target. All chains will use FULL LOAD (cold start behavior).", info=true) }}
+            {#- chain column doesn't exist yet (migration case) - full reload needed -#}
+            {{ log("INFO: 'chain' column not found in target table. All chains will use FULL LOAD (migration mode).", info=true) }}
         {% endif %}
     {% endif %}
 
-    {#- Get forced chain IDs from names -#}
-    {% set chain_id_map = get_artemis_chain_id_map() %}
-    {% set forced_chain_ids = [] %}
+    {#- Normalize forced chain names to lowercase for comparison -#}
+    {% set forced_chain_names = [] %}
     {% if actual_force_chains|length > 0 %}
         {% for chain_name in actual_force_chains %}
-            {% set chain_id = chain_id_map.get(chain_name | lower) %}
-            {% if chain_id %}
-                {% do forced_chain_ids.append(chain_id) %}
-            {% else %}
-                {{ exceptions.raise_compiler_error(
-                    "Forced chain '" ~ chain_name ~ "' not found in chain_id_map. " ~
-                    "Add it to macros/helpers/get_artemis_chain_id_map.sql"
-                ) }}
-            {% endif %}
+            {% do forced_chain_names.append(chain_name | lower) %}
         {% endfor %}
     {% endif %}
 
@@ -101,9 +104,9 @@
         {%- set new_chain_names = [] -%}
         {%- set incremental_chain_names = [] -%}
         {% for chain in chains_with_fact_type %}
-            {%- set chain_artemis_id = chain_id_map.get(chain.name | lower) -%}
-            {%- set is_forced = chain_artemis_id in forced_chain_ids -%}
-            {% if chain_artemis_id not in existing_chain_ids %}
+            {%- set chain_name_lower = chain.name | lower -%}
+            {%- set is_forced = chain_name_lower in forced_chain_names -%}
+            {% if chain_name_lower not in existing_chains %}
                 {%- do new_chain_names.append(chain.name ~ (" (FORCED)" if is_forced else "")) -%}
             {% else %}
                 {%- do incremental_chain_names.append(chain.name ~ (" (FORCED)" if is_forced else "")) -%}
@@ -120,17 +123,10 @@
     {% for chain in chains_with_fact_type %}
         {%- set table_alias = "g" ~ fact_type[0] ~ "_" ~ chain.name -%}
         {%- set model_name = chain.model_ref ~ "_" ~ fact_type -%}
-        {%- set chain_artemis_id = chain_id_map.get(chain.name | lower) -%}
+        {%- set chain_name_lower = chain.name | lower -%}
 
-        {% if chain_artemis_id is none %}
-            {{ exceptions.raise_compiler_error(
-                "Chain '" ~ chain.name ~ "' not found in chain_id_map. " ~
-                "Add it to macros/helpers/get_artemis_chain_id_map.sql"
-            ) }}
-        {% endif %}
-
-        {%- set is_new_chain = chain_artemis_id not in existing_chain_ids -%}
-        {%- set is_forced_chain = chain_artemis_id in forced_chain_ids -%}
+        {%- set is_new_chain = chain_name_lower not in existing_chains -%}
+        {%- set is_forced_chain = chain_name_lower in forced_chain_names -%}
 
         -- {{ chain.name | upper }}: {{ model_name }}{% if is_new_chain %} (NEW CHAIN - not in target){% endif %}{% if is_forced_chain %} (FORCED){% endif %}
 

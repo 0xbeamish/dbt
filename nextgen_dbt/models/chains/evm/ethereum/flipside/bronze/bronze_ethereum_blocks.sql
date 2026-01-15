@@ -35,6 +35,7 @@ chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
         artemis_chain_id,
+        chain,
         vm_type  -- Chain-defined attribute from dimension table
     from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
@@ -88,6 +89,7 @@ select
         rb.fact_blocks_id,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+        c.chain,  -- Chain name for filtering
         c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
         -- Builder enrichment (LEFT JOIN preserves all blocks, unknown builders get defaults)
         coalesce(bt.builder_name, 'Unknown') as builder_name,

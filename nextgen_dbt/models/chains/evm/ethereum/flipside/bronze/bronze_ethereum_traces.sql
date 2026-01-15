@@ -35,6 +35,7 @@ chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
         artemis_chain_id,
+        chain,
         vm_type  -- Chain-defined attribute from dimension table
     from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
@@ -77,6 +78,7 @@ select
         r.fact_traces_id,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+        c.chain,  -- Chain name for filtering
         c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
         -- Metadata
         'flipside' as source_system,
