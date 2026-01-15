@@ -42,7 +42,15 @@ WITH
         SELECT date, open_interest
         FROM {{ ref("fact_avantis_open_interest") }}
     )
-    
+    , vault_data AS (
+        SELECT
+            date
+            , SUM(balance_native) AS tvl
+        FROM {{ ref("fact_avantis_tvl_balances") }}
+        WHERE LOWER(symbol) = 'usdc'  -- Only USDC balances are counted per requirement
+        GROUP BY date
+    )
+
 SELECT
     date_spine.date
     , 'avantis' as artemis_id
@@ -55,6 +63,7 @@ SELECT
     , trading_volume_data.trading_volume as perp_volume
 
     , open_interest_data.open_interest as open_interest
+    , vault_data.tvl
 
     -- timestamp columns
     , sysdate() as created_on
@@ -63,6 +72,7 @@ FROM date_spine
 LEFT JOIN trading_volume_data USING (date)
 LEFT JOIN unique_traders_data USING (date)
 LEFT JOIN open_interest_data USING (date)
+LEFT JOIN vault_data USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())
