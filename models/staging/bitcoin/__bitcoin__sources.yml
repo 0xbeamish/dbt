@@ -14,5 +14,5 @@ sources:
       - name: raw_bitcoin_etf_metadata
       - name: raw_bitcoin_fidelity_outflows
       - name: raw_etf_update_thresholds
-      - name: raw_bisq_daily_volume 
+      - name: raw_bisq_daily_volume
       - name: raw_lnexchange_daily_volume

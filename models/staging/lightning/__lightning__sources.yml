@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  # Lightning Network TVL from Modal scraper via DLT
+  - name: DLT_LIGHTNING_TVL
+    schema: raw_lightning_tvl
+    database: DLT_LANDING
+    tables:
+      - name: raw_lightning_tvl

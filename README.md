@@ -19,6 +19,7 @@ Welcome to the Artemis DBT repository!
 - [System Design](#system-design)
 - [Adding a new asset](#adding-a-new-asset)
 - [Adding a new metric](#adding-a-new-metric)
+- [Adding TVL Data](#adding-tvl-data)
 
 ## Introduction
 
@@ -127,6 +128,17 @@ Out of scope for right now. Will be added on future iterations.
 ### Using Goldsky-ingested Raw Data
 
 Out of scope for right now. Will be added on future iterations.
+
+## Adding TVL Data
+
+For adding TVL (Total Value Locked) data for protocols, see the **[TVL Helper Agent Guide](dbt_scripts/tvl_helper/README.md)**.
+
+The guide covers:
+- **EVM protocols**: Using address-based TVL tracking with the TVL Helper CLI
+- **API-based protocols**: Creating Modal scrapers for Bitcoin and other non-EVM chains
+- **DBT integration**: Creating sources, fact models, schema tests, and ez_metrics updates
+- **Historical backfill**: Using DeFiLlama data with cutover to native scrapers
+- **Testing**: Running tests in dev, validating against DeFiLlama
 
 [discordBadge]: https://img.shields.io/discord/1042835101056258098?label=discord&logo=discord&logoColor=white
 [githubWorkflowBadge]: https://github.com/Artemis-xyz/dbt/actions/workflows/compile.yml/badge.svg
