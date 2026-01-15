@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dbt parse:*)",
+      "Bash(dbt ls:*)",
+      "Bash(find:*)",
+      "Bash(source syncenv)",
+      "Bash(tree:*)"
+    ]
+  }
+}
