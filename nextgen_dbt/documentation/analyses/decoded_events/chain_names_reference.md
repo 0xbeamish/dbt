@@ -11,9 +11,10 @@ The `force_full_chains` variable now accepts **human-readable chain names** inst
 SELECT
     chain as chain_name,
     artemis_chain_id,
-    chain_id,
+    chain_id_number as chain_id,
     vm_type
-FROM GOLD.CHAIN_METADATA.chains
+FROM GOLD.CHAINS_METADATA.chains
+WHERE is_current = true
 ORDER BY chain;
 ```
 
@@ -70,15 +71,17 @@ Chain names are **case insensitive**, so these all work:
 
 ## How It Works
 
-The `forced_chain_ids` CTE maps chain names to artemis_chain_id:
+The filter macros now use the `chain` column directly (no mapping needed):
 
 ```sql
-forced_chain_ids as (
-    select distinct artemis_chain_id
-    from GOLD.CHAIN_METADATA.chains
-    where lower(chain) in ('ethereum', 'kaia', 'abstract')  -- Your input
-)
+-- Predicate filter (in build_chain_date_pred_filter):
+dbt_internal_dest.chain IN ('ethereum', 'kaia')
+
+-- CTE filter (in build_chain_date_cte_filter):
+chain IN ('ethereum', 'kaia')
 ```
+
+This simplification was made possible by adding the `chain` column directly to all tables.
 
 ## Backward Compatibility
 
@@ -118,16 +121,17 @@ Common typos to watch for:
 - `arbiturm` → `arbitrum`
 - `optimisim` → `optimism`
 
-### Verify Chain Mapping
+### Verify Chain Exists
 
-To verify what artemis_chain_id your chain name maps to:
+To verify your chain name is valid:
 
 ```sql
 SELECT
     chain,
     artemis_chain_id
-FROM GOLD.CHAIN_METADATA.chains
-WHERE lower(chain) = 'ethereum';  -- Replace with your chain name
+FROM GOLD.CHAINS_METADATA.chains
+WHERE lower(chain) = 'ethereum'  -- Replace with your chain name
+  AND is_current = true;
 ```
 
 ---

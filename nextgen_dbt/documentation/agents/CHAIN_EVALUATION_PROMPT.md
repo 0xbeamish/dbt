@@ -330,7 +330,7 @@ Based on provider-specific guide and reference implementation:
 
 **Recommended Approach**:
 1. Review this evaluation with team
-2. Complete prerequisites (dim_chains, sample data)
+2. Complete prerequisites (gold_chains_metadata, sample data)
 3. Start with RAW layer implementation
 4. Proceed layer-by-layer with testing at each stage
 5. Integration and validation last

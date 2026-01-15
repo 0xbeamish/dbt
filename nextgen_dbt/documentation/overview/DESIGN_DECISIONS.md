@@ -262,14 +262,14 @@ events_with_hash as (
 ```sql
 (
     -- Path 1: New chain (not in target table) → Full load
-    source.artemis_chain_id NOT IN (
-        SELECT artemis_chain_id FROM target_table
+    source.chain NOT IN (
+        SELECT chain FROM target_table
     )
     OR
     -- Path 2: Existing chain → Hash-based filtering
     (
-        source.artemis_chain_id IN (
-            SELECT artemis_chain_id FROM target_table
+        source.chain IN (
+            SELECT chain FROM target_table
         )
         AND (unique_key, artemis_chain_id, source_row_hash) NOT IN (
             SELECT unique_key, artemis_chain_id, source_row_hash
@@ -316,6 +316,7 @@ chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
         artemis_chain_id,  -- 'eip155:1'
+        chain,             -- 'ethereum'
         vm_type            -- 'evm'
     from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
@@ -325,6 +326,7 @@ chain_assignment as (
 select
     s.*,
     c.artemis_chain_id,  -- Injected: 'eip155:1'
+    c.chain,            -- Injected: 'ethereum'
     c.vm_type            -- Injected: 'evm'
 from raw_source s
 cross join chain_assignment c
@@ -340,6 +342,7 @@ with raw_source as (
 chain_assignment as (
     select
         artemis_chain_id,  -- 'eip155:8217'
+        chain,             -- 'kaia'
         vm_type            -- 'evm'
     from {{ ref("gold_chains_metadata") }}
     where chain = 'kaia'
@@ -349,6 +352,7 @@ chain_assignment as (
 select
     s.*,
     c.artemis_chain_id,  -- Injected: 'eip155:8217'
+    c.chain,            -- Injected: 'kaia'
     c.vm_type            -- Injected: 'evm'
 from raw_source s
 cross join chain_assignment c
@@ -364,6 +368,7 @@ with raw_source as (
 chain_assignment as (
     select
         artemis_chain_id,  -- 'eip155:2741'
+        chain,             -- 'abstract'
         vm_type            -- 'evm'
     from {{ ref("gold_chains_metadata") }}
     where chain = 'abstract'
@@ -373,6 +378,7 @@ chain_assignment as (
 select
     s.*,
     c.artemis_chain_id,  -- Injected: 'eip155:2741'
+    c.chain,            -- Injected: 'abstract'
     c.vm_type            -- Injected: 'evm'
 from raw_source s
 cross join chain_assignment c
@@ -399,7 +405,7 @@ cross join chain_assignment c
    - Silver: `select *, artemis_chain_id, vm_type from bronze`
    - Gold: `select *, artemis_chain_id, vm_type from silver`
    - Unified: UNION ALL with `artemis_chain_id` as clustering key
-   - Core: Chain-aware filtering via `artemis_chain_id`
+   - Core: Chain-aware filtering via `chain` column
 
 5. **Cross-Chain Joins**: Enables efficient fact table joins across chains
    ```sql
@@ -640,7 +646,7 @@ Single unified model with CASE statements to handle both transfer types in one q
 - `models/core/agents/plans/UNIFIED_TRANSFERS_APPROACH.md`
 
 **Related Documentation:**
-- `agents/ARCHITECTURE.md` - Overall system architecture
-- `agents/INCREMENTAL_STRATEGY.md` - Detailed incremental processing guide
-- `agents/SCHEMA_REFERENCE.md` - Core layer schema definitions
-- `agents/MACROS.md` - Macro usage and patterns
+- `ARCHITECTURE.md` - Overall system architecture
+- `INCREMENTAL_STRATEGY.md` - Detailed incremental processing guide
+- `SCHEMA_REFERENCE.md` - Core layer schema definitions
+- `MACROS.md` - Macro usage and patterns

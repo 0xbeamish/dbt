@@ -488,7 +488,7 @@ Goldsky does NOT provide some fields that other providers have:
     - Extract all columns using `parquet_raw:column_name::type` pattern
     - Keep source column names AS-IS (NO renames)
     - Type cast for schema enforcement only
-    - Use `incremental_processing` with 5-day lookback
+    - Use `build_date_cte_filter` with 5-day lookback
     - Use `test_mode_filter` (14-day default)
     - Set `lookback_days` variable at top of file
     - No data transformations (AS-IS extraction only)
@@ -526,6 +526,7 @@ Goldsky does NOT provide some fields that other providers have:
     ```sql
     chain_assignment as (
         select
+            chain,
             artemis_chain_id,
             vm_type
         from {{ ref("gold_chains_metadata") }}
@@ -542,8 +543,8 @@ Goldsky does NOT provide some fields that other providers have:
   - **Reference**: See `bronze_abstract_transactions.sql` for example hash computation logic
 
 - [ ] **Incremental Logic**
-  - Use `hash_based_incremental_filter` for change detection
-  - Use `incremental_processing` for date-based filtering (3-day lookback)
+  - Use `build_hash_based_filter` for change detection
+  - Use `build_date_cte_filter` for date-based filtering (3-day lookback)
 
 - [ ] **Null Padding**
   - Add null columns for missing fields (signature fields, access_list, builder enrichment, etc.)
@@ -598,7 +599,7 @@ Goldsky does NOT provide some fields that other providers have:
   - Add chain to `fact_evm_events.sql`
   - Add chain to `fact_evm_transactions.sql`
   - Add chain to `fact_evm_traces.sql` (if traces available)
-  - Use `chain_aware_incremental_filter` macro for each UNION
+  - Use `build_chain_date_cte_filter` macro for each UNION
 
 - [ ] **Schema Verification**
   - Ensure all columns match between chains (column order, names, types)
@@ -1080,25 +1081,25 @@ Use the reference chain's Silver schema as the source of truth. For each table (
 
 ### RAW Layer
 - **Strategy**: Date-based incremental with 5-day lookback
-- **Filter**: `incremental_processing(date_column='block_timestamp', lookback_days=5)`
+- **Filter**: `build_date_cte_filter(date_column='block_timestamp', lookback_days=5)`
 - **Test Mode**: `test_mode_filter(timestamp_column='block_timestamp')` (14-day default)
 
 ### BRONZE Layer
 - **Strategy**: Hash-based incremental with date-based pre-filtering
-- **Pre-filter**: `incremental_processing(date_column='block_timestamp', lookback_days=3)`
-- **Change Detection**: `hash_based_incremental_filter('transaction_hash', hash_column='source_row_hash')`
+- **Pre-filter**: `build_date_cte_filter(date_column='block_timestamp', lookback_days=3)`
+- **Change Detection**: `build_hash_based_filter('transaction_hash', hash_column='source_row_hash')`
 
 ### SILVER Layer
 - **Strategy**: Hash-based incremental with date-based pre-filtering
-- **Pre-filter**: `incremental_processing(date_column='block_date', lookback_days=3)`
-- **Change Detection**: `hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash')`
+- **Pre-filter**: `build_date_cte_filter(date_column='block_date', lookback_days=3)`
+- **Change Detection**: `build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash')`
 
 ### GOLD Layer
 - **Strategy**: Views (no incremental needed)
 
 ### Unified EVM Layer
 - **Strategy**: Chain-aware hash-based incremental
-- **Filter**: `chain_aware_incremental_filter(...)` for each chain
+- **Filter**: `build_chain_date_cte_filter(...)` for each chain
 - **Lookback**: 3 days
 
 ---
@@ -1243,10 +1244,10 @@ After completing the migration:
 - **Dune Chain Migration Guide**: `documentation/agents/DUNE_CHAIN_MIGRATION_GUIDE.md` - For comparison with Dune patterns
 - **Goldsky Schema Reference**: See "Goldsky Schema Reference" section in this guide - Complete Goldsky table schemas
 - **Goldsky Characteristics**: See "Goldsky Characteristics" section in this guide - Goldsky-specific advantages and challenges
-- **RAW Layer Comparison**: `documentation/analyses/RAW_LAYER_COMPARISON.md` - Flipside vs Dune RAW patterns (Goldsky patterns differ)
+- **Macro Reference**: See `overview/MACROS.md` for incremental filter macros
 - **Silver Schema Alignment**: `documentation/analyses/SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md` - Schema alignment checklist
 - **gold_chains_metadata Setup**: `documentation/agents/DIM_CHAINS_SETUP.md` - Adding chains to dimension table (aliased as `chains`)
-- **EVM Cross-Provider Standardization**: `documentation/analyses/EVM_CROSS_PROVIDER_STANDARDIZATION_ANALYSIS.md` - Comprehensive standardization analysis
+- **Architecture Overview**: See `overview/ARCHITECTURE.md` for provider standardization patterns
 
 ### Legacy Code Review
 - **Legacy Staging**: `dbt/models/staging/<chain>/` - Review for chain-specific patterns

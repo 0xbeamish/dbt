@@ -337,16 +337,15 @@ dbt build --select chains.evm.ethereum.* \
 ## Related Documentation
 
 ### Core Documentation
-- [ARCHITECTURE.md](./ARCHITECTURE.md) - Directory structure, layer details, and folder organization
-- [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Data flow through layers with examples and join patterns
+- [ARCHITECTURE.md](./ARCHITECTURE.md) - Directory structure, layer details, folder organization, and macro reference
 - [DIMENSIONS.md](./DIMENSIONS.md) - Dimension tables (chains, protocols, protocol_contracts) and SCD Type 2 implementation
 - [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) - Architectural design decisions and rationale
+- [MEDALLION_ARCHITECTURE.md](./MEDALLION_ARCHITECTURE.md) - Medallion pattern overview
 
 ### Reference Documentation
-- [INCREMENTAL_STRATEGY.md](./INCREMENTAL_STRATEGY.md) - Chain-aware incremental loading and hash-based change detection
-- [MACROS.md](./MACROS.md) - Utility macros documentation (chain_aware_incremental_filter, test_mode_filter, etc.)
 - [SCHEMA_REFERENCE.md](./SCHEMA_REFERENCE.md) - Complete schema definitions across all layers
 - [SPECIAL_CASES.md](./SPECIAL_CASES.md) - Edge cases and special handling patterns
 
 ### Future Work
 - [EXTERNAL_DEPENDENCIES.md](../future_work/EXTERNAL_DEPENDENCIES.md) - External dependency migration roadmap
+- [COLUMN_NAMING_CLARITY.md](../future_work/COLUMN_NAMING_CLARITY.md) - Planned gas price and value field renaming

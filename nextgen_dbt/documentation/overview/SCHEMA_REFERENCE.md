@@ -36,6 +36,7 @@ All Core processed tables inherit these columns from Unified layer tables:
 | Column | Type | Description | Notes |
 |--------|------|-------------|-------|
 | `artemis_chain_id` | VARCHAR | Immutable Artemis chain ID | For PK/FK relationships |
+| `chain` | VARCHAR | Human-readable chain name | For filtering (e.g., 'ethereum') |
 | `vm_type` | VARCHAR | VM type identifier | From unified tables |
 
 ### Source Metadata (Required)
@@ -113,7 +114,7 @@ source_row_hash           VARCHAR
 
 ---
 
-### 2. fact_evm_token_transfers
+### 2. Token Transfer Pipeline (enriched → standardized → classified)
 
 **Unique Key:** `["transaction_hash", "event_index", "artemis_chain_id"]`
 
@@ -232,12 +233,12 @@ source_row_hash           VARCHAR
 
 **Schema:**
 ```sql
--- Same columns as fact_evm_token_transfers and fact_evm_native_transfers
+-- Same columns as fact_evm_classified_token_transfers and fact_evm_native_transfers
 -- Simple UNION ALL of both tables
 ```
 
 **Notes:**
-- `UNION ALL` of `fact_evm_token_transfers` and `fact_evm_native_transfers`
+- `UNION ALL of fact_evm_classified_token_transfers and fact_evm_native_transfers`
 - Both source tables must have identical schemas
 - `transfer_type` distinguishes 'token' vs 'native'
 - See DESIGN_DECISIONS.md for rationale on separate models vs unified approach

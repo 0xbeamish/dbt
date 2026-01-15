@@ -56,11 +56,19 @@ nextgen_dbt/
 │       └── coingecko_token_prices/     # Pricing data
 │
 ├── macros/
-│   └── utils/                     # Utility macros
-│       ├── chain_aware_incremental_filter.sql
-│       ├── incremental_processing.sql
-│       ├── hash_based_incremental_filter.sql
-│       └── test_mode_filter.sql
+│   ├── incremental/               # Incremental filtering macros
+│   │   ├── build_chain_date_cte_filter.sql
+│   │   ├── build_chain_date_pred_filter.sql
+│   │   ├── build_chain_event_date_cte_filter.sql
+│   │   ├── build_chain_event_date_pred_filter.sql
+│   │   ├── build_date_cte_filter.sql
+│   │   ├── build_date_pred_filter.sql
+│   │   ├── build_hash_based_filter.sql
+│   │   └── test_mode_filter.sql
+│   ├── combine_chains/            # Chain union macros
+│   │   └── build_evm_union_all_sql.sql
+│   └── warehouse/                 # Warehouse selection
+│       └── dynamic_warehouse_prehook.sql
 │
 └── seeds/                         # Static reference data
     └── chains_seed.csv
@@ -99,7 +107,7 @@ nextgen_dbt/
 **Transformations:**
 - ✅ **Address normalization:** All addresses lowercased
 - ✅ **Row hashing:** MD5 hash of mutable content columns (`source_row_hash`)
-- ✅ **Chain metadata:** Injects `artemis_chain_id` and `vm_type` from `dim_chains`
+- ✅ **Chain metadata:** Injects `artemis_chain_id`, `chain`, and `vm_type` from `gold_chains_metadata`
 - ✅ **Date computation:** Creates `block_date` from `block_timestamp` for clustering
 - ✅ **Metadata columns:** Adds `source_system`, `ingested_at`, `updated_at`
 - ✅ **Genesis handling:** Separate model for genesis transactions with fallback pricing
@@ -187,26 +195,28 @@ nextgen_dbt/
 - ✅ **Multi-provider:** Supports Flipside, Dune, Goldsky with identical Gold schemas
 
 **Incremental Strategy:**
-- Uses `chain_aware_incremental_filter` macro
-- New chain detection via `existing_chains` CTE
-- Date filtering + hash filtering
+- Uses `build_evm_union_all_sql` macro for chain unions
+- Uses `build_chain_date_pred_filter` / `build_chain_date_cte_filter` for filtering
+- New chain detection via querying target table for existing `chain` values
+- Date filtering with safety buffer (predicate +1 day, CTE exact)
 - 3-day lookback for existing chains
+- Filters on `chain` column directly (no artemis_chain_id mapping needed)
 
 **Clustering:** `cluster_by=["artemis_chain_id", "block_date"]`
 
 **Adding New Chains:**
-Simply add UNION ALL clause:
-```sql
-UNION ALL
-select * from {{ ref("gold_base_events") }} gb
-where {{ chain_aware_incremental_filter(
-    table_alias='gb',
-    unique_key_columns=['transaction_hash', 'event_index'],
-    date_column='block_date',
-    hash_column='source_row_hash',
-    lookback_days=3
-) }}
+Simply add chain to `evm_chains` variable in `dbt_project.yml`:
+```yaml
+vars:
+  evm_chains:
+    - name: base
+      model_ref: gold_base
+      fact_types: ['blocks', 'transactions', 'events', 'traces']
 ```
+The `build_evm_union_all_sql` macro handles:
+- New chain detection (chains not in target → full load)
+- Existing chain filtering (lookback window)
+- Forced chain reprocessing via `force_full_chains` variable
 
 ---
 
@@ -217,12 +227,14 @@ where {{ chain_aware_incremental_filter(
 
 **Models:**
 1. **fact_evm_decoded_events** - Event logs decoded via UDF, joined to `dim_events_silver`
-2. **fact_evm_token_transfers** - ERC-20 transfers + USDT Issue/Redeem, priced in USD
-3. **fact_evm_native_transfers** - Native token transfers (from traces, transactions, gas fees)
-4. **fact_evm_transfers** - UNION of token + native transfers
-5. **fact_evm_address_credits** - Inbound transfers by address
-6. **fact_evm_address_debits** - Outbound transfers by address
-7. **agg_evm_address_balances** - Running balances via window functions
+2. **fact_evm_enriched_token_transfers** - ERC-20 transfers with token metadata
+3. **fact_evm_standardized_token_transfers** - Standardized token transfer format
+4. **fact_evm_classified_token_transfers** - Token transfers with classification
+5. **fact_evm_native_transfers** - Native token transfers (from traces, transactions, gas fees)
+6. **fact_evm_transfers** - UNION of token + native transfers
+7. **fact_evm_address_credits** - Inbound transfers by address
+8. **fact_evm_address_debits** - Outbound transfers by address
+9. **agg_evm_address_balances** - Running balances via window functions
 
 **Key Features:**
 - ✅ **Two-stage filtering:** Upstream hash → Enrichment hash
@@ -267,8 +279,9 @@ where {{ chain_aware_incremental_filter(
 - `CORE.MOVEVM` - MoveVM business logic (future)
 
 **Shared schemas:**
-- `GOLD.CHAIN_METADATA` - Chain dimension tables
-- `GOLD.PROTOCOL_METADATA` - Protocol and protocol_contracts dimension tables
+- `GOLD.CHAINS_METADATA` - Chain dimension tables
+- `GOLD.PROTOCOLS_METADATA` - Protocol dimension tables
+- `GOLD.PROTOCOL_CONTRACTS` - Protocol contract addresses
 - `GOLD.COINGECKO_TOKEN_PRICES` - Pricing data
 - `GOLD.COINGECKO_TOKEN_CONTRACTS` - Token metadata
 
@@ -313,7 +326,7 @@ md5(concat_ws('|',
 All tables clustered by `block_date` (or `artemis_chain_id, block_date`) for optimal micro-partition pruning.
 
 ### 5. Immutable Chain Identifiers
-Use `artemis_chain_id` (not string names) for joins to `dim_chains`.
+Use `chain` column for filtering. Use `artemis_chain_id` for unique keys and joins to `gold_chains_metadata`.
 
 ### 6. VM-Agnostic at Silver
 Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
@@ -333,15 +346,17 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 
 **Steps:**
 1. Add chain to `seeds/chains_seed.csv`
-2. Run `dbt seed --select chains_seed && dbt run --select +dim_chains`
+2. Run `dbt seed --select chains_seed && dbt run --select +gold_chains_metadata`
 3. Copy existing chain folder (use Abstract for L2, Ethereum/Kaia for L1)
 4. Update source references in `{chain}_sources.yml`
-5. Update Bronze models to reference correct chain in `dim_chains` join
-6. Add UNION ALL to `chains/evm/all/*.sql`:
-   ```sql
-   UNION ALL
-   select * from {{ ref("gold_base_events") }}
-   where {{ chain_aware_incremental_filter(...) }}
+5. Update Bronze models to reference correct chain in `gold_chains_metadata` join
+6. Add chain to `evm_chains` variable in `dbt_project.yml`:
+   ```yaml
+   vars:
+     evm_chains:
+       - name: base
+         model_ref: gold_base
+         fact_types: ['blocks', 'transactions', 'events', 'traces']
    ```
 7. Run `dbt build --select +chains.evm.all.* --full-refresh`
 
@@ -423,7 +438,8 @@ All Gold tables within a VM type must have:
 - Identical column names
 - Identical data types
 - Identical column ordering
-- `artemis_chain_id` column (immutable chain identifier)
+- `artemis_chain_id` column (immutable chain identifier for unique keys)
+- `chain` column (human-readable chain name for filtering)
 - `vm_type` column (VM type identifier)
 - `block_date` column (computed at Bronze, flows through pipeline)
 
@@ -445,9 +461,25 @@ Pattern across all models:
 
 ## Related Documentation
 
-- [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Detailed data flow through layers
 - [OVERVIEW.md](./OVERVIEW.md) - Key features and capabilities
 - [DIMENSIONS.md](./DIMENSIONS.md) - Dimension tables documentation
-- [MACROS.md](./MACROS.md) - Macro documentation and usage
-- [models/chains/README.md](../models/chains/README.md) - Chains pipeline overview
-- [models/core/evm/agents/roadmaps/](../models/core/evm/agents/roadmaps/) - Future roadmaps
+- [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) - Architectural design decisions
+- [MEDALLION_ARCHITECTURE.md](./MEDALLION_ARCHITECTURE.md) - Medallion pattern details
+- [SCHEMA_REFERENCE.md](./SCHEMA_REFERENCE.md) - Complete schema definitions
+
+## Macro Quick Reference
+
+| Macro | Purpose | Location |
+|-------|---------|----------|
+| `build_chain_date_pred_filter` | MERGE predicate for unified tables | `macros/incremental/` |
+| `build_chain_date_cte_filter` | CTE WHERE clause for unified tables | `macros/incremental/` |
+| `build_chain_event_date_pred_filter` | MERGE predicate with event forcing | `macros/incremental/` |
+| `build_chain_event_date_cte_filter` | CTE WHERE with event forcing | `macros/incremental/` |
+| `build_date_pred_filter` | Simple date predicate | `macros/incremental/` |
+| `build_date_cte_filter` | Simple date CTE filter | `macros/incremental/` |
+| `build_hash_based_filter` | Hash-based change detection | `macros/incremental/` |
+| `build_evm_union_all_sql` | Chain UNION ALL with new chain detection | `macros/combine_chains/` |
+| `test_mode_filter` | Development/testing date limit | `macros/incremental/` |
+| `dynamic_warehouse_prehook` | Dynamic warehouse selection | `macros/warehouse/` |
+
+For macro details, see docstrings in the macro files themselves.

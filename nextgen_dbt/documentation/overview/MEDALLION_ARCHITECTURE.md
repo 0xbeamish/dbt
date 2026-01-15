@@ -121,7 +121,7 @@ graph TD
 ## Related Documentation
 
 - **Cross-Chain Unified Layer:** See `CROSS_CHAIN_UNIFIED_ARCHITECTURE.md`
-- **Token Transfer Pipeline:** See `EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md`
+- **Token Transfer Pipeline:** See `../analyses/transfers/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md`
 - **Design Decisions:** See `DESIGN_DECISIONS.md`
 
 ---

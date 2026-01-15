@@ -71,7 +71,7 @@ WHERE chain = '{chain_name}' AND is_current = true;
 
 ### BRONZE Layer: Chain-Specific Processing
 - ✅ **ALLOWED**: ALL transformations (LOWER, hex conversions, renames, calculations, hashing, chain metadata)
-- ❌ **FORBIDDEN**: Joins to data tables (except dim_chains for metadata)
+- ❌ **FORBIDDEN**: Joins to data tables (except gold_chains_metadata for metadata)
 - **Rule**: ALL business logic and transformations happen here. This is the transformation powerhouse.
 
 ### SILVER Layer: Enrichment & Standardization
@@ -287,7 +287,7 @@ dbt run --select chains.evm.{chain}.bronze.* --vars '{"test_mode": true}'
 4. **Ensure exact schema alignment**:
    - Column order MUST match Ethereum exactly
    - Data types MUST match exactly
-   - Use SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md as reference
+   - Use SCHEMA_REFERENCE.md as reference
 
 5. **Create schema.yml**:
    - Copy reference schema structure
@@ -392,43 +392,42 @@ dbt run --select chains.evm.{chain}.gold.* --vars '{"test_mode": true}'
 
 ## Layer 5: Unified Integration
 
-**Objective**: Add chain to cross-chain UNION ALL tables in `nextgen_dbt/models/chains/evm/all/`.
+**Objective**: Add chain to cross-chain UNION ALL tables via config-driven `build_evm_union_all_sql` macro.
 
 **Files to Modify**:
-- `nextgen_dbt/models/chains/evm/all/fact_evm_blocks.sql`
-- `nextgen_dbt/models/chains/evm/all/fact_evm_transactions.sql`
-- `nextgen_dbt/models/chains/evm/all/fact_evm_events.sql`
-- `nextgen_dbt/models/chains/evm/all/fact_evm_traces.sql`
+- `nextgen_dbt/dbt_project.yml` - Add chain to `evm_chains` variable
 
 **Implementation Steps**:
 
-1. **Add UNION ALL entry to each file**:
-   ```sql
-   -- Add to bottom of UNION stack
-   union all
-
-   -- {CHAIN_NAME} ({PROVIDER})
-   select * from {{ ref("gold_{chain}_transactions") }}
-   {% if is_incremental() %}
-       where {{ chain_aware_incremental_filter(
-           chain_name='{chain}',
-           date_column='block_date',
-           hash_column='source_row_hash',
-           unique_key='transaction_hash'
-       ) }}
-   {% endif %}
+1. **Add chain to `evm_chains` config in `dbt_project.yml`**:
+   ```yaml
+   vars:
+     evm_chains:
+       - name: ethereum
+         model_ref: gold_ethereum
+         fact_types: [blocks, events, transactions, traces]
+       - name: kaia
+         model_ref: gold_kaia
+         fact_types: [blocks, events, transactions, traces]
+       - name: abstract
+         model_ref: gold_abstract
+         fact_types: [blocks, events, transactions, traces]
+       # Add new chain:
+       - name: {chain}
+         model_ref: gold_{chain}
+         fact_types: [blocks, events, transactions, traces]  # Adjust if traces not available
    ```
 
-2. **Update all 4 unified files**:
-   - fact_evm_transactions.sql
-   - fact_evm_events.sql
-   - fact_evm_traces.sql
-   - fact_evm_blocks.sql (if you implemented blocks)
+2. **The `build_evm_union_all_sql` macro handles everything automatically**:
+   - Reads `evm_chains` from config
+   - Generates UNION ALL for each chain
+   - Detects new chains (not in target table) → full load
+   - Existing chains → incremental with `build_chain_date_cte_filter`
+   - Uses `chain` column for filtering (no `artemis_chain_id` mapping needed)
 
-3. **Chain-aware incremental logic**:
-   - New chains get full historical load
-   - Existing chains get 3-day incremental
-   - This is handled by the macro automatically
+3. **No manual UNION ALL code changes needed**:
+   - The unified models (`fact_evm_*`) use `{{ build_evm_union_all_sql('transactions') }}`
+   - Just add your chain to the config and rebuild
 
 **CRITICAL - Schema Compatibility Test** (must succeed!):
 ```sql
@@ -444,9 +443,10 @@ LIMIT 0;
 **Validation**:
 ```bash
 # Build unified tables with new chain
-dbt run --select core.evm.fact_evm_transactions --vars '{"test_mode": true}'
-dbt run --select core.evm.fact_evm_events --vars '{"test_mode": true}'
-dbt run --select core.evm.fact_evm_traces --vars '{"test_mode": true}'
+dbt run --select chains.evm.all.fact_evm_transactions --vars '{"test_mode": true}'
+dbt run --select chains.evm.all.fact_evm_events --vars '{"test_mode": true}'
+dbt run --select chains.evm.all.fact_evm_traces --vars '{"test_mode": true}'
+dbt run --select chains.evm.all.fact_evm_blocks --vars '{"test_mode": true}'
 ```
 
 **Success Criteria**:
@@ -508,13 +508,13 @@ ORDER BY block_date;
 
 -- Native transfers in CORE
 SELECT COUNT(*) as native_transfer_count
-FROM core.evm.fact_evm_native_transfers
+FROM chains.evm.all.fact_evm_native_transfers
 WHERE chain = '{chain}'
     AND block_date >= CURRENT_DATE - 7;
 
 -- Address balances computed
 SELECT COUNT(DISTINCT address) as unique_addresses
-FROM core.evm.fact_evm_address_balances
+FROM chains.evm.all.fact_evm_address_balances
 WHERE chain = '{chain}';
 ```
 
@@ -544,7 +544,7 @@ WHERE chain = '{chain}';
 - ❌ ANY transformations beyond type casting
 
 ### BRONZE Layer Violations
-- ❌ Joining to transactions or other data tables (except dim_chains)
+- ❌ Joining to transactions or other data tables (except gold_chains_metadata)
 - ❌ Skipping address normalization (ALL addresses must be `LOWER()`)
 - ❌ Skipping row hashing (source_row_hash required)
 - ❌ Not injecting chain metadata (artemis_chain_id, vm_type required)
@@ -569,7 +569,7 @@ WHERE chain = '{chain}';
 - ❌ **Don't include immutable fields in hash** - Only hash mutable columns (exclude block_number, transaction_hash, timestamps)
 - ❌ **Don't forget test mode** - Add test_mode_filter to RAW and GOLD layers
 - ❌ **Don't skip deduplication** - Providers may have duplicate records
-- ❌ **Don't forget chain metadata** - Must join to dim_chains for artemis_chain_id
+- ❌ **Don't forget chain metadata** - Must join to gold_chains_metadata for artemis_chain_id
 - ❌ **Don't skip incremental filtering** - Use date_based + hash_based filters
 - ❌ **Don't forget lookback days** - RAW=5, BRONZE=3, SILVER=3, GOLD=3
 - ❌ **Don't skip validation** - Compare row counts, test UNION, verify CORE processing

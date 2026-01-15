@@ -108,38 +108,38 @@ graph TD
 
 ### 1. Chain-Aware Incremental Strategy
 
-Unified layer uses `chain_aware_incremental_filter` macro:
+Unified layer uses `build_chain_date_cte_filter` macro:
 - **New chains:** Full load automatically
 - **Existing chains:** Hash-based incremental with lookback window
 - **Independent processing:** Each chain filtered separately
 
-### 2. UNION ALL Pattern (Horizontal Scalability)
+### 2. UNION ALL Pattern (via build_evm_union_all_sql macro)
 
 ```sql
 -- fact_evm_events.sql
 select * from {{ ref("gold_ethereum_events") }}
-where {{ chain_aware_incremental_filter(...) }}
+where {{ build_chain_date_cte_filter(...) }}
 
 UNION ALL
 
 select * from {{ ref("gold_kaia_events") }}
-where {{ chain_aware_incremental_filter(...) }}
+where {{ build_chain_date_cte_filter(...) }}
 
 UNION ALL
 
 select * from {{ ref("gold_abstract_events") }}
-where {{ chain_aware_incremental_filter(...) }}
+where {{ build_chain_date_cte_filter(...) }}
 
 -- To add a new chain (e.g., Base):
 -- UNION ALL
 -- select * from {{ ref("gold_base_events") }}
--- where {{ chain_aware_incremental_filter(...) }}
+-- where {{ build_chain_date_cte_filter(...) }}
 ```
 
 **Adding New Chains:**
 1. Create medallion pipeline for new chain (Raw → Bronze → Silver → Gold)
 2. Add single `UNION ALL` block to unified layer
-3. Chain auto-detected by `chain_aware_incremental_filter` (full load on first run)
+3. Chain auto-detected by `build_chain_date_cte_filter` (full load on first run)
 4. No changes to existing chains required
 
 ### 3. Progressive Enrichment (3-Tier Transfer Pipeline)
@@ -212,7 +212,7 @@ fact_evm_transfers → balances reprocessed
 2. Add UNION ALL block to fact_evm_events
    (single line: select * from gold_base_events)
   ↓
-3. New chain auto-detected by chain_aware_incremental_filter
+3. New chain auto-detected by build_chain_date_cte_filter
   ↓
 4. Full load for new chain, incremental for existing chains
   ↓
@@ -265,8 +265,8 @@ where contract_address in (
 ## Related Documentation
 
 - **Medallion Architecture:** See `MEDALLION_ARCHITECTURE.md`
-- **Transfer Pipeline Details:** See `EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md`
-- **3-Tier Implementation:** See `3_TIER_ARCHITECTURE_IMPLEMENTATION.md`
+- **Transfer Pipeline Details:** See `../analyses/transfers/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md`
+- **3-Tier Implementation:** See `../analyses/transfers/3_TIER_ARCHITECTURE_IMPLEMENTATION.md`
 
 ---
 

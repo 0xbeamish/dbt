@@ -161,11 +161,11 @@ select
 from {{ ref("bronze_{chain}_events") }}
 
 {% if is_incremental() %}
-    where {{ incremental_processing(
+    where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=3
     ) }}
-    and {{ hash_based_incremental_filter(
+    and {{ build_hash_based_filter(
         ['transaction_hash', 'event_index'],
         hash_column='source_row_hash'
     ) }}
@@ -182,7 +182,7 @@ from {{ ref("bronze_{chain}_events") }}
 with bronze_transactions as (
     select * from {{ ref("bronze_{chain}_transactions") }}
     {% if is_incremental() %}
-        where {{ incremental_processing(
+        where {{ build_date_cte_filter(
             date_column='block_date',
             lookback_days=3
         ) }}
@@ -192,7 +192,7 @@ with bronze_transactions as (
 bronze_genesis as (
     select * from {{ ref("bronze_{chain}_genesis_transactions") }}
     {% if is_incremental() %}
-        where {{ incremental_processing(
+        where {{ build_date_cte_filter(
             date_column='block_date',
             lookback_days=3
         ) }}
@@ -207,7 +207,7 @@ unified_txns as (
 
 select * from unified_txns
 {% if is_incremental() %}
-    where {{ hash_based_incremental_filter(
+    where {{ build_hash_based_filter(
         'transaction_hash',
         hash_column='source_row_hash'
     ) }}
@@ -244,7 +244,7 @@ select * from unified_txns
 - [ ] **Transaction addresses** - Rename `origin_from_address` → `tx_from_address`
 - [ ] **origin_function_signature** - Keep (Flipside provides)
 - [ ] **Row hashing** - MD5 of mutable fields
-- [ ] **Chain metadata** - Cross join to dim_chains
+- [ ] **Chain metadata** - Cross join to gold_chains_metadata
 
 ### Silver Layer Checklist
 
@@ -265,7 +265,7 @@ select * from unified_txns
 
 **Schema mismatch in UNION ALL**:
 - Column order doesn't match Ethereum
-- Fix: Use SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md
+- Fix: Use overview/SCHEMA_REFERENCE.md
 
 ---
 

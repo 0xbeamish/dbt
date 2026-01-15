@@ -454,7 +454,7 @@ end::number(38,0) as tx_type,
   - Create `raw_<chain>_traces.sql`
   - For each model:
     - List all columns explicitly with type casting
-    - Use `incremental_processing` with 5-day lookback
+    - Use `build_date_cte_filter` with 5-day lookback
     - Use `test_mode_filter` (14-day default)
     - Set `lookback_days` variable at top of file
     - No data transformations (AS-IS selection)
@@ -489,6 +489,7 @@ end::number(38,0) as tx_type,
     ```sql
     chain_assignment as (
         select
+            chain,
             artemis_chain_id,
             vm_type
         from {{ ref("gold_chains_metadata") }}
@@ -505,8 +506,8 @@ end::number(38,0) as tx_type,
   - **Reference**: See `bronze_kaia_transactions.sql` for example hash computation logic
 
 - [ ] **Incremental Logic**
-  - Use `hash_based_incremental_filter` for change detection
-  - Use `incremental_processing` for date-based filtering (3-day lookback)
+  - Use `build_hash_based_filter` for change detection
+  - Use `build_date_cte_filter` for date-based filtering (3-day lookback)
 
 - [ ] **Null Padding**
   - Add null columns for missing fields (e.g., EIP-4844 fields if not applicable)
@@ -544,7 +545,7 @@ end::number(38,0) as tx_type,
   - Add chain to `fact_evm_events.sql`
   - Add chain to `fact_evm_transactions.sql`
   - Add chain to `fact_evm_traces.sql`
-  - Use `chain_aware_incremental_filter` macro for each UNION
+  - Use `build_chain_date_cte_filter` macro for each UNION
 
 - [ ] **Schema Verification**
   - Ensure all columns match between chains (column order, names, types)
@@ -947,25 +948,25 @@ Use the reference chain's Silver schema as the source of truth. For each table (
 
 ### RAW Layer
 - **Strategy**: Date-based incremental with 5-day lookback
-- **Filter**: `incremental_processing(date_column='BLOCK_TIME', lookback_days=5)`
+- **Filter**: `build_date_cte_filter(date_column='BLOCK_TIME', lookback_days=5)`
 - **Test Mode**: `test_mode_filter(timestamp_column='BLOCK_TIME')` (14-day default)
 
 ### BRONZE Layer
 - **Strategy**: Hash-based incremental with date-based pre-filtering
-- **Pre-filter**: `incremental_processing(date_column='BLOCK_TIME', lookback_days=3)`
-- **Change Detection**: `hash_based_incremental_filter('transaction_hash', hash_column='source_row_hash')`
+- **Pre-filter**: `build_date_cte_filter(date_column='BLOCK_TIME', lookback_days=3)`
+- **Change Detection**: `build_hash_based_filter('transaction_hash', hash_column='source_row_hash')`
 
 ### SILVER Layer
 - **Strategy**: Hash-based incremental with date-based pre-filtering
-- **Pre-filter**: `incremental_processing(date_column='block_date', lookback_days=3)`
-- **Change Detection**: `hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash')`
+- **Pre-filter**: `build_date_cte_filter(date_column='block_date', lookback_days=3)`
+- **Change Detection**: `build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash')`
 
 ### GOLD Layer
 - **Strategy**: Views (no incremental needed)
 
 ### Unified EVM Layer
 - **Strategy**: Chain-aware hash-based incremental
-- **Filter**: `chain_aware_incremental_filter(...)` for each chain
+- **Filter**: `build_chain_date_cte_filter(...)` for each chain
 - **Lookback**: 3 days
 
 ---
@@ -1108,7 +1109,7 @@ After completing the migration:
 ### Documentation
 - **Dune Schema Reference**: See "Dune Schema Reference" section in this guide - Complete Dune table schemas
 - **Dune Simplifications**: See "Dune Simplifications" section in this guide - Dune-specific advantages
-- **RAW Layer Comparison**: `documentation/analyses/RAW_LAYER_COMPARISON.md` - Flipside vs Dune RAW patterns
+- **Macro Reference**: See `overview/MACROS.md` for incremental filter macros
 - **Silver Schema Alignment**: `documentation/analyses/SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md` - Schema alignment checklist
 - **gold_chains_metadata Setup**: `documentation/agents/DIM_CHAINS_SETUP.md` - Adding chains to dimension table (aliased as `chains`)
 

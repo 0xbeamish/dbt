@@ -20,21 +20,21 @@ models/dimensions/
 │   ├── raw/raw_chains_metadata.sql
 │   ├── bronze/bronze_chains_metadata.sql
 │   ├── silver/silver_chains_metadata.sql
-│   └── gold/gold_chains_metadata.sql     # FINAL: GOLD.CHAIN_METADATA.chains
+│   └── gold/gold_chains_metadata.sql     # FINAL: GOLD.CHAINS_METADATA.chains
 │
 ├── protocols/                        # Protocol metadata (SCD Type 2)
 │   ├── seeds/protocols_seed.csv          # Source: protocol definitions
 │   ├── raw/raw_protocols.sql
 │   ├── bronze/bronze_protocols.sql
 │   ├── silver/silver_protocols.sql
-│   └── gold/gold_protocols.sql           # FINAL: GOLD.PROTOCOL_METADATA.protocols
+│   └── gold/gold_protocols.sql           # FINAL: GOLD.PROTOCOLS_METADATA.protocols
 │
 ├── protocol_contracts/               # Protocol contract addresses (SCD Type 2)
 │   ├── seeds/protocol_contracts_seed.csv # Source: contract definitions
 │   ├── raw/raw_protocol_contracts.sql
 │   ├── bronze/bronze_protocol_contracts.sql
 │   ├── silver/silver_protocol_contracts.sql
-│   └── gold/gold_protocol_contracts.sql  # FINAL: GOLD.PROTOCOL_METADATA.protocol_contracts
+│   └── gold/gold_protocol_contracts.sql  # FINAL: GOLD.PROTOCOLS_METADATA.protocol_contracts
 │
 ├── coingecko_token_contracts/       # Token contract addresses by chain
 │   ├── raw/
@@ -73,7 +73,7 @@ models/dimensions/
 
 ### 1. gold_chains_metadata (chains)
 
-**Location**: `GOLD.CHAIN_METADATA.chains`
+**Location**: `GOLD.CHAINS_METADATA.chains`
 **Type**: SCD Type 2 (tracks historical changes)
 **Purpose**: Authoritative source for chain metadata
 
@@ -135,7 +135,7 @@ These values are stored directly in fact tables for query convenience (avoids jo
 
 ### 2. protocols
 
-**Location**: `GOLD.PROTOCOL_METADATA.protocols`
+**Location**: `GOLD.PROTOCOLS_METADATA.protocols`
 **Type**: SCD Type 2 (tracks historical changes)
 **Purpose**: Centralized protocol metadata (names, types, external IDs)
 
@@ -171,7 +171,7 @@ SELECT
     protocol_name,
     coingecko_id,
     defillama_protocol_id
-FROM GOLD.PROTOCOL_METADATA.protocols
+FROM GOLD.PROTOCOLS_METADATA.protocols
 WHERE category_code = 'stablecoin'
   AND is_current = true
 ORDER BY protocol_name;
@@ -181,7 +181,7 @@ ORDER BY protocol_name;
 
 ### 3. protocol_contracts
 
-**Location**: `GOLD.PROTOCOL_METADATA.protocol_contracts`
+**Location**: `GOLD.PROTOCOLS_METADATA.protocol_contracts`
 **Type**: SCD Type 2 (tracks historical changes)
 **Purpose**: Unified registry of all protocol-associated addresses (tokens, bridges, treasuries, pools, etc.)
 
@@ -239,7 +239,7 @@ SELECT
     pc.token_symbol,
     pc.protocol_name
 FROM GOLD.EVM.fact_evm_token_transfers t
-INNER JOIN GOLD.PROTOCOL_METADATA.protocol_contracts pc
+INNER JOIN GOLD.PROTOCOLS_METADATA.protocol_contracts pc
     ON t.contract_address = pc.contract_address
     AND t.artemis_chain_id = pc.artemis_chain_id
     AND pc.is_current = true
@@ -269,8 +269,8 @@ SELECT
     bridge.destination_chain,
     token.token_symbol,
     token.contract_address as token_address
-FROM GOLD.PROTOCOL_METADATA.protocol_contracts bridge
-INNER JOIN GOLD.PROTOCOL_METADATA.protocol_contracts token
+FROM GOLD.PROTOCOLS_METADATA.protocol_contracts bridge
+INNER JOIN GOLD.PROTOCOLS_METADATA.protocol_contracts token
     ON bridge.parent_contract_address = token.contract_address
     AND bridge.artemis_chain_id = token.artemis_chain_id
 WHERE bridge.contract_type = 'bridge'

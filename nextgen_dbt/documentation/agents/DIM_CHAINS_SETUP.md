@@ -120,7 +120,8 @@ Query the dimension table (replace `<chain>` with your chain name):
 
 ```sql
 select
-    artemis_chain_id,
+    chain,
+            artemis_chain_id,
     chain,
     vm_type,
     chain_id_format,
@@ -162,6 +163,7 @@ Or use a cross join pattern (as shown in bronze layer examples):
 ```sql
 chain_assignment as (
     select
+        chain,
         artemis_chain_id,
         vm_type
     from {{ ref("gold_chains_metadata") }}
