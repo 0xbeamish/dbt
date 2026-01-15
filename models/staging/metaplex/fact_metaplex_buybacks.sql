@@ -22,6 +22,7 @@ daily_balances as (
     from {{ ref('fact_solana_address_balances_by_token') }}
     where lower(address) in (select token_account from mplx_token_accounts)
       and lower(contract_address) = lower('{{ mplx_mint }}')
+      and block_timestamp::date >= DATEADD('DAY', -5, SYSDATE())
       and block_timestamp::date < to_date(sysdate())
     qualify row_number() over (
         partition by block_timestamp::date, address
@@ -35,7 +36,7 @@ date_account_spine as (
         ta.token_account
     from {{ ref('dim_date_spine') }} ds
     cross join mplx_token_accounts ta
-    where ds.date >= (select min(date) from daily_balances)
+    where ds.date >= (select DATE('2024-06-26'))
       and ds.date < to_date(sysdate())
 ),
 
