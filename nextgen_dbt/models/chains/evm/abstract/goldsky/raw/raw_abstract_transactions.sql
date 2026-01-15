@@ -1,9 +1,15 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
     unique_key=["transaction_hash"],
     incremental_strategy="merge",
-    snowflake_warehouse="NEXT_GEN_XL",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_timestamp')
+    ],
+    snowflake_warehouse='NEXTGEN_ABSTRACT_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ABSTRACT_SMALL', 'NEXTGEN_ABSTRACT_XL')],
     database="RAW",
     schema="ABSTRACT"
 ) }}
@@ -19,7 +25,6 @@
 -- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 -- Column order matches Goldsky parquet structure
 -- Extract from parquet_raw JSON column and cast to appropriate types
@@ -68,10 +73,18 @@ with source_data as (
 )
 select *
 from source_data
-where {{ date_based_incremental_filter(
+{% if not is_incremental() %}
+
+where 1=1
+
+{% else %}
+
+where {{ build_date_cte_filter(
     date_column='block_timestamp',
     lookback_days=lookback_days
 ) }}
+
+{% endif %}
   and {{ test_mode_filter(timestamp_column='block_timestamp') }}
 qualify row_number() over (partition by transaction_hash order by block_timestamp desc) = 1
 

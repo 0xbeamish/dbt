@@ -57,18 +57,18 @@ models:
 
   - name: silver_coingecko_token_unified_by_chain
     description: |
-      Expand unified pricing by chain to add chain-specific metadata.
+      Expand unified pricing by chain and contract_address to add chain-specific metadata.
       
       CoinGecko provides ONE price per (coingecko_id, date), but the same token can exist on multiple
       chains with different contract_addresses, decimals, and symbols. This model joins unified pricing
-      to dim_chain_contract_addresses to create one row per (coingecko_id, chain, date) with correct
-      chain-specific metadata for downstream joins.
+      to dim_chain_contract_addresses to create one row per (coingecko_id, chain, contract_address, date)
+      with correct chain-specific metadata for downstream joins.
       
       **Key Features:**
       - Takes unified pricing from silver_coingecko_token_unified (by coingecko_id only)
-      - Joins to dim_chain_contract_addresses to expand by chain
-      - Result: One price row × N chains = N rows with same price but different chain metadata
-      - Keyed by (coingecko_id, chain, date)
+      - Joins to dim_chain_contract_addresses to expand by chain and contract_address
+      - Result: One price row × N (chain, contract_address) pairs = N rows with same price but different metadata
+      - Keyed by (coingecko_id, chain, contract_address, date)
       
       **Why in Silver (not Gold)?**
       - Enables bulk operations: Processed layer can join on (chain, contract_address) directly
@@ -115,6 +115,7 @@ models:
           combination_of_columns:
             - coingecko_id
             - chain
+            - contract_address
             - date
           config:
             severity: error

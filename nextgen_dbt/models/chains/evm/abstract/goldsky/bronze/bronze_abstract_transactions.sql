@@ -1,10 +1,16 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
     unique_key="transaction_hash",
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     merge_exclude_columns=["transaction_hash", "ingested_at"],
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse='NEXTGEN_ABSTRACT_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ABSTRACT_SMALL', 'NEXTGEN_ABSTRACT_XL')],
     database="BRONZE",
     schema="ABSTRACT"
 ) }}
@@ -13,11 +19,18 @@
 -- Abstract is an L2, so we extract L1 fees and metadata
 -- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 with raw_transactions as (
     select * from {{ ref("raw_abstract_transactions") }}
-    where {{ date_based_incremental_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
+    {% if not is_incremental() %}
+
+    where 1=1
+
+    {% else %}
+
+    where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
+
+    {% endif %}
 ),
 
 chain_assignment as (
@@ -186,5 +199,13 @@ select
 -- Hash-based filter below handles change detection
 from raw_transactions rt
 cross join chain_assignment c
-where {{ hash_based_incremental_filter('transaction_hash', hash_column='source_row_hash') }}
+{% if not is_incremental() %}
+
+where 1=1
+
+{% else %}
+
+where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash') }}
+
+{% endif %}
 

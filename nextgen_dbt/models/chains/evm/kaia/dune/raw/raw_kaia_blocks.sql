@@ -1,9 +1,15 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
     unique_key=["NUMBER"],
     incremental_strategy="merge",
-    snowflake_warehouse="NEXT_GEN_XL",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'DATE')
+    ],
+    snowflake_warehouse='NEXTGEN_KAIA_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="RAW",
     schema="KAIA"
 ) }}
@@ -14,7 +20,6 @@
 -- Test mode: Use --vars '{"test_mode": true}' to limit data to last 14 days
 --            Or override with --vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 -- Column order matches Dune blocks table
 -- Explicit type casting to enforce schema contract from Dune
@@ -44,8 +49,16 @@ select
     RECEIPTS_ROOT_HEX::varchar(16777216) as RECEIPTS_ROOT_HEX,
     DATE::date as DATE
 from {{ source("KAIA_DUNE", "blocks") }}
-where {{ date_based_incremental_filter(
+{% if not is_incremental() %}
+
+where 1=1
+
+{% else %}
+
+where {{ build_date_cte_filter(
     date_column='DATE',
     lookback_days=lookback_days
 ) }}
+
+{% endif %}
   and {{ test_mode_filter(timestamp_column='DATE') }}

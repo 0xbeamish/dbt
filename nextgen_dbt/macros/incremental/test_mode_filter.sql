@@ -10,19 +10,19 @@
         
         Applies conditional logic:
         - test_mode=false: Returns '1=1' (no filtering, all data)
-        - test_mode=true with no date vars: Filters to last N days (default: 14)
+        - test_mode=true with no date vars: Filters to last N days (default: 7)
         - test_mode=true with date vars: Filters to custom date range
         
         Args:
             timestamp_column: Name of the timestamp column to filter on (default: 'block_timestamp')
-            lookback_days: Number of trailing days to include when no custom dates provided (default: 14)
+            lookback_days: Number of trailing days to include when no custom dates provided (default: 7)
         
         Usage Examples:
-            -- Default test mode (last 14 days):
+            -- Default test mode (last 7 days):
             where {{ test_mode_filter() }}
             
-            -- Custom lookback (last 7 days):
-            where {{ test_mode_filter(lookback_days=7) }}
+            -- Custom lookback (last 3 days):
+            where {{ test_mode_filter(lookback_days=3) }}
             
             -- With custom dates via --vars:
             -- dbt build --vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'

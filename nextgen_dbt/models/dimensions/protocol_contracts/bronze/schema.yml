@@ -5,10 +5,9 @@ models:
     description: "Bronze layer for protocol contracts with artemis_chain_id and destination_chain_id resolved via JOINs to chains dimension. This layer demonstrates the natural key pattern: seeds store human-readable keys, bronze generates surrogate keys."
     columns:
       - name: artemis_protocol_contract_id
-        description: "Immutable surrogate key: artemis_chain_id:contract_address (generated via JOIN)"
+        description: "Immutable surrogate key: artemis_chain_id:contract_address (generated via JOIN). Allows multiple observations for SCD Type 2 tracking (unique_key includes observed_at)."
         tests:
           - not_null
-          - unique
       - name: artemis_protocol_id
         description: "Foreign key to protocols.artemis_protocol_id"
         tests:

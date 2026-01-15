@@ -1,10 +1,16 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="fact_events",
     materialized="incremental",
     unique_key=["transaction_hash", "event_index"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse='NEXTGEN_KAIA_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="BRONZE",
     schema="KAIA"
 ) }}
@@ -14,16 +20,23 @@
 -- Transformations: LOWER(), CONVERT_TIMEZONE(), topics array construction
 -- DUNE SIMPLIFICATION: BLOCK_DATE, TX_FROM_HEX, TX_TO_HEX already in logs!
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 with raw_events as (
     select * from {{ ref("raw_kaia_events") }}
     -- Use BLOCK_DATE (DATE column) - easier and computed upstream
-    where {{ date_based_incremental_filter(
+    {% if not is_incremental() %}
+
+    where 1=1
+
+    {% else %}
+
+    where {{ build_date_cte_filter(
         date_column='BLOCK_DATE',
         target_date_column='block_date',
         lookback_days=lookback_days
     ) }}
+
+    {% endif %}
 ),
 
 chain_assignment as (
@@ -123,5 +136,13 @@ select
 -- Hash-based filter below handles change detection
 from raw_events re
 cross join chain_assignment c
-where {{ hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
+{% if not is_incremental() %}
+
+where 1=1
+
+{% else %}
+
+where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
+
+{% endif %}
 

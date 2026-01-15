@@ -1,17 +1,27 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
+{# Warehouse selection must be outside config() to avoid recursion #}
+{%- set target_relation = adapter.get_relation(database='CORE', schema='EVM', identifier='transfers') -%}
+{%- set warehouse_size = 'NEXTGEN_EVM_MEDIUM' if (target_relation is not none and not flags.FULL_REFRESH) else 'NEXTGEN_EVM_2XL' -%}
+
 {{ config(
     alias="transfers",
     materialized="incremental",
     unique_key=["transaction_hash", "event_index", "trace_index", "artemis_chain_id"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     cluster_by=["transfer_type", "artemis_chain_id", "block_date"],
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse=warehouse_size,
     database="CORE",
     schema="EVM"
 ) }}
 
 -- GOLD.UNIFIED: EVM transfers (token + native)
 -- Union of token transfers and native transfers for single unified view
--- Operates on processed transfer tables (fact_evm_token_transfers, fact_evm_native_transfers) from outputs/evm/
+-- Operates on processed transfer tables (fact_evm_enriched_token_transfers, fact_evm_native_transfers)
+-- Token transfers use 3-tier architecture: standardized → classified → enriched
 -- Phase 1: EVM only
 --
 -- NOTE: Legacy filtering removed - This model processes ALL transfers across all EVM chains
@@ -24,11 +34,11 @@
 --   - Impact: Simpler logic, no subset filtering needed, full coverage of all transfers
 
 -- GOLD.UNIFIED: EVM transfers (token + native)
--- Clean UNION ALL - schemas aligned upstream in fact_evm_token_transfers and fact_evm_native_transfers
+-- Clean UNION ALL - schemas aligned upstream in fact_evm_enriched_token_transfers and fact_evm_native_transfers
 -- Both tables now include: event_index, trace_index, token_symbol, transfer_type, source_row_hash for union compatibility
 --
 -- INCREMENTAL STRATEGY: Hash-based incremental loading (propagates hash from upstream)
---   - Upstream models (fact_evm_token_transfers, fact_evm_native_transfers) provide source_row_hash
+--   - Upstream models (fact_evm_enriched_token_transfers, fact_evm_native_transfers) provide source_row_hash
 --   - Uses hash-based filtering to skip unchanged records
 --   - Chain-aware logic handled upstream (new chains get full load)
 --
@@ -39,7 +49,6 @@
 --   - Reduces sort cost during UNION ALL (minimal re-sorting needed, data already grouped by type)
 --   - Enables partition pruning for queries filtering by transfer_type
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)
@@ -52,27 +61,31 @@ with existing_chains as (
 ),
 
 unified_transfers as (
-    -- Reference: outputs/evm/fact_evm_token_transfers.sql
-    select * from {{ ref("fact_evm_token_transfers") }} tt
-    where {{ chain_aware_incremental_filter(
-        'tt',
-        ['transaction_hash', 'event_index'],
-        date_column='block_date',
-        hash_column='source_row_hash',
-        lookback_days=lookback_days
-    ) }}
+    -- Reference: outputs/evm/fact_evm_enriched_token_transfers.sql (3-tier architecture)
+    select * from {{ ref("fact_evm_enriched_token_transfers") }} tt
+    {% if not is_incremental() %}
+
+    where 1=1
+
+    {% else %}
+
+    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+
+    {% endif %}
 
     union all
 
     -- Reference: outputs/evm/fact_evm_native_transfers.sql
     select * from {{ ref("fact_evm_native_transfers") }} nt
-    where {{ chain_aware_incremental_filter(
-        'nt',
-        ['transaction_hash', 'trace_index'],
-        date_column='block_date',
-        hash_column='source_row_hash',
-        lookback_days=lookback_days
-    ) }}
+    {% if not is_incremental() %}
+
+    where 1=1
+
+    {% else %}
+
+    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+
+    {% endif %}
 )
 
 select

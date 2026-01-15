@@ -1,3 +1,5 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="chains",
     materialized="incremental",
@@ -6,7 +8,7 @@
     database="SILVER",
     schema="CHAINS_METADATA",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_protected", false)
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
 
 -- Type 2 Slowly Changing Dimension (SCD) for chains from seed source

@@ -4,7 +4,7 @@ models:
   - name: raw_protocol_contracts
     description: "Raw view of protocol contracts seed with type casting"
     columns:
-      - name: protocol
+      - name: protocol_code
         description: "Protocol identifier"
         tests:
           - not_null

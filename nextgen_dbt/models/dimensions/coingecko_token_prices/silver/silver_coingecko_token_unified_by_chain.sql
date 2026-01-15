@@ -1,7 +1,9 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="coingecko_token_unified_by_chain",
     materialized="incremental",
-    unique_key=["coingecko_id", "chain", "date"],
+    unique_key=["coingecko_id", "chain", "contract_address", "date"],
     incremental_strategy="merge",
     cluster_by=["date", "chain", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
@@ -66,8 +68,8 @@ from {{ ref("silver_coingecko_token_unified") }} p
 inner join {{ ref("coingecko_contract_metadata") }} m
     on p.coingecko_id = m.coingecko_token_id
 {% if is_incremental() %}
-    where (p.coingecko_id, m.chain, p.date) not in (
-        select coingecko_id, chain, date from {{ this }}
+    where (p.coingecko_id, m.chain, m.contract_address, p.date) not in (
+        select coingecko_id, chain, contract_address, date from {{ this }}
     )
 {% endif %}
 

@@ -1,10 +1,16 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
     unique_key="transaction_hash",
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     merge_exclude_columns=["transaction_hash", "ingested_at"],
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse='NEXTGEN_KAIA_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="BRONZE",
     schema="KAIA"
 ) }}
@@ -13,17 +19,24 @@
 -- Schema alignment: Map Dune columns to standardized schema
 -- Transformations: LOWER(), CONVERT_TIMEZONE(), value conversions, gas price handling, tx_fee computation
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 with raw_transactions as (
     select * from {{ ref("raw_kaia_transactions") }}
     -- Filter to 3-day lookback for incremental performance
     -- Use BLOCK_DATE (DATE column) - easier and computed upstream
-    where {{ date_based_incremental_filter(
+    {% if not is_incremental() %}
+
+    where 1=1
+
+    {% else %}
+
+    where {{ build_date_cte_filter(
         date_column='BLOCK_DATE',
         target_date_column='block_date',
         lookback_days=lookback_days
     ) }}
+
+    {% endif %}
 ),
 
 chain_assignment as (
@@ -179,5 +192,13 @@ select
 -- Hash-based filter below handles change detection
 from raw_transactions rt
 cross join chain_assignment c
-where {{ hash_based_incremental_filter('transaction_hash', hash_column='source_row_hash') }}
+{% if not is_incremental() %}
+
+where 1=1
+
+{% else %}
+
+where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash') }}
+
+{% endif %}
 

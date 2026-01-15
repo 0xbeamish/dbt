@@ -77,7 +77,6 @@ goatseus-maximus,GOAT,sui,0x1e4a800ef0be7f452c8431c2803c880f5dc12b433b5a4ec1d120
 cetus-protocol,sCETUS,sui,0xea346ce428f91ab007210443efcea5f5cdbbb3aae7e9affc0ca93f9203c31f0c::scallop_cetus::SCALLOP_CETUS,9
 sui-trump,SUITRUMP,sui,0xdeb831e796f16f8257681c0d5d4108fa94333060300b2459133a96631bf470b8::suitrump::SUITRUMP,6
 usd-coin,sUSDC,sui,0x854950aa624b1df59fe64e630b2ba7c550642e9342267a33061d59fb31582da5::scallop_usdc::SCALLOP_USDC,6
-bluefin,tBLUE,sui,0x4d3316408aef9adb11618a13e21614a213b9a1bedd327723a58f0d40b1d8f501::blue::BLUE,9
 ethereum,eeth,arbitrum,0x35fA164735182de50811E8e2E824cFb9B6118ac2,18
 staked-ether,wsteth,arbitrum,0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84,18
 resolv-usr,usr,base,0x35E5dB674D8e93a03d814FA0ADa70731efe8a4b9,18
@@ -140,7 +139,6 @@ wrapped-bitcoin,wbtc,bob,0x0555e30da8f98308edb960aa94c0db47230d2b9c,8
 wrapped-bitcoin,wbtc,bob,0x9998e05030aee3af9ad3df35a34f5c51e1628779,8
 wrapped-xpl,xpl,plasma,0x6100e367285b01f48d07953803a2d8dca5d19873,18
 wrapped-eth,weth,plasma,0x9895d81bb462a195b4922ed7de0e3acd007c32cb,18
-syrupusdt,syrupusdt,plasma,0xc4374775489cb9c56003bf2c9b12495fc64f0771,6
 metronome-synth-usd,msusd,plasma,0xf90cf999de728a582e154f926876b70e93a747b7,18
 trevee-staked-plasma-usd,splusd,plasma,0x616185600989bf8339b58ac9e539d49536598343,18
 syrupusdt,syrupusdt,plasma,0x8dfb9a39dfab16bffe77f15544b5bf03e377e419,6

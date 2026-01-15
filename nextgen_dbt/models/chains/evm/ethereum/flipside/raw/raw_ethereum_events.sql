@@ -1,9 +1,15 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="fact_events",
     materialized="incremental",
     unique_key=["tx_hash", "event_index"],
     incremental_strategy="merge",
-    snowflake_warehouse="NEXT_GEN_XL",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_timestamp')
+    ],
+    snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
     database="RAW",
     schema="ETHEREUM"
 ) }}
@@ -14,7 +20,6 @@
 -- Test mode: Use --vars '{"test_mode": true}' to limit data to trailing 14 days
 --            Or override with --vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 -- Column order matches Flipside fact_event_logs CSV exactly (from flipside_event_logs.csv)
 -- Explicit type casting to enforce schema contract from Flipside
@@ -38,9 +43,17 @@ select
     tx_succeeded::boolean as tx_succeeded,
     fact_event_logs_id::varchar(32) as fact_event_logs_id
 from {{ source("ETHEREUM_FLIPSIDE", "fact_event_logs") }}
-where {{ date_based_incremental_filter(
+{% if not is_incremental() %}
+
+where 1=1
+
+{% else %}
+
+where {{ build_date_cte_filter(
     date_column='block_timestamp',
     lookback_days=lookback_days
 ) }}
+
+{% endif %}
   and {{ test_mode_filter() }}
 

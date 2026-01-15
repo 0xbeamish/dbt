@@ -1,11 +1,17 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="fact_events",
     materialized="incremental",
     unique_key=["transaction_hash", "event_index"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     cluster_by=["block_date"],
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse='NEXTGEN_KAIA_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="SILVER",
     schema="KAIA"
 ) }}
@@ -14,7 +20,6 @@
 -- Reads from Bronze (Dune provides tx addresses in RAW logs, already in Bronze)
 -- Simple pass-through from Bronze - no enrichment needed
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 select
     block_number,
@@ -44,9 +49,21 @@ select
     updated_at
 -- Reference: dune/bronze/bronze_kaia_events.sql
 from {{ ref("bronze_kaia_events") }}
-where {{ date_based_incremental_filter(
+{% if not is_incremental() %}
+
+where 1=1
+
+{% else %}
+
+where {{ build_date_cte_filter(
     date_column='block_date',
     lookback_days=lookback_days
 ) }}
-and {{ hash_based_incremental_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
+
+{% endif %}
+{% if is_incremental() %}
+
+and {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
+
+{% endif %}
 

@@ -1,3 +1,5 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="protocol_contracts",
     materialized="incremental",
@@ -6,8 +8,19 @@
     database="SILVER",
     schema="PROTOCOLS_METADATA",
     snowflake_warehouse="NEXT_GEN_XL",
-    tags=["full_refresh_protected"]
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
+
+-- Type 2 Slowly Changing Dimension (SCD) for protocol contracts from seed source
+-- Tracks historical changes to contract metadata with effective_start_ts and effective_end_ts
+--
+-- SCD2 INCREMENTAL LOGIC:
+-- When processing incrementally, we need to:
+-- 1. Pull existing rows from Silver table (to update their effective_end_ts)
+-- 2. Union with new rows from Bronze
+-- 3. Recompute effective_end_ts for ALL rows based on complete timeline
+-- This ensures previous versions are properly closed when new versions are created
 
 with bronze_source as (
     select *
@@ -16,11 +29,91 @@ with bronze_source as (
         where observed_at > (select max(ingested_at) from {{ this }})
     {% endif %}
 ),
-
-with_hash as (
+-- For incremental runs, pull existing rows from Silver table to update their effective_end_ts
+existing_rows as (
+    {% if is_incremental() %}
+        select
+            artemis_protocol_contract_id,
+            artemis_chain_id,
+            chain,
+            vm_type,
+            contract_address,
+            artemis_protocol_id,
+            protocol_code,
+            protocol_name,
+            contract_type,
+            contract_subtype,
+            asset_class,
+            description,
+            parent_contract_address,
+            destination_chain_id,
+            destination_chain,
+            destination_vm_type,
+            bridge_direction,
+            token_symbol,
+            token_name,
+            decimals,
+            deployment_block,
+            deployment_date,
+            deployment_tx_hash,
+            deployer_address,
+            is_proxy,
+            implementation_address,
+            is_active,
+            deprecated_date,
+            replacement_contract_id,
+            source_system,
+            source_identifier,
+            first_observed_run_id,
+            effective_start_ts as change_ts,
+            ingested_at as observed_at,
+            change_id,
+            attribute_hash
+        from {{ this }}
+    {% else %}
+        select
+            null::varchar as artemis_protocol_contract_id,
+            null::varchar as artemis_chain_id,
+            null::varchar as chain,
+            null::varchar as vm_type,
+            null::varchar as contract_address,
+            null::varchar as artemis_protocol_id,
+            null::varchar as protocol_code,
+            null::varchar as protocol_name,
+            null::varchar as contract_type,
+            null::varchar as contract_subtype,
+            null::varchar as asset_class,
+            null::varchar as description,
+            null::varchar as parent_contract_address,
+            null::varchar as destination_chain_id,
+            null::varchar as destination_chain,
+            null::varchar as destination_vm_type,
+            null::varchar as bridge_direction,
+            null::varchar as token_symbol,
+            null::varchar as token_name,
+            null::number as decimals,
+            null::number as deployment_block,
+            null::date as deployment_date,
+            null::varchar as deployment_tx_hash,
+            null::varchar as deployer_address,
+            null::boolean as is_proxy,
+            null::varchar as implementation_address,
+            null::boolean as is_active,
+            null::date as deprecated_date,
+            null::varchar as replacement_contract_id,
+            null::varchar as source_system,
+            null::varchar as source_identifier,
+            null::varchar as first_observed_run_id,
+            null::timestamp_ntz as change_ts,
+            null::timestamp_ntz as observed_at,
+            null::varchar as change_id,
+            null::varchar as attribute_hash
+        where false
+    {% endif %}
+),
+-- Prepare new rows from Bronze with hash computation
+new_rows_with_hash as (
     select
-        *,
-        -- Attribute hash (mutable fields only)
         md5(
             concat_ws(
                 '|',
@@ -50,16 +143,129 @@ with_hash as (
                 coalesce(source_system, '')
             )
         ) as attribute_hash,
-        -- Change ID (unique per version)
         {{ dbt_utils.generate_surrogate_key([
             "artemis_protocol_contract_id",
-            "observed_at",
+            "change_ts",
             "source_system"
         ]) }} as change_id,
-        observed_at as change_ts
+        artemis_protocol_contract_id,
+        artemis_chain_id,
+        chain,
+        vm_type,
+        contract_address,
+        artemis_protocol_id,
+        protocol_code,
+        protocol_name,
+        contract_type,
+        contract_subtype,
+        asset_class,
+        description,
+        parent_contract_address,
+        destination_chain_id,
+        destination_chain,
+        destination_vm_type,
+        bridge_direction,
+        token_symbol,
+        token_name,
+        decimals,
+        deployment_block,
+        deployment_date,
+        deployment_tx_hash,
+        deployer_address,
+        is_proxy,
+        implementation_address,
+        is_active,
+        deprecated_date,
+        replacement_contract_id,
+        source_system,
+        source_identifier,
+        first_observed_run_id,
+        change_ts,
+        observed_at
     from bronze_source
 ),
+-- Union existing and new rows for complete timeline
+all_rows as (
+    select
+        artemis_protocol_contract_id,
+        artemis_chain_id,
+        chain,
+        vm_type,
+        contract_address,
+        artemis_protocol_id,
+        protocol_code,
+        protocol_name,
+        contract_type,
+        contract_subtype,
+        asset_class,
+        description,
+        parent_contract_address,
+        destination_chain_id,
+        destination_chain,
+        destination_vm_type,
+        bridge_direction,
+        token_symbol,
+        token_name,
+        decimals,
+        deployment_block,
+        deployment_date,
+        deployment_tx_hash,
+        deployer_address,
+        is_proxy,
+        implementation_address,
+        is_active,
+        deprecated_date,
+        replacement_contract_id,
+        source_system,
+        source_identifier,
+        first_observed_run_id,
+        change_ts,
+        observed_at,
+        change_id,
+        attribute_hash
+    from existing_rows
 
+    union all
+
+    select
+        artemis_protocol_contract_id,
+        artemis_chain_id,
+        chain,
+        vm_type,
+        contract_address,
+        artemis_protocol_id,
+        protocol_code,
+        protocol_name,
+        contract_type,
+        contract_subtype,
+        asset_class,
+        description,
+        parent_contract_address,
+        destination_chain_id,
+        destination_chain,
+        destination_vm_type,
+        bridge_direction,
+        token_symbol,
+        token_name,
+        decimals,
+        deployment_block,
+        deployment_date,
+        deployment_tx_hash,
+        deployer_address,
+        is_proxy,
+        implementation_address,
+        is_active,
+        deprecated_date,
+        replacement_contract_id,
+        source_system,
+        source_identifier,
+        first_observed_run_id,
+        change_ts,
+        observed_at,
+        change_id,
+        attribute_hash
+    from new_rows_with_hash
+),
 change_detection as (
     select
         *,
@@ -67,15 +273,13 @@ change_detection as (
             partition by artemis_protocol_contract_id
             order by change_ts
         ) as previous_hash
-    from with_hash
+    from all_rows
 ),
-
 actual_changes as (
     select *
     from change_detection
     where previous_hash is null or attribute_hash <> previous_hash
 ),
-
 scd_windowing as (
     select
         *,

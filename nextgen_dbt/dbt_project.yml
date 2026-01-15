@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/applications/seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/chains/evm/ethereum/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/chains/evm/ethereum/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -16,66 +16,223 @@ models:
     relation: true
     columns: true
   artemis_nextgen:
+    # =============================================================================
+    # DIMENSIONS - Reference/lookup tables
+    # =============================================================================
     dimensions:
-      applications:
-        raw:
-          +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
-          +schema: DIMENSIONS
-          +materialized: table
-        bronze:
-          +database: "{{ env_var('DIM_APPS_BRONZE_DB', 'BRONZE') }}"
-          +schema: DIMENSIONS
-          +materialized: table
-        silver:
-          +database: "{{ env_var('DIM_APPS_SILVER_DB', 'SILVER') }}"
-          +schema: DIMENSIONS
-          +materialized: incremental
-          +unique_key: "change_id"
-        gold:
-          +database: "{{ env_var('DIM_APPS_GOLD_DB', 'GOLD') }}"
-          +schema: DIMENSIONS
-          +materialized: view
-    chains:
-      ethereum:
+      chains:
         raw:
           +database: RAW
-          +schema: ETHEREUM
-          +materialized: view
+          +schema: CHAINS_METADATA
+          +materialized: table
         bronze:
           +database: BRONZE
-          +schema: ETHEREUM
-          +materialized: incremental
+          +schema: CHAINS_METADATA
+          +materialized: table
         silver:
           +database: SILVER
-          +schema: ETHEREUM
+          +schema: CHAINS_METADATA
           +materialized: incremental
         gold:
           +database: GOLD
-          +schema: ETHEREUM
+          +schema: CHAINS_METADATA
+          +materialized: view
+      protocols:
+        raw:
+          +database: RAW
+          +schema: PROTOCOLS_METADATA
+          +materialized: table
+        bronze:
+          +database: BRONZE
+          +schema: PROTOCOLS_METADATA
+          +materialized: table
+        silver:
+          +database: SILVER
+          +schema: PROTOCOLS_METADATA
           +materialized: incremental
-    unified:
+        gold:
+          +database: GOLD
+          +schema: PROTOCOLS_METADATA
+          +materialized: view
+      protocol_contracts:
+        raw:
+          +database: RAW
+          +schema: PROTOCOLS_METADATA
+          +materialized: table
+        bronze:
+          +database: BRONZE
+          +schema: PROTOCOLS_METADATA
+          +materialized: table
+        silver:
+          +database: SILVER
+          +schema: PROTOCOLS_METADATA
+          +materialized: incremental
+        gold:
+          +database: GOLD
+          +schema: PROTOCOLS_METADATA
+          +materialized: view
+      coingecko_token_contracts:
+        raw:
+          +database: RAW
+          +schema: COINGECKO
+          +materialized: table
+        bronze:
+          +database: BRONZE
+          +schema: COINGECKO
+          +materialized: table
+        silver:
+          +database: SILVER
+          +schema: COINGECKO
+          +materialized: incremental
+        gold:
+          +database: GOLD
+          +schema: COINGECKO
+          +materialized: view
+      coingecko_token_prices:
+        raw:
+          +database: RAW
+          +schema: COINGECKO
+          +materialized: table
+        bronze:
+          +database: BRONZE
+          +schema: COINGECKO
+          +materialized: table
+        silver:
+          +database: SILVER
+          +schema: COINGECKO
+          +materialized: incremental
+        gold:
+          +database: GOLD
+          +schema: COINGECKO
+          +materialized: view
+
+    # =============================================================================
+    # CHAINS - Per-chain raw blockchain data (organized by VM type and vendor)
+    # =============================================================================
+    chains:
       evm:
-        +database: GOLD
-        +schema: UNIFIED
-        +materialized: incremental  # Base tables: UNION ALL operations only
-      all:
-        +database: GOLD
-        +schema: UNIFIED
-        +materialized: incremental  # Master union: Cross-VM base tables (no VM prefix in name)
+        # Ethereum via Flipside
+        ethereum:
+          flipside:
+            raw:
+              +database: RAW
+              +schema: ETHEREUM
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: ETHEREUM
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: ETHEREUM
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: ETHEREUM
+              +materialized: incremental
+        # Kaia via Dune
+        kaia:
+          dune:
+            raw:
+              +database: RAW
+              +schema: KAIA
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: KAIA
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: KAIA
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: KAIA
+              +materialized: incremental
+        # Abstract via Goldsky
+        abstract:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: ABSTRACT
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: ABSTRACT
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: ABSTRACT
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: ABSTRACT
+              +materialized: incremental
+        # Unified EVM fact tables (UNION ALL across chains)
+        all:
+          +database: GOLD
+          +schema: EVM
+          +materialized: incremental
+
+    # =============================================================================
+    # CORE - Processed/transformed tables built on unified chain data
+    # =============================================================================
     core:
       evm:
         +database: GOLD
-        +schema: OUTPUTS_EVM  # EVM-specific outputs schema
-        +materialized: incremental  # Processed tables: transformations/combinations on unified base tables
-      unified:
-        +database: GOLD
-        +schema: OUTPUTS  # Cross-VM outputs schema
-        +materialized: incremental  # Cross-VM processed tables
+        +schema: OUTPUTS_EVM
+        +materialized: incremental
+
+    # =============================================================================
+    # REGISTRIES - Lightweight lookup tables for incremental logic
+    # =============================================================================
+    registries:
+      +database: CORE
+      +schema: REGISTRIES
+      +materialized: incremental
+
+    # =============================================================================
+    # OBSERVABILITY - Monitoring and audit trail tables
+    # =============================================================================
+    observability:
+      tables:
+        +database: CORE
+        +schema: OBSERVABILITY
+        +materialized: incremental
+      views:
+        +database: CORE
+        +schema: OBSERVABILITY
+        +materialized: view
 
 vars:
   dbt_date:time_zone: "Etc/UTC"
   # Lookback days: Number of days to look back for incremental models (can override with --vars '{"lookback_days": 5}')
   lookback_days: 3
+  # Force full chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
+  force_full_chains: []
+  
+  # EVM chains configuration: Defines which chains to include in unified EVM fact tables
+  # Add new chains here instead of editing SQL files
+  # fact_types: List of fact types available for this chain (blocks, events, traces, transactions)
+  evm_chains:
+    - name: "ethereum"
+      model_ref: "gold_ethereum"
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "kaia"
+      model_ref: "gold_kaia"
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "abstract"
+      model_ref: "gold_abstract"
+      fact_types: ["blocks", "events", "transactions"]  # No traces for Abstract
+    # Future chains: Uncomment to enable
+    # - name: "base"
+    #   model_ref: "gold_base"
+    #   fact_types: ["blocks", "events", "traces", "transactions"]
+    # - name: "arbitrum"
+    #   model_ref: "gold_arbitrum"
+    #   fact_types: ["blocks", "events", "traces", "transactions"]
+    # - name: "optimism"
+    #   model_ref: "gold_optimism"
   # Test mode: Set to true to enable date filtering for testing with limited data
   test_mode: false
   # Test date range: Only used when test_mode is true (for most RAW models)

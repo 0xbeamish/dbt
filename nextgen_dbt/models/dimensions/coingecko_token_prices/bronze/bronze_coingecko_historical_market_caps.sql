@@ -1,3 +1,5 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="coingecko_historical_market_caps",
     materialized="incremental",

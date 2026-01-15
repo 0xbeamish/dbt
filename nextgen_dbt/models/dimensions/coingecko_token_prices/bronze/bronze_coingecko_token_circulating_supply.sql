@@ -1,3 +1,5 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="coingecko_token_circulating_supply",
     materialized="incremental",

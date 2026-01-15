@@ -34,7 +34,7 @@
 cd nextgen_dbt
 source ../venv/bin/activate
 DBT_PROFILES_DIR=.. dbt seed --select protocols_seed --full-refresh
-DBT_PROFILES_DIR=.. dbt run --select protocols+ --full-refresh --vars '{"allow_full_refresh_protected": true}'
+DBT_PROFILES_DIR=.. dbt run --select protocols+ --full-refresh --vars '{"allow_full_refresh_dimensions": true}'
 DBT_PROFILES_DIR=.. dbt test --select protocols
 ```
 
@@ -42,7 +42,7 @@ DBT_PROFILES_DIR=.. dbt test --select protocols
 - Bronze captures every upstream snapshot; incremental merges on `(protocol_code, observed_at)`.
 - Silver filters for new `change_ts` values from bronze, then computes `change_id` and SCD2 effective dates.
 - Gold provides published view with both immutable surrogate key and natural business key.
-- Avoid `--full-refresh` on silver unless necessary (protected by `allow_full_refresh_protected` variable).
+- Avoid `--full-refresh` on silver unless necessary (protected by `allow_full_refresh_dimensions` variable).
 
 ---
 

@@ -1,0 +1,44 @@
+{% macro build_chain_date_cte_filter(lookback_days, force_full_chains=[], table_alias=none) %}
+    {#-
+        Builds WHERE clause filter for CTEs querying EVM fact tables with date-based incremental logic.
+        Handles standard lookback window plus forced chain reprocessing.
+
+        CTE filters use exact lookback_days (no buffer) while predicate uses +1 buffer.
+        This ensures predicate opens a slightly wider window for safe MERGE matching.
+
+        Args:
+            lookback_days: Number of days to look back (exact, no buffer added)
+            force_full_chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
+            table_alias: Optional table alias prefix (e.g., "gb" → "gb.block_date")
+
+        Returns:
+            SQL WHERE clause conditions (without "WHERE" keyword)
+
+        Usage:
+            -- Without table alias:
+            where {{ build_chain_date_cte_filter(3, []) }}
+
+            -- With table alias:
+            where {{ build_chain_date_cte_filter(3, [], 'gb') }}
+
+            -- With forced chains:
+            where {{ build_chain_date_cte_filter(3, ["ethereum", "kaia"]) }}
+
+        Example Output (lookback_days=3, no forced, no alias):
+            block_date >= dateadd(day, -3, sysdate())
+
+        Example Output (lookback_days=3, forced chains=["ethereum"], alias='gb'):
+            gb.block_date >= dateadd(day, -3, sysdate())
+            OR gb.artemis_chain_id IN (SELECT DISTINCT artemis_chain_id FROM GOLD.CHAIN_METADATA.CHAINS WHERE lower(chain) IN ('ethereum'))
+
+        Safety Design:
+            - CTE filter (source): Uses exact lookback_days
+            - Predicate (target): Uses lookback_days + 1
+            - Result: Target window is 1 day wider, ensuring edge records can match
+    -#}
+    {%- set prefix = table_alias ~ "." if table_alias else "" -%}
+    {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate())
+    {% if force_full_chains|length > 0 %}
+    OR {{ prefix }}artemis_chain_id IN ({{ get_forced_chain_ids_sql(force_full_chains) }})
+    {% endif %}
+{% endmacro %}

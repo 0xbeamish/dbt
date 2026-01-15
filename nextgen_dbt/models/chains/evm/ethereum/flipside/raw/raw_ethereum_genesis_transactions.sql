@@ -1,7 +1,7 @@
 {{ config(
     alias="fact_genesis_transactions",
     materialized="view",
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse="NEXTGEN_ETHEREUM_SMALL",
     database="RAW",
     schema="ETHEREUM"
 ) }}

@@ -1,14 +1,21 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="coingecko_token_circulating_supply",
     materialized="incremental",
     unique_key=["coingecko_id", "timestamp_ms", "extraction_date"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'extraction_date')
+    ],
     snowflake_warehouse="NEXT_GEN_XL",
     database="RAW",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_protected", false)
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
+
+
 -- NOTE: cluster_by disabled for initial load - sorting 1B+ rows after lateral flatten causes massive spilling (9TB+)
 -- After initial load completes, add clustering manually:
 -- ALTER TABLE RAW.COINGECKO_TOKEN_PRICES.raw_coingecko_token_circulating_supply CLUSTER BY (extraction_date, coingecko_id);
@@ -65,9 +72,19 @@ with parsed_json as (
         parse_json(source_json) as json,
         extraction_date
     from {{ source("PROD_LANDING", "raw_coingecko_token_historical_circulating_supply") }}
-    {% if is_incremental() %}
-        where extraction_date > (select max(extraction_date) from {{ this }})
-    {% endif %}
+    where
+        -- Standard incremental filtering with lookback window for reprocessing recent data
+        {% if not is_incremental() %}
+
+        1=1
+
+        {% else %}
+
+        {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
+
+        {% endif %}
+        -- Test mode protection: avoid processing 7.8GB of historical JSON during test builds
+        and {{ test_mode_filter('extraction_date', lookback_days=lookback_days) }}
 )
 
 -- Legacy: fact_coingecko_token.sql circulating_supply CTE (lines 30-39) - lateral flatten of data:circulating_supply

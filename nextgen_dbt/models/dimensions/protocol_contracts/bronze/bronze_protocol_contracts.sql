@@ -1,3 +1,5 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="protocol_contracts",
     materialized="incremental",
@@ -133,6 +135,7 @@ select
     nullif(pc.source_identifier, '') as source_identifier,
     nullif(pc.first_observed_run_id, '') as first_observed_run_id,
     current_timestamp::timestamp_ntz as observed_at,
+    current_timestamp::timestamp_ntz as change_ts,  -- Use observed_at as change timestamp for seed
     current_timestamp::timestamp_ntz as ingested_at
 
 from raw_source pc

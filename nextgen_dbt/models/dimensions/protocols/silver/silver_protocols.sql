@@ -1,3 +1,5 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="protocols",
     materialized="incremental",
@@ -6,7 +8,7 @@
     database="SILVER",
     schema="PROTOCOLS_METADATA",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_protected", false),
+    full_refresh=var("allow_full_refresh_dimensions", false),
     snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 

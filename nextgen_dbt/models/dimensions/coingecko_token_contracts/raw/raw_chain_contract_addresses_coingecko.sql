@@ -1,3 +1,5 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="chain_contract_addresses_coingecko",
     materialized="incremental",
@@ -8,7 +10,7 @@
     database="RAW",
     schema="COINGECKO_TOKEN_CONTRACTS",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_protected", false)
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
 
 -- RAW layer: Unpack JSON and flatten detail_platforms

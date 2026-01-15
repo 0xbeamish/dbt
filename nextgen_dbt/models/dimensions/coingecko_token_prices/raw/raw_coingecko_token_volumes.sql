@@ -1,15 +1,21 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="coingecko_token_volumes",
     materialized="incremental",
     unique_key=["coingecko_id", "timestamp_ms", "extraction_date"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'extraction_date')
+    ],
     cluster_by=["extraction_date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="RAW",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_protected", false)
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
+
 
 -- RAW layer: Parse JSON and flatten total_volumes array
 -- Extracts coingecko_id from source_url and flattens total_volumes array: [timestamp_ms, volume_usd]
@@ -57,9 +63,19 @@ with parsed_json as (
         parse_json(source_json) as json,
         extraction_date
     from {{ source("PROD_LANDING", "raw_coingecko_token_data") }}
-    {% if is_incremental() %}
-        where extraction_date > (select max(extraction_date) from {{ this }})
-    {% endif %}
+    where
+        -- Standard incremental filtering with lookback window for reprocessing recent data
+        {% if not is_incremental() %}
+
+        1=1
+
+        {% else %}
+
+        {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
+
+        {% endif %}
+        -- Test mode protection: avoid processing 280GB of JSON during test builds
+        and {{ test_mode_filter('extraction_date', lookback_days=lookback_days) }}
 )
 
 -- Legacy: fact_coingecko_token.sql total_volumes CTE (lines 70-79) - lateral flatten of data:total_volumes

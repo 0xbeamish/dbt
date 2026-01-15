@@ -1,15 +1,21 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
 {{ config(
     alias="coingecko_metrics_snapshots",
     materialized="incremental",
     unique_key=["coingecko_id", "extraction_date"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'extraction_date')
+    ],
     cluster_by=["extraction_date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="RAW",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_protected", false)
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
+
 
 -- RAW layer: Parse JSON and flatten CoinGecko latest snapshot token data array
 -- The source JSON is an array of token objects, each containing pricing/market data
@@ -52,9 +58,19 @@ with parsed_json as (
         extraction_date,
         parse_json(source_json) as data
     from {{ source("PROD_LANDING", "raw_coingecko_token_realtime_data") }}
-    {% if is_incremental() %}
-        where extraction_date > (select max(extraction_date) from {{ this }})
-    {% endif %}
+    where
+        -- Standard incremental filtering with lookback window for reprocessing recent data
+        {% if not is_incremental() %}
+
+        1=1
+
+        {% else %}
+
+        {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
+
+        {% endif %}
+        -- Test mode protection: avoid processing 7.8GB of historical JSON during test builds
+        and {{ test_mode_filter('extraction_date', lookback_days=lookback_days) }}
 )
 
 select
@@ -86,4 +102,49 @@ select
     value:"last_updated"::timestamp_ntz as last_updated
 from parsed_json,
     lateral flatten(input => data) f
+    
+-- DEDUPLICATION: Keep only the most recent record per (coingecko_id, extraction_date)
+-- This handles cases where the source JSON array contains duplicate tokens
+-- Orders by last_updated DESC to keep the latest version if duplicates exist
+qualify row_number() over (
+    partition by extraction_date, value:"id"::string
+    order by value:"last_updated"::timestamp_ntz desc nulls last
+) = 1
+
+-- -- NOTE: return here to discuss deduplication and the presence of duplicates in true returned json data
+-- -- Query 2: Parse JSON and check for duplicates within each extraction_date
+--   -- This mimics exactly what raw_coingecko_metrics_snapshots does
+--   WITH parsed_json AS (
+--       SELECT
+--           extraction_date,
+--           PARSE_JSON(source_json) as data
+--       FROM LANDING_DATABASE.PROD_LANDING.raw_coingecko_token_realtime_data
+--       WHERE extraction_date >= CURRENT_DATE - 60
+--   ),
+
+--   flattened AS (
+--       SELECT
+--           extraction_date,
+--           value:"id"::string as coingecko_id,
+--           value:"symbol"::string as symbol,
+--           value:"current_price"::float as current_price,
+--           value:"last_updated"::timestamp_ntz as last_updated
+--       FROM parsed_json,
+--           LATERAL FLATTEN(input => data) f
+--   )
+
+--   -- Find duplicates: same extraction_date + coingecko_id appearing multiple times
+--   SELECT
+--       extraction_date,
+--       coingecko_id,
+--       COUNT(*) as duplicate_count,
+--       LISTAGG(DISTINCT symbol, ', ') as symbols,
+--       LISTAGG(DISTINCT current_price::varchar, ', ') as prices,
+--       MIN(last_updated) as earliest_last_updated,
+--       MAX(last_updated) as latest_last_updated
+--   FROM flattened
+--   GROUP BY extraction_date, coingecko_id
+--   HAVING COUNT(*) > 1
+--   ORDER BY duplicate_count DESC, extraction_date DESC
+--   LIMIT 100;
 

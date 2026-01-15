@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: fact_evm_enriched_token_transfers
+    description: |
+      EVM token transfers enriched with pricing data.
+      
+      Tier 3 of the token transfer pipeline - adds pricing enrichment to classified transfers.
+      Joins to daily_token_prices_by_chain to add amount_usd, price_usd, decimals, and symbol.
+    columns:
+      - name: price_usd
+        description: "Token price in USD. 0 if no price found (unpriced token)"
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                warn_if: ">= 1"
+                error_if: ">= 1000000"  # Error only if massive number of nulls
+          # Custom test: warn if too many zero prices (indicates pricing join issue)
+    tests:
+      - dbt_utils.expression_is_true:
+          # Warn if more than 50% of rows have zero price (indicates join issue)
+          expression: "sum(case when price_usd = 0 then 1 else 0 end)::float / nullif(count(*), 0) < 0.5"
+          config:
+            severity: warn
+            description: "More than 50% of token transfers have zero price - check pricing join"
+
+  - name: fact_evm_native_transfers
+    description: |
+      EVM native token transfers (ETH, KLAY, etc.) enriched with pricing data.
+      
+      Extracts native transfers from traces and transactions, then enriches with pricing.

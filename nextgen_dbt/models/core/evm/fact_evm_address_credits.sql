@@ -1,10 +1,19 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
+{# Warehouse selection must be outside config() to avoid recursion #}
+{%- set target_relation = adapter.get_relation(database='CORE', schema='EVM', identifier='address_credits') -%}
+{%- set warehouse_size = 'NEXTGEN_EVM_MEDIUM' if (target_relation is not none and not flags.FULL_REFRESH) else 'NEXTGEN_EVM_2XL' -%}
+
 {{ config(
     alias="address_credits",
     materialized="incremental",
     unique_key=["transaction_hash", "event_index", "trace_index", "artemis_chain_id", "address", "contract_address"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     cluster_by=["artemis_chain_id", "block_date"],
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse=warehouse_size,
     database="CORE",
     schema="EVM"
 ) }}
@@ -23,7 +32,6 @@
 --   - Uses hash-based filtering to skip unchanged records
 --   - Chain-aware logic handled upstream (new chains get full load)
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)
@@ -40,13 +48,11 @@ filtered_transfers as (
     select * from {{ ref("fact_evm_transfers") }} t
     where t.is_valid_to_address = true  -- Use centralized address validation flag from fact_evm_transfers
         and t.is_valid_for_balances = true  -- Use centralized balance validity flag (includes amount_raw > 0 and block_date check)
-        and {{ chain_aware_incremental_filter(
-            't',
-            ['transaction_hash', 'event_index', 'trace_index'],
-            date_column='block_date',
-            hash_column='source_row_hash',
-            lookback_days=lookback_days
-        ) }}
+        {% if is_incremental() %}
+
+        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+
+        {% endif %}
 )
 
 select

@@ -1,10 +1,19 @@
+{% set lookback_days = var('lookback_days', 3) %}
+
+{# Warehouse selection must be outside config() to avoid recursion #}
+{%- set target_relation = adapter.get_relation(database='CORE', schema='EVM', identifier='native_transfers') -%}
+{%- set warehouse_size = 'NEXTGEN_EVM_MEDIUM' if (target_relation is not none and not flags.FULL_REFRESH) else 'NEXTGEN_EVM_2XL' -%}
+
 {{ config(
     alias="native_transfers",
     materialized="incremental",
     unique_key=["transaction_hash", "trace_index", "artemis_chain_id"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     cluster_by=["artemis_chain_id", "block_date"],
-    snowflake_warehouse="NEXT_GEN_XL",
+    snowflake_warehouse=warehouse_size,
     database="CORE",
     schema="EVM"
 ) }}
@@ -46,7 +55,6 @@
 --    - Rationale: Native tokens don't have actual contract addresses, so we create synthetic ones
 --      to allow native transfers to union cleanly with token transfers in fact_transfers
 
-{% set lookback_days = var('lookback_days', 3) %}
 
 with existing_chains as (
     -- Identify which chains already exist in the target table (for incremental runs only)
@@ -111,13 +119,11 @@ transactions_filtered as (
     inner join chain_metadata c
         on t.artemis_chain_id = c.artemis_chain_id
     where (t.is_gas_fee = true OR t.is_native_transfer_from_tx = true)  -- OR filter: only load transactions we need
-        and {{ chain_aware_incremental_filter(
-            't',
-            'transaction_hash',
-            date_column='block_date',
-            hash_column='source_row_hash',
-            lookback_days=lookback_days
-        ) }}
+        {% if is_incremental() %}
+
+        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+
+        {% endif %}
 ),
 
 native_transfers_from_traces as (
@@ -152,13 +158,11 @@ native_transfers_from_traces as (
     inner join chain_metadata c
         on t.artemis_chain_id = c.artemis_chain_id
     where t.is_native_transfer_from_trace = true  -- Flag created upstream in chains/evm/all/
-        and {{ chain_aware_incremental_filter(
-            't',
-            ['transaction_hash', 'trace_index'],
-            date_column='block_date',
-            hash_column='source_row_hash',
-            lookback_days=lookback_days
-        ) }}
+        {% if is_incremental() %}
+
+        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+
+        {% endif %}
 ),
 
 gas_fees as (
@@ -279,13 +283,15 @@ all_native_transfers as (
 -- Impact: 50-70% reduction in pricing join volume, additional 20-30% query time improvement
 pre_filtered_transfers as (
     select * from all_native_transfers t
-    where {{ chain_aware_incremental_filter(
-            't',
-            ['transaction_hash', 'trace_index'],
-            date_column='block_date',
-            hash_column='source_row_hash',
-            lookback_days=lookback_days
-        ) }}
+    {% if not is_incremental() %}
+
+    where 1=1
+
+    {% else %}
+
+    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+
+    {% endif %}
 ),
 
 native_transfers_with_pricing as (
@@ -345,13 +351,15 @@ filtered_native_transfers_with_pricing as (
     -- Note: For native transfers, unique_key uses trace_index (which is -1 for gas fees and tx transfers)
     -- We need to handle this appropriately - use transaction_hash as the key for gas_fees and tx transfers
     select * from native_transfers_with_pricing ntwp
-    where {{ chain_aware_incremental_filter(
-            'ntwp',
-            ['transaction_hash', 'trace_index'],
-            date_column='block_date',
-            hash_column='source_row_hash',
-            lookback_days=lookback_days
-        ) }}
+    {% if not is_incremental() %}
+
+    where 1=1
+
+    {% else %}
+
+    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+
+    {% endif %}
 )
 
 select

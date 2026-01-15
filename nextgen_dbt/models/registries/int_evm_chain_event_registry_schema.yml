@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: int_evm_chain_event_registry
+    description: |
+      Persistent registry of all event types (topic_0 + indexed_topic_count) ever seen per chain.
+
+      **Critical for Scale**: Prevents the "time-bomb" bug where rare events incorrectly trigger
+      full historical loads after falling out of lookback windows.
+
+      **Design**: Append-only, never uses lookback windows, maintains permanent history.
+
+      **Size**: ~10K-50K rows (vs billions in fact tables)
+
+      **Update Frequency**: Only when NEW event types appear (not every run)
+
+    columns:
+      - name: artemis_chain_id
+        description: Immutable Artemis chain identifier (e.g., 'eip155:1' for Ethereum)
+        tests:
+          - not_null
+
+      - name: topic_0
+        description: Event type hash (keccak256 of event definition)
+        tests:
+          - not_null
+
+      - name: indexed_topic_count
+        description: Number of indexed parameters in event (array_size(topics) - 1)
+        tests:
+          - not_null
+
+      - name: first_seen_at
+        description: Earliest block_date this event type appeared on this chain
+        tests:
+          - not_null
+
+      - name: last_seen_at
+        description: Most recent block_date this event type appeared on this chain
+        tests:
+          - not_null
+
+      - name: occurrence_count
+        description: Total number of times this event type has occurred on this chain
+        tests:
+          - not_null
+
+      - name: last_processed_at
+        description: Timestamp of last incremental processing (used for incremental strategy)
+        tests:
+          - not_null
+
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - topic_0
+            - indexed_topic_count
+          name: unique_event_per_chain

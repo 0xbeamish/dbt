@@ -254,7 +254,7 @@ def extract_contracts() -> List[Dict]:
                 print(f"    Warning: No protocol mapping for symbol '{symbol}', using '{protocol}'")
 
             contracts.append({
-                'protocol': protocol,
+                'protocol_code': protocol,
                 'chain': chain,
                 'vm_type': vm_type,
                 'contract_address': address.lower(),
@@ -291,7 +291,7 @@ def extract_contracts() -> List[Dict]:
 def write_seed_csv(contracts: List[Dict], output_path: str):
     """Write contracts to seed CSV."""
     fieldnames = [
-        'protocol',
+        'protocol_code',
         'chain',
         'vm_type',
         'contract_address',
@@ -352,7 +352,7 @@ def generate_summary_report(contracts: List[Dict]):
     print("\nContracts by protocol (top 20):")
     protocol_counts = {}
     for contract in contracts:
-        protocol = contract['protocol']
+        protocol = contract['protocol_code']
         protocol_counts[protocol] = protocol_counts.get(protocol, 0) + 1
 
     for protocol, count in sorted(protocol_counts.items(), key=lambda x: x[1], reverse=True)[:20]:
@@ -366,7 +366,7 @@ def generate_summary_report(contracts: List[Dict]):
     unmapped = []
     for contract in contracts:
         symbol = contract['token_symbol'].upper()
-        if symbol not in SYMBOL_TO_PROTOCOL and contract['protocol'] == contract['token_symbol'].lower():
+        if symbol not in SYMBOL_TO_PROTOCOL and contract['protocol_code'] == contract['token_symbol'].lower():
             unmapped.append(symbol)
 
     if unmapped:
@@ -398,22 +398,23 @@ def main():
     generate_summary_report(contracts)
 
     # Use relative path from script location
-    script_dir = Path(__file__).parent
-    base_path = script_dir.parent  # nextgen_dbt/
-    output_path = base_path / 'models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv'
-    output_dir = output_path.parent
+    script_dir = Path(__file__).parent      # nextgen_dbt/dbt_scripts/
+    base_path = script_dir.parent           # nextgen_dbt/
+    output_dir = script_dir / 'output'
     output_dir.mkdir(parents=True, exist_ok=True)
-
+    
+    output_path = output_dir / 'stablecoin_contracts.csv'
     write_seed_csv(contracts, output_path)
 
     print("\n" + "=" * 60)
     print("EXTRACTION COMPLETE")
     print("=" * 60)
+    print(f"\nOutput: {output_path}")
     print(f"\nNext steps:")
     print(f"1. Review {output_path}")
     print(f"2. Verify protocol mappings")
-    print(f"3. Create BRONZE layer with JOIN to dim_chains for artemis_chain_id")
-    print(f"4. Build RAW → BRONZE → SILVER → GOLD pipeline")
+    print(f"3. Append to: nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv")
+    print(f"4. Run: dbt seed --select protocol_contracts_seed --full-refresh")
 
 
 if __name__ == "__main__":

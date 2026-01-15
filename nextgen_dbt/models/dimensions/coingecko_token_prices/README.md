@@ -19,7 +19,7 @@ This dimension provides unified CoinGecko pricing data across all chains. It wor
   - Parses JSON once and materializes the result to avoid re-parsing on every query
   - Only processes new `extraction_date` values for efficiency
   - Bronze layer queries pre-parsed tables instead of parsing JSON repeatedly
-- **⚠️ Protected from full refresh**: RAW models use `full_refresh=var("allow_full_refresh_protected", false)` in config to prevent accidental full refresh during testing. The CoinGecko upstream would be the rate-limiting step. To allow full refresh, use `--vars '{"allow_full_refresh_protected": true}'` or exclude with `--exclude "tag:protect_from_full_refresh"`.
+- **⚠️ Protected from full refresh**: RAW models use `full_refresh=var("allow_full_refresh_dimensions", false)` in config to prevent accidental full refresh during testing. The CoinGecko upstream would be the rate-limiting step. To allow full refresh, use `--vars '{"allow_full_refresh_dimensions": true}'` or exclude with `--exclude "tag:protect_from_full_refresh"`.
 - Lightweight wrappers over source data (`raw_coingecko_token_data`, `raw_coingecko_token_historical_circulating_supply`, `raw_coingecko_metrics_snapshots`).  
 - No business logic; just JSON parsing and flattening. All data is exposed as an audit trail.
 
@@ -72,8 +72,8 @@ This dimension provides unified CoinGecko pricing data across all chains. It wor
 ```bash
 cd nextgen_dbt
 source ../venv/bin/activate
-# Note: RAW layer is protected from full refresh - use allow_full_refresh_protected variable
-DBT_PROFILES_DIR=.. dbt run --full-refresh --select "dimensions.coingecko_token_prices.*" --vars '{"allow_full_refresh_protected": true}'
+# Note: RAW layer is protected from full refresh - use allow_full_refresh_dimensions variable
+DBT_PROFILES_DIR=.. dbt run --full-refresh --select "dimensions.coingecko_token_prices.*" --vars '{"allow_full_refresh_dimensions": true}'
 DBT_PROFILES_DIR=.. dbt test --select "dimensions.coingecko_token_prices.*"
 ```
 
@@ -81,12 +81,12 @@ DBT_PROFILES_DIR=.. dbt test --select "dimensions.coingecko_token_prices.*"
 The RAW layer models are protected from accidental full refresh to prevent expensive JSON parsing operations (280GB-500GB of JSON). The CoinGecko upstream would be the rate-limiting step.
 
 **How Protection Works:**
-Protected RAW models use `full_refresh=var("allow_full_refresh_protected", false)` in their config. This prevents dbt from dropping the table when `--full-refresh` is used, unless you explicitly set the variable to `true`. The `incremental_strategy="merge"` and `unique_key` handle data deduplication correctly.
+Protected RAW models use `full_refresh=var("allow_full_refresh_dimensions", false)` in their config. This prevents dbt from dropping the table when `--full-refresh` is used, unless you explicitly set the variable to `true`. The `incremental_strategy="merge"` and `unique_key` handle data deduplication correctly.
 
 **To allow full refresh of RAW models (explicit override):**
 ```bash
 # Explicitly allow full refresh with variable
-dbt run --select "dimensions.coingecko_token_prices.raw.*" --full-refresh --vars '{"allow_full_refresh_protected": true}'
+dbt run --select "dimensions.coingecko_token_prices.raw.*" --full-refresh --vars '{"allow_full_refresh_dimensions": true}'
 ```
 
 **To exclude RAW models from full refresh (recommended for testing):**
@@ -101,7 +101,7 @@ dbt run --select "core.*+" --exclude "tag:protect_from_full_refresh" --full-refr
 dbt run --select "dimensions.coingecko_token_prices.*"
 ```
 
-**Note:** When `--full-refresh` is used without `allow_full_refresh_protected=true`, the protected models will run incrementally (table is not dropped). This prevents expensive JSON parsing while still allowing the pipeline to run successfully.
+**Note:** When `--full-refresh` is used without `allow_full_refresh_dimensions=true`, the protected models will run incrementally (table is not dropped). This prevents expensive JSON parsing while still allowing the pipeline to run successfully.
 
 **Selecting specific layers:**
 
