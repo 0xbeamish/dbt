@@ -26,7 +26,7 @@ select
     , btc_nav as nav
     , trading_volume as share_volume
     , debt
-    , enterprise_value as eq_ev
+    , eq_ev
     , market_cap as mc
     , debt_by_nav
     , m_nav

@@ -36,7 +36,6 @@ realtime_bitcoin_kpi as (
         date_trunc('day', data_timestamp) as date
         , daily_volume * 1000000 as trading_volume
         , debt * 1000000 as debt
-        , enterprise_value * 1000000 as enterprise_value
         , market_cap * 1000000 as market_cap
     from {{ ref('fact_microstrategy_kpi_realtime') }}
 )
@@ -47,7 +46,6 @@ realtime_bitcoin_kpi as (
         , btc_nav
         , trading_volume
         , debt
-        , enterprise_value
         , market_cap
         , debt / btc_nav as debt_by_btc_nav
         , market_cap / btc_nav  as m_nav
@@ -62,7 +60,6 @@ realtime_bitcoin_kpi as (
         , btc_nav
         , trading_volume
         , debt
-        , enterprise_value
         , market_cap
         , debt_by_btc_nav
         , m_nav
@@ -76,17 +73,16 @@ realtime_bitcoin_kpi as (
         date >= (select min(date) from historical_kpis) and date <= to_date(sysdate())
 )
 , mstr_data as (
-    select 
+    select
         coalesce(current_kpis.date, historical_kpis.date) as date
         , coalesce(historical_kpis.btc_holdings, current_kpis.btc_holdings) as num_of_tokens  -- Historical first
         , coalesce(historical_kpis.btc_nav, current_kpis.btc_nav) as btc_nav
         , coalesce(historical_kpis.trading_volume, current_kpis.trading_volume) as trading_volume
         , coalesce(historical_kpis.debt, current_kpis.debt) as debt
-        , coalesce(historical_kpis.enterprise_value, current_kpis.enterprise_value) as enterprise_value
         , coalesce(historical_kpis.market_cap, current_kpis.market_cap) as market_cap
         , coalesce(historical_kpis.debt_by_btc_nav, current_kpis.debt_by_btc_nav) as debt_by_nav
         , coalesce(historical_kpis.m_nav, current_kpis.m_nav) as m_nav
-    from current_kpis 
+    from current_kpis
     full outer join historical_kpis using(date)
 )
 , mstr_source_data as (
@@ -139,7 +135,7 @@ SELECT
     , num_of_shares
     , fdm_nav
     , latest_cash
-    , eq_ev as enterprise_value
+    , eq_ev
     , eq_ev_mNav
     , eq_fd_ev_mNav
     , nav_per_share
