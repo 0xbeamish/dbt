@@ -11,10 +11,8 @@ This is the Artemis DBT repository that transforms raw blockchain data (transact
 ### Environment Setup
 ```bash
 # Initial setup - installs dependencies and configures environment
-source syncenv
-
-# Clean development schema (removes personal dev objects)
-make clean-dev-schema
+# Send "no" to `make clean-dev-schema` command in the script to automatically persist dev schema
+echo "no" | source syncenv
 ```
 
 ### DBT Commands
