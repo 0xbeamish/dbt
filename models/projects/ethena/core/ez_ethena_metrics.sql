@@ -23,13 +23,6 @@ WITH
         FROM {{ ref("dim_date_spine") }}
         WHERE date between '2023-11-20' and to_date(sysdate())
     )
-    , usde_metrics AS (
-        SELECT
-            date
-            , stablecoin_txns
-            , stablecoin_dau
-        FROM {{ ref("ez_usde_metrics") }}
-    )
     , ena_fees AS (
         SELECT
             date
@@ -60,23 +53,8 @@ WITH
         FROM total_tvl
         GROUP BY 1
     )
-    , stablecoin_total_supply AS (
-        WITH total_stablecoin_supply AS (
-            SELECT
-                COALESCE(usde.date, usdtb.date) AS date
-                , COALESCE(usde.token, usdtb.token)
-                , COALESCE(usdtb.usdtb_supply_native, 0) AS usdtb_supply_native 
-                , COALESCE(usde.usde_supply_native, 0) AS usde_supply_native 
-            FROM {{ ref("fact_usdtb_supply_tvl") }} usdtb
-            FULL JOIN {{ ref("fact_usde_supply_tvl") }} usde 
-                ON usde.date = usdtb.date AND LOWER(usde.token) = LOWER(usdtb.token)
-            WHERE LOWER(COALESCE(usde.token, usdtb.token)) <> 'usdtb'
-        )
-        SELECT
-            date
-            , SUM(usdtb_supply_native) + SUM(usde_supply_native) AS stablecoin_total_supply
-        FROM total_stablecoin_supply
-        GROUP BY 1
+    , stablecoin_issuer_metrics AS (
+        {{ get_stablecoin_metrics_by_issuer(('USDe', 'USDtb',), 'ethena', backfill_date) }}
     )
     , supply_data AS (
         SELECT *
@@ -108,9 +86,9 @@ WITH
                 FROM {{ ref("fact_susde_supply_tvl") }}
             )
         SELECT
-            sts.date
-            , sts.stablecoin_total_supply - st.susde_tvl_native AS stablecoin_total_supply_adjusted
-        FROM stablecoin_total_supply sts
+            sim.date
+            , sim.stablecoin_total_supply - st.susde_tvl_native AS stablecoin_total_supply_adjusted
+        FROM stablecoin_issuer_metrics sim
         JOIN susde_tvl st USING (date)
     )
     , net_deposits AS (
@@ -171,10 +149,8 @@ SELECT
     , market_data.token_volume AS token_volume
 
     -- Usage Data
-    , usde_metrics.stablecoin_dau AS stablecoin_dau
-    , usde_metrics.stablecoin_dau AS dau
-    , usde_metrics.stablecoin_txns AS stablecoin_txns
-    , usde_metrics.stablecoin_txns AS txns
+    , stablecoin_issuer_metrics.stablecoin_dau AS dau
+    , stablecoin_issuer_metrics.stablecoin_txns AS txns
     , tvl.tvl AS stablecoin_tvl 
     , tvl.tvl AS tvl
     , sena_staked.total_staked AS total_staked
@@ -195,8 +171,23 @@ SELECT
     , susde_revenue.susde_revenue AS susde_revenue
 
     -- Stablecoin Data 
-    , stablecoin_total_supply.stablecoin_total_supply AS stablecoin_total_supply
     , adjusted_stablecoin_supply.stablecoin_total_supply_adjusted AS stablecoin_total_supply_adjusted
+    , stablecoin_issuer_metrics.stablecoin_transfer_volume
+    , stablecoin_issuer_metrics.stablecoin_txns
+    , stablecoin_issuer_metrics.stablecoin_dau
+    , stablecoin_issuer_metrics.stablecoin_mau
+    , stablecoin_issuer_metrics.artemis_stablecoin_transfer_volume
+    , stablecoin_issuer_metrics.artemis_stablecoin_txns
+    , stablecoin_issuer_metrics.artemis_stablecoin_dau
+    , stablecoin_issuer_metrics.artemis_stablecoin_mau
+    , stablecoin_issuer_metrics.p2p_stablecoin_transfer_volume
+    , stablecoin_issuer_metrics.p2p_stablecoin_txns
+    , stablecoin_issuer_metrics.p2p_stablecoin_dau
+    , stablecoin_issuer_metrics.p2p_stablecoin_mau
+    , stablecoin_issuer_metrics.stablecoin_tokenholder_count
+    , stablecoin_issuer_metrics.p2p_stablecoin_tokenholder_count
+    , stablecoin_issuer_metrics.p2p_stablecoin_total_supply
+    , stablecoin_issuer_metrics.stablecoin_total_supply
 
     -- Supply Data
     , supply_data.circulating_supply_native AS circulating_supply_native
@@ -215,10 +206,9 @@ SELECT
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM date_spine
-LEFT JOIN usde_metrics USING (date)
 LEFT JOIN ena_fees USING (date)
 LEFT JOIN tvl USING (date)
-LEFT JOIN stablecoin_total_supply USING (date)
+LEFT JOIN stablecoin_issuer_metrics USING (date)
 LEFT JOIN market_data USING (date)
 LEFT JOIN supply_data USING (date)
 LEFT JOIN sena_staked USING (date)

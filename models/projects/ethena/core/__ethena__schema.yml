@@ -12,11 +12,37 @@ column_definitions:
     name: apy_7day
     description: "The 7 day APY for a project"
 
-  circulating_supply_native: &circulating_supply_native
-    name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
+  artemis_stablecoin_dau: &artemis_stablecoin_dau
+    name: artemis_stablecoin_dau
+    description: "The number of daily active users on a chain"
     tags:
       - artemis_gaap
+
+  artemis_stablecoin_mau: &artemis_stablecoin_mau
+    name: artemis_stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    tags:
+      - artemis_gaap
+
+  artemis_stablecoin_transfer_volume: &artemis_stablecoin_transfer_volume
+    name: artemis_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    tags:
+      - artemis_gaap
+
+  artemis_stablecoin_txns: &artemis_stablecoin_txns
+    name: artemis_stablecoin_txns
+    description: "The number of transactions on a chain"
+    tags:
+      - artemis_gaap
+
+  circulating_supply_native: &circulating_supply_native
+    name: circulating_supply_native
+    description: "The circulating supply of the underlying crypto token"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
 
   fdmc: &fdmc
     name: fdmc
@@ -57,12 +83,46 @@ column_definitions:
     name: median_withdrawal
     description: "The median withdrawal for a project"
 
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
   other_fee_allocation: &other_fee_allocation
     name: other_fee_allocation
     description: "The portion of yield fees that are routed to the Ethena Reserve Fund"
     tags:
       - artemis_gaap
       - override
+
+  p2p_stablecoin_dau: &p2p_stablecoin_dau
+    name: p2p_stablecoin_dau
+    description: "The number of daily active users on a chain"
+    tags:
+      - artemis_gaap
+
+  p2p_stablecoin_mau: &p2p_stablecoin_mau
+    name: p2p_stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    tags:
+      - artemis_gaap
+
+  p2p_stablecoin_tokenholder_count: &p2p_stablecoin_tokenholder_count
+    name: p2p_stablecoin_tokenholder_count
+    description: "The number of unique tokenholders on a chain"
+    tags:
+      - artemis_gaap
+
+  p2p_stablecoin_transfer_volume: &p2p_stablecoin_transfer_volume
+    name: p2p_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    tags:
+      - artemis_gaap
+
+  p2p_stablecoin_txns: &p2p_stablecoin_txns
+    name: p2p_stablecoin_txns
+    description: "The number of transactions on a chain"
+    tags:
+      - artemis_gaap
 
   passive_revenue: &passive_revenue
     name: passive_revenue
@@ -72,9 +132,7 @@ column_definitions:
 
   price: &price
     name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
+    description: "Price of the asset in USD"
 
   revenue: &revenue
     name: revenue
@@ -88,9 +146,27 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  stablecoin_mau: &stablecoin_mau
+    name: stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    tags:
+      - artemis_gaap
+
+  stablecoin_tokenholder_count: &stablecoin_tokenholder_count
+    name: stablecoin_tokenholder_count
+    description: "The number of unique tokenholders on a chain"
+    tags:
+      - artemis_gaap
+
   stablecoin_total_supply: &stablecoin_total_supply
     name: stablecoin_total_supply
     description: "The total supply of a stablecoin on a chain"
+    tags:
+      - artemis_gaap
+
+  stablecoin_transfer_volume: &stablecoin_transfer_volume
+    name: stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
     tags:
       - artemis_gaap
 
@@ -211,17 +287,31 @@ models:
     columns:
       - *apy_30day
       - *apy_7day
+      - *artemis_stablecoin_dau
+      - *artemis_stablecoin_mau
+      - *artemis_stablecoin_transfer_volume
+      - *artemis_stablecoin_txns
       - *circulating_supply_native
+      - *created_on
       - *fdmc
       - *fees
       - *foundation_fee_allocation
       - *market_cap
+      - *modified_on
       - *other_fee_allocation
+      - *p2p_stablecoin_dau
+      - *p2p_stablecoin_mau
+      - *p2p_stablecoin_tokenholder_count
+      - *p2p_stablecoin_transfer_volume
+      - *p2p_stablecoin_txns
       - *passive_revenue
       - *price
       - *revenue
       - *stablecoin_dau
+      - *stablecoin_mau
+      - *stablecoin_tokenholder_count
       - *stablecoin_total_supply
+      - *stablecoin_transfer_volume
       - *stablecoin_txns
       - *staking_fee_allocation
       - *token_turnover_circulating
