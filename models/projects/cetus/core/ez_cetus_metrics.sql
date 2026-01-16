@@ -18,14 +18,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 WITH
-    date_spine AS(
-        SELECT
-            date
-        FROM {{ ref("dim_date_spine") }}
-        WHERE date < to_date(sysdate())
-            AND date >= (SELECT MIN(date) FROM {{ ref("fact_raw_cetus_spot_swaps") }})
-    )
-    , spot_trading_volume AS (
+    spot_trading_volume AS (
         SELECT date, SUM(volume_usd) AS spot_dex_volumes
         FROM {{ ref("fact_cetus_spot_volume") }}
         GROUP BY 1
@@ -45,9 +38,21 @@ WITH
         FROM {{ ref("fact_cetus_spot_tvl") }}
         GROUP BY 1
     )
+    , date_spine AS (
+        {{
+            custom_date_spine(
+                ctes_list=[
+                    'spot_trading_volume',
+                    'spot_dau_txns',
+                    'spot_fees_revenue',
+                    'tvl'
+                ]
+            )
+        }}
+    )
     , market_metrics AS ({{ get_coingecko_metrics("cetus-protocol") }})
 select
-    date_spine.date
+    ds.date
     , 'cetus' AS artemis_id
 
     -- Standardized Metrics
@@ -80,12 +85,12 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM date_spine
+FROM date_spine ds
 LEFT JOIN spot_trading_volume USING(date)
 LEFT JOIN spot_dau_txns USING(date)
 LEFT JOIN spot_fees_revenue USING(date)
 LEFT JOIN tvl USING(date)
 LEFT JOIN market_metrics USING(date)
 where true
-{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
-and date_spine.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

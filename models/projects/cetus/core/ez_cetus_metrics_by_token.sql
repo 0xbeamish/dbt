@@ -77,11 +77,24 @@ WITH
         FROM {{ ref("fact_cetus_spot_tvl") }}
         GROUP BY 1, 2
     )
+    , date_spine AS (
+        {{
+            custom_date_spine(
+                ctes_list=[
+                    'spot_volumes',
+                    'spot_dau_txns',
+                    'spot_fees_revenue',
+                    'tvl'
+                ]
+                , column_name='token'
+            )
+        }}
+    )
 
     SELECT
-        spot_volumes.date
+        ds.date
         , 'cetus' as artemis_id
-        , upper(spot_volumes.token) as token
+        , upper(ds.token) as token
 
         -- Standardized Metrics
 
@@ -100,11 +113,13 @@ WITH
         , SUM(spot_fees_revenue.fees) AS spot_fees
         , SUM(spot_fees_revenue.service_fee_allocation) AS lp_fee_allocation
         , SUM(spot_fees_revenue.foundation_fee_allocation) AS foundation_fee_allocation
-        
-    FROM spot_volumes
-    LEFT JOIN spot_dau_txns ON spot_volumes.date = spot_dau_txns.date AND lower(spot_volumes.token) = lower(spot_dau_txns.token)
-    LEFT JOIN spot_fees_revenue ON spot_volumes.date = spot_fees_revenue.date AND lower(spot_volumes.token) = lower(spot_fees_revenue.token)
-    LEFT JOIN tvl ON spot_volumes.date = tvl.date AND lower(spot_volumes.token) = lower(tvl.token)
+
+    FROM date_spine ds
+    LEFT JOIN spot_volumes ON ds.date = spot_volumes.date AND lower(ds.token) = lower(spot_volumes.token)
+    LEFT JOIN spot_dau_txns ON ds.date = spot_dau_txns.date AND lower(ds.token) = lower(spot_dau_txns.token)
+    LEFT JOIN spot_fees_revenue ON ds.date = spot_fees_revenue.date AND lower(ds.token) = lower(spot_fees_revenue.token)
+    LEFT JOIN tvl ON ds.date = tvl.date AND lower(ds.token) = lower(tvl.token)
+    WHERE ds.token IS NOT NULL
     GROUP BY 1, 2, 3
 
 

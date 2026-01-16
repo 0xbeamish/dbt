@@ -23,11 +23,23 @@ with tvl as (
         , safes_created
     from {{ ref("fact_safe_daily_safes_created") }}
 )
+, date_spine as (
+    {{
+        custom_date_spine(
+            ctes_list=[
+                'tvl',
+                'safes_created'
+            ]
+            , column_name='chain'
+        )
+    }}
+)
 
 select
-    tvl.date
-    , tvl.chain
+    ds.date
+    , ds.chain
     , safes_created as multisigs_created
     , tvl as value_in_multisigs
-from tvl
+from date_spine ds
+left join tvl using (date, chain)
 left join safes_created using (date, chain)

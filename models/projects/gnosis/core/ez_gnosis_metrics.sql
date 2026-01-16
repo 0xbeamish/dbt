@@ -25,7 +25,6 @@ with
             , daa as dau
             , gas_usd as fees
             , gas as fees_native
-            , native_token_burn as revenue
             , revenue
         from {{ ref("fact_gnosis_daa_txns_gas_gas_usd") }}
         left join {{ ref("agg_daily_gnosis_revenue") }} using (date)
@@ -38,9 +37,19 @@ with
         select date, daily_volume as dex_volumes
         from {{ ref("fact_gnosis_daily_dex_volumes") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+            'fundamental_data',
+            'github_data',
+            'defillama_data',
+            'market_metrics',
+            'rolling_metrics',
+            'gnosis_dex_volumes'
+        ])}}
+    )
 
 select
-    f.date
+    ds.date
     , 'gnosis' as artemis_id
 
     -- Standardized Metrics
@@ -80,12 +89,13 @@ select
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data f
+from date_spine ds
+left join fundamental_data f using (date)
 left join github_data g using (date)
 left join defillama_data using (date)
 left join market_metrics using (date)
 left join rolling_metrics r using (date)
 left join gnosis_dex_volumes using (date)
 where true
-{{ ez_metrics_incremental('f.date', backfill_date) }}
-and f.date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())

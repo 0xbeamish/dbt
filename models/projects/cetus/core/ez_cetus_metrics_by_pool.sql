@@ -33,11 +33,24 @@ WITH
         SELECT date, pool_address, symbol_a, symbol_b, tvl
         FROM {{ ref("fact_cetus_spot_tvl") }}
     )
+    , date_spine AS (
+        {{
+            custom_date_spine(
+                ctes_list=[
+                    'spot_volumes',
+                    'spot_dau_txns',
+                    'spot_fees_revenue',
+                    'tvl'
+                ]
+                , column_name='pool_address'
+            )
+        }}
+    )
 
     SELECT
-        spot_volumes.date
+        ds.date
         , 'cetus' as artemis_id
-        , spot_volumes.pool_address as pool
+        , ds.pool_address as pool
         , tvl.symbol_a as token_0_symbol
         , tvl.symbol_b as token_1_symbol
 
@@ -55,8 +68,9 @@ WITH
         , spot_fees_revenue.fees as spot_fees
         , spot_fees_revenue.service_fee_allocation as lp_fee_allocation
         , spot_fees_revenue.foundation_fee_allocation as foundation_fee_allocation
-        
-    FROM spot_volumes
+
+    FROM date_spine ds
+    LEFT JOIN spot_volumes USING (date, pool_address)
     LEFT JOIN spot_dau_txns USING (date, pool_address)
     LEFT JOIN spot_fees_revenue USING (date, pool_address)
     LEFT JOIN tvl USING (date, pool_address)

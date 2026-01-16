@@ -11,14 +11,7 @@
 
 
 WITH
-    date_spine AS(
-        SELECT
-            date, 'sui' AS chain
-        FROM {{ ref("dim_date_spine") }}
-        WHERE date < to_date(sysdate())
-            AND date >= (SELECT MIN(date) FROM {{ ref("fact_bluefin_trading_volume_silver") }})
-    )
-    , perp_trading_volume as (
+    perp_trading_volume as (
         select date, chain, trading_volume
         from {{ ref("fact_bluefin_trading_volume_silver") }}
     )
@@ -42,12 +35,26 @@ WITH
         FROM {{ ref("fact_bluefin_spot_tvl") }}
         GROUP BY 1, 2
     )
+    , date_spine AS (
+        {{
+            custom_date_spine(
+                ctes_list=[
+                    'perp_trading_volume',
+                    'spot_trading_volume',
+                    'spot_dau_txns',
+                    'spot_fees_revenue',
+                    'tvl'
+                ]
+                , column_name='chain'
+            )
+        }}
+    )
     , market_data AS ({{ get_coingecko_metrics("bluefin") }})
 select
-    date
+    ds.date
     , 'bluefin' as app
     , 'DeFi' as category
-    , perp_trading_volume.chain
+    , ds.chain
 
     -- Standardized Metrics
 
@@ -69,11 +76,11 @@ select
     , COALESCE(spot_fees_revenue.fees, 0) AS fees
     , COALESCE(spot_fees_revenue.foundation_fee_allocation, 0) AS foundation_fee_allocation
     , COALESCE(spot_fees_revenue.service_fee_allocation, 0) AS service_fee_allocation
-    
+
 
     -- Turnover Metrics
     , COALESCE(market_data.token_turnover_circulating, 0) AS token_turnover_circul
-FROM date_spine
+FROM date_spine ds
 LEFT JOIN perp_trading_volume USING(date, chain)
 LEFT JOIN spot_trading_volume USING(date, chain)
 LEFT JOIN spot_dau_txns USING(date, chain)

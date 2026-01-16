@@ -11,14 +11,7 @@
 
 
 WITH
-    date_spine AS(
-        SELECT
-            date, 'sui' AS chain
-        FROM {{ ref("dim_date_spine") }}
-        WHERE date < to_date(sysdate())
-            AND date >= (SELECT MIN(date) FROM {{ ref("fact_raw_cetus_spot_swaps") }})
-    )
-    , spot_trading_volume AS (
+    spot_trading_volume AS (
         SELECT date, 'sui' AS chain, SUM(volume_usd) AS spot_dex_volumes
         FROM {{ ref("fact_cetus_spot_volume") }}
         GROUP BY 1, 2
@@ -38,33 +31,46 @@ WITH
         FROM {{ ref("fact_cetus_spot_tvl") }}
         GROUP BY 1, 2
     )
+    , date_spine AS (
+        {{
+            custom_date_spine(
+                ctes_list=[
+                    'spot_trading_volume',
+                    'spot_dau_txns',
+                    'spot_fees_revenue',
+                    'tvl'
+                ]
+                , column_name='chain'
+            )
+        }}
+    )
     , market_data AS ({{ get_coingecko_metrics("cetus-protocol") }})
 select
-    date
+    ds.date
     , 'cetus' as artemis_id
-    , date_spine.chain 
+    , ds.chain
 
     -- Standardized Metrics
-    
+
     -- Usage Data
     , spot_dau_txns.dau as spot_dau
     , spot_dau_txns.dau as dau
     , spot_dau_txns.txns as spot_txns
     , spot_dau_txns.txns as txns
     , tvl.tvl as tvl
-    , tvl.tvl - LAG(tvl.tvl) OVER (ORDER BY date) as tvl_net_change
+    , tvl.tvl - LAG(tvl.tvl) OVER (ORDER BY ds.date) as tvl_net_change
     , spot_trading_volume.spot_dex_volumes as spot_volume
 
     -- Fee Data
     , spot_fees_revenue.fees as fees
     , spot_fees_revenue.foundation_fee_allocation as foundation_fee_allocation
     , spot_fees_revenue.service_fee_allocation as lp_fee_allocation
-    
+
     -- timestamp columns
     , TO_TIMESTAMP_NTZ(CURRENT_TIMESTAMP()) as created_on
     , TO_TIMESTAMP_NTZ(CURRENT_TIMESTAMP()) as updated_on
-    
-FROM date_spine
+
+FROM date_spine ds
 LEFT JOIN spot_trading_volume USING(date, chain)
 LEFT JOIN spot_dau_txns USING(date, chain)
 LEFT JOIN spot_fees_revenue USING(date, chain)

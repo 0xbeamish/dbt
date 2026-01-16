@@ -61,10 +61,23 @@ WITH
         FROM {{ ref("fact_bluefin_spot_tvl") }}
         GROUP BY 1, 2
     )
+    , date_spine as (
+        {{
+            custom_date_spine(
+                ctes_list=[
+                    'spot_volumes',
+                    'spot_dau_txns',
+                    'spot_fees_revenue',
+                    'tvl'
+                ]
+                , column_name='token'
+            )
+        }}
+    )
 
     SELECT
-        spot_volumes.date, 
-        upper(spot_volumes.token) AS token, 
+        ds.date, 
+        upper(ds.token) AS token, 
 
         -- Standardized Metrics
         -- Usage Metrics
@@ -82,10 +95,12 @@ WITH
         SUM(spot_fees_revenue.foundation_fee_allocation) AS foundation_fee_allocation, 
         SUM(spot_fees_revenue.service_fee_allocation_native) AS service_fee_allocation_native, 
         SUM(spot_fees_revenue.service_fee_allocation) AS service_fee_allocation, 
-    FROM spot_volumes
-    LEFT JOIN spot_dau_txns ON spot_volumes.date = spot_dau_txns.date AND lower(spot_volumes.token) = lower(spot_dau_txns.token)
-    LEFT JOIN spot_fees_revenue ON spot_volumes.date = spot_fees_revenue.date AND lower(spot_volumes.token) = lower(spot_fees_revenue.token)
-    LEFT JOIN tvl ON spot_volumes.date = tvl.date AND lower(spot_volumes.token) = lower(tvl.token)
+    FROM date_spine ds
+    LEFT JOIN spot_volumes using (date, token)
+    LEFT JOIN spot_dau_txns using (date, token)
+    LEFT JOIN spot_fees_revenue using (date, token)
+    LEFT JOIN tvl using (date, token)
+    WHERE ds.token IS NOT NULL
     GROUP BY 1, 2
 
 

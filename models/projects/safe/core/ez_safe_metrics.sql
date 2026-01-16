@@ -46,13 +46,24 @@ with txns as (
         , circulating_supply_native
     from {{ ref("fact_safe_supply_data") }}
 )
-
+, date_spine as (
+    {{
+        custom_date_spine(
+            ctes_list=[
+                'txns',
+                'safes_created',
+                'tvl',
+                'supply_data'
+            ]
+        )
+    }}
+)
 , market_data as (
     {{ get_coingecko_metrics('safe') }}
 )
 
 select
-    txns.date
+    ds.date
     , txns
     , safes_created as multisigs_created
     , tvl as value_in_multisigs
@@ -75,11 +86,12 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from txns
+from date_spine ds
+left join txns using (date)
 left join safes_created using (date)
 left join tvl using (date)
 left join market_data using (date)
 left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('ds.date', backfill_date) }}
+and ds.date < to_date(sysdate())
