@@ -1,0 +1,45 @@
+# This file is auto-generated from the global schema definitions.
+# To override a column definition, add the 'override' tag to that column.
+
+version: 2
+
+column_definitions:
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
+  spot_txns: &spot_txns
+    name: spot_txns
+    description: "The number of daily trades on a spot dex"
+
+  spot_volume: &spot_volume
+    name: spot_volume
+    description: "The total volume on a spot dex"
+
+models:
+  - name: ez_bitstamp_metrics
+    description: "This table stores metrics for the BITSTAMP protocol"
+    columns:
+      - *created_on
+      - *modified_on
+      - *spot_txns
+      - *spot_volume
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

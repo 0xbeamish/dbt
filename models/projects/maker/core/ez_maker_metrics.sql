@@ -84,11 +84,7 @@ WITH
         group by date
     )
     , stablecoin_metrics as (
-        SELECT
-            date
-            , stablecoin_txns
-            , stablecoin_dau
-        FROM {{ ref("fact_maker_stablecoin_txns_dau") }}
+        {{ get_stablecoin_metrics_by_issuer(('DAI', 'USDS'), 'maker', backfill_date) }}
     )
     , maker_sky_buybacks as (
         select
@@ -127,10 +123,26 @@ select
     , COALESCE(tvl, 0) AS tvl
     , COALESCE(tvl, 0) AS lending_deposits
     , COALESCE(outstanding_supply, 0) AS lending_loans
-    , COALESCE(stablecoin_metrics.stablecoin_txns, 0) AS stablecoin_txns
     , COALESCE(stablecoin_metrics.stablecoin_txns, 0) AS txns
-    , COALESCE(stablecoin_metrics.stablecoin_dau, 0) AS stablecoin_dau
     , COALESCE(stablecoin_metrics.stablecoin_dau, 0) AS dau
+
+    -- Stablecoin Metrics
+    , stablecoin_metrics.stablecoin_transfer_volume
+    , stablecoin_metrics.stablecoin_txns
+    , stablecoin_metrics.stablecoin_dau
+    , stablecoin_metrics.stablecoin_mau
+    , stablecoin_metrics.artemis_stablecoin_transfer_volume
+    , stablecoin_metrics.artemis_stablecoin_txns
+    , stablecoin_metrics.artemis_stablecoin_dau
+    , stablecoin_metrics.artemis_stablecoin_mau
+    , stablecoin_metrics.p2p_stablecoin_transfer_volume
+    , stablecoin_metrics.p2p_stablecoin_txns
+    , stablecoin_metrics.p2p_stablecoin_dau
+    , stablecoin_metrics.p2p_stablecoin_mau
+    , stablecoin_metrics.stablecoin_tokenholder_count
+    , stablecoin_metrics.p2p_stablecoin_tokenholder_count
+    , stablecoin_metrics.p2p_stablecoin_total_supply
+    , stablecoin_metrics.stablecoin_total_supply
 
     -- Fees Metrics
     , COALESCE(fees.stability_fees,0) as lending_fees

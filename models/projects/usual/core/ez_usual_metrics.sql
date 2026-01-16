@@ -18,12 +18,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with usd0_metrics as (
-    select
-        date
-        , stablecoin_txns
-        , stablecoin_dau
-        , stablecoin_total_supply as usd0_tvl
-    from {{ ref('ez_usd0_metrics') }}
+    {{ get_stablecoin_metrics_by_issuer(('USD0',), 'usual', backfill_date) }}
 )
 
 , usd0pp_metrics as (
@@ -61,9 +56,14 @@ with usd0_metrics as (
 , market_metrics as (
     ({{ get_coingecko_metrics("usual") }}) 
 )
+, date_spine as (
+    select date
+    from {{ ref("dim_date_spine") }}
+    where date >= '2024-05-23' AND date < to_date(sysdate())
+)
 
 select 
-    usd0_metrics.date
+    date_spine.date
     , 'usual' as artemis_id
 
     -- Standardized Metrics
@@ -77,10 +77,10 @@ select
     -- Usage Data
     , usd0_metrics.stablecoin_dau as dau
     , usd0_metrics.stablecoin_txns as txns
-    , usd0_metrics.usd0_tvl
+    , usd0_metrics.stablecoin_total_supply as usd0_tvl
     , usd0pp_metrics.usd0pp_tvl
     , usual_fees.collateral_yield
-    , usd0_metrics.usd0_tvl + usd0pp_metrics.usd0pp_tvl as tvl
+    , usd0_metrics.stablecoin_total_supply + usd0pp_metrics.usd0pp_tvl as tvl
 
     -- Fee Data
     , coalesce(usual_fees.usualx_unstake_fees_daily, 0) + coalesce(usual_fees.treasury_fee, 0) + coalesce(usual_burn_mint.burns_native * market_metrics.price, 0) + coalesce(usual_burn_mint.daily_treasury_usualstar * market_metrics.price, 0) + coalesce(usual_burn_mint.daily_treasury_usualx * market_metrics.price, 0) as fees
@@ -93,9 +93,23 @@ select
     , staking_fee_allocation as active_revenue
     , passive_revenue + active_revenue as revenue
 
-    -- Stablecoin Data
+    -- Stablecoin Issuer Metrics
+    , usd0_metrics.stablecoin_transfer_volume
     , usd0_metrics.stablecoin_txns
     , usd0_metrics.stablecoin_dau
+    , usd0_metrics.stablecoin_mau
+    , usd0_metrics.artemis_stablecoin_transfer_volume
+    , usd0_metrics.artemis_stablecoin_txns
+    , usd0_metrics.artemis_stablecoin_dau
+    , usd0_metrics.artemis_stablecoin_mau
+    , usd0_metrics.p2p_stablecoin_transfer_volume
+    , usd0_metrics.p2p_stablecoin_txns
+    , usd0_metrics.p2p_stablecoin_dau
+    , usd0_metrics.p2p_stablecoin_mau
+    , usd0_metrics.stablecoin_tokenholder_count
+    , usd0_metrics.p2p_stablecoin_tokenholder_count
+    , usd0_metrics.p2p_stablecoin_total_supply
+    , usd0_metrics.stablecoin_total_supply
 
     -- Supply Data
     , usual_burn_mint.gross_emissions_native
@@ -112,11 +126,12 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from usd0_metrics 
+from date_spine
+left join usd0_metrics using (date)
 left join usd0pp_metrics using (date)
 left join usual_fees using (date)
 left join usual_burn_mint using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('usd0_metrics.date', backfill_date) }}
-and usd0_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -1,0 +1,71 @@
+# This file is auto-generated from the global schema definitions.
+# To override a column definition, add the 'override' tag to that column.
+
+version: 2
+
+column_definitions:
+  artemis_stablecoin_transfer_volume: &artemis_stablecoin_transfer_volume
+    name: artemis_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    tags:
+      - artemis_gaap
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
+  p2p_stablecoin_transfer_volume: &p2p_stablecoin_transfer_volume
+    name: p2p_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    tags:
+      - artemis_gaap
+
+  spot_dau: &spot_dau
+    name: spot_dau
+    description: "The number of daily active traders on a spot dex"
+
+  spot_txns: &spot_txns
+    name: spot_txns
+    description: "The number of daily trades on a spot dex"
+
+  spot_volume: &spot_volume
+    name: spot_volume
+    description: "The total volume on a spot dex"
+
+  stablecoin_transfer_volume: &stablecoin_transfer_volume
+    name: stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    tags:
+      - artemis_gaap
+
+models:
+  - name: ez_mento_metrics
+    description: "This table stores metrics for the MENTO protocol"
+    columns:
+      - *artemis_stablecoin_transfer_volume
+      - *created_on
+      - *modified_on
+      - *p2p_stablecoin_transfer_volume
+      - *spot_dau
+      - *spot_txns
+      - *spot_volume
+      - *stablecoin_transfer_volume
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

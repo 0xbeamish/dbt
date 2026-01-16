@@ -187,6 +187,7 @@ WITH
         FROM daily_values
         QUALIFY date = date_trunc(month, date) -- Can toggle here if we want to make this quarterly
     )
+    , stablecoin_issuer_metrics as ({{ get_stablecoin_metrics_by_issuer(('GHO',), 'aave', backfill_date) }})
 
 SELECT
     date_spine.date
@@ -254,6 +255,24 @@ SELECT
     , issued_supply_metrics.outstanding_supply_native
     , issued_supply_metrics.circulating_supply_native
 
+    -- Stablecoin Issuer Metrics
+    , stablecoin_issuer_metrics.stablecoin_transfer_volume
+    , stablecoin_issuer_metrics.stablecoin_txns
+    , stablecoin_issuer_metrics.stablecoin_dau
+    , stablecoin_issuer_metrics.stablecoin_mau
+    , stablecoin_issuer_metrics.artemis_stablecoin_transfer_volume
+    , stablecoin_issuer_metrics.artemis_stablecoin_txns
+    , stablecoin_issuer_metrics.artemis_stablecoin_dau
+    , stablecoin_issuer_metrics.artemis_stablecoin_mau
+    , stablecoin_issuer_metrics.p2p_stablecoin_transfer_volume
+    , stablecoin_issuer_metrics.p2p_stablecoin_txns
+    , stablecoin_issuer_metrics.p2p_stablecoin_dau
+    , stablecoin_issuer_metrics.p2p_stablecoin_mau
+    , stablecoin_issuer_metrics.stablecoin_tokenholder_count
+    , stablecoin_issuer_metrics.p2p_stablecoin_tokenholder_count
+    , stablecoin_issuer_metrics.p2p_stablecoin_total_supply
+    , stablecoin_issuer_metrics.stablecoin_total_supply
+
     -- Turnover Metrics
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
@@ -281,6 +300,7 @@ LEFT JOIN active_revenue USING (date)
 LEFT JOIN dau_txns USING (date)
 LEFT JOIN buybacks USING (date)
 LEFT JOIN net_emissions_holder_revenue using(date)
+LEFT JOIN stablecoin_issuer_metrics using(date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())

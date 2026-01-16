@@ -38,10 +38,7 @@ with
         from {{ ref("fact_circle_equities_metrics_all") }}
     )
     , stablecoin_metrics as (
-        select
-            date
-            , stablecoin_total_supply
-        from {{ ref("ez_usdc_metrics") }}
+        {{ get_stablecoin_metrics_by_issuer(('USDC', 'EURC',), 'circle', backfill_date) }}
     )
     , date_spine as (
         select date
@@ -126,7 +123,22 @@ select
     , latest_mc / (pit_metrics.adjusted_ebitda * 4) as latest_price_to_adjusted_ebitda
     , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
 
-    -- Stablecoins data
+    -- Stablecoin Issuer Metrics
+    , stablecoin_metrics.stablecoin_transfer_volume
+    , stablecoin_metrics.stablecoin_txns
+    , stablecoin_metrics.stablecoin_dau
+    , stablecoin_metrics.stablecoin_mau
+    , stablecoin_metrics.artemis_stablecoin_transfer_volume
+    , stablecoin_metrics.artemis_stablecoin_txns
+    , stablecoin_metrics.artemis_stablecoin_dau
+    , stablecoin_metrics.artemis_stablecoin_mau
+    , stablecoin_metrics.p2p_stablecoin_transfer_volume
+    , stablecoin_metrics.p2p_stablecoin_txns
+    , stablecoin_metrics.p2p_stablecoin_dau
+    , stablecoin_metrics.p2p_stablecoin_mau
+    , stablecoin_metrics.stablecoin_tokenholder_count
+    , stablecoin_metrics.p2p_stablecoin_tokenholder_count
+    , stablecoin_metrics.p2p_stablecoin_total_supply
     , stablecoin_metrics.stablecoin_total_supply
 
     -- Timestamp columns
@@ -137,7 +149,7 @@ left join equities_metrics using(date)
 cross join pit_metrics
 left join equity_data using(date)
 left join annualized_growth_values using(date)
-left join stablecoin_metrics using(date)
+left join stablecoin_metrics using (date)
 where true 
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
