@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="coingecko_token_volumes",
@@ -74,8 +74,6 @@ with parsed_json as (
         {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
 
         {% endif %}
-        -- Test mode protection: avoid processing 280GB of JSON during test builds
-        and {{ test_mode_filter('extraction_date', lookback_days=lookback_days) }}
 )
 
 -- Legacy: fact_coingecko_token.sql total_volumes CTE (lines 70-79) - lateral flatten of data:total_volumes

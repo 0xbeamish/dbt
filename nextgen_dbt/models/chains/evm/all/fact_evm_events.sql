@@ -1,6 +1,6 @@
 -- depends_on: {{ ref('gold_chains_metadata') }}
 
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 {% set force_full_chains = var('force_full_chains', []) %}
 
 {{ config(

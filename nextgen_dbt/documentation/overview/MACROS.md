@@ -10,10 +10,59 @@ The NextGen DBT project uses a set of macros to standardize incremental processi
 
 | Category | Location | Purpose |
 |----------|----------|---------|
+| **Helpers** | `macros/helpers/` | Core utilities like `get_lookback_days()` |
 | **Incremental Filters** | `macros/incremental/` | Date/hash-based filtering for incremental models |
 | **Chain Combiners** | `macros/combine_chains/` | UNION ALL generation for unified tables |
 | **Warehouse Management** | `macros/warehouse/` | Dynamic warehouse selection |
 | **Operations** | `macros/operations/` | Testing and validation |
+
+---
+
+## 0. Helper Macros
+
+### get_lookback_days
+
+**Location:** `macros/helpers/get_lookback_days.sql`
+
+**Purpose:** Single source of truth for incremental lookback window. All models should use this instead of `var('lookback_days', 3)`.
+
+```sql
+{% set lookback_days = get_lookback_days() %}
+```
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `default_days` | int | 3 | Production default lookback |
+| `test_mode_days` | int | 1 | Test mode default lookback |
+
+**Priority Resolution:**
+
+| Priority | Condition | Result |
+|----------|-----------|--------|
+| 1 | Explicit `--vars '{"lookback_days": N}'` | N days |
+| 2 | `test_mode: true` | 1 day (pred: 2 days) |
+| 3 | `--full-refresh` (no explicit vars) | `none` (all data) |
+| 4 | Default | 3 days |
+
+**Behavior by Command:**
+
+| Command | `lookback_days` | CTE Filter | Predicate |
+|---------|-----------------|------------|-----------|
+| `dbt run` | 3 | 3 days | 4 days |
+| `dbt run --vars '{"test_mode": true}'` | 1 | 1 day | 2 days |
+| `dbt run --vars '{"lookback_days": 7}'` | 7 | 7 days | 8 days |
+| `dbt run --full-refresh` | `none` | `1=1` (all) | `1=1` (all) |
+| `dbt run --full-refresh --vars '{"lookback_days": 30}'` | 30 | 30 days | 31 days |
+| `dbt run --full-refresh --vars '{"test_mode": true}'` | 1 | 1 day | 2 days |
+
+**Important:** When `lookback_days` is `none`, all filter macros return `1=1` (no filtering).
+
+**Why This Matters:**
+- **Safe by default**: `--full-refresh` without vars loads all data (expected behavior)
+- **Explicit control**: Passing `lookback_days` or `test_mode` overrides full-refresh default
+- **Consistent**: One source of truth for date window across all macros
 
 ---
 
@@ -30,12 +79,14 @@ These macros generate SQL for dbt's `incremental_predicates` configuration. They
 
 **Location:** `macros/incremental/build_date_pred_filter.sql`
 
-**Purpose:** Simple date-based predicate for single-chain models.
+**Purpose:** Simple date-based predicate for single-chain models. Returns `1=1` when `lookback_days` is `none` (full-refresh).
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
     incremental_predicates=[
-        build_date_pred_filter(var('lookback_days', 3), 'block_date')
+        build_date_pred_filter(lookback_days, 'block_date')
     ]
 ) }}
 ```
@@ -44,12 +95,17 @@ These macros generate SQL for dbt's `incremental_predicates` configuration. They
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `lookback_days` | int | 3 | Days to look back (adds +1 buffer) |
+| `lookback_days` | int/none | 3 | Days to look back (adds +1 buffer), or `none` for all data |
 | `date_column` | string | `'block_date'` | Date column to filter |
 
 **Output (lookback_days=3):**
 ```sql
 dbt_internal_dest.block_date >= dateadd(day, -4, sysdate())
+```
+
+**Output (lookback_days=none, i.e. --full-refresh):**
+```sql
+1=1
 ```
 
 ---
@@ -122,19 +178,22 @@ These macros generate SQL for filtering source data in CTEs. They use **exact lo
 **Key characteristics:**
 - No `dbt_internal_dest.` prefix (used in regular SQL)
 - Optional table alias support
-- Do NOT check `is_incremental()` - caller must handle this
+- Return `1=1` when `lookback_days` is `none` (full-refresh)
+- **No `is_incremental()` wrapper needed** - just call the macro directly
 
 ### build_date_cte_filter
 
 **Location:** `macros/incremental/build_date_cte_filter.sql`
 
-**Purpose:** Simple date filter for source CTEs.
+**Purpose:** Simple date filter for source CTEs. Returns `1=1` when `lookback_days` is `none`.
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
+-- Simplified pattern: No is_incremental() wrapper needed
 select * from {{ ref("bronze_ethereum_blocks") }}
-{% if is_incremental() %}
-    where {{ build_date_cte_filter('block_date', lookback_days=3) }}
-{% endif %}
+where {{ build_date_cte_filter('block_date', lookback_days=lookback_days) }}
+-- Returns date filter on incremental, 1=1 on full-refresh
 ```
 
 **Parameters:**
@@ -142,11 +201,16 @@ select * from {{ ref("bronze_ethereum_blocks") }}
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `date_column` | string | `'block_date'` | Date column to filter |
-| `lookback_days` | int | 3 | Days to look back (exact, no buffer) |
+| `lookback_days` | int/none | 3 | Days to look back (exact, no buffer), or `none` for all data |
 
-**Output:**
+**Output (lookback_days=3):**
 ```sql
 block_date >= dateadd(day, -3, sysdate())
+```
+
+**Output (lookback_days=none, i.e. --full-refresh):**
+```sql
+1=1
 ```
 
 ---
@@ -194,17 +258,19 @@ OR gb.chain IN ('ethereum')
 
 **Location:** `macros/incremental/build_hash_based_filter.sql`
 
-**Purpose:** Skip unchanged records using hash comparison. Critical for 90-95% efficiency gains.
+**Purpose:** Skip unchanged records using hash comparison. Critical for 90-95% efficiency gains. **Handles `is_incremental()` internally** - returns `1=1` when target doesn't exist.
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
+-- Simplified pattern: No is_incremental() wrapper needed
 select * from source_cte
-{% if is_incremental() %}
-    where {{ build_hash_based_filter(
-        ['transaction_hash', 'event_index'],
-        hash_column='source_row_hash',
-        lookback_days=3
-    ) }}
-{% endif %}
+where {{ build_hash_based_filter(
+    ['transaction_hash', 'event_index'],
+    hash_column='source_row_hash',
+    lookback_days=lookback_days
+) }}
+-- Returns hash check on incremental, 1=1 on full-refresh
 ```
 
 **Parameters:**
@@ -217,7 +283,7 @@ select * from source_cte
 | `date_column` | string | `'block_date'` | Date column for scoping |
 | `lookback_days` | int | 3 | Days to look back (adds +1 buffer) |
 
-**Output:**
+**Output (is_incremental=true, lookback_days=3):**
 ```sql
 (transaction_hash, event_index, source_row_hash) not in (
     select transaction_hash, event_index, source_row_hash
@@ -226,46 +292,37 @@ select * from source_cte
 )
 ```
 
-**Note:** Uses `lookback_days + 1` buffer because it queries the TARGET table (like predicates).
+**Output (is_incremental=false, i.e. full-refresh or new table):**
+```sql
+1=1
+```
+
+**Note:** Uses `lookback_days + 1` buffer because it queries the TARGET table (like predicates). Returns `1=1` when `not is_incremental()` because target table doesn't exist.
 
 ---
 
-## 4. Test Mode Filter
+## 4. Test Mode (via get_lookback_days)
 
-### test_mode_filter
-
-**Location:** `macros/incremental/test_mode_filter.sql`
-
-**Purpose:** Limit data to recent dates during development/testing.
-
-```sql
-select * from source_table
-where {{ test_mode_filter(timestamp_column='block_timestamp', lookback_days=14) }}
-```
-
-**Parameters:**
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `timestamp_column` | string | `'block_timestamp'` | Timestamp/date column |
-| `lookback_days` | int | 14 | Days to include in test mode |
-
-**Behavior:**
-
-| Mode | Output |
-|------|--------|
-| `test_mode=false` | `1=1` (no filtering) |
-| `test_mode=true` | `block_timestamp >= dateadd(day, -14, current_date) and block_timestamp < current_date` |
-| `test_mode=true` + custom dates | Uses `test_start_date` and `test_end_date` vars |
+Test mode functionality is now integrated into `get_lookback_days()`. **The separate `test_mode_filter` macro is deprecated.**
 
 **Usage:**
 ```bash
-# Default test mode (last 14 days)
+# Test mode: 1-day lookback for quick dev runs
 dbt run --select model --vars '{"test_mode": true}'
 
-# Custom date range
-dbt run --select model --vars '{"test_mode": true, "test_start_date": "2024-12-01", "test_end_date": "2024-12-08"}'
+# Custom lookback (explicit always wins)
+dbt run --select model --vars '{"lookback_days": 7}'
 ```
+
+**How it works:**
+- `test_mode: true` sets `lookback_days = 1` (predicate: 2 days)
+- All filter macros respect this automatically
+- No separate test filter needed in models
+
+**Benefits over old test_mode_filter:**
+- Consistent date bounds across predicates, CTEs, and hash filters
+- No predicate/CTE mismatch issues
+- Simpler model code (one pattern for all cases)
 
 ---
 
@@ -385,10 +442,10 @@ This outputs the actual SQL generated by both predicate and CTE macros, verifyin
 
 ## Common Patterns
 
-### Bronze/Silver/Gold Layer (Single Chain)
+### Bronze/Silver Layer (Single Chain) - Simplified Pattern
 
 ```sql
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     materialized="incremental",
@@ -397,17 +454,26 @@ This outputs the actual SQL generated by both predicate and CTE macros, verifyin
     ]
 ) }}
 
-select * from {{ ref("bronze_ethereum_blocks") }}
-{% if is_incremental() %}
-    where {{ build_date_cte_filter('block_date', lookback_days) }}
-    and {{ build_hash_based_filter('block_number', lookback_days=lookback_days) }}
-{% endif %}
+with source_data as (
+    select * from {{ ref("raw_ethereum_blocks") }}
+    where {{ build_date_cte_filter('block_date', lookback_days=lookback_days) }}
+    -- Returns date filter on incremental, 1=1 on full-refresh
+)
+
+select * from source_data
+where {{ build_hash_based_filter('block_number', lookback_days=lookback_days) }}
+-- Returns hash check on incremental, 1=1 on full-refresh
 ```
+
+**Key improvements:**
+- No `{% if is_incremental() %}` wrappers needed
+- Macros handle all conditional logic internally
+- `get_lookback_days()` handles `test_mode` and `--full-refresh` automatically
 
 ### Unified Layer (Multi-Chain)
 
 ```sql
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 {% set force_full_chains = var('force_full_chains', []) %}
 
 {{ config(
@@ -427,7 +493,7 @@ select * from unified_blocks
 ### Decoded Events (with event forcing)
 
 ```sql
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 {% set force_full_chains = var('force_full_chains', []) %}
 {% set force_full_events = var('force_full_events', []) %}
 
@@ -437,6 +503,22 @@ select * from unified_blocks
         build_chain_event_date_pred_filter(lookback_days, force_full_chains, force_full_events)
     ]
 ) }}
+```
+
+### Important: Only Use in Incremental Models
+
+These macros are designed **exclusively for incremental models**. Do not use `get_lookback_days()` or filter macros in table/view materializations:
+
+```sql
+-- ❌ WRONG: Using date filter in a table materialization
+{{ config(materialized="table") }}
+select * from source
+where {{ build_date_cte_filter('block_date', lookback_days=get_lookback_days()) }}
+-- This would only load 3 days of data into the table!
+
+-- ✅ CORRECT: Table materializations load all data
+{{ config(materialized="table") }}
+select * from source
 ```
 
 ---

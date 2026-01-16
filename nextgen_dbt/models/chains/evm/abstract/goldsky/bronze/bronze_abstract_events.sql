@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="fact_events",
@@ -22,15 +22,8 @@
 
 with raw_events as (
     select * from {{ ref("raw_abstract_events") }}
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
-
-    {% endif %}
+    -- Gets 1=1 or input date filter depending on incremental strategy and lookback_days
 ),
 
 chain_assignment as (
@@ -108,13 +101,5 @@ final as (
 )
 
 select * from final
-{% if not is_incremental() %}
-
-where 1=1
-
-{% else %}
-
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash') }}
-
-{% endif %}
+where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
 

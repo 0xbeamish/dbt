@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="historical_metrics_date_adjusted",

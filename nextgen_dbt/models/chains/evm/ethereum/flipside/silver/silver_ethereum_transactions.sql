@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="fact_transactions",
@@ -24,38 +24,24 @@
 with bronze_transactions as (
     -- Reference: flipside/bronze/bronze_ethereum_transactions.sql
     select * from {{ ref("bronze_ethereum_transactions") }}
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
     ) }}
-
-    {% endif %}
+    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
 bronze_genesis as (
     -- Reference: flipside/bronze/bronze_ethereum_genesis_transactions.sql
     -- NOTE: Genesis transactions have a fixed date (2015-07-29) and should never be included in incremental runs
-    -- The date_based_incremental_filter will exclude them in incremental runs (they're from 2015, well before any recent data)
-    -- They will only be included during full refresh runs (when is_incremental() = false)
+    -- The date filter will exclude them in incremental runs (they're from 2015, well before any recent data)
+    -- They will only be included during full refresh runs (when lookback_days is none)
     select * from {{ ref("bronze_ethereum_genesis_transactions") }}
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
     ) }}
-
-    {% endif %}
+    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
 unified_txns as (
@@ -116,13 +102,6 @@ select
     current_timestamp::timestamp_ntz as updated_at,
     source_row_hash
 from unified_txns
-{% if not is_incremental() %}
-
-where 1=1
-
-{% else %}
-
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash') }}
-
-{% endif %}
+where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
+-- Returns hash check on incremental, 1=1 on --full-refresh
 

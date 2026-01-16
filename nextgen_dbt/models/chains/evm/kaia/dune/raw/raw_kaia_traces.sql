@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="fact_traces",
@@ -16,9 +16,9 @@
 
 -- RAW layer: Incremental table over Dune source with explicit type enforcement
 -- Explicitly list columns to prevent schema drift and force errors on upstream changes
--- Incremental: 5-day lookback to ensure data availability
--- Test mode: Use --vars '{"test_mode": true}' to limit data to trailing 14 days
---            Or override with --vars '{"test_mode": true, "test_start_date": "2024-01-01", "test_end_date": "2024-01-02"}'
+-- Incremental: Uses get_lookback_days() for consistent date filtering
+-- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
+-- Custom: Use --vars '{"lookback_days": 7}' to override window size
 
 
 -- Column order matches Dune traces table
@@ -65,16 +65,8 @@ select
     REVERT_REASON::varchar(16777216) as REVERT_REASON,
     BLOCK_DATE::date as BLOCK_DATE
 from {{ source("KAIA_DUNE", "traces") }}
-{% if not is_incremental() %}
-
-where 1=1
-
-{% else %}
-
 where {{ build_date_cte_filter(
     date_column='BLOCK_DATE',
     lookback_days=lookback_days
 ) }}
-
-{% endif %}
-  and {{ test_mode_filter(timestamp_column='BLOCK_DATE') }}
+-- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)

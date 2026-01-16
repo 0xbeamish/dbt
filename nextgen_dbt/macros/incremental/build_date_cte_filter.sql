@@ -3,29 +3,32 @@
     lookback_days=3
 ) %}
     {#-
-        Date-based incremental filtering using sysdate() (FILTER ONLY - no is_incremental).
+        Date-based incremental filtering using sysdate().
 
         Uses sysdate() as reference point for consistent, predictable behavior.
         CTE filters use exact lookback_days (no buffer) while predicate uses +1 buffer.
         This ensures predicate opens a slightly wider window for safe MERGE matching.
 
-        IMPORTANT: This macro does NOT check is_incremental(). The calling model must
-        wrap this in {% if is_incremental() %} to follow best practices.
+        When lookback_days is none (from get_lookback_days() on --full-refresh),
+        returns 1=1 to load all data.
 
         Args:
             date_column: Name of the date or timestamp column to filter on (default: 'block_date')
-            lookback_days: Number of days to look back (default: 3)
+            lookback_days: Number of days to look back, or none for all data (default: 3)
 
         Returns:
             SQL filter condition: date_column >= sysdate() - lookback_days
+            Or 1=1 when lookback_days is none
 
         Usage:
-            {% if is_incremental() %}
-                where {{ build_date_cte_filter('block_date', lookback_days=3) }}
-            {% endif %}
+            {% set lookback_days = get_lookback_days() %}
+            where {{ build_date_cte_filter('block_date', lookback_days=lookback_days) }}
 
         Example Output (lookback_days=3):
             block_date >= dateadd(day, -3, sysdate())
+
+        Example Output (lookback_days=none, i.e. --full-refresh):
+            1=1
 
         Safety Design:
             - CTE filter (source): Uses exact lookback_days
@@ -35,5 +38,9 @@
         For backfills after missed runs:
             dbt run --select model --vars '{"lookback_days": 30}'
     -#}
+    {%- if lookback_days is none -%}
+    1=1
+    {%- else -%}
     {{ date_column }} >= dateadd(day, -{{ lookback_days }}, sysdate())
+    {%- endif -%}
 {% endmacro %}

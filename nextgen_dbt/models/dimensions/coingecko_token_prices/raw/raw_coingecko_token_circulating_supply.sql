@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="coingecko_token_circulating_supply",
@@ -83,8 +83,6 @@ with parsed_json as (
         {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
 
         {% endif %}
-        -- Test mode protection: avoid processing 7.8GB of historical JSON during test builds
-        and {{ test_mode_filter('extraction_date', lookback_days=lookback_days) }}
 )
 
 -- Legacy: fact_coingecko_token.sql circulating_supply CTE (lines 30-39) - lateral flatten of data:circulating_supply

@@ -26,7 +26,7 @@
 
         Args:
             fact_type: Type of fact table ('blocks', 'events', 'traces', 'transactions')
-            lookback_days: Number of days to look back (default: uses var('lookback_days'))
+            lookback_days: Number of days to look back (default: uses get_lookback_days())
             force_full_chains: List of chain names to force full reprocessing (default: uses var('force_full_chains'))
 
         Returns:
@@ -38,7 +38,7 @@
             )
     -#}
     {% set evm_chains = var('evm_chains', []) %}
-    {% set actual_lookback_days = lookback_days if lookback_days is not none else var('lookback_days', 3) %}
+    {% set actual_lookback_days = lookback_days if lookback_days is not none else get_lookback_days() %}
     {% set actual_force_chains = force_full_chains if force_full_chains|length > 0 else var('force_full_chains', []) %}
 
     {% if evm_chains|length == 0 %}
@@ -145,14 +145,10 @@
             'INCREMENTAL' as _dbt_load_type
             {% endif %}
         from {{ ref(model_name) }} {{ table_alias }}
-        {% if not is_incremental() %}
-        where 1=1  -- Full refresh: all data
-        {% else %}
-            {% if is_new_chain or is_forced_chain %}
+        {% if is_new_chain or is_forced_chain %}
         where 1=1  -- New chain or forced: full load (all historical data)
-            {% else %}
-        where {{ build_chain_date_cte_filter(actual_lookback_days, [], table_alias) }}  -- Incremental: lookback window only
-            {% endif %}
+        {% else %}
+        where {{ build_chain_date_cte_filter(actual_lookback_days, [], table_alias) }}  -- Returns date filter or 1=1 if lookback_days is none
         {% endif %}
 
         {% if not loop.last %}

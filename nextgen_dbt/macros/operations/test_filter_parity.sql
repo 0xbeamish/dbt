@@ -153,12 +153,23 @@
         {% set simple_pred_result = build_date_pred_filter(lookback_days, 'block_date') %}
         {% set simple_cte_result = build_date_cte_filter('block_date', lookback_days) %}
         
+        {# Test none case (full-refresh behavior) #}
+        {% set none_pred_result = build_date_pred_filter(none, 'block_date') %}
+        {% set none_cte_result = build_date_cte_filter('block_date', none) %}
+        
         {{ log("PREDICATE (build_date_pred_filter):", info=true) }}
         {{ log("  " ~ simple_pred_result, info=true) }}
         {{ log("", info=true) }}
         
         {{ log("CTE FILTER (build_date_cte_filter):", info=true) }}
         {{ log("  " ~ simple_cte_result | trim, info=true) }}
+        {{ log("", info=true) }}
+        
+        {{ log("FULL-REFRESH BEHAVIOR (lookback_days=none):", info=true) }}
+        {{ log("  PREDICATE: " ~ none_pred_result, info=true) }}
+        {{ log("  CTE FILTER: " ~ none_cte_result | trim, info=true) }}
+        {% set none_handled_correctly = none_pred_result == "1=1" and none_cte_result | trim == "1=1" %}
+        {{ log("  " ~ ("✅ Both return 1=1 (correct)" if none_handled_correctly else "❌ Incorrect handling"), info=true) }}
         {{ log("", info=true) }}
         
         {# Verify safety buffer pattern: pred = +1, cte = exact #}
@@ -172,11 +183,12 @@
         {{ log("    " ~ ("✅" if simple_cte_has_correct else "❌"), info=true) }}
         {{ log("", info=true) }}
         
-        {% if simple_pred_has_correct and simple_cte_has_correct %}
+        {% if simple_pred_has_correct and simple_cte_has_correct and none_handled_correctly %}
             {{ log("✅ SAFETY BUFFER: Predicate is 1 day wider than CTE filter", info=true) }}
+            {{ log("✅ FULL-REFRESH: Both filters return 1=1 when lookback_days is none", info=true) }}
             {% do results.append({"test": "date_buffer", "passed": true}) %}
         {% else %}
-            {{ log("❌ MISMATCH: Safety buffer pattern not met", info=true) }}
+            {{ log("❌ MISMATCH: Safety buffer pattern not met or full-refresh handling incorrect", info=true) }}
             {% do results.append({"test": "date_buffer", "passed": false}) %}
         {% endif %}
         {{ log("", info=true) }}

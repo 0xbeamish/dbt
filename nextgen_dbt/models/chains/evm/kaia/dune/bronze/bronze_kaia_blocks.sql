@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="fact_blocks",
@@ -23,18 +23,11 @@
 with raw_blocks as (
     select * from {{ ref("raw_kaia_blocks") }}
     -- Use DATE (DATE column) - easier and computed upstream
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(
         date_column='DATE',
         lookback_days=lookback_days
     ) }}
-
-    {% endif %}
+    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ), 
 
 chain_assignment as (
@@ -135,13 +128,6 @@ select
 -- Hash-based filter below handles change detection
 from raw_blocks rb
 cross join chain_assignment c
-{% if not is_incremental() %}
-
-where 1=1
-
-{% else %}
-
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash') }}
-
-{% endif %}
+where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
+-- Returns hash check on incremental, 1=1 on --full-refresh
 

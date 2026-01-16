@@ -1,4 +1,4 @@
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     alias="coingecko_metrics_snapshots",
@@ -69,8 +69,6 @@ with parsed_json as (
         {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
 
         {% endif %}
-        -- Test mode protection: avoid processing 7.8GB of historical JSON during test builds
-        and {{ test_mode_filter('extraction_date', lookback_days=lookback_days) }}
 )
 
 select

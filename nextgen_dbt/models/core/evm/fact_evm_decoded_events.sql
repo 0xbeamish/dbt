@@ -1,5 +1,5 @@
 {# Set configuration variables #}
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 {% set decode_udf_version = var('decode_udf_version', 'v5.0') %}
 {% set force_full_chains = var('force_full_chains', []) %}
 {% set force_full_events = var('force_full_events', []) %}

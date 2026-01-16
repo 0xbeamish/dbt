@@ -8,7 +8,7 @@ This document provides practical guidance for implementing and maintaining incre
 
 | Layer | Strategy | Predicate Macro | CTE Macro | Lookback |
 |-------|----------|-----------------|-----------|----------|
-| **RAW** | Date-based | `build_date_pred_filter` | `build_date_cte_filter` | 3-5 days |
+| **RAW** | Date-based | `build_date_pred_filter` | `build_date_cte_filter` | 3 days |
 | **BRONZE** | Date + Hash | `build_date_pred_filter` | `build_date_cte_filter` + `build_hash_based_filter` | 3 days |
 | **SILVER** | Date + Hash | `build_date_pred_filter` | `build_date_cte_filter` + `build_hash_based_filter` | 3 days |
 | **GOLD** | **VIEW** | N/A | N/A | N/A |
@@ -16,9 +16,34 @@ This document provides practical guidance for implementing and maintaining incre
 | **CORE** | Chain-Event | `build_chain_event_date_pred_filter` | `build_chain_event_date_cte_filter` | 3 days |
 
 **Key Design:**
+- Use `get_lookback_days()` to get the effective lookback (handles test_mode and full-refresh)
 - Gold layer is materialized as **views** (not incremental tables)
 - Silver handles all incremental logic and clustering
 - All filters use `sysdate()` for predictable, prescriptive behavior
+- **No `is_incremental()` wrappers needed** - macros handle this internally
+
+---
+
+## Lookback Days: Single Source of Truth
+
+All models use `get_lookback_days()` to determine the effective lookback window:
+
+```sql
+{% set lookback_days = get_lookback_days() %}
+```
+
+**Behavior by command:**
+
+| Command | `lookback_days` | Behavior |
+|---------|-----------------|----------|
+| `dbt run` | 3 | Normal incremental (3-day window) |
+| `dbt run --vars '{"test_mode": true}'` | 1 | Quick dev run (1-day window) |
+| `dbt run --vars '{"lookback_days": 7}'` | 7 | Custom window (explicit wins) |
+| `dbt run --full-refresh` | `none` | All data (table recreated) |
+| `dbt run --full-refresh --vars '{"lookback_days": 30}'` | 30 | Limited full refresh (30 days) |
+| `dbt run --full-refresh --vars '{"test_mode": true}'` | 1 | Quick full refresh (1 day) |
+
+When `lookback_days` is `none`, all filter macros return `1=1` (no filtering).
 
 ---
 
@@ -57,7 +82,7 @@ All macros use `sysdate()` instead of `max(date) from target` because:
 ### Implementation
 
 ```sql
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     materialized="incremental",
@@ -70,24 +95,28 @@ All macros use `sysdate()` instead of `max(date) from target` because:
 
 select *
 from {{ source("ETHEREUM_FLIPSIDE", "fact_blocks") }}
-{% if is_incremental() %}
-    where {{ build_date_cte_filter('block_timestamp', lookback_days) }}
-{% endif %}
-and {{ test_mode_filter() }}
+where {{ build_date_cte_filter('block_timestamp', lookback_days=lookback_days) }}
+-- Returns date filter on incremental, 1=1 on full-refresh
 ```
 
 ### How It Works
 
-**Full Refresh:**
+**Full Refresh (`--full-refresh` with no vars):**
 ```sql
--- No date filtering (test_mode_filter may still apply)
-where 1=1 and {{ test_mode_filter() }}
+-- lookback_days = none, all macros return 1=1
+where 1=1
 ```
 
 **Incremental Run:**
 ```sql
 -- Predicate scans: block_timestamp >= sysdate() - 4 days (target)
 -- CTE filters: block_timestamp >= sysdate() - 3 days (source)
+```
+
+**Test Mode (`--vars '{"test_mode": true}'`):**
+```sql
+-- Predicate scans: block_timestamp >= sysdate() - 2 days (target)
+-- CTE filters: block_timestamp >= sysdate() - 1 day (source)
 ```
 
 ### Pros & Cons
@@ -97,6 +126,7 @@ where 1=1 and {{ test_mode_filter() }}
 | ✅ Simple implementation | ❌ Reprocesses ALL records in window |
 | ✅ Fast (no hash computation) | ❌ Less efficient than hash-based |
 | ✅ Works with any unique key | ❌ Can't detect changes outside window |
+| ✅ No `is_incremental()` wrappers | |
 
 ---
 
@@ -110,7 +140,7 @@ where 1=1 and {{ test_mode_filter() }}
 ### Implementation
 
 ```sql
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 
 {{ config(
     materialized="incremental",
@@ -124,9 +154,8 @@ where 1=1 and {{ test_mode_filter() }}
 
 with raw_events as (
     select * from {{ ref("raw_ethereum_events") }}
-    {% if is_incremental() %}
-        where {{ build_date_cte_filter('block_timestamp', lookback_days) }}
-    {% endif %}
+    where {{ build_date_cte_filter('block_timestamp', lookback_days=lookback_days) }}
+    -- Returns date filter on incremental, 1=1 on full-refresh
 ),
 
 chain_assignment as (
@@ -152,13 +181,12 @@ events_with_hash as (
 )
 
 select * from events_with_hash
-{% if is_incremental() %}
-    where {{ build_hash_based_filter(
-        ['transaction_hash', 'event_index'],
-        hash_column='source_row_hash',
-        lookback_days=lookback_days
-    ) }}
-{% endif %}
+where {{ build_hash_based_filter(
+    ['transaction_hash', 'event_index'],
+    hash_column='source_row_hash',
+    lookback_days=lookback_days
+) }}
+-- Returns hash check on incremental, 1=1 on full-refresh
 ```
 
 ### How It Works
@@ -316,15 +344,13 @@ select * from {{ ref("silver_ethereum_transactions") }}
 
 **Common Causes:**
 
-1. **Missing `is_incremental()` check:**
+1. **Not using `get_lookback_days()`:**
 ```sql
--- ❌ Wrong
-where {{ build_date_cte_filter('block_date', 3) }}
+-- ❌ Wrong (hardcoded default)
+{% set lookback_days = var('lookback_days', 3) %}
 
--- ✅ Correct
-{% if is_incremental() %}
-    where {{ build_date_cte_filter('block_date', 3) }}
-{% endif %}
+-- ✅ Correct (respects test_mode and full-refresh)
+{% set lookback_days = get_lookback_days() %}
 ```
 
 2. **Wrong unique_key:**
@@ -334,6 +360,18 @@ unique_key=["transaction_hash", "source_row_hash"]
 
 -- ✅ Correct
 unique_key=["transaction_hash", "event_index"]
+```
+
+3. **Using filter macros in non-incremental models:**
+```sql
+-- ❌ Wrong (table materialization with date filter = only 3 days!)
+{{ config(materialized="table") }}
+select * from source
+where {{ build_date_cte_filter('block_date', lookback_days=lookback_days) }}
+
+-- ✅ Correct (table materializations should not use these macros)
+{{ config(materialized="table") }}
+select * from source
 ```
 
 ### Issue: Hash filter not skipping records
@@ -354,8 +392,8 @@ md5(concat_ws('|', field1, field2))
 -- ❌ Wrong (scans entire target)
 where (pk, hash) not in (select pk, hash from {{ this }})
 
--- ✅ Correct (date-scoped)
-where {{ build_hash_based_filter('pk', lookback_days=3) }}
+-- ✅ Correct (date-scoped, with lookback_days)
+where {{ build_hash_based_filter('pk', lookback_days=lookback_days) }}
 ```
 
 ### Issue: New chain not getting full load
@@ -394,8 +432,10 @@ vars:
 - [ ] Support `force_full_chains` variable
 
 ### Testing
-- [ ] Use `test_mode_filter` in RAW layer
-- [ ] Verify with `--vars '{"test_mode": true}'`
+- [ ] Use `get_lookback_days()` in all incremental models
+- [ ] Verify dev runs with `--vars '{"test_mode": true}'` (1-day window)
+- [ ] Verify full-refresh loads all data: `--full-refresh`
+- [ ] Verify limited full-refresh: `--full-refresh --vars '{"lookback_days": 30}'`
 - [ ] Run `test_filter_parity` operation
 
 ---
