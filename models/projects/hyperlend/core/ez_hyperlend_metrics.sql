@@ -62,7 +62,6 @@ SELECT
 
     -- Fee Data
     , hyperlend_key_lending_metrics.interest_rate_fees AS lending_interest_fees
-    , hyperlend_key_lending_metrics.supply_side_deposit_revenue AS deposit_fees
     , hyperlend_liquidation_data.liquidation_fee AS liquidation_fees
     , hyperlend_key_lending_metrics.reserve_factor_revenue AS reserve_factor_fees
     , COALESCE(hyperlend_key_lending_metrics.interest_rate_fees, 0)

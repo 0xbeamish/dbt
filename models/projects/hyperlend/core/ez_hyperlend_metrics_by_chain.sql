@@ -20,8 +20,7 @@ SELECT
     , tvl
     , lending_liquidations
     , lending_liquidation_bonus
-    , interest_rate_fees
-    , deposit_fees
+    , lending_interest_fees
     , liquidation_fees
     , reserve_factor_fees
     , fees

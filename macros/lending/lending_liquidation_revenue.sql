@@ -77,14 +77,14 @@ select
     , user
     , collateral_asset
     , liquidated_collateral_amount as liquidated_collateral_amount_native
-    , liquidated_collateral_amount/pow(10, collateral_price.decimals) as liquidated_collateral_amount_nominal
+    , liquidated_collateral_amount/pow(10, COALESCE(collateral_price.decimals, 18)) as liquidated_collateral_amount_nominal
     , liquidated_collateral_amount_nominal * collateral_price.price as liquidated_collateral_amount_usd
     , collateral_price.price as collateral_price
     , collateral_price.decimals as collateral_decimals
     , collateral_price.symbol as collateral_symbol
     , debt_asset
     , debt_to_cover as debt_to_cover_native
-    , debt_to_cover / pow(10, debt_price.decimals) as debt_to_cover_nominal
+    , debt_to_cover / pow(10, COALESCE(debt_price.decimals, 18)) as debt_to_cover_nominal
     , debt_to_cover_nominal * debt_price.price as debt_to_cover_usd
     , debt_price.price as debt_price
     , debt_price.decimals as debt_decimals

@@ -5,7 +5,7 @@ with decoded_logs as (
         , contract_address
         , event_name
         , decoded_log
-    {% if chain in ['plasma', 'linea', 'hyperevm'] %}
+    {% if chain in ['plasma', 'linea', 'hyperevm', 'ink'] %}
     from {{ ref('fact_' ~ chain ~ '_decoded_events') }}
     {% else %}
     from
