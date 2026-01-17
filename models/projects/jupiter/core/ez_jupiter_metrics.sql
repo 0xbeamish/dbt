@@ -89,7 +89,6 @@ select
             sum(balance) as perp_tvl
         from {{ ref("fact_jupiter_perps_tvl") }}
         where balance > 2 and balance is not null
-        and contract_address not ilike '%solana%' -- Perps holds WSOL not SOL, but there's a bug in the balances table that includes both WSOL and SOL
         group by date
 )
 , lst_tvl as (
@@ -194,7 +193,7 @@ select
     , lm.supply as lending_deposits
     , lm.borrow as lending_loans
 
-    , tvl.lend_tvl as lend_tvl
+    , tvl.lend_tvl as lending_tvl
     , tvl.perp_tvl
     , tvl.lst_tvl
     , tvl.tvl

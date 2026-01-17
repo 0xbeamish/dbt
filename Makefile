@@ -61,3 +61,7 @@ build_dev_schema_target:
 	rm -rf manifests/
 %:
 	@:
+
+
+make refresh_manual_labels:
+	dbt build -s dim_global_labeled_addresses dim_all_addresses_labeled_gold dim_all_addresses_labeled_silver --target prod
