@@ -89,6 +89,8 @@ select
         coalesce(bt.builder_censors, 'Non-Censoring') as builder_censors,
         coalesce(bt.builder_entity, 'Unknown') as builder_entity,
         coalesce(bt.builder_category, 'Block Proposer') as builder_category,
+        -- Computed metrics
+        rb.gas_used * rb.base_fee_per_gas as block_burn,
         -- Metadata
         'flipside' as source_system,
         current_timestamp::timestamp_ntz as ingested_at,

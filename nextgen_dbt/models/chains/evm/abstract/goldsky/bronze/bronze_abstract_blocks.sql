@@ -18,11 +18,10 @@
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing
 -- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
 
-
 with raw_blocks as (
     select * from {{ ref("raw_abstract_blocks") }}
     where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
-    -- Gets 1=1 or input date filter depending on incremental strategy and lookback_days
+    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
 chain_assignment as (
@@ -34,86 +33,70 @@ chain_assignment as (
     from {{ ref("gold_chains_metadata") }}
     where chain = 'abstract'
         and is_current = true
+),
+
+-- Apply hex conversions once for reuse in output columns, computed metrics, and hash
+converted_blocks as (
+    select
+        -- Pass through raw columns
+        rb.number,
+        rb.hash,
+        rb.block_timestamp,
+        rb.transaction_count,
+        rb.miner,
+        rb.extra_data,
+        rb.parent_hash,
+        rb.sha3_uncles,
+        rb.state_root,
+        rb.logs_bloom,
+        -- Convert hex strings to numbers (computed once, reused below)
+        {{ goldsky_hex_to_number('rb.size') }}::number(38,0) as size_converted,
+        {{ goldsky_hex_to_number('rb.gas_used') }}::number(38,0) as gas_used_converted,
+        {{ goldsky_hex_to_number('rb.gas_limit') }}::number(38,0) as gas_limit_converted,
+        {{ goldsky_hex_to_number('rb.base_fee_per_gas') }}::number(38,0) as base_fee_per_gas_converted,
+        {{ goldsky_hex_to_number('rb.difficulty') }}::number(38,0) as difficulty_converted,
+        {{ goldsky_hex_to_number('rb.nonce') }}::number(38,0) as nonce_converted
+    from raw_blocks rb
 )
 
 select
     -- Schema alignment: Map Goldsky columns to standardized schema
-    rb.number::number(38,0) as block_number,
-    rb.hash::varchar(16777216) as block_hash,
-    rb.block_timestamp::timestamp_ntz as block_timestamp,
-    rb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-    rb.transaction_count::number(38,0) as tx_count,  -- Standardized naming
-    -- Handle hex strings (0x prefix) and decimal strings for size
-    coalesce(
-        case
-            when rb.size is null or trim(rb.size) = '' then null
-            when upper(trim(rb.size)) like '0X%' then try_to_number(trim(rb.size), 16)
-            else try_cast(trim(rb.size) as number)
-        end,
-        0
-    )::number(38,0) as size,
-    -- Address normalization: lowercase miner address
-    lower(rb.miner)::varchar(16777216) as miner,
-    rb.extra_data::varchar(16777216) as extra_data,
-    rb.parent_hash::varchar(16777216) as parent_hash,
-    -- Handle hex strings (0x prefix) and decimal strings for gas_used
-    -- try_cast() doesn't handle hex strings, so we need to handle both cases
-    coalesce(
-        case
-            when rb.gas_used is null or trim(rb.gas_used) = '' then null
-            when upper(trim(rb.gas_used)) like '0X%' then try_to_number(trim(rb.gas_used), 16)
-            else try_cast(trim(rb.gas_used) as number)
-        end,
-        0
-    )::number(38,0) as gas_used,
-    -- Handle hex strings (0x prefix) and decimal strings for gas_limit
-    coalesce(
-        case
-            when rb.gas_limit is null or trim(rb.gas_limit) = '' then null
-            when upper(trim(rb.gas_limit)) like '0X%' then try_to_number(trim(rb.gas_limit), 16)
-            else try_cast(trim(rb.gas_limit) as number)
-        end,
-        0
-    )::number(38,0) as gas_limit,
-    -- base_fee_per_gas: Goldsky provides as string, handle hex strings (0x prefix) and decimal
-    coalesce(
-        case
-            when rb.base_fee_per_gas is null or trim(rb.base_fee_per_gas) = '' then null
-            when upper(trim(rb.base_fee_per_gas)) like '0X%' then try_to_number(trim(rb.base_fee_per_gas), 16)
-            else try_cast(trim(rb.base_fee_per_gas) as number)
-        end,
-        0
-    )::number(38,0) as base_fee_per_gas,
+    cb.number::number(38,0) as block_number,
+    cb.hash::varchar(16777216) as block_hash,
+    cb.block_timestamp::timestamp_ntz as block_timestamp,
+    cb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
+    cb.transaction_count::number(38,0) as tx_count,  -- Standardized naming
+    cb.size_converted as size,
+    lower(cb.miner)::varchar(16777216) as miner,  -- Address normalization: lowercase
+    cb.extra_data::varchar(16777216) as extra_data,
+    cb.parent_hash::varchar(16777216) as parent_hash,
+    cb.gas_used_converted as gas_used,
+    cb.gas_limit_converted as gas_limit,
+    cb.base_fee_per_gas_converted as base_fee_per_gas,
     null::number(38,0) as blob_gas_used,  -- Not provided by Goldsky
     null::number(38,0) as excess_blob_gas,  -- Not provided by Goldsky
-    -- Handle hex strings (0x prefix) and decimal strings for difficulty
-    coalesce(
-        case
-            when rb.difficulty is null or trim(rb.difficulty) = '' then null
-            when upper(trim(rb.difficulty)) like '0X%' then try_to_number(trim(rb.difficulty), 16)
-            else try_cast(trim(rb.difficulty) as number)
-        end,
-        0
-    )::number(38,0) as difficulty,
-    rb.sha3_uncles::varchar(16777216) as sha3_uncles,
+    cb.difficulty_converted as difficulty,
+    cb.sha3_uncles::varchar(16777216) as sha3_uncles,
     null::variant as uncle_blocks,  -- Not provided by Goldsky
-    -- Convert nonce (hex string with 0x prefix) to number to match Ethereum/Kaia schema
-    coalesce(
-        case
-            when rb.nonce is null or trim(rb.nonce) = '' then null
-            when upper(trim(rb.nonce)) like '0X%' then try_to_number(trim(rb.nonce), 16)
-            else try_cast(trim(rb.nonce) as number)
-        end,
-        0
-    )::number(38,0) as nonce,
+    cb.nonce_converted as nonce,
     null::varchar(16777216) as receipts_root,  -- Not provided by Goldsky
-    rb.state_root::varchar(16777216) as state_root,
+    cb.state_root::varchar(16777216) as state_root,
     null::varchar(16777216) as transactions_root,  -- Not provided by Goldsky
-    rb.logs_bloom::varchar(16777216) as logs_bloom,
+    cb.logs_bloom::varchar(16777216) as logs_bloom,
     null::varchar(16777216) as parent_beacon_block_root,  -- Not provided by Goldsky (Ethereum-specific)
     null::variant as withdrawals,  -- Not provided by Goldsky
     null::varchar(16777216) as withdrawals_root,  -- Not provided by Goldsky
     null::varchar(16777216) as requests_hash,  -- Not provided by Goldsky
+    -- Schema alignment: Add null columns for Ethereum-specific fields (matches Silver/Gold schema)
+    null::varchar(16777216) as network,  -- Not provided by Goldsky (defaults to 'mainnet' conceptually)
+    null::varchar(16777216) as mix_hash,  -- Not provided by Goldsky
+    -- Builder enrichment (Ethereum-specific, NULL for Abstract)
+    null::varchar(16777216) as builder_name,
+    null::varchar(16777216) as builder_censors,
+    null::varchar(16777216) as builder_entity,
+    null::varchar(16777216) as builder_category,
+    -- Computed metrics: uses pre-converted values (single source of truth)
+    cb.gas_used_converted * cb.base_fee_per_gas_converted as block_burn,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering
@@ -123,44 +106,22 @@ select
     current_timestamp::timestamp_ntz as ingested_at,
     current_timestamp::timestamp_ntz as updated_at,
     -- Row hash: Hash only mutable/correctable fields for change detection
+    -- Uses pre-converted values to guarantee consistency with output columns
     -- Excluded: Immutable blockchain data (block_number, block_hash, timestamps, merkle roots, header fields), metadata (ingested_at, updated_at, computed fields)
     -- Included: Mutable content (tx_count, gas_used/limit, size, miner, base_fee_per_gas, blob gas fields)
     md5(concat_ws('|',
-        coalesce(rb.transaction_count::varchar, ''),
-        coalesce(coalesce(
-            case
-                when upper(trim(rb.gas_used)) like '0X%' then try_to_number(trim(rb.gas_used), 16)
-                else try_cast(trim(rb.gas_used) as number)
-            end,
-            0
-        )::varchar, ''),
-        coalesce(coalesce(
-            case
-                when upper(trim(rb.gas_limit)) like '0X%' then try_to_number(trim(rb.gas_limit), 16)
-                else try_cast(trim(rb.gas_limit) as number)
-            end,
-            0
-        )::varchar, ''),
-        coalesce(coalesce(
-            case
-                when upper(trim(rb.size)) like '0X%' then try_to_number(trim(rb.size), 16)
-                else try_cast(trim(rb.size) as number)
-            end,
-            0
-        )::varchar, ''),
-        coalesce(lower(rb.miner), ''),
-        coalesce(coalesce(
-            case
-                when upper(trim(rb.base_fee_per_gas)) like '0X%' then try_to_number(trim(rb.base_fee_per_gas), 16)
-                else try_cast(trim(rb.base_fee_per_gas) as number)
-            end,
-            0
-        )::varchar, '')
+        coalesce(cb.transaction_count::varchar, ''),
+        coalesce(cb.gas_used_converted::varchar, ''),
+        coalesce(cb.gas_limit_converted::varchar, ''),
+        coalesce(cb.size_converted::varchar, ''),
+        coalesce(lower(cb.miner), ''),
+        coalesce(cb.base_fee_per_gas_converted::varchar, '')
     )) as source_row_hash
 -- Reference: goldsky/raw/raw_abstract_blocks.sql
 -- Date-based incremental filter applied on source (raw_blocks CTE) for performance
 -- Hash-based filter below handles change detection
-from raw_blocks rb
+from converted_blocks cb
 cross join chain_assignment c
 where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
+-- Returns hash check on incremental, 1=1 on --full-refresh
 

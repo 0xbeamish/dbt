@@ -16,14 +16,25 @@
     schema="ABSTRACT"
 ) }}
 
--- Silver layer: VM-agnostic event schema
--- Reads from Bronze, enriches with transaction addresses, recomputes row_hash
+-- Silver layer: ACTIVE for Abstract events (exception to optimization pattern)
 -- Goldsky does NOT provide tx_from/tx_to in logs (unlike Dune), so we join to transactions
+-- See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
 
 
 with bronze_events as (
     -- Reference: goldsky/bronze/bronze_abstract_events.sql
     select * from {{ ref("bronze_abstract_events") }}
+    where {{ build_date_cte_filter(
+        date_column='block_date',
+        lookback_days=lookback_days
+    ) }}
+    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
+),
+
+bronze_transactions as (
+    -- Reference: goldsky/bronze/bronze_abstract_transactions.sql
+    -- Filter transactions to same date range as events for efficient join
+    select * from {{ ref("bronze_abstract_transactions") }}
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
@@ -50,8 +61,8 @@ events_enriched as (
         e.topic_3,
         e.data,
         e.event_removed,
-        null::varchar(16777216) as origin_function_signature,  -- Goldsky doesn't provide (schema alignment)
-        null::boolean as tx_succeeded,  -- Goldsky doesn't provide (schema alignment)
+        e.origin_function_signature,  -- From Bronze (null for Goldsky)
+        e.tx_succeeded,  -- From Bronze (null for Goldsky)
         e.topic_data,  -- Computed column from Bronze
         lower(t.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
         lower(t.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
@@ -67,7 +78,7 @@ events_enriched as (
         )) as source_row_hash,  -- Recomputed Silver hash including tx_to_address and tx_from_address
         current_timestamp::timestamp_ntz as updated_at
     from bronze_events e
-    inner join {{ ref("silver_abstract_transactions") }} t
+    inner join bronze_transactions t
         on e.transaction_hash = t.transaction_hash
         and e.block_number = t.block_number
 )

@@ -16,9 +16,10 @@
     schema="ETHEREUM"
 ) }}
 
--- Silver layer: Standardized transactions (includes genesis + regular transactions)
--- Schema standardization done 100% in Bronze layer
--- Silver only unions bronze tables and adds chain/chain_id metadata
+-- Silver layer: ACTIVE for Ethereum transactions (exception to optimization pattern)
+-- Reason: Unions bronze_ethereum_transactions with bronze_ethereum_genesis_transactions
+-- Genesis transactions are from 2015-07-29 (8,893 rows) and only included on full refresh
+-- See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
 
 
 with bronze_transactions as (
@@ -31,25 +32,21 @@ with bronze_transactions as (
     -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
+{% if not is_incremental() %}
 bronze_genesis as (
     -- Reference: flipside/bronze/bronze_ethereum_genesis_transactions.sql
-    -- NOTE: Genesis transactions have a fixed date (2015-07-29) and should never be included in incremental runs
-    -- The date filter will exclude them in incremental runs (they're from 2015, well before any recent data)
-    -- They will only be included during full refresh runs (when lookback_days is none)
+    -- Genesis transactions are from 2015-07-29 (8,893 rows)
+    -- Only included on full refresh - skip on incremental runs for efficiency
     select * from {{ ref("bronze_ethereum_genesis_transactions") }}
-    where {{ build_date_cte_filter(
-        date_column='block_date',
-        lookback_days=lookback_days
-    ) }}
-    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
+{% endif %}
 
 unified_txns as (
-    -- Union all bronze tables (schemas aligned in Bronze layer)
-    -- Use SELECT * since schemas are standardized in Bronze
     select * from bronze_transactions
+    {% if not is_incremental() %}
     union all
     select * from bronze_genesis
+    {% endif %}
 )
 
 select

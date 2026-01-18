@@ -2,8 +2,9 @@ version: 2
 
 models:
   - name: silver_ethereum_blocks
-    description: "Silver layer for Ethereum blocks - adds chain/chain_id metadata and computed block_burn metric"
+    description: "DISABLED - Silver layer stubbed as optimization. Gold now references Bronze directly. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
     config:
+      enabled: false
       materialized: incremental
       unique_key: ["block_number"]
       incremental_strategy: merge
@@ -149,7 +150,7 @@ models:
         data_type: varchar(32)
 
   - name: silver_ethereum_transactions
-    description: "Silver layer for Ethereum transactions - unions regular and genesis transactions, adds chain/chain_id metadata"
+    description: "ACTIVE - Silver layer for Ethereum transactions. Exception to optimization pattern: unions bronze_ethereum_transactions with bronze_ethereum_genesis_transactions. Genesis transactions are from 2015-07-29 (8,893 rows) and only included on full refresh. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
     config:
       materialized: incremental
       unique_key: ["transaction_hash"]
@@ -300,8 +301,9 @@ models:
         data_type: varchar(32)
 
   - name: silver_ethereum_events
-    description: "Silver layer for Ethereum events - adds chain/chain_id metadata, ready for EVM unified layer"
+    description: "DISABLED - Silver layer stubbed as optimization. Gold now references Bronze directly. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
     config:
+      enabled: false
       materialized: incremental
       unique_key: ["transaction_hash", "event_index"]
       incremental_strategy: merge
@@ -418,8 +420,9 @@ models:
         data_type: varchar(32)
 
   - name: silver_ethereum_traces
-    description: "Silver layer for Ethereum traces - adds chain/chain_id metadata, ready for EVM unified layer"
+    description: "DISABLED - Silver layer stubbed as optimization. Gold now references Bronze directly. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
     config:
+      enabled: false
       materialized: incremental
       unique_key: ["transaction_hash", "trace_index"]
       incremental_strategy: merge

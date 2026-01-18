@@ -83,6 +83,8 @@ select
     null::varchar(16777216) as builder_censors,
     null::varchar(16777216) as builder_entity,
     null::varchar(16777216) as builder_category,
+    -- Computed metrics
+    rb.GAS_USED * rb.BASE_FEE_PER_GAS as block_burn,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering
