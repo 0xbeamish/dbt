@@ -1,6 +1,8 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["transaction_hash", "event_index", "action"],
+        incremental_strategy="merge",
         snowflake_warehouse="MORPHO",
     )
 }}
@@ -27,6 +29,7 @@ with agg as (
 select
     block_timestamp,
     transaction_hash,
+    event_index,
     chain,
     id,
     usr,

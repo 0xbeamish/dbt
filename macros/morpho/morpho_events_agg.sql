@@ -53,7 +53,8 @@ supply_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      s.transaction_hash              AS hash
+      s.transaction_hash              AS hash,
+      s.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_Supply') }} s
   JOIN blue_market bm ON LOWER(s.market_id) = bm.id
 
@@ -68,7 +69,8 @@ supply_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      w.transaction_hash              AS hash
+      w.transaction_hash              AS hash,
+      w.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_Withdraw') }} w
   JOIN blue_market bm ON LOWER(w.market_id) = bm.id
 ),
@@ -83,7 +85,8 @@ supply_interests AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      a.transaction_hash               AS hash
+      a.transaction_hash               AS hash,
+      a.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_AccrueInterest') }} a
   JOIN blue_market bm ON LOWER(a.market_id) = bm.id
 ),
@@ -99,7 +102,8 @@ borrow_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      b.transaction_hash              AS hash
+      b.transaction_hash              AS hash,
+      b.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_Borrow') }} b
   JOIN blue_market bm ON LOWER(b.market_id) = bm.id
 
@@ -114,7 +118,8 @@ borrow_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      r.transaction_hash              AS hash
+      r.transaction_hash              AS hash,
+      r.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_Repay') }} r
   JOIN blue_market bm ON LOWER(r.market_id) = bm.id
 ),
@@ -130,7 +135,8 @@ borrow_interests AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      a.transaction_hash               AS hash
+      a.transaction_hash               AS hash,
+      a.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_AccrueInterest') }} a
   JOIN blue_market bm ON LOWER(a.market_id) = bm.id
 ),
@@ -144,7 +150,8 @@ collat_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      sc.transaction_hash             AS hash
+      sc.transaction_hash             AS hash,
+      sc.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_SupplyCollateral') }} sc
   JOIN blue_market bm ON LOWER(sc.market_id) = bm.id
 
@@ -158,7 +165,8 @@ collat_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      wc.transaction_hash             AS hash
+      wc.transaction_hash             AS hash,
+      wc.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_WithdrawCollateral') }} wc
   JOIN blue_market bm ON LOWER(wc.market_id) = bm.id
 ),
@@ -173,7 +181,8 @@ liquidations_repay_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      l.transaction_hash              AS hash
+      l.transaction_hash              AS hash,
+      l.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_Liquidate') }} l
   JOIN blue_market bm ON LOWER(l.market_id) = bm.id
   WHERE l.repaid_assets_amount IS NOT NULL
@@ -189,7 +198,8 @@ liquidations_withdraw_collateral_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      l.transaction_hash               AS hash
+      l.transaction_hash               AS hash,
+      l.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_Liquidate') }} l
   JOIN blue_market bm ON LOWER(l.market_id) = bm.id
   WHERE l.seized_assets_amount IS NOT NULL
@@ -205,7 +215,8 @@ liquidations_bad_debt_interactions AS (
       bm.loan_token,
       bm.collateral_token,
       bm.lltv,
-      l.transaction_hash              AS hash
+      l.transaction_hash              AS hash,
+      l.event_index
   FROM {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_Liquidate') }} l
   JOIN blue_market bm ON LOWER(l.market_id) = bm.id
   WHERE l.bad_debt_assets_amount IS NOT NULL
@@ -225,6 +236,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'borrow' AS action
   FROM borrow_interactions
 
@@ -240,6 +252,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'borrow interest' AS action
   FROM borrow_interests
 
@@ -255,6 +268,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'collat' AS action
   FROM collat_interactions
 
@@ -270,6 +284,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'supply' AS action
   FROM supply_interactions
 
@@ -285,6 +300,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'supply interest' AS action
   FROM supply_interests
 
@@ -300,6 +316,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'liq borrow' AS action
   FROM liquidations_repay_interactions
 
@@ -315,6 +332,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'liq collat' AS action
   FROM liquidations_withdraw_collateral_interactions
 
@@ -330,6 +348,7 @@ base AS (
       collateral_token,
       lltv,
       hash,
+      event_index,
       'liq supply' AS action
   FROM liquidations_bad_debt_interactions
 )
@@ -394,6 +413,7 @@ base AS (
 SELECT
    time as block_timestamp,
    hash as transaction_hash,
+   event_index,
    '{{ chain }}' as chain,
    id,
    usr,
@@ -419,6 +439,9 @@ SELECT
    ) AS market_name
 FROM final_priced
 WHERE collateral_token <> '0xda1c2c3c8fad503662e41e324fc644dc2c5e0ccd'
+{% if is_incremental() %}
+  AND block_timestamp >= (SELECT DATEADD(day, -3, MAX(block_timestamp)) FROM {{ this }})
+{% endif %}
 ORDER BY block_timestamp DESC
 
 {% endmacro %}
