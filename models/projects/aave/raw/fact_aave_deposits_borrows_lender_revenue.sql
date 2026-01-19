@@ -34,6 +34,8 @@ with base as (
         SELECT * FROM {{ref("fact_aave_v3_plasma_deposits_borrows_lender_revenue")}}
         UNION ALL
         SELECT * FROM {{ref("fact_aave_v3_linea_deposits_borrows_lender_revenue")}}
+        UNION ALL
+        SELECT * FROM {{ref("fact_aave_v3_aptos_deposits_borrows_lender_revenue")}}
 )
 select
      date

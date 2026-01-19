@@ -1,0 +1,7 @@
+sources:
+  # Aries Markets TVL scraper (DLT pipeline)
+  - name: DLT_LANDING
+    schema: raw_aries_tvl
+    database: DLT_LANDING
+    tables:
+      - name: raw_aries_tvl_by_asset

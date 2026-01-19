@@ -101,6 +101,18 @@ tether,usdt,kaia,0xd077a400968890eacc75cdc901f0356c943e4fdb,6
 usd-coin,usdc,aptos,0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b,6
 tether,usdt,aptos,0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b,6
 buidl,buidl,aptos,0x50038be55be5b964cfa32cf128b5cf05f123959f286b4cc02b86cafd48945f89,6
+aptos,APT,aptos,0x1::aptos_coin::aptoscoin,8
+aptos,APT,aptos,0xa,8
+amnis-staked-aptos-coin,stAPT,aptos,0x111ae3e5bc816a5e63c2da97d0aa3886519e0cd5e4b046659fa35796bd11542a::stapt_token::StakedApt,8
+tortuga-staked-aptos,tAPT,aptos,0x84d7aeef42d38a5ffc3ccef853e1b82e4958659d16a7de736a29c55fbbeb0114::staked_aptos_coin::StakedAptosCoin,8
+ditto-staked-aptos,stAPT,aptos,0xd11107bdf0d6d7040c6c0bfbdecb6545191fdf13e8d8d259952f53e1713f61b5::staked_coin::StakedAptos,8
+move-dollar,MOD,aptos,0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01::mod_coin::MOD,8
+thala,THL,aptos,0x7fd500c11216f0fe3095d0c4b8aa4d64a4e2e04f83758462f2b127255643615::thl_coin::THL,8
+layerzero-bridged-weth-aptos,WETH,aptos,0xcc8a89c8dce9693d354449f1f73e60e14e347417854f029db5bc8e7454008abb::coin::T,8
+layerzero-bridged-wbtc-aptos,WBTC,aptos,0xae478ff7d83ed072dbc5e264250e67ef58f57c99d89b447efd8a0a2e8b2be76e::coin::T,8
+abtc,aBTC,aptos,0xf599112bc3a5b6092469890d6a2f353f485a6193c9d36626b480704467d3f4c8,8
+pancakeswap,CAKE,aptos,0x159df6b7689437016108a019fd5bef736bac692b6d4a1f10c941f6fbb9a74ca6::oft::CakeOFT,8
+tether,USDT,aptos,0x8d87a65ba30e09357fa2edea2c80dbac296e5dec2b18287113500b902942929d::celer_coin_manager::UsdtCoin,6
 kinetic-staked-hype,vkhype,hyperevm,0x9BA2EDc44E0A4632EB4723E81d4142353e1bB160,18
 ethena-usde,eusde,ethereum,0x90D2af7d622ca3141efA4d8f1F24d86E5974Cc8F,18
 ethena-usde,tusde,ethereum,0xA01227A26A7710bc75071286539E47AdB6DEa417,18
@@ -147,5 +159,7 @@ kelp-dao-restaked-eth,rseth,unichain,0xc3eacf0612346366db554c991d7858716db09f58,
 wrapped-bitcoin,wbtc,unichain,0x927b51f251480a681271180da4de28d44ec4afb8,8
 wrapped-bitcoin,lfbtc-Avalon-bsc,bsc,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8
 wrapped-bitcoin,lfbtc-Avalon-bsc,ethereum,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8
+amnis-aptos,AMAPT,aptos,0xa259be733b6a759909f92815927fa213904df6540519568692caf0b068fe8e62,8
+trufin-staked-apt,TRUAPT,aptos,0xaef6a8c3182e076db72d64324617114cacf9a52f28325edc10b483f7f05da0e7,8
 weth,weth,ink,0x4200000000000000000000000000000000000006,18
 wrapped-bitcoin,kbtc,ink,0x73E0C0d45E048D25Fc26Fa3159b0aA04BfA4Db98,8

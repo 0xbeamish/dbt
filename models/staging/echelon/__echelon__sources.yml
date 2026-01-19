@@ -1,0 +1,7 @@
+sources:
+  # Echelon TVL scraper (DLT pipeline)
+  - name: DLT_LANDING
+    schema: raw_echelon_tvl
+    database: DLT_LANDING
+    tables:
+      - name: raw_echelon_tvl_by_market

@@ -1,0 +1,7 @@
+sources:
+  # Echo TVL scraper (DLT pipeline)
+  - name: DLT_LANDING
+    schema: raw_echo_lending_tvl
+    database: DLT_LANDING
+    tables:
+      - name: raw_echo_lending_tvl_by_reserve

@@ -1,0 +1,7 @@
+sources:
+  # Aave Aptos TVL scraper (DLT pipeline)
+  - name: DLT_LANDING
+    schema: raw_aave_aptos_tvl
+    database: DLT_LANDING
+    tables:
+      - name: raw_aave_aptos_tvl_by_reserve

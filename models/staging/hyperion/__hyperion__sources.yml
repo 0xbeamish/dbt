@@ -1,0 +1,7 @@
+sources:
+  # Hyperion DEX TVL scraper (DLT pipeline)
+  - name: DLT_LANDING
+    schema: raw_hyperion_tvl
+    database: DLT_LANDING
+    tables:
+      - name: raw_hyperion_tvl_by_pool

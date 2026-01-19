@@ -1,0 +1,7 @@
+sources:
+  # Aptin Finance TVL scraper (DLT pipeline)
+  - name: DLT_LANDING
+    schema: raw_aptin_tvl
+    database: DLT_LANDING
+    tables:
+      - name: raw_aptin_tvl_by_pool
