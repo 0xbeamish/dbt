@@ -1,0 +1,95 @@
+metric_key,metric_friendly_name,original_metric_name,source
+total_revenues,Total Revenues,total revenues,spglobal_capiq
+total_revenues,Total Revenues,total revenue,spglobal_capiq
+total_revenues_pct_chg,Total Revenues %Chg,total revenues %chg,spglobal_capiq
+total_revenues_pct_chg,Total Revenues %Chg,total revenues % chg,spglobal_capiq
+total_revenues_pct_chg,Total Revenues %Chg,total revenue %chg,spglobal_capiq
+total_revenues_pct_chg,Total Revenues %Chg,revenue growth,spglobal_capiq
+cost_of_sales,Cost of Sales,cost of sales,spglobal_capiq
+cost_of_sales,Cost of Sales,cost of goods sold,spglobal_capiq
+cost_of_sales,Cost of Sales,cost of goods sold total,spglobal_capiq
+cost_of_sales,Cost of Sales,cost of revenue,spglobal_capiq
+cost_of_sales,Cost of Sales,cogs,spglobal_capiq
+gross_profit,Gross Profit,gross profit,spglobal_capiq
+gross_profit,Gross Profit,gross income,spglobal_capiq
+gross_profit_margin,Gross Profit Margin,gross profit margin,spglobal_capiq
+gross_profit_margin,Gross Profit Margin,gross margin,spglobal_capiq
+sga_expenses,SG&A Expenses,selling general & administrative expenses,spglobal_capiq
+sga_expenses,SG&A Expenses,selling general and administrative expenses,spglobal_capiq
+sga_expenses,SG&A Expenses,selling general & admin expenses total,spglobal_capiq
+sga_expenses,SG&A Expenses,selling general & admin expenses,spglobal_capiq
+sga_expenses,SG&A Expenses,sg&a,spglobal_capiq
+sga_expenses,SG&A Expenses,sg&a expenses,spglobal_capiq
+sga_expenses,SG&A Expenses,sga,spglobal_capiq
+rd_expenses,R&D Expenses,research & development expenses,spglobal_capiq
+rd_expenses,R&D Expenses,research and development expenses,spglobal_capiq
+rd_expenses,R&D Expenses,research & development,spglobal_capiq
+rd_expenses,R&D Expenses,r&d expenses,spglobal_capiq
+rd_expenses,R&D Expenses,r&d,spglobal_capiq
+rd_expenses,R&D Expenses,research and development expense from footnotes,spglobal_capiq
+other_operating_expenses,Other Operating Expenses,other operating expenses,spglobal_capiq
+other_operating_expenses,Other Operating Expenses,other operating expense,spglobal_capiq
+other_operating_expenses,Other Operating Expenses,other operating expenses total,spglobal_capiq
+operating_profit,Operating Profit,operating profit,spglobal_capiq
+operating_profit,Operating Profit,operating income,spglobal_capiq
+operating_profit,Operating Profit,operating income (loss),spglobal_capiq
+operating_margin,Operating Margin,operating margin,spglobal_capiq
+operating_margin,Operating Margin,operating profit margin,spglobal_capiq
+interest_and_investment_income,Interest and Investment Income,interest and investment income,spglobal_capiq
+interest_and_investment_income,Interest and Investment Income,interest income,spglobal_capiq
+interest_and_investment_income,Interest and Investment Income,investment income,spglobal_capiq
+interest_expense,Interest Expense,interest expense,spglobal_capiq
+interest_expense,Interest Expense,interest expense total,spglobal_capiq
+interest_expense,Interest Expense,interest expense net,spglobal_capiq
+non_operating_income,Non-Operating Income,non-operating income,spglobal_capiq
+non_operating_income,Non-Operating Income,nonoperating income,spglobal_capiq
+non_operating_income,Non-Operating Income,other non-operating income,spglobal_capiq
+non_operating_income,Non-Operating Income,other non operating income (expenses),spglobal_capiq
+non_operating_income,Non-Operating Income,other income (expense),spglobal_capiq
+total_non_operating_income,Total Non-Operating Income,total non-operating income,spglobal_capiq
+total_non_operating_income,Total Non-Operating Income,total nonoperating income,spglobal_capiq
+total_non_operating_income,Total Non-Operating Income,non-operating income total,spglobal_capiq
+total_non_operating_income,Total Non-Operating Income,net interest expenses,spglobal_capiq
+income_before_taxes,Income Before Taxes,income before provision for income taxes,spglobal_capiq
+income_before_taxes,Income Before Taxes,income before taxes,spglobal_capiq
+income_before_taxes,Income Before Taxes,pretax income,spglobal_capiq
+income_before_taxes,Income Before Taxes,earnings before taxes,spglobal_capiq
+income_before_taxes,Income Before Taxes,ebt incl. unusual items,spglobal_capiq
+income_before_taxes,Income Before Taxes,ebt excl. unusual items,spglobal_capiq
+income_before_taxes,Income Before Taxes,ebt,spglobal_capiq
+provision_for_income_taxes,Provision for Income Taxes,provision for income taxes,spglobal_capiq
+provision_for_income_taxes,Provision for Income Taxes,income tax expense,spglobal_capiq
+provision_for_income_taxes,Provision for Income Taxes,income taxes,spglobal_capiq
+provision_for_income_taxes,Provision for Income Taxes,tax provision,spglobal_capiq
+consolidated_net_income,Consolidated Net Income,consolidated net income,spglobal_capiq
+consolidated_net_income,Consolidated Net Income,net income,spglobal_capiq
+consolidated_net_income,Consolidated Net Income,net income (loss),spglobal_capiq
+consolidated_net_income,Consolidated Net Income,net income - (is),spglobal_capiq
+consolidated_net_income,Consolidated Net Income,net income to company,spglobal_capiq
+consolidated_net_income,Consolidated Net Income,earnings from continuing operations,spglobal_capiq
+net_income_to_common,Net Income to Common,net income attributable to common shareholders,spglobal_capiq
+net_income_to_common,Net Income to Common,net income to common,spglobal_capiq
+net_income_to_common,Net Income to Common,net income available to common,spglobal_capiq
+net_income_to_common,Net Income to Common,net income to common incl extra items,spglobal_capiq
+net_income_to_common,Net Income to Common,net income to common excl. extra items,spglobal_capiq
+basic_eps,Basic EPS,basic eps,spglobal_capiq
+basic_eps,Basic EPS,basic earnings per share,spglobal_capiq
+basic_eps,Basic EPS,net eps - basic,spglobal_capiq
+basic_eps,Basic EPS,basic eps - continuing operations,spglobal_capiq
+diluted_eps,Diluted EPS,diluted eps,spglobal_capiq
+diluted_eps,Diluted EPS,diluted earnings per share,spglobal_capiq
+diluted_eps,Diluted EPS,net eps - diluted,spglobal_capiq
+diluted_eps,Diluted EPS,diluted eps - continuing operations,spglobal_capiq
+basic_shares_outstanding,Basic Shares Outstanding,basic weighted average shares outstanding,spglobal_capiq
+basic_shares_outstanding,Basic Shares Outstanding,basic shares outstanding,spglobal_capiq
+basic_shares_outstanding,Basic Shares Outstanding,weighted average shares outstanding - basic,spglobal_capiq
+total_shares_outstanding,Total Shares Outstanding,total shares outstanding,spglobal_capiq
+total_shares_outstanding,Total Shares Outstanding,shares outstanding,spglobal_capiq
+diluted_shares_outstanding,Diluted Shares Outstanding,diluted weighted average shares outstanding,spglobal_capiq
+diluted_shares_outstanding,Diluted Shares Outstanding,diluted shares outstanding,spglobal_capiq
+diluted_shares_outstanding,Diluted Shares Outstanding,weighted average shares outstanding - diluted,spglobal_capiq
+ebitda,EBITDA,ebitda,spglobal_capiq
+ebit,EBIT,ebit,spglobal_capiq
+effective_tax_rate,Effective Tax Rate,effective tax rate,spglobal_capiq
+effective_tax_rate,Effective Tax Rate,effective tax rate - (ratio),spglobal_capiq
+effective_tax_rate,Effective Tax Rate,tax rate,spglobal_capiq

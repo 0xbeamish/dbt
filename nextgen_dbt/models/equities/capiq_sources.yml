@@ -1,0 +1,501 @@
+version: 2
+
+sources:
+  - name: SPGLOBAL_XPRESSFEED
+    description: "S&P Global Capital IQ Xpressfeed data"
+    database: SPGLOBAL_TRIAL
+    schema: XPRESSFEED
+
+    tables:
+      # =============================================================================
+      # FINANCIAL METRICS TABLES
+      # =============================================================================
+
+      # Core financial data tables
+      - name: CIQFINANCIALDATA
+        description: "Financial data values - the actual metric values from filings"
+        columns:
+          - name: FINANCIALPERIODID
+            description: "FK to CIQFINPERIOD - links to period and company"
+          - name: DATAITEMID
+            description: "FK to CIQDATAITEM - identifies the metric"
+          - name: DATAITEMVALUE
+            description: "The actual numeric value"
+          - name: UNITTYPEID
+            description: "FK to CIQFINUNITTYPE - scale (actual, thousands, millions)"
+          - name: NMFLAG
+            description: "Not meaningful flag"
+
+      - name: CIQFINPERIOD
+        description: "Financial periods - links company to fiscal year/quarter"
+        columns:
+          - name: FINANCIALPERIODID
+            description: "PK - unique identifier for the period"
+          - name: COMPANYID
+            description: "FK to CIQCOMPANY"
+          - name: PERIODTYPEID
+            description: "FK to CIQPERIODTYPE (1=Annual, 2=Quarterly, etc.)"
+          - name: CALENDARYEAR
+            description: "Calendar year"
+          - name: CALENDARQUARTER
+            description: "Calendar quarter (1-4)"
+          - name: FISCALYEAR
+            description: "Fiscal year"
+          - name: FISCALQUARTER
+            description: "Fiscal quarter (1-4)"
+          - name: LATESTPERIODFLAG
+            description: "Flag indicating if this is the latest period"
+
+      - name: CIQFININSTANCE
+        description: "Filing instances - connects period to actual SEC filings"
+        columns:
+          - name: FINANCIALINSTANCEID
+            description: "PK - unique identifier for the filing instance"
+          - name: FINANCIALPERIODID
+            description: "FK to CIQFINPERIOD"
+          - name: PERIODENDDATE
+            description: "The as-of date for the period (e.g., 2024-12-31)"
+          - name: FILINGDATE
+            description: "Date the filing was actually published"
+          - name: LATESTFORFINANCIALPERIODFLAG
+            description: "1 if this is the latest filing for the period"
+          - name: LATESTFILINGFORINSTANCEFLAG
+            description: "1 if this is the latest version of this filing"
+          - name: AMENDMENTFLAG
+            description: "1 if this is an amended filing"
+          - name: CURRENCYID
+            description: "FK to REFCURRENCY"
+          - name: ACCESSIONNUMBER
+            description: "SEC accession number (e.g., 0001628280-25-036090)"
+          - name: FORMTYPE
+            description: "SEC form type (10-K, 10-Q, S-1, etc.)"
+          - name: RESTATEMENTTYPEID
+            description: "FK to CIQRESTATEMENTTYPE"
+
+      # Display/hierarchy tables
+      - name: CIQFINDATAITEMDISPLAY
+        description: "Display configuration for data items - provides statement hierarchy"
+        columns:
+          - name: DISPLAYTYPEID
+            description: "FK to CIQFINDISPLAYTYPE - statement template"
+          - name: DISPLAYSECTIONID
+            description: "FK to CIQFINDISPLAYSECTION - section within statement"
+          - name: DISPLAYSECTIONSORTORDER
+            description: "Sort order for section within statement"
+          - name: DATAITEMSORTORDER
+            description: "Sort order for item within section"
+          - name: DATAITEMID
+            description: "FK to CIQDATAITEM"
+
+      - name: CIQFINDISPLAYTYPE
+        description: "Display type definitions - statement templates (IS, BS, CF by industry)"
+        columns:
+          - name: DISPLAYTYPEID
+            description: "PK - identifies the statement template"
+          - name: DISPLAYTYPENAME
+            description: "Template name (Bank, Standard, Insurance, etc.)"
+          - name: DESCRIPTIVEDISPLAYTYPENAME
+            description: "Detailed description (e.g., 'Industrial: IS - Detailed')"
+
+      - name: CIQFINDISPLAYSECTION
+        description: "Display section definitions - sections within statements"
+        columns:
+          - name: DISPLAYSECTIONID
+            description: "PK - section identifier"
+          - name: DISPLAYSECTIONNAME
+            description: "Section name (ASSETS, LIABILITIES, Header, etc.)"
+
+      - name: CIQFINUNITTYPE
+        description: "Unit/scale definitions for financial values"
+        columns:
+          - name: UNITTYPEID
+            description: "PK - 0=Actual, 1=Thousands, 2=Millions"
+          - name: UNITTYPENAME
+            description: "Name (Actual, Thousands, Millions)"
+          - name: UNITTYPEVALUE
+            description: "Multiplier (1, 1000, 1000000)"
+
+      - name: CIQPERIODTYPE
+        description: "Period type definitions"
+        columns:
+          - name: PERIODTYPEID
+            description: "PK - 1=Annual, 2=Quarterly, 3=YTD, 4=LTM, 10=Semi-Annual, 17=Interim"
+          - name: PERIODTYPENAME
+            description: "Name (Annual, Quarterly, etc.)"
+          - name: PERIODTYPEABBREVIATION
+            description: "Abbreviation (A, Q, YTD, LTM, SA, I)"
+
+      - name: CIQRESTATEMENTTYPE
+        description: "Restatement type definitions"
+        columns:
+          - name: RESTATEMENTTYPEID
+            description: "PK - 1=Press Release, 2=Original, 3=Restated, 4=No Change, 5=Reclassified"
+          - name: RESTATEMENTTYPENAME
+            description: "Name"
+
+      # =============================================================================
+      # ESTIMATES TABLES
+      # =============================================================================
+
+      - name: CIQESTIMATECONSENSUS
+        description: "Links estimate periods to trading items and accounting standards"
+        columns:
+          - name: ESTIMATECONSENSUSID
+            description: "PK - unique consensus identifier"
+          - name: ESTIMATEPERIODID
+            description: "FK to CIQESTIMATEPERIOD"
+          - name: TRADINGITEMID
+            description: "FK to CIQTRADINGITEM"
+          - name: ACCOUNTINGSTANDARDID
+            description: "Accounting standard (GAAP, IFRS, etc.)"
+          - name: PRIMARYPARENTCONSOLFLAG
+            description: "1 if primary parent consolidated view"
+
+      - name: CIQESTIMATENUMERICDATA
+        description: "Actual estimate values with time validity window"
+        columns:
+          - name: ESTIMATECONSENSUSID
+            description: "FK to CIQESTIMATECONSENSUS"
+          - name: DATAITEMID
+            description: "FK to CIQDATAITEM - identifies metric type (Mean, Median, etc.)"
+          - name: EFFECTIVEDATE
+            description: "When this estimate became effective"
+          - name: TODATE
+            description: "When this estimate was superseded (9999 if current)"
+          - name: DATAITEMVALUE
+            description: "The estimate value"
+          - name: CURRENCYID
+            description: "FK to REFCURRENCY"
+          - name: ESTIMATESCALEID
+            description: "FK to CIQESTIMATESCALETYPE (Millions, Absolute, etc.)"
+
+      - name: CIQESTIMATEPERIOD
+        description: "Estimate periods - fiscal year/quarter being estimated"
+        columns:
+          - name: ESTIMATEPERIODID
+            description: "PK - unique period identifier"
+          - name: PERIODTYPEID
+            description: "FK to CIQESTIMATEPERIODTYPE (Annual, Quarterly, etc.)"
+          - name: COMPANYID
+            description: "FK to CIQCOMPANY"
+          - name: FISCALYEAR
+            description: "Fiscal year being estimated"
+          - name: FISCALQUARTER
+            description: "Fiscal quarter being estimated"
+          - name: PERIODENDDATE
+            description: "End date of the period being estimated"
+          - name: ADVANCEDATE
+            description: "Date results were actually reported (if available)"
+
+      - name: CIQESTIMATEPERIODTYPE
+        description: "Period type definitions for estimates"
+        columns:
+          - name: PERIODTYPEID
+            description: "PK - 1=Annual, 2=Quarterly, 4=LTM, 10=Semi-Annual, 12=NTM"
+          - name: PERIODTYPENAME
+            description: "Name (Annual, Quarterly, etc.)"
+
+      - name: CIQESTIMATESCALETYPE
+        description: "Scale type definitions for estimate values"
+        columns:
+          - name: ESTIMATESCALEID
+            description: "PK - 0=Millions, 1=Billions, 2=Thousands, 3=Absolute, etc."
+          - name: ESTIMATESCALENAME
+            description: "Scale name"
+
+      # =============================================================================
+      # TRANSCRIPT/NARRATIVE TABLES
+      # =============================================================================
+
+      - name: CIQEVENTPIT
+        description: "Events point-in-time - earnings calls, conferences, AGMs, etc."
+        columns:
+          - name: KEYDEVID
+            description: "PK - unique event identifier"
+          - name: HEADLINE
+            description: "Event headline (e.g., 'Figma, Inc., Q3 2025 Earnings Call')"
+          - name: SITUATION
+            description: "Detailed event description"
+          - name: ANNOUNCEDDATEUTC
+            description: "Announced date in UTC"
+          - name: MOSTIMPORTANTDATEUTC
+            description: "The actual event date in UTC"
+
+      - name: CIQEVENTTOOBJECTTOEVENTTYPEPIT
+        description: "Links events to companies (objects)"
+        columns:
+          - name: KEYDEVID
+            description: "FK to CIQEVENTPIT"
+          - name: OBJECTID
+            description: "FK to CIQCOMPANY (companyid)"
+
+      - name: CIQTRANSCRIPT
+        description: "Transcript metadata - links event to transcript versions"
+        columns:
+          - name: KEYDEVID
+            description: "FK to CIQEVENTPIT"
+          - name: TRANSCRIPTID
+            description: "PK - unique transcript identifier"
+          - name: TRANSCRIPTCOLLECTIONTYPEID
+            description: "FK to CIQTRANSCRIPTCOLLECTIONTYPE (version type)"
+          - name: TRANSCRIPTCREATIONDATEUTC
+            description: "When transcript was created/updated"
+          - name: AUDIOLENGTHSEC
+            description: "Audio length in seconds"
+
+      - name: CIQTRANSCRIPTCOMPONENT
+        description: "Individual transcript segments (presentations, Q&A)"
+        columns:
+          - name: TRANSCRIPTCOMPONENTID
+            description: "PK - unique component identifier"
+          - name: TRANSCRIPTID
+            description: "FK to CIQTRANSCRIPT"
+          - name: COMPONENTORDER
+            description: "Order within transcript (0, 1, 2, ...)"
+          - name: TRANSCRIPTCOMPONENTTYPEID
+            description: "FK to CIQTRANSCRIPTCOMPONENTTYPE"
+          - name: TRANSCRIPTPERSONID
+            description: "FK to CIQTRANSCRIPTPERSON"
+          - name: COMPONENTTEXT
+            description: "The actual text content"
+
+      - name: CIQTRANSCRIPTPERSON
+        description: "People who speak in transcripts"
+        columns:
+          - name: TRANSCRIPTPERSONID
+            description: "PK - unique person identifier"
+          - name: TRANSCRIPTPERSONNAME
+            description: "Person's name"
+          - name: SPEAKERTYPEID
+            description: "1=Operator, 2=Presenter (exec), 3=Analyst/Other"
+          - name: COMPANYNAME
+            description: "Company affiliation"
+
+      - name: CIQTRANSCRIPTCOLLECTIONTYPE
+        description: "Transcript version types"
+        columns:
+          - name: TRANSCRIPTCOLLECTIONTYPEID
+            description: "PK"
+          - name: TRANSCRIPTCOLLECTIONTYPENAME
+            description: "E.g., 'Proofed Copy', 'Edited Copy', 'Spellchecked Copy'"
+
+      - name: CIQTRANSCRIPTCOMPONENTTYPE
+        description: "Component types within transcripts"
+        columns:
+          - name: TRANSCRIPTCOMPONENTTYPEID
+            description: "PK"
+          - name: TRANSCRIPTCOMPONENTTYPENAME
+            description: "E.g., 'Presenter Speech', 'Question', 'Answer'"
+
+      # =============================================================================
+      # SHARED REFERENCE TABLES
+      # =============================================================================
+
+      - name: CIQCOMPANY
+        description: "Company master table"
+        columns:
+          - name: COMPANYID
+            description: "PK - S&P Global company identifier"
+          - name: COMPANYNAME
+            description: "Company name"
+
+      - name: CIQDATAITEM
+        description: "Data item definitions - metric metadata"
+        columns:
+          - name: DATAITEMID
+            description: "PK - unique identifier for the metric"
+          - name: DATAITEMNAME
+            description: "Metric name (e.g., 'Revenues', 'Net Income')"
+          - name: DATAITEMDESCRIPTION
+            description: "Detailed description of the metric"
+
+      - name: CIQSYMBOL
+        description: "Company identifiers (CIK, CUSIP, SEDOL, ISIN, etc.)"
+        columns:
+          - name: RELATEDCOMPANYID
+            description: "FK to CIQCOMPANY"
+          - name: SYMBOLVALUE
+            description: "The identifier value"
+          - name: SYMBOLTYPEID
+            description: "Type of symbol (21=CIK, 3=CUSIP, 13=SEDOL, 14=ISIN)"
+
+      - name: CIQSYMBOLTYPE
+        description: "Symbol type definitions (CIK=21, CUSIP=3, SEDOL=13, ISIN=14)"
+
+      - name: CIQSECURITY
+        description: "Securities issued by companies"
+
+      - name: CIQTRADINGITEM
+        description: "Trading items (ticker/exchange combinations) for securities"
+
+      - name: REFCURRENCY
+        description: "Currency reference table"
+        columns:
+          - name: CURRENCYID
+            description: "PK - currency identifier"
+          - name: CURRENCYNAME
+            description: "Full currency name"
+          - name: ISOCODE
+            description: "ISO currency code (USD, EUR, etc.)"
+
+      # Additional company data tables
+      - name: CIQCOMPANYDATA
+        description: "Additional company attributes (employees, etc.)"
+
+      - name: CIQCOMPANYDATATYPE
+        description: "Types of company data attributes"
+
+      # Reference/lookup tables (company metadata)
+      - name: REFCOMPANYSTATUSTYPE
+        description: "Company status types (Operating, Acquired, etc.)"
+
+      - name: REFCOMPANYTYPE
+        description: "Company types (Public Company, Private, etc.)"
+
+      - name: REFSIMPLEINDUSTRY
+        description: "Industry/sector classifications"
+
+      - name: REFSTATE
+        description: "US states and international regions"
+
+      - name: REFCOUNTRYGEO
+        description: "Country information with ISO codes"
+
+      - name: REFEXCHANGE
+        description: "Stock exchanges"
+
+      # =============================================================================
+      # VISIBLE ALPHA TABLES (Non-GAAP / Adjusted Metrics)
+      # =============================================================================
+
+      - name: VAACTUALSSDLATEST
+        description: "Visible Alpha company-reported actuals - includes both GAAP and non-GAAP metrics"
+        columns:
+          - name: VACOMPANYID
+            description: "FK to VACOMPANY - Visible Alpha company identifier"
+          - name: PARAMETERID
+            description: "FK to VAMETASD - identifies the specific metric"
+          - name: REVISIONDATE
+            description: "When this data was last revised"
+          - name: PERIOD
+            description: "Fiscal period (e.g., 'FY-2024', '1QFY-2024', '1HFY-2024')"
+          - name: CALENDARPERIOD
+            description: "Calendar period (e.g., 'CY-2024', '1QCY-2024')"
+          - name: PERIODTYPE
+            description: "Period type (FY, CY, etc.)"
+          - name: VALUE
+            description: "The actual metric value (not scaled)"
+          - name: MODEOFCALCULATION
+            description: "Source of value: FILINGS (company-reported), CONSENSUS, VA_COMPUTED"
+          - name: MEDIAN
+            description: "Median consensus value (when modeofcalculation=CONSENSUS)"
+          - name: NUMBEROFBROKERS
+            description: "Number of analysts (when modeofcalculation=CONSENSUS)"
+          - name: ISINDUSTRYMETRIC
+            description: "Whether this is an industry-specific metric"
+
+      - name: VAMETASD
+        description: "Visible Alpha parameter metadata - defines each metric and its accounting basis"
+        columns:
+          - name: VACOMPANYID
+            description: "FK to VACOMPANY"
+          - name: PARAMETERID
+            description: "PK - unique parameter identifier per company"
+          - name: UNIVERSALPARAMETERID
+            description: "Universal parameter ID across all companies"
+          - name: GROUPPARAMETERID
+            description: "Group-level parameter ID"
+          - name: PARAMETERNAME
+            description: "Metric name (e.g., 'Net income/(loss), Operating', 'EBITDA, Operating')"
+          - name: DISPLAYPARAMETERNAME
+            description: "Display-friendly parameter name"
+          - name: CURRENCY
+            description: "ISO currency code"
+          - name: SCALEID
+            description: "FK to VASCALE - scale of the value"
+          - name: UNITID
+            description: "FK to VAUNIT - unit type"
+          - name: ACCOUNTINGBASISTYPE
+            description: "Accounting basis: 'All', 'GAAP', or 'Operating' (non-GAAP)"
+          - name: ISPRIMARY
+            description: "Whether this is a primary metric for the company"
+          - name: ISINDUSTRYMETRIC
+            description: "Whether this is an industry-specific metric"
+
+      - name: VACOMPANY
+        description: "Visible Alpha company master - links to CIQCOMPANY"
+        columns:
+          - name: VACOMPANYID
+            description: "PK - Visible Alpha company identifier"
+          - name: COMPANYID
+            description: "FK to CIQCOMPANY"
+          - name: TRADINGITEMID
+            description: "FK to CIQTRADINGITEM"
+          - name: VATICKER
+            description: "Visible Alpha ticker symbol"
+          - name: BLOOMBERGTICKER
+            description: "Bloomberg ticker"
+          - name: COMPANYNAME
+            description: "Company name"
+          - name: FISCALYEARENDMONTH
+            description: "Fiscal year end month (1-12)"
+          - name: BASECURRENCY
+            description: "Base reporting currency"
+          - name: BASEREPORTINGPERIOD
+            description: "Base reporting period type (Quarterly, Annual)"
+          - name: STATUSID
+            description: "FK to VASTATUS"
+
+      - name: VASCALE
+        description: "Visible Alpha scale definitions for metric values"
+        columns:
+          - name: SCALEID
+            description: "PK - scale identifier"
+          - name: SCALENAME
+            description: "Scale abbreviation (K, M, B, etc.)"
+          - name: SCALEDESCRIPTION
+            description: "Scale description (Thousand, Million, Billion)"
+          - name: MULTIPLICATIONFACTOR
+            description: "Multiplier to convert to actual value (1000, 1000000, etc.)"
+
+      - name: VAUNIT
+        description: "Visible Alpha unit definitions"
+        columns:
+          - name: UNITID
+            description: "PK - unit identifier"
+          - name: UNITNAME
+            description: "Unit name"
+          - name: UNITDESCRIPTION
+            description: "Unit description"
+          - name: ISCURRENCYRREQUIRED
+            description: "Whether currency is required for this unit"
+          - name: UNITSYMBOL
+            description: "Unit symbol"
+
+      - name: VACONSENSUSSDLATEST
+        description: "Visible Alpha consensus estimates with Mean, Median, Min, Max, etc."
+        columns:
+          - name: VACOMPANYID
+            description: "FK to VACOMPANY"
+          - name: PARAMETERID
+            description: "FK to VAMETASD"
+          - name: REVISIONDATE
+            description: "When consensus was last updated"
+          - name: PERIOD
+            description: "Fiscal period being estimated"
+          - name: CALENDARPERIOD
+            description: "Calendar period"
+          - name: PERIODTYPE
+            description: "Period type"
+          - name: MEAN
+            description: "Mean consensus estimate"
+          - name: MEDIAN
+            description: "Median consensus estimate"
+          - name: MIN
+            description: "Minimum estimate"
+          - name: MAX
+            description: "Maximum estimate"
+          - name: NUMBEROFBROKERS
+            description: "Number of analysts contributing"
+          - name: STANDARDDEVIATION
+            description: "Standard deviation of estimates"

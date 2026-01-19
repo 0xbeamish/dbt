@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/chains/evm/ethereum/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -105,6 +105,10 @@ models:
           +database: GOLD
           +schema: COINGECKO
           +materialized: view
+      equities:
+        +database: GOLD
+        +schema: EQUITIES
+        +materialized: table
 
     # =============================================================================
     # CHAINS - Per-chain raw blockchain data (organized by VM type and vendor)
@@ -204,6 +208,58 @@ models:
         +schema: OBSERVABILITY
         +materialized: view
 
+    # =============================================================================
+    # EQUITIES - Financial data for public companies
+    # =============================================================================
+    equities:
+      financial_metrics:
+        capiq:
+          silver:
+            +database: SILVER
+            +schema: CAPIQ
+            +materialized: incremental
+          gold:
+            +database: GOLD
+            +schema: CAPIQ
+            +materialized: view
+        all:
+          +database: GOLD
+          +schema: EQUITIES
+          +materialized: table
+      estimates:
+        capiq:
+          silver:
+            +database: SILVER
+            +schema: CAPIQ
+            +materialized: incremental
+          gold:
+            +database: GOLD
+            +schema: CAPIQ
+            +materialized: view
+      narratives:
+        capiq:
+          silver:
+            +database: SILVER
+            +schema: CAPIQ
+            +materialized: incremental
+          gold:
+            +database: GOLD
+            +schema: CAPIQ
+            +materialized: view
+        cybersyn:
+          silver:
+            +database: SILVER
+            +schema: CYBERSYN
+            +materialized: incremental
+          gold:
+            +database: GOLD
+            +schema: CYBERSYN
+            +materialized: view
+        all:
+          +database: GOLD
+          +schema: EQUITIES
+          +materialized: incremental
+
 vars:
   dbt_date:time_zone: "Etc/UTC"
   # Lookback days: Number of days to look back for incremental models (can override with --vars '{"lookback_days": 5}')
@@ -267,6 +323,16 @@ seeds:
 
     # Other seeds
     ethereum_builder_tags:
+      +database: RAW
+      +schema: SEEDS
+
+    # Equity companies metadata
+    equity_companies_seed:
+      +database: RAW
+      +schema: SEEDS
+
+    # Equity metric mappings
+    metric_mappings_seed:
       +database: RAW
       +schema: SEEDS
 

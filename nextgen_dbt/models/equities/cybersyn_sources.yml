@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: CYBERSYN_SEC
+    description: "Cybersyn SEC filings data from Snowflake Marketplace"
+    database: SNOWFLAKE_PUBLIC_DATA_PAID
+    schema: PUBLIC_DATA
+
+    tables:
+      - name: SEC_CORPORATE_REPORT_ITEM_ATTRIBUTES
+        description: |
+          SEC filing sections with plaintext content.
+
+          Contains parsed sections from 10-K, 10-Q, 8-K filings with:
+          - Company identifiers (CIK, company name)
+          - Filing metadata (form type, filed date, accession number)
+          - Fiscal period info (fiscal year, fiscal period)
+          - Section content (item number, item title, plaintext content)
+
+          Useful for RAG/LLM applications where full text content is needed.
+
+        columns:
+          - name: CIK
+            description: "SEC Central Index Key (10-digit padded format)"
+          - name: ADSH
+            description: "Accession number (SEC filing identifier)"
+          - name: COMPANY_NAME
+            description: "Company legal name"
+          - name: FILED_DATE
+            description: "Date the filing was submitted to SEC"
+          - name: FISCAL_PERIOD
+            description: "Fiscal period (Q1, Q2, Q3, Q4, FY)"
+          - name: FISCAL_YEAR
+            description: "Fiscal year (FLOAT type)"
+          - name: FORM_TYPE
+            description: "SEC form type (10-K, 10-Q, 8-K, etc.)"
+          - name: ITEM_NUMBER
+            description: "Item identifier within the filing"
+          - name: ITEM_TITLE
+            description: "Item title/description"
+          - name: JSON_CONTENT
+            description: "JSON variant content of the section"
+          - name: PLAINTEXT_CONTENT
+            description: "Full text content of the section"
+          - name: HTML_CONTENT
+            description: "HTML content of the section"
