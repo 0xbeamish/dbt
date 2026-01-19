@@ -147,3 +147,5 @@ kelp-dao-restaked-eth,rseth,unichain,0xc3eacf0612346366db554c991d7858716db09f58,
 wrapped-bitcoin,wbtc,unichain,0x927b51f251480a681271180da4de28d44ec4afb8,8
 wrapped-bitcoin,lfbtc-Avalon-bsc,bsc,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8
 wrapped-bitcoin,lfbtc-Avalon-bsc,ethereum,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8
+weth,weth,ink,0x4200000000000000000000000000000000000006,18
+wrapped-bitcoin,kbtc,ink,0x73E0C0d45E048D25Fc26Fa3159b0aA04BfA4Db98,8

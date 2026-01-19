@@ -12,7 +12,7 @@
 WITH tydro_key_lending_metrics AS (
     SELECT
         date
-        , COALESCE(cg.symbol, lending_daily.token_address) AS symbol
+        , cg.symbol AS symbol
         , SUM(borrows) AS outstanding_supply_nominal
         , SUM(borrows_usd) AS outstanding_supply
         , SUM(supply) AS net_deposits_nominal

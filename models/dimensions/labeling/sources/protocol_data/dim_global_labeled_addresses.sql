@@ -49,6 +49,7 @@ with unioned_labels as (
                 ref("dim_morpho_treasury_addresses"),
                 ref("fact_lista_cdp_vault_addresses"),
                 ref("dim_avantis_tvl_addresses"),
+                ref("fact_nado_addresses"),
                 ref("fact_jupiter_perps_pool_addresses")
             ]
         )
