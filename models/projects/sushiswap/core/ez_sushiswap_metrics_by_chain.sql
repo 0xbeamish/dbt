@@ -18,6 +18,7 @@ with trading_volume_by_pool as (
                 ref("fact_sushiswap_v2_bsc_trading_vol_fees_traders_by_pool"),
                 ref("fact_sushiswap_v2_ethereum_trading_vol_fees_traders_by_pool"),
                 ref("fact_sushiswap_v2_gnosis_trading_vol_fees_traders_by_pool"),
+                ref("fact_sushiswap_v2_polygon_trading_vol_fees_traders_by_pool"),
             ],
         )
     }}
@@ -43,7 +44,7 @@ with trading_volume_by_pool as (
                 ref("fact_sushiswap_v2_bsc_tvl_by_pool"),
                 ref("fact_sushiswap_v2_avalanche_tvl_by_pool"),
                 ref("fact_sushiswap_v2_arbitrum_tvl_by_pool"),
-
+                ref("fact_sushiswap_v2_polygon_tvl_by_pool"),
             ],
         )
     }}
@@ -77,11 +78,12 @@ with trading_volume_by_pool as (
     group by date, chain
 )
 , sushiswap_metric_dates as (
-    select
-        date,
-        chain
-    from {{ ref('fact_sushiswap_token_incentives') }}
-    group by date, chain
+    -- Use all available data sources as date spine to include chains without token incentives
+    select date, chain from tvl_by_chain
+    union
+    select date, chain from trading_volume_by_chain
+    union
+    select date, chain from {{ ref('fact_sushiswap_token_incentives') }}
 )
 , token_incentives as (
     select

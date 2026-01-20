@@ -22,13 +22,29 @@ with
         from {{ ref("fact_quickswap_polygon_trading_vol_fees_traders_by_pool") }}
         group by date, chain
     ),
-    tvl_by_chain as (
+    tvl_v2_by_chain as (
         select
             date,
             chain,
             sum(tvl) as tvl
         from {{ ref("fact_quickswap_polygon_tvl_by_pool") }}
         group by date, chain
+    ),
+    tvl_v3_by_chain as (
+        select
+            date,
+            chain,
+            sum(tvl) as tvl
+        from {{ ref("fact_quickswap_v3_polygon_tvl_by_pool") }}
+        group by date, chain
+    ),
+    tvl_by_chain as (
+        select
+            coalesce(v2.date, v3.date) as date,
+            coalesce(v2.chain, v3.chain) as chain,
+            coalesce(v2.tvl, 0) + coalesce(v3.tvl, 0) as tvl
+        from tvl_v2_by_chain v2
+        full outer join tvl_v3_by_chain v3 using (date, chain)
     )
      , token_incentives as (
         select
@@ -57,7 +73,7 @@ select
     -- Fee Metrics
     , trading_volume_by_chain.trading_fees as spot_fees
     , trading_volume_by_chain.trading_fees as fees
-    -- We only track v2 where all fees go to LPs
+    -- Fee allocation (V2: all to LPs, V3: 85% to LPs, 15% protocol)
     , trading_volume_by_chain.trading_fees as lp_fee_allocation
 
     -- Token Incentives

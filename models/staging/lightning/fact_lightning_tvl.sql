@@ -17,7 +17,7 @@ with
                 partition by date_trunc('day', snapshot_timestamp)::date
                 order by snapshot_timestamp desc
             ) as rn
-        from {{ source('DLT_LIGHTNING_TVL', 'raw_lightning_tvl') }}
+        from {{ source('DLT_LANDING', 'raw_lightning_tvl') }}
     ),
 
     scraper_latest as (

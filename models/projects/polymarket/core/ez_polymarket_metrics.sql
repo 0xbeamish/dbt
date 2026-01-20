@@ -17,14 +17,14 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 WITH metrics as (
-    SELECT 
+    SELECT
         date,
         dau,
         volume,
         txns,
         open_interest
      FROM {{ ref("fact_polymarket_metrics") }}
-), 
+),
 metrics_without_sports as (
     SELECT
         date,
@@ -33,15 +33,21 @@ metrics_without_sports as (
     FROM {{ ref("fact_polymarket_metrics_without_sports") }}
     GROUP BY 1
 ),
+tvl_data as (
+    SELECT
+        date,
+        tvl
+    FROM {{ ref("fact_polymarket_tvl") }}
+),
 
 date_spine AS (
         SELECT date
         FROM {{ ref("dim_date_spine") }}
-        WHERE date >= '2022-11-21' AND date < to_date(sysdate())
+        WHERE date >= '2020-09-01' AND date < to_date(sysdate())
 )
 
 
-SELECT 
+SELECT
     date_spine.date
     , 'polymarket' as artemis_id
 
@@ -50,6 +56,7 @@ SELECT
     , metrics.volume as spot_volume
     , metrics.txns as spot_txns
     , metrics.open_interest
+    , tvl_data.tvl
 
     -- Bespoke Metrics
     , metrics_without_sports.spot_volume_without_sports as spot_volume_without_sports
@@ -61,5 +68,6 @@ SELECT
 FROM date_spine
 left join metrics using (date)
 left join metrics_without_sports using (date)
+left join tvl_data using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}

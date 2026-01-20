@@ -801,6 +801,72 @@ dbt show -s fact_<chain>_protocol_tvl --target dev --limit 1
 # https://defillama.com/protocol/<protocol-slug>
 ```
 
+### Testing with Protocol Datahub
+
+Once you've added protocols, check how the chain's overall TVL compares to DeFiLlama:
+
+**1. Compare Artemis TVL vs DeFiLlama for the chain:**
+
+```sql
+-- Compare Artemis TVL vs DeFiLlama (excluding LSTs/LRTs to match DFL methodology)
+SELECT date, chain, sum(tvl), 'Art - LRT/LST Excluded'
+FROM common.prod_core.ez_protocol_datahub_by_chain
+WHERE tvl > 0
+AND chain = '<your_chain>'
+AND not contains(sectors, 'liquid_staking')
+AND not contains(sectors, 'liquid_restaking')
+GROUP BY 1, 2
+
+UNION ALL
+
+SELECT date, defillama_chain_name, tvl, 'DFL'
+FROM pc_dbt_db.prod.fact_defillama_chain_tvls
+WHERE defillama_chain_name = '<your_chain>';
+```
+
+**2. See which protocols are contributing:**
+
+```sql
+SELECT date, artemis_id, sum(tvl) as tvl
+FROM common.prod_core.ez_protocol_datahub_by_chain
+WHERE tvl > 0
+AND chain = '<your_chain>'
+AND date = current_date() - 1
+AND not contains(sectors, 'liquid_staking')
+AND not contains(sectors, 'liquid_restaking')
+GROUP BY 1, 2
+ORDER BY tvl DESC;
+```
+
+**3. Refresh the protocol_datahub pipeline (after PR is merged):**
+
+```bash
+# Step 1: Generate schema for the new protocol (in dbt/ directory)
+make generate_schema
+# Prompts: "enter project names, separated by commas:" - enter your protocol name(s)
+
+# Step 2: Compile DBT models (in dbt/ directory)
+dbt compile
+
+# Step 3: Create protocol datahub entry (in gokustats-back-end/ directory)
+cd ../gokustats-back-end
+source venv-artemis/bin/activate
+python manage.py runscript create_protocol_datahub
+
+# Step 4: Build protocol datahub models (in dbt/ directory)
+cd ../dbt
+dbt build -s *protocol*datahub* --target prod
+```
+
+**4. Verify the protocol appears in datahub:**
+
+```sql
+SELECT DISTINCT artemis_id
+FROM pc_dbt_db.prod.fact_datahub_metrics_by_chain_silver
+WHERE chain = '<your_chain>'
+ORDER BY artemis_id;
+```
+
 ---
 
 ## Finding Protocol APIs
@@ -1019,7 +1085,7 @@ This creates a schema file with:
 - [ ] Add ref to `dim_global_labeled_addresses.sql`
 - [ ] Create `models/projects/<protocol>/core/` directory (**folder name MUST match database name!**)
 - [ ] Create `ez_<protocol>_metrics.sql` model
-- [ ] Create `ez_<protocol>_metrics_by_chain.sql` model
+- [ ] Create `ez_<protocol>_metrics_by_chain.sql` model (**MUST include `artemis_id` and `chain` columns!**)
 - [ ] Check if protocol has a CoinGecko token (see below) and add market data to `ez_metrics`
 - [ ] Run `make generate_schema` to generate schema YAML with tests
 - [ ] Build and test in dev: `dbt build -s <model> --target dev`
@@ -1036,7 +1102,7 @@ This creates a schema file with:
 - [ ] Create `fact_<protocol>_tvl.sql` model
 - [ ] Create `models/projects/<protocol>/core/` directory (**folder name MUST match database name!**)
 - [ ] Create `ez_<protocol>_metrics.sql` model
-- [ ] Create `ez_<protocol>_metrics_by_chain.sql` model
+- [ ] Create `ez_<protocol>_metrics_by_chain.sql` model (**MUST include `artemis_id` and `chain` columns!**)
 - [ ] Check if protocol has a CoinGecko token (see below) and add market data to `ez_metrics`
 - [ ] Run `make generate_schema` to generate schema YAML with tests
 - [ ] Test in dev: `dbt build -s fact_<protocol>_tvl ez_<protocol>_metrics --target dev`
@@ -1094,6 +1160,23 @@ echo "<protocol_name>" | python3 dbt_scripts/generate_schema.py
 This creates/updates the schema YAML with:
 - Column definitions
 - Standard tests (not_null, unique, recency, value bounds)
+
+### CRITICAL: Include artemis_id in ez_metrics_by_chain
+
+**Every `ez_<protocol>_metrics_by_chain` model MUST include an `artemis_id` column.** This is required for protocol_datahub integration.
+
+```sql
+-- Example ez_<protocol>_metrics_by_chain.sql
+SELECT
+    date
+    , '<protocol>' as artemis_id  -- REQUIRED: Must match folder name
+    , '<chain>' as chain          -- REQUIRED: Chain name (e.g., 'polygon', 'ethereum')
+    , tvl
+    , ... other metrics
+FROM ...
+```
+
+The `artemis_id` value should match your protocol's folder name in `models/projects/<protocol>/`.
 
 ### CRITICAL: Folder Name Must Match Database Name
 

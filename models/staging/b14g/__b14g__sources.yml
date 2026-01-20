@@ -2,7 +2,7 @@ version: 2
 
 sources:
   # b14g TVL from Modal scraper via DLT
-  - name: DLT_B14G_TVL
+  - name: DLT_LANDING
     schema: raw_b14g_tvl
     database: DLT_LANDING
     tables:

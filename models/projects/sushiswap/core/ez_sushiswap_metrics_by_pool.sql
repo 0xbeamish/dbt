@@ -19,6 +19,7 @@ with
                     ref("fact_sushiswap_v2_bsc_trading_vol_fees_traders_by_pool"),
                     ref("fact_sushiswap_v2_ethereum_trading_vol_fees_traders_by_pool"),
                     ref("fact_sushiswap_v2_gnosis_trading_vol_fees_traders_by_pool"),
+                    ref("fact_sushiswap_v2_polygon_trading_vol_fees_traders_by_pool"),
                 ],
             )
         }}
@@ -32,7 +33,7 @@ with
                     ref("fact_sushiswap_v2_bsc_tvl_by_pool"),
                     ref("fact_sushiswap_v2_avalanche_tvl_by_pool"),
                     ref("fact_sushiswap_v2_arbitrum_tvl_by_pool"),
-
+                    ref("fact_sushiswap_v2_polygon_tvl_by_pool"),
                 ],
             )
         }}

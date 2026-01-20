@@ -31,7 +31,7 @@ with
                 partition by date_trunc('day', snapshot_timestamp)::date
                 order by snapshot_timestamp desc
             ) as rn
-        from {{ source('DLT_B14G_TVL', 'raw_b14g_tvl') }}
+        from {{ source('DLT_LANDING', 'raw_b14g_tvl') }}
         where date_trunc('day', snapshot_timestamp)::date >= '{{ cutover_date }}'
     ),
 
