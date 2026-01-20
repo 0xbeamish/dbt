@@ -35,7 +35,6 @@ select
 
     -- The Content
     text_chunk,
-    summary_blob,
     chunk_sequence,
 
     -- Vectors

@@ -5,7 +5,8 @@
         incremental_strategy="merge",
         cluster_by=["cik", "event_date"],
         database="GOLD",
-        schema="EQUITIES"
+        schema="EQUITIES",
+        warehouse="ANALYTICS_XL"
     )
 }}
 
@@ -50,7 +51,6 @@ with transcripts as (
         attribution_name,
         context_tag,
         text_chunk,
-        summary_blob,
         chunk_sequence,
         embedding_vector,
         source_system,
@@ -74,7 +74,6 @@ filings as (
         attribution_name,
         context_tag,
         text_chunk,
-        summary_blob,
         chunk_sequence,
         embedding_vector,
         source_system,
@@ -90,6 +89,16 @@ unified as (
     select * from transcripts
     union all
     select * from filings
+),
+
+-- Deduplicate rows with identical text chunks from the same source (saves API calls, keeps most recent)
+deduped as (
+    select *
+    from unified
+    qualify row_number() over (
+        partition by source_system, md5(text_chunk)
+        order by event_date desc, ingested_at desc
+    ) = 1
 )
 
 select
@@ -110,7 +119,76 @@ select
 
     -- The Content
     text_chunk,
-    summary_blob,
+
+    /*
+    ===================================================================================
+    SUMMARY_BLOB GENERATION (COMMENTED OUT - EXPENSIVE LLM CALL)
+    ===================================================================================
+
+    To enable LLM-generated summaries for improved BM25 search quality:
+    1. Uncomment the CLAUDE_COMPLETE block below
+    2. Comment out the NULL placeholder
+    3. Run with a CIK filter first to test: dbt run --select fact_equities_narratives --vars '{"test_cik": "1679788"}'
+    4. Estimated cost: ~$0.006 per chunk (~$3 per 500 chunks)
+
+    The summary_blob improves retrieval by adding:
+    - Keyword-dense summaries
+    - Standardized topic tags
+    - Financial synonyms for vocabulary bridging
+    ===================================================================================
+    */
+
+    -- Placeholder when LLM generation is disabled
+    NULL as summary_blob,
+
+    /*
+    -- Uncomment this block to enable LLM summary generation:
+    PC_DBT_DB.PROD.CLAUDE_COMPLETE(
+        '
+## Context
+You are extracting investment-relevant signals from financial documents for an agentic investment memo system that uses keyword-based retrieval (BM25). Your output must be optimized for full-text search.
+
+## Task
+Analyze this ' || COALESCE(context_tag, 'UNKNOWN') || ' excerpt from a ' || COALESCE(attribution_role, 'UNKNOWN') || ' and return a keyword-dense summary in the EXACT format below. No JSON, no markdown - just the plain text format shown.
+
+## Output Format (follow exactly):
+SUMMARY: [1-2 sentence summary of the chunks content - make it dense with relevant keywords]
+
+TOPICS: [comma-separated from this list ONLY: revenue, margins, profitability, growth, guidance, earnings, cash flow, debt, capital allocation, buybacks, dividends, acquisitions, competition, market share, pricing, costs, supply chain, regulation, legal, management, strategy, product, customers, pipeline, outlook, risks, headwinds, tailwinds, macro, international, segments]
+
+ENTITIES: [companies, products, people, regulations, or competitors mentioned - or "none" if none]
+
+METRICS: [any numbers mentioned, normalized format - or "none" if none]
+  Format as: metric_name value (context if available)
+  Example: revenue $2.1B, gross margin 68%, NRR 127% (up from 121% YoY)
+
+SENTIMENT: [bullish|bearish|neutral|mixed] - [brief 3-5 word rationale]
+
+TIME_HORIZON: [historical|current|forward-looking|mixed] - this is the time horizon relevant to the content being discussed in the text chunk. the fiscal period is: ' || COALESCE(fiscal_period, 'UNKNOWN') || '
+
+SYNONYMS: [key concepts with alternative search terms, separated by |]
+  Format as: concept1: alt1, alt2 | concept2: alt1, alt2
+  Example: revenue: sales, top-line, bookings | margins: profitability, spread, gross profit
+
+## Rules
+- Output ONLY the format above, nothing else
+- Every field must be present, use "none" or "N/A" for empty fields
+- TOPICS must only use terms from the provided list
+- SYNONYMS should include 2-4 alternatives for each key concept (this helps search!)
+- If the text has no investment value (filler, pleasantries, procedural), use:
+  SUMMARY: Non-substantive content - [brief description]
+  TOPICS: none
+  ENTITIES: none
+  METRICS: none
+  SENTIMENT: neutral - no investment signal
+  TIME_HORIZON: current
+  SYNONYMS: none
+
+Text to analyze:
+' || LEFT(COALESCE(text_chunk, ''), 8000)
+    ) as summary_blob,
+    */
+
     chunk_sequence,
 
     -- Vectors
@@ -121,10 +199,10 @@ select
     ingested_at,
     updated_at
 
-from unified
+from deduped
 
 {% if is_incremental() %}
-where unique_id not in (
+WHERE unique_id not in (
     select unique_id from {{ this }}
 )
 {% endif %}
