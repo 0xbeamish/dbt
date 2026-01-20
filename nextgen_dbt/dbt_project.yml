@@ -262,8 +262,9 @@ models:
 
 vars:
   dbt_date:time_zone: "Etc/UTC"
-  # Lookback days: Number of days to look back for incremental models (can override with --vars '{"lookback_days": 5}')
-  lookback_days: 3
+  # NOTE: lookback_days default is handled by get_lookback_days() macro (default: 3 days)
+  # Override with: --vars '{"lookback_days": 5}'
+  # Full refresh (all data): --full-refresh (macro returns none, filters become 1=1)
   # Force full chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
   force_full_chains: []
   

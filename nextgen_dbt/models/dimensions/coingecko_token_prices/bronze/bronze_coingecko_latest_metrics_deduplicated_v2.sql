@@ -4,7 +4,10 @@
     cluster_by=["date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="BRONZE",
-    schema="COINGECKO_TOKEN_PRICES"
+    schema="COINGECKO_TOKEN_PRICES",
+    tags=["protect_from_full_refresh_dimensions"],
+    full_refresh=var("allow_full_refresh_dimensions", false),
+    enabled=false
 ) }}
 
 -- Bronze layer: Deduplicate CoinGecko latest snapshot token data (V2 - Window Function Approach)

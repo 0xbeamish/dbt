@@ -72,17 +72,7 @@ with parsed_json as (
         parse_json(source_json) as json,
         extraction_date
     from {{ source("PROD_LANDING", "raw_coingecko_token_historical_circulating_supply") }}
-    where
-        -- Standard incremental filtering with lookback window for reprocessing recent data
-        {% if not is_incremental() %}
-
-        1=1
-
-        {% else %}
-
-        {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
-
-        {% endif %}
+        where {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
 )
 
 -- Legacy: fact_coingecko_token.sql circulating_supply CTE (lines 30-39) - lateral flatten of data:circulating_supply
@@ -90,7 +80,6 @@ select
     coingecko_id,
     value[0]::number as timestamp_ms,  -- Unix timestamp in milliseconds
     value[1]::float as circulating_supply,
-    json,
     extraction_date
 from parsed_json,
     lateral flatten(input => json:circulating_supply) f

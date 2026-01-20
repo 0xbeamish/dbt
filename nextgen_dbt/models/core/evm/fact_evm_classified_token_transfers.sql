@@ -49,17 +49,7 @@
 -- See: documentation/analyses/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md
 
 
-with existing_chains as (
-    -- Identify which chains already exist in the target table (for incremental runs only)
-    {% if is_incremental() %}
-        select distinct artemis_chain_id
-        from {{ this }}
-    {% else %}
-        select null::varchar as artemis_chain_id where false
-    {% endif %}
-),
-
-standardized_transfers as (
+with standardized_transfers as (
     -- Load standardized transfers from Tier 1
     select * from {{ ref("fact_evm_standardized_token_transfers") }} st
     {% if not is_incremental() %}

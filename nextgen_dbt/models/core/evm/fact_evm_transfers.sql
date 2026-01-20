@@ -50,17 +50,7 @@
 --   - Enables partition pruning for queries filtering by transfer_type
 
 
-with existing_chains as (
-    -- Identify which chains already exist in the target table (for incremental runs only)
-    {% if is_incremental() %}
-        select distinct artemis_chain_id
-        from {{ this }}
-    {% else %}
-        select null::varchar as artemis_chain_id where false
-    {% endif %}
-),
-
-unified_transfers as (
+with unified_transfers as (
     -- Reference: outputs/evm/fact_evm_enriched_token_transfers.sql (3-tier architecture)
     select * from {{ ref("fact_evm_enriched_token_transfers") }} tt
     {% if not is_incremental() %}

@@ -51,17 +51,7 @@
 -- See: documentation/analyses/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md
 
 
-with existing_chains as (
-    -- Identify which chains already exist in the target table (for incremental runs only)
-    {% if is_incremental() %}
-        select distinct artemis_chain_id
-        from {{ this }}
-    {% else %}
-        select null::varchar as artemis_chain_id where false
-    {% endif %}
-),
-
-token_transfers_raw as (
+with token_transfers_raw as (
     -- Extract token transfers from decoded events
     -- Uses is_token_transfer flag created upstream (includes USDT Issue/Redeem)
     select

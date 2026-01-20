@@ -5,10 +5,15 @@
     materialized="incremental",
     unique_key=["date", "coingecko_id"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'date')
+    ],
     cluster_by=["date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="GOLD",
-    schema="COINGECKO_TOKEN_PRICES"
+    schema="COINGECKO_TOKEN_PRICES",
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
 
 -- GOLD.DIMENSIONS: Daily token pricing by coingecko_id (no chain context)

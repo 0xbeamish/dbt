@@ -58,17 +58,7 @@ with parsed_json as (
         extraction_date,
         parse_json(source_json) as data
     from {{ source("PROD_LANDING", "raw_coingecko_token_realtime_data") }}
-    where
-        -- Standard incremental filtering with lookback window for reprocessing recent data
-        {% if not is_incremental() %}
-
-        1=1
-
-        {% else %}
-
-        {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
-
-        {% endif %}
+        where {{ build_date_cte_filter(date_column='extraction_date', lookback_days=lookback_days) }}
 )
 
 select

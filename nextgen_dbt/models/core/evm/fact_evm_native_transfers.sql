@@ -56,17 +56,7 @@
 --      to allow native transfers to union cleanly with token transfers in fact_transfers
 
 
-with existing_chains as (
-    -- Identify which chains already exist in the target table (for incremental runs only)
-    {% if is_incremental() %}
-        select distinct artemis_chain_id
-        from {{ this }}
-    {% else %}
-        select null::varchar as artemis_chain_id where false
-    {% endif %}
-),
-
-chain_metadata as (
+with chain_metadata as (
     -- Get chain metadata for native token address construction and pricing
     -- UPDATED: Now selecting GAS token attributes specifically for pricing
     -- NOTE: native_token_contract_address and native_token_symbol are IMMUTABLE chain identifiers

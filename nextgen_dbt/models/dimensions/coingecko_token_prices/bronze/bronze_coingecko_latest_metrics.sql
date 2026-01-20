@@ -5,10 +5,15 @@
     materialized="incremental",
     unique_key=["coingecko_id", "extraction_date"],
     incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'extraction_date')
+    ],
     cluster_by=["extraction_date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="BRONZE",
-    schema="COINGECKO_TOKEN_PRICES"
+    schema="COINGECKO_TOKEN_PRICES",
+    tags=["protect_from_full_refresh"],
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
 
 -- Bronze layer: Filter CoinGecko latest snapshot token data from raw
