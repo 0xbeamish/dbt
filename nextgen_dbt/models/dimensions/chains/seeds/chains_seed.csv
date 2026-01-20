@@ -2,3 +2,4 @@ chain,vm_type,chain_id_format,chain_id_number,legacy_chain_agnostic_id,native_to
 ethereum,evm,eip155,1,eip155:1,ETH,18,layer-1,smart-contracts,ethereum,2,ETH,18,ethereum,,,ethereum,Ethereum,https://etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 kaia,evm,eip155,8217,eip155:8217,KLAY,18,layer-1,smart-contracts,klay-token,13,KLAY,18,klay-token,,,klaytn,Kaia,https://scope.klaytn.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,Abstract,https://abscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
+plasma,evm,eip155,9745,eip155:9745,XPL,18,layer-1,smart-contracts,plasma,,XPL,18,plasma,,,,Plasma,https://plasmascan.to,TRUE,FALSE,FALSE,FALSE,TRUE,0xbeamish

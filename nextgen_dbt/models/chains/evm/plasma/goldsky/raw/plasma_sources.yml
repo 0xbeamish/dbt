@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_plasma_transactions_parquet
+        description: "Raw parquet source for Plasma transactions (Goldsky)"
+      - name: raw_plasma_logs_parquet
+        description: "Raw parquet source for Plasma event logs (Goldsky)"
+      - name: raw_plasma_blocks_parquet
+        description: "Raw parquet source for Plasma blocks (Goldsky)"
+      - name: raw_plasma_traces_parquet
+        description: "Raw parquet source for Plasma traces (Goldsky)"
+
