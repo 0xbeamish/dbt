@@ -1,0 +1,36 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    tables:
+      - name: RAW_SUNSWAP_V1_TVL
+        description: "Raw SunSwap V1 TVL time-series data from SunSwap API"
+        columns:
+          - name: SOURCE_JSON
+            description: "Raw JSON response from the API"
+          - name: EXTRACTION_DATE
+            description: "Timestamp when data was extracted"
+          - name: SOURCE_URL
+            description: "Source URL of the API endpoint"
+
+      - name: RAW_SUNSWAP_V2_TVL
+        description: "Raw SunSwap V2 TVL time-series data from SunSwap API"
+        columns:
+          - name: SOURCE_JSON
+            description: "Raw JSON response from the API"
+          - name: EXTRACTION_DATE
+            description: "Timestamp when data was extracted"
+          - name: SOURCE_URL
+            description: "Source URL of the API endpoint"
+
+      - name: RAW_SUNSWAP_V3_POOLS
+        description: "Raw SunSwap V3 pool list data from SunSwap API"
+        columns:
+          - name: SOURCE_JSON
+            description: "Raw JSON response containing pool information"
+          - name: EXTRACTION_DATE
+            description: "Timestamp when data was extracted"
+          - name: SOURCE_URL
+            description: "Source URL of the API endpoint"

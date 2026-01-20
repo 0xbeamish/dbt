@@ -37,19 +37,19 @@ with
                 , ab.decimals
             {% else %}
 
-            {% if chain == 'ethereum'%}
+            {% if chain in ['ethereum', 'tron'] %}
                 , balance_raw as balance_raw
             {% else %}
                 , balance_token AS balance_raw
             {% endif %}
                     , decimals
                 , case
-                    when right(ab.contract_address, 6) = 'native' then balance_raw {% if chain == 'ethereum'%} / pow(10, 18) {% endif %}
+                    when right(ab.contract_address, 6) = 'native' then balance_raw {% if chain in ['ethereum', 'tron'] %} / pow(10, 18) {% endif %}
                     else balance_raw / pow(10, decimals)
                 end as balance_native
             {% endif %}
-        {% if chain == 'ethereum' %}
-            from {{ ref("fact_" ~ chain ~ "_address_balances") }} ab -- The by_token table has incorrect/missing data for ethereum
+        {% if chain in ['ethereum', 'tron'] %}
+            from {{ ref("fact_" ~ chain ~ "_address_balances") }} ab -- The by_token table has incorrect/missing data for ethereum. Tron model name is `fact_tron_address_balances`.
         {% else %}
             from {{ ref("fact_" ~ chain ~ "_address_balances_by_token") }} ab
         {% endif %}
@@ -67,7 +67,7 @@ with
             , balance_raw
             , {% if chain != 'solana' %}
                 case
-                    when right(ab.contract_address, 6) = 'native' then balance_raw {% if chain == 'ethereum'%} / pow(10, 18) {% endif %}
+                    when right(ab.contract_address, 6) = 'native' then balance_raw {% if chain in ['ethereum', 'tron'] %} / pow(10, 18) {% endif %}
                     else balance_raw / pow(10, decimals)
                 end as balance_native
             {% else %}

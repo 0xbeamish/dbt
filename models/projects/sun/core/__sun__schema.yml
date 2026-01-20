@@ -86,7 +86,7 @@ column_definitions:
 
 models:
   - name: ez_sun_metrics
-    description: "This table stores metrics for the SUN protocol"
+    description: "This table stores metrics for the SUN token and SunSwap DEX protocol"
     columns:
       - *burns_native
       - *circulating_supply_native
@@ -102,6 +102,10 @@ models:
       - *token_turnover_fdv
       - *token_volume
       - *total_supply_native
+      - name: tvl
+        description: "Total Value Locked in SunSwap DEX across all versions"
+        tags:
+          - artemis_gaap
     tests:
       - not_null:
           column_name: date
@@ -117,3 +121,59 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
+
+  - name: ez_sun_metrics_by_version
+    description: "Daily SunSwap DEX metrics broken down by version (v1, v2, v3)"
+    config:
+      tags: ["ez_metrics", "dex", "tron"]
+    columns:
+      - name: date
+        description: "Date of the metric"
+        tests:
+          - not_null
+      - name: version
+        description: "SunSwap version (v1, v2, or v3)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['v1', 'v2', 'v3']
+      - name: artemis_id
+        description: "Version-specific protocol identifier"
+        tests:
+          - not_null
+      - name: tvl
+        description: "Total Value Locked in USD for this version"
+        tests:
+          - not_null
+      - name: created_on
+        description: "Timestamp when record was created"
+      - name: modified_on
+        description: "Timestamp when record was last modified"
+
+  - name: ez_sun_metrics_by_chain
+    description: "Daily SunSwap DEX metrics broken down by chain"
+    config:
+      tags: ["ez_metrics", "dex", "tron"]
+    columns:
+      - name: date
+        description: "Date of the metric"
+        tests:
+          - not_null
+      - name: chain
+        description: "Blockchain network"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['tron']
+      - name: artemis_id
+        description: "Protocol identifier for Artemis platform"
+        tests:
+          - not_null
+      - name: tvl
+        description: "Total Value Locked in USD for this chain"
+        tests:
+          - not_null
+      - name: created_on
+        description: "Timestamp when record was created"
+      - name: modified_on
+        description: "Timestamp when record was last modified"

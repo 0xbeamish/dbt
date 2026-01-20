@@ -17,7 +17,7 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-WITH 
+WITH
     supply_revenue_metrics AS (
         SELECT
             date,
@@ -33,8 +33,15 @@ WITH
     , market_data AS (
         {{ get_coingecko_metrics("sun-token") }}
     )
+    , dex_tvl AS (
+        SELECT
+            date,
+            SUM(tvl_usd) as tvl_usd
+        FROM {{ ref("fact_sun_dex_tvl") }}
+        GROUP BY date
+    )
 SELECT
-    sr.date -- fact_sun_supply_revenue already has a date spine 
+    sr.date -- fact_sun_supply_revenue already has a date spine
     , 'sun' as artemis_id
 
     -- Market Data
@@ -47,24 +54,28 @@ SELECT
     , sr.revenue_native
     , sr.revenue AS passive_revenue
     , sr.revenue
-    , sr.revenue - (sr.gross_emissions_native * market_data.price) as earnings 
+    , sr.revenue - (sr.gross_emissions_native * market_data.price) as earnings
 
     -- Supply Data
     , sr.total_supply_native
     , sr.outstanding_supply_native
     , sr.circulating_supply_native
-    , CASE WHEN sr.date = '2021-05-24' THEN 0 ELSE sr.gross_emissions_native END AS gross_emissions_native -- Excluding TGE 
+    , CASE WHEN sr.date = '2021-05-24' THEN 0 ELSE sr.gross_emissions_native END AS gross_emissions_native -- Excluding TGE
     , sr.burns_native
 
     -- Token Turnover Data
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
 
+    -- SunSwap DEX Metrics
+    , dex_tvl.tvl_usd AS tvl
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 FROM supply_revenue_metrics sr
 LEFT JOIN market_data USING (date)
+LEFT JOIN dex_tvl USING (date)
 WHERE true
 {{ ez_metrics_incremental('sr.date', backfill_date) }}
 AND sr.date < to_date(sysdate())
