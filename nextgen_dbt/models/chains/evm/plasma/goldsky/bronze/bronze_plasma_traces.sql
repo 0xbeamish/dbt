@@ -60,7 +60,8 @@ converted_traces as (
         -- Convert hex strings to numbers (computed once, reused below)
         {{ goldsky_hex_to_number('rt.gas') }}::number(38,0) as gas_converted,
         {{ goldsky_hex_to_number('rt.gas_used') }}::number(38,0) as gas_used_converted,
-        {{ goldsky_hex_to_number('rt.subtraces', default_value='none') }}::number(38,0) as subtraces_converted
+        {{ goldsky_hex_to_number('rt.subtraces', default_value=none) }}::number(38,0) as subtraces_converted,
+        {{ goldsky_hex_to_number('rt.value', default_value=0) }} as value_converted
     from raw_traces rt
 ),
 
@@ -81,23 +82,14 @@ traces_with_hash as (
         coalesce(ct.trace_type, ct.call_type, ct.reward_type)::varchar(16777216) as type,
         concat('[', ct.trace_address, ']')::varchar(16777216) as identifier,  -- Map trace_address to identifier (VM-agnostic naming)
         ct.subtraces_converted as sub_traces,
-        -- Value conversions: Goldsky provides value as string (hex or decimal), convert to Wei then to native token
-        (coalesce(
-            try_to_number(nullif(trim(ct.value), ''), 16),  -- Try hex first
-            try_to_number(nullif(trim(ct.value), ''))  -- Fallback to decimal
-        )::float / 1e18)::float as value,
-        -- value_precise_raw: Keep as numeric string in Wei
-        coalesce(
-            try_to_number(nullif(trim(ct.value), ''), 16)::varchar,  -- Try hex first
-            try_to_number(nullif(trim(ct.value), ''))::varchar,  -- Fallback to decimal
-            '0'
-        ) as value_precise_raw,  -- VARCHAR: Numeric string representation in Wei
-        -- value_precise: Convert Wei to native token units (human-readable, but keep as numeric string)
-        coalesce(
-            (try_to_number(nullif(trim(ct.value), ''), 16)::float / 1e18)::varchar,  -- Try hex first
-            (try_to_number(nullif(trim(ct.value), ''))::float / 1e18)::varchar,  -- Fallback to decimal
-            '0'
-        ) as value_precise,  -- VARCHAR: Numeric string representation in native token units
+        -- Value conversions: uses pre-converted value (single source of truth)
+        (ct.value_converted::float / 1e18)::float as value,
+        -- value_precise_raw: Cast to numeric for downstream numeric comparisons (matches Ethereum/Kaia)
+        -- Source type: converted from hex/decimal string via goldsky_hex_to_number macro
+        -- Bronze type: NUMERIC (converted for easier numeric operations)
+        ct.value_converted as value_precise_raw,
+        -- value_precise: Convert Wei to native token units (human-readable, keep as numeric string)
+        coalesce((ct.value_converted::float / 1e18)::varchar, '0') as value_precise,  -- VARCHAR: Numeric string representation in native token units
         -- value_hex: Keep original value if it's hex (starts with 0x), otherwise null (can't convert decimal to hex reliably)
         case
             when upper(trim(ct.value)) like '0X%' then trim(ct.value)
@@ -138,11 +130,7 @@ traces_with_hash as (
         md5(concat_ws('|',
             coalesce(lower(ct.from_address), ''),
             coalesce(lower(ct.to_address), ''),
-            coalesce(coalesce(
-                try_to_number(nullif(trim(ct.value), ''), 16)::varchar,
-                try_to_number(nullif(trim(ct.value), ''))::varchar,
-                '0'
-            ), ''),
+            coalesce(ct.value_converted::varchar, ''),
             coalesce(ct.input, ''),
             coalesce(ct.output, ''),
             coalesce(coalesce(ct.trace_type, ct.call_type, ct.reward_type), ''),

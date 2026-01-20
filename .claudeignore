@@ -1,0 +1,4 @@
+# Block all markdown files in documentation/archive/ and subdirectories
+nextgen_dbt/documentation/archive/**/*.md
+nextgen_dbt/documentation/archive/*.md
+

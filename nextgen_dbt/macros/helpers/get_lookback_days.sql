@@ -38,6 +38,12 @@
             dbt run --full-refresh                              → none (all data)
             dbt run --full-refresh --vars '{"lookback_days": 30}' → 30 days
             dbt run --full-refresh --vars '{"test_mode": true}' → 1 day
+
+        Logging:
+            By default, no per-model logging. Use debug_logging=true for verbose output:
+            dbt run --vars '{"debug_logging": true}'
+
+            Run configuration is always printed once at start via on-run-start hook.
         
         Related:
             - dynamic_warehouse_prehook: Uses test_mode for warehouse sizing
@@ -48,21 +54,32 @@
     {%- set explicit_lookback = var('lookback_days', none) -%}
     {%- set test_mode = var('test_mode', false) -%}
     {%- set full_refresh_flag = flags.FULL_REFRESH -%}
+    {%- set debug_logging = var('debug_logging', false) -%}
 
-    {#- Debug logging - shows what get_lookback_days() resolves to -#}
-    {{ log("get_lookback_days() for " ~ this ~ ": explicit_lookback=" ~ explicit_lookback ~ ", test_mode=" ~ test_mode ~ ", flags.FULL_REFRESH=" ~ full_refresh_flag, info=true) }}
+    {#- Debug logging - only when debug_logging=true (opt-in for troubleshooting) -#}
+    {%- if debug_logging -%}
+        {{ log("get_lookback_days() for " ~ this ~ ": explicit_lookback=" ~ explicit_lookback ~ ", test_mode=" ~ test_mode ~ ", flags.FULL_REFRESH=" ~ full_refresh_flag, info=true) }}
+    {%- endif -%}
 
     {%- if explicit_lookback is not none -%}
-        {{ log("  → returning explicit_lookback: " ~ explicit_lookback, info=true) }}
+        {%- if debug_logging -%}
+            {{ log("  → returning explicit_lookback: " ~ explicit_lookback, info=true) }}
+        {%- endif -%}
         {{ return(explicit_lookback | int) }}
     {%- elif test_mode -%}
-        {{ log("  → returning test_mode_days: " ~ test_mode_days, info=true) }}
+        {%- if debug_logging -%}
+            {{ log("  → returning test_mode_days: " ~ test_mode_days, info=true) }}
+        {%- endif -%}
         {{ return(test_mode_days | int) }}
     {%- elif full_refresh_flag -%}
-        {{ log("  → returning none (full refresh)", info=true) }}
+        {%- if debug_logging -%}
+            {{ log("  → returning none (full refresh)", info=true) }}
+        {%- endif -%}
         {{ return(none) }}
     {%- else -%}
-        {{ log("  → returning default_days: " ~ default_days, info=true) }}
+        {%- if debug_logging -%}
+            {{ log("  → returning default_days: " ~ default_days, info=true) }}
+        {%- endif -%}
         {{ return(default_days | int) }}
     {%- endif -%}
 {% endmacro %}

@@ -11,6 +11,10 @@ seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coing
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
+# Run configuration logging - prints once at the start of each run
+on-run-start:
+  - "{{ log_run_configuration() }}"
+
 models:
   +persist_docs:
     relation: true
@@ -281,6 +285,9 @@ vars:
     - name: "abstract"
       model_ref: "gold_abstract"
       fact_types: ["blocks", "events", "transactions"]  # No traces for Abstract
+    - name: "plasma"
+      model_ref: "gold_plasma"
+      fact_types: ["blocks", "events", "traces", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"

@@ -97,12 +97,8 @@ events_with_hash as (
 -- Hash-based filter below handles change detection
 from raw_events re
 cross join chain_assignment c
-),
-
-final as (
-    select * from events_with_hash
 )
 
-select * from final
+select * from events_with_hash
 where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
 
