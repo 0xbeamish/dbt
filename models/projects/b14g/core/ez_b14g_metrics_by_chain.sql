@@ -25,6 +25,7 @@ with tvl_data as (
 
 select
     date_spine.date,
+    'b14g' as artemis_id,
     'bitcoin' as chain
 
     -- Usage Metrics

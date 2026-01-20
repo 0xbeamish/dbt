@@ -157,6 +157,12 @@ syrupusdt,syrupusdt,plasma,0x8dfb9a39dfab16bffe77f15544b5bf03e377e419,6
 usdc-coin,usdc,unichain,0x14d9143becc348920b68d123687045db49a016c6,6
 kelp-dao-restaked-eth,rseth,unichain,0xc3eacf0612346366db554c991d7858716db09f58,18
 wrapped-bitcoin,wbtc,unichain,0x927b51f251480a681271180da4de28d44ec4afb8,8
+vaultbridge-bridged-eth-katana,yvvbETH,katana,0xe007ca01894c863d7898045ed5a3b4abf0b18f37,18
+vaultbridge-bridged-usdc-katana,yvvbUSDC,katana,0x80c34bd3a3569e126e7055831036aa7b212cb159,6
+vaultbridge-bridged-usdt-katana,yvvbUSDT,katana,0x9a6bd7b6fd5c4f87eb66356441502fc7dcdd185b,6
+agora-dollar,yvAUSD,katana,0x93fec6639717b6215a48e5a72a162c50dcc40d68,6
+vaultbridge-bridged-wbtc-katana,yvvbWBTC,katana,0xaa0362ecc584b985056e47812931270b99c91f9d,8
+yieldfi-ytoken,sYUSD,katana,0xfcef626de4a0175ac962dd43eb0a002819faaefe,18
 wrapped-bitcoin,lfbtc-Avalon-bsc,bsc,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8
 wrapped-bitcoin,lfbtc-Avalon-bsc,ethereum,0x3119a1ad5b63a000ab9ca3f2470611eb997b93b9,8
 amnis-aptos,AMAPT,aptos,0xa259be733b6a759909f92815927fa213904df6540519568692caf0b068fe8e62,8

@@ -45,6 +45,7 @@ with trading_volume_by_pool as (
                 ref("fact_sushiswap_v2_avalanche_tvl_by_pool"),
                 ref("fact_sushiswap_v2_arbitrum_tvl_by_pool"),
                 ref("fact_sushiswap_v2_polygon_tvl_by_pool"),
+                ref("fact_sushiswap_v3_katana_tvl_by_pool"),
             ],
         )
     }}
