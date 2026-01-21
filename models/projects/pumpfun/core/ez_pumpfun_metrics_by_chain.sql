@@ -41,6 +41,15 @@ with date_spine as (
         buyback_usd as revenue
     from {{ ref('fact_pumpfun_buybacks') }}
 )
+, tvl as (
+    SELECT 
+        date,
+        SUM(TVL) as tvl
+    FROM {{ ref('fact_solana_application_tvl') }} 
+    where app = 'pumpfun'
+    group by 1
+)
+
 
 select
     date_spine.date,
@@ -55,6 +64,7 @@ select
     , pumpswap_metrics.spot_dau
     , pumpswap_metrics.spot_txns
     , pumpswap_metrics.spot_volume
+    , tvl.tvl
 
     --Cashflow Metrics
     , pumpswap_metrics.spot_protocol_fees
@@ -70,5 +80,6 @@ from date_spine
 left join pumpfun_metrics using(date)
 left join pumpswap_metrics using(date)
 left join pumpfun_buybacks using(date)
+left join tvl using(date)
 where date_spine.date < to_date(sysdate())
 order by date desc

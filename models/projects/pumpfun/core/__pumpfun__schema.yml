@@ -16,9 +16,11 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
-    tags:
-      - artemis_gaap
+    description: "The circulating supply of the underlying crypto token"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
 
   fdmc: &fdmc
     name: fdmc
@@ -56,17 +58,25 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
   outstanding_supply_native: &outstanding_supply_native
     name: outstanding_supply_native
     description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
     tags:
       - artemis_gaap
 
-  price: &price
-    name: price
-    description: "The price of a token in USD"
+  passive_revenue: &passive_revenue
+    name: passive_revenue
+    description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
     tags:
       - artemis_gaap
+
+  price: &price
+    name: price
+    description: "Price of the asset in USD"
 
   revenue: &revenue
     name: revenue
@@ -118,6 +128,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  tvl: &tvl
+    name: tvl
+    description: "The total value locked in a protocol"
+
 models:
   - name: ez_pumpfun_metrics_by_chain
     description: "This table stores metrics for the PUMPFUN protocol"
@@ -132,6 +146,7 @@ models:
       - *spot_fees
       - *spot_txns
       - *spot_volume
+      - *tvl
     tests:
       - not_null:
           column_name: date
@@ -176,6 +191,7 @@ models:
       - *aggregated_fdmc
       - *buybacks_native
       - *circulating_supply_native
+      - *created_on
       - *fdmc
       - *fees
       - *graduation_percentage
@@ -183,7 +199,9 @@ models:
       - *launchpad_fees
       - *launchpad_txns
       - *market_cap
+      - *modified_on
       - *outstanding_supply_native
+      - *passive_revenue
       - *price
       - *revenue
       - *spot_dau
@@ -195,6 +213,7 @@ models:
       - *token_volume
       - *tokens_graduated
       - *total_supply_native
+      - *tvl
     tests:
       - not_null:
           column_name: date
@@ -210,9 +229,8 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
-
       - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_pumpfun_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
+          expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_pumpfun_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0
           description: "Ensures that there are no nulls in the ez_pumpfun_metrics table occurring after consecutive non-null values"
           severity: warn
   - name: ez_pumpfun_metrics_by_bucket
