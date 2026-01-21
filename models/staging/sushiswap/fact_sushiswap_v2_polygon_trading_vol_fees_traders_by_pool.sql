@@ -1,8 +1,7 @@
 --depends_on {{ ref("fact_sushiswap_v2_polygon_dex_swaps") }}
 {{
     config(
-        materialized="incremental",
-        unique_key=["date", "pool"],
+        materialized="table",
         snowflake_warehouse="SUSHISWAP_SM",
     )
 }}
@@ -15,6 +14,3 @@
         "fact_sushiswap_v2_polygon_dex_swaps"
     )
 }}
-{% if is_incremental() %}
-    WHERE block_timestamp::date >= (SELECT MAX(date) - INTERVAL '3 days' FROM {{ this }})
-{% endif %}
