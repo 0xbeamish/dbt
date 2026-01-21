@@ -30,10 +30,10 @@
             ) }}
 
         Example Output (lookback_days=3, no forced):
-            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate())
+            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date)
 
         Example Output (lookback_days=3, forced chains=["ethereum"]):
-            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()) OR dbt_internal_dest.chain IN ('ethereum')
+            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date) OR dbt_internal_dest.chain IN ('ethereum')
 
         Example Output (lookback_days=none, i.e. --full-refresh):
             1=1
@@ -51,7 +51,7 @@
         {%- set clauses = [] -%}
 
         {# Always include date-based filter #}
-        {%- do clauses.append(prefix ~ "block_date >= dateadd(day, -" ~ (lookback_days + 1) ~ ", sysdate())") -%}
+        {%- do clauses.append(prefix ~ "block_date >= dateadd(day, -" ~ (lookback_days + 1) ~ ", sysdate()::date)") -%}
 
         {# Add forced chains if specified - filter directly on chain column #}
         {%- if force_full_chains|length > 0 -%}

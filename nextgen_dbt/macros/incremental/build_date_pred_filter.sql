@@ -31,10 +31,10 @@
             without quotes or {{ }} wrapper.
 
         Example Output (lookback_days=3):
-            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate())
+            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date)
 
         Example Output (lookback_days=7, date_column='block_timestamp'):
-            dbt_internal_dest.block_timestamp >= dateadd(day, -8, sysdate())
+            dbt_internal_dest.block_timestamp >= dateadd(day, -8, sysdate()::date)
 
         Example Output (lookback_days=none, i.e. --full-refresh):
             1=1
@@ -48,6 +48,6 @@
     {%- if lookback_days is none -%}
         {%- do return("1=1") -%}
     {%- else -%}
-        {%- do return("dbt_internal_dest." ~ date_column ~ " >= dateadd(day, -" ~ (lookback_days + 1) ~ ", sysdate())") -%}
+        {%- do return("dbt_internal_dest." ~ date_column ~ " >= dateadd(day, -" ~ (lookback_days + 1) ~ ", sysdate()::date)") -%}
     {%- endif -%}
 {% endmacro %}

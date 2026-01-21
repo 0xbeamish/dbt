@@ -3,9 +3,9 @@
     lookback_days=3
 ) %}
     {#-
-        Date-based incremental filtering using sysdate().
+        Date-based incremental filtering using sysdate()::date.
 
-        Uses sysdate() as reference point for consistent, predictable behavior.
+        Uses sysdate()::date as reference point for consistent, predictable behavior.
         CTE filters use exact lookback_days (no buffer) while predicate uses +1 buffer.
         This ensures predicate opens a slightly wider window for safe MERGE matching.
 
@@ -17,7 +17,7 @@
             lookback_days: Number of days to look back, or none for all data (default: 3)
 
         Returns:
-            SQL filter condition: date_column >= sysdate() - lookback_days
+            SQL filter condition: date_column >= sysdate()::date - lookback_days
             Or 1=1 when lookback_days is none
 
         Usage:
@@ -25,7 +25,7 @@
             where {{ build_date_cte_filter('block_date', lookback_days=lookback_days) }}
 
         Example Output (lookback_days=3):
-            block_date >= dateadd(day, -3, sysdate())
+            block_date >= dateadd(day, -3, sysdate()::date)
 
         Example Output (lookback_days=none, i.e. --full-refresh):
             1=1
@@ -41,6 +41,6 @@
     {%- if lookback_days is none -%}
     1=1
     {%- else -%}
-    {{ date_column }} >= dateadd(day, -{{ lookback_days }}, sysdate())
+    {{ date_column }} >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
     {%- endif -%}
 {% endmacro %}

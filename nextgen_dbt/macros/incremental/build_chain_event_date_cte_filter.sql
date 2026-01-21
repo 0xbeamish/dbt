@@ -35,14 +35,14 @@
             where {{ build_chain_event_date_cte_filter(lookback_days, [], ["0xddf252ad..."]) }}
 
         Example Output (lookback_days=3, no forced, no alias):
-            block_date >= dateadd(day, -3, sysdate())
+            block_date >= dateadd(day, -3, sysdate()::date)
 
         Example Output (lookback_days=3, forced chains=["ethereum"], alias='e'):
-            e.block_date >= dateadd(day, -3, sysdate())
+            e.block_date >= dateadd(day, -3, sysdate()::date)
             OR e.chain IN ('ethereum')
 
         Example Output (lookback_days=3, forced events=["0xabc..."], no alias):
-            block_date >= dateadd(day, -3, sysdate())
+            block_date >= dateadd(day, -3, sysdate()::date)
             OR topic_0 IN ('0xabc...')
 
         Example Output (lookback_days=none, i.e. --full-refresh):
@@ -57,7 +57,7 @@
     1=1
     {%- else -%}
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
-    {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate())
+    {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
     {% if force_full_chains|length > 0 %}
     OR {{ prefix }}chain IN ({{ "'" ~ (force_full_chains | map('lower') | list | join("', '")) ~ "'" }})
     {% endif %}
