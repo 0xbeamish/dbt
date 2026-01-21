@@ -1,149 +1,220 @@
-{{
-    config(
-        materialized="incremental",
-        unique_key="tx_hash",
-        snowflake_warehouse="BAM_TRANSACTION_XLG",
-        incremental_predicates = [
-            "
-                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
-                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
-            "
-        ]
-    )
-}}
+{{ config(
+    materialized = "incremental",
+    unique_key = "tx_hash",
+    snowflake_warehouse = "BAM_TRANSACTION_XLG",
+    incremental_predicates = [ " DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate()) " ]
+) }}
 
-with
-    tron_fees as (
-        select
-            transaction_hash as tx_hash,
-            max(amount) as gas,
-            max(usd_amount) as gas_usd,
-            max(usd_exchange_rate) as price
-        from tron_allium.assets.trx_token_transfers
-        where
-            transfer_type = 'fees'
-            {% if is_incremental() %}
-                and block_timestamp
-                >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-            {% endif %}
-        group by transaction_hash
-    ),
-    new_contracts as (
-        select distinct
-            address,
-            contract.name,
-            contract.chain,
-            contract.artemis_category_id as category,
-            contract.artemis_sub_category_id as sub_category,
-            contract.artemis_application_id as app,
-            contract.friendly_name,
-            contract.last_updated
-        from {{ ref("dim_all_addresses_labeled_silver") }} as contract
-        where chain = 'tron'
-    ), transactions AS (
+WITH tron_fees AS (
+
+    SELECT
+        transaction_hash AS tx_hash,
+        MAX(amount) AS gas,
+        MAX(usd_amount) AS gas_usd,
+        MAX(usd_exchange_rate) AS price
+    FROM
+        tron_allium.assets.trx_token_transfers
+    WHERE
+        transfer_type = 'fees'
+
+{% if is_incremental() %}
+AND block_timestamp >= (
+    SELECT
+        DATEADD('day', -3, MAX(block_timestamp))
+    FROM
+        {{ this }})
+    {% endif %}
+    GROUP BY
+        transaction_hash
+),
+new_contracts AS (
+    SELECT
+        DISTINCT address,
+        contract.name,
+        contract.chain,
+        contract.artemis_category_id AS category,
+        contract.artemis_sub_category_id AS sub_category,
+        contract.artemis_application_id AS app,
+        contract.friendly_name,
+        contract.last_updated
+    FROM
+        {{ ref("dim_all_addresses_labeled_silver") }} AS contract
+    WHERE
+        chain = 'tron'
+),
+transactions AS (
+    SELECT
+        *
+    FROM
+        tron_allium.raw.transactions AS t
+    WHERE
+        1 = 1
+
+{% if is_incremental() %}
+-- this filter will only be applied on an incremental run
+AND block_timestamp >= (
+    SELECT
+        DATEADD('day', -3, MAX(block_timestamp))
+    FROM
+        {{ this }})
+    {% endif %}
+),
+transactions_with_contracts AS (
+    SELECT
+        HASH AS tx_hash,
+        COALESCE(
+            to_address,
+            t.from_address
+        ) AS contract_address,
+        block_timestamp,
+        DATE_TRUNC(
+            'day',
+            block_timestamp
+        ) raw_date,
+        t.from_address,
+        'tron' AS chain,
+        new_contracts.name,
+        new_contracts.app,
+        new_contracts.friendly_name,
+        new_contracts.sub_category,
+        new_contracts.last_updated AS contract_last_updated_timestamp,
+        CASE
+            WHEN t.input = '0x'
+            AND t.value :: DOUBLE > 0 THEN 'EOA'
+            WHEN new_contracts.category IS NOT NULL THEN new_contracts.category
+            ELSE NULL
+        END AS category,
+        CAST(CURRENT_TIMESTAMP() AS timestamp_ntz) AS last_updated_timestamp,
+        fees.gas :: DOUBLE AS tx_fee,
+        fees.gas_usd :: DOUBLE AS gas_usd,
+        t.input,
+        t.value
+    FROM
+        transactions t
+        LEFT JOIN tron_fees AS fees
+        ON t.hash = fees.tx_hash
+        LEFT JOIN new_contracts
+        ON LOWER(
+            t.to_address
+        ) = LOWER(
+            new_contracts.address
+        )
+
+{% if is_incremental() %}
+-- this filter will only be applied on an incremental run
+WHERE
+    block_timestamp >= (
         SELECT
-            *
-        FROM tron_allium.raw.transactions AS t
-        WHERE
-            1=1
-        {% if is_incremental() %}
-            -- this filter will only be applied on an incremental run
-            AND block_timestamp
-            >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-        {% endif %}
-    ),
-    transactions_with_contracts as (
-        select
-            hash as tx_hash,
-            coalesce(to_address, t.from_address) as contract_address,
-            block_timestamp,
-            date_trunc('day', block_timestamp) raw_date,
-            t.from_address,
-            'tron' as chain,
-            new_contracts.name,
-            new_contracts.app,
-            new_contracts.friendly_name,
-            new_contracts.sub_category,
-            new_contracts.last_updated as contract_last_updated_timestamp,
-            case
-                when t.input = '0x' and t.value::double > 0
-                then 'EOA'
-                when new_contracts.category is not null
-                then new_contracts.category
-                else null
-            end as category,
-            CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp,
-            fees.gas::double as tx_fee,
-            fees.gas_usd::double as gas_usd,
-            t.input,
-            t.value
-        from transactions t
-        left join tron_fees as fees on t.hash = fees.tx_hash
-        left join new_contracts on lower(t.to_address) = lower(new_contracts.address)
-        {% if is_incremental() %}
-            -- this filter will only be applied on an incremental run
-            where
-                block_timestamp
-                >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+            DATEADD('day', -3, MAX(block_timestamp))
+        FROM
+            {{ this }})
         {% endif %}
     ),
 
-    {% if is_incremental() %}
-    new_contracts_incremental as (
-        select * from new_contracts
-        where last_updated
-                >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
-    ),
-    updated_contract_transactions as (
-        select
-            t.tx_hash,
-            t.contract_address,
-            t.block_timestamp,
-            t.raw_date,
-            t.from_address,
-            t.chain,
-            c.name,
-            c.app,
-            c.friendly_name,
-            c.sub_category,
-            c.last_updated AS contract_last_updated_timestamp,
-            case
-                when t.input = '0x' and t.value::double > 0
-                then 'EOA'
-                when c.category is not null
-                then c.category
-                else null
-            end as category,
-            CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp,
-            t.tx_fee,
-            t.gas_usd,
-            t.input,
-            t.value
-        from {{ this }} as t
-        inner join new_contracts_incremental c on lower(t.contract_address) = lower(c.address)
-    ),
+{% if is_incremental() %}
+new_contracts_incremental AS (
+    SELECT
+        *
+    FROM
+        new_contracts
+    WHERE
+        last_updated >= (
+            SELECT
+                DATEADD('day', -3, MAX(last_updated_timestamp))
+            FROM
+                {{ this }})
+        ),
+        updated_contract_transactions AS (
+            SELECT
+                t.tx_hash,
+                t.contract_address,
+                t.block_timestamp,
+                t.raw_date,
+                t.from_address,
+                t.chain,
+                C.name,
+                C.app,
+                C.friendly_name,
+                C.sub_category,
+                C.last_updated AS contract_last_updated_timestamp,
+                CASE
+                    WHEN t.input = '0x'
+                    AND t.value :: DOUBLE > 0 THEN 'EOA'
+                    WHEN C.category IS NOT NULL THEN C.category
+                    ELSE NULL
+                END AS category,
+                CAST(CURRENT_TIMESTAMP() AS timestamp_ntz) AS last_updated_timestamp,
+                t.tx_fee,
+                t.gas_usd,
+                t.input,
+                t.value
+            FROM
+                {{ this }} AS t
+                INNER JOIN new_contracts_incremental C
+                ON LOWER(
+                    t.contract_address
+                ) = LOWER(
+                    C.address
+                )
+        ),
     {% endif %}
 
-    final_table as (
-        select * from transactions_with_contracts
-        {% if is_incremental() %}
-            union all
-            select u.*
-            from updated_contract_transactions u
-            where not exists (
-                select 1
-                from transactions_with_contracts t
-                where t.tx_hash = u.tx_hash
-            )
-        {% endif %}
-    )
+    final_table AS (
+        SELECT
+            tx_hash,
+            MAX(contract_address) AS contract_address,
+            MAX(block_timestamp) AS block_timestamp,
+            MAX(raw_date) AS raw_date,
+            MAX(from_address) AS from_address,
+            MAX(chain) AS chain,
+            MAX(NAME) AS NAME,
+            MAX(app) AS app,
+            MAX(friendly_name) AS friendly_name,
+            MAX(sub_category) AS sub_category,
+            MAX(contract_last_updated_timestamp) AS contract_last_updated_timestamp,
+            MAX(category) AS category,
+            MAX(last_updated_timestamp) AS last_updated_timestamp,
+            MAX(tx_fee) AS tx_fee,
+            MAX(gas_usd) AS gas_usd,
+            MAX(input) AS input,
+            MAX(VALUE) AS VALUE
+        FROM
+            (
+                SELECT
+                    *
+                FROM
+                    transactions_with_contracts
 
-select
+{% if is_incremental() %}
+UNION ALL
+SELECT
+    u.*
+FROM
+    updated_contract_transactions u
+WHERE
+    NOT EXISTS (
+        SELECT
+            1
+        FROM
+            transactions_with_contracts t
+        WHERE
+            t.tx_hash = u.tx_hash
+    )
+{% endif %}
+) grouped
+GROUP BY
+    tx_hash
+)
+SELECT
     *,
-    null as balance_usd, -- got from balances table for sybil model
-    null as native_token_balance, -- got from balances table for sybil model
-    null as stablecoin_balance, -- got from balances table for sybil model
-    null as user_type,
-    null as probability,
-    null as engagement_type
-from final_table
+    NULL AS balance_usd,
+    -- got from balances table for sybil model
+    NULL AS native_token_balance,
+    -- got from balances table for sybil model
+    NULL AS stablecoin_balance,
+    -- got from balances table for sybil model
+    NULL AS user_type,
+    NULL AS probability,
+    NULL AS engagement_type
+FROM
+    final_table
