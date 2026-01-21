@@ -17,7 +17,7 @@
         contract_data as (
             select
                 m.contract_address,
-                raw_date as date,
+                raw_date::date as date,
                 max(name) name,
                 max(chain) as chain,
                 max(app) as app,

@@ -97,7 +97,7 @@
             group by raw_date, m.category, m.sub_category
         )
     select
-        agg_data.raw_date as date,
+        agg_data.raw_date::date as date,
         ifnull(agg_data.category, 'Unlabeled') as category,
         ifnull(agg_data.sub_category, 'Unlabeled') as sub_category,
         chain,

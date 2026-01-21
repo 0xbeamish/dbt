@@ -18,8 +18,8 @@
         {% endif %}
     )
 
-    select 
-        raw_date as date
+    select
+        raw_date::date as date
         , count(distinct(from_address)) as adj_daus
     from txs 
     where 1=1

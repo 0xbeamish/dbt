@@ -124,7 +124,7 @@
             group by raw_date, m.category
         )
     select
-        agg_data.raw_date as date,
+        agg_data.raw_date::date as date,
         ifnull(agg_data.category, 'Unlabeled') as category,
         chain,
         gas,

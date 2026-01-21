@@ -83,8 +83,8 @@
         join distinct_dates_for_rolling_active_address t2 on t2.raw_date between dateadd(DAY, -6, t1.raw_date) and t1.raw_date
         group by t1.raw_date
     )
-select 
-    rolling_mau.raw_date as date,
+select
+    rolling_mau.raw_date::date as date,
     '{{ app }}' as app,
     mau,
     wau
