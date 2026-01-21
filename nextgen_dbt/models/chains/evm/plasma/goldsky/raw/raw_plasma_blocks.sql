@@ -3,7 +3,7 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key=["number"],
+    unique_key=["block_number"],
     incremental_strategy="merge",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_timestamp')
@@ -34,23 +34,34 @@
 -- This avoids redundant JSON extraction and allows use of build_date_cte_filter macro
 with source_data as (
     select
+        -- Core identifiers (use parquet field names exactly)
+        parquet_raw:block_number::number(38,0) as block_number,
+        parquet_raw:block_hash::varchar(16777216) as block_hash,
         parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
+        parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
+        -- Block metadata
+        parquet_raw:parent_hash::varchar(16777216) as parent_hash,
+        parquet_raw:nonce::varchar(16777216) as nonce,
+        parquet_raw:miner::varchar(16777216) as miner,
         parquet_raw:difficulty::varchar(16777216) as difficulty,  -- Keep as string in RAW
         parquet_raw:extra_data::varchar(16777216) as extra_data,
+        parquet_raw:size::varchar(16777216) as size,  -- Keep as string in RAW
+        -- Gas fields
         parquet_raw:gas_limit::varchar(16777216) as gas_limit,  -- Keep as string in RAW
         parquet_raw:gas_used::varchar(16777216) as gas_used,  -- Keep as string in RAW
-        parquet_raw:hash::varchar(16777216) as hash,
-        parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
-        parquet_raw:logs_bloom::varchar(16777216) as logs_bloom,
-        parquet_raw:miner::varchar(16777216) as miner,
-        parquet_raw:nonce::varchar(16777216) as nonce,
-        parquet_raw:number::number(38,0) as number,
-        parquet_raw:parent_hash::varchar(16777216) as parent_hash,
-        parquet_raw:sha3_uncles::varchar(16777216) as sha3_uncles,
-        parquet_raw:size::varchar(16777216) as size,  -- Keep as string in RAW
+        parquet_raw:base_fee_per_gas::varchar(16777216) as base_fee_per_gas,  -- EIP-1559
+        -- State roots
         parquet_raw:state_root::varchar(16777216) as state_root,
-        parquet_raw:total_difficulty::varchar(16777216) as total_difficulty,  -- Keep as string in RAW
-        parquet_raw:transaction_count::number(38,0) as transaction_count
+        parquet_raw:transactions_root::varchar(16777216) as transactions_root,
+        parquet_raw:receipts_root::varchar(16777216) as receipts_root,
+        parquet_raw:sha3_uncles::varchar(16777216) as sha3_uncles,
+        parquet_raw:withdrawals_root::varchar(16777216) as withdrawals_root,
+        -- Other
+        parquet_raw:logs_bloom::varchar(16777216) as logs_bloom,
+        parquet_raw:transaction_count::number(38,0) as transaction_count,
+        -- Snowpipe metadata (not in parquet_raw, top-level landing table columns)
+        filename as filename_snowpipe,
+        _load_timestamp_utc as load_timestamp_utc_snowpipe
     from {{ source("PROD_LANDING", "raw_plasma_blocks_parquet") }}
 )
 select *
@@ -60,4 +71,4 @@ where {{ build_date_cte_filter(
     lookback_days=lookback_days
 ) }}
 -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
-qualify row_number() over (partition by number order by block_timestamp desc) = 1
+qualify row_number() over (partition by block_number order by block_timestamp desc) = 1

@@ -109,8 +109,8 @@ select
     ct.max_fee_per_gas_converted::float as max_fee_per_gas,
     ct.max_priority_fee_per_gas_converted::float as max_priority_fee_per_gas,
     -- EIP-4844 blob fields
-    ct.blob_versioned_hashes::variant as blob_versioned_hashes,
     ct.max_fee_per_blob_gas_converted::float as max_fee_per_blob_gas,
+    ct.blob_versioned_hashes::variant as blob_versioned_hashes,  -- Goldsky superset (may be empty)
     null::varchar(16777216) as blob_gas_used,  -- Not provided by Goldsky
     null::float as blob_gas_price,  -- Not provided by Goldsky
     -- Signature fields: Not provided by Goldsky
@@ -121,6 +121,15 @@ select
     null::varchar(16777216) as s,
     null::number(38,0) as v,
     null::float as fallback_price,  -- Regular transactions don't have fallback price (genesis only)
+    -- Goldsky superset fields (extracted from RAW, may be empty for some chains)
+    lower(ct.receipt_contract_address)::varchar(16777216) as receipt_contract_address,  -- Contract creation address
+    ct.receipt_root_hash::varchar(16777216) as receipt_root_hash,  -- Pre-Byzantium state root
+    ct.receipt_l1_blob_base_fee_scalar::varchar(16777216) as receipt_l1_blob_base_fee_scalar,  -- OP-stack specific
+    {{ goldsky_hex_to_number('ct.receipt_l1_block_number', default_value=none) }}::number(38,0) as receipt_l1_block_number,  -- OP-stack specific
+    ct.receipt_l1_base_fee_scalar::varchar(16777216) as receipt_l1_base_fee_scalar,  -- OP-stack specific
+    ct.gateway_fee::varchar(16777216) as gateway_fee,  -- Celo-specific
+    lower(ct.fee_currency)::varchar(16777216) as fee_currency,  -- Celo-specific (address)
+    lower(ct.gateway_fee_recipient)::varchar(16777216) as gateway_fee_recipient,  -- Celo-specific (address)
     -- L1 ARCHITECTURE: Plasma is L1, so l1_fee and l1_transaction_metadata are NULL
     null::float as l1_fee,  -- L1 chains don't have L1 fees (NULL for L1)
     null::variant as l1_transaction_metadata,  -- L1 chains don't have L1 metadata (NULL for L1)
@@ -136,7 +145,7 @@ select
     -- Uses pre-converted values to guarantee consistency with output columns
     -- Excluded: Immutable blockchain data (block/tx identifiers, timestamps, nonce, tx_type, tx_succeeded, signatures), metadata (ingested_at, updated_at, computed/derived fields)
     -- Excluded: l1_fee and l1_transaction_metadata (always NULL for L1 chains, not included in hash)
-    -- Included: Mutable content (addresses, value_precise_raw, input_data, gas fields, fees, EIP-1559 params, EIP-4844 blob gas)
+    -- Included: Mutable content (addresses, value, input_data, gas fields, fees, EIP-1559/4844 params, Goldsky superset fields)
     md5(concat_ws('|',
         coalesce(lower(ct.from_address), ''),
         coalesce(lower(ct.to_address), ''),
@@ -151,7 +160,16 @@ select
         coalesce(ct.max_fee_per_gas_converted::varchar, ''),
         coalesce(ct.max_priority_fee_per_gas_converted::varchar, ''),
         coalesce(ct.max_fee_per_blob_gas_converted::varchar, ''),
-        coalesce(ct.blob_versioned_hashes::varchar, '')
+        -- Goldsky superset fields
+        coalesce(ct.blob_versioned_hashes::varchar, ''),
+        coalesce(lower(ct.receipt_contract_address), ''),
+        coalesce(ct.receipt_root_hash, ''),
+        coalesce(ct.receipt_l1_blob_base_fee_scalar, ''),
+        coalesce(ct.receipt_l1_block_number, ''),
+        coalesce(ct.receipt_l1_base_fee_scalar, ''),
+        coalesce(ct.gateway_fee, ''),
+        coalesce(lower(ct.fee_currency), ''),
+        coalesce(lower(ct.gateway_fee_recipient), '')
     )) as source_row_hash
 -- Reference: goldsky/raw/raw_plasma_transactions.sql
 -- Date-based incremental filter applied on source (raw_transactions CTE) for performance

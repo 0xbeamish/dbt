@@ -51,7 +51,11 @@ with source_data as (
         parquet_raw:size::varchar(16777216) as size,  -- Keep as string in RAW
         parquet_raw:state_root::varchar(16777216) as state_root,
         parquet_raw:total_difficulty::varchar(16777216) as total_difficulty,  -- Keep as string in RAW
-        parquet_raw:transaction_count::number(38,0) as transaction_count
+        parquet_raw:transactions_root::varchar(16777216) as transactions_root,  -- Was missing, present in parquet
+        parquet_raw:transaction_count::number(38,0) as transaction_count,
+        -- Snowpipe metadata (not in parquet_raw, top-level landing table columns)
+        filename as filename_snowpipe,
+        _load_timestamp_utc as load_timestamp_utc_snowpipe
     from {{ source("PROD_LANDING", "raw_abstract_blocks_parquet") }}
 )
 select *

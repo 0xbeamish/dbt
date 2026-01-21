@@ -38,9 +38,9 @@ chain_assignment as (
 -- Apply hex conversions once for reuse in output columns, computed metrics, and hash
 converted_blocks as (
     select
-        -- Pass through raw columns
-        rb.number,
-        rb.hash,
+        -- Pass through raw columns (use exact parquet field names from RAW layer)
+        rb.block_number,
+        rb.block_hash,
         rb.block_timestamp,
         rb.transaction_count,
         rb.miner,
@@ -48,11 +48,15 @@ converted_blocks as (
         rb.parent_hash,
         rb.sha3_uncles,
         rb.state_root,
+        rb.transactions_root,
+        rb.receipts_root,
+        rb.withdrawals_root,
         rb.logs_bloom,
         -- Convert hex strings to numbers (computed once, reused below)
         {{ goldsky_hex_to_number('rb.size') }}::number(38,0) as size_converted,
         {{ goldsky_hex_to_number('rb.gas_used') }}::number(38,0) as gas_used_converted,
         {{ goldsky_hex_to_number('rb.gas_limit') }}::number(38,0) as gas_limit_converted,
+        {{ goldsky_hex_to_number('rb.base_fee_per_gas') }}::number(38,0) as base_fee_per_gas_converted,
         {{ goldsky_hex_to_number('rb.difficulty') }}::number(38,0) as difficulty_converted,
         {{ goldsky_hex_to_number('rb.nonce') }}::number(38,0) as nonce_converted
     from raw_blocks rb
@@ -60,8 +64,8 @@ converted_blocks as (
 
 select
     -- Schema alignment: Map Goldsky columns to standardized schema
-    cb.number::number(38,0) as block_number,
-    cb.hash::varchar(16777216) as block_hash,
+    cb.block_number::number(38,0) as block_number,
+    cb.block_hash::varchar(16777216) as block_hash,
     cb.block_timestamp::timestamp_ntz as block_timestamp,
     cb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
     cb.transaction_count::number(38,0) as tx_count,  -- Standardized naming
@@ -71,21 +75,20 @@ select
     cb.parent_hash::varchar(16777216) as parent_hash,
     cb.gas_used_converted as gas_used,
     cb.gas_limit_converted as gas_limit,
-    -- base_fee_per_gas: Not provided by Goldsky for Plasma, NULL-pad
-    null::number(38,0) as base_fee_per_gas,
+    cb.base_fee_per_gas_converted as base_fee_per_gas,  -- EIP-1559 (available in Plasma parquet)
     null::number(38,0) as blob_gas_used,  -- Not provided by Goldsky
     null::number(38,0) as excess_blob_gas,  -- Not provided by Goldsky
     cb.difficulty_converted as difficulty,
     cb.sha3_uncles::varchar(16777216) as sha3_uncles,
     null::variant as uncle_blocks,  -- Not provided by Goldsky
     cb.nonce_converted as nonce,
-    null::varchar(16777216) as receipts_root,  -- Not provided by Goldsky
+    cb.receipts_root::varchar(16777216) as receipts_root,  -- Available in Plasma parquet
     cb.state_root::varchar(16777216) as state_root,
-    null::varchar(16777216) as transactions_root,  -- Not provided by Goldsky
+    cb.transactions_root::varchar(16777216) as transactions_root,  -- Available in Plasma parquet
     cb.logs_bloom::varchar(16777216) as logs_bloom,
     null::varchar(16777216) as parent_beacon_block_root,  -- Not provided by Goldsky (Ethereum-specific)
     null::variant as withdrawals,  -- Not provided by Goldsky
-    null::varchar(16777216) as withdrawals_root,  -- Not provided by Goldsky
+    cb.withdrawals_root::varchar(16777216) as withdrawals_root,  -- Available in Plasma parquet
     null::varchar(16777216) as requests_hash,  -- Not provided by Goldsky
     -- Schema alignment: Add null columns for Ethereum-specific fields (matches Silver/Gold schema)
     null::varchar(16777216) as network,  -- Not provided by Goldsky (defaults to 'mainnet' conceptually)
@@ -95,8 +98,8 @@ select
     null::varchar(16777216) as builder_censors,
     null::varchar(16777216) as builder_entity,
     null::varchar(16777216) as builder_category,
-    -- Computed metrics: base_fee_per_gas is NULL for Plasma, so block_burn will be NULL
-    null::number(38,0) as block_burn,
+    -- Computed metrics: uses pre-converted values (single source of truth)
+    cb.gas_used_converted * cb.base_fee_per_gas_converted as block_burn,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering
@@ -108,13 +111,14 @@ select
     -- Row hash: Hash only mutable/correctable fields for change detection
     -- Uses pre-converted values to guarantee consistency with output columns
     -- Excluded: Immutable blockchain data (block_number, block_hash, timestamps, merkle roots, header fields), metadata (ingested_at, updated_at, computed fields)
-    -- Included: Mutable content (tx_count, gas_used/limit, size, miner)
+    -- Included: Mutable content (tx_count, gas_used/limit, size, miner, base_fee_per_gas)
     md5(concat_ws('|',
         coalesce(cb.transaction_count::varchar, ''),
         coalesce(cb.gas_used_converted::varchar, ''),
         coalesce(cb.gas_limit_converted::varchar, ''),
         coalesce(cb.size_converted::varchar, ''),
-        coalesce(lower(cb.miner), '')
+        coalesce(lower(cb.miner), ''),
+        coalesce(cb.base_fee_per_gas_converted::varchar, '')
     )) as source_row_hash
 -- Reference: goldsky/raw/raw_plasma_blocks.sql
 -- Date-based incremental filter applied on source (raw_blocks CTE) for performance

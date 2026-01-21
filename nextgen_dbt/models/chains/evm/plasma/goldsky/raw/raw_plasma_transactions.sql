@@ -34,41 +34,52 @@
 -- This avoids redundant JSON extraction and allows use of build_date_cte_filter macro
 with source_data as (
     select
+        -- Core identifiers
         parquet_raw:transaction_hash::varchar(16777216) as transaction_hash,
-        parquet_raw:nonce::varchar(16777216) as nonce,
         parquet_raw:block_hash::varchar(16777216) as block_hash,
         parquet_raw:block_number::number(38,0) as block_number,
+        parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
         parquet_raw:transaction_index::number(38,0) as transaction_index,
+        parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
+        -- Transaction details
+        parquet_raw:nonce::varchar(16777216) as nonce,
         parquet_raw:from_address::varchar(16777216) as from_address,
         parquet_raw:to_address::varchar(16777216) as to_address,
         parquet_raw:value::varchar(16777216) as value,  -- Keep as string in RAW (may be large numbers)
+        parquet_raw:input::varchar(16777216) as input,
+        parquet_raw:transaction_type::varchar(16777216) as transaction_type,
+        -- Gas fields
         parquet_raw:gas::varchar(16777216) as gas,  -- Keep as string in RAW
         parquet_raw:gas_price::varchar(16777216) as gas_price,  -- Keep as string in RAW
-        parquet_raw:input::varchar(16777216) as input,
-        parquet_raw:max_fee_per_gas::varchar(16777216) as max_fee_per_gas,  -- May be empty string, keep as-is
-        parquet_raw:max_priority_fee_per_gas::varchar(16777216) as max_priority_fee_per_gas,  -- May be empty string, keep as-is
-        parquet_raw:transaction_type::varchar(16777216) as transaction_type,
-        parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
-        parquet_raw:receipt_cumulative_gas_used::varchar(16777216) as receipt_cumulative_gas_used,  -- Keep as string in RAW
-        parquet_raw:receipt_gas_used::varchar(16777216) as receipt_gas_used,  -- Keep as string in RAW
-        parquet_raw:receipt_contract_address::varchar(16777216) as receipt_contract_address,
+        parquet_raw:max_fee_per_gas::varchar(16777216) as max_fee_per_gas,  -- EIP-1559, may be empty
+        parquet_raw:max_priority_fee_per_gas::varchar(16777216) as max_priority_fee_per_gas,  -- EIP-1559, may be empty
+        parquet_raw:max_fee_per_blob_gas::varchar(16777216) as max_fee_per_blob_gas,  -- EIP-4844, may be empty
+        -- Receipt fields
         parquet_raw:receipt_status::varchar(16777216) as receipt_status,
+        parquet_raw:receipt_gas_used::varchar(16777216) as receipt_gas_used,  -- Keep as string in RAW
+        parquet_raw:receipt_cumulative_gas_used::varchar(16777216) as receipt_cumulative_gas_used,  -- Keep as string in RAW
         parquet_raw:receipt_effective_gas_price::varchar(16777216) as receipt_effective_gas_price,  -- Keep as string in RAW
-        parquet_raw:receipt_root_hash::varchar(16777216) as receipt_root_hash,
-        parquet_raw:receipt_l1_fee::varchar(16777216) as receipt_l1_fee,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_gas_used::varchar(16777216) as receipt_l1_gas_used,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_gas_price::varchar(16777216) as receipt_l1_gas_price,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_fee_scalar::varchar(16777216) as receipt_l1_fee_scalar,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_blob_base_fee::varchar(16777216) as receipt_l1_blob_base_fee,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_blob_base_fee_scalar::number(38,0) as receipt_l1_blob_base_fee_scalar,
-        parquet_raw:blob_versioned_hashes::varchar(16777216) as blob_versioned_hashes,
-        parquet_raw:max_fee_per_blob_gas::varchar(16777216) as max_fee_per_blob_gas,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_block_number::number(38,0) as receipt_l1_block_number,
-        parquet_raw:receipt_l1_base_fee_scalar::number(38,0) as receipt_l1_base_fee_scalar,
-        parquet_raw:gateway_fee::number(38,0) as gateway_fee,
+        -- L1 fee fields (Goldsky superset, may be empty for non-L2 chains)
+        parquet_raw:receipt_l1_fee::varchar(16777216) as receipt_l1_fee,
+        parquet_raw:receipt_l1_gas_used::varchar(16777216) as receipt_l1_gas_used,
+        parquet_raw:receipt_l1_gas_price::varchar(16777216) as receipt_l1_gas_price,
+        parquet_raw:receipt_l1_fee_scalar::varchar(16777216) as receipt_l1_fee_scalar,
+        parquet_raw:receipt_l1_blob_base_fee::varchar(16777216) as receipt_l1_blob_base_fee,
+        parquet_raw:receipt_l1_blob_base_fee_scalar::varchar(16777216) as receipt_l1_blob_base_fee_scalar,  -- OP-stack specific
+        parquet_raw:receipt_l1_block_number::varchar(16777216) as receipt_l1_block_number,  -- OP-stack specific
+        parquet_raw:receipt_l1_base_fee_scalar::varchar(16777216) as receipt_l1_base_fee_scalar,  -- OP-stack specific
+        -- Receipt fields (Goldsky superset)
+        parquet_raw:receipt_contract_address::varchar(16777216) as receipt_contract_address,  -- Contract creation address
+        parquet_raw:receipt_root_hash::varchar(16777216) as receipt_root_hash,  -- Pre-Byzantium state root
+        -- EIP-4844 blob fields (Goldsky superset)
+        parquet_raw:blob_versioned_hashes::variant as blob_versioned_hashes,  -- Array of blob hashes
+        -- Celo-specific fields (Goldsky superset, empty for non-Celo chains)
+        parquet_raw:gateway_fee::varchar(16777216) as gateway_fee,
         parquet_raw:fee_currency::varchar(16777216) as fee_currency,
         parquet_raw:gateway_fee_recipient::varchar(16777216) as gateway_fee_recipient,
-        parquet_raw:id::varchar(16777216) as id  -- Goldsky internal ID
+        -- Snowpipe metadata (not in parquet_raw, top-level landing table columns)
+        filename as filename_snowpipe,
+        _load_timestamp_utc as load_timestamp_utc_snowpipe
     from {{ source("PROD_LANDING", "raw_plasma_transactions_parquet") }}
 )
 select *

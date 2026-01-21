@@ -54,7 +54,10 @@ with source_data as (
         parquet_raw:error::varchar(16777216) as error,
         parquet_raw:status::number(38,0) as status,
         parquet_raw:trace_id::varchar(16777216) as trace_id,
-        parquet_raw:id::varchar(16777216) as id  -- Goldsky internal ID
+        parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
+        -- Snowpipe metadata (not in parquet_raw, top-level landing table columns)
+        filename as filename_snowpipe,
+        _load_timestamp_utc as load_timestamp_utc_snowpipe
     from {{ source("PROD_LANDING", "raw_plasma_traces_parquet") }}
 )
 select *
