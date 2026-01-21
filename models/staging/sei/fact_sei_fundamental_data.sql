@@ -31,12 +31,11 @@ with
         {% if is_incremental() %}
             and raw_date::date >= (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
-        group by user_type, raw_date
+        group by raw_date::date
     ),
     sybil as (
         select
             raw_date::date as raw_date,
-            engagement_type,
             count(distinct from_address) as sybil_users,
             count(*) as tx_n
         from {{ ref('fact_sei_evm_transactions_v2') }}
@@ -45,7 +44,7 @@ with
         {% if is_incremental() %}
             and raw_date::date >= (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
-        group by engagement_type, raw_date
+        group by raw_date::date
     ),
     chain_agg as (
         select
@@ -62,19 +61,19 @@ with
         {% if is_incremental() %}
             and raw_date::date >= (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
-        group by t.raw_date
+        group by raw_date::date
     ),
     users_over_100 as (
         select
             count(distinct from_address) as dau_over_100,
-            raw_date as balance_date
+            raw_date::date as balance_date
         from {{ ref('fact_sei_evm_transactions_v2') }}
         where balance_usd >= 100
-        and raw_date < to_date(sysdate())
+        and raw_date::date < to_date(sysdate())
         {% if is_incremental() %}
-            and raw_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+            and raw_date::date >= (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
-        group by raw_date
+        group by raw_date::date
     )
 select
     date,

@@ -2,20 +2,20 @@
 
 with
     min_date as (
-        select min(block_time) as start_timestamp, from_hex as from_address
+        select min(convert_timezone('UTC', block_time)) as start_timestamp, from_hex as from_address
         from {{ source("sei_dune", "transactions") }} as t
         group by from_address
     ),
     new_users as (
         select
             count(distinct from_address) as wasm_new_users,
-            date_trunc('day', start_timestamp) as start_date
+            date_trunc('day', start_timestamp)::date as start_date
         from min_date
         group by start_date
     ),
     sei_raw_data as (
         select
-            trunc(block_time, 'day') as date,
+            trunc(convert_timezone('UTC', block_time), 'day')::date as date,
             hash_hex,
             from_hex,
             (gas_used * gas_price) + coalesce(max_priority_fee_per_gas, 0) as tx_fee
@@ -23,7 +23,7 @@ with
         where
             date < to_date(sysdate())
             {% if is_incremental() %}
-                and block_time >= (select dateadd('day', -3, max(date)) from {{ this }})
+                and convert_timezone('UTC', block_time) >= (select dateadd('day', -3, max(date)) from {{ this }})
             {% endif %}
 
     ),

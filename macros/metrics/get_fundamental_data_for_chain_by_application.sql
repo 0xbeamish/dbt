@@ -93,7 +93,7 @@
             group by raw_date, m.app
         )
     select
-        agg_data.raw_date as date,
+        agg_data.raw_date::date as date,
         agg_data.app,
         chain,
         friendly_name,

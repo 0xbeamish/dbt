@@ -8,12 +8,12 @@
 
 with distinct_dates as (
     select
-        block_time::date as raw_date
+        convert_timezone('UTC', block_time)::date as raw_date
     from {{ source("sei_dune", "transactions") }}
 )
 , distinct_dates_for_rolling_active_addresses as (
     select
-        block_time::date as raw_date
+        convert_timezone('UTC', block_time)::date as raw_date
         , from_hex as from_address
     from {{ source("sei_dune", "transactions") }}
     where from_address is not null

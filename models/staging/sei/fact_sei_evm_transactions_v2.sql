@@ -56,7 +56,7 @@ with
             hash_hex
             , success
             , block_time
-            , date_trunc('day', block_time) raw_date
+            , date_trunc('day', convert_timezone('UTC', block_time))::timestamp_ltz raw_date
             , t.from_hex
             , aa.topic2_hex as account_abstraction_sca
             , (gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18 AS tx_fee
@@ -80,7 +80,7 @@ with
         left join new_contracts nc_direct on lower(t.to_hex) = lower(nc_direct.address)
         left join new_contracts nc_aa on lower(aa.contract_address_hex) = lower(nc_aa.address) 
             and nc_direct.address is null  -- only use AA contract if direct match doesn't exist
-        left join prices on raw_date = prices.date
+        left join prices on raw_date::date = prices.date
         {% if is_incremental() %}
         where
             -- this filter will only be applied on an incremental run
