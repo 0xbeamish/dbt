@@ -48,7 +48,7 @@ converted_blocks as (
         rb.parent_hash,
         rb.sha3_uncles,
         rb.state_root,
-        rb.transactions_root,  -- Now available from RAW
+        rb.transactions_root,
         rb.logs_bloom,
         -- Convert hex strings to numbers (computed once, reused below)
         {{ goldsky_hex_to_number('rb.size') }}::number(38,0) as size_converted,
@@ -82,7 +82,7 @@ select
     cb.nonce_converted as nonce,
     null::varchar(16777216) as receipts_root,  -- Not provided by Goldsky
     cb.state_root::varchar(16777216) as state_root,
-    cb.transactions_root::varchar(16777216) as transactions_root,  -- Now available from RAW
+    cb.transactions_root::varchar(16777216) as transactions_root,
     cb.logs_bloom::varchar(16777216) as logs_bloom,
     null::varchar(16777216) as parent_beacon_block_root,  -- Not provided by Goldsky (Ethereum-specific)
     null::variant as withdrawals,  -- Not provided by Goldsky

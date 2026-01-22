@@ -112,4 +112,12 @@ select
     -- Observability: Track how each row was loaded (NEW_CHAIN, INCREMENTAL, FORCED_FULL, FULL_REFRESH)
     _dbt_load_type
 from unified_traces
+-- HASH-BASED FILTER: Skip rows that already exist with same hash (unchanged data)
+-- Uses unique key + hash comparison scoped within lookback window for efficiency
+-- Prevents unnecessary MERGE updates when upstream source_row_hash unchanged
+where {{ build_hash_based_filter(
+    ['transaction_hash', 'trace_index', 'artemis_chain_id'],
+    hash_column='source_row_hash',
+    lookback_days=lookback_days
+) }}
 

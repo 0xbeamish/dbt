@@ -128,10 +128,10 @@ select
         md5(concat_ws('|',
             coalesce(lower(from_address), ''),
             coalesce(lower(to_address), ''),
-            {{ normalize_numeric_for_hash('value_raw', precision=18) }},  -- ETH value (native token units)
+            coalesce(value_raw::varchar, ''),  -- Wei value (integer, can exceed 20 digits)
             coalesce(gas_used::varchar, ''),  -- INTEGER - gas units
             coalesce(gas_limit::varchar, ''),  -- INTEGER - gas units
-            {{ normalize_numeric_for_hash('gas_price', precision=0) }}  -- Wei (integer units)
+            coalesce(gas_price::varchar, '')  -- Wei (integer units)
         )) as source_row_hash
 -- Reference: flipside/raw/raw_ethereum_genesis_transactions.sql
 -- Genesis transactions are static, so incremental filter is in raw_genesis CTE

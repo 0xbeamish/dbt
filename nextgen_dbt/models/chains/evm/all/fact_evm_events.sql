@@ -90,4 +90,12 @@ select
     -- Note: is_token_transfer flag computed downstream in fact_evm_decoded_events using event_name
     -- This allows for cleaner, more maintainable logic using dimension table event names
 from unified_events
+-- HASH-BASED FILTER: Skip rows that already exist with same hash (unchanged data)
+-- Uses unique key + hash comparison scoped within lookback window for efficiency
+-- Prevents unnecessary MERGE updates when upstream source_row_hash unchanged
+where {{ build_hash_based_filter(
+    ['transaction_hash', 'event_index', 'artemis_chain_id'],
+    hash_column='source_row_hash',
+    lookback_days=lookback_days
+) }}
 
