@@ -2,9 +2,8 @@
 -- but due to long computation times, it was moved to a dedicated fact table and
 -- made incremental to significantly improve performance.
 --
--- IMPORTANT: This table depends on fact_sei_evm_transactions_v2 and NOT
--- fact_sei_transactions_v2. The latter includes WASM transaction
--- data, which we exclude from metrics calculations as it massively bloats the data.
+-- NOTE: This table depends on fact_sei_evm_transactions_v2 for EVM transaction data.
+-- Sei no longer uses WASM, so WASM transactions were removed from metrics in PR #2858.
 
 {{ config(materialized="incremental", unique_key=["date"], snowflake_warehouse="SEI_LG") }}
 

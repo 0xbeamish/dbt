@@ -1,3 +1,6 @@
+-- NOTE: This model previously included WASM transactions via UNION ALL with fact_sei_wasm_transactions_v2,
+-- but WASM was removed in PR #2858 because Sei no longer uses WASM.
+-- As of Jan 2026, Sei metrics only track EVM transactions.
 {{
     config(
         materialized="incremental",
@@ -40,44 +43,6 @@ WITH transaction_data as (
         last_updated_timestamp,
         contract_last_updated_timestamp
     FROM {{ ref("fact_sei_evm_transactions_v2") }}
-    {% if is_incremental() %}
-    where
-        -- this filter will only be applied on an incremental run
-        inserted_timestamp
-        >= (select dateadd('day', -3, max(inserted_timestamp)) from {{ this }})
-        or
-        last_updated_timestamp
-        >= (select dateadd('day', -3, max(last_updated_timestamp)) from {{ this }})
-    {% endif %}
-    UNION ALL
-    SELECT
-        tx_hash,
-        success,
-        block_timestamp,
-        raw_date,
-        signer as from_address,
-        tx_fee,
-        gas_usd,
-        contract_address,
-        name,
-        app,
-        friendly_name,
-        sub_category,
-        inserted_timestamp,
-        category,
-        user_type,
-        address_life_span,
-        cur_total_txns,
-        cur_distinct_to_address_count,
-        probability,
-        engagement_type,
-        balance_usd,
-        native_token_balance,
-        stablecoin_balance,
-        NULL as account_abstraction_sca,
-        last_updated_timestamp,
-        contract_last_updated_timestamp
-    FROM {{ ref("fact_sei_wasm_transactions_v2") }}
     {% if is_incremental() %}
     where
         -- this filter will only be applied on an incremental run

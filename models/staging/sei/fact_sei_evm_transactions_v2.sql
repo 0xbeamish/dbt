@@ -56,7 +56,8 @@ with
             hash_hex
             , success
             , block_time
-            , date_trunc('day', convert_timezone('UTC', block_time))::timestamp_ltz raw_date
+            -- Convert to UTC before truncating to ensure raw_date is in UTC
+            , date_trunc('day', convert_timezone('UTC', block_time))::date raw_date
             , t.from_hex
             , aa.topic2_hex as account_abstraction_sca
             , (gas_used * coalesce(gas_price, max_fee_per_gas)) / 1e18 AS tx_fee
