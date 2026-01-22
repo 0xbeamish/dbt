@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_justlend_lending_tron
+      - name: backfill_justlend_from_defillama
