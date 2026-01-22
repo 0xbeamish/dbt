@@ -277,6 +277,10 @@ vars:
   # Force full chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
   force_full_chains: []
   
+  # Legacy comparison tests - disabled by default
+  # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'
+  run_legacy_comparison: false
+  
   # EVM chains configuration: Defines which chains to include in unified EVM fact tables
   # Add new chains here instead of editing SQL files
   # fact_types: List of fact types available for this chain (blocks, events, traces, transactions)

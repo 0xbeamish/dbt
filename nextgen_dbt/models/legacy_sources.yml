@@ -1,0 +1,38 @@
+version: 2
+
+# Legacy tables from the main dbt project (PC_DBT_DB.PROD)
+# These are used for data validation tests comparing nextgen models to legacy models
+
+sources:
+  - name: LEGACY_PROD
+    database: PC_DBT_DB
+    schema: PROD
+    description: "Legacy production tables from the main dbt project for validation testing"
+    tables:
+      # Ethereum
+      - name: fact_ethereum_blocks
+        description: "Legacy Ethereum blocks table"
+      - name: fact_ethereum_transactions_v2
+        description: "Legacy Ethereum transactions table"
+      - name: fact_ethereum_events
+        description: "Legacy Ethereum events table"
+      - name: fact_ethereum_traces
+        description: "Legacy Ethereum traces table"
+      # Plasma
+      - name: fact_plasma_blocks
+        description: "Legacy Plasma blocks table"
+      - name: fact_plasma_transactions
+        description: "Legacy Plasma transactions table"
+      - name: fact_plasma_events
+        description: "Legacy Plasma events table"
+      - name: fact_plasma_traces
+        description: "Legacy Plasma traces table"
+      # Kaia
+      - name: fact_kaia_events
+        description: "Legacy Kaia events table"
+      # Abstract
+      - name: fact_abstract_transactions
+        description: "Legacy Abstract transactions table"
+      - name: fact_abstract_events
+        description: "Legacy Abstract events table"
+      # Add more legacy tables as needed for validation tests

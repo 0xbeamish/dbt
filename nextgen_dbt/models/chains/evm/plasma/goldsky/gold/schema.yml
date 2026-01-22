@@ -1,0 +1,84 @@
+version: 2
+
+models:
+  - name: gold_plasma_blocks
+    description: "Gold layer for Plasma blocks - production-grade blocks ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: PLASMA
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_plasma_blocks
+          unique_key: [block_number]
+          include_columns: [miner, block_hash, tx_count, gas_used, size, block_timestamp]
+          column_mappings:
+            tx_count: transaction_count
+          aggregate_columns: [tx_count, gas_used, size]
+          numeric_columns: [tx_count, gas_used, size]
+          timestamp_columns: [block_timestamp]
+
+  - name: gold_plasma_transactions
+    description: "Gold layer for Plasma transactions - production-grade transactions ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: PLASMA
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_plasma_transactions
+          unique_key: [transaction_hash]
+          include_columns: [gas_used, input_data, from_address, to_address, block_timestamp]
+          column_mappings:
+            gas_used: receipt_gas_used
+            input_data: input
+          aggregate_columns: [gas_used]
+          numeric_columns: [gas_used]
+          timestamp_columns: [block_timestamp]
+
+  - name: gold_plasma_events
+    description: "Gold layer for Plasma events - production-grade events ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: PLASMA
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_plasma_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [topic_0, topics, data, contract_address, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
+
+  - name: gold_plasma_traces
+    description: "Gold layer for Plasma traces - production-grade traces ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: PLASMA
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_plasma_traces
+          unique_key: [transaction_hash]
+          # Custom join: construct trace_id from type + transaction_hash + identifier
+          # Legacy trace_id format: call_0x123..._0_5 (type_txhash_identifier)
+          # New identifier format: [0,5] -> needs conversion to 0_5
+          join_override: "LOWER(n.type) || '_' || n.transaction_hash || '_' || REPLACE(REPLACE(REPLACE(n.identifier, '[', ''), ']', ''), ',', '_') = l.trace_id"
+          include_columns: [from_address, to_address, input, output, gas, gas_used, block_timestamp]
+          aggregate_columns: [gas, gas_used]
+          numeric_columns: [gas, gas_used]
+          timestamp_columns: [block_timestamp]

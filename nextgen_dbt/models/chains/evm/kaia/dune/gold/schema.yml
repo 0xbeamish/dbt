@@ -276,6 +276,18 @@ models:
       materialized: view
       database: GOLD
       schema: KAIA
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_kaia_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [topic_0, topics, data, contract_address, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
     # NOTE: Tests are defined on Silver layer (the underlying materialized table)
     # Gold is a view, so tests here would cause full table scans of Silver
     columns:

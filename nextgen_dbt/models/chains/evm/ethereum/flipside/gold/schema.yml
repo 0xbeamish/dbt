@@ -7,8 +7,20 @@ models:
       materialized: view
       database: GOLD
       schema: ETHEREUM
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_ethereum_blocks
+          unique_key: [block_number]
+          include_columns: [miner, block_hash, tx_count, gas_used, size, gas_limit, difficulty, block_timestamp]
+          column_mappings:
+            miner: builder
+            block_hash: hash
+          aggregate_columns: [tx_count, gas_used, size]
+          numeric_columns: [tx_count, gas_used, size, gas_limit, difficulty]
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -136,6 +148,19 @@ models:
       materialized: view
       database: GOLD
       schema: ETHEREUM
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_ethereum_transactions_v2
+          unique_key: [transaction_hash]
+          include_columns: [transaction_hash, from_address, to_address, value, tx_fee, tx_succeeded, nonce, transaction_index, block_timestamp]
+          column_mappings:
+            transaction_hash: tx_hash
+          aggregate_columns: [tx_fee]
+          numeric_columns: [value, tx_fee, nonce, transaction_index]
+          timestamp_columns: [block_timestamp]
     # NOTE: Tests are defined on Silver layer (the underlying materialized table)
     # Gold is a view, so tests here would cause full table scans of Silver
     columns:
@@ -271,6 +296,18 @@ models:
       materialized: view
       database: GOLD
       schema: ETHEREUM
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_ethereum_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topics, topic_0, data, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
     # NOTE: Tests are defined on Silver layer (the underlying materialized table)
     # Gold is a view, so tests here would cause full table scans of Silver
     columns:

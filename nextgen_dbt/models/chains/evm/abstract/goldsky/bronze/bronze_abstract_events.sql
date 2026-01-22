@@ -50,12 +50,7 @@ events_with_hash as (
     lower(re.contract_address)::varchar(16777216) as contract_address,
     -- Construct topics array from comma-separated string (Goldsky provides topics as comma-separated list)
     -- Split by comma, filter out empty strings, construct array
-    ARRAY_COMPACT(ARRAY_CONSTRUCT(
-        split_part(re.topics, ',', 1),
-        split_part(re.topics, ',', 2),
-        split_part(re.topics, ',', 3),
-        split_part(re.topics, ',', 4)
-    ))::variant as topics,
+    SPLIT(re.topics, ',')::variant as topics,
     -- Extract individual topics (first 4 topics, padded with null if not present)
     nullif(split_part(re.topics, ',', 1), '')::varchar(16777216) as topic_0,
     nullif(split_part(re.topics, ',', 2), '')::varchar(16777216) as topic_1,

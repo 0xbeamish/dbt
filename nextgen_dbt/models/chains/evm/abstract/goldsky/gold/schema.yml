@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: gold_abstract_blocks
+    description: "Gold layer for Abstract blocks - production-grade blocks ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: ABSTRACT
+    # No legacy comparison test - fact_abstract_blocks does not exist in legacy
+
+  - name: gold_abstract_transactions
+    description: "Gold layer for Abstract transactions - production-grade transactions ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: ABSTRACT
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_abstract_transactions
+          unique_key: [transaction_hash]
+          include_columns: [gas_used, input_data, from_address, to_address, block_timestamp]
+          column_mappings:
+            gas_used: receipt_gas_used
+            input_data: input
+          aggregate_columns: [gas_used]
+          numeric_columns: [gas_used]
+          timestamp_columns: [block_timestamp]
+
+  - name: gold_abstract_events
+    description: "Gold layer for Abstract events - production-grade events ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: ABSTRACT
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_abstract_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [topic_0, topics, data, contract_address, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
