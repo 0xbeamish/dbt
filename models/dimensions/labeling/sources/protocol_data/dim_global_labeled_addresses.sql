@@ -51,6 +51,7 @@ with unioned_labels as (
                 ref("dim_avantis_tvl_addresses"),
                 ref("fact_jupiter_perps_pool_addresses"),
                 ref("fact_nado_addresses"),
+                ref("fact_solend_addresses"),
                 ref("fact_sun_v3_pool_addresses")
             ]
         )

@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    tables:
+      - name: RAW_SOLEND_MARKETS_CONFIG
+        description: "Raw Save (Solend) market configuration data from API"
+        columns:
+          - name: SOURCE_JSON
+            description: "Raw JSON response containing market configurations"
+          - name: EXTRACTION_DATE
+            description: "Timestamp when data was extracted"
+          - name: SOURCE_URL
+            description: "Source API URL"
