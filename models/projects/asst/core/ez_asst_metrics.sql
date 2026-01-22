@@ -17,7 +17,12 @@
 
 {% set backfill_date = var("backfill_date", none) %}
 
-select 
+with
+sata_data as (
+    select date, sata_mc as sata_notional
+    from {{ ref('fact_sata_fundamental_metrics') }}
+)
+select
     date
     , market_cap as mc
     , nav
@@ -42,10 +47,14 @@ select
     , eq_ev_mNav
     , eq_fd_ev_mNav
     , nav_per_share
-     -- timestamp columns
+    , coalesce(sata_notional, 0) as total_preferred_notional
+    , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0)) / nullif(nav, 0) * 100, 0) as eq_leverage_ratio
+    , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0) + coalesce(sata_notional, 0)) / nullif(nav, 0) * 100, 0) as eq_amplification_ratio
+    -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_asst_fundamental_metrics') }}
+left join sata_data using(date)
 where true
     and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 {{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}

@@ -4,6 +4,10 @@
 version: 2
 
 column_definitions:
+  eq_amplification_ratio: &eq_amplification_ratio
+    name: eq_amplification_ratio
+    description: "The ratio of total debt plus preferred stock notional to NAV, expressed as a percentage"
+
   convertible_debt: &convertible_debt
     name: convertible_debt
     description: "The total value of convertible debt instruments in USD"
@@ -48,6 +52,10 @@ column_definitions:
     name: latest_cash
     description: "The most recent reported cash balance in USD"
 
+  eq_leverage_ratio: &eq_leverage_ratio
+    name: eq_leverage_ratio
+    description: "The ratio of total debt (convertible + non-convertible) to NAV, expressed as a percentage"
+
   m_nav: &m_nav
     name: m_nav
     description: "The ratio of market cap to NAV, indicating premium or discount"
@@ -82,9 +90,7 @@ column_definitions:
 
   price: &price
     name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
+    description: "Price of the asset in USD"
 
   share_volume: &share_volume
     name: share_volume
@@ -93,6 +99,10 @@ column_definitions:
   token_per_share: &token_per_share
     name: token_per_share
     description: "The number of crypto tokens per share"
+
+  total_preferred_notional: &total_preferred_notional
+    name: total_preferred_notional
+    description: "The total notional value of preferred stock instruments in USD"
 
   warrent_shares: &warrent_shares
     name: warrent_shares
@@ -106,6 +116,7 @@ models:
   - name: ez_microstrategy_metrics
     description: "This table stores metrics for the MICROSTRATEGY protocol"
     columns:
+      - *eq_amplification_ratio
       - *convertible_debt
       - *convertible_debt_shares
       - *created_on
@@ -117,6 +128,7 @@ models:
       - *fully_diluted_shares
       - *historical_volatility
       - *latest_cash
+      - *eq_leverage_ratio
       - *m_nav
       - *mc
       - *modified_on
@@ -128,6 +140,7 @@ models:
       - *price
       - *share_volume
       - *token_per_share
+      - *total_preferred_notional
       - *warrent_shares
       - *warrents
     tests:
