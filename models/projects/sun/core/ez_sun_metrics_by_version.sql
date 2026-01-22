@@ -13,10 +13,10 @@ WITH tvl_data AS (
     SELECT
         f.date,
         f.version,
-        f.tvl_usd,
-        f.chain
+        sum(f.tvl_usd) AS tvl_usd
     FROM {{ ref("fact_sun_dex_tvl") }} f
-),
+    GROUP BY 1,2
+)
 
 
 SELECT
@@ -25,3 +25,4 @@ SELECT
     version,
     tvl_usd AS tvl
 FROM tvl_data
+WHERE date < to_date(sysdate())

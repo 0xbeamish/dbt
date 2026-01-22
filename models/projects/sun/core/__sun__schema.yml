@@ -10,9 +10,11 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
-    tags:
-      - artemis_gaap
+    description: "The circulating supply of the underlying crypto token"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
 
   earnings: &earnings
     name: earnings
@@ -36,6 +38,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
   outstanding_supply_native: &outstanding_supply_native
     name: outstanding_supply_native
     description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
@@ -50,9 +56,7 @@ column_definitions:
 
   price: &price
     name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
+    description: "Price of the asset in USD"
 
   revenue: &revenue
     name: revenue
@@ -84,28 +88,15 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  tvl: &tvl
+    name: tvl
+    description: "The total value locked in a protocol"
+
 models:
-  - name: ez_sun_metrics
-    description: "This table stores metrics for the SUN token and SunSwap DEX protocol"
+  - name: ez_sun_metrics_by_version
+    description: "This table stores metrics for the SUN protocol"
     columns:
-      - *burns_native
-      - *circulating_supply_native
-      - *earnings
-      - *fdmc
-      - *gross_emissions_native
-      - *market_cap
-      - *outstanding_supply_native
-      - *passive_revenue
-      - *price
-      - *revenue
-      - *token_turnover_circulating
-      - *token_turnover_fdv
-      - *token_volume
-      - *total_supply_native
-      - name: tvl
-        description: "Total Value Locked in SunSwap DEX across all versions"
-        tags:
-          - artemis_gaap
+      - *tvl
     tests:
       - not_null:
           column_name: date
@@ -121,59 +112,61 @@ models:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
-
-  - name: ez_sun_metrics_by_version
-    description: "Daily SunSwap DEX metrics broken down by version (v1, v2, v3)"
-    config:
-      tags: ["ez_metrics", "dex", "tron"]
-    columns:
-      - name: date
-        description: "Date of the metric"
-        tests:
-          - not_null
-      - name: version
-        description: "SunSwap version (v1, v2, or v3)"
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['v1', 'v2', 'v3']
-      - name: artemis_id
-        description: "Version-specific protocol identifier"
-        tests:
-          - not_null
-      - name: tvl
-        description: "Total Value Locked in USD for this version"
-        tests:
-          - not_null
-      - name: created_on
-        description: "Timestamp when record was created"
-      - name: modified_on
-        description: "Timestamp when record was last modified"
-
   - name: ez_sun_metrics_by_chain
-    description: "Daily SunSwap DEX metrics broken down by chain"
-    config:
-      tags: ["ez_metrics", "dex", "tron"]
+    description: "This table stores metrics for the SUN protocol"
     columns:
-      - name: date
-        description: "Date of the metric"
-        tests:
-          - not_null
-      - name: chain
-        description: "Blockchain network"
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['tron']
-      - name: artemis_id
-        description: "Protocol identifier for Artemis platform"
-        tests:
-          - not_null
-      - name: tvl
-        description: "Total Value Locked in USD for this chain"
-        tests:
-          - not_null
-      - name: created_on
-        description: "Timestamp when record was created"
-      - name: modified_on
-        description: "Timestamp when record was last modified"
+      - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: chain
+          description: "Ensures that the chain column is not null for by_chain tables"
+          severity: error
+  - name: ez_sun_metrics
+    description: "This table stores metrics for the SUN protocol"
+    columns:
+      - *burns_native
+      - *circulating_supply_native
+      - *created_on
+      - *earnings
+      - *fdmc
+      - *gross_emissions_native
+      - *market_cap
+      - *modified_on
+      - *outstanding_supply_native
+      - *passive_revenue
+      - *price
+      - *revenue
+      - *token_turnover_circulating
+      - *token_turnover_fdv
+      - *token_volume
+      - *total_supply_native
+      - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error

@@ -3,7 +3,14 @@
 {% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'plume', 'worldchain'] %}
 
 with prices_daily as (
-    {{ get_multiple_coingecko_price_with_latest(chain=chain) }}
+     {% if chain == 'avalanche' %}
+        {% set dune_chain = 'avalanche_c' %}
+    {% elif chain == 'bsc' %}
+        {% set dune_chain = 'bnb' %}
+    {% else %}
+        {% set dune_chain = chain %}
+    {% endif %}
+    {{ get_daily_token_prices_for_chain(chain=dune_chain) }}
 )
 
 , date_market_token_spine as (
