@@ -12,7 +12,7 @@ with
             date_trunc('day', t.block_timestamp) as date
             , source_chain
             , destination_chain
-            , case when contains(lower(t.token_address), 'usd') then 'Stablecoin' else 'Token' end as category
+            , case when contains(lower(p.symbol), 'usd') then 'Stablecoin' else 'Token' end as category
             , p.symbol
             , coalesce((amount / power(10, p.decimals)) * price, 0) as amount_usd
         from {{ ref("fact_starknet_bridge_transfers") }} t
