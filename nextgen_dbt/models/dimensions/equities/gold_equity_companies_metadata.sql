@@ -2,6 +2,7 @@
     config(
         materialized="table",
         database="GOLD",
+        snowflake_warehouse="EQUITIES_XS",
         schema="EQUITIES",
     )
 }}
@@ -13,17 +14,30 @@
     with S&P Global Capital IQ data. The seed file is the source of truth
     for which companies to include.
 
+    Join Strategy: Uses CIK (SEC identifier) as the primary join key to CapIQ.
+    This makes the model vendor-agnostic - if we switch data providers, we only
+    need to change how we look up CIK, not the seed file.
+
     Data Sources:
     - equity_companies_seed: Curated list of companies (ticker, company_name, cik)
-    - spglobal_trial.xpressfeed: S&P Global Capital IQ data
+    - spglobal_trial.xpressfeed: S&P Global Capital IQ data for enrichment (joined via CIK)
 */
 
 with seed_companies as (
     select
-        ticker as seed_ticker,
-        company_name as seed_company_name,
-        cik as seed_cik
+        ticker,
+        company_name,
+        cik
     from {{ ref('equity_companies_seed') }}
+),
+
+-- Get CIK to companyid mapping from CapIQ
+cik_mapping as (
+    select
+        relatedcompanyid as companyid,
+        symbolvalue as cik
+    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQSYMBOL') }}
+    where symboltypeid = 21  -- CIK symbol type
 ),
 
 -- Get companies from CapIQ
@@ -40,8 +54,11 @@ capiq_companies as (
         c.simpleindustryid,
         c.stateid,
         c.incorporationstateid,
-        c.countryid
+        c.countryid,
+        cm.cik
     from {{ source('SPGLOBAL_XPRESSFEED', 'CIQCOMPANY') }} c
+    left join cik_mapping cm
+        on c.companyid = cm.companyid
 ),
 
 -- Get primary US trading item (ticker/exchange) for each company
@@ -82,15 +99,6 @@ primary_trading as (
     where exchange_priority = 1
 ),
 
--- Get CIK from ciqSymbol (symbolTypeId = 21)
-cik_symbols as (
-    select
-        s.relatedcompanyid as companyid,
-        try_cast(s.symbolvalue as integer) as cik
-    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQSYMBOL') }} s
-    where s.symboltypeid = 21  -- SEC CIK number
-),
-
 -- Reference tables
 company_status as (
     select
@@ -129,97 +137,76 @@ countries as (
     from {{ source('SPGLOBAL_XPRESSFEED', 'REFCOUNTRYGEO') }}
 ),
 
--- Join CapIQ data with CIK and filter to active companies only
--- Also handle duplicate CIKs by prioritizing public companies
-capiq_with_cik as (
+-- Enrich CapIQ companies with all reference data
+capiq_enriched as (
     select
         c.*,
-        cik.cik,
         pt.securityid,
         pt.tradingitemid,
         pt.tickersymbol,
         pt.exchangename,
         pt.exchangesymbol,
         cst.companystatustypename,
-        cty.companytypename,
-        -- Rank to handle duplicate CIKs: prefer public companies, then by companyid
-        row_number() over (
-            partition by cik.cik
-            order by
-                case cty.companytypename
-                    when 'Public Company' then 1
-                    else 2
-                end,
-                c.companyid
-        ) as cik_priority
+        cty.companytypename
     from capiq_companies c
-    inner join cik_symbols cik
-        on c.companyid = cik.companyid
     left join primary_trading pt
         on c.companyid = pt.companyid
     left join company_status cst
         on c.companystatustypeid = cst.companystatustypeid
     left join company_type cty
         on c.companytypeid = cty.companytypeid
-    where cik.cik is not null
-      -- Filter to active companies only
-      and cst.companystatustypename in ('Operating', 'Operating Subsidiary')
-),
-
--- Select only the top-ranked company per CIK
-capiq_deduplicated as (
-    select *
-    from capiq_with_cik
-    where cik_priority = 1
 )
 
 select
-    -- Identifiers (use seed values as source of truth for ticker and company name)
+    -- Identifiers (seed is source of truth for CIK)
     md5(
-        cast(sc.seed_cik as varchar)
+        cast(sc.cik as varchar)
         || '|'
-        || sc.seed_ticker
+        || sc.ticker
     ) as artemis_company_id,
-    sc.seed_company_name as company_name,
-    sc.seed_cik as cik,
-    sc.seed_ticker as ticker,
-    cwc.exchangename as exchange,
-    cwc.companyid as spglobal_company_id,
+    sc.company_name,
+    sc.cik,
+    sc.ticker,
+    ce.exchangename as exchange,
+    ce.companyid as spglobal_company_id,  -- Get from CapIQ via CIK join
 
     -- Company classification
     ind.simpleindustrydescription as sector,
-    cwc.companytypename as entity_type,
+    ce.companytypename as entity_type,
 
     -- Incorporation
     incs.abbreviation as state_of_incorporation,
 
     -- Business location
-    cwc.city as business_city,
+    ce.city as business_city,
     bs.abbreviation as business_state,
-    cwc.zipcode as business_zip,
-    cwc.officephonevalue as business_phone,
+    ce.zipcode as business_zip,
+    ce.officephonevalue as business_phone,
     cnt.isocountry2 as country_code,
 
     -- Other attributes
-    cwc.yearfounded as year_founded,
+    ce.yearfounded as year_founded,
 
-    -- Status (always true since we filter to active companies)
-    true as is_active
+    -- Status (active if Operating or Operating Subsidiary)
+    case
+        when ce.companystatustypename in ('Operating', 'Operating Subsidiary') then true
+        else false
+    end as is_active
 
 from seed_companies sc
 
--- Inner join to CapIQ data on CIK (seed is source of truth)
-inner join capiq_deduplicated cwc
-    on sc.seed_cik = cwc.cik
+-- Join to CapIQ data using CIK (vendor-agnostic identifier)
+left join capiq_enriched ce
+    on sc.cik = try_cast(ce.cik as integer)
 
 -- Join reference tables
 left join industry ind
-    on cwc.simpleindustryid = ind.simpleindustryid
+    on ce.simpleindustryid = ind.simpleindustryid
 left join states bs
-    on cwc.stateid = bs.stateid
+    on ce.stateid = bs.stateid
 left join states incs
-    on cwc.incorporationstateid = incs.stateid
+    on ce.incorporationstateid = incs.stateid
 left join countries cnt
-    on cwc.countryid = cnt.countryid
+    on ce.countryid = cnt.countryid
 
-order by sc.seed_company_name
+order by sc.company_name

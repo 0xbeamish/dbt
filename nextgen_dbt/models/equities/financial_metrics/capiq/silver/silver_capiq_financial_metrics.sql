@@ -5,6 +5,7 @@
         incremental_strategy="merge",
         cluster_by=["cik", "period_end_date"],
         database="SILVER",
+        snowflake_warehouse="EQUITIES_M",
         schema="CAPIQ"
     )
 }}

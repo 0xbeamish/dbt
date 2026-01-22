@@ -230,6 +230,11 @@ models:
           +database: GOLD
           +schema: EQUITIES
           +materialized: table
+          financial_statements:
+            +database: SILVER
+            +schema: EQUITIES
+            +materialized: incremental
+            +snowflake_warehouse: EQUITIES_S
       estimates:
         capiq:
           silver:
@@ -343,4 +348,15 @@ seeds:
     metric_mappings_seed:
       +database: RAW
       +schema: SEEDS
+
+    # Financial statement structure seeds (vendor-agnostic)
+    structure_seed:
+      +database: RAW
+      +schema: SEEDS
+
+    # CapIQ line item mappings (vendor-specific)
+    capiq:
+      +database: RAW
+      +schema: SEEDS
+
 

@@ -1,0 +1,70 @@
+line_item_key,section,parent_key,line_type,display_name,depth,sort_order
+cash_and_equivalents,current_assets,total_current_assets,detail,Cash And Equivalents,2,100
+short_term_investments,current_assets,total_current_assets,detail,Short Term Investments,2,110
+marketable_securities,current_assets,total_current_assets,detail,Marketable Securities,2,115
+accounts_receivable,current_assets,total_current_assets,detail,Accounts Receivable,2,120
+other_receivables,current_assets,total_current_assets,detail,Other Receivables,2,130
+notes_receivable,current_assets,total_current_assets,detail,Notes Receivable,2,140
+inventories,current_assets,total_current_assets,detail,Inventories,2,150
+prepaid_expenses,current_assets,total_current_assets,detail,Prepaid Expenses,2,160
+loans_held_for_sale,current_assets,total_current_assets,detail,Loans Held For Sale,2,165
+deferred_tax_assets_current,current_assets,total_current_assets,detail,Deferred Tax Assets (Current),2,170
+other_current_assets,current_assets,total_current_assets,detail,Other Current Assets,2,180
+restricted_cash,current_assets,total_current_assets,detail,Restricted Cash,2,185
+total_current_assets,assets,,subtotal,Total Current Assets,1,200
+net_property_plant_and_equipment,non_current_assets,total_non_current_assets,detail,Net Property Plant And Equipment,2,300
+gross_property_plant_and_equipment,non_current_assets,total_non_current_assets,detail,Gross Property Plant And Equipment,2,305
+accumulated_depreciation,non_current_assets,total_non_current_assets,detail,Accumulated Depreciation,2,310
+goodwill,non_current_assets,total_non_current_assets,detail,Goodwill,2,320
+intangible_assets,non_current_assets,total_non_current_assets,detail,Intangible Assets,2,330
+other_intangibles,non_current_assets,total_non_current_assets,detail,Other Intangibles,2,335
+long_term_investments,non_current_assets,total_non_current_assets,detail,Long Term Investments,2,340
+accounts_receivable_long_term,non_current_assets,total_non_current_assets,detail,Accounts Receivable Long-Term,2,345
+loans_receivable_long_term,non_current_assets,total_non_current_assets,detail,Loans Receivable Long-Term,2,347
+deferred_tax_assets,non_current_assets,total_non_current_assets,detail,Deferred Tax Assets,2,350
+deferred_tax_assets_long_term,non_current_assets,total_non_current_assets,detail,Deferred Tax Assets Long-Term,2,352
+right_of_use_assets,non_current_assets,total_non_current_assets,detail,Right-of-Use Assets,2,360
+other_non_current_assets,non_current_assets,total_non_current_assets,detail,Other Non-Current Assets,2,370
+other_long_term_assets,non_current_assets,total_non_current_assets,detail,Other Long-Term Assets,2,375
+total_non_current_assets,assets,,subtotal,Total Non-Current Assets,1,380
+total_assets,assets,,grand_total,Total Assets,0,400
+accounts_payable,current_liabilities,total_current_liabilities,detail,Accounts Payable,2,500
+short_term_debt,current_liabilities,total_current_liabilities,detail,Short Term Debt,2,510
+short_term_borrowings,current_liabilities,total_current_liabilities,detail,Short-term Borrowings,2,512
+current_portion_of_long_term_debt,current_liabilities,total_current_liabilities,detail,Current Portion of Long-Term Debt,2,515
+current_portion_of_leases,current_liabilities,total_current_liabilities,detail,Current Portion of Leases,2,517
+accrued_expenses,current_liabilities,total_current_liabilities,detail,Accrued Expenses,2,520
+accrued_compensation,current_liabilities,total_current_liabilities,detail,Accrued Compensation,2,525
+deferred_revenue_current,current_liabilities,total_current_liabilities,detail,Deferred Revenue (Current),2,530
+unearned_revenue_current,current_liabilities,total_current_liabilities,detail,Unearned Revenue Current,2,535
+income_taxes_payable,current_liabilities,total_current_liabilities,detail,Income Taxes Payable,2,540
+current_income_taxes_payable,current_liabilities,total_current_liabilities,detail,Current Income Taxes Payable,2,542
+current_lease_liabilities,current_liabilities,total_current_liabilities,detail,Current Lease Liabilities,2,550
+other_current_liabilities,current_liabilities,total_current_liabilities,detail,Other Current Liabilities,2,560
+total_current_liabilities,liabilities,,subtotal,Total Current Liabilities,1,600
+long_term_debt,non_current_liabilities,total_non_current_liabilities,detail,Long Term Debt,2,700
+long_term_leases,non_current_liabilities,total_non_current_liabilities,detail,Long-Term Leases,2,705
+deferred_tax_liabilities,non_current_liabilities,total_non_current_liabilities,detail,Deferred Tax Liabilities,2,710
+deferred_tax_liability_non_current,non_current_liabilities,total_non_current_liabilities,detail,Deferred Tax Liability Non Current,2,712
+deferred_revenue_non_current,non_current_liabilities,total_non_current_liabilities,detail,Deferred Revenue (Non-Current),2,720
+unearned_revenue_non_current,non_current_liabilities,total_non_current_liabilities,detail,Unearned Revenue Non Current,2,722
+pension_liabilities,non_current_liabilities,total_non_current_liabilities,detail,Pension Liabilities,2,730
+pension_and_other_post_retirement_benefits,non_current_liabilities,total_non_current_liabilities,detail,Pension & Other Post Retirement Benefits,2,732
+non_current_lease_liabilities,non_current_liabilities,total_non_current_liabilities,detail,Non-Current Lease Liabilities,2,740
+other_non_current_liabilities,non_current_liabilities,total_non_current_liabilities,detail,Other Non-Current Liabilities,2,750
+total_non_current_liabilities,liabilities,,subtotal,Total Non-Current Liabilities,1,780
+total_liabilities,liabilities,,subtotal,Total Liabilities,0,800
+preferred_stock_redeemable,unclassified,,detail,Preferred Stock Redeemable,1,820
+total_preferred_equity,unclassified,,subtotal,Total Preferred Equity,1,840
+preferred_stock,equity,total_equity,detail,Preferred Stock,2,850
+common_stock,equity,total_equity,detail,Common Stock,2,900
+additional_paid_in_capital,equity,total_equity,detail,Additional Paid-In Capital,2,910
+retained_earnings,equity,total_equity,detail,Retained Earnings,2,920
+treasury_stock,equity,total_equity,detail,Treasury Stock,2,930
+accumulated_other_comprehensive_income,equity,total_equity,detail,Accumulated Other Comprehensive Income,2,940
+comprehensive_income_and_other,equity,total_equity,detail,Comprehensive Income and Other,2,942
+noncontrolling_interest,equity,total_equity,detail,Noncontrolling Interest,2,950
+minority_interest,equity,total_equity,detail,Minority Interest,2,952
+total_stockholders_equity,equity,total_equity,subtotal,Total Stockholders Equity,1,960
+total_equity,equity,,subtotal,Total Equity,0,970
+total_liabilities_and_equity,balance,,grand_total,Total Liabilities and Equity,0,1000

@@ -1,0 +1,68 @@
+range_start,range_end,line_item_key,action,display_name_override,section,parent_key
+1000100,1000100,cf_net_income,include,Net Income,net_income,cash_from_operations
+1000200,1000400,,exclude,,,
+1000500,1000500,depreciation_and_amortization,include,Depreciation And Amortization,non_cash_expense,total_non_cash_expense
+1000600,1000600,amortization_of_deferred_charges,include,Amortization of Deferred Charges,non_cash_expense,total_non_cash_expense
+1000601,1000699,,include,,non_cash_expense,total_non_cash_expense
+1000700,1000700,deferred_taxes,include,Deferred Taxes,non_cash_expense,total_non_cash_expense
+1000800,1000800,gain_loss_on_investments,include,Gain Loss On Investments,non_cash_expense,total_non_cash_expense
+1000801,1000899,,include,,non_cash_expense,total_non_cash_expense
+1000900,1000900,gains_and_losses,include,Gains And Losses,non_operating_gains,total_non_operating_gains
+1001000,1001099,,include,,non_cash_expense,total_non_cash_expense
+1001100,1001100,provision_for_credit_losses,include,Provision for Credit Losses,non_cash_expense,total_non_cash_expense
+1001101,1001199,,include,,non_cash_expense,total_non_cash_expense
+1001200,1001200,income_loss_on_equity_investments,include,Income Loss On Equity Investments,non_cash_expense,total_non_cash_expense
+1001201,1001299,,include,,non_cash_expense,total_non_cash_expense
+1001300,1001300,stock_based_compensation,include,Stock-Based Compensation,non_cash_expense,total_non_cash_expense
+1001400,1001499,,include,,non_cash_expense,total_non_cash_expense
+1001500,1001500,provision_for_bad_debts,include,Provision For Bad Debts,non_cash_expense,total_non_cash_expense
+1001600,1001699,,include,,non_cash_expense,total_non_cash_expense
+1001700,1001799,,include,,other,total_other_operating_activities
+1001800,1001800,other_operating_activities,include,Other Operating Activities,other,total_other_operating_activities
+1001900,1001900,change_in_trading_asset_securities,include,Change in Trading Asset Securities,other,total_other_operating_activities
+1001901,1001999,,include,,other,total_other_operating_activities
+1002000,1002000,change_in_accounts_receivable,include,Change In Accounts Receivable,changes_in_working_capital,total_changes_in_working_capital
+1002100,1002100,change_in_inventories,include,Change In Inventories,changes_in_working_capital,total_changes_in_working_capital
+1002200,1002200,change_in_accounts_payable,include,Change In Accounts Payable,changes_in_working_capital,total_changes_in_working_capital
+1002300,1002300,change_in_deferred_revenue,include,Change In Deferred Revenue,changes_in_working_capital,total_changes_in_working_capital
+1002301,1002399,,include,,changes_in_working_capital,total_changes_in_working_capital
+1002400,1002400,change_in_income_taxes,include,Change In Income Taxes,changes_in_working_capital,total_changes_in_working_capital
+1002401,1002499,,include,,changes_in_working_capital,total_changes_in_working_capital
+1002500,1002599,,include,,changes_in_working_capital,total_changes_in_working_capital
+1002600,1002600,net_changes_in_operating_assets_and_liabilities,include,Net Changes In Operating Assets And Liabilities,changes_in_working_capital,total_changes_in_working_capital
+1002700,1002700,cash_from_operations,include,Cash From Operations,operating_activities,
+1002800,1002800,capital_expenditure,include,Capital Expenditure,capital_expenditures,total_capital_expenditures
+1002900,1002900,capitalized_software,include,Capitalized Software,capitalized_software,total_capitalized_software
+1003000,1003000,acquisitions,include,Acquisitions,acquisitions,total_acquisitions
+1003100,1003100,divestitures,include,Divestitures,acquisitions,total_acquisitions
+1003101,1003199,,include,,acquisitions,total_acquisitions
+1003200,1003299,,include,,acquisitions,total_acquisitions
+1003300,1003300,sale_purchase_of_intangibles,include,Sale Purchase Of Intangibles,acquisitions,total_acquisitions
+1003400,1003400,investment_purchases,include,Investment Purchases,investments,total_investments
+1003500,1003500,investment_proceeds,include,Investment Proceeds,investments,total_investments
+1003600,1003600,other_investing,include,Other Investing,investments,total_investments
+1003700,1003700,cash_from_investing,include,Cash From Investing,investing_activities,
+1003800,1003899,,include,,debt_related,total_debt_related
+1003900,1003999,,include,,debt_related,total_debt_related
+1004000,1004000,debt_issuance,include,Debt Issuance,debt_related,total_debt_related
+1004100,1004199,,include,,debt_related,total_debt_related
+1004200,1004299,,include,,debt_related,total_debt_related
+1004300,1004300,debt_repayment,include,Debt Repayment,debt_related,total_debt_related
+1004400,1004400,equity_issued,include,Equity Issued,equity_related,total_equity_related
+1004500,1004500,share_buybacks,include,Share Buybacks,equity_related,total_equity_related
+1004600,1004699,,include,,equity_related,total_equity_related
+1004700,1004700,,exclude,,,
+1004800,1004899,,exclude,,,
+1004900,1004999,,include,,other_financing,total_other_financing_activities
+1005000,1005099,,include,,other_financing,total_other_financing_activities
+1005100,1005100,dividends_paid,include,Dividends Paid,equity_related,total_equity_related
+1005101,1005199,,include,,other_financing,total_other_financing_activities
+1005200,1005299,,include,,other_financing,total_other_financing_activities
+1005300,1005300,other_financing_activities,include,Other Financing Activities,other_financing,total_other_financing_activities
+1005400,1005400,cash_from_financing,include,Cash From Financing,financing_activities,
+1005500,1005500,foreign_exchange_rate_adjustments,include,Foreign Exchange Rate Adjustments,cash_summary,
+1005600,1005699,,include,,cash_summary,
+1005700,1005700,net_change_in_cash,include,Net Change In Cash,cash_summary,
+1005800,1005800,free_cash_flow,include,Free Cash Flow,cash_summary,
+1005900,1009999,,exclude,,,
+2000100,2009999,,exclude,,,

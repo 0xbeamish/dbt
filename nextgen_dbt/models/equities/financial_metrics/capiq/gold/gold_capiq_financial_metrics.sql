@@ -2,6 +2,7 @@
     config(
         materialized="view",
         database="GOLD",
+        snowflake_warehouse="EQUITIES_S",
         schema="CAPIQ"
     )
 }}

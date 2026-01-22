@@ -2,24 +2,20 @@
     config(
         materialized="table",
         database="GOLD",
+        snowflake_warehouse="EQUITIES_XS",
         schema="EQUITIES"
     )
 }}
 
 /*
-    Unified Financial Metrics Model
+    Unified Financial Metrics Model (Standardized Layer)
 
-    This model provides a standardized interface for financial metrics
-    across all data sources, filtered to:
-    1. Only include active companies from our curated equity_companies dimension
-    2. Only include metrics that have an Artemis-approved mapping
+    This model provides a standardized interface for ALL financial metrics
+    across all data sources, filtered to active companies only.
 
     Currently supports:
     - Capital IQ (S&P Global) - GAAP financial statement data (source_system='spglobal_capiq')
     - Visible Alpha - Non-GAAP/Adjusted metrics (source_system='visible_alpha')
-
-    Note: Visible Alpha metrics will only appear if they have a corresponding
-    mapping in gold_equity_metric_mapping with source='visible_alpha'.
 
     Schema Contract:
     - unique_id: Unique identifier for each metric observation
@@ -30,13 +26,14 @@
     - period_start_date: Start of the reporting period
     - period_end_date: End of the reporting period
     - report_date: Date the filing was published
-    - metric_key: Artemis canonical metric identifier (snake_case)
-    - metric_friendly_name: Human-readable standardized metric name
+    - metric_key: Artemis canonical metric identifier (nullable if no mapping exists)
+    - metric_friendly_name: Human-readable standardized metric name (nullable if no mapping exists)
+    - original_metric_name: Original metric name from source
     - value: The metric value (scaled to actual numbers)
     - currency: ISO currency code (USD, EUR, etc.)
     - statement_type: IS (income statement), BS (balance sheet), CF (cash flow), etc.
     - is_gaap: Whether the metric is GAAP compliant (false for Visible Alpha non-GAAP)
-    - data_source: Source of the data (capiq, visible_alpha, etc.)
+    - data_source: Source of the data (spglobal_capiq, visible_alpha, etc.)
 */
 
 with active_companies as (
@@ -62,12 +59,15 @@ all_sources as (
         fm.unique_id,
         fm.cik,
         ac.ticker,
+        fm.spglobal_company_id,
         fm.fiscal_year,
         fm.fiscal_period,
         fm.period_start_date,
         fm.period_end_date,
         fm.report_date,
         fm.metric_name as original_metric_name,
+        fm.metric_description,
+        fm.capiq_data_item_id,
         fm.value,
         fm.currency,
         fm.statement_type,
@@ -77,18 +77,19 @@ all_sources as (
         fm.is_restated,
         fm.is_not_meaningful,
         fm.is_amendment,
-        fm.source_system AS data_source,
+        fm.source_system as data_source
     from {{ ref('gold_capiq_financial_metrics') }} fm
     inner join active_companies ac
         on fm.cik = ac.cik
 ),
 
--- Join to metric mappings based on source and metric name
+-- Join to metric mappings based on source and metric name (LEFT JOIN to keep all metrics)
 with_mapping as (
     select
         s.unique_id,
         s.cik,
         s.ticker,
+        s.spglobal_company_id,
         s.fiscal_year,
         s.fiscal_period,
         s.period_start_date,
@@ -97,6 +98,8 @@ with_mapping as (
         mm.metric_key,
         mm.metric_friendly_name,
         s.original_metric_name,
+        s.metric_description,
+        s.capiq_data_item_id,
         s.value,
         s.currency,
         s.statement_type,
@@ -108,7 +111,7 @@ with_mapping as (
         s.is_amendment,
         s.data_source
     from all_sources s
-    inner join metric_mappings mm
+    left join metric_mappings mm
         on lower(s.original_metric_name) = mm.original_metric_name_lower
         and s.data_source = mm.source
 )
