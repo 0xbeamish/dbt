@@ -52,15 +52,7 @@
 with standardized_transfers as (
     -- Load standardized transfers from Tier 1
     select * from {{ ref("fact_evm_standardized_token_transfers") }} st
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 ),
 
 from_address_classification as (
@@ -169,15 +161,7 @@ filtered_classified_transfers as (
     -- For new chains: All data from classified_transfers passes (full load)
     -- For existing chains: Check if classified hash changed (standardized + classification changes)
     select * from classified_transfers ct
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 )
 
 select

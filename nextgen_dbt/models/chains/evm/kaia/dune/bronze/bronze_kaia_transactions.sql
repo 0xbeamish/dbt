@@ -165,6 +165,8 @@ select
     --
     -- Best Practice: Hash only fields that CAN change and represent actual transaction content.
     -- Immutable fields add noise without value since they never change for a given transaction_hash.
+    -- NOTE: Uses normalize_numeric_for_hash for FLOAT columns to prevent spurious hash changes
+    -- from floating-point precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
     md5(concat_ws('|',
         coalesce(lower(rt.FROM_HEX), ''),
         coalesce(lower(rt.TO_HEX), ''),
@@ -172,12 +174,12 @@ select
         coalesce(rt.DATA_HEX, ''),
         coalesce(rt.GAS_USED::varchar, ''),
         coalesce(rt.GAS_LIMIT::varchar, ''),
-        coalesce((rt.GAS_USED * coalesce(rt.MAX_FEE_PER_GAS, rt.GAS_PRICE) / 1e18)::varchar, ''),  -- tx_fee
-        coalesce((rt.GAS_USED * coalesce(rt.MAX_FEE_PER_GAS, rt.GAS_PRICE))::varchar, ''),  -- tx_fee_precise
-        coalesce(rt.GAS_PRICE::varchar, ''),
-        coalesce(coalesce(rt.MAX_FEE_PER_GAS, rt.GAS_PRICE)::varchar, ''),  -- effective_gas_price
-        coalesce(rt.MAX_FEE_PER_GAS::varchar, ''),
-        coalesce(rt.MAX_PRIORITY_FEE_PER_GAS::varchar, ''),
+        {{ normalize_numeric_for_hash('rt.GAS_USED * coalesce(rt.MAX_FEE_PER_GAS, rt.GAS_PRICE) / 1e18', precision=18) }},  -- tx_fee
+        {{ normalize_numeric_for_hash('rt.GAS_USED * coalesce(rt.MAX_FEE_PER_GAS, rt.GAS_PRICE)', precision=0) }},  -- tx_fee_precise (Wei - integer)
+        {{ normalize_numeric_for_hash('rt.GAS_PRICE', precision=0) }},  -- gas_price (Wei - integer)
+        {{ normalize_numeric_for_hash('coalesce(rt.MAX_FEE_PER_GAS, rt.GAS_PRICE)', precision=0) }},  -- effective_gas_price (Wei - integer)
+        {{ normalize_numeric_for_hash('rt.MAX_FEE_PER_GAS', precision=0) }},  -- max_fee_per_gas (Wei - integer)
+        {{ normalize_numeric_for_hash('rt.MAX_PRIORITY_FEE_PER_GAS', precision=0) }},  -- max_priority_fee_per_gas (Wei - integer)
         coalesce(rt.ACCESS_LIST::varchar, '')
     )) as source_row_hash
 -- Reference: dune/raw/raw_kaia_transactions.sql

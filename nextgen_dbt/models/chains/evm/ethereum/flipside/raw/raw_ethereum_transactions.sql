@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_timestamp')
     ],
+    merge_exclude_columns=["tx_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
     database="RAW",
@@ -57,7 +58,10 @@ select
     r::varchar(16777216) as r,
     s::varchar(16777216) as s,
     v::number(38,0) as v,
-    fact_transactions_id::varchar(32) as fact_transactions_id
+    fact_transactions_id::varchar(32) as fact_transactions_id,
+    -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at
 from {{ source("ETHEREUM_FLIPSIDE", "fact_transactions") }}
 where {{ build_date_cte_filter(
     date_column='block_timestamp',

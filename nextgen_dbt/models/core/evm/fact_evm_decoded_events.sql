@@ -177,14 +177,7 @@ events as (
         and e.artemis_chain_id = ees.artemis_chain_id
     left join forced_chains fc
         on e.chain = fc.chain
-    where
-        {% if not is_incremental() %}
-            -- Full refresh: Load all data (no filtering)
-            1=1
-        {% else %}
-            -- Incremental: Use date-based filter with forced chains/events
-            {{ build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events, 'e') }}
-        {% endif %}
+    where {{ build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events, 'e') }}
 ),
 
 events_with_dim_hash as (

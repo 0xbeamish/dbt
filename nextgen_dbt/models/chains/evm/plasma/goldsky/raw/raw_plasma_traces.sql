@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_timestamp')
     ],
+    merge_exclude_columns=["trace_id", "ingested_at"],
     snowflake_warehouse='NEXTGEN_PLASMA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_PLASMA_SMALL', 'NEXTGEN_PLASMA_XL')],
     database="RAW",
@@ -57,7 +58,10 @@ with source_data as (
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         -- Snowpipe metadata (not in parquet_raw, top-level landing table columns)
         filename as filename_snowpipe,
-        _load_timestamp_utc as load_timestamp_utc_snowpipe
+        _load_timestamp_utc as load_timestamp_utc_snowpipe,
+        -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+        current_timestamp::timestamp_ntz as ingested_at,
+        current_timestamp::timestamp_ntz as updated_at
     from {{ source("PROD_LANDING", "raw_plasma_traces_parquet") }}
 )
 select *

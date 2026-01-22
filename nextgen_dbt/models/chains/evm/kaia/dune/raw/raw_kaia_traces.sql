@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'BLOCK_DATE')
     ],
+    merge_exclude_columns=["TX_HASH_HEX", "TRACE_ADDRESS", "ingested_at"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="RAW",
@@ -63,7 +64,10 @@ select
     REFUND_ADDRESS::varchar(16777216) as REFUND_ADDRESS,
     REFUND_ADDRESS_HEX::varchar(16777216) as REFUND_ADDRESS_HEX,
     REVERT_REASON::varchar(16777216) as REVERT_REASON,
-    BLOCK_DATE::date as BLOCK_DATE
+    BLOCK_DATE::date as BLOCK_DATE,
+    -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at
 from {{ source("KAIA_DUNE", "traces") }}
 where {{ build_date_cte_filter(
     date_column='BLOCK_DATE',

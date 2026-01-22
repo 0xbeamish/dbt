@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_timestamp')
     ],
+    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ABSTRACT_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ABSTRACT_SMALL', 'NEXTGEN_ABSTRACT_XL')],
     database="RAW",
@@ -68,7 +69,10 @@ with source_data as (
         parquet_raw:gateway_fee::number(38,0) as gateway_fee,
         parquet_raw:fee_currency::varchar(16777216) as fee_currency,
         parquet_raw:gateway_fee_recipient::varchar(16777216) as gateway_fee_recipient,
-        parquet_raw:id::varchar(16777216) as id  -- Goldsky internal ID
+        parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
+        -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+        current_timestamp::timestamp_ntz as ingested_at,
+        current_timestamp::timestamp_ntz as updated_at
     from {{ source("PROD_LANDING", "raw_abstract_transactions_parquet") }}
 )
 select *

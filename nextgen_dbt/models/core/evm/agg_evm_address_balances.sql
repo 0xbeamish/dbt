@@ -46,15 +46,7 @@ with credit_and_debit as (
         vm_type  -- VM type for cross-VM support (evm, movevm, hypercore, etc.)
     -- Reference: outputs/evm/fact_evm_address_credits.sql
     from {{ ref("fact_evm_address_credits") }} c
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 
     union all
 
@@ -71,15 +63,7 @@ with credit_and_debit as (
         vm_type  -- VM type for cross-VM support (evm, movevm, hypercore, etc.)
     -- Reference: outputs/evm/fact_evm_address_debits.sql
     from {{ ref("fact_evm_address_debits") }} d
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 ),
 
 credit_and_debit_and_latest_balances as (

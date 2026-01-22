@@ -123,13 +123,15 @@ select
         -- Note: Genesis transactions have fewer fields than regular transactions (no EIP-1559, EIP-2930, etc.)
         -- Best Practice: Hash only fields that CAN change and represent actual transaction content.
         -- Immutable fields add noise without value since they never change for a given transaction_hash.
+        -- NOTE: Uses normalize_numeric_for_hash for FLOAT columns to prevent spurious hash changes
+        -- from floating-point precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
         md5(concat_ws('|',
             coalesce(lower(from_address), ''),
             coalesce(lower(to_address), ''),
-            coalesce(value_raw::varchar, ''),
-            coalesce(gas_used::varchar, ''),
-            coalesce(gas_limit::varchar, ''),
-            coalesce(gas_price::varchar, '')
+            {{ normalize_numeric_for_hash('value_raw', precision=18) }},  -- ETH value (native token units)
+            coalesce(gas_used::varchar, ''),  -- INTEGER - gas units
+            coalesce(gas_limit::varchar, ''),  -- INTEGER - gas units
+            {{ normalize_numeric_for_hash('gas_price', precision=0) }}  -- Wei (integer units)
         )) as source_row_hash
 -- Reference: flipside/raw/raw_ethereum_genesis_transactions.sql
 -- Genesis transactions are static, so incremental filter is in raw_genesis CTE

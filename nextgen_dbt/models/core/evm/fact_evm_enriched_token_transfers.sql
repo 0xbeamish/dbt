@@ -49,15 +49,7 @@
 with classified_transfers as (
     -- Load classified transfers from Tier 2
     select * from {{ ref("fact_evm_classified_token_transfers") }} ct
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 ),
 
 -- Cross-chain pricing: Uses daily_token_prices_by_chain (NextGen gold table)
@@ -148,11 +140,14 @@ transfers_with_pricing as (
         -- Changes trigger reprocessing when:
         --   - Upstream classified_transfers changed (source_row_hash)
         --   - Pricing data updated (price, decimals, symbol)
+        --
+        -- NOTE: Uses normalize_numeric_for_hash for price to prevent spurious hash changes
+        -- from float precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
         md5(concat_ws('|',
             ct.source_row_hash,                           -- Upstream hash from classified_transfers
-            coalesce(p.price::varchar, ''),               -- Pricing output
-            coalesce(p.decimals::varchar, ''),            -- Pricing output
-            coalesce(p.symbol::varchar, '')               -- Pricing output
+            {{ normalize_numeric_for_hash('p.price', precision=18) }},  -- Pricing output (deterministic)
+            coalesce(p.decimals::varchar, ''),            -- Pricing output (integer - safe)
+            coalesce(p.symbol::varchar, '')               -- Pricing output (string - safe)
         )) as source_row_hash  -- Enriched hash (includes all 3 tiers)
 
     from classified_transfers ct
@@ -167,15 +162,7 @@ filtered_enriched_transfers as (
     -- For new chains: All data from transfers_with_pricing passes (full load)
     -- For existing chains: Check if enriched hash changed (classified + pricing changes)
     select * from transfers_with_pricing twp
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 )
 
 select

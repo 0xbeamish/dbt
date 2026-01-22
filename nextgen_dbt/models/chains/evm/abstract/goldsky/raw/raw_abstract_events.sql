@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_timestamp')
     ],
+    merge_exclude_columns=["transaction_hash", "log_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ABSTRACT_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ABSTRACT_SMALL', 'NEXTGEN_ABSTRACT_XL')],
     database="RAW",
@@ -43,7 +44,10 @@ with source_data as (
         parquet_raw:log_index::number(38,0) as log_index,
         parquet_raw:topics::varchar(16777216) as topics,  -- Comma-separated list of topic hashes
         parquet_raw:transaction_hash::varchar(16777216) as transaction_hash,
-        parquet_raw:transaction_index::number(38,0) as transaction_index
+        parquet_raw:transaction_index::number(38,0) as transaction_index,
+        -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+        current_timestamp::timestamp_ntz as ingested_at,
+        current_timestamp::timestamp_ntz as updated_at
     from {{ source("PROD_LANDING", "raw_abstract_logs_parquet") }}
 )
 select *

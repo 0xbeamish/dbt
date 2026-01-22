@@ -53,29 +53,13 @@
 with unified_transfers as (
     -- Reference: outputs/evm/fact_evm_enriched_token_transfers.sql (3-tier architecture)
     select * from {{ ref("fact_evm_enriched_token_transfers") }} tt
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 
     union all
 
     -- Reference: outputs/evm/fact_evm_native_transfers.sql
     select * from {{ ref("fact_evm_native_transfers") }} nt
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 )
 
 select

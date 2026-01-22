@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'DATE')
     ],
+    merge_exclude_columns=["NUMBER", "ingested_at"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="RAW",
@@ -47,7 +48,10 @@ select
     TRANSACTIONS_ROOT_HEX::varchar(16777216) as TRANSACTIONS_ROOT_HEX,
     RECEIPTS_ROOT::varchar(16777216) as RECEIPTS_ROOT,
     RECEIPTS_ROOT_HEX::varchar(16777216) as RECEIPTS_ROOT_HEX,
-    DATE::date as DATE
+    DATE::date as DATE,
+    -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at
 from {{ source("KAIA_DUNE", "blocks") }}
 where {{ build_date_cte_filter(
     date_column='DATE',

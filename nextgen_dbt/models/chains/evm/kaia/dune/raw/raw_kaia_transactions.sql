@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'BLOCK_DATE')
     ],
+    merge_exclude_columns=["HASH_HEX", "ingested_at"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="RAW",
@@ -54,7 +55,10 @@ select
     TYPE::varchar(16777216) as TYPE,
     ACCESS_LIST::variant as ACCESS_LIST,
     CHAIN_ID::varchar(16777216) as CHAIN_ID,  -- Dune stores as hex string (e.g., '0x2019'), keep AS-IS in RAW
-    BLOCK_DATE::date as BLOCK_DATE
+    BLOCK_DATE::date as BLOCK_DATE,
+    -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at
 from {{ source("KAIA_DUNE", "transactions") }}
 where {{ build_date_cte_filter(
     date_column='BLOCK_DATE',

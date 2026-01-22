@@ -155,26 +155,28 @@ select
     -- Uses pre-converted values to guarantee consistency with output columns
     -- Excluded: Immutable blockchain data (block/tx identifiers, timestamps, nonce, tx_type, tx_succeeded, signatures), metadata
     -- Included: Mutable content (addresses, value, input_data, gas fields, fees, EIP-1559 params, EIP-4844, L1 fields)
+    -- NOTE: Uses normalize_numeric_for_hash for FLOAT columns to prevent spurious hash changes
+    -- from floating-point precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
     md5(concat_ws('|',
         coalesce(lower(ct.from_address), ''),
         coalesce(lower(ct.to_address), ''),
-        coalesce(ct.value_converted::varchar, ''),
+        coalesce(ct.value_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number
         coalesce(ct.input, ''),
-        coalesce(ct.gas_used_converted::varchar, ''),
-        coalesce(ct.gas_limit_converted::varchar, ''),
-        coalesce((ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted) / 1e18)::varchar, ''),  -- tx_fee
-        coalesce((ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted))::varchar, ''),  -- tx_fee_precise
-        coalesce(ct.gas_price_converted::varchar, ''),
-        coalesce(coalesce(ct.effective_gas_price_converted, ct.gas_price_converted)::varchar, ''),
-        coalesce(ct.max_fee_per_gas_converted::varchar, ''),
-        coalesce(ct.max_priority_fee_per_gas_converted::varchar, ''),
-        coalesce(ct.max_fee_per_blob_gas_converted::varchar, ''),
+        coalesce(ct.gas_used_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number
+        coalesce(ct.gas_limit_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number
+        {{ normalize_numeric_for_hash('ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted) / 1e18', precision=18) }},  -- tx_fee (FLOAT division)
+        coalesce((ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted))::varchar, ''),  -- tx_fee_precise (NUMBER - integer)
+        coalesce(ct.gas_price_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number (Wei - integer)
+        coalesce(coalesce(ct.effective_gas_price_converted, ct.gas_price_converted)::varchar, ''),  -- NUMBER (Wei - integer)
+        coalesce(ct.max_fee_per_gas_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number (Wei - integer)
+        coalesce(ct.max_priority_fee_per_gas_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number (Wei - integer)
+        coalesce(ct.max_fee_per_blob_gas_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number (Wei - integer)
         coalesce(ct.blob_versioned_hashes::varchar, ''),
-        coalesce(ct.l1_fee_converted::varchar, ''),
-        coalesce(ct.l1_gas_used_converted::varchar, ''),
-        coalesce(ct.l1_gas_price_converted::varchar, ''),
-        coalesce(ct.l1_fee_scalar_converted::varchar, ''),
-        coalesce(ct.l1_blob_base_fee_converted::varchar, ''),
+        coalesce(ct.l1_fee_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number (Wei - integer)
+        coalesce(ct.l1_gas_used_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number
+        coalesce(ct.l1_gas_price_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number
+        coalesce(ct.l1_fee_scalar_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number
+        coalesce(ct.l1_blob_base_fee_converted::varchar, ''),  -- NUMBER from goldsky_hex_to_number
         coalesce(ct.receipt_l1_blob_base_fee_scalar::varchar, ''),
         coalesce(ct.receipt_l1_block_number::varchar, ''),
         coalesce(ct.receipt_l1_base_fee_scalar::varchar, ''),

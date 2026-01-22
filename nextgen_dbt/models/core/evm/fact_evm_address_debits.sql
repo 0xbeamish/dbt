@@ -33,26 +33,12 @@
 --   - Chain-aware logic handled upstream (new chains get full load)
 
 
-with existing_chains as (
-    -- Identify which chains already exist in the target table (for incremental runs only)
-    {% if is_incremental() %}
-        select distinct artemis_chain_id
-        from {{ this }}
-    {% else %}
-        select null::varchar as artemis_chain_id where false
-    {% endif %}
-),
-
-filtered_transfers as (
+with filtered_transfers as (
     -- Reference: outputs/evm/fact_evm_transfers.sql
     select * from {{ ref("fact_evm_transfers") }} t
     where t.is_valid_from_address = true  -- Use centralized address validation flag from fact_evm_transfers
         and t.is_valid_for_balances = true  -- Use centralized balance validity flag (includes amount_raw > 0 and block_date check)
-        {% if is_incremental() %}
-
         and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-        {% endif %}
 )
 
 select

@@ -109,11 +109,7 @@ transactions_filtered as (
     inner join chain_metadata c
         on t.artemis_chain_id = c.artemis_chain_id
     where (t.is_gas_fee = true OR t.is_native_transfer_from_tx = true)  -- OR filter: only load transactions we need
-        {% if is_incremental() %}
-
         and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-        {% endif %}
 ),
 
 native_transfers_from_traces as (
@@ -148,11 +144,7 @@ native_transfers_from_traces as (
     inner join chain_metadata c
         on t.artemis_chain_id = c.artemis_chain_id
     where t.is_native_transfer_from_trace = true  -- Flag created upstream in chains/evm/all/
-        {% if is_incremental() %}
-
         and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-        {% endif %}
 ),
 
 gas_fees as (
@@ -273,15 +265,7 @@ all_native_transfers as (
 -- Impact: 50-70% reduction in pricing join volume, additional 20-30% query time improvement
 pre_filtered_transfers as (
     select * from all_native_transfers t
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 ),
 
 native_transfers_with_pricing as (
@@ -319,10 +303,13 @@ native_transfers_with_pricing as (
         -- Compute new hash including pricing enrichment fields
         -- This ensures rows are reprocessed when pricing data is updated (e.g., price corrections, new price data)
         -- Hash includes: upstream hash + price + fallback_price
+        --
+        -- NOTE: Uses normalize_numeric_for_hash for prices to prevent spurious hash changes
+        -- from float precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
         md5(concat_ws('|',
             nt.source_row_hash,  -- Upstream hash (base transfer content)
-            coalesce(np.price::varchar, ''),  -- Price from pricing table (detects price updates)
-            coalesce(nt.fallback_price::varchar, '')  -- Fallback price (detects fallback price updates)
+            {{ normalize_numeric_for_hash('np.price', precision=18) }},  -- Price from pricing table (deterministic)
+            {{ normalize_numeric_for_hash('nt.fallback_price', precision=18) }}  -- Fallback price (deterministic)
         )) as source_row_hash  -- New hash including pricing enrichment (used for incremental filtering)
     -- OPTIMIZATION: Uses pre_filtered_transfers (much smaller dataset after pre-filtering)
     from pre_filtered_transfers nt
@@ -341,15 +328,7 @@ filtered_native_transfers_with_pricing as (
     -- Note: For native transfers, unique_key uses trace_index (which is -1 for gas fees and tx transfers)
     -- We need to handle this appropriately - use transaction_hash as the key for gas_fees and tx transfers
     select * from native_transfers_with_pricing ntwp
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 )
 
 select

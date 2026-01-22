@@ -131,6 +131,8 @@ select
         --
         -- Best Practice: Hash only fields that CAN change and represent actual transaction content.
         -- Immutable fields add noise without value since they never change for a given transaction_hash.
+        -- NOTE: Uses normalize_numeric_for_hash for FLOAT columns to prevent spurious hash changes
+        -- from floating-point precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
         md5(concat_ws('|',
             coalesce(lower(from_address), ''),
             coalesce(lower(to_address), ''),
@@ -138,15 +140,15 @@ select
             coalesce(input_data, ''),
             coalesce(gas_used::varchar, ''),
             coalesce(gas_limit::varchar, ''),
-            coalesce(tx_fee::varchar, ''),
-            coalesce(tx_fee_precise::varchar, ''),
-            coalesce(gas_price::varchar, ''),
-            coalesce(effective_gas_price::varchar, ''),
-            coalesce(max_fee_per_gas::varchar, ''),
-            coalesce(max_priority_fee_per_gas::varchar, ''),
-            coalesce(blob_gas_used::varchar, ''),
-            coalesce(blob_gas_price::varchar, ''),
-            coalesce(max_fee_per_blob_gas::varchar, ''),
+            {{ normalize_numeric_for_hash('tx_fee', precision=18) }},  -- tx_fee (native token - ETH)
+            coalesce(tx_fee_precise::varchar, ''),  -- VARCHAR - already string representation
+            {{ normalize_numeric_for_hash('gas_price', precision=9) }},  -- gas_price (Gwei)
+            {{ normalize_numeric_for_hash('effective_gas_price', precision=9) }},  -- effective_gas_price (Gwei)
+            {{ normalize_numeric_for_hash('max_fee_per_gas', precision=9) }},  -- max_fee_per_gas (Gwei)
+            {{ normalize_numeric_for_hash('max_priority_fee_per_gas', precision=9) }},  -- max_priority_fee_per_gas (Gwei)
+            coalesce(blob_gas_used::varchar, ''),  -- INTEGER - gas units
+            {{ normalize_numeric_for_hash('blob_gas_price', precision=9) }},  -- blob_gas_price (Gwei)
+            {{ normalize_numeric_for_hash('max_fee_per_blob_gas', precision=9) }},  -- max_fee_per_blob_gas (Gwei)
             coalesce(access_list::varchar, ''),
             coalesce(authorization_list::varchar, ''),
             coalesce(y_parity::varchar, '')

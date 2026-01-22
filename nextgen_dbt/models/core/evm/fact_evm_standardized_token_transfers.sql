@@ -100,11 +100,7 @@ with token_transfers_raw as (
 
     from {{ ref("fact_evm_decoded_events") }} de
     where de.is_token_transfer = true  -- Flag includes standard Transfer events and USDT Issue/Redeem
-        {% if is_incremental() %}
-
         and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-        {% endif %}
 ),
 
 standardized_token_transfers as (
@@ -167,15 +163,7 @@ filtered_standardized_transfers as (
     -- For new chains: All data from standardized_token_transfers passes (full load)
     -- For existing chains: Check if standardized hash changed (upstream + standardization changes)
     select * from standardized_token_transfers st
-    {% if not is_incremental() %}
-
-    where 1=1
-
-    {% else %}
-
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-
-    {% endif %}
 )
 
 select

@@ -8,6 +8,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'BLOCK_DATE')
     ],
+    merge_exclude_columns=["TX_HASH_HEX", "INDEX", "ingested_at"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="RAW",
@@ -50,7 +51,10 @@ select
     TX_FROM::varchar(16777216) as TX_FROM,  -- ✅ Dune provides this (will be mapped in Bronze)
     TX_FROM_HEX::varchar(16777216) as TX_FROM_HEX,  -- ✅ Dune provides this (will be mapped in Bronze)
     TX_TO::varchar(16777216) as TX_TO,  -- ✅ Dune provides this (will be mapped in Bronze)
-    TX_TO_HEX::varchar(16777216) as TX_TO_HEX  -- ✅ Dune provides this (will be mapped in Bronze)
+    TX_TO_HEX::varchar(16777216) as TX_TO_HEX,  -- ✅ Dune provides this (will be mapped in Bronze)
+    -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at
 from {{ source("KAIA_DUNE", "logs") }}
 where {{ build_date_cte_filter(
     date_column='BLOCK_DATE',
