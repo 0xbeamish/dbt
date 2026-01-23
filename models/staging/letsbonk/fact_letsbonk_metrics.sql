@@ -74,10 +74,10 @@ migration_metrics AS (
     COALESCE(t.unique_tokens_created_per_day, 0) AS total_launched,
     COALESCE(m.total_migrated, 0) AS total_migrated,
     ROUND(
-      CASE 
-        WHEN COALESCE(t.unique_tokens_created_per_day, 0) = 0 THEN 0 
-        ELSE 100.0 * COALESCE(m.total_migrated, 0) / t.unique_tokens_created_per_day 
-      END, 2
+      CASE
+        WHEN COALESCE(t.unique_tokens_created_per_day, 0) = 0 THEN 0
+        ELSE COALESCE(m.total_migrated, 0) / t.unique_tokens_created_per_day
+      END, 4
     ) AS migration_percent
   FROM tokens_created t
   LEFT JOIN daily_migrations m

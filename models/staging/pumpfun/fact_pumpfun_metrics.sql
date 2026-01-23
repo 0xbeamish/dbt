@@ -49,7 +49,7 @@ with pumpfun_metrics as (
         c.date,
         c.coins_minted,
         t.tokens_graduated,
-        ROUND(100.0 * t.tokens_graduated / c.coins_minted, 2) as migration_percentage
+        ROUND(t.tokens_graduated / c.coins_minted, 4) as migration_percentage
     FROM coins_minted c
     left join tokens_graduated t on c.date = t.date
 )
