@@ -369,7 +369,7 @@ sources:
       # =============================================================================
 
       - name: VAACTUALSSDLATEST
-        description: "Visible Alpha company-reported actuals - includes both GAAP and non-GAAP metrics"
+        description: "Visible Alpha STANDARD actuals - standardized metrics across all companies (Revenue, Net Income, EBITDA, etc.)"
         columns:
           - name: VACOMPANYID
             description: "FK to VACOMPANY - Visible Alpha company identifier"
@@ -394,8 +394,32 @@ sources:
           - name: ISINDUSTRYMETRIC
             description: "Whether this is an industry-specific metric"
 
+      - name: VAACTUALSCDLATEST
+        description: "Visible Alpha COMPANY DEFAULT actuals - granular company-specific metrics (Revenue - Data center, Revenue - Gaming, etc.)"
+        columns:
+          - name: VACOMPANYID
+            description: "FK to VACOMPANY - Visible Alpha company identifier"
+          - name: PARAMETERID
+            description: "FK to VAMETACD - identifies the specific metric"
+          - name: REVISIONDATE
+            description: "When this data was last revised"
+          - name: PERIOD
+            description: "Fiscal period (e.g., 'FY-2024', '1QFY-2024', '1HFY-2024')"
+          - name: CALENDARPERIOD
+            description: "Calendar period (e.g., 'CY-2024', '1QCY-2024')"
+          - name: PERIODTYPE
+            description: "Period type (FY, CY, etc.)"
+          - name: VALUE
+            description: "The actual metric value (not scaled)"
+          - name: MODEOFCALCULATION
+            description: "Source of value: FILINGS (company-reported), CONSENSUS, VA_COMPUTED"
+          - name: MEDIAN
+            description: "Median consensus value (when modeofcalculation=CONSENSUS)"
+          - name: NUMBEROFBROKERS
+            description: "Number of analysts (when modeofcalculation=CONSENSUS)"
+
       - name: VAMETASD
-        description: "Visible Alpha parameter metadata - defines each metric and its accounting basis"
+        description: "Visible Alpha STANDARD parameter metadata - defines standardized metrics and their accounting basis"
         columns:
           - name: VACOMPANYID
             description: "FK to VACOMPANY"
@@ -421,6 +445,26 @@ sources:
             description: "Whether this is a primary metric for the company"
           - name: ISINDUSTRYMETRIC
             description: "Whether this is an industry-specific metric"
+
+      - name: VAMETACD
+        description: "Visible Alpha COMPANY DEFAULT parameter metadata - defines granular company-specific metrics"
+        columns:
+          - name: VACOMPANYID
+            description: "FK to VACOMPANY"
+          - name: PARAMETERID
+            description: "PK - unique parameter identifier per company"
+          - name: PARAMETERNAME
+            description: "Metric name (e.g., 'Revenue - Data center', 'Revenue - Gaming', 'Revenue - H100/H200/H800')"
+          - name: DISPLAYPARAMETERNAME
+            description: "Display-friendly parameter name"
+          - name: CURRENCY
+            description: "ISO currency code"
+          - name: SCALEID
+            description: "FK to VASCALE - scale of the value"
+          - name: UNITID
+            description: "FK to VAUNIT - unit type"
+          - name: SECONDARYUNITID
+            description: "Secondary unit identifier"
 
       - name: VACOMPANY
         description: "Visible Alpha company master - links to CIQCOMPANY"
@@ -499,3 +543,87 @@ sources:
             description: "Number of analysts contributing"
           - name: STANDARDDEVIATION
             description: "Standard deviation of estimates"
+
+      # =============================================================================
+      # SEGMENT DATA TABLES (Business and Geographic segment breakdowns)
+      # =============================================================================
+
+      - name: CIQSEGMENT
+        description: "Segment definitions - business and geographic segments reported by companies"
+        columns:
+          - name: SEGMENTID
+            description: "PK - unique segment identifier"
+          - name: SEGMENTTYPEID
+            description: "FK to CIQSEGMENTTYPE (1=Business, 2=Geographic)"
+          - name: COMPANYID
+            description: "FK to CIQCOMPANY"
+          - name: SEGMENTNAME
+            description: "Segment name (e.g., 'Google Cloud', 'Intelligent Cloud', 'Compute & Networking')"
+
+      - name: CIQSEGCOLLECTIONASRPTDDATA
+        description: "Segment-level financial data as reported - contains revenue, operating income, etc. by segment"
+        columns:
+          - name: FINANCIALCOLLECTIONID
+            description: "FK to CIQFINCOLLECTION - links to filing instance"
+          - name: SEGMENTID
+            description: "FK to CIQSEGMENT"
+          - name: DATAITEMID
+            description: "FK to CIQDATAITEM (e.g., 3508=Business Segments - Revenue)"
+          - name: DESCRIPTIONID
+            description: "Description identifier"
+          - name: BREAKUPLINEITEMID
+            description: "Breakup line item identifier"
+          - name: MAINTABLELINENUMBER
+            description: "Line number in source table"
+          - name: DATAITEMVALUE
+            description: "The actual segment metric value"
+          - name: AUDITTYPEID
+            description: "Audit type identifier"
+          - name: UNITTYPEID
+            description: "FK to CIQFINUNITTYPE - scale (actual, thousands, millions)"
+          - name: DISPLAYDESCRIPTIONID
+            description: "Display description identifier"
+          - name: MODIFIEDDESCRIPTIONID
+            description: "Modified description identifier"
+
+      - name: CIQFINCOLLECTION
+        description: "Financial collection - links segment data to filing instances"
+        columns:
+          - name: FINANCIALCOLLECTIONID
+            description: "PK - unique collection identifier"
+          - name: FINANCIALINSTANCEID
+            description: "FK to CIQFININSTANCE"
+          - name: DATACOLLECTIONTYPEID
+            description: "Type of data collection"
+          - name: NUMMONTHS
+            description: "Number of months in the period"
+          - name: CURRENCYID
+            description: "FK to REFCURRENCY"
+          - name: NONSTANDARDLENGTHFLAG
+            description: "Flag for non-standard period length"
+
+      - name: CIQSEGMENTTYPE
+        description: "Segment type definitions"
+        columns:
+          - name: SEGMENTTYPEID
+            description: "PK - 1=Business Segment, 2=Geographic Segment"
+          - name: SEGMENTTYPENAME
+            description: "Segment type name"
+
+      - name: CIQSEGMENTDESCRIPTION
+        description: "Detailed segment descriptions from filings"
+        columns:
+          - name: SEGMENTDESCRIPTIONID
+            description: "PK - description identifier"
+          - name: SEGMENTID
+            description: "FK to CIQSEGMENT"
+          - name: COMPANYID
+            description: "FK to CIQCOMPANY"
+          - name: DOCUMENTID
+            description: "Source document identifier"
+          - name: SEGMENTDESCRIPTION
+            description: "Full text description of the segment"
+          - name: ISLATESTFLAG
+            description: "1 if this is the latest description"
+          - name: DATEADDEDON
+            description: "Date the description was added"
