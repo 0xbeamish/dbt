@@ -65,11 +65,22 @@ with trading_volume_by_pool as (
     from {{ ref("fact_trader_joe_token_incentives") }}
     group by date
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'tvl_by_chain',
+            'trading_volume_by_chain',
+            'daily_txns_data',
+            'token_incentives'
+        ],
+        column_name='chain'
+    ) }}
+)
 
 select
-    tvl_by_chain.date
+    date_spine.date
     , 'trader_joe' as artemis_id
-    , tvl_by_chain.chain
+    , date_spine.chain
     
     -- Standardized Metrics
 
@@ -89,8 +100,8 @@ select
     -- Bespoke Metrics
     , daily_txns_data.daily_txns as number_of_swaps
     
-from tvl_by_chain
+from date_spine
+left join tvl_by_chain using(date, chain)
 left join trading_volume_by_chain using(date, chain)
 left join daily_txns_data using (date, chain)
-left join token_incentives on tvl_by_chain.date = token_incentives.date and tvl_by_chain.chain = token_incentives.chain
-where tvl_by_chain.date < to_date(sysdate())
+left join token_incentives using (date, chain)

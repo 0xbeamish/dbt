@@ -11,7 +11,7 @@
 
 -- This dimension model is comparing primary (on-platform) and secondary(off-platform / defi) stats for Ondo GM tokenized stocks
 WITH primary_stats AS (
-    SELECT 
+    SELECT
         date,
         spot_volume,
         spot_txns,
@@ -21,27 +21,41 @@ WITH primary_stats AS (
 
 , secondary_stats AS (
     SELECT
-        date 
+        date
         , spot_volume
         , spot_txns
         , spot_dau
     FROM {{ ref("fact_ondo_trading_volumes") }}
 )
 
-SELECT
-    date
-    , 'ondo_gm' AS pool_type 
-    , spot_volume 
-    , spot_txns 
-    , spot_dau
-FROM primary_stats
+, all_data as (
+    SELECT date, 'ondo_gm' as pool_type FROM primary_stats
+    UNION
+    SELECT date, 'dex' as pool_type FROM secondary_stats
+)
 
-UNION ALL
+, date_spine as (
+    SELECT date_spine.date, dimensions.pool_type
+    FROM {{ ref('dim_date_spine') }} date_spine
+    CROSS JOIN (SELECT DISTINCT pool_type FROM all_data) dimensions
+    WHERE date_spine.date >= (SELECT MIN(date) FROM all_data)
+)
 
 SELECT
-    date
-    , 'dex' AS pool_type 
-    , spot_volume 
-    , spot_txns 
-    , spot_dau
-FROM secondary_stats
+    date_spine.date
+    , date_spine.pool_type
+    , CASE
+        WHEN date_spine.pool_type = 'ondo_gm' THEN primary_stats.spot_volume
+        ELSE secondary_stats.spot_volume
+      END AS spot_volume
+    , CASE
+        WHEN date_spine.pool_type = 'ondo_gm' THEN primary_stats.spot_txns
+        ELSE secondary_stats.spot_txns
+      END AS spot_txns
+    , CASE
+        WHEN date_spine.pool_type = 'ondo_gm' THEN primary_stats.spot_dau
+        ELSE secondary_stats.spot_dau
+      END AS spot_dau
+FROM date_spine
+LEFT JOIN primary_stats ON date_spine.date = primary_stats.date AND date_spine.pool_type = 'ondo_gm'
+LEFT JOIN secondary_stats ON date_spine.date = secondary_stats.date AND date_spine.pool_type = 'dex'

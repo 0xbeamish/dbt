@@ -9,21 +9,21 @@
     )
 }}
 
-WITH 
-    mints_burns AS (
+with
+    mints_burns as (
         SELECT
             date
             , category
-            , SUM(mints_native - burns_native) AS net_mints_native 
+            , SUM(mints_native - burns_native) AS net_mints_native
             , SUM(net_shares_tokenized) AS net_shares_tokenized
             , SUM(tokenized_market_cap) AS tokenized_market_cap
             , SUM(tokenized_market_cap_net_change) AS tokenized_market_cap_net_change
             , SUM(mints_native - burns_native) AS net_shares_added
-            , SUM((mints_native - burns_native) * price) AS net_tokenization  
+            , SUM((mints_native - burns_native) * price) AS net_tokenization
         FROM {{ ref("fact_robinhood_mints_burns") }}
         GROUP BY 1, 2
     )
-    , number_of_tokens AS (
+    , number_of_tokens as (
         SELECT
             date
             , category
@@ -32,14 +32,31 @@ WITH
         WHERE net_shares_tokenized > 0
         GROUP BY 1, 2
     )
-SELECT 
-    mb.date -- Date spine is already in the mints_burns table
-    , mb.category
-    , mb.tokenized_market_cap
-    , mb.tokenized_market_cap_net_change
-    , mb.net_shares_tokenized
-    , mb.net_shares_added
-    , mb.net_tokenization
-    , nt.num_of_tokens
-FROM mints_burns mb
-LEFT JOIN number_of_tokens nt USING (date, category)
+    , combined_data as (
+        SELECT
+            mb.date
+            , mb.category
+            , mb.tokenized_market_cap
+            , mb.tokenized_market_cap_net_change
+            , mb.net_shares_tokenized
+            , mb.net_shares_added
+            , mb.net_tokenization
+            , nt.num_of_tokens
+        FROM mints_burns mb
+        LEFT JOIN number_of_tokens nt USING (date, category)
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=['combined_data'], column_name='category') }}
+    )
+
+select
+    date_spine.date
+    , date_spine.category
+    , combined_data.tokenized_market_cap
+    , combined_data.tokenized_market_cap_net_change
+    , combined_data.net_shares_tokenized
+    , combined_data.net_shares_added
+    , combined_data.net_tokenization
+    , combined_data.num_of_tokens
+from date_spine
+left join combined_data using (date, category)

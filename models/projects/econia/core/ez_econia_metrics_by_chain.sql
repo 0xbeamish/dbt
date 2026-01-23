@@ -12,16 +12,22 @@
 with econia_tvl as (
     {{ get_defillama_protocol_tvl('econia') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'econia_tvl'
+        ]
+    ) }}
+)
 
 select
-    econia_tvl.date
+    date_spine.date
     , 'econia' as artemis_id
     , 'aptos' as chain
 
     -- Standardized Metrics
 
-    -- Usage Datas
+    -- Usage Data
     , econia_tvl.tvl
 
-from econia_tvl
-where econia_tvl.date < to_date(sysdate())
+from date_spine
+left join econia_tvl using (date)

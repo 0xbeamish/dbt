@@ -96,10 +96,25 @@ with
         from {{ ref("fact_aave_gho_treasury_revenue")}}
         group by 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'aave_key_lending_metrics',
+                'aave_flashloan_fees',
+                'liquidation_data',
+                'treasury',
+                'aave_ecosystem_incentives',
+                'dao_trading_revenue',
+                'safety_incentives',
+                'gho_treasury_revenue'
+            ],
+            column_name='chain'
+        ) }}
+    )
 
 select
-    aave_key_lending_metrics.date
-    , chain
+    date_spine.date
+    , date_spine.chain
 
     -- Standardized metrics
 
@@ -137,7 +152,8 @@ select
     , treasury.own_token_treasury as own_token_treasury
     , treasury.net_treasury as net_treasury
 
-from aave_key_lending_metrics
+from date_spine
+left join aave_key_lending_metrics using (date, chain)
 left join aave_flashloan_fees using (date, chain)
 left join liquidation_data using (date, chain)
 left join aave_ecosystem_incentives using (date, chain)
@@ -145,4 +161,3 @@ left join dao_trading_revenue using (date, chain)
 left join safety_incentives using (date, chain)
 left join gho_treasury_revenue using (date, chain)
 left join treasury using (date, chain)
-where aave_key_lending_metrics.date < to_date(sysdate())

@@ -20,12 +20,17 @@ with combined_volume as (
         {% if not loop.last %}union all{% endif %}
     {% endfor %}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+        'combined_volume'
+    ], column_name='chain') }}
+)
 select
-    date,
+    date_spine.date,
     'rain' as app,
     'Payment' as category,
-    chain,
-    payment_volume,
-    payment_txns
-from combined_volume
-where date < to_date(sysdate())
+    date_spine.chain,
+    combined_volume.payment_volume,
+    combined_volume.payment_txns
+from date_spine
+left join combined_volume using (date, chain)

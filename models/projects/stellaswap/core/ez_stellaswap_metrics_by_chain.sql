@@ -12,9 +12,15 @@
 with stellaswap_tvl as (
     {{ get_defillama_protocol_tvl('stellaswap') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'stellaswap_tvl'
+        ]
+    ) }}
+)
 
 select
-    stellaswap_tvl.date
+    date_spine.date
     , 'stellaswap' as artemis_id
     , 'Defillama' as source
     , 'moonbeam' as chain
@@ -22,5 +28,6 @@ select
     -- Standardized Metrics
     -- Usage Metrics
     , stellaswap_tvl.tvl
-from stellaswap_tvl
-where stellaswap_tvl.date < to_date(sysdate())  
+
+from date_spine
+left join stellaswap_tvl using (date)

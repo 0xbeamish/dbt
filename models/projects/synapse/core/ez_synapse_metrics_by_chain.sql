@@ -13,12 +13,17 @@ with
     bridge_volume_metrics as (
         select date, chain, inflow, outflow
         from {{ ref("fact_synapse_bridge_volume") }}
-        where chain is not null
+        
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+            'bridge_volume_metrics'
+        ], column_name='chain') }}
     )
 select
-    bridge_volume_metrics.date
+    date_spine.date
     , 'synapse' as artemis_id
-    , bridge_volume_metrics.chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
@@ -26,5 +31,5 @@ select
     , bridge_volume_metrics.inflow as inflow
     , bridge_volume_metrics.outflow as outflow
     
-from bridge_volume_metrics
-where date < to_date(sysdate())
+from date_spine
+left join bridge_volume_metrics using (date, chain)

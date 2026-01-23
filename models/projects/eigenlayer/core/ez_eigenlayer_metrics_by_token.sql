@@ -10,16 +10,32 @@
 }}
 
 -- Simplified ez metrics table that presents data by token from the fact table
+with eigenlayer_restaked as (
+    SELECT 
+        date
+        , chain
+        , category
+        , restaking_type
+        , token_symbol
+        , num_restaked_tokens as tvl_native
+        , amount_restaked_usd as tvl
+    FROM {{ref('fact_eigenlayer_restaked_assets')}}
+)
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['eigenlayer_restaked'], column_name='token_symbol') }}
+)
+
 SELECT 
-    date
+    date_spine.date
     , 'eigenlayer' as artemis_id
-    , chain
-    , category
-    , restaking_type
-    , token_symbol
+    , eigenlayer_restaked.chain
+    , eigenlayer_restaked.category
+    , eigenlayer_restaked.restaking_type
+    , date_spine.token_symbol
 
     -- Usage Metrics
-    , num_restaked_tokens as tvl_native
-    , amount_restaked_usd as tvl
-FROM {{ref('fact_eigenlayer_restaked_assets')}}
-ORDER BY date, token_symbol
+    , eigenlayer_restaked.tvl_native
+    , eigenlayer_restaked.tvl
+FROM date_spine
+LEFT JOIN eigenlayer_restaked using (date, token_symbol)
+ORDER BY date_spine.date, date_spine.token_symbol

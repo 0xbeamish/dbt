@@ -36,8 +36,17 @@ with
             circulating_supply
         from {{ ref("fact_ripple_supply_data") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'price_data',
+                'supply_data'
+            ]
+        ) }}
+    )
 select
-    fundamental_data.date -- goes back to Jan 2013
+    date_spine.date
 
     -- Market Metrics
     , price_data.price
@@ -73,9 +82,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM fundamental_data
-left join price_data using(date)
-left join supply_data using(date)
+from date_spine
+left join fundamental_data using (date)
+left join price_data using (date)
+left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

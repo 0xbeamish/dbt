@@ -19,9 +19,17 @@
 
 with
     nft_metrics as ({{ get_nft_metrics("immutable_x") }}),
-    price_data as ({{ get_coingecko_metrics("immutable-x") }})
+    price_data as ({{ get_coingecko_metrics("immutable-x") }}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'nft_metrics',
+                'price_data'
+            ]
+        ) }}
+    )
 select
-    date
+    date_spine.date
     , 'immutable_x' as artemis_id
 
     -- Market Data Metrics
@@ -35,8 +43,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from nft_metrics
+from date_spine
+left join nft_metrics using (date)
 left join price_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

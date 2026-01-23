@@ -49,11 +49,21 @@ with
             fees
         from {{ ref('fact_spark_sll_dune_metrics') }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'spark_metrics',
+                'spark_liquidation_data',
+                'spark_sll_revenue_fees'
+            ],
+            column_name='chain'
+        ) }}
+    )
 
 select
-    spark_metrics.date
+    date_spine.date
     , 'spark' as artemis_id
-    , spark_metrics.chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
@@ -74,7 +84,7 @@ select
     , spark_sll_revenue_fees.revenue as sll_revenue
     , coalesce(spark_metrics.reserve_factor_revenue, 0) + coalesce(spark_sll_revenue_fees.revenue, 0) + coalesce(spark_liquidation_data.liquidation_fee, 0) as revenue
 
-from spark_metrics
+from date_spine
+left join spark_metrics using (date, chain)
 left join spark_liquidation_data using (date, chain)
 left join spark_sll_revenue_fees using (date, chain)
-where spark_metrics.date < to_date(sysdate())

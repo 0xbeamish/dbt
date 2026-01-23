@@ -17,14 +17,37 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with 
-     market_metrics as ({{ get_coingecko_metrics('uniswap') }})
-     , unichain_dex_volumes as (
+with
+    fundamental_metrics as (
+        select
+            date
+            , txns
+            , daa
+            , fees_native
+            , fees
+            , cost
+            , cost_native
+            , revenue
+            , revenue_native
+        from {{ ref("fact_unichain_fundamental_metrics") }}
+    )
+    , market_metrics as ({{ get_coingecko_metrics('uniswap') }})
+    , unichain_dex_volumes as (
         select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
         from {{ ref("fact_unichain_daily_dex_volumes") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_metrics',
+                'market_metrics',
+                'unichain_dex_volumes'
+            ]
+        ) }}
+    )
+
 select
-    fundamental_metrics.date
+    date_spine.date
     , unichain_dex_volumes.dex_volumes
 
     -- Standardized Metrics
@@ -58,9 +81,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from {{ ref("fact_unichain_fundamental_metrics") }} as fundamental_metrics
+from date_spine
+left join fundamental_metrics using (date)
 left join market_metrics using (date)
 left join unichain_dex_volumes using (date)
 where true
-{{ ez_metrics_incremental('fundamental_metrics.date', backfill_date) }}
-and fundamental_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

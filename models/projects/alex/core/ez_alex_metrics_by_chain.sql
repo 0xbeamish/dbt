@@ -12,10 +12,15 @@
 with alex_tvl as (
     {{ get_defillama_protocol_tvl('alex') }}
 )
-
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'alex_tvl'
+        ]
+    ) }}
+)
 
 select
-    alex_tvl.date
+    date_spine.date
     , 'alex' as artemis_id
     , 'Defillama' as source
     , 'stacks' as chain
@@ -24,5 +29,5 @@ select
     , alex_tvl.tvl as spot_tvl
     , alex_tvl.tvl as tvl
 
-from alex_tvl
-where alex_tvl.date < to_date(sysdate())
+from date_spine
+left join alex_tvl using (date)

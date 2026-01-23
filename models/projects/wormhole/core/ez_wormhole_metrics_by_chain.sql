@@ -11,12 +11,17 @@ with
     bridge_volume as (
         select date, chain, inflow, outflow
         from {{ ref("fact_wormhole_bridge_volume_gold") }}
-        where chain is not null
+        
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+            'bridge_volume'
+        ], column_name='chain') }}
     )
 select
-    bridge_volume.date
+    date_spine.date
     , 'wormhole' as artemis_id
-    , bridge_volume.chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
@@ -24,5 +29,5 @@ select
     , bridge_volume.inflow
     , bridge_volume.outflow
 
-from bridge_volume
-where date < to_date(sysdate())
+from date_spine
+left join bridge_volume using (date, chain)

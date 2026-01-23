@@ -1,4 +1,3 @@
-
 {{
     config(
         materialized="table",
@@ -40,28 +39,39 @@ with
             sum(tvl) as tvl
         from {{ ref("fact_fraxswap_ethereum_tvl_by_pool") }}
         group by date, chain
+    ),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'staked_eth_metrics',
+                'trading_volume_by_chain',
+                'tvl_by_chain'
+            ],
+            column_name='chain'
+        ) }}
     )
+
 select
-    coalesce(tvl_by_chain.date, staked_eth_metrics.date) as date
+    date_spine.date
     , 'frax' as artemis_id
-    , tvl_by_chain.chain
+    , date_spine.chain
 
     -- Standardized Metrics
-    
+
     -- Usage/Sector Metrics
     , trading_volume_by_chain.unique_traders as spot_dau
     , trading_volume_by_chain.trading_volume as spot_volume
     , tvl_by_chain.tvl as spot_tvl
     , staked_eth_metrics.amount_staked_usd as lst_tvl
     , tvl_by_chain.tvl + staked_eth_metrics.amount_staked_usd as tvl
-    
+
 
     -- Money Metrics
     , trading_volume_by_chain.trading_fees as spot_fees
     , trading_volume_by_chain.trading_fees as fees
     , trading_volume_by_chain.gas_cost_native
     , trading_volume_by_chain.gas_cost_usd as gas_cost
-from tvl_by_chain 
-left join trading_volume_by_chain using(date, chain)
-left join staked_eth_metrics using(date, chain)
-where staked_eth_metrics.date < to_date(sysdate())
+from date_spine
+left join tvl_by_chain using (date, chain)
+left join trading_volume_by_chain using (date, chain)
+left join staked_eth_metrics using (date, chain)

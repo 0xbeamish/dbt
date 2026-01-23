@@ -24,16 +24,25 @@ cex_metrics as (
 , spot_txns as (
     {{ get_cex_spot_trades("gemini") }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'cex_metrics',
+            'spot_txns'
+        ]
+    ) }}
+)
 
 select
-    date
+    date_spine.date
     , spot_volume
     , spot_txns.trade_count as spot_txns
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from cex_metrics
-left join spot_txns using(date)
+from date_spine
+left join cex_metrics using (date)
+left join spot_txns using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

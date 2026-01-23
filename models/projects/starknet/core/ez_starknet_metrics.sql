@@ -60,9 +60,28 @@ with
         select date, dau
         from {{ ref("fact_starknet_dau") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'market_metrics',
+                'defillama_data',
+                'expenses_data',
+                'github_data',
+                'rolling_metrics',
+                'bridge_volume_metrics',
+                'bridge_flows_metrics',
+                'bridge_daa_metrics',
+                'fees_data',
+                'staked_native_data',
+                'supply_data',
+                'dau_data'
+            ]
+        ) }}
+    )
 
 select
-    fundamental_data.date
+    date_spine.date
     , 'starknet' as artemis_id
     
     -- Standardized Metrics
@@ -127,19 +146,20 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join market_metrics on fundamental_data.date = market_metrics.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join expenses_data on fundamental_data.date = expenses_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join bridge_volume_metrics on fundamental_data.date = bridge_volume_metrics.date
-left join bridge_daa_metrics on fundamental_data.date = bridge_daa_metrics.date
-left join bridge_flows_metrics on fundamental_data.date = bridge_flows_metrics.date
-left join fees_data on fundamental_data.date = fees_data.date
-left join supply_data on fundamental_data.date = supply_data.date
-left join staked_native_data on fundamental_data.date = staked_native_data.date
-left join dau_data on fundamental_data.date = dau_data.date
+from date_spine
+left join fundamental_data using (date)
+left join market_metrics using (date)
+left join defillama_data using (date)
+left join expenses_data using (date)
+left join github_data using (date)
+left join rolling_metrics using (date)
+left join bridge_volume_metrics using (date)
+left join bridge_daa_metrics using (date)
+left join bridge_flows_metrics using (date)
+left join fees_data using (date)
+left join supply_data using (date)
+left join staked_native_data using (date)
+left join dau_data using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

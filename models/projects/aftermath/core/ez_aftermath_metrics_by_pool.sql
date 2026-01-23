@@ -40,9 +40,9 @@ WITH
                 'tvl',
                 'spot_fees_revenue',
                 'spot_dau_txns'
-            ]
-            , column_name='pool'
-        )}}
+            ],
+            column_name='pool'
+        ) }}
     )
 
     SELECT
@@ -51,11 +51,11 @@ WITH
         tvl.symbol_a as token_0_symbol,
         tvl.symbol_b as token_1_symbol,
         spot_volumes.volume_usd AS spot_volume,
-        spot_dau_txns.dau AS spot_dau, 
-        spot_dau_txns.txns AS spot_txns, 
-        spot_fees_revenue.fees AS spot_fees, 
-        spot_fees_revenue.service_cash_flow AS service_fee_allocation, 
-        spot_fees_revenue.foundation_cash_flow AS foundation_fee_allocation, 
+        spot_dau_txns.dau AS spot_dau,
+        spot_dau_txns.txns AS spot_txns,
+        spot_fees_revenue.fees AS spot_fees,
+        spot_fees_revenue.service_cash_flow AS service_fee_allocation,
+        spot_fees_revenue.foundation_cash_flow AS foundation_fee_allocation,
         tvl.tvl AS tvl
     FROM date_spine
     LEFT JOIN spot_volumes USING (date, pool)
@@ -63,4 +63,3 @@ WITH
     LEFT JOIN spot_fees_revenue USING (date, pool)
     LEFT JOIN tvl USING (date, pool)
     WHERE TRUE
-    AND date_spine.date < to_date(sysdate())

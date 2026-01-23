@@ -81,10 +81,22 @@ WITH
         WHERE token <> 'LDO'
         GROUP BY 1, 2
     )
+    , date_spine AS (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fees',
+                'revenues_expenses',
+                'treasury_cte',
+                'token_incentives_cte',
+                'eth_deposited'
+            ],
+            column_name='token'
+        ) }}
+    )
 SELECT
-    date
+    date_spine.date
     , 'lido' as artemis_id
-    , upper(token) as token
+    , upper(date_spine.token) as token
 
     -- Standardized Metrics
 
@@ -111,12 +123,12 @@ SELECT
     , net_treasury_cte.net_treasury_value_native as net_treasury_native
     , treasury_native_cte.treasury_native as own_token_treasury_native
 
-FROM fees
-FULL JOIN revenues_expenses USING (date, token)
-FULL JOIN treasury_cte USING(date, token)
-FULL JOIN treasury_native_cte USING(date, token)
-FULL JOIN net_treasury_cte USING(date, token)
-FULL JOIN token_incentives_cte USING(date, token)
+FROM date_spine
+LEFT JOIN fees USING (date, token)
+LEFT JOIN revenues_expenses USING (date, token)
+LEFT JOIN treasury_cte USING(date, token)
+LEFT JOIN treasury_native_cte USING(date, token)
+LEFT JOIN net_treasury_cte USING(date, token)
+LEFT JOIN token_incentives_cte USING(date, token)
 LEFT JOIN steth_outstanding USING(date, token)
 LEFT JOIN eth_deposited USING(date, token)
-WHERE date < to_date(sysdate())

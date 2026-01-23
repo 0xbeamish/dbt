@@ -18,7 +18,7 @@
 {% set chains = ['arbitrum', 'base', 'ethereum', 'optimism', 'polygon'] %}
 with combined_volume as (
     {% for chain in chains %}
-        select 
+        select
             date,
             daily_total_volume_usd as volume,
             transaction_count as txns
@@ -26,17 +26,24 @@ with combined_volume as (
         {% if not loop.last %}union all{% endif %}
     {% endfor %}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'combined_volume'
+        ]
+    ) }}
+)
 select
-    date,
+    date_spine.date,
     'rain' as app,
     'Payment' as category,
-    sum(volume) as payment_volume,
-    sum(txns) as payment_txns,
+    sum(combined_volume.volume) as payment_volume,
+    sum(combined_volume.txns) as payment_txns,
     sysdate() as created_on,
     sysdate() as modified_on
-from combined_volume
+from date_spine
+left join combined_volume using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
-group by date
-order by date desc
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
+group by date_spine.date
+order by date_spine.date desc

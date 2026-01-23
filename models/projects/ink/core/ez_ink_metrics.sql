@@ -17,13 +17,24 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with 
+with
+    fundamental_data as (
+        select * from {{ ref("fact_ink_fundamental_metrics") }}
+    ),
     ink_dex_volumes as (
         select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
         from {{ ref("fact_ink_daily_dex_volumes") }}
+    ),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'ink_dex_volumes'
+            ]
+        ) }}
     )
 select
-    fundamental_data.date
+    date_spine.date
     , 'ink' as artemis_id
 
     -- Usage Data
@@ -37,12 +48,13 @@ select
     -- Cashflow Metrics
     , fundamental_data.fees_native as fees_native
     , fundamental_data.fees as fees
-    
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from {{ ref("fact_ink_fundamental_metrics") }} as fundamental_data
+from date_spine
+left join fundamental_data using (date)
 left join ink_dex_volumes using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

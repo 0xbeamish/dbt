@@ -12,15 +12,21 @@
 with pharaoh_tvl as (
     {{ get_defillama_protocol_tvl('pharaoh') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'pharaoh_tvl'
+        ]
+    ) }}
+)
 
 select
-    pharaoh_tvl.date
+    date_spine.date
     , 'pharaoh' as artemis_id
     , 'Defillama' as source
     , 'avalanche' as chain
 
-    --Usage Data
+    -- Usage Data
     , pharaoh_tvl.tvl
-    
-from pharaoh_tvl
-where pharaoh_tvl.date < to_date(sysdate())
+
+from date_spine
+left join pharaoh_tvl using (date)

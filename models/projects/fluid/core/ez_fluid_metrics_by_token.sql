@@ -45,4 +45,3 @@ from date_token_spine dts
 left join lending_metrics lm using (date, token)
 where true
 and dts.date < to_date(sysdate())
-and lm.token is not null

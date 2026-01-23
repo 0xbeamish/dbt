@@ -23,9 +23,17 @@ with deepbook_tvl as (
 , market_metrics as (
     {{ get_coingecko_metrics('deep') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'deepbook_tvl',
+            'market_metrics'
+        ]
+    ) }}
+)
 
 select
-    deepbook_tvl.date
+    date_spine.date
     , 'deepbook' as artemis_id
     , 'Defillama' as source
 
@@ -47,8 +55,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from deepbook_tvl
+from date_spine
+left join deepbook_tvl using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('deepbook_tvl.date', backfill_date) }}
-and deepbook_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

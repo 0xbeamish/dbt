@@ -11,7 +11,7 @@
 
 with
     compound_by_chain as (
-        SELECT 
+        SELECT
             date,
             chain,
             sum(daily_borrows_usd) as daily_borrows_usd,
@@ -31,10 +31,20 @@ with
         from {{ ref('fact_compound_token_incentives') }}
         group by 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'compound_by_chain',
+                'token_incentives'
+            ],
+            column_name='chain'
+        ) }}
+    )
+
 select
-    compound_by_chain.date
+    date_spine.date
     , 'compound' as artemis_id
-    , compound_by_chain.chain
+    , date_spine.chain
 
     -- Standardized metrics
     -- Usage Metrics
@@ -48,7 +58,7 @@ select
     , compound_by_chain.reserve_factor_fees as revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(compound_by_chain.reserve_factor_fees, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
-    
-from compound_by_chain
+
+from date_spine
+left join compound_by_chain using (date, chain)
 left join token_incentives using (date, chain)
-where compound_by_chain.date < to_date(sysdate())

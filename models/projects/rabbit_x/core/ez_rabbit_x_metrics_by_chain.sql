@@ -20,10 +20,19 @@ with
         select date, unique_traders, 'starknet' as chain
         from {{ ref("fact_rabbitx_unique_traders") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'trading_volume_data',
+                'unique_traders_data'
+            ],
+            column_name='chain'
+        ) }}
+    )
 select 
-    date
+    date_spine.date
     , 'rabbit_x' as artemis_id
-    , chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
@@ -32,6 +41,6 @@ select
     , unique_traders_data.unique_traders as dau
     , trading_volume_data.trading_volume as perp_volume
 
-from trading_volume_data
+from date_spine
+left join trading_volume_data using(date, chain)
 left join unique_traders_data using(date, chain)
-where date < to_date(sysdate())

@@ -20,13 +20,20 @@
 with thorchain_tvl as (
     {{ get_defillama_protocol_tvl('thorchain') }}
 )
-
 , market_metrics as (
-    {{get_coingecko_metrics('thorchain')}}
+    {{ get_coingecko_metrics('thorchain') }}
+)
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'thorchain_tvl',
+            'market_metrics'
+        ]
+    ) }}
 )
 
 select
-    thorchain_tvl.date
+    date_spine.date
     , 'thorchain' as artemis_id
 
     -- Standardized Metrics
@@ -47,9 +54,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from thorchain_tvl
+from date_spine
+left join thorchain_tvl using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('thorchain_tvl.date', backfill_date) }}
-and thorchain_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
 and thorchain_tvl.name = 'thorchain' -- macro above returns data for 'Thorchain Lending' too, so we filter by name

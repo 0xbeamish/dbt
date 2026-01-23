@@ -77,8 +77,22 @@ with
         FROM
             {{ ref('fact_ldo_tokenholder_count')}}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fees_revenue_expenses',
+                'token_incentives_cte',
+                'staked_eth_metrics',
+                'treasury_cte',
+                'treasury_native_cte',
+                'net_treasury_cte',
+                'tokenholder_cte',
+                'market_metrics'
+            ]
+        ) }}
+    )
 select
-    staked_eth_metrics.date
+    date_spine.date
     , 'lido' as artemis_id
     , 'ethereum' as chain
 
@@ -122,12 +136,12 @@ select
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , tokenholder_cte.token_holder_count as token_holder_count
     
-from staked_eth_metrics
-left join fees_revenue_expenses using(date)
-left join treasury_cte using(date)
-left join treasury_native_cte using(date)
-left join net_treasury_cte using(date)
-left join token_incentives_cte using(date)
-left join market_metrics using(date)
-left join tokenholder_cte using(date)
-where staked_eth_metrics.date < to_date(sysdate())
+from date_spine
+left join staked_eth_metrics using (date)
+left join fees_revenue_expenses using (date)
+left join treasury_cte using (date)
+left join treasury_native_cte using (date)
+left join net_treasury_cte using (date)
+left join token_incentives_cte using (date)
+left join market_metrics using (date)
+left join tokenholder_cte using (date)

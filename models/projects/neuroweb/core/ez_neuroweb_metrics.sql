@@ -20,23 +20,31 @@
 with
     fundamental_data as (
         select
-            date, 
+            date,
             txns,
-            daa, 
-            fees_native, 
+            daa,
+            fees_native,
             fees_usd
         from {{ ref("fact_neuroweb_fundamental_metrics") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+                'fundamental_data'
+            ]
+        ) }}
+    )
+
 select
-    date
-    , txns
-    , daa as dau
-    , coalesce(fees_native, 0) as fees_native
-    , coalesce(fees_usd, 0) as fees
+    date_spine.date
+    , fundamental_data.txns
+    , fundamental_data.daa as dau
+    , coalesce(fundamental_data.fees_native, 0) as fees_native
+    , coalesce(fundamental_data.fees_usd, 0) as fees
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
+from date_spine
+left join fundamental_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

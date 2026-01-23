@@ -22,10 +22,18 @@ with
         select date, sum(trading_volume) as trading_volume
         from {{ ref("fact_aevo_trading_volume") }}
         group by date
+    ),
+    price as ({{ get_coingecko_metrics("aevo-exchange") }}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'trading_volume_data',
+                'price'
+            ]
+        ) }}
     )
-    , price as ({{ get_coingecko_metrics("aevo-exchange") }})
 select
-    date
+    date_spine.date
     , 'aevo' as artemis_id
 
     --Market Data
@@ -44,8 +52,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from trading_volume_data
-left join price using(date)
-where true 
-{{ ez_metrics_incremental("date", backfill_date) }}
-and date < to_date(sysdate())
+from date_spine
+left join trading_volume_data using (date)
+left join price using (date)
+where true
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -22,55 +22,68 @@ with supply_data as (
         date,
         outstanding_supply_native
     from {{ ref('fact_axie_supply_data') }}
-)
-, revenue_data as (
+),
+revenue_data as (
     select
         date,
         sum(revenue) as revenue
     from {{ ref('fact_axie_treasury_revenue') }}
     group by 1
-)
-, treasury_data as (
+),
+treasury_data as (
     SELECT
         date,
         sum(daily_balance) as treasury
     from {{ ref('fact_axie_treasury_balance') }}
     group by 1
-)
-, price_data as (
+),
+price_data as (
     {{ get_coingecko_metrics('axie-infinity') }}
+),
+date_spine as (
+    select distinct ds.date
+    from {{ ref("dim_date_spine") }} ds
+    where ds.date >= (
+        select min(date) from (
+            select date from supply_data
+            union all
+            select date from revenue_data
+            union all
+            select date from treasury_data
+            union all
+            select date from price_data
+        )
+    )
+    and ds.date < to_date(sysdate())
 )
 select
-    pd.date,
+    date_spine.date,
     'axie' as artemis_id,
     'ronin' as chain,
-    
+
     -- Market Metrics
-    pd.price,
-    pd.market_cap,
-    pd.fdmc,
-    pd.token_volume,
+    price_data.price,
+    price_data.market_cap,
+    price_data.fdmc,
+    price_data.token_volume,
 
     -- Financial Metrics
-    rd.revenue,
-    rd.revenue as passive_revenue,
-
+    revenue_data.revenue,
+    revenue_data.revenue as passive_revenue,
 
     -- Treasury Metrics
-    td.treasury,
+    treasury_data.treasury,
 
     -- Supply Metrics
-    sd.outstanding_supply_native, 
-    sd.outstanding_supply_native as circulating_supply_native,
+    supply_data.outstanding_supply_native,
+    supply_data.outstanding_supply_native as circulating_supply_native,
 
     -- Other Metrics
-    pd.token_turnover_circulating,
-    pd.token_turnover_fdv
-    
-from price_data pd
-left join supply_data sd using (date)
-left join revenue_data rd using (date)
-left join treasury_data td using (date)
-WHERE true
-    {{ ez_metrics_incremental("pd.date", backfill_date) }}
-    and pd.date < to_date(sysdate())
+    price_data.token_turnover_circulating,
+    price_data.token_turnover_fdv
+
+from date_spine
+left join supply_data using (date)
+left join revenue_data using (date)
+left join treasury_data using (date)
+left join price_data using (date)

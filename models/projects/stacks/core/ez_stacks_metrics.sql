@@ -43,8 +43,19 @@ with
     defillama_data as ({{ get_defillama_metrics("stacks") }}),
     github_data as ({{ get_github_metrics("stacks") }}),
     rolling_metrics as ({{ get_rolling_active_address_metrics("stacks") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'price_data',
+                'defillama_data',
+                'github_data',
+                'rolling_metrics'
+            ]
+        ) }}
+    )
 select
-    fundamental_data.date
+    date_spine.date
     , 'stacks' as artemis_id
 
     --Market Data Metrics
@@ -86,11 +97,12 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join price_data pd on fundamental_data.date = pd.date
-left join defillama_data dd on fundamental_data.date = dd.date
-left join github_data gd on fundamental_data.date = gd.date
-left join rolling_metrics rm on fundamental_data.date = rm.date
+from date_spine
+left join fundamental_data using (date)
+left join price_data pd using (date)
+left join defillama_data dd using (date)
+left join github_data gd using (date)
+left join rolling_metrics rm using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

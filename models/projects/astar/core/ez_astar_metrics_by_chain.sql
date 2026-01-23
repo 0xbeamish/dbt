@@ -11,16 +11,22 @@
 with
     fundamental_data as (
         select
-            date, 
+            date,
             txns,
-            daa, 
-            fees_native, 
+            daa,
+            fees_native,
             fees_usd
         from {{ ref("fact_astar_fundamental_metrics") }}
     ),
-    price_data as ({{ get_coingecko_metrics("astar") }})
+    price_data as ({{ get_coingecko_metrics("astar") }}),
+    date_spine as (
+        select distinct ds.date
+        from {{ ref("dim_date_spine") }} ds
+        where ds.date >= (select min(date) from fundamental_data)
+            and ds.date < to_date(sysdate())
+    )
 select
-    f.date
+    date_spine.date
     , 'astar' as artemis_id
     , 'astar' as chain
     -- Standardized Metrics
@@ -31,19 +37,19 @@ select
     , price_data.token_volume
 
     -- Chain Metrics
-    , daa as chain_dau
-    , daa as dau
-    , txns as chain_txns
-    , txns
+    , fundamental_data.daa as chain_dau
+    , fundamental_data.daa as dau
+    , fundamental_data.txns as chain_txns
+    , fundamental_data.txns
 
     --Fee Data
-    , coalesce(fees_native, 0) as fees_native
-    , coalesce(fees_usd, 0) as fees
+    , coalesce(fundamental_data.fees_native, 0) as fees_native
+    , coalesce(fundamental_data.fees_usd, 0) as fees
 
     --Token Turnover/Other Data
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv
 
-from fundamental_data f
-left join price_data using(f.date)
-where f.date < to_date(sysdate())
+from date_spine
+left join fundamental_data using (date)
+left join price_data using (date)

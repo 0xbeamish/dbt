@@ -20,16 +20,23 @@
 with
     -- Alternative fundamental source from BigQuery, preferred when possible over Snowflake data
     fundamental_data as (
-        select 
-            * EXCLUDE date, 
-            TO_TIMESTAMP_NTZ(date) AS date 
+        select
+            * EXCLUDE date,
+            TO_TIMESTAMP_NTZ(date) AS date
         from {{ source('PROD_LANDING', 'ez_stride_metrics') }}
-    ),
-
-    market_data as ({{ get_coingecko_metrics("stride") }})
+    )
+    , market_data as ({{ get_coingecko_metrics("stride") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'market_data'
+            ]
+        ) }}
+    )
 
 select
-    fundamental_data.date
+    date_spine.date
     ,'stride' as artemis_id
 
     --Standardized Metrics
@@ -77,8 +84,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join market_data on fundamental_data.date = market_data.date
+from date_spine
+left join fundamental_data using (date)
+left join market_data using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

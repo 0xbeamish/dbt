@@ -18,8 +18,17 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 
-WITH issued_supply_metrics AS (
-    SELECT 
+WITH fundamental_data AS (
+    SELECT
+        date,
+        txns,
+        daa AS dau,
+        fees_native,
+        fees
+    FROM {{ ref("fact_story_fundamental_metrics") }}
+)
+, issued_supply_metrics AS (
+    SELECT
         date,
         total_supply + cumulative_ip_burned AS max_supply_native,
         total_supply AS total_supply_native,
@@ -32,45 +41,52 @@ WITH issued_supply_metrics AS (
 , story_market_data as (
     {{ get_coingecko_metrics('story-2') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'fundamental_data',
+            'issued_supply_metrics',
+            'story_market_data'
+        ]
+    ) }}
+)
 
 SELECT
-    f.date,
+    date_spine.date,
     'story' as artemis_id,
 
     --Market Data
-    smd.price, 
-    smd.market_cap as mc, 
-    smd.fdmc,
-    smd.token_volume,
+    story_market_data.price,
+    story_market_data.market_cap as mc,
+    story_market_data.fdmc,
+    story_market_data.token_volume,
 
     --Usage Data
-    f.txns,
-    f.daa AS dau,
+    fundamental_data.txns,
+    fundamental_data.dau,
 
     --Fee Data
-    f.fees_native,
-    f.fees,
-    
+    fundamental_data.fees_native,
+    fundamental_data.fees,
+
     --Financial Statments
-    i.revenue as passive_revenue,
-    i.revenue,
+    issued_supply_metrics.revenue as passive_revenue,
+    issued_supply_metrics.revenue,
 
     --Supply Data
-    i.max_supply_native,
-    i.total_supply_native,
-    i.native_burns,
-    i.issued_supply_native as outstanding_supply_native,
-    i.circulating_supply_native,
+    issued_supply_metrics.max_supply_native,
+    issued_supply_metrics.total_supply_native,
+    issued_supply_metrics.native_burns,
+    issued_supply_metrics.issued_supply_native as outstanding_supply_native,
+    issued_supply_metrics.circulating_supply_native,
 
-    
+
     sysdate() as created_on,
     sysdate() as modified_on
-FROM {{ ref("fact_story_fundamental_metrics") }} f
-LEFT JOIN issued_supply_metrics i
-    ON DATE(f.date) = DATE(i.date)
-LEFT JOIN story_market_data smd 
-    ON DATE(smd.date) = DATE(i.date)
-
+FROM date_spine
+LEFT JOIN fundamental_data USING (date)
+LEFT JOIN issued_supply_metrics USING (date)
+LEFT JOIN story_market_data USING (date)
 WHERE TRUE
-{{ ez_metrics_incremental('f.date', backfill_date) }}
-AND f.date < TO_DATE(SYSDATE())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+AND date_spine.date < TO_DATE(SYSDATE())

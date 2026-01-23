@@ -94,24 +94,43 @@ with
         where contract_address = '0x4200000000000000000000000000000000000042'
     )
     , application_fees AS (
-        SELECT 
-            DATE_TRUNC(DAY, date) AS date 
+        SELECT
+            DATE_TRUNC(DAY, date) AS date
             , SUM(COALESCE(fees, 0)) AS application_fees
         FROM {{ ref("ez_protocol_datahub_by_chain") }}
         where chain = 'optimism'
         GROUP BY 1
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'price_data',
+                'defillama_data',
+                'stablecoin_data',
+                'github_data',
+                'contract_data',
+                'expenses_data',
+                'nft_metrics',
+                'p2p_metrics',
+                'rolling_metrics',
+                'bridge_volume_metrics',
+                'bridge_flows_metrics',
+                'bridge_daa_metrics',
+                'optimism_dex_volumes',
+                'adjusted_dau_metrics',
+                'token_incentives',
+                'revenue_share',
+                'mints_burns',
+                'unvested_supply',
+                'owned_supply',
+                'application_fees'
+            ]
+        ) }}
+    )
 
 select
-    coalesce(
-        fundamental_data.date,
-        price_data.date,
-        defillama_data.date,
-        expenses_data.date,
-        stablecoin_data.date,
-        github_data.date,
-        contract_data.date
-    ) as date
+    date_spine.date
     , 'optimism' as artemis_id
 
     --Market Data
@@ -202,27 +221,28 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join price_data on fundamental_data.date = price_data.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join stablecoin_data on fundamental_data.date = stablecoin_data.date
-left join expenses_data on fundamental_data.date = expenses_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join contract_data on fundamental_data.date = contract_data.date
-left join nft_metrics on fundamental_data.date = nft_metrics.date
-left join p2p_metrics on fundamental_data.date = p2p_metrics.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join bridge_volume_metrics on fundamental_data.date = bridge_volume_metrics.date
-left join bridge_daa_metrics on fundamental_data.date = bridge_daa_metrics.date
-left join bridge_flows_metrics on fundamental_data.date = bridge_flows_metrics.date
-left join optimism_dex_volumes as dune_dex_volumes_optimism on fundamental_data.date = dune_dex_volumes_optimism.date
-left join adjusted_dau_metrics on fundamental_data.date = adjusted_dau_metrics.date
-left join token_incentives on fundamental_data.date = token_incentives.date
-left join revenue_share on fundamental_data.date = revenue_share.date
-left join mints_burns on fundamental_data.date = mints_burns.date
-left join unvested_supply on fundamental_data.date = unvested_supply.date
-left join owned_supply on fundamental_data.date = owned_supply.date
-left join application_fees on fundamental_data.date = application_fees.date
+from date_spine
+left join fundamental_data using (date)
+left join price_data using (date)
+left join defillama_data using (date)
+left join stablecoin_data using (date)
+left join expenses_data using (date)
+left join github_data using (date)
+left join contract_data using (date)
+left join nft_metrics using (date)
+left join p2p_metrics using (date)
+left join rolling_metrics using (date)
+left join bridge_volume_metrics using (date)
+left join bridge_daa_metrics using (date)
+left join bridge_flows_metrics using (date)
+left join optimism_dex_volumes as dune_dex_volumes_optimism using (date)
+left join adjusted_dau_metrics using (date)
+left join token_incentives using (date)
+left join revenue_share using (date)
+left join mints_burns using (date)
+left join unvested_supply using (date)
+left join owned_supply using (date)
+left join application_fees using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

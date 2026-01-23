@@ -18,11 +18,17 @@ tokenized_metrics AS (
         FROM {{ ref("fact_centrifuge_tokenized_metrics") }}
         group by 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+            'tokenized_metrics'
+        ], column_name='chain') }}
+    )
 SELECT
-    date     
+    date_spine.date     
     , 'centrifuge' AS artemis_id 
-    , chain
+    , date_spine.chain
     -- Tokenized Metrics
     , tokenized_metrics.tokenized_market_cap
     , tokenized_metrics.tokenized_market_cap_net_change
-FROM tokenized_metrics
+FROM date_spine
+LEFT JOIN tokenized_metrics using (date, chain)

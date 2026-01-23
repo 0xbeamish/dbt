@@ -19,15 +19,22 @@ with
             )
         }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=['moonwell_by_chain'],
+            column_name='chain'
+        ) }}
+    )
+
 select
-    moonwell_by_chain.date
+    date_spine.date
     , 'moonwell' as artemis_id
-    , moonwell_by_chain.chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
     -- Usage Metrics
     , moonwell_by_chain.daily_borrows_usd as lending_loans
     , moonwell_by_chain.daily_supply_usd as lending_deposits
-from moonwell_by_chain
-where moonwell_by_chain.date < to_date(sysdate())
+from date_spine
+left join moonwell_by_chain using (date, chain)

@@ -17,20 +17,26 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-
 with hardcoded_data as (
     select
         to_date('2025-11-30') as date
         , 7583568.50 as lending_loans
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'hardcoded_data'
+        ]
+    ) }}
+)
 
 select
-    date
+    date_spine.date
     , 'truefi' as artemis_id
-    , lending_loans
+    , hardcoded_data.lending_loans
     , sysdate() as created_on
     , sysdate() as modified_on
-from hardcoded_data
+from date_spine
+left join hardcoded_data using (date)
 where true
-{{ ez_metrics_incremental('hardcoded_data.date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

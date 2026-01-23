@@ -15,9 +15,11 @@
     )
  }}
 
+{% set backfill_date = var("backfill_date", None) %}
+
 with
     letsbonk as (
-        SELECT 
+        SELECT
             date,
             unique_tokens_created_per_day,
             total_migrated,
@@ -31,38 +33,47 @@ with
             buybacks,
             aggregated_fdmc_usd
         FROM {{ ref('fact_letsbonk_metrics') }}
+    ),
+    date_spine as (
+        {{ custom_date_spine(ctes_list=[
+                'letsbonk'
+            ]
+        ) }}
     )
 select
-    date
+    date_spine.date
     , 'letsbonk' as artemis_id
 
     -- Usage Data
-    , unique_tokens_created_per_day as coins_minted
-    , total_migrated as tokens_graduated
-    , migration_percent as graduation_percentage
-    , launchpad_dau
-    , launchpad_dau as dau
-    , launchpad_volume as launchpad_volumes
-    , launchpad_volume as volume
-    , launchpad_txns
-    , launchpad_txns as txns
-    , avg_swap_size_usd as avg_swap_size
+    , letsbonk.unique_tokens_created_per_day as coins_minted
+    , letsbonk.total_migrated as tokens_graduated
+    , letsbonk.migration_percent as graduation_percentage
+    , letsbonk.launchpad_dau
+    , letsbonk.launchpad_dau as dau
+    , letsbonk.launchpad_volume as launchpad_volumes
+    , letsbonk.launchpad_volume as volume
+    , letsbonk.launchpad_txns
+    , letsbonk.launchpad_txns as txns
+    , letsbonk.avg_swap_size_usd as avg_swap_size
 
     -- Fee Data
-    , launchpad_fees
-    , launchpad_fees as fees
+    , letsbonk.launchpad_fees
+    , letsbonk.launchpad_fees as fees
 
     -- Financial Statements
-    , launchpad_fees as launchpad_revenue 
-    , launchpad_fees as revenue
-    , buybacks_native
-    , buybacks
-    
+    , letsbonk.launchpad_fees as launchpad_revenue
+    , letsbonk.launchpad_fees as revenue
+    , letsbonk.buybacks_native
+    , letsbonk.buybacks
+
     -- Token Turnover/Other Data
-    , aggregated_fdmc_usd as aggregated_fdmc
+    , letsbonk.aggregated_fdmc_usd as aggregated_fdmc
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from letsbonk
-where letsbonk.date < to_date(sysdate())
+from date_spine
+left join letsbonk using (date)
+where true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

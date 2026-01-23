@@ -26,54 +26,62 @@ with
             , count(distinct tx_id) as txns
         from {{ ref('fact_believe_trades') }}
         group by 1
-    )
-    , believe_coins_minted as (
+    ),
+    believe_coins_minted as (
         select
             date(block_timestamp) as date
             , count(distinct coins_minted_address) as coins_minted
         from {{ ref('fact_believe_coins_minted') }}
         group by 1
-    )
-    , believe_fees as (
+    ),
+    believe_fees as (
         select
             date
             , sum(amount_native) as fees_native
             , sum(amount_usd) as ecosystem_revenue
         from {{ ref('fact_believe_fees') }}
         group by 1
-    )
-    , market_metrics as (
+    ),
+    market_metrics as (
         {{  get_coingecko_metrics('ben-pasternak')  }}
+    ),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'believe_swap_trades',
+                'believe_coins_minted',
+                'believe_fees',
+                'market_metrics'
+            ]
+        ) }}
     )
 select
-    bst.date
+    date_spine.date
     -- Standardized Metrics
     -- Market Metrics
-    , price
-    , market_cap
-    , fdmc
-    , token_volume
-    , token_turnover_circulating
-    , token_turnover_fdv
+    , market_metrics.price
+    , market_metrics.market_cap
+    , market_metrics.fdmc
+    , market_metrics.token_volume
+    , market_metrics.token_turnover_circulating
+    , market_metrics.token_turnover_fdv
     -- Usage Metrics
-    , bst.trading_volume as launchpad_volumes
-    , bst.txns as launchpad_txns
-    , bst.unique_traders as launchpad_dau
-    , bcm.coins_minted
-    , bf.ecosystem_revenue
-    , bf.fees_native
-    , bf.ecosystem_revenue * 0.5 as foundation_fee_allocation
-    , bf.ecosystem_revenue * 0.5 as service_fee_allocation
+    , believe_swap_trades.trading_volume as launchpad_volumes
+    , believe_swap_trades.txns as launchpad_txns
+    , believe_swap_trades.unique_traders as launchpad_dau
+    , believe_coins_minted.coins_minted
+    , believe_fees.ecosystem_revenue
+    , believe_fees.fees_native
+    , believe_fees.ecosystem_revenue * 0.5 as foundation_fee_allocation
+    , believe_fees.ecosystem_revenue * 0.5 as service_fee_allocation
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from believe_swap_trades bst
-left join believe_coins_minted bcm
-    on bst.date = bcm.date
-left join market_metrics mm
-    on bst.date = mm.date
-left join believe_fees bf
-    on bst.date = bf.date
+from date_spine
+left join believe_swap_trades using (date)
+left join believe_coins_minted using (date)
+left join market_metrics using (date)
+left join believe_fees using (date)
 where true
-{{ ez_metrics_incremental('bst.date', backfill_date) }}
-and bst.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

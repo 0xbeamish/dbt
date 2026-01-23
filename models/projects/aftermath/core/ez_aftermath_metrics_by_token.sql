@@ -84,9 +84,9 @@ WITH
                 'tvl',
                 'spot_fees_revenue',
                 'spot_dau_txns'
-            ]
-            , column_name='token'
-        )}}
+            ],
+            column_name='token'
+        ) }}
     )
 
     SELECT
@@ -115,8 +115,6 @@ WITH
     LEFT JOIN spot_fees_revenue USING(date, token)
     LEFT JOIN tvl USING(date, token)
     WHERE TRUE
-    AND date_spine.date < to_date(sysdate())
-    AND date_spine.token IS NOT NULL
     GROUP BY 1, 2
 
 

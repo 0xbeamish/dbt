@@ -9,20 +9,27 @@
     )
 }}
 
-with 
+with
     boba_dex_volumes as (
-        select date, coalesce(daily_volume, 0) as dex_volumes
+        select date, 'boba' as chain, coalesce(daily_volume, 0) as dex_volumes
         from {{ ref("fact_boba_daily_dex_volumes") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=['boba_dex_volumes'],
+            column_name='chain'
+        ) }}
+    )
+
 select
-    boba_dex_volumes.date
+    date_spine.date
     , 'boba' as artemis_id
-    , 'boba' as chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
     -- Usage Data
-    , dex_volumes as chain_spot_volume
+    , boba_dex_volumes.dex_volumes as chain_spot_volume
 
-from boba_dex_volumes
-where date < to_date(sysdate())
+from date_spine
+left join boba_dex_volumes using (date, chain)

@@ -13,10 +13,18 @@ with
     revenue_data as (
         select date, fees, revenue, chain, protocol
         from {{ ref("fact_geodnet_fees_revenue") }}
-    ),
-    price_data as ({{ get_coingecko_metrics("geodnet") }})
+    )
+    , price_data as ({{ get_coingecko_metrics("geodnet") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'revenue_data',
+                'price_data'
+            ]
+        ) }}
+    )
 select
-    revenue_data.date
+    date_spine.date
     , revenue_data.chain
     , 'geodnet' as artemis_id
 
@@ -39,6 +47,7 @@ select
     -- Turnover Metrics
     , coalesce(token_turnover_circulating, 0) as token_turnover_circulating
     , coalesce(token_turnover_fdv, 0) as token_turnover_fdv
-from revenue_data
-left join price_data on revenue_data.date = price_data.date
-where revenue_data.date < to_date(sysdate())
+from date_spine
+left join revenue_data using (date)
+left join price_data using (date)
+where revenue_data.chain is not null

@@ -232,6 +232,21 @@ first_seen AS (
     from {{ ref("fact_stargate_supply_data") }}
 )
 , market_metrics as ({{ get_coingecko_metrics("stargate-finance") }})
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'new_addresses',
+            'returning_addresses',
+            'daily_metrics',
+            'treasury_metrics',
+            'tvl_metrics',
+            'total_stg_staked_metrics',
+            'circulating_supply_metrics',
+            'supply_data',
+            'market_metrics'
+        ]
+    ) }}
+)
 , hydra_models as (
     {{
         dbt_utils.union_relations(
@@ -250,17 +265,17 @@ first_seen AS (
     group by date
 )
 -- Final output with simplified GROUP BY
-SELECT 
-    treasury_metrics.date as date,
+SELECT
+    date_spine.date as date,
     'stargate' as artemis_id
-    
+
     --Standardized Metrics
 
     -- Market Data
     , market_metrics.price as price
     , market_metrics.fdmc
     , market_metrics.token_volume
-    
+
     -- Usage Data
     , daily_growth.daily_active_addresses as bridge_dau
     , daily_growth.daily_active_addresses as dau
@@ -275,7 +290,7 @@ SELECT
     , daily_growth.daily_volume as volume
     , coalesce(new_addresses.new_addresses, 0) as new_addresses
     , coalesce(returning_addresses.returning_addresses, 0) as returning_addresses
-    
+
     , total_stg_staked_metrics.staked_usd
     , total_stg_staked_metrics.staked_native as staked_native
 
@@ -286,17 +301,17 @@ SELECT
     , daily_growth.treasury_fee_allocation as treasury_fee_allocation
     , daily_growth.layerzero_buybacks as layerzero_buybacks
     , staking_fee_allocation + treasury_fee_allocation as token_fee_allocation
-    
+
     -- Financial Statements
     , daily_growth.staking_fee_allocation as active_revenue
     , daily_growth.treasury_fee_allocation as passive_revenue
     , coalesce(active_revenue, 0) + coalesce(passive_revenue, 0) as revenue
     , daily_growth.token_rewards as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
-    
+
     -- Treasury Data
     , treasury_metrics.treasury_usd as treasury
-    
+
     -- Supply Data
     , supply_data.gross_emissions_native
     , supply_data.premine_unlocks_native
@@ -322,12 +337,13 @@ SELECT
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM treasury_metrics
-full outer join daily_growth using (date)
+FROM date_spine
+LEFT JOIN treasury_metrics using (date)
+LEFT JOIN daily_growth using (date)
 LEFT JOIN new_addresses using (date)
 LEFT JOIN returning_addresses using (date)
-LEFT JOIN weekly_metrics w ON treasury_metrics.date = DATE(w.week_start)
-LEFT JOIN monthly_metrics m ON treasury_metrics.date = DATE(m.month_start)
+LEFT JOIN weekly_metrics w ON date_spine.date = DATE(w.week_start)
+LEFT JOIN monthly_metrics m ON date_spine.date = DATE(m.month_start)
 LEFT JOIN transaction_bucket_counts using (date)
 LEFT JOIN tvl_metrics using (date)
 LEFT JOIN total_stg_staked_metrics using (date)
@@ -336,6 +352,6 @@ LEFT JOIN circulating_supply_metrics using (date)
 LEFT JOIN market_metrics using (date)
 LEFT JOIN hydra_metrics using (date)
 where true
-{{ ez_metrics_incremental('treasury_metrics.date', backfill_date) }}
-and treasury_metrics.date < to_date(sysdate())
-ORDER BY treasury_metrics.date DESC
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())
+ORDER BY date_spine.date DESC

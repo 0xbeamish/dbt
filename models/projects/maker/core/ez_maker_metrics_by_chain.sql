@@ -58,10 +58,25 @@ WITH
             , tokenholder_count
         from {{ ref("fact_mkr_tokenholder_count")}}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fees_revenue_expenses',
+                'treasury_usd',
+                'treasury_native',
+                'net_treasury',
+                'tvl_metrics',
+                'outstanding_supply',
+                'token_turnover_metrics',
+                'token_holder_data',
+                'price_data'
+            ]
+        ) }}
+    )
 
 
 select
-    date
+    date_spine.date
     , 'maker' as artemis_id
     , 'ethereum' as chain
 
@@ -100,7 +115,8 @@ select
     , COALESCE(token_turnover_circulating, 0) AS token_turnover_circulating
 
     , COALESCE(tokenholder_count, 0) AS tokenholder_count
-FROM token_holder_data
+FROM date_spine
+left join token_holder_data using (date)
 left join treasury_usd using (date)
 left join treasury_native using (date)
 left join net_treasury using (date)
@@ -109,4 +125,3 @@ left join outstanding_supply using (date)
 left join token_turnover_metrics using (date)
 left join price_data using (date)
 left join fees_revenue_expenses using (date)
-where date < to_date(sysdate())

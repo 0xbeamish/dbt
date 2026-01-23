@@ -20,9 +20,15 @@
 with econia_tvl as (
     {{ get_defillama_protocol_tvl('econia') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'econia_tvl'
+        ]
+    ) }}
+)
 
 select
-    econia_tvl.date
+    date_spine.date
     , 'econia' as artemis_id
 
     -- Standardized Metrics
@@ -33,7 +39,8 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from econia_tvl
+from date_spine
+left join econia_tvl using (date)
 where true
-{{ ez_metrics_incremental('econia_tvl.date', backfill_date) }}
-and econia_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

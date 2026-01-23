@@ -21,7 +21,7 @@ with pools as (
     FROM {{ ref('ez_maple_metrics_by_pool') }}
     GROUP BY 1,2
 ),
-final as (
+maple_data as (
     SELECT
         e.date,
         p.pool_type,
@@ -49,5 +49,32 @@ final as (
     JOIN pools p USING (pool_name)
     GROUP BY 1,2
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['maple_data'], column_name='pool_type') }}
+)
 
-SELECT * FROM final
+SELECT
+    date_spine.date,
+    date_spine.pool_type,
+    maple_data.interest_fee,
+    maple_data.platform_management_fee,
+    maple_data.delegate_management_fee,
+    maple_data.platform_service_fee,
+    maple_data.delegate_service_fee,
+    maple_data.fees,
+    maple_data.other_fee_allocation,
+    maple_data.treasury_fee_allocation,
+    maple_data.lp_fee_allocation,
+    maple_data.tvl,
+    maple_data.outstanding_supply,
+    maple_data.revenue,
+    maple_data.utilization_ratio,
+    maple_data.capital_efficiency,
+    maple_data.apy_30day,
+    maple_data.apy_7day,
+    maple_data.mean_deposit,
+    maple_data.mean_withdrawal,
+    maple_data.median_deposit,
+    maple_data.median_withdrawal
+FROM date_spine
+LEFT JOIN maple_data using (date, pool_type)

@@ -52,10 +52,21 @@ with
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_polygon_tvl_by_pool') }}
     )
+    , all_data as (
+        SELECT date, chain, version, pool FROM tvl_by_pool
+        UNION
+        SELECT date, chain, version, pool FROM trading_volume_pool
+    )
+    , date_spine as (
+        SELECT date_spine.date, dimensions.chain, dimensions.version, dimensions.pool
+        FROM {{ ref('dim_date_spine') }} date_spine
+        CROSS JOIN (SELECT DISTINCT chain, version, pool FROM all_data) dimensions
+        WHERE date_spine.date >= (SELECT MIN(date) FROM all_data)
+    )
 select
-    tvl_by_pool.date
+    date_spine.date
     , 'uniswap' as artemis_id
-    , tvl_by_pool.pool
+    , date_spine.pool
 
     --Usage Data
     , trading_volume_pool.unique_traders as spot_dau
@@ -73,6 +84,6 @@ select
     --Financial Statements
     , trading_volume_pool.revenue as revenue
 
-from tvl_by_pool
+from date_spine
+left join tvl_by_pool using(date, chain, version, pool)
 left join trading_volume_pool using(date, chain, version, pool)
-where tvl_by_pool.date < to_date(sysdate())

@@ -9,21 +9,35 @@
     )
 }}
 
+with reserve_data as (
+    select
+        date
+        , dau
+        , tvl
+        , revenue
+        , rtokens_mc
+    from {{ ref("ez_reserve_metrics") }}
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['reserve_data']) }}
+)
+
 select
-    reserve_metrics.date
+    date_spine.date
     , 'reserve' as artemis_id
     , 'ethereum' as chain
-    
+
     -- Standardized Metrics
 
     -- Usage Data
-    , reserve_metrics.dau
-    , reserve_metrics.tvl
+    , reserve_data.dau
+    , reserve_data.tvl
 
     -- Financial Statements
-    , reserve_metrics.revenue
+    , reserve_data.revenue
 
     -- Bespoke Metrics
-    , reserve_metrics.rtokens_mc
+    , reserve_data.rtokens_mc
 
-from {{ ref("ez_reserve_metrics") }} reserve_metrics
+from date_spine
+left join reserve_data using (date)

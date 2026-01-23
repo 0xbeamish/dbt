@@ -19,13 +19,21 @@
 
 with saber_tvl as (
     {{ get_defillama_protocol_tvl('saber') }}
-),
-saber_market_data as (
+)
+, saber_market_data as (
     {{ get_coingecko_metrics('saber') }}
+)
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'saber_tvl',
+            'saber_market_data'
+        ]
+    ) }}
 )
 
 select
-    saber_tvl.date
+    date_spine.date
     , 'saber' as artemis_id
     , 'Defillama' as source
 
@@ -45,8 +53,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on  
-from saber_tvl
+from date_spine
+left join saber_tvl using (date)
 left join saber_market_data smd using (date)
 where true
-{{ ez_metrics_incremental('saber_tvl.date', backfill_date) }}
-and saber_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -48,8 +48,21 @@ supply_data as (
 , oi_metrics as (
     {{ get_cex_futures_oi_metrics("bitget") }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'price',
+            'revenue_data',
+            'supply_data',
+            'cex_metrics',
+            'spot_txns',
+            'perp_metrics',
+            'oi_metrics'
+        ]
+    ) }}
+)
 select
-    price.date
+    date_spine.date
     -- price data
     , price.price
     , price.market_cap
@@ -73,14 +86,15 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from price
-left join revenue_data using(date)
-left join supply_data using(date)
-left join cex_metrics using(date)
-left join spot_txns using(date)
-left join perp_metrics using(date)
-left join oi_metrics using(date)
+from date_spine
+left join price using (date)
+left join revenue_data using (date)
+left join supply_data using (date)
+left join cex_metrics using (date)
+left join spot_txns using (date)
+left join perp_metrics using (date)
+left join oi_metrics using (date)
 where true
-{{ ez_metrics_incremental('price.date', backfill_date) }}
-and price.date > TO_DATE('2024-06-30','YYYY-MM-DD')
-and price.date < TO_DATE(SYSDATE())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date > TO_DATE('2024-06-30','YYYY-MM-DD')
+and date_spine.date < TO_DATE(SYSDATE())

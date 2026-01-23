@@ -9,15 +9,15 @@
     )
 }}
 
-WITH coins_minted as (
-    SELECT 
+with coins_minted as (
+    SELECT
         block_timestamp::date as date,
         type as protocol,
         COUNT(distinct coins_minted_address) as coins_minted
     FROM {{ ref("fact_meteora_dbc_coins_minted") }}
     GROUP BY 1, 2
-),
-graduated_tokens_by_protocol as (
+)
+, graduated_tokens_by_protocol as (
     SELECT
         date,
         c.type as protocol,
@@ -27,10 +27,23 @@ graduated_tokens_by_protocol as (
         ON  tg.migrated_token = c.coins_minted_address
     GROUP BY 1, 2
 )
-SELECT 
-    date,
-    protocol,
-    coins_minted,
-    tokens_graduated
-FROM coins_minted
-LEFT JOIN graduated_tokens_by_protocol using(date, protocol)
+, combined_data as (
+    SELECT
+        date,
+        protocol,
+        coins_minted,
+        tokens_graduated
+    FROM coins_minted
+    LEFT JOIN graduated_tokens_by_protocol using(date, protocol)
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['combined_data'], column_name='protocol') }}
+)
+
+select
+    date_spine.date
+    , date_spine.protocol
+    , combined_data.coins_minted
+    , combined_data.tokens_graduated
+from date_spine
+left join combined_data using (date, protocol)

@@ -9,6 +9,7 @@
     )
 }}
 
+-- ez_dimo_metrics already has a date spine, so we don't need to create one here
 select
     date
     , 'dimo' as artemis_id

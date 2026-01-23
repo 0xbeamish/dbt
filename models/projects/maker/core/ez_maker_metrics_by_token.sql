@@ -81,39 +81,51 @@ WITH
     )
 
 
+    , date_spine AS (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fees_revenue_expenses',
+                'treasury',
+                'tvl_metrics',
+                'outstanding_supply'
+            ],
+            column_name='token'
+        ) }}
+    )
+
 select
-    date
+    date_spine.date
     , 'maker' as artemis_id
-    , upper(token) as token
+    , upper(date_spine.token) as token
 
     -- Standardized metrics
 
     -- Usage Metrics
-    , COALESCE(tvl, 0) AS tvl
-    , COALESCE(tvl, 0) AS lending_deposits
-    , COALESCE(outstanding_supply, 0) AS lending_loans
+    , COALESCE(tvl_metrics.tvl, 0) AS tvl
+    , COALESCE(tvl_metrics.tvl, 0) AS lending_deposits
+    , COALESCE(outstanding_supply.outstanding_supply, 0) AS lending_loans
 
     -- Fees Metrics
-    , COALESCE(stability_fees,0) as stability_fees
-    , COALESCE(trading_fees, 0) AS trading_fees
-    , COALESCE(fees, 0) AS fees
-    , COALESCE(protocol_revenue, 0) AS treasury_fee_allocation 
+    , COALESCE(fees_revenue_expenses.stability_fees,0) as stability_fees
+    , COALESCE(fees_revenue_expenses.trading_fees, 0) AS trading_fees
+    , COALESCE(fees_revenue_expenses.fees, 0) AS fees
+    , COALESCE(fees_revenue_expenses.protocol_revenue, 0) AS treasury_fee_allocation 
 
     -- Financial Metrics
-    , COALESCE(protocol_revenue, 0) AS revenue
-    , COALESCE(token_incentives, 0) AS token_incentives
-    , COALESCE(operating_expenses, 0) AS operating_expenses
-    , COALESCE(direct_expenses, 0) AS direct_expenses
-    , COALESCE(total_expenses, 0) AS total_expenses
-    , COALESCE(revenue - total_expenses, 0) AS earnings
+    , COALESCE(fees_revenue_expenses.protocol_revenue, 0) AS revenue
+    , COALESCE(fees_revenue_expenses.token_incentives, 0) AS token_incentives
+    , COALESCE(fees_revenue_expenses.operating_expenses, 0) AS operating_expenses
+    , COALESCE(fees_revenue_expenses.direct_expenses, 0) AS direct_expenses
+    , COALESCE(fees_revenue_expenses.total_expenses, 0) AS total_expenses
+    , COALESCE(fees_revenue_expenses.protocol_revenue - fees_revenue_expenses.total_expenses, 0) AS earnings
     
     -- Treasury Metrics
-    , COALESCE(treasury, 0) AS treasury
-    , COALESCE(treasury_native, 0) AS own_token_treasury_native
-from fees_revenue_expenses
-full join treasury using (date, token)
-full join treasury_native using (date, token)
-full join net_treasury using (date, token)
-full join tvl_metrics using (date, token)
-full join outstanding_supply using (date, token)
-where date < to_date(sysdate())
+    , COALESCE(treasury.treasury, 0) AS treasury
+    , COALESCE(treasury_native.treasury_native, 0) AS own_token_treasury_native
+from date_spine
+left join fees_revenue_expenses using (date, token)
+left join treasury using (date, token)
+left join treasury_native using (date, token)
+left join net_treasury using (date, token)
+left join tvl_metrics using (date, token)
+left join outstanding_supply using (date, token)

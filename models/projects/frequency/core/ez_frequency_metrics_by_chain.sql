@@ -8,23 +8,29 @@
         tags=["ez_metrics"],
     )
 }}
+
 with
     fundamental_data as (
         select
-            date, 
+            date,
+            'frequency' as chain,
             txns,
-            daa, 
+            daa,
             fees_native
         from {{ ref("fact_frequency_fundamental_metrics") }}
+    ),
+    date_spine as (
+        {{ custom_date_spine(ctes_list=['fundamental_data'], column_name='chain') }}
     )
+
 select
-    date
-    , 'frequency' as chain
+    date_spine.date
+    , date_spine.chain
     -- Standardized Metrics
     -- Chain Metrics
-    , txns as chain_txns
-    , daa as chain_dau
+    , fundamental_data.txns as chain_txns
+    , fundamental_data.daa as chain_dau
     -- Cash Flow Metrics
-    , coalesce(fees_native, 0) as ecosystem_revenue_native
-from fundamental_data
-where fundamental_data.date < to_date(sysdate())
+    , coalesce(fundamental_data.fees_native, 0) as ecosystem_revenue_native
+from date_spine
+left join fundamental_data using (date, chain)

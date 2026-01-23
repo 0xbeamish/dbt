@@ -17,20 +17,37 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
+with tokenized_metrics as (
+    SELECT
+        date
+        , sum(tokenized_market_cap_net_change) as tokenized_market_cap_net_change
+        , sum(token_holder_count) as token_holder_count
+        , sum(tokenized_market_cap) as tokenized_market_cap
+    FROM {{ ref('fact_centrifuge_tokenized_metrics') }}
+    GROUP BY 1
+),
+
+date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'tokenized_metrics'
+        ]
+    ) }}
+)
+
 SELECT
-    date
+    date_spine.date
     , 'janus_henderson' as artemis_id
 
     -- Standardized Metrics
-    , sum(tokenized_market_cap_net_change) as tokenized_market_cap_net_change
-    , sum(token_holder_count) as token_holder_count
-    , sum(tokenized_market_cap) as tokenized_market_cap
+    , tokenized_metrics.tokenized_market_cap_net_change
+    , tokenized_metrics.token_holder_count
+    , tokenized_metrics.tokenized_market_cap
 
     -- Timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM {{ ref('fact_centrifuge_tokenized_metrics') }}
+FROM date_spine
+LEFT JOIN tokenized_metrics USING (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
-GROUP BY 1
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

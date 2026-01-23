@@ -23,9 +23,17 @@ with stellaswap_tvl as (
 , stellaswap_market_data as (
     {{ get_coingecko_metrics('stellaswap') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'stellaswap_tvl',
+            'stellaswap_market_data'
+        ]
+    ) }}
+)
 
 select
-    stellaswap_tvl.date
+    date_spine.date
     , 'stellaswap' as artemis_id
     , 'Defillama' as source
 
@@ -45,8 +53,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from stellaswap_tvl
+from date_spine
+left join stellaswap_tvl using (date)
 left join stellaswap_market_data using (date)
 where true
-{{ ez_metrics_incremental('stellaswap_tvl.date', backfill_date) }}
-and stellaswap_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

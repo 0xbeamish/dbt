@@ -33,9 +33,19 @@ cex_metrics as (
 , spot_txns as (
     {{ get_cex_spot_trades("bybit") }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'cex_metrics',
+            'perp_metrics',
+            'oi_metrics',
+            'spot_txns'
+        ]
+    ) }}
+)
 
 select
-    date
+    date_spine.date
     , spot_volume
     , perp_volume
     , open_interest
@@ -43,10 +53,11 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from cex_metrics
-left join perp_metrics using(date)
-left join oi_metrics using(date)
-left join spot_txns using(date)
+from date_spine
+left join cex_metrics using (date)
+left join perp_metrics using (date)
+left join oi_metrics using (date)
+left join spot_txns using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -104,10 +104,21 @@ with trading_volume_by_pool as (
     from {{ ref('ez_pancakeswap_dex_swaps') }}
     group by 1, 2
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'tvl_by_chain',
+            'trading_volume_by_chain',
+            'token_incentives',
+            'fees_revenue'
+        ],
+        column_name='chain'
+    ) }}
+)
 select
-    tvl_by_chain.date
+    date_spine.date
     , 'pancakeswap' as artemis_id
-    , tvl_by_chain.chain
+    , date_spine.chain
 
     --Usage Data
     , trading_volume_by_chain.unique_traders as spot_dau
@@ -131,8 +142,8 @@ select
     , coalesce(token_incentives.token_incentives_usd, 0) as token_incentives
     
 
-from tvl_by_chain
+from date_spine
+left join tvl_by_chain using(date, chain)
 left join trading_volume_by_chain using(date, chain)
 left join token_incentives using(date, chain)
 left join fees_revenue using(date, chain)
-where tvl_by_chain.date < to_date(sysdate())

@@ -15,6 +15,8 @@
     )
 }}
 
+{% set backfill_date = var("backfill_date", None) %}
+
 with
     spot_volume_spot_txn_spot_dau as (
         select 
@@ -37,29 +39,38 @@ with
             , sum(artemis_stablecoin_transfer_volume) as artemis_stablecoin_transfer_volume
             , sum(artemis_stablecoin_daily_txns) as artemis_stablecoin_daily_txns
         from {{ref("fact_mento_stablecoin_metrics")}}
-        where date < to_date(sysdate())
         group by 1
     )
 
-select 
-    date
-    , spot_volume
-    , spot_txns
-    , spot_dau
-    , cumulative_spot_volume
-    , stablecoin_transfer_volume
-    , stablecoin_daily_txns
-    , stablecoin_supply
-    , p2p_stablecoin_transfer_volume
-    , p2p_stablecoin_daily_txns
-    , artemis_stablecoin_transfer_volume
-    , artemis_stablecoin_daily_txns
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'spot_volume_spot_txn_spot_dau',
+                'stablecoin_metrics'
+            ]
+        ) }}
+    )
+
+select
+    date_spine.date
+    , spot_volume_spot_txn_spot_dau.spot_volume
+    , spot_volume_spot_txn_spot_dau.spot_txns
+    , spot_volume_spot_txn_spot_dau.spot_dau
+    , spot_volume_spot_txn_spot_dau.cumulative_spot_volume
+    , stablecoin_metrics.stablecoin_transfer_volume
+    , stablecoin_metrics.stablecoin_daily_txns
+    , stablecoin_metrics.stablecoin_supply
+    , stablecoin_metrics.p2p_stablecoin_transfer_volume
+    , stablecoin_metrics.p2p_stablecoin_daily_txns
+    , stablecoin_metrics.artemis_stablecoin_transfer_volume
+    , stablecoin_metrics.artemis_stablecoin_daily_txns
 
     -- Timetamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from stablecoin_metrics
+from date_spine
 left join spot_volume_spot_txn_spot_dau using (date)
+left join stablecoin_metrics using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

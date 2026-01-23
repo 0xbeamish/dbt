@@ -9,10 +9,27 @@
     )
 }}
 
-SELECT
-    date,
-    airdrop_supply + retropgf_supply + gov_grants_supply + core_contributor_unlocks_supply + investor_unlocks_supply + base_grant_supply + private_sale_supply as daily_emissions,
-    0 as daily_burns,
-    daily_emissions - daily_burns as daily_net_emissions,
-    sum(daily_net_emissions) over (order by date rows between unbounded preceding and current row) as circulating_supply
-FROM {{ ref("fact_optimism_all_supply_events") }}
+with supply_data as (
+    SELECT
+        date,
+        airdrop_supply + retropgf_supply + gov_grants_supply + core_contributor_unlocks_supply + investor_unlocks_supply + base_grant_supply + private_sale_supply as daily_emissions,
+        0 as daily_burns,
+        daily_emissions - daily_burns as daily_net_emissions,
+        sum(daily_net_emissions) over (order by date rows between unbounded preceding and current row) as circulating_supply
+    FROM {{ ref("fact_optimism_all_supply_events") }}
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'supply_data'
+        ]
+    ) }}
+)
+
+select
+    date_spine.date
+    , supply_data.daily_emissions
+    , supply_data.daily_burns
+    , supply_data.daily_net_emissions
+    , supply_data.circulating_supply
+from date_spine
+left join supply_data using (date)

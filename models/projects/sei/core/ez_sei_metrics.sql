@@ -55,8 +55,26 @@ with
         select date, total_supply_native, foundation_cumulative_supply, eco_system_cumulative_supply, team_cumulative_supply, private_cumulative_supply, binance_cumulative_supply
         from {{ ref("fact_sei_supply_data") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'sei_combined_fundamental_metrics',
+                'sei_fundamental_metrics',
+                'rolling_metrics',
+                'contract_data',
+                'sei_avg_block_time',
+                'market_metrics',
+                'defillama_data',
+                'sei_evm_fundamental_metrics',
+                'sei_evm_avg_block_time',
+                'sei_emissions',
+                'sei_dex_volumes',
+                'sei_supply'
+            ]
+        ) }}
+    )
 select
-    coalesce(sei_combined_fundamental_metrics.date, sei_fundamental_metrics.date, sei_evm_fundamental_metrics.date, sei_avg_block_time.date, market_metrics.date, defillama_data.date, contract_data.date) as date
+    date_spine.date
     , 'sei' as artemis_id
     , 'sei' as chain
     
@@ -131,18 +149,19 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from sei_combined_fundamental_metrics
-full join contract_data using (date)
-full join sei_fundamental_metrics using (date)
-full join sei_evm_fundamental_metrics using (date)
-full join rolling_metrics using (date)
-full join sei_avg_block_time using (date)
-full join sei_evm_avg_block_time using (date)
-full join market_metrics using (date)
-full join defillama_data using (date)
-full join sei_emissions using (date)
+from date_spine
+left join sei_combined_fundamental_metrics using (date)
+left join contract_data using (date)
+left join sei_fundamental_metrics using (date)
+left join sei_evm_fundamental_metrics using (date)
+left join rolling_metrics using (date)
+left join sei_avg_block_time using (date)
+left join sei_evm_avg_block_time using (date)
+left join market_metrics using (date)
+left join defillama_data using (date)
+left join sei_emissions using (date)
 left join sei_dex_volumes using (date)
-full join sei_supply using (date)
+left join sei_supply using (date)
 where true
-{{ ez_metrics_incremental('coalesce(sei_combined_fundamental_metrics.date, sei_fundamental_metrics.date, sei_evm_fundamental_metrics.date, sei_avg_block_time.date, market_metrics.date, defillama_data.date, contract_data.date)', backfill_date) }}
-and coalesce(sei_combined_fundamental_metrics.date, sei_fundamental_metrics.date, sei_evm_fundamental_metrics.date, sei_avg_block_time.date, market_metrics.date, defillama_data.date, contract_data.date) < date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < date(sysdate())

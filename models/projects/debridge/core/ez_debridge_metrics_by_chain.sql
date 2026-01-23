@@ -10,12 +10,15 @@ with
     bridge_volume as (
         select date, chain, inflow, outflow, fees
         from {{ ref("fact_debridge_fundamental_metrics_by_chain") }}
-        where chain is not null
+        
     )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['bridge_volume'], column_name='chain') }}
+)
 select
-    date
+    date_spine.date
     , 'debridge' as artemis_id
-    , chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
@@ -24,5 +27,5 @@ select
     , bridge_volume.outflow
     , bridge_volume.fees
 
-from bridge_volume
-where date < to_date(sysdate())
+from date_spine
+left join bridge_volume using (date, chain)

@@ -24,8 +24,14 @@ with raw_data as (
     from {{ ref("fact_usdt0_transfers") }}
     group by date
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'raw_data'
+        ]
+    ) }}
+)
 select
-    date,
+    date_spine.date,
     'usdt0' as app,
     'Bridge' as category,
     bridge_dau,
@@ -34,7 +40,8 @@ select
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on
-from raw_data
+from date_spine
+left join raw_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

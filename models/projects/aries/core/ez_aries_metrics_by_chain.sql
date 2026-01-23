@@ -14,10 +14,24 @@ Aries Markets metrics by chain
 - Currently only deployed on Aptos
 */
 
+with aries_data as (
+    SELECT
+        date,
+        'aptos' AS chain,
+        tvl
+    FROM {{ ref('fact_aries_tvl') }}
+)
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=['aries_data'],
+        column_name='chain'
+    ) }}
+)
+
 SELECT
-    date,
+    date_spine.date,
     'aries' AS artemis_id,
-    'aptos' AS chain,
-    tvl
-FROM {{ ref('fact_aries_tvl') }}
-WHERE date < CURRENT_DATE()
+    date_spine.chain,
+    aries_data.tvl
+FROM date_spine
+LEFT JOIN aries_data using (date, chain)

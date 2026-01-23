@@ -65,9 +65,21 @@ with marinade_tvl as (
 , market_metrics as (
     {{ get_coingecko_metrics("marinade") }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'marinade_tvl',
+            'marinade_dau_txns',
+            'marinade_fees',
+            'marinade_circulating_supply',
+            'solana_price',
+            'market_metrics'
+        ]
+    ) }}
+)
 
 select
-    marinade_tvl.date
+    date_spine.date
     , 'marinade' as artemis_id
     
     -- Standardized Metrics
@@ -113,12 +125,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from marinade_tvl
+from date_spine
+left join marinade_tvl using (date)
 left join marinade_dau_txns using (date)
 left join marinade_fees using (date)
 left join marinade_circulating_supply using (date)
 left join solana_price using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('marinade_tvl.date', backfill_date) }}
-and marinade_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -35,8 +35,17 @@ with
         from {{ ref("fact_mux_token_incentives") }}
         group by 1
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'mux_data',
+                'token_incentives',
+                'price'
+            ]
+        ) }}
+    )
 select
-    date
+    date_spine.date
     , 'mux' as artemis_id
 
     -- Standardized Metrics
@@ -56,9 +65,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from mux_data
-left join price using(date)
-left join token_incentives using(date)
+from date_spine
+left join mux_data using (date)
+left join price using (date)
+left join token_incentives using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

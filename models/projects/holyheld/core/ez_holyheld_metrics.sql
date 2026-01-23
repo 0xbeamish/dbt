@@ -17,14 +17,29 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-select 
-    date::date as date,
-    sum(transfer_volume) as transfer_volume,
+with holyheld_transfers as (
+    select
+        date::date as date,
+        sum(transfer_volume) as transfer_volume
+    from {{ ref("fact_holyheld_transfers") }}
+    group by 1
+),
+
+date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'holyheld_transfers'
+        ]
+    ) }}
+)
+
+select
+    date_spine.date,
+    holyheld_transfers.transfer_volume,
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on
-from {{ ref("fact_holyheld_transfers") }}
+from date_spine
+left join holyheld_transfers using (date)
 where true
-{{ ez_metrics_incremental('date::date', backfill_date) }}
-and date::date < to_date(sysdate())
-group by 1
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -37,8 +37,18 @@ with
             , dau
         from {{ ref('fact_manta_txns_daa') }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'market_data',
+                'defillama_data',
+                'supply_data',
+                'fundamentals'
+            ]
+        ) }}
+    )
 SELECT
-    date
+    date_spine.date
     , 'manta' as artemis_id
 
     -- Standardized Metrics
@@ -70,10 +80,11 @@ SELECT
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-FROM fundamentals f
+FROM date_spine
+LEFT JOIN fundamentals f using (date)
 LEFT JOIN market_data using (date)
 LEFT JOIN defillama_data using (date)
 LEFT JOIN supply_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

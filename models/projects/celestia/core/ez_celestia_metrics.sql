@@ -52,17 +52,27 @@ with
         from {{ ref("fact_celestia_supply_data") }}
     ),
     outstanding_supply_data as (
-        select 
+        select
             date
             , total_supply_native
             , outstanding_supply_native
             , circulating_supply_native
         from {{ ref("fact_celestia_outstanding_supply_and_float") }}
     ),
-    price_data as ({{ get_coingecko_metrics("celestia") }})
+    price_data as ({{ get_coingecko_metrics("celestia") }}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'supply_data',
+                'outstanding_supply_data',
+                'price_data'
+            ]
+        ) }}
+    )
 
 select
-    fundamental_data.date
+    date_spine.date
     ,'celestia' as artemis_id
 
     --Market Data
@@ -84,16 +94,16 @@ select
     , coalesce(fundamental_data.fees_for_blobs_native, 0) + coalesce(fundamental_data.fees_native, 0) as fees_native
     , fundamental_data.fees_for_blobs_native * price_data.price as blob_fees
     , fundamental_data.fees as chain_fees
-    , coalesce(fundamental_data.fees, 0) + coalesce(blob_fees, 0) as fees
+    , coalesce(fundamental_data.fees, 0) + coalesce(fundamental_data.fees_for_blobs_native * price_data.price, 0) as fees
 
     --Fee Allocation
     , coalesce(fundamental_data.fees_for_blobs_native, 0) + coalesce(fundamental_data.fees_native, 0) as validator_fee_allocation_native
-    , coalesce(fundamental_data.fees, 0) + coalesce(blob_fees, 0) as validator_fee_allocation
+    , coalesce(fundamental_data.fees, 0) + coalesce(fundamental_data.fees_for_blobs_native * price_data.price, 0) as validator_fee_allocation
 
     -- Financial Statements
-    , coalesce(fundamental_data.fees, 0) + coalesce(blob_fees, 0) as active_revenue
+    , coalesce(fundamental_data.fees, 0) + coalesce(fundamental_data.fees_for_blobs_native * price_data.price, 0) as active_revenue
     , 0 as passive_revenue
-    , coalesce(fundamental_data.fees, 0) + coalesce(blob_fees, 0) as revenue
+    , coalesce(fundamental_data.fees, 0) + coalesce(fundamental_data.fees_for_blobs_native * price_data.price, 0) as revenue
 
     -- Supply Data
     , outstanding_supply_data.total_supply_native as total_supply_native
@@ -115,10 +125,11 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join price_data on fundamental_data.date = price_data.date
-left join supply_data on fundamental_data.date = supply_data.date
-left join outstanding_supply_data on fundamental_data.date = outstanding_supply_data.date
+from date_spine
+left join fundamental_data using (date)
+left join price_data using (date)
+left join supply_data using (date)
+left join outstanding_supply_data using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -15,8 +15,17 @@ WITH fundamental_data AS (
     FROM {{ source('PROD_LANDING', 'ez_stellar_metrics_by_contract_v2') }}
 ), prices as ({{ get_coingecko_price_with_latest("stellar") }})
 , price_data as ({{ get_coingecko_metrics("stellar") }})
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'fundamental_data',
+            'prices',
+            'price_data'
+        ]
+    ) }}
+)
 SELECT
-    fundamental_data.date,
+    date_spine.date,
     fundamental_data.chain,
     fundamental_data.app,
     fundamental_data.category,
@@ -44,6 +53,7 @@ SELECT
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv
     , null AS real_users
-FROM fundamental_data
-LEFT JOIN prices USING(date)
-LEFT JOIN price_data USING(date)
+FROM date_spine
+LEFT JOIN fundamental_data USING (date)
+LEFT JOIN prices USING (date)
+LEFT JOIN price_data USING (date)

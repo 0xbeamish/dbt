@@ -9,9 +9,22 @@
     )
 }}
 
-select 
-    date::date as date,
-    chain,
-    sum(transfer_volume) as transfer_volume
-from {{ ref("fact_holyheld_transfers") }}
-group by 1, 2
+WITH
+    transfer_data AS (
+        SELECT
+            date::date AS date
+            , chain
+            , SUM(transfer_volume) AS transfer_volume
+        FROM {{ ref("fact_holyheld_transfers") }}
+        GROUP BY 1, 2
+    )
+    , date_spine AS (
+        {{ custom_date_spine(ctes_list=['transfer_data'], column_name='chain') }}
+    )
+
+SELECT
+    date_spine.date
+    , date_spine.chain
+    , transfer_data.transfer_volume
+FROM date_spine
+LEFT JOIN transfer_data USING (date, chain)

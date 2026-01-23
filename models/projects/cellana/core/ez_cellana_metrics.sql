@@ -23,9 +23,17 @@ with cellana_tvl as (
 , market_metrics as (
     {{ get_coingecko_metrics('cellena-finance') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'cellana_tvl',
+            'market_metrics'
+        ]
+    ) }}
+)
 
 select
-    cellana_tvl.date
+    date_spine.date
     , 'cellana' as artemis_id
     , 'Defillama' as source
 
@@ -47,8 +55,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from cellana_tvl
+from date_spine
+left join cellana_tvl using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('cellana_tvl.date', backfill_date) }}
-and cellana_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

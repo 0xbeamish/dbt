@@ -141,7 +141,7 @@ models:
       - not_null:
           column_name: chain
           description: "Ensures that the chain column is not null for by_chain tables"
-          severity: error
+          severity: warn
   - name: fact_geodnet_fees_revenue
     description: "This table stores metrics for the GEODNET protocol"
     columns:

@@ -17,12 +17,15 @@ WITH tvl_data AS (
     FROM {{ ref("fact_sun_dex_tvl") }} f
     GROUP BY 1,2
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['tvl_data'], column_name='version') }}
+)
 
 
 SELECT
-    date,
+    date_spine.date,
     'sunswap' AS artemis_id,
-    version,
-    tvl_usd AS tvl
-FROM tvl_data
-WHERE date < to_date(sysdate())
+    date_spine.version,
+    tvl_data.tvl_usd AS tvl
+FROM date_spine
+LEFT JOIN tvl_data using (date, version)

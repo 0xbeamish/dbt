@@ -24,12 +24,21 @@ with nova_dex_volumes as (
 , market_metrics as (
     {{ get_coingecko_metrics('novadex') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'nova_dex_volumes',
+            'market_metrics'
+        ]
+    ) }}
+)
+
 select
-    nova_dex_volumes.date
+    date_spine.date
     , 'nova' as artemis_id
-    
+
     -- Standardized Metrics
-    
+
     -- Market Metrics
     , market_metrics.price
     , market_metrics.market_cap
@@ -46,8 +55,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from nova_dex_volumes   
+from date_spine
+left join nova_dex_volumes using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('nova_dex_volumes.date', backfill_date) }}
-and nova_dex_volumes.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

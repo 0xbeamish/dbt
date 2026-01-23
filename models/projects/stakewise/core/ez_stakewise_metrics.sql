@@ -27,10 +27,18 @@ with
             num_staked_eth_net_change,
             amount_staked_usd_net_change
         from {{ ref('fact_stakewise_staked_eth_count_with_USD_and_change') }}
-    ),
-    market_data as ({{ get_coingecko_metrics('stakewise') }})
+    )
+    , market_data as ({{ get_coingecko_metrics('stakewise') }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'staked_eth_metrics',
+                'market_data'
+            ]
+        ) }}
+    )
 select
-    staked_eth_metrics.date
+    date_spine.date
     , 'stakewise' as artemis_id
     
      --Market Data
@@ -52,8 +60,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from staked_eth_metrics
+from date_spine
+left join staked_eth_metrics using (date)
 left join market_data using (date)
 where true
-{{ ez_metrics_incremental('staked_eth_metrics.date', backfill_date) }}
-and staked_eth_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

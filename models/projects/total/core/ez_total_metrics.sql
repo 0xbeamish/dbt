@@ -38,8 +38,17 @@ with
         from {{ ref("fact_centralized_exchange_futures_ohlcv_usd_priced") }}
         group by 1
     )
-select 
-    date
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'total_ybs_supply',
+                'cev_volume',
+                'perp_volume'
+            ]
+        ) }}
+    )
+select
+    date_spine.date
     , total_ybs_supply
     , spot_volume
     , perp_volume
@@ -47,9 +56,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from total_ybs_supply
-full outer join cev_volume using (date)
-full outer join perp_volume using (date)
+from date_spine
+left join total_ybs_supply using (date)
+left join cev_volume using (date)
+left join perp_volume using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

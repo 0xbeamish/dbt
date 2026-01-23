@@ -34,10 +34,21 @@ with
         from {{ ref("fact_synapse_bridge_daa") }}
     )
     , market_metrics as ({{ get_coingecko_metrics("synapse-2") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'bridge_volume_metrics',
+                'bridge_flows_metrics',
+                'bridge_daa_metrics',
+                'market_metrics'
+            ]
+        ) }}
+    )
+
 select
-    bridge_daa_metrics.date as date
+    date_spine.date as date
     , 'synapse' as artemis_id
-    
+
     -- Standardized Metrics
 
     -- Market Data
@@ -52,17 +63,18 @@ select
     , bridge_flows_metrics.inflow
     , bridge_flows_metrics.outflow
 
-    -- Token Turnover/Other Data    
+    -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating as token_turnover_circulating
     , market_metrics.token_turnover_fdv as token_turnover_fdv
 
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from bridge_volume_metrics
+from date_spine
+left join bridge_volume_metrics using (date)
 left join bridge_daa_metrics using (date)
 left join market_metrics using (date)
 left join bridge_flows_metrics using (date)
 where true
-{{ ez_metrics_incremental('bridge_daa_metrics.date', backfill_date) }}
-and bridge_daa_metrics.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -13,10 +13,16 @@ with metrics as (
     SELECT *
     FROM {{ ref('fact_bananagun_all_metrics') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=['metrics'],
+        column_name='chain'
+    ) }}
+)
 
 SELECT
-    date
-    , chain
+    date_spine.date
+    , date_spine.chain
     , coalesce(metrics.trading_volume, 0) as trading_volume
 
     --Standardized Metrics
@@ -31,5 +37,6 @@ SELECT
     , coalesce(metrics.fees_usd, 0) AS fees
     , coalesce(metrics.fees_usd, 0) * 0.6 AS treasury_fee_allocation
     , coalesce(metrics.fees_usd, 0) * 0.4 AS token_fee_allocation
-FROM metrics
-ORDER BY date DESC
+FROM date_spine
+LEFT JOIN metrics using (date, chain)
+ORDER BY date_spine.date DESC

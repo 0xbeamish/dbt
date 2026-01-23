@@ -27,9 +27,17 @@ with
             , fees_usd as fees
         from {{ ref("fact_hydration_fundamental_metrics") }}
     ),
-    market_metrics as ({{ get_coingecko_metrics('hydradx') }})
+    market_metrics as ({{ get_coingecko_metrics('hydradx') }}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'market_metrics'
+            ]
+        ) }}
+    )
 select
-    fundamental_data.date
+    date_spine.date
     , 'hydration' as artemis_id
 
     -- Standardized Metrics
@@ -49,7 +57,7 @@ select
     -- Fee Data
     , fundamental_data.fees_native as fees_native
     , fundamental_data.fees as fees
-    
+
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
@@ -57,8 +65,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join market_metrics using(date)
-where true 
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+from date_spine
+left join fundamental_data using (date)
+left join market_metrics using (date)
+where true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

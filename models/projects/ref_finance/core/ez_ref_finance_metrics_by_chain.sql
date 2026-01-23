@@ -10,25 +10,43 @@
     )
 }}
 
+with ref_finance_data as (
+    select
+        date
+        , price
+        , market_cap
+        , fdmc
+        , token_volume
+        , spot_dau
+        , spot_txns
+        , spot_volume
+        , token_turnover_circulating
+        , token_turnover_fdv
+    from {{ref('ez_ref_finance_metrics')}}
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['ref_finance_data']) }}
+)
+
 select
-    date
+    date_spine.date
     , 'ref_finance' as artemis_id
     , 'near' as chain
     -- Standardized Metrics
 
     -- Market Metrics
-    , price
-    , market_cap
-    , fdmc
-    , token_volume
+    , ref_finance_data.price
+    , ref_finance_data.market_cap
+    , ref_finance_data.fdmc
+    , ref_finance_data.token_volume
 
     -- Usage Metrics
-    , spot_dau
-    , spot_txns
-    , spot_volume
+    , ref_finance_data.spot_dau
+    , ref_finance_data.spot_txns
+    , ref_finance_data.spot_volume
 
     -- Other Metrics
-    , token_turnover_circulating
-    , token_turnover_fdv
-from {{ref('ez_ref_finance_metrics')}}
-where date < to_date(sysdate())
+    , ref_finance_data.token_turnover_circulating
+    , ref_finance_data.token_turnover_fdv
+from date_spine
+left join ref_finance_data using (date)

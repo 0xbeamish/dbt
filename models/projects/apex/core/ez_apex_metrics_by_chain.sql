@@ -14,12 +14,18 @@ with
     trading_volume_data as (
         select date, coalesce(trading_volume, 0) as trading_volume, chain
         from {{ ref("fact_apex_trading_volume") }}
+    ),
+    market_metrics as ({{ get_coingecko_metrics("apex-token-2") }}),
+    date_spine as (
+        {{ custom_date_spine(ctes_list=[
+                'trading_volume_data'
+            ], column_name='chain'
+        ) }}
     )
-    , market_metrics as ({{ get_coingecko_metrics("apex-token-2") }})
 select
-    date
+    date_spine.date
     , 'apex' as artemis_id
-    , chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
@@ -30,12 +36,12 @@ select
     , market_metrics.token_volume
 
     -- Usage Data
-    , trading_volume as perp_volume
+    , trading_volume_data.trading_volume as perp_volume
 
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
 
-from trading_volume_data
-left join market_metrics using(date)
-where date < to_date(sysdate())
+from date_spine
+left join trading_volume_data using (date, chain)
+left join market_metrics using (date)

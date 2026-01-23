@@ -21,8 +21,17 @@ with
     )
     , github_data as ({{ get_github_metrics("fuse") }})
     , defillama_data as ({{ get_defillama_metrics("fuse") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'github_data',
+                'defillama_data'
+            ]
+        ) }}
+    )
 select
-    fundamental_data.date
+    date_spine.date
     , 'fuse' as artemis_id
     , 'fuse' as chain
     
@@ -47,7 +56,7 @@ select
     , github_data.weekly_developers_core_ecosystem
     , github_data.weekly_developers_sub_ecosystem
 
-from fundamental_data
+from date_spine
+left join fundamental_data using (date)
 left join github_data using (date)
 left join defillama_data using (date)
-where fundamental_data.date < to_date(sysdate())

@@ -29,8 +29,17 @@ with
         from {{ ref("fact_vertex_token_incentives") }}
         group by date
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'unique_traders_data',
+                'trading_volume_data',
+                'token_incentives'
+            ]
+        ) }}
+    )
 select
-    date
+    date_spine.date
     , 'vertex' as artemis_id
     , chain
 
@@ -41,7 +50,7 @@ select
 
     --Financial Statements
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
-from unique_traders_data
+from date_spine
+left join unique_traders_data using(date, chain)
 left join trading_volume_data using(date, chain)
 left join token_incentives using(date)
-where date < to_date(sysdate())

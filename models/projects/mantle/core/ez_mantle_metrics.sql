@@ -60,9 +60,26 @@ fundamental_data as ({{ get_fundamental_data_for_chain("mantle", "v2") }})
         , circulating_supply_native
     from {{ ref('fact_mantle_supply_data') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'fundamental_data',
+            'expenses_data',
+            'treasury_data',
+            'github_data',
+            'rolling_metrics',
+            'defillama_data',
+            'stablecoin_data',
+            'market_data',
+            'mantle_dex_volumes',
+            'staked_eth_metrics',
+            'supply_data'
+        ]
+    ) }}
+)
 
 select
-    f.date
+    date_spine.date
     , 'mantle' as artemis_id
 
     -- Standardized Metrics
@@ -139,7 +156,8 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
     
-from fundamental_data f
+from date_spine
+left join fundamental_data f using (date)
 left join github_data using (date)
 left join defillama_data using (date)
 left join stablecoin_data using (date)
@@ -151,5 +169,5 @@ left join mantle_dex_volumes as dune_dex_volumes_mantle using (date)
 left join staked_eth_metrics as staking using (date)
 left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('f.date', backfill_date) }}
-and f.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -43,9 +43,18 @@ with
         group by 1
     )
     , price_data as ({{ get_coingecko_metrics("radiant") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'token_incentives',
+                'radiant_metrics',
+                'price_data'
+            ]
+        ) }}
+    )
 
 select
-    token_incentives.date
+    date_spine.date
     , 'radiant' as artemis_id
     -- Standardized metrics
 
@@ -62,11 +71,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from token_incentives
-left join price_data
-    on token_incentives.date = price_data.date
-left join radiant_metrics
-    on token_incentives.date = radiant_metrics.date
+from date_spine
+left join token_incentives using (date)
+left join price_data using (date)
+left join radiant_metrics using (date)
 where true
-{{ ez_metrics_incremental('token_incentives.date', backfill_date) }}
-and token_incentives.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

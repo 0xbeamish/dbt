@@ -24,22 +24,31 @@ with fees as (
         txns
     FROM {{ ref('fact_layerzero_dau_txns_by_chain') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'fees',
+            'dau_txns'
+        ],
+        column_name='chain'
+    ) }}
+)
 
 SELECT
-    coalesce(f.date, d.date) as date
+    date_spine.date
     , 'layerzero' as artemis_id
-    , d.chain
+    , date_spine.chain
 
     --Usage Data
-    , d.dau as bridge_dau
-    , d.dau as dau
-    , d.txns as bridge_txns
-    , d.txns as txns
+    , dau_txns.dau as bridge_dau
+    , dau_txns.dau as dau
+    , dau_txns.txns as bridge_txns
+    , dau_txns.txns as txns
 
     --Fee Data
-    , f.fees as bridge_fees
-    , f.fees as fees
+    , fees.fees as bridge_fees
+    , fees.fees as fees
     
-FROM dau_txns d
-LEFT JOIN  fees f using (date, chain)
-WHERE coalesce(f.date, d.date) < to_date(sysdate())
+FROM date_spine
+LEFT JOIN dau_txns using (date, chain)
+LEFT JOIN fees using (date, chain)

@@ -32,20 +32,26 @@ with
         from sonne_by_market
         group by 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=['sonne_by_chain'],
+            column_name='chain'
+        ) }}
+    )
 
 select
-    sonne_by_chain.date
+    date_spine.date
     , 'sonne' as artemis_id
-    , sonne_by_chain.chain
+    , date_spine.chain
 
     --Usage Data
 
     -- Sonne finance was hacked on 2024-05-13. For some reason the contracts still return values so must hardcode 0 post-hack
-    , case when sonne_by_chain.date <= '2024-05-13' then sonne_by_chain.daily_borrows_usd else 0 end as lending_loans
-    , case when sonne_by_chain.date <= '2024-05-13' then sonne_by_chain.daily_supply_usd else 0 end as lending_deposits
-    , case when sonne_by_chain.date <= '2024-05-13' then sonne_by_chain.tvl else 0 end as tvl
-    , case when sonne_by_chain.date <= '2024-05-13' then sonne_by_chain.interest_rate_fees else 0 end as lending_interest_fees
-    , case when sonne_by_chain.date <= '2024-05-13' then sonne_by_chain.interest_rate_fees else 0 end as fees
-    , case when sonne_by_chain.date <= '2024-05-13' then sonne_by_chain.revenue else 0 end as revenue
-from sonne_by_chain
-where sonne_by_chain.date < to_date(sysdate())
+    , case when date_spine.date <= '2024-05-13' then sonne_by_chain.daily_borrows_usd else 0 end as lending_loans
+    , case when date_spine.date <= '2024-05-13' then sonne_by_chain.daily_supply_usd else 0 end as lending_deposits
+    , case when date_spine.date <= '2024-05-13' then sonne_by_chain.tvl else 0 end as tvl
+    , case when date_spine.date <= '2024-05-13' then sonne_by_chain.interest_rate_fees else 0 end as lending_interest_fees
+    , case when date_spine.date <= '2024-05-13' then sonne_by_chain.interest_rate_fees else 0 end as fees
+    , case when date_spine.date <= '2024-05-13' then sonne_by_chain.revenue else 0 end as revenue
+from date_spine
+left join sonne_by_chain using (date, chain)

@@ -12,9 +12,15 @@
 with cellana_tvl as (
     {{ get_defillama_protocol_tvl('cellana') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'cellana_tvl'
+        ]
+    ) }}
+)
 
 select
-    cellana_tvl.date
+    date_spine.date
     , 'cellana' as artemis_id
     , 'Defillama' as source
     , 'aptos' as chain
@@ -24,5 +30,5 @@ select
     -- Usage Data
     , cellana_tvl.tvl as tvl
 
-from cellana_tvl
-where cellana_tvl.date < to_date(sysdate())
+from date_spine
+left join cellana_tvl using (date)

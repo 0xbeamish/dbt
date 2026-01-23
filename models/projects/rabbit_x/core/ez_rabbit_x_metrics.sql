@@ -29,8 +29,17 @@ with
         group by date
     )
     , market_metrics as ({{ get_coingecko_metrics("rabbitx") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'trading_volume_data',
+                'unique_traders_data',
+                'market_metrics'
+            ]
+        ) }}
+    )
 select
-    date
+    date_spine.date
     , 'rabbit_x' as artemis_id
 
     -- Standardized Metrics
@@ -53,9 +62,10 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from trading_volume_data
-left join unique_traders_data using(date)
-left join market_metrics using(date)
+from date_spine
+left join trading_volume_data using (date)
+left join unique_traders_data using (date)
+left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('trading_volume_data.date', backfill_date) }}
-and trading_volume_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -40,9 +40,22 @@ with
         select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
         from {{ ref("fact_fantom_daily_dex_volumes") }}
     ),
-    price_data as ({{ get_coingecko_metrics("fantom") }})
+    price_data as ({{ get_coingecko_metrics("fantom") }}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'daa_gold',
+                'txns_gold',
+                'gas_gold',
+                'contract_data',
+                'rolling_metrics',
+                'fantom_dex_volumes',
+                'price_data'
+            ]
+        ) }}
+    )
 select
-    d.date
+    date_spine.date
     , 'fantom' as artemis_id
 
     -- Market Data
@@ -86,13 +99,14 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from daa_gold d
-left join price_data using (d.date)
-left join contract_data using (d.date)
-left join txns_gold using (d.date)
-left join gas_gold using (d.date)
-left join rolling_metrics using (d.date)
-left join fantom_dex_volumes using (d.date)
+from date_spine
+left join daa_gold d using (date)
+left join price_data using (date)
+left join contract_data using (date)
+left join txns_gold using (date)
+left join gas_gold using (date)
+left join rolling_metrics using (date)
+left join fantom_dex_volumes using (date)
 where true
-{{ ez_metrics_incremental('d.date', backfill_date) }}
-and d.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

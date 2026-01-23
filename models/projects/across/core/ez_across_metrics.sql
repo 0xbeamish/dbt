@@ -32,10 +32,20 @@ with
     bridge_daa as (
         select date, bridge_daa
         from {{ ref("fact_across_bridge_daa") }}
+    ),
+    price_data as ({{ get_coingecko_metrics("across") }}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'bridge_volume',
+                'bridge_flows',
+                'bridge_daa',
+                'price_data'
+            ]
+        ) }}
     )
-    , price_data as ({{ get_coingecko_metrics("across") }})
 select
-    bridge_volume.date as date
+    date_spine.date as date
     , 'across' as artemis_id
 
     --Market Data
@@ -54,14 +64,15 @@ select
     --Token Turnover/Other Data
     , price_data.token_turnover_circulating as token_turnover_circulating
     , price_data.token_turnover_fdv as token_turnover_fdv
-    
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from bridge_volume
-left join bridge_daa on bridge_volume.date = bridge_daa.date
-left join bridge_flows on bridge_volume.date = bridge_flows.date
-left join price_data on bridge_volume.date = price_data.date
-where true 
-{{ ez_metrics_incremental("bridge_volume.date", backfill_date) }}
-and bridge_volume.date < to_date(sysdate())
+from date_spine
+left join bridge_volume using (date)
+left join bridge_daa using (date)
+left join bridge_flows using (date)
+left join price_data using (date)
+where true
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+and date_spine.date < to_date(sysdate())

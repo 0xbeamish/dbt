@@ -32,8 +32,21 @@ with
         select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
         from {{ ref("fact_celo_daily_dex_volumes") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'price_data',
+                'defillama_data',
+                'github_data',
+                'stablecoin_data',
+                'rolling_metrics',
+                'celo_dex_volumes'
+            ]
+        ) }}
+    )
 select
-    fundamental_data.date
+    date_spine.date
     , 'celo' as artemis_id
 
     -- Standardized Metrics
@@ -87,13 +100,14 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join price_data on fundamental_data.date = price_data.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join stablecoin_data on fundamental_data.date = stablecoin_data.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join celo_dex_volumes on fundamental_data.date = celo_dex_volumes.date
+from date_spine
+left join fundamental_data using (date)
+left join price_data using (date)
+left join defillama_data using (date)
+left join github_data using (date)
+left join stablecoin_data using (date)
+left join rolling_metrics using (date)
+left join celo_dex_volumes using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

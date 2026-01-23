@@ -89,8 +89,23 @@ with
         FROM
             {{ ref('fact_rocketpool_token_holders') }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'staked_eth_metrics',
+                'fees_revs_cte',
+                'token_incentives_cte',
+                'outstanding_supply_cte',
+                'treasury_cte',
+                'treasury_native_cte',
+                'net_treasury_cte',
+                'token_holders_cte',
+                'prices_cte'
+            ]
+        ) }}
+    )
 select
-    p.date
+    date_spine.date
     , 'rocketpool' as artemis_id
 
     -- Standardized Metrics
@@ -135,15 +150,16 @@ select
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from prices_cte p
-left join fees_revs_cte f using(date)
-left join staked_eth_metrics using(date)
-left join token_incentives_cte ti using(date)
-left join treasury_cte t using(date)
-left join treasury_native_cte tn using(date)
-left join net_treasury_cte nt using(date)
-left join outstanding_supply_cte os using(date)
-left join token_holders_cte th using(date)
+from date_spine
+left join prices_cte p using (date)
+left join fees_revs_cte f using (date)
+left join staked_eth_metrics using (date)
+left join token_incentives_cte ti using (date)
+left join treasury_cte t using (date)
+left join treasury_native_cte tn using (date)
+left join net_treasury_cte nt using (date)
+left join outstanding_supply_cte os using (date)
+left join token_holders_cte th using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and p.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

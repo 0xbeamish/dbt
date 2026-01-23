@@ -20,29 +20,36 @@
 with
     fundamental_data as (
         select
-            date, 
+            date,
             txns,
-            daa, 
+            daa,
             fees_native
         from {{ ref("fact_frequency_fundamental_metrics") }}
+    ),
+    date_spine as (
+        {{ custom_date_spine(ctes_list=[
+                'fundamental_data'
+            ]
+        ) }}
     )
 select
-    date
+    date_spine.date
     , 'frequency' as artemis_id
 
     -- Standardized Metrics
     -- Usage Metrics
-    , txns as chain_txns
-    , txns
-    , daa as chain_dau
-    , daa as dau
+    , fundamental_data.txns as chain_txns
+    , fundamental_data.txns
+    , fundamental_data.daa as chain_dau
+    , fundamental_data.daa as dau
     -- Cash Flow Metrics
-    , coalesce(fees_native, 0) as fees_native
-    , fees_native as ecosystem_revenue_native
+    , coalesce(fundamental_data.fees_native, 0) as fees_native
+    , fundamental_data.fees_native as ecosystem_revenue_native
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
+from date_spine
+left join fundamental_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

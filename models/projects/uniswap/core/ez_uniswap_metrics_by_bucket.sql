@@ -54,7 +54,7 @@ with
         select
             tvl_by_pool.date,
             tvl_by_pool.version,
-            case 
+            case
                 when tvl_by_pool.tvl < 1e6 then tvl_by_pool.version || ', 0 to 1MM'
                 when tvl_by_pool.tvl < 1e7 then tvl_by_pool.version || ', 1MM to 10MM'
                 when tvl_by_pool.tvl < 1e8 then tvl_by_pool.version || ', 10MM to 100MM'
@@ -72,16 +72,41 @@ with
         left join trading_volume_by_pool using(date, chain, version, pool)
         group by 1, 2, 3
     )
+    , bucket_data as (
+        select
+            date,
+            version,
+            tvl_bucket as bucket,
+            tvl,
+            unique_traders as spot_dau,
+            trading_volume as spot_volume,
+            trading_fees as spot_fees,
+            lp_fee_allocation,
+            revenue,
+            trading_fees as fees
+        from joined
+    )
+    , date_spine as (
+        select
+            d.date
+            , dims.version
+            , dims.bucket
+        from {{ ref('dim_date_spine') }} d
+        cross join (select distinct version, bucket from bucket_data) dims
+        where d.date >= (select min(date) from bucket_data)
+        and d.date < to_date(sysdate())
+    )
+
 select
-    date,
-    version,
-    tvl_bucket as bucket,
-    tvl,
-    unique_traders as spot_dau,
-    trading_volume as spot_volume,
-    trading_fees as spot_fees,
-    lp_fee_allocation as lp_fee_allocation,
-    revenue as revenue,
-    trading_fees as fees
-from joined
-where date < to_date(sysdate())
+    date_spine.date
+    , date_spine.version
+    , date_spine.bucket
+    , bucket_data.tvl
+    , bucket_data.spot_dau
+    , bucket_data.spot_volume
+    , bucket_data.spot_fees
+    , bucket_data.lp_fee_allocation
+    , bucket_data.revenue
+    , bucket_data.fees
+from date_spine
+left join bucket_data using (date, version, bucket)

@@ -9,9 +9,21 @@
     )
 }}
 
+with bitpay_transfers as (
+    select
+        date::date as date,
+        token,
+        sum(transfer_volume) as transfer_volume
+    from {{ ref("fact_bitpay_transfers") }}
+    group by 1, 2
+)
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['bitpay_transfers'], column_name='token') }}
+)
+
 select
-    date::date as date,
-    token,
-    sum(transfer_volume) as transfer_volume
-from {{ ref("fact_bitpay_transfers") }}
-group by 1, 2
+    date_spine.date,
+    date_spine.token,
+    bitpay_transfers.transfer_volume
+from date_spine
+left join bitpay_transfers using (date, token)

@@ -78,14 +78,6 @@ with trading_volume_by_pool as (
     from trading_volume_by_chain
     group by date, chain
 )
-, sushiswap_metric_dates as (
-    -- Use all available data sources as date spine to include chains without token incentives
-    select date, chain from tvl_by_chain
-    union
-    select date, chain from trading_volume_by_chain
-    union
-    select date, chain from {{ ref('fact_sushiswap_token_incentives') }}
-)
 , token_incentives as (
     select
         date,
@@ -94,11 +86,21 @@ with trading_volume_by_pool as (
     from {{ ref('fact_sushiswap_token_incentives') }}
     group by date, chain
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'tvl_by_chain',
+            'trading_volume_by_chain',
+            'token_incentives'
+        ],
+        column_name='chain'
+    ) }}
+)
 
 select
-    sushiswap_metric_dates.date
+    date_spine.date
     , 'sushiswap' as artemis_id
-    , sushiswap_metric_dates.chain
+    , date_spine.chain
 
     --Usage Data
     , trading_volume_by_chain.unique_traders as spot_dau
@@ -122,9 +124,8 @@ select
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
-from sushiswap_metric_dates
+from date_spine
 left join tvl_by_chain using(date, chain)
 left join trading_volume_by_chain using(date, chain)
 left join cashflow_metrics using(date, chain)
 left join token_incentives using(date, chain)
-where sushiswap_metric_dates.date < to_date(sysdate())

@@ -13,14 +13,19 @@ with
     bridge_volume_metrics as (
         select date, chain, inflow, outflow
         from {{ ref("fact_polygon_pos_bridge_bridge_volume") }}
-        where chain is not null
+        
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+            'bridge_volume_metrics'
+        ], column_name='chain') }}
     )
 select
-    date,
+    date_spine.date,
     'polygon' as app,
     'Bridge' as category,
-    chain,
-    inflow,
-    outflow
-from bridge_volume_metrics
-where date < to_date(sysdate())
+    date_spine.chain,
+    bridge_volume_metrics.inflow,
+    bridge_volume_metrics.outflow
+from date_spine
+left join bridge_volume_metrics using (date, chain)

@@ -15,13 +15,20 @@ with
         select date, trading_volume, chain
         from {{ ref("fact_aevo_trading_volume") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=['trading_volume_data'],
+            column_name='chain'
+        ) }}
+    )
+
 select
-    date,
+    date_spine.date,
     'aevo' as artemis_id,
-    chain,
+    date_spine.chain,
 
     --Usage Data
     trading_volume_data.trading_volume as perp_volume
 
-from trading_volume_data
-where date < to_date(sysdate())
+from date_spine
+left join trading_volume_data using (date, chain)

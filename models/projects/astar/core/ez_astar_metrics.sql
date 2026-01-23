@@ -20,16 +20,24 @@
 with
     fundamental_data as (
         select
-            date, 
+            date,
             txns,
-            daa, 
-            fees_native, 
+            daa,
+            fees_native,
             fees_usd
         from {{ ref("fact_astar_fundamental_metrics") }}
     ),
-    price_data as ({{ get_coingecko_metrics("astar") }})
+    price_data as ({{ get_coingecko_metrics("astar") }}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'price_data'
+            ]
+        ) }}
+    )
 select
-    f.date
+    date_spine.date
     , 'astar' as artemis_id
 
     -- Market Data
@@ -39,15 +47,15 @@ select
     , price_data.token_volume
 
     --Chain Data
-    , daa as chain_dau
-    , daa as dau
-    , txns as chain_txns
-    , txns
+    , fundamental_data.daa as chain_dau
+    , fundamental_data.daa as dau
+    , fundamental_data.txns as chain_txns
+    , fundamental_data.txns
 
     --Fee Data
-    , fees_native as fees_native
-    , fees_usd as fees
-    
+    , fundamental_data.fees_native as fees_native
+    , fundamental_data.fees_usd as fees
+
     --Token Turnover/Other Data
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv
@@ -55,8 +63,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data f
-left join price_data using(f.date)
+from date_spine
+left join fundamental_data using (date)
+left join price_data using (date)
 where true
-{{ ez_metrics_incremental("f.date", backfill_date) }}
-and f.date < to_date(sysdate())
+{{ ez_metrics_incremental("date_spine.date", backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -9,11 +9,26 @@
     )
 }}
 
-SELECT
-    date,
-    type as product,
-    dau,
-    volume, 
-    tvl,
-    fees
-FROM {{ ref("fact_meteora_metrics") }}
+with meteora_data as (
+    SELECT
+        date,
+        type as product,
+        dau,
+        volume,
+        tvl,
+        fees
+    FROM {{ ref("fact_meteora_metrics") }}
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['meteora_data'], column_name='product') }}
+)
+
+select
+    date_spine.date
+    , date_spine.product
+    , meteora_data.dau
+    , meteora_data.volume
+    , meteora_data.tvl
+    , meteora_data.fees
+from date_spine
+left join meteora_data using (date, product)

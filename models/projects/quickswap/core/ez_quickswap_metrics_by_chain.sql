@@ -54,10 +54,20 @@ with
         from {{ ref("fact_quickswap_polygon_token_incentives") }}
         group by date, chain
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'tvl_by_chain',
+                'trading_volume_by_chain',
+                'token_incentives'
+            ],
+            column_name='chain'
+        ) }}
+    )
 select
-    tvl_by_chain.date
+    date_spine.date
     , 'quickswap' as artemis_id
-    , tvl_by_chain.chain
+    , date_spine.chain
 
     -- Usage Metrics
 
@@ -79,7 +89,7 @@ select
     -- Token Incentives
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
 
-from tvl_by_chain
+from date_spine
+left join tvl_by_chain using(date, chain)
 left join trading_volume_by_chain using(date, chain)
 left join token_incentives using(date, chain)
-where tvl_by_chain.date < to_date(sysdate())

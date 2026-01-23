@@ -9,9 +9,21 @@
     )
 }}
 
+with holyheld_transfers as (
+    select 
+        date::date as date,
+        token,
+        sum(transfer_volume) as transfer_volume
+    from {{ ref("fact_holyheld_transfers") }}
+    group by 1, 2
+)
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['holyheld_transfers'], column_name='token') }}
+)
+
 select 
-    date::date as date,
-    token,
-    sum(transfer_volume) as transfer_volume
-from {{ ref("fact_holyheld_transfers") }}
-group by 1, 2
+    date_spine.date,
+    date_spine.token,
+    holyheld_transfers.transfer_volume
+from date_spine
+left join holyheld_transfers using (date, token)

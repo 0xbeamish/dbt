@@ -9,6 +9,7 @@
     )
 }}
 
+-- ez_akash_metrics already has a date spine, so we don't need to create one here
 SELECT
     date
     , 'akash' AS chain

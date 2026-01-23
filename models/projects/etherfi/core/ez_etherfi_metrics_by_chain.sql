@@ -20,15 +20,18 @@ with
             amount_restaked_usd_net_change
         from {{ ref('fact_etherfi_restaked_eth_count_with_usd_and_change') }}
     )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=['restaked_eth_metrics'], column_name='chain') }}
+    )
 select
-    restaked_eth_metrics.date
+    date_spine.date
     , 'etherfi' as artemis_id
-    , restaked_eth_metrics.chain
+    , date_spine.chain
 
     --Standardized Metrics
-    , num_restaked_eth as lrt_tvl_native
-    , amount_restaked_usd as lrt_tvl
-    , num_restaked_eth as tvl_native
-    , amount_restaked_usd as tvl
-from restaked_eth_metrics
-where restaked_eth_metrics.date < to_date(sysdate())
+    , restaked_eth_metrics.num_restaked_eth as lrt_tvl_native
+    , restaked_eth_metrics.amount_restaked_usd as lrt_tvl
+    , restaked_eth_metrics.num_restaked_eth as tvl_native
+    , restaked_eth_metrics.amount_restaked_usd as tvl
+from date_spine
+left join restaked_eth_metrics using (date, chain)

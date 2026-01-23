@@ -84,10 +84,23 @@ with
         FROM
             {{ ref('fact_rocketpool_token_holders') }}
     )
+    , date_spine AS (
+        {{ custom_date_spine(
+            ctes_list=[
+                'staked_eth_metrics',
+                'fees_revs_cte',
+                'token_incentives_cte',
+                'treasury_cte',
+                'outstanding_supply_cte',
+                'token_holders_cte'
+            ],
+            column_name='token'
+        ) }}
+    )
 select
-    coalesce(staked_eth_metrics.date, f.date, ti.date, t.date, nt.date, tn.date, os.date, th.date) as date
+    date_spine.date
     , 'rocketpool' as artemis_id
-    , token
+    , date_spine.token
 
     --Standardized Metrics
     --Usage Metrics
@@ -110,15 +123,15 @@ select
     , ti.token_incentives as token_incentives
     , 0 as operating_expenses
     , ti.token_incentives as total_expenses
-    , coalesce(revenue,0) - coalesce(token_incentives,0) as earnings
+    , coalesce(0,0) - coalesce(ti.token_incentives,0) as earnings
     
 
-from staked_eth_metrics
-full join fees_revs_cte f using (date, token)
-full join token_incentives_cte ti using (date, token)
-full join treasury_cte t using (date, token)
-full join treasury_native_cte tn using (date, token)
-full join net_treasury_cte nt using (date, token)
-full join outstanding_supply_cte os using (date, token)
-full join token_holders_cte th using (date, token)
-where coalesce(staked_eth_metrics.date, f.date, ti.date, t.date, nt.date, tn.date, os.date, th.date) < to_date(sysdate())
+from date_spine
+left join staked_eth_metrics using (date, token)
+left join fees_revs_cte f using (date, token)
+left join token_incentives_cte ti using (date, token)
+left join treasury_cte t using (date, token)
+left join treasury_native_cte tn using (date, token)
+left join net_treasury_cte nt using (date, token)
+left join outstanding_supply_cte os using (date, token)
+left join token_holders_cte th using (date, token)

@@ -20,9 +20,15 @@
 with bitflow_tvl as (
     {{ get_defillama_protocol_tvl('bitflow') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'bitflow_tvl'
+        ]
+    ) }}
+)
 
 select
-    bitflow_tvl.date
+    date_spine.date
     , 'bitflow' as artemis_id
     , 'Defillama' as source
 
@@ -32,7 +38,8 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from bitflow_tvl
+from date_spine
+left join bitflow_tvl using (date)
 where true
-{{ ez_metrics_incremental('bitflow_tvl.date', backfill_date) }}
-and bitflow_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

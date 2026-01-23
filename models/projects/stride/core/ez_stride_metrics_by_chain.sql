@@ -12,14 +12,17 @@
 with
     -- Alternative fundamental source from BigQuery, preferred when possible over Snowflake data
     fundamental_data as (select * EXCLUDE date, TO_TIMESTAMP_NTZ(date) AS date from {{ source('PROD_LANDING', 'ez_stride_metrics') }})
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=['fundamental_data'], column_name='chain') }}
+    )
 
 select
-    fundamental_data.date
+    date_spine.date
     , 'stride' as aretmis_id
-    , fundamental_data.chain
+    , date_spine.chain
 
     --Standardized Metrics
-    
+
     --Chain Usage Metrics
     , fundamental_data.dau as chain_dau
     , fundamental_data.dau
@@ -46,9 +49,10 @@ select
     , chain_fees + fundamental_data.protocol_revenue_usd AS fees
     , (yield_generated * .1) as treasury_fee_allocation
     , (yield_generated * .9) as service_fee_allocation
-    , chain_fees as validator_fee_allocation    
-    
+    , chain_fees as validator_fee_allocation
+
     -- Financial Statements
     , fundamental_data.protocol_earnings_usd AS revenue
-    
-from fundamental_data
+
+from date_spine
+left join fundamental_data using (date, chain)

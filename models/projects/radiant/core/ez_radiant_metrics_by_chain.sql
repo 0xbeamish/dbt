@@ -24,10 +24,19 @@ with
     , token_incentives as (
         select date, chain, amount_native, amount_usd from {{ ref("fact_radiant_token_incentives") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'radiant_by_chain',
+                'token_incentives'
+            ],
+            column_name='chain'
+        ) }}
+    )
 select
-    token_incentives.date
+    date_spine.date
     , 'radiant' as artemis_id
-    , token_incentives.chain
+    , date_spine.chain
 
     -- Standardized metrics
     , radiant_by_chain.daily_borrows_usd as lending_loans
@@ -36,7 +45,6 @@ select
     -- Supply data
     , token_incentives.amount_native as gross_emissions_native
     , token_incentives.amount_usd as gross_emissions
-from token_incentives
-left join radiant_by_chain on token_incentives.date = radiant_by_chain.date
-    and token_incentives.chain = radiant_by_chain.chain
-where token_incentives.date < to_date(sysdate())
+from date_spine
+left join radiant_by_chain using (date, chain)
+left join token_incentives using (date, chain)

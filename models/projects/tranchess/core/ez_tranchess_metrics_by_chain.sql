@@ -28,14 +28,19 @@ WITH tvl_by_chain AS (
         tvl
     FROM {{ ref("fact_tranchess_tvl") }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+        'tvl_by_chain'
+    ], column_name='chain') }}
+)
 
 SELECT
-    date,
-    chain,
+    date_spine.date,
+    date_spine.chain,
     'tranchess' AS artemis_id,
-    tvl,
+    tvl_by_chain.tvl,
     SYSDATE() AS created_on,
     SYSDATE() AS modified_on
-FROM tvl_by_chain
-WHERE date < TO_DATE(SYSDATE())
-ORDER BY date DESC, chain
+FROM date_spine
+LEFT JOIN tvl_by_chain using (date, chain)
+ORDER BY date_spine.date DESC, date_spine.chain

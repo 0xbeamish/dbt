@@ -9,7 +9,7 @@
 }}
 
 with lending_metrics as (
-    SELECT 
+    SELECT
         date
         , CASE WHEN symbol = 'SOL' THEN 'SOL'
             WHEN symbol = 'USDC' THEN 'USDC'
@@ -26,12 +26,16 @@ with lending_metrics as (
     FROM {{ ref("agg_kamino_metrics_by_token_daily") }}
     GROUP BY 1, 2
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['lending_metrics'], column_name='token_type') }}
+)
 
-SELECT 
-    date,
-    token_type,
-    borrow_tvl as lending_loans,
-    deposit_tvl as lending_deposits,
-    tvl,
-    interest_fees_accrued as lending_fees
-FROM lending_metrics
+SELECT
+    date_spine.date,
+    date_spine.token_type,
+    lending_metrics.borrow_tvl as lending_loans,
+    lending_metrics.deposit_tvl as lending_deposits,
+    lending_metrics.tvl,
+    lending_metrics.interest_fees_accrued as lending_fees
+FROM date_spine
+LEFT JOIN lending_metrics using (date, token_type)

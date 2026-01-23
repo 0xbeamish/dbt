@@ -34,9 +34,20 @@ with
     , dex_volumes as ({{ get_defillama_metrics("multiversx") }})
     , tvl as ({{ get_defillama_metrics("elrond") }})
     , price_data as ({{ get_coingecko_metrics("elrond-erd-2") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'github_data',
+                'dex_volumes',
+                'tvl',
+                'price_data'
+            ]
+        ) }}
+    )
 
 select
-    f.date
+    date_spine.date
     , 'multiversx' as artemis_id
     -- Standardized Metrics
     -- Market Data
@@ -69,11 +80,12 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data f
-left join github_data using (f.date)
-left join dex_volumes dfl using (f.date)
-left join tvl using (f.date)
-left join price_data using (f.date)
+from date_spine
+left join fundamental_data f using (date)
+left join github_data using (date)
+left join dex_volumes dfl using (date)
+left join tvl using (date)
+left join price_data using (date)
 where true
-{{ ez_metrics_incremental('f.date', backfill_date) }}
-and f.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

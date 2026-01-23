@@ -28,17 +28,28 @@ with
         where lower(symbol) = 'usdc'  -- Only USDC balances are counted per requirement
         group by date, chain
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'trading_volume_data',
+                'unique_traders_data',
+                'vault_data'
+            ],
+            column_name='chain'
+        ) }}
+    )
+
 select
-    date
+    date_spine.date
     , 'avantis' as app
     , 'DeFi' as category
-    , chain
+    , date_spine.chain
 
     -- Standardized metrics
     , trading_volume as perp_volume
     , unique_traders as perp_dau
     , tvl
-from unique_traders_data
+from date_spine
+left join unique_traders_data using(date, chain)
 left join trading_volume_data using(date, chain)
 left join vault_data using(date, chain)
-where date < to_date(sysdate())

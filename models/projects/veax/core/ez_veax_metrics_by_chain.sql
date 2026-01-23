@@ -12,16 +12,22 @@
 with veax_tvl as (
     {{ get_defillama_protocol_tvl('veax') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'veax_tvl'
+        ]
+    ) }}
+)
 
 select
-    veax_tvl.date
+    date_spine.date
     , 'veax' as artemis_id
     , 'near' as chain
 
-    -- Standardized Metrics    
-    
+    -- Standardized Metrics
+
     -- Usage Data
     , veax_tvl.tvl as tvl
 
-from veax_tvl
-where veax_tvl.date < to_date(sysdate())
+from date_spine
+left join veax_tvl using (date)

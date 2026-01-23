@@ -12,7 +12,7 @@
 with open_interest_data as (
     {{ get_cex_futures_oi_metrics_by_token("bybit") }}
 )
-,flattened_json AS (
+, flattened_json AS (
     SELECT
         t.extraction_date as date,
         f.value:exchange::STRING as exchange,
@@ -29,18 +29,37 @@ with open_interest_data as (
         AVG(funding_rate) AS funding_rate
     FROM flattened_json
     WHERE exchange = 'bybit'
-    GROUP BY 1,2,3
+    GROUP BY 1, 2, 3
 )
+, combined_data as (
+    select
+        open_interest_data.date
+        , open_interest_data.market
+        , open_interest_data.token
+        , open_interest_data.open_interest
+        , funding_rates.funding_rate
+    from open_interest_data
+    left join funding_rates using (date, token)
+)
+, date_spine as (
+    select
+        d.date
+        , dims.market
+        , dims.token
+    from {{ ref('dim_date_spine') }} d
+    cross join (select distinct market, token from combined_data) dims
+    where d.date >= (select min(date) from combined_data)
+    and d.date < to_date(sysdate())
+)
+
 select
-    date
+    date_spine.date
     , 'bybit' as artemis_id
-    , market
-    , token as token
+    , date_spine.market
+    , date_spine.token
 
     -- Usage data
-    , open_interest
-    , funding_rate
-from open_interest_data
-left join funding_rates using (date, token)
-where true
-    and date < to_date(sysdate())
+    , combined_data.open_interest
+    , combined_data.funding_rate
+from date_spine
+left join combined_data using (date, market, token)

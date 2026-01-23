@@ -139,9 +139,24 @@ with
             and lower(cg.chain) = lower(t1.chain)
         group by 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'aave_key_lending_metrics',
+                'aave_flashloan_fees',
+                'liquidation_data',
+                'aave_ecosystem_incentives',
+                'treasury',
+                'dao_trading_revenue',
+                'safety_incentives',
+                'gho_treasury_revenue'
+            ],
+            column_name='symbol'
+        ) }}
+    )
 select
-    aave_key_lending_metrics.date
-    , upper(coalesce(symbol, 'Other')) as token -- some tokens don't have a symbol in coingecko
+    date_spine.date
+    , upper(coalesce(date_spine.symbol, 'Other')) as token -- some tokens don't have a symbol in coingecko
 
     -- Standardized metrics
     , coalesce(interest_rate_fees_nominal, 0) as interest_rate_fees_native
@@ -200,7 +215,8 @@ select
     -- APY
     , lend_apy
     , borrow_apy
-from aave_key_lending_metrics
+from date_spine
+left join aave_key_lending_metrics using (date, symbol)
 left join aave_flashloan_fees using (date, symbol)
 left join liquidation_data using (date, symbol)
 left join aave_ecosystem_incentives using (date, symbol)
@@ -208,4 +224,3 @@ left join dao_trading_revenue using (date, symbol)
 left join safety_incentives using (date, symbol)
 left join gho_treasury_revenue using (date, symbol)
 left join treasury using (date, symbol)
-where aave_key_lending_metrics.date < to_date(sysdate())

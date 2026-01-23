@@ -29,6 +29,7 @@ with price_data as (
         , volume
     from {{ ref('fact_saros_fundamental_metrics') }}
     where type = 'Saros AMM'
+    qualify row_number() over (partition by date order by date desc) = 1 -- needed to dedupe because it was causing issues when running the model
 )
 , saros_dlmm_fundamental_data as (
     select
@@ -39,6 +40,7 @@ with price_data as (
         , volume
     from {{ ref('fact_saros_fundamental_metrics') }}
     where type = 'Saros DLMM'
+    qualify row_number() over (partition by date order by date desc) = 1 -- needed to dedupe because it was causing issues when running the model
 )
 , saros_fundamental_data as (
     select
@@ -58,8 +60,19 @@ with price_data as (
         , circulating_supply_native
     from {{ ref('fact_saros_supply_data') }}
 )
-select 
-    date
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'saros_amm_fundamental_data',
+            'saros_dlmm_fundamental_data',
+            'saros_fundamental_data',
+            'supply_data',
+            'price_data'
+        ]
+    ) }}
+)
+select
+    date_spine.date
 
     -- Market Data
     , price
@@ -89,10 +102,12 @@ select
      -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from price_data
+from date_spine
+left join price_data using (date)
 left join saros_fundamental_data saros_data using (date)
 left join saros_amm_fundamental_data saros_amm_data using (date)
 left join saros_dlmm_fundamental_data saros_dlmm_data using (date)
 left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}
+{{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=2) }}
+and date_spine.date < to_date(sysdate())

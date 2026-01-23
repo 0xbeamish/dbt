@@ -24,13 +24,21 @@ with hardcoded_vals as (
             (date '2025-11-30', 431881634)
         ) as hardcoded_vals(date, lending_loans)
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'hardcoded_vals'
+        ]
+    ) }}
+)
+
 SELECT
-    date
+    date_spine.date
     , 'intain' as artemis_id
-    , lending_loans
+    , hardcoded_vals.lending_loans
     , sysdate() as created_on
     , sysdate() as modified_on
-from hardcoded_vals
+from date_spine
+left join hardcoded_vals using (date)
 where true
-{{ ez_metrics_incremental('hardcoded_vals.date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

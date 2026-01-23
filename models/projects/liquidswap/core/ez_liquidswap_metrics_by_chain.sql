@@ -12,16 +12,22 @@
 with liquidswap_tvl as (
     {{ get_defillama_protocol_tvl('liquidswap') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'liquidswap_tvl'
+        ]
+    ) }}
+)
 
 select
-    liquidswap_tvl.date
+    date_spine.date
     , 'liquidswap' as artemis_id
     , 'aptos' as chain
 
     -- Standardized Metrics
-    
+
     -- Usage Data
     , liquidswap_tvl.tvl
-    
-from liquidswap_tvl
-where liquidswap_tvl.date < to_date(sysdate())
+
+from date_spine
+left join liquidswap_tvl using (date)

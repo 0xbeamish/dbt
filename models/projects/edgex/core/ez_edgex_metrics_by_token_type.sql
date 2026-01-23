@@ -159,12 +159,15 @@ WITH trading_data AS (
     group by date, token_type
 )
 
-select
-    date
-    , token_type
-    , perp_txns
-    , perp_volume
-    , open_interest
-from combined_data_by_token_group
-order by date, token_type
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['combined_data_by_token_group'], column_name='token_type') }}
+)
 
+select
+    date_spine.date
+    , date_spine.token_type
+    , combined_data_by_token_group.perp_txns
+    , combined_data_by_token_group.perp_volume
+    , combined_data_by_token_group.open_interest
+from date_spine
+left join combined_data_by_token_group using (date, token_type)

@@ -73,9 +73,30 @@ with
             , fee_usd
         from {{ ref("fact_near_intents_base_fees") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'market_metrics',
+                'defillama_data',
+                'revenue_data',
+                'github_data',
+                'contract_data',
+                'p2p_metrics',
+                'rolling_metrics',
+                'da_metrics',
+                'near_dex_volumes',
+                'application_fees',
+                'near_supply_data',
+                'near_intents_volume',
+                'near_intent_fees',
+                'near_intents_base_fees'
+            ]
+        ) }}
+    )
 
 select
-    fundamental_data.date
+    date_spine.date
     , 'near' as artemis_id
     
     -- Standardized Metrics
@@ -152,21 +173,22 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join market_metrics on fundamental_data.date = market_metrics.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join revenue_data on fundamental_data.date = revenue_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join contract_data on fundamental_data.date = contract_data.date
-left join p2p_metrics on fundamental_data.date = p2p_metrics.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join da_metrics on fundamental_data.date = da_metrics.date
-left join near_dex_volumes on fundamental_data.date = near_dex_volumes.date
-left join application_fees on fundamental_data.date = application_fees.date
-left join near_supply_data on fundamental_data.date = near_supply_data.date
-left join near_intents_volume on fundamental_data.date = near_intents_volume.date
-left join near_intent_fees on fundamental_data.date = near_intent_fees.date
-left join near_intents_base_fees on fundamental_data.date = near_intents_base_fees.date
+from date_spine
+left join fundamental_data using (date)
+left join market_metrics using (date)
+left join defillama_data using (date)
+left join revenue_data using (date)
+left join github_data using (date)
+left join contract_data using (date)
+left join p2p_metrics using (date)
+left join rolling_metrics using (date)
+left join da_metrics using (date)
+left join near_dex_volumes using (date)
+left join application_fees using (date)
+left join near_supply_data using (date)
+left join near_intents_volume using (date)
+left join near_intent_fees using (date)
+left join near_intents_base_fees using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

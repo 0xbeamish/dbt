@@ -14,9 +14,11 @@
     )
  }}
 
+{% set backfill_date = var("backfill_date", None) %}
+
 with
     letsbonk as (
-        SELECT 
+        SELECT
             date,
             bonk_burned,
             dau,
@@ -24,24 +26,33 @@ with
             volume,
             fees
         FROM {{ ref('fact_bonkbot_metrics') }}
+    ),
+    date_spine as (
+        {{ custom_date_spine(ctes_list=[
+                'letsbonk'
+            ]
+        ) }}
     )
 select
-    date
+    date_spine.date
     , 'bonkbot' as artemis_id
 
     -- Usage Data
-    , dau
-    , txns
-    , volume
+    , letsbonk.dau
+    , letsbonk.txns
+    , letsbonk.volume
 
     -- Fee Data
-    , fees
+    , letsbonk.fees
 
     -- Financial Statements
-    , bonk_burned as burns_native
+    , letsbonk.bonk_burned as burns_native
 
     -- timestamp columns
     , sysdate() as created_on
-    , sysdate() as modified_on    
-from letsbonk
-where letsbonk.date < to_date(sysdate())
+    , sysdate() as modified_on
+from date_spine
+left join letsbonk using (date)
+where true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

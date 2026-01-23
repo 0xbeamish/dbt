@@ -10,10 +10,22 @@
     )
 }}
 
+with raydium_volumes as (
+    SELECT 
+        date
+        , token
+        , SUM(dex_volumes) AS spot_volume
+    FROM {{ ref("fact_xstocks_agg_volumes") }}
+    WHERE application_id = 'raydium'
+    GROUP BY 1, 2
+)
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['raydium_volumes'], column_name='token') }}
+)
+
 SELECT 
-    date
-    , token
-    , SUM(dex_volumes) AS spot_volume
-FROM {{ ref("fact_xstocks_agg_volumes") }}
-WHERE application_id = 'raydium'
-GROUP BY 1, 2
+    date_spine.date
+    , date_spine.token
+    , raydium_volumes.spot_volume
+FROM date_spine
+LEFT JOIN raydium_volumes using (date, token)

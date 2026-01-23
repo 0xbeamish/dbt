@@ -224,60 +224,84 @@ with
         from {{ ref("fact_chainlink_supply")}}
     )
 
+, date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'orc_fees_data',
+                'fm_fees_data',
+                'automation_fees_data',
+                'ccip_fees_data',
+                'vrf_fees_data',
+                'direct_fees_data',
+                'staking_incentives_data',
+                'treasury_data',
+                'token_turnover_metrics',
+                'issued_supply_metrics',
+                'price_data',
+                'token_holder_data',
+                'daily_txns_data',
+                'dau_data',
+                'revenue',
+                'supply_data'
+            ]
+        ) }}
+    )
+
 select
-    date
+    date_spine.date
     , 'chainlink' as artemis_id
 
     -- Standardized Metrics
     -- Market Metrics
-    , price
-    , market_cap
-    , fdmc
-    , token_volume
+    , price_data.price
+    , price_data.market_cap
+    , price_data.fdmc
+    , token_turnover_metrics.token_volume
 
     -- Usage Metrics
-    , dau as oracle_dau
-    , dau
-    , daily_txns as oracle_txns
-    , daily_txns as txns
+    , dau_data.dau as oracle_dau
+    , dau_data.dau
+    , daily_txns_data.daily_txns as oracle_txns
+    , daily_txns_data.daily_txns as txns
 
     -- Fee Metrics
-    , automation_fees
-    , ccip_fees
-    , vrf_fees
-    , direct_fees
-    , ocr_fees
-    , fm_fees
-    , coalesce(automation_fees, 0) + coalesce(ccip_fees,0) + coalesce(vrf_fees, 0) + coalesce(direct_fees, 0) + coalesce(fm_fees, 0) + coalesce(ocr_fees, 0) as fees
-    , coalesce(automation_fees, 0) + coalesce(ccip_fees,0) + coalesce(vrf_fees, 0) + coalesce(direct_fees, 0) + coalesce(fm_fees, 0) + coalesce(ocr_fees, 0) as service_fee_allocation
-    
+    , automation_fees_data.automation_fees
+    , ccip_fees_data.ccip_fees
+    , vrf_fees_data.vrf_fees
+    , direct_fees_data.direct_fees
+    , orc_fees_data.ocr_fees
+    , fm_fees_data.fm_fees
+    , coalesce(automation_fees_data.automation_fees, 0) + coalesce(ccip_fees_data.ccip_fees,0) + coalesce(vrf_fees_data.vrf_fees, 0) + coalesce(direct_fees_data.direct_fees, 0) + coalesce(fm_fees_data.fm_fees, 0) + coalesce(orc_fees_data.ocr_fees, 0) as fees
+    , coalesce(automation_fees_data.automation_fees, 0) + coalesce(ccip_fees_data.ccip_fees,0) + coalesce(vrf_fees_data.vrf_fees, 0) + coalesce(direct_fees_data.direct_fees, 0) + coalesce(fm_fees_data.fm_fees, 0) + coalesce(orc_fees_data.ocr_fees, 0) as service_fee_allocation
+
     -- Financial Metrics
     , coalesce(revenue.amount, 0) as passive_revenue
-    , coalesce(automation_fees, 0) + coalesce(ccip_fees,0) + coalesce(vrf_fees, 0) + coalesce(direct_fees, 0) + coalesce(fm_fees, 0) + coalesce(ocr_fees, 0) as active_revenue
-    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) as revenue
-    , coalesce(token_incentives, 0) as token_incentives
-    , coalesce(passive_revenue, 0) + coalesce(active_revenue, 0) - coalesce(token_incentives, 0) as earnings -- TODO: add in treasury revenue
+    , coalesce(automation_fees_data.automation_fees, 0) + coalesce(ccip_fees_data.ccip_fees,0) + coalesce(vrf_fees_data.vrf_fees, 0) + coalesce(direct_fees_data.direct_fees, 0) + coalesce(fm_fees_data.fm_fees, 0) + coalesce(orc_fees_data.ocr_fees, 0) as active_revenue
+    , coalesce(revenue.amount, 0) + coalesce(automation_fees_data.automation_fees, 0) + coalesce(ccip_fees_data.ccip_fees,0) + coalesce(vrf_fees_data.vrf_fees, 0) + coalesce(direct_fees_data.direct_fees, 0) + coalesce(fm_fees_data.fm_fees, 0) + coalesce(orc_fees_data.ocr_fees, 0) as revenue
+    , coalesce(staking_incentives_data.token_incentives, 0) as token_incentives
+    , coalesce(revenue.amount, 0) + coalesce(automation_fees_data.automation_fees, 0) + coalesce(ccip_fees_data.ccip_fees,0) + coalesce(vrf_fees_data.vrf_fees, 0) + coalesce(direct_fees_data.direct_fees, 0) + coalesce(fm_fees_data.fm_fees, 0) + coalesce(orc_fees_data.ocr_fees, 0) - coalesce(staking_incentives_data.token_incentives, 0) as earnings -- TODO: add in treasury revenue
 
     -- Treasury Metrics
-    , treasury_usd as treasury
-    , treasury_link as treasury_native
+    , treasury_data.treasury_usd as treasury
+    , treasury_data.treasury_link as treasury_native
 
     -- Supply Metrics
-    , premine_unlocks_native
+    , supply_data.premine_unlocks_native
     , issued_supply_metrics.max_supply_native
     , issued_supply_metrics.total_supply_native
     , issued_supply_metrics.issued_supply_native as outstanding_supply_native
     , issued_supply_metrics.circulating_supply_native
 
     -- Other Metrics
-    , token_turnover_circulating
-    , token_turnover_fdv
-    , tokenholder_count
+    , token_turnover_metrics.token_turnover_circulating
+    , token_turnover_metrics.token_turnover_fdv
+    , token_holder_data.tokenholder_count
 
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fm_fees_data
+from date_spine
+left join fm_fees_data using (date)
 left join orc_fees_data using (date)
 left join automation_fees_data using (date)
 left join ccip_fees_data using (date)
@@ -294,5 +318,5 @@ left join supply_data using (date)
 left join issued_supply_metrics using (date)
 left join revenue using (date)
 where true
-{{ ez_metrics_incremental('fm_fees_data.date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

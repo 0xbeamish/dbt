@@ -18,19 +18,30 @@ with
        select *
        from {{ ref("fact_fraxswap_ethereum_tvl_by_pool") }}
     )
+    , all_data as (
+        select date, chain, version, pool, token_0, token_0_symbol, token_1, token_1_symbol from tvl_by_pool
+        union
+        select date, chain, version, pool, token_0, token_0_symbol, token_1, token_1_symbol from trading_volume_pool
+    )
+    , date_spine as (
+        select date_spine.date, dimensions.chain, dimensions.version, dimensions.pool, dimensions.token_0, dimensions.token_0_symbol, dimensions.token_1, dimensions.token_1_symbol
+        from {{ ref('dim_date_spine') }} date_spine
+        cross join (select distinct chain, version, pool, token_0, token_0_symbol, token_1, token_1_symbol from all_data) dimensions
+        where date_spine.date >= (select min(date) from all_data)
+    )
 select
-    tvl_by_pool.date
+    date_spine.date
     , 'frax' as artemis_id
-    , tvl_by_pool.chain
-    , tvl_by_pool.version
-    , tvl_by_pool.pool
-    , tvl_by_pool.token_0
-    , tvl_by_pool.token_0_symbol
-    , tvl_by_pool.token_1
-    , tvl_by_pool.token_1_symbol
+    , date_spine.chain
+    , date_spine.version
+    , date_spine.pool
+    , date_spine.token_0
+    , date_spine.token_0_symbol
+    , date_spine.token_1
+    , date_spine.token_1_symbol
 
     -- Standardized Metrics
-    
+
     -- Usage/Sector Metrics
     , trading_volume_pool.unique_traders as spot_dau
     , trading_volume_pool.trading_volume as spot_volume
@@ -44,6 +55,6 @@ select
     -- Other Metrics
     , trading_volume_pool.gas_cost_native
     , trading_volume_pool.gas_cost_usd as gas_cost
-from tvl_by_pool
+from date_spine
+left join tvl_by_pool using(date, chain, version, pool)
 left join trading_volume_pool using(date, chain, version, pool)
-where tvl_by_pool.date < to_date(sysdate())

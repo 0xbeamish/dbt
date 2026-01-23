@@ -47,11 +47,23 @@ with txns_data as (
     from {{ ref("fact_wormhole_supply_data") }}
 )
 , market_metrics as ({{ get_coingecko_metrics("wormhole") }})
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'txns_data',
+            'daa',
+            'bridge_volume',
+            'bridge_flows',
+            'supply_data',
+            'market_metrics'
+        ]
+    ) }}
+)
 
 select
-    coalesce(txns_data.date, daa.date) as date
+    date_spine.date
     , 'wormhole' as artemis_id
-    
+
     -- Standardized Metrics
 
     -- Market Data
@@ -85,12 +97,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from txns_data
-left join daa on txns_data.date = daa.date
-left join bridge_volume on txns_data.date = bridge_volume.date
-left join bridge_flows on txns_data.date = bridge_flows.date
-left join market_metrics on txns_data.date = market_metrics.date
-left join supply_data on txns_data.date = supply_data.date
+from date_spine
+left join txns_data using (date)
+left join daa using (date)
+left join bridge_volume using (date)
+left join bridge_flows using (date)
+left join market_metrics using (date)
+left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('txns_data.date', backfill_date) }}
-and coalesce(txns_data.date, daa.date) < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

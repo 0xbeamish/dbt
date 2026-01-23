@@ -30,8 +30,18 @@ with
     , github_data as ({{ get_github_metrics("fuse") }})
     , defillama_data as ({{ get_defillama_metrics("fuse") }})
     , market_metrics as ({{ get_coingecko_metrics("fuse-network-token") }})
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'github_data',
+                'defillama_data',
+                'market_metrics'
+            ]
+        ) }}
+    )
 select
-    fundamental_data.date
+    date_spine.date
     , 'fuse' as artemis_id
     
     -- Standardized Metrics
@@ -68,10 +78,11 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
+from date_spine
+left join fundamental_data using (date)
 left join github_data using (date)
 left join defillama_data using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

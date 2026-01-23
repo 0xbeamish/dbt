@@ -10,19 +10,24 @@
 }}
 
 with nova_dex_volumes as (
-    select date, daily_volume as dex_volumes
+    select date, 'solana' as chain, daily_volume as dex_volumes
     from {{ ref("fact_nova_daily_dex_volumes") }}
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+        'nova_dex_volumes'
+    ], column_name='chain') }}
 )
 
 select
-    nova_dex_volumes.date
+    date_spine.date
     , 'nova' as artemis_id
-    , 'solana' as chain
+    , date_spine.chain
 
     -- Standardized Metrics
 
     -- Usage Data
     , nova_dex_volumes.dex_volumes as spot_volume
 
-from nova_dex_volumes   
-where nova_dex_volumes.date < to_date(sysdate())
+from date_spine
+left join nova_dex_volumes using (date, chain)

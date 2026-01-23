@@ -23,9 +23,17 @@ with liquidswap_tvl as (
 , market_metrics as (
     {{ get_coingecko_metrics('pontem-liquidswap') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'liquidswap_tvl',
+            'market_metrics'
+        ]
+    ) }}
+)
 
 select
-    liquidswap_tvl.date
+    date_spine.date
     , 'liquidswap' as artemis_id
 
     -- Standardized Metrics
@@ -46,8 +54,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from liquidswap_tvl
+from date_spine
+left join liquidswap_tvl using (date)
 left join market_metrics using (date)
 where true
-{{ ez_metrics_incremental('liquidswap_tvl.date', backfill_date) }}
-and liquidswap_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

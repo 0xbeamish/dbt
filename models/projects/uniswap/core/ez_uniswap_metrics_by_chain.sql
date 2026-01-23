@@ -137,26 +137,37 @@ with
         GROUP BY 1,2
     )
     , metrics_by_chain AS (
-        SELECT 
-            date, 
-            CASE 
+        SELECT
+            date,
+            CASE
                 WHEN LOWER(chain) IN ('bsc', 'binance') THEN 'bsc'
                 WHEN LOWER(chain) IN ('avalanche_c') THEN 'avalanche'
                 WHEN LOWER(chain) = 'world chain' THEN 'worldchain'
                 ELSE LOWER(chain)
-            END AS chain, 
-            SUM(volume) AS volume, 
-            SUM(fees) AS fees, 
+            END AS chain,
+            SUM(volume) AS volume,
+            SUM(fees) AS fees,
             SUM(dau) AS dau,
             SUM(lp_fee_allocation) as lp_fee_allocation,
             SUM(revenue) as revenue
         FROM metrics_union
         GROUP BY 1,2
     )
+    , date_spine AS (
+        {{ custom_date_spine(
+            ctes_list=[
+                'tvl_by_chain',
+                'metrics_by_chain',
+                'token_incentives_cte',
+                'treasury_cte'
+            ],
+            column_name='chain'
+        ) }}
+    )
 select
-    tvl_by_chain.date
+    date_spine.date
     , 'uniswap' as artemis_id
-    , tvl_by_chain.chain
+    , date_spine.chain
 
     --Usage Data
     , metrics_by_chain.dau as spot_dau
@@ -182,11 +193,11 @@ select
     , net_treasury_value as net_treasury
     , own_token_treasury as own_token_treasury
 
-from tvl_by_chain
+from date_spine
+left join tvl_by_chain using(date, chain)
 left join token_incentives_cte using(date, chain)
 left join treasury_cte using(date, chain)
 left join treasury_native_cte using(date, chain)
 left join net_treasury_cte using(date, chain)
 left join metrics_by_chain using(date, chain)
-where tvl_by_chain.date < to_date(sysdate())
 order by 1 desc

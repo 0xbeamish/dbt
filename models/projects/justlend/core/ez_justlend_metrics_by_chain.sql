@@ -8,14 +8,29 @@
     )
 }}
 
+with justlend_data as (
+    SELECT
+        date
+        , artemis_id
+        , lending_loans
+        , lending_deposits
+        , lending_loan_capacity
+        , lending_tvl
+        , tvl
+    FROM {{ ref("ez_justlend_metrics") }}
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['justlend_data']) }}
+)
+
 SELECT
-    date
-    , artemis_id
+    date_spine.date
+    , justlend_data.artemis_id
     , 'tron' AS chain
-    , lending_loans
-    , lending_deposits
-    , lending_loan_capacity
-    , lending_tvl
-    , tvl
-FROM {{ ref("ez_justlend_metrics") }}
-WHERE date < to_date(sysdate())
+    , justlend_data.lending_loans
+    , justlend_data.lending_deposits
+    , justlend_data.lending_loan_capacity
+    , justlend_data.lending_tvl
+    , justlend_data.tvl
+FROM date_spine
+LEFT JOIN justlend_data using (date)

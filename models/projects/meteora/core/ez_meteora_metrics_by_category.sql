@@ -9,8 +9,8 @@
     )
 }}
 
-WITH base AS (
-  SELECT 
+with base as (
+  SELECT
     date,
     OBJECT_CONSTRUCT(
       'protocol', protocol_fees,
@@ -21,11 +21,22 @@ WITH base AS (
     ) AS fee_obj
   FROM {{ ref('fact_meteora_metrics') }}
 )
-SELECT
-  date,
-  f.key::string   AS category,
-  SUM(f.value)::float AS fees
-FROM base, LATERAL FLATTEN(input => fee_obj) f
-WHERE f.value IS NOT NULL
-GROUP BY 1, 2
-ORDER BY 1, 2
+, category_data as (
+    SELECT
+      date,
+      f.key::string   AS category,
+      SUM(f.value)::float AS fees
+    FROM base, LATERAL FLATTEN(input => fee_obj) f
+    WHERE f.value IS NOT NULL
+    GROUP BY 1, 2
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['category_data'], column_name='category') }}
+)
+
+select
+    date_spine.date
+    , date_spine.category
+    , category_data.fees
+from date_spine
+left join category_data using (date, category)

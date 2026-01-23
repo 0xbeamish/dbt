@@ -31,11 +31,17 @@ with
         from benqi_by_market
         group by 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=['benqi_by_chain'],
+            column_name='chain'
+        ) }}
+    )
 
 select
-    benqi_by_chain.date
+    date_spine.date
     , 'benqi_finance' as artemis_id
-    , benqi_by_chain.chain
+    , date_spine.chain
 
     -- Standardized Metrics
     -- Usage Data
@@ -49,5 +55,5 @@ select
 
     -- Financial Metrics
     , benqi_by_chain.reserve_factor_fees as revenue
-from benqi_by_chain
-where benqi_by_chain.date < to_date(sysdate())
+from date_spine
+left join benqi_by_chain using (date, chain)

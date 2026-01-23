@@ -31,14 +31,24 @@ WITH
         WHERE net_shares_tokenized > 0
         GROUP BY 1, 2
     )
+    , date_spine AS (
+        {{ custom_date_spine(
+            ctes_list=[
+                'mints_burns',
+                'number_of_tokens'
+            ],
+            column_name='token'
+        ) }}
+    )
 SELECT 
-    mb.date -- Date spine is already in the mints_burns table
-    , mb.token
-    , mb.tokenized_market_cap
-    , mb.tokenized_market_cap_net_change
-    , mb.net_shares_tokenized
-    , mb.net_shares_added
-    , mb.net_tokenization
-    , nt.num_of_tokens
-FROM mints_burns mb
-LEFT JOIN number_of_tokens nt USING (date, token)
+    date_spine.date
+    , date_spine.token
+    , mints_burns.tokenized_market_cap
+    , mints_burns.tokenized_market_cap_net_change
+    , mints_burns.net_shares_tokenized
+    , mints_burns.net_shares_added
+    , mints_burns.net_tokenization
+    , number_of_tokens.num_of_tokens
+FROM date_spine
+LEFT JOIN mints_burns USING (date, token)
+LEFT JOIN number_of_tokens USING (date, token)

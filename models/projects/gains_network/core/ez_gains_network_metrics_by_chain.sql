@@ -9,33 +9,36 @@
     )
 }}
 
-with 
+with
     gains_data as (
         with agg as (
             select date, sum(trading_volume) as trading_volume, sum(unique_traders) as unique_traders, chain
             from {{ ref("fact_gains_trading_volume_unique_traders") }}
-            where chain is not null
+            
             group by date, chain
             UNION ALL
             SELECT date, sum(trading_volume) as trading_volume, sum(unique_traders) as unique_traders, chain
             from {{ ref("fact_gains_data_v8_v9") }}
-            where chain is not null
+            
             group by date, chain
         )
         select date, sum(trading_volume) as trading_volume, sum(unique_traders) as unique_traders, chain
         from agg
         group by date, chain
+    ),
+    date_spine as (
+        {{ custom_date_spine(ctes_list=['gains_data'], column_name='chain') }}
     )
 
 select
-    date
+    date_spine.date
     , 'gains-network' as app
     , 'DeFi' as category
-    , chain
-    , trading_volume
-    , unique_traders
+    , date_spine.chain
+    , gains_data.trading_volume
+    , gains_data.unique_traders
     -- standardize metrics
-    , trading_volume as perp_volume
-    , unique_traders as perp_dau
-from gains_data
-where date < to_date(sysdate())
+    , gains_data.trading_volume as perp_volume
+    , gains_data.unique_traders as perp_dau
+from date_spine
+left join gains_data using (date, chain)

@@ -8,32 +8,40 @@
         tags=["ez_metrics"],
     )
 }}
-with
-    fundamental_data as (
-        select
+
+WITH
+    fundamental_data AS (
+        SELECT
             date
             , txns
             , daa
             , fees_native
-            , fees_usd as fees
-        from {{ ref("fact_hydration_fundamental_metrics") }}
+            , fees_usd AS fees
+        FROM {{ ref("fact_hydration_fundamental_metrics") }}
     )
-select
-    fundamental_data.date
-    , 'hydration' as artemis_id
-    , 'hydration' as chain
-   
+    , date_spine AS (
+        SELECT date
+        FROM {{ ref("dim_date_spine") }}
+        WHERE date >= (SELECT MIN(date) FROM fundamental_data)
+            AND date < TO_DATE(SYSDATE())
+    )
+
+SELECT
+    date_spine.date
+    , 'hydration' AS artemis_id
+    , 'hydration' AS chain
+
     -- Standardized Metrics
 
     -- Usage Data
-    , fundamental_data.daa as chain_dau
-    , fundamental_data.daa as dau
-    , fundamental_data.txns as chain_txns
-    , fundamental_data.txns as txns
+    , fundamental_data.daa AS chain_dau
+    , fundamental_data.daa AS dau
+    , fundamental_data.txns AS chain_txns
+    , fundamental_data.txns AS txns
 
     -- Fee Data
-    , fundamental_data.fees_native as fees_native
-    , fundamental_data.fees as fees
-    
-from fundamental_data 
-where fundamental_data.date < to_date(sysdate())
+    , fundamental_data.fees_native AS fees_native
+    , fundamental_data.fees AS fees
+
+FROM date_spine
+LEFT JOIN fundamental_data USING (date)

@@ -17,21 +17,39 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
+with
+    ostium_data as (
+        select
+            date
+            , trades
+            , traders
+            , markets
+            , volume_usd
+            , total_fees
+        from {{ ref("fact_ostium_metrics") }}
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+                'ostium_data'
+            ]
+        ) }}
+    )
 select
-    date
+    date_spine.date
     --Standardized Metrics
     --Usage Metrics
-    , coalesce(trades, 0) as perp_txns
-    , coalesce(traders, 0) as perp_dau
-    , coalesce(markets, 0) as perp_markets
-    , coalesce(volume_usd, 0) as perp_volume
+    , coalesce(ostium_data.trades, 0) as perp_txns
+    , coalesce(ostium_data.traders, 0) as perp_dau
+    , coalesce(ostium_data.markets, 0) as perp_markets
+    , coalesce(ostium_data.volume_usd, 0) as perp_volume
     --Cashflow Metrics
-    , coalesce(greatest(total_fees, 0), 0) as perp_fees
-    , coalesce(greatest(total_fees, 0), 0) as fees
+    , coalesce(greatest(ostium_data.total_fees, 0), 0) as perp_fees
+    , coalesce(greatest(ostium_data.total_fees, 0), 0) as fees
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from {{ ref("fact_ostium_metrics") }}
+from date_spine
+left join ostium_data using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
-and date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

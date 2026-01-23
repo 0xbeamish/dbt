@@ -12,14 +12,24 @@
 with open_interest_data as (
     {{ get_cex_futures_oi_metrics_by_token("okex") }}
 )
+, date_spine as (
+    select
+        d.date
+        , dims.market
+        , dims.token
+    from {{ ref('dim_date_spine') }} d
+    cross join (select distinct market, token from open_interest_data) dims
+    where d.date >= (select min(date) from open_interest_data)
+    and d.date < to_date(sysdate())
+)
+
 select
-    date
+    date_spine.date
     , 'okx' as artemis_id
-    , market
-    , token as token
+    , date_spine.market
+    , date_spine.token
 
     -- Usage data
-    , open_interest
-from open_interest_data
-where true
-    and date < to_date(sysdate())
+    , open_interest_data.open_interest
+from date_spine
+left join open_interest_data using (date, market, token)

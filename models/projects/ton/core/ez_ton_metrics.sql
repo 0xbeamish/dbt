@@ -61,8 +61,24 @@ with
         select date, total_staked_native
         from {{ ref("fact_ton_total_staked") }}
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'ton_apps_fundamental_data',
+                'market_metrics',
+                'defillama_data',
+                'stablecoin_data',
+                'github_data',
+                'rolling_metrics',
+                'block_rewards_data',
+                'supply_data',
+                'staking_data'
+            ]
+        ) }}
+    )
 select
-    supply_data.date
+    date_spine.date
     , 'ton' as artemis_id
     , 'ton' as chain
     
@@ -138,7 +154,8 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from supply_data
+from date_spine
+left join supply_data using (date)
 left join ton_apps_fundamental_data using (date)
 left join market_metrics using (date)
 left join defillama_data using (date)
@@ -149,5 +166,5 @@ left join rolling_metrics using (date)
 left join block_rewards_data using (date)
 left join staking_data using (date)
 where true
-{{ ez_metrics_incremental('supply_data.date', backfill_date) }}
-and supply_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

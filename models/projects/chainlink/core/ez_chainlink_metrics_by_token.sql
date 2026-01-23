@@ -177,12 +177,23 @@ with
         from staking_incentive_models
         group by 1, 2
     )
+    , all_data as (
+        select date, chain, token from fm_fees_data
+        union
+        select date, chain, token from ccip_fees_data
+    )
+    , date_spine as (
+        select date_spine.date, dimensions.chain, dimensions.token
+        from {{ ref('dim_date_spine') }} date_spine
+        cross join (select distinct chain, token from all_data) dimensions
+        where date_spine.date >= (select min(date) from all_data)
+    )
 
 select
-    date
+    date_spine.date
     , 'chainlink' as artemis_id
-    , chain
-    , upper(token) as token
+    , date_spine.chain
+    , upper(date_spine.token) as token
 
     -- Standardized Metrics
     -- Fee Metrics
@@ -216,11 +227,11 @@ select
     , coalesce(operating_expenses_native, 0) + coalesce(token_incentives_native, 0) as total_expenses_native
     , revenue - total_expenses as earnings
     , revenue - total_expenses_native as earnings_native
-from fm_fees_data
+from date_spine
+left join fm_fees_data using(date, chain, token)
 left join orc_fees_data using(date, chain, token)
 left join automation_fees_data using(date, chain, token)
-full join ccip_fees_data using(date, chain, token)
+left join ccip_fees_data using(date, chain, token)
 left join vrf_fees_data using(date, chain, token)
 left join staking_incentives_data using(date, chain, token)
 left join direct_fees_data using(date, chain, token)
-where date < to_date(sysdate())

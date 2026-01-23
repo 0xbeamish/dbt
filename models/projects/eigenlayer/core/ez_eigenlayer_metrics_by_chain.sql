@@ -56,9 +56,21 @@ WITH chain_aggregates AS (
 , market_metrics as (
     {{get_coingecko_metrics('eigenlayer')}}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'chain_aggregates',
+            'avs_rewards_submitted',
+            'avs_rewards_claimed',
+            'avs_and_operator_counts',
+            'token_incentives',
+            'market_metrics'
+        ]
+    ) }}
+)
 
-SELECT 
-    date
+SELECT
+    date_spine.date
     , 'eigenlayer' as artemis_id
     , chain
 
@@ -80,11 +92,12 @@ SELECT
     -- Financial Metrics
     , token_incentives.token_incentives as token_incentives
     , token_incentives.token_incentives_native as token_incentives_native
-FROM chain_aggregates
+FROM date_spine
+LEFT JOIN chain_aggregates using (date)
 LEFT JOIN avs_rewards_submitted using (date)
 LEFT JOIN avs_rewards_claimed using (date)
 LEFT JOIN avs_and_operator_counts using (date)
 LEFT JOIN token_incentives using (date)
 LEFT JOIN market_metrics using (date)
-WHERE date < to_date(sysdate())
-ORDER BY date
+
+ORDER BY date_spine.date

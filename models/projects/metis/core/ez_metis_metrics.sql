@@ -47,9 +47,21 @@ txns as (
     from {{ref("fact_metis_supply_data")}}
 )
 , market_data as ({{ get_coingecko_metrics("metis-token") }})
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'fees',
+            'txns',
+            'daus',
+            'defillama_data',
+            'supply_data',
+            'market_data'
+        ]
+    ) }}
+)
 
 select
-    coalesce(fees.date, txns.date, daus.date) as date
+    date_spine.date
     -- Standardized Metrics
     -- Market Data Metrics
     , market_data.price
@@ -82,12 +94,12 @@ select
     -- Timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fees
-left join txns USING(date)
-left join daus USING(date)
-left join market_data USING(date)
-left join defillama_data USING(date)
-left join supply_data USING(date)
+from date_spine
+left join fees using (date)
+left join txns using (date)
+left join daus using (date)
+left join market_data using (date)
+left join defillama_data using (date)
+left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('fees.date', backfill_date) }}
-and fees.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}

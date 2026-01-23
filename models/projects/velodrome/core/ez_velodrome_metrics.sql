@@ -23,9 +23,17 @@ with velodrome_tvl as (
 , velodrome_market_data as (
     {{ get_coingecko_metrics('velodrome-finance') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'velodrome_tvl',
+            'velodrome_market_data'
+        ]
+    ) }}
+)
 
 select
-    velodrome_tvl.date
+    date_spine.date
     , 'velodrome' as artemis_id
     , 'Defillama' as source
 
@@ -46,8 +54,9 @@ select
     -- Timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from velodrome_tvl
-left join velodrome_market_data using (date) 
+from date_spine
+left join velodrome_tvl using (date)
+left join velodrome_market_data using (date)
 where true
-{{ ez_metrics_incremental('velodrome_tvl.date', backfill_date) }}
-and velodrome_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

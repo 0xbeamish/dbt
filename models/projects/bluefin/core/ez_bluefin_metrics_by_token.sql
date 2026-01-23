@@ -100,7 +100,6 @@ WITH
     LEFT JOIN spot_dau_txns using (date, token)
     LEFT JOIN spot_fees_revenue using (date, token)
     LEFT JOIN tvl using (date, token)
-    WHERE ds.token IS NOT NULL
     GROUP BY 1, 2
 
 

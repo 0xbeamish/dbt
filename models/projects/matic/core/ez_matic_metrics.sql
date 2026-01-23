@@ -30,8 +30,16 @@ with supply_data as (
 , price_data as (
     {{ get_coingecko_metrics("matic-network") }} -- This is purposefully set to track the old, deprecated MATIC token
 )
-select 
-    price_data.date
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'supply_data',
+            'price_data'
+        ]
+    ) }}
+)
+select
+    date_spine.date
 
     -- Market Data  
     , price_data.price
@@ -49,8 +57,9 @@ select
     -- Timestamps
     , sysdate() as created_on
     , sysdate() as modified_on
-from price_data
+from date_spine
+left join price_data using (date)
 left join supply_data using (date)
 where true
-{{ ez_metrics_incremental('price_data.date', backfill_date) }}
-and price_data.date <= to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date <= to_date(sysdate())

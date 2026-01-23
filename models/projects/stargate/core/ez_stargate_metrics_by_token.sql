@@ -38,17 +38,22 @@ treasury_models as (
     where balance > 2 and balance is not null
     group by date, token
 )
+, filtered_treasury as (
+    select * from treasury_metrics where treasury > 1000
+)
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['filtered_treasury'], column_name='token') }}
+)
 
 select 
-    treasury_metrics.date
+    date_spine.date
     , 'stargate' as artemis_id
-    , treasury_metrics.token
+    , date_spine.token
 
     --Standardized Metrics
 
     -- Treasury Data
-    , treasury_metrics.treasury
+    , filtered_treasury.treasury
     
-from treasury_metrics
-where treasury > 1000
-and date < to_date(sysdate())
+from date_spine
+left join filtered_treasury using (date, token)

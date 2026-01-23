@@ -12,14 +12,21 @@
 with bitflow_tvl as (
     {{ get_defillama_protocol_tvl('bitflow') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'bitflow_tvl'
+        ]
+    ) }}
+)
+
 select
-    bitflow_tvl.date
+    date_spine.date
     , 'bitflow' as artemis_id
     , 'Defillama' as source
     , 'stacks' as chain
 
     -- Standardized Metrics
     , bitflow_tvl.tvl
-    
-from bitflow_tvl
-where bitflow_tvl.date < to_date(sysdate())
+
+from date_spine
+left join bitflow_tvl using (date)

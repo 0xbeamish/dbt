@@ -12,15 +12,20 @@ with
     bridge_volume_metrics as (
         select date, chain, inflow, outflow
         from {{ ref("fact_optimism_bridge_bridge_volume") }}
-        where chain is not null
+        
+    )
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=[
+            'bridge_volume_metrics'
+        ], column_name='chain') }}
     )
 select
-    date,
+    date_spine.date,
     'optimism' as artemis_id,
-    chain,
+    date_spine.chain,
 
     --Bride Data
-    inflow,
-    outflow
-from bridge_volume_metrics
-where date < to_date(sysdate())
+    bridge_volume_metrics.inflow,
+    bridge_volume_metrics.outflow
+from date_spine
+left join bridge_volume_metrics using (date, chain)

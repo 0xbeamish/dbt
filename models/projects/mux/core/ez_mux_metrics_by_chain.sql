@@ -13,7 +13,7 @@ with
     mux_data as (
         select date, trading_volume, unique_traders, chain
         from {{ ref("fact_mux_trading_volume_unique_traders") }}
-        where chain is not null
+        
     )
     , token_incentives as (
         select
@@ -23,15 +23,24 @@ with
         from {{ ref("fact_mux_token_incentives") }}
         group by date, chain
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'mux_data',
+                'token_incentives'
+            ],
+            column_name='chain'
+        ) }}
+    )
 
 select
-    date
+    date_spine.date
     , 'mux' as artemis_id
-    , chain
+    , date_spine.chain
     -- Standardized Metrics
     -- Usage Metrics
-    , trading_volume as perp_volume
-    , unique_traders as perp_dau
-from mux_data
+    , mux_data.trading_volume as perp_volume
+    , mux_data.unique_traders as perp_dau
+from date_spine
+left join mux_data using(date, chain)
 left join token_incentives using(date, chain)
-where date < to_date(sysdate())

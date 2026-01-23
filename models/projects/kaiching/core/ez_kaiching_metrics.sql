@@ -17,11 +17,19 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with 
+with
     fundamental_data as ({{get_bam_data_for_application("kaiching", ["near"])}}),
-    rolling_wau_mau as ({{get_rolling_active_address_metrics_by_app("kaiching", "near")}})
-SELECT 
-    fd.date,
+    rolling_wau_mau as ({{get_rolling_active_address_metrics_by_app("kaiching", "near")}}),
+    date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'rolling_wau_mau'
+            ]
+        ) }}
+    )
+SELECT
+    date_spine.date,
     fd.app,
     fd.friendly_name,
     fd.gas_usd,
@@ -34,9 +42,9 @@ SELECT
     -- timestamp columns
     sysdate() as created_on,
     sysdate() as modified_on
-FROM 
-    fundamental_data as fd
-left join rolling_wau_mau as rwa on fd.date = rwa.date
+FROM date_spine
+left join fundamental_data as fd using (date)
+left join rolling_wau_mau as rwa using (date)
 where true
-{{ ez_metrics_incremental('fd.date', backfill_date) }}
-and fd.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

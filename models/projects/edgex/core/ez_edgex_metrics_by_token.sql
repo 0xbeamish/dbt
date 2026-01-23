@@ -59,22 +59,40 @@ WITH trading_data AS (
         "3" as depth_3bps
     FROM pivoted_depth
 )
+, aggregated_data as (
+    SELECT
+        date,
+        CASE 
+            WHEN rnk <= 10 AND token IS NOT NULL THEN token
+            ELSE 'Other'
+        END AS token,
+        SUM(txns) AS txns,
+        SUM(volume) AS volume,
+        SUM(open_interest) AS open_interest,
+        AVG(funding_rate) AS funding_rate,
+        SUM(depth_1bps) AS depth_1bps,
+        SUM(depth_2bps) AS depth_2bps,
+        SUM(depth_3bps) AS depth_3bps
+    FROM trading_data
+    left join open_interest using (date, token)
+    left join funding_rates using (date, token)
+    left join depth using (date, token)
+    GROUP BY 1, 2
+)
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['aggregated_data'], column_name='token') }}
+)
+
 SELECT
-    date,
-    CASE 
-        WHEN rnk <= 10 AND token IS NOT NULL THEN token
-        ELSE 'Other'
-    END AS token,
-    SUM(txns) AS txns,
-    SUM(volume) AS volume,
-    SUM(open_interest) AS open_interest,
-    AVG(funding_rate) AS funding_rate,
-    SUM(depth_1bps) AS depth_1bps,
-    SUM(depth_2bps) AS depth_2bps,
-    SUM(depth_3bps) AS depth_3bps
-FROM trading_data
-left join open_interest using (date, token)
-left join funding_rates using (date, token)
-left join depth using (date, token)
-GROUP BY 1, 2
-ORDER BY date, volume DESC
+    date_spine.date,
+    date_spine.token,
+    aggregated_data.txns,
+    aggregated_data.volume,
+    aggregated_data.open_interest,
+    aggregated_data.funding_rate,
+    aggregated_data.depth_1bps,
+    aggregated_data.depth_2bps,
+    aggregated_data.depth_3bps
+FROM date_spine
+LEFT JOIN aggregated_data using (date, token)
+ORDER BY date_spine.date, aggregated_data.volume DESC

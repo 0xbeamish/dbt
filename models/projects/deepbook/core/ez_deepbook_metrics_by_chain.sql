@@ -12,13 +12,20 @@
 with deepbook_tvl as (
     {{ get_defillama_protocol_tvl('deepbook') }}
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'deepbook_tvl'
+        ]
+    ) }}
+)
 
 select
-    deepbook_tvl.date
+    date_spine.date
     , 'deepbook' as artemis_id
     , 'sui' as chain
 
     -- Standardized Metrics
     , deepbook_tvl.tvl
-from deepbook_tvl
-where deepbook_tvl.date < to_date(sysdate())
+
+from date_spine
+left join deepbook_tvl using (date)

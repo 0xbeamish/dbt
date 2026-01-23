@@ -8,11 +8,22 @@
     )
 }}
 
+WITH livepeer_revenue AS (
+    SELECT
+        date,
+        chain,
+        fees
+    FROM {{ ref("fact_livepeer_revenue") }}
+)
+, date_spine AS (
+    {{ custom_date_spine(ctes_list=['livepeer_revenue'], column_name='chain') }}
+)
+
 SELECT
+    date_spine.date,
+    date_spine.chain,
+    'livepeer' AS artemis_id,
+    livepeer_revenue.fees
 
-    date,
-    chain,
-    'livepeer' as artemis_id,
-    fees
-
-FROM {{ ref("fact_livepeer_revenue") }}
+FROM date_spine
+LEFT JOIN livepeer_revenue USING (date, chain)

@@ -36,11 +36,17 @@ with
             )
         }}
     )
+    , date_spine as (
+        select date_spine.date, dimensions.chain, dimensions.pool
+        from {{ ref('dim_date_spine') }} date_spine
+        cross join (select distinct chain, pool from tvl_by_pool) dimensions
+        where date_spine.date >= (select min(date) from tvl_by_pool)
+    )
 
 select
-    tvl_by_pool.date
+    date_spine.date
     , 'curve' as artemis_id
-    , tvl_by_pool.pool
+    , date_spine.pool
 
     --Usage Data
     , trading_volume_pool.unique_traders as spot_dau
@@ -58,6 +64,6 @@ select
     , trading_volume_pool.trading_fees * 0.5 as staking_fee_allocation
     , trading_volume_pool.trading_fees * 0.5 as lp_fee_allocation
 
-from tvl_by_pool
+from date_spine
+left join tvl_by_pool using(date, chain, pool)
 left join trading_volume_pool using(date, chain, pool)
-where tvl_by_pool.date < to_date(sysdate())

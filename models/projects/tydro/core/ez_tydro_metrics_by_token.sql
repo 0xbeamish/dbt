@@ -29,26 +29,35 @@ WITH tydro_key_lending_metrics AS (
     GROUP BY 1, 2
 )
 
+, date_spine as (
+    SELECT date_spine.date, dimensions.token
+    FROM {{ ref('dim_date_spine') }} date_spine
+    CROSS JOIN (SELECT DISTINCT UPPER(COALESCE(symbol, 'Other')) as token FROM tydro_key_lending_metrics) dimensions
+    WHERE date_spine.date >= (SELECT MIN(date) FROM tydro_key_lending_metrics)
+)
+
 SELECT
-    date
-    , UPPER(COALESCE(symbol, 'Other')) AS token -- some tokens don't have a symbol in coingecko
+    date_spine.date
+    , date_spine.token -- some tokens don't have a symbol in coingecko
 
     -- Standardized metrics
-    , COALESCE(interest_rate_fees, 0) AS interest_rate_fees
-    , COALESCE(interest_rate_fees, 0) AS fees
+    , COALESCE(tydro_key_lending_metrics.interest_rate_fees, 0) AS interest_rate_fees
+    , COALESCE(tydro_key_lending_metrics.interest_rate_fees, 0) AS fees
 
     -- Fee allocations
-    , supply_side_deposit_revenue AS service_fee_allocation
-    , reserve_factor_revenue AS reserve_factor_treasury_fee_allocation
-    , COALESCE(reserve_factor_revenue, 0) AS revenue
+    , tydro_key_lending_metrics.supply_side_deposit_revenue AS service_fee_allocation
+    , tydro_key_lending_metrics.reserve_factor_revenue AS reserve_factor_treasury_fee_allocation
+    , COALESCE(tydro_key_lending_metrics.reserve_factor_revenue, 0) AS revenue
 
     -- Lending
-    , outstanding_supply AS lending_loans
-    , outstanding_supply_nominal AS lending_loans_native
-    , net_deposits AS lending_deposits
-    , net_deposits_nominal AS lending_deposits_native
-    , tvl
-    , tvl_nominal AS tvl_native
+    , tydro_key_lending_metrics.outstanding_supply AS lending_loans
+    , tydro_key_lending_metrics.outstanding_supply_nominal AS lending_loans_native
+    , tydro_key_lending_metrics.net_deposits AS lending_deposits
+    , tydro_key_lending_metrics.net_deposits_nominal AS lending_deposits_native
+    , tydro_key_lending_metrics.tvl
+    , tydro_key_lending_metrics.tvl_nominal AS tvl_native
 
-FROM tydro_key_lending_metrics
-WHERE date < TO_DATE(SYSDATE())
+FROM date_spine
+LEFT JOIN tydro_key_lending_metrics
+    ON date_spine.date = tydro_key_lending_metrics.date
+    AND date_spine.token = UPPER(COALESCE(tydro_key_lending_metrics.symbol, 'Other'))

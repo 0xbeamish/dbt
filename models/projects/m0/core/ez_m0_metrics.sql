@@ -40,9 +40,21 @@ with owned_supply as (
     from {{ ref("fact_m0_burns") }}
 )
 , stablecoin_issuer_metrics as ({{ get_stablecoin_metrics_by_issuer(('USDai', 'M'), 'm0', backfill_date) }})
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'owned_supply',
+            'collateral_supply',
+            'treasury_collateral',
+            'mints',
+            'burns',
+            'stablecoin_issuer_metrics'
+        ]
+    ) }}
+)
 
 select
-    date
+    date_spine.date
     , circulating_supply_native
     , tvl
     , yield
@@ -70,11 +82,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from owned_supply
+from date_spine
+left join owned_supply using (date)
 left join collateral_supply using (date)
 left join treasury_collateral using (date)
 left join mints using (date)
 left join burns using (date)
 left join stablecoin_issuer_metrics using (date)
 where true
-{{ ez_metrics_incremental('date', backfill_date) }}
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

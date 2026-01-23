@@ -25,7 +25,7 @@ with metrics_by_token as (
 , metrics_by_token_group as (
     select
         date
-       , case 
+       , case
             when loan_symbol ilike '%ETH%' then 'ETH'
             when loan_symbol ilike '%BTC%' then 'BTC'
             when loan_symbol in ('USDT', 'USDC', 'USDE') then loan_symbol
@@ -61,11 +61,24 @@ with metrics_by_token as (
     from metrics_by_token
     group by 1, 2
 )
+, combined_data as (
+    select
+        date
+        , token_type
+        , borrow as lending_loans
+        , supply as lending_loan_capacity
+        , collateral as lending_collateral
+    from metrics_by_token_group
+)
+, date_spine as (
+    {{ custom_date_spine(ctes_list=['combined_data'], column_name='token_type') }}
+)
 
 select
-    date
-    , token_type
-    , borrow as lending_loans
-    , supply as lending_loan_capacity
-    , collateral as lending_collateral
-from metrics_by_token_group
+    date_spine.date
+    , date_spine.token_type
+    , combined_data.lending_loans
+    , combined_data.lending_loan_capacity
+    , combined_data.lending_collateral
+from date_spine
+left join combined_data using (date, token_type)

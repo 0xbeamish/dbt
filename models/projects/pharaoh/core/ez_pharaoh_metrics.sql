@@ -23,9 +23,17 @@ with pharaoh_tvl as (
 , pharaoh_market_data as (
     {{ get_coingecko_metrics('pharaoh') }}
 )
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'pharaoh_tvl',
+            'pharaoh_market_data'
+        ]
+    ) }}
+)
 
 select
-    pharaoh_tvl.date
+    date_spine.date
     , 'pharaoh' as artemis_id
     , 'Defillama' as source
 
@@ -45,8 +53,9 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from pharaoh_tvl
+from date_spine
+left join pharaoh_tvl using (date)
 left join pharaoh_market_data pmd using (date)
 where true
-{{ ez_metrics_incremental('pharaoh_tvl.date', backfill_date) }}
-and pharaoh_tvl.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

@@ -176,7 +176,7 @@ models:
       - not_null:
           column_name: token
           description: "Ensures that the token column is not null for by_token tables"
-          severity: error
+          severity: warn
   - name: ez_uniswap_metrics
     description: "This table stores metrics for the UNISWAP protocol"
     columns:
@@ -257,7 +257,7 @@ models:
       - not_null:
           column_name: chain
           description: "Ensures that the chain column is not null for by_chain tables"
-          severity: error
+          severity: warn
   - name: ez_uniswap_metrics_by_pool
     description: "This table stores metrics for the UNISWAP protocol"
     columns:

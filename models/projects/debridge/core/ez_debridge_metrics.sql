@@ -18,7 +18,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with bridge_volume_fees as (
-    select 
+    select
         date
         , bridge_volume
         , ecosystem_revenue
@@ -27,43 +27,56 @@ with bridge_volume_fees as (
         , bridge_dau
         , ecosystem_revenue as fees
     from {{ ref("fact_debridge_fundamental_metrics") }}
-)
+),
 
-, buybacks as (
+buybacks as (
     select
         date
         , daily_buyback_native
         , cumulative_buyback_native
     from {{ ref("fact_debridge_buybacks") }}
-)
+),
 
-, fees as (
+fees as (
     select
         date
         , total_fees as fees
     from {{ ref("fact_debridge_fees") }}
-)
+),
 
-, treasury as (
+treasury as (
     select
         date
         , total_usd_filled as treasury_value
     from {{ ref("fact_debridge_treasury") }}
-)
+),
 
-, inflows_outflows as (
+inflows_outflows as (
     select
         date
         , SUM(inflow) as inflow
         , SUM(outflow) as outflow
     from {{ ref("fact_debridge_fundamental_metrics_by_chain") }}
     group by 1
+),
+
+market_metrics as ({{ get_coingecko_metrics("debridge") }}),
+
+date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'bridge_volume_fees',
+            'buybacks',
+            'fees',
+            'treasury',
+            'inflows_outflows',
+            'market_metrics'
+        ]
+    ) }}
 )
 
-, market_metrics as ({{ get_coingecko_metrics("debridge") }})
-
 select
-    bridge_volume_fees.date as date
+    date_spine.date as date
     , 'debridge' as artemis_id
 
     -- Standardized Metrics
@@ -79,7 +92,7 @@ select
     , bridge_volume_fees.bridge_dau as dau
     , bridge_volume_fees.bridge_txns as bridge_txns
     , bridge_volume_fees.bridge_txns as txns
-    , bridge_volume
+    , bridge_volume_fees.bridge_volume
 
     -- Fee Data
     , bridge_volume_fees.fees as bridge_fees
@@ -93,7 +106,6 @@ select
     , buybacks.daily_buyback_native as buybacks_native
     , treasury.treasury_value as treasury_value
 
-
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_fdv as token_turnover_fdv
     , market_metrics.token_volume as token_volume
@@ -101,12 +113,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from bridge_volume_fees
+from date_spine
+left join bridge_volume_fees using (date)
 left join market_metrics using (date)
 left join buybacks using (date)
 left join fees using (date)
 left join treasury using (date)
 left join inflows_outflows using (date)
 where true
-{{ ez_metrics_incremental('bridge_volume_fees.date', backfill_date) }}
-and bridge_volume_fees.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

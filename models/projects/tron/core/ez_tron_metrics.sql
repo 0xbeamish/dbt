@@ -67,16 +67,29 @@ with fundamental_data as (
 )
 
 , stablecoin_fees_data AS ({{ get_stablecoin_fees("tron") }})
+, date_spine as (
+    {{ custom_date_spine(
+        ctes_list=[
+            'fundamental_data',
+            'market_metrics',
+            'defillama_data',
+            'stablecoin_data',
+            'github_data',
+            'p2p_metrics',
+            'rolling_metrics',
+            'token_incentives',
+            'issued_supply_metrics',
+            'application_fees',
+            'token_transfer_volume',
+            'mints_and_burns',
+            'stablecoin_fees_data'
+        ]
+    ) }}
+)
 
 
 select
-    coalesce(
-        fundamental_data.date,
-        market_metrics.date,
-        defillama_data.date,
-        stablecoin_data.date,
-        github_data.date
-    ) as date
+    date_spine.date
     , 'tron' as artemis_id
 
     --Market Data
@@ -168,19 +181,20 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
-left join market_metrics on fundamental_data.date = market_metrics.date
-left join defillama_data on fundamental_data.date = defillama_data.date
-left join stablecoin_data on fundamental_data.date = stablecoin_data.date
-left join github_data on fundamental_data.date = github_data.date
-left join p2p_metrics on fundamental_data.date = p2p_metrics.date
-left join rolling_metrics on fundamental_data.date = rolling_metrics.date
-left join token_incentives on fundamental_data.date = token_incentives.date
-left join issued_supply_metrics on fundamental_data.date = issued_supply_metrics.date
-left join application_fees on fundamental_data.date = application_fees.date
-left join token_transfer_volume on fundamental_data.date = token_transfer_volume.date
-left join mints_and_burns on fundamental_data.date = mints_and_burns.date
-left join stablecoin_fees_data on fundamental_data.date = stablecoin_fees_data.date
+from date_spine
+left join fundamental_data using (date)
+left join market_metrics using (date)
+left join defillama_data using (date)
+left join stablecoin_data using (date)
+left join github_data using (date)
+left join p2p_metrics using (date)
+left join rolling_metrics using (date)
+left join token_incentives using (date)
+left join issued_supply_metrics using (date)
+left join application_fees using (date)
+left join token_transfer_volume using (date)
+left join mints_and_burns using (date)
+left join stablecoin_fees_data using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

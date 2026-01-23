@@ -124,8 +124,26 @@ with
             or symbol ilike '%USD%'
         GROUP BY 1
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'swap_fees',
+                'yield_fees',
+                'other_fees',
+                'daus_txns',
+                'token_incentives_cte',
+                'tvl',
+                'treasury_value_cte',
+                'treasury_value_native_cte',
+                'price_data_cte',
+                'tokenholder_count',
+                'supply_data',
+                'ybs_in_pendle'
+            ]
+        ) }}
+    )
 SELECT
-    p.date
+    date_spine.date
     , 'pendle' as artemis_id
 
     -- Standardized Metrics
@@ -196,18 +214,19 @@ SELECT
     , sysdate() as created_on
     , sysdate() as modified_on
 
-FROM price_data_cte p
-LEFT JOIN swap_fees f using(date)
-LEFT JOIN yield_fees yf using(date)
-LEFT JOIN daus_txns d using(date)
-LEFT JOIN token_incentives_cte ti using(date)
-LEFT JOIN tvl t USING (date)
-LEFT JOIN treasury_value_cte tv USING (date)
-LEFT JOIN treasury_value_native_cte tn USING (date) 
-LEFT JOIN tokenholder_count tc using(date) 
-LEFT JOIN supply_data sd using(date)
-LEFT JOIN ybs_in_pendle yb using(date)
-LEFT JOIN other_fees using(date)
+FROM date_spine
+LEFT JOIN price_data_cte p using (date)
+LEFT JOIN swap_fees f using (date)
+LEFT JOIN yield_fees yf using (date)
+LEFT JOIN daus_txns d using (date)
+LEFT JOIN token_incentives_cte ti using (date)
+LEFT JOIN tvl t using (date)
+LEFT JOIN treasury_value_cte tv using (date)
+LEFT JOIN treasury_value_native_cte tn using (date)
+LEFT JOIN tokenholder_count tc using (date)
+LEFT JOIN supply_data sd using (date)
+LEFT JOIN ybs_in_pendle yb using (date)
+LEFT JOIN other_fees using (date)
 where true
-{{ ez_metrics_incremental('p.date', backfill_date) }}
-and p.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

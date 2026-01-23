@@ -163,12 +163,26 @@ with
         from staking_incentive_models
         group by 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'orc_fees_data',
+                'fm_fees_data',
+                'automation_fees_data',
+                'ccip_fees_data',
+                'vrf_fees_data',
+                'direct_fees_data',
+                'staking_incentives_data'
+            ],
+            column_name='chain'
+        ) }}
+    )
 
 select
-    date
+    date_spine.date
     , 'chainlink' as artemis_id
-    , chain
-    
+    , date_spine.chain
+
 
     -- Standardized Metrics
     -- Cash Flow Metrics
@@ -187,11 +201,11 @@ select
     , token_incentives
     , revenue - token_incentives - operating_expenses as earnings
 
-from fm_fees_data
+from date_spine
+left join fm_fees_data using(date, chain)
 left join orc_fees_data using(date, chain)
 left join automation_fees_data using(date, chain)
 left join ccip_fees_data using(date, chain)
 left join vrf_fees_data using(date, chain)
 left join staking_incentives_data using(date, chain)
 left join direct_fees_data using(date, chain)
-where date < to_date(sysdate())

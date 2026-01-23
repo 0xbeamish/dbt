@@ -41,9 +41,21 @@ with
         select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
         from {{ ref("fact_linea_daily_dex_volumes") }}
     )
-    
-select 
-   fundamental_data.date
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'fundamental_data',
+                'github_data',
+                'contract_data',
+                'defillama_data',
+                'rolling_metrics',
+                'linea_dex_volumes'
+            ]
+        ) }}
+    )
+
+select
+   date_spine.date
     , 'linea' as artemis_id
 
     -- Standardized Metrics
@@ -78,12 +90,13 @@ select
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from fundamental_data
+from date_spine
+left join fundamental_data using (date)
 left join github_data using (date)
 left join contract_data using (date)
 left join defillama_data using (date)
 left join rolling_metrics using (date)
-left join linea_dex_volumes as dune_dex_volumes_linea on fundamental_data.date = dune_dex_volumes_linea.date
+left join linea_dex_volumes as dune_dex_volumes_linea using (date)
 where true
-{{ ez_metrics_incremental('fundamental_data.date', backfill_date) }}
-and fundamental_data.date < to_date(sysdate())
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

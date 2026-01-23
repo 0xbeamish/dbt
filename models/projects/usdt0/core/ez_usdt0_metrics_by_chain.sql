@@ -21,13 +21,22 @@ with
         where destination_chain is not null
         group by date, chain
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'src_bridge_volume',
+                'dst_bridge_volume'
+            ],
+            column_name='chain'
+        ) }}
+    )
 select
-    coalesce(src_bridge_volume.date, dst_bridge_volume.date) as date,
+    date_spine.date,
     'usdt0' as app,
     'Bridge' as category,
-    coalesce(src_bridge_volume.chain, dst_bridge_volume.chain) as chain,
+    date_spine.chain,
     coalesce(src_bridge_volume.outflow, 0) as outflow,
     coalesce(dst_bridge_volume.inflow, 0) as inflow
-from src_bridge_volume
-full join dst_bridge_volume using (date, chain)
-where date < to_date(sysdate())
+from date_spine
+left join src_bridge_volume using (date, chain)
+left join dst_bridge_volume using (date, chain)
