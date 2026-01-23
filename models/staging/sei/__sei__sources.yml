@@ -18,3 +18,5 @@ sources:
       - name: cosmos_message_events
       - name: cosmos_transactions
       - name: logs
+      - name: logs_decoded
+      - name: traces

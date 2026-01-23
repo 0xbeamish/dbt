@@ -1,4 +1,3 @@
-
 {{
     config(
         materialized="incremental",
@@ -8,34 +7,36 @@
 }}
 
 with debit_by_token as (
+    -- Gas fee debits from transactions
     select
-        from_address as address,
+        from_hex as address,
         'eip155:1329:native' as contract_address,
-        block_timestamp,
-        tx_fee * -1 as debit,
-        tx_hash,
+        CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time) as block_timestamp,
+        (gas_used * gas_price / 1e18) * -1 as debit,
+        hash_hex as tx_hash,
         -1 as trace_index,
         -1 as event_index
-    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_transactions') }} as t
+    from {{ source('sei_dune', 'transactions') }} as t
     where
-        to_date(block_timestamp) < to_date(sysdate())
-        and from_address <> lower('0x0000000000000000000000000000000000000000')
+        to_date(CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time)) < to_date(sysdate())
+        and from_hex <> lower('0x0000000000000000000000000000000000000000')
         {% if is_incremental() %}
-            and block_timestamp
+            and CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time)
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
 
     union all
 
+    -- Token transfer debits
     select
         max_by(from_address, block_timestamp) as address,
         max_by(contract_address, block_timestamp) as contract_address,
         max(block_timestamp) as block_timestamp,
-        max_by(cast(raw_amount * -1 as float), block_timestamp) as debit,
-        tx_hash,
+        max_by(cast(amount_raw * -1 as float), block_timestamp) as debit,
+        transaction_hash as tx_hash,
         -1 as trace_index,
         event_index
-    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_token_transfers') }}
+    from {{ ref('fact_sei_evm_token_transfers') }}
     where
         to_date(block_timestamp) < to_date(sysdate())
         and from_address <> lower('0x0000000000000000000000000000000000000000')
@@ -43,18 +44,20 @@ with debit_by_token as (
             and block_timestamp
             >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
-    group by tx_hash, trace_index, event_index
-        union all
+    group by transaction_hash, trace_index, event_index
 
+    union all
+
+    -- Native transfer debits
     select
         from_address as address,
-        'eip155:1329:native' as contract_address,
+        contract_address,
         block_timestamp,
         amount * -1 as debit,
         tx_hash,
         trace_index,
         -1 as event_index
-    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_native_transfers') }}
+    from {{ ref('fact_sei_evm_native_transfers') }}
     where
         to_date(block_timestamp) < to_date(sysdate())
         and from_address <> lower('0x0000000000000000000000000000000000000000')

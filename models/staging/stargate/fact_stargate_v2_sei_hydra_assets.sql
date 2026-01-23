@@ -7,12 +7,12 @@ mints_and_burns as (
         , contract_address
         , lower(t1.symbol) as symbol
         , sum(
-            case 
-                when from_address = '0x0000000000000000000000000000000000000000' then raw_amount / power(10, t1.decimals)
-                else -raw_amount / power(10, t1.decimals)
+            case
+                when from_address = '0x0000000000000000000000000000000000000000' then amount_raw / power(10, t1.decimals)
+                else -amount_raw / power(10, t1.decimals)
             end
         ) as amount_native
-    from {{ source('SEI_FLIPSIDE_CORE_EVM', 'ez_token_transfers') }}
+    from {{ ref('fact_sei_evm_token_transfers') }}
     inner join {{ref('dim_stargate_v2_sei_assets')}} t1 on lower(token_address) = lower(contract_address)
     where (
             from_address = '0x0000000000000000000000000000000000000000'

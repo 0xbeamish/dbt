@@ -73,7 +73,7 @@ usdc_prices as (
     from meth_prices
 )
 
-{% if chain == 'mantle' %}
+{% if chain in ('mantle', 'sei') %}
     , events as (
         select
             CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time) as block_timestamp
@@ -143,9 +143,7 @@ usdc_prices as (
             , decimals
             , symbol
             , tx_succeeded
-        {% if chain == "sei" %}
-            from {{ source('SEI_FLIPSIDE_CORE_EVM', 'fact_event_logs') }}
-        {% elif chain == "arbitrum" %}
+        {% if chain == "arbitrum" %}
             from {{ source('ARBITRUM_FLIPSIDE', 'fact_event_logs') }}
         {% elif chain == "avalanche" %}
             from {{ source('AVALANCHE_FLIPSIDE', 'fact_event_logs') }}

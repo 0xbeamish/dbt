@@ -5,13 +5,11 @@
     )
 }}
 
+-- SEI Flipside GOV sources deprecated (cosmos staking rewards)
+-- This model preserves existing data from prod
+-- No new data will be added since Flipside is no longer available
+
 SELECT
-  DATE_TRUNC(DAY, BLOCK_TIMESTAMP) as date,
-  SUM(AMOUNT) / 1e6 as rewards_amount
-FROM
-    {{ source('SEI_FLIPSIDE_GOV', 'fact_staking_rewards') }}
-WHERE BLOCK_TIMESTAMP >= '2023-08-15'
-GROUP BY
-  1
-ORDER BY
-  1 DESC
+    date,
+    rewards_amount
+FROM pc_dbt_db.prod.fact_sei_emissions

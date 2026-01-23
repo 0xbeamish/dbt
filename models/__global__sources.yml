@@ -436,30 +436,32 @@ sources:
 
 
 # SEI
+# NOTE: SEI_FLIPSIDE sources deprecated - migrated to Dune (sei_dune in __sei__sources.yml)
+# Keeping commented for reference until full migration is verified
 
-  - name: SEI_FLIPSIDE
-    schema: core
-    database: sei_flipside
-    tables:
-      - name: dim_labels
-      - name: fact_transactions
+  # - name: SEI_FLIPSIDE
+  #   schema: core
+  #   database: sei_flipside
+  #   tables:
+  #     - name: dim_labels
+  #     - name: fact_transactions
 
-  - name: SEI_FLIPSIDE_CORE_EVM
-    schema: core_evm
-    database: sei_flipside
-    tables:
-      - name: dim_contracts
-      - name: ez_native_transfers
-      - name: ez_token_transfers
-      - name: fact_event_logs
-      - name: fact_traces
-      - name: fact_transactions
+  # - name: SEI_FLIPSIDE_CORE_EVM
+  #   schema: core_evm
+  #   database: sei_flipside
+  #   tables:
+  #     - name: dim_contracts
+  #     - name: ez_native_transfers
+  #     - name: ez_token_transfers
+  #     - name: fact_event_logs
+  #     - name: fact_traces
+  #     - name: fact_transactions
 
-  - name: SEI_FLIPSIDE_GOV
-    schema: GOV
-    database: SEI_FLIPSIDE
-    tables:
-      - name: fact_staking_rewards
+  # - name: SEI_FLIPSIDE_GOV
+  #   schema: GOV
+  #   database: SEI_FLIPSIDE
+  #   tables:
+  #     - name: fact_staking_rewards
 
 # SOLANA
 
