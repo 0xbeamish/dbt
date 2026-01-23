@@ -1,0 +1,167 @@
+line_item_key,statement_type,vendor,match_string
+total_revenues,IS,capiq,total revenues
+total_revenues,IS,capiq,total revenue
+cost_of_goods_sold,IS,capiq,cost of goods sold
+cost_of_goods_sold,IS,capiq,cost of goods sold total
+cost_of_goods_sold,IS,capiq,cost of sales
+cost_of_goods_sold,IS,capiq,cost of revenue
+cost_of_goods_sold,IS,capiq,cogs
+gross_profit,IS,capiq,gross profit
+gross_profit,IS,capiq,gross income
+selling_general_and_admin_expenses,IS,capiq,selling general & administrative expenses
+selling_general_and_admin_expenses,IS,capiq,selling general and administrative expenses
+selling_general_and_admin_expenses,IS,capiq,selling general & admin expenses total
+selling_general_and_admin_expenses,IS,capiq,selling general & admin expenses
+selling_general_and_admin_expenses,IS,capiq,sg&a
+selling_general_and_admin_expenses,IS,capiq,sg&a expenses
+selling_general_and_admin_expenses,IS,capiq,sga
+r_and_d_expenses,IS,capiq,research & development expenses
+r_and_d_expenses,IS,capiq,research and development expenses
+r_and_d_expenses,IS,capiq,research & development
+r_and_d_expenses,IS,capiq,r&d expenses
+r_and_d_expenses,IS,capiq,r&d
+r_and_d_expenses,IS,capiq,research and development expense from footnotes
+other_operating_expenses,IS,capiq,other operating expenses
+other_operating_expenses,IS,capiq,other operating expense
+other_operating_expenses,IS,capiq,other operating expenses total
+operating_income,IS,capiq,operating income
+operating_income,IS,capiq,operating profit
+operating_income,IS,capiq,operating income (loss)
+interest_expense,IS,capiq,interest expense
+interest_expense,IS,capiq,interest expense total
+interest_expense,IS,capiq,interest expense net
+interest_income,IS,capiq,interest income
+interest_and_investment_income,IS,capiq,interest and investment income
+interest_and_investment_income,IS,capiq,investment income
+other_non_operating_income,IS,capiq,other non-operating income
+other_non_operating_income_expenses,IS,capiq,non-operating income
+other_non_operating_income_expenses,IS,capiq,nonoperating income
+other_non_operating_income_expenses,IS,capiq,other non operating income (expenses)
+other_non_operating_income_expenses,IS,capiq,other income (expense)
+total_non_operating_income,IS,capiq,total non-operating income
+total_non_operating_income,IS,capiq,total nonoperating income
+total_non_operating_income,IS,capiq,non-operating income total
+total_non_operating_income,IS,capiq,net interest expenses
+income_before_tax,IS,capiq,income before provision for income taxes
+income_before_tax,IS,capiq,income before taxes
+income_before_tax,IS,capiq,pretax income
+income_before_tax,IS,capiq,earnings before taxes
+income_before_tax,IS,capiq,ebt incl. unusual items
+income_before_tax,IS,capiq,ebt excl. unusual items
+income_before_tax,IS,capiq,ebt
+income_tax_expense,IS,capiq,provision for income taxes
+income_tax_expense,IS,capiq,income tax expense
+income_tax_expense,IS,capiq,income taxes
+income_tax_expense,IS,capiq,tax provision
+net_income_continuing_operations,IS,capiq,earnings from continuing operations
+net_income,IS,capiq,net income
+net_income,IS,capiq,net income (loss)
+net_income,IS,capiq,consolidated net income
+net_income,IS,capiq,net income - (is)
+net_income,IS,capiq,net income to company
+net_income_available_to_common,IS,capiq,net income attributable to common shareholders
+net_income_available_to_common,IS,capiq,net income to common
+net_income_available_to_common,IS,capiq,net income available to common
+net_income_available_to_common,IS,capiq,net income to common incl extra items
+net_income_available_to_common,IS,capiq,net income to common excl. extra items
+basic_eps,IS,capiq,basic eps
+basic_eps,IS,capiq,basic earnings per share
+basic_eps,IS,capiq,net eps - basic
+basic_eps,IS,capiq,basic eps - continuing operations
+diluted_eps,IS,capiq,diluted eps
+diluted_eps,IS,capiq,diluted earnings per share
+diluted_eps,IS,capiq,net eps - diluted
+diluted_eps,IS,capiq,diluted eps - continuing operations
+weighted_avg_shares_basic,IS,capiq,basic weighted average shares outstanding
+weighted_avg_shares_basic,IS,capiq,basic shares outstanding
+weighted_avg_shares_basic,IS,capiq,weighted average shares outstanding - basic
+total_shares_outstanding,IS,capiq,total shares outstanding
+total_shares_outstanding,IS,capiq,shares outstanding
+weighted_avg_shares_diluted,IS,capiq,diluted weighted average shares outstanding
+weighted_avg_shares_diluted,IS,capiq,diluted shares outstanding
+weighted_avg_shares_diluted,IS,capiq,weighted average shares outstanding - diluted
+ebitda,IS,capiq,ebitda
+ebit,IS,capiq,ebit
+effective_tax_rate,IS,capiq,effective tax rate
+effective_tax_rate,IS,capiq,effective tax rate - (ratio)
+effective_tax_rate,IS,capiq,tax rate
+total_revenues_pct_chg,IS,capiq,total revenues %chg
+total_revenues_pct_chg,IS,capiq,total revenues % chg
+total_revenues_pct_chg,IS,capiq,total revenue %chg
+total_revenues_pct_chg,IS,capiq,revenue growth
+gross_profit_margin,IS,capiq,gross profit margin
+gross_profit_margin,IS,capiq,gross margin
+operating_margin,IS,capiq,operating margin
+operating_margin,IS,capiq,operating profit margin
+cash_and_equivalents,BS,capiq,cash and equivalents
+cash_and_equivalents,BS,capiq,cash & equivalents
+cash_and_equivalents,BS,capiq,cash and cash equivalents
+short_term_investments,BS,capiq,short term investments
+short_term_investments,BS,capiq,short-term investments
+accounts_receivable,BS,capiq,accounts receivable
+accounts_receivable,BS,capiq,trade receivables
+inventories,BS,capiq,inventories
+inventories,BS,capiq,inventory
+total_current_assets,BS,capiq,total current assets
+net_property_plant_and_equipment,BS,capiq,net property plant and equipment
+net_property_plant_and_equipment,BS,capiq,property plant & equipment net
+goodwill,BS,capiq,goodwill
+total_assets,BS,capiq,total assets
+accounts_payable,BS,capiq,accounts payable
+accounts_payable,BS,capiq,trade payables
+accrued_expenses,BS,capiq,accrued expenses
+accrued_expenses,BS,capiq,accrued liabilities
+short_term_borrowings,BS,capiq,short-term borrowings
+short_term_borrowings,BS,capiq,short term debt
+long_term_debt,BS,capiq,long-term debt
+long_term_debt,BS,capiq,long term debt
+total_current_liabilities,BS,capiq,total current liabilities
+total_liabilities,BS,capiq,total liabilities
+common_stock,BS,capiq,common stock
+additional_paid_in_capital,BS,capiq,additional paid in capital
+additional_paid_in_capital,BS,capiq,additional paid-in capital
+retained_earnings,BS,capiq,retained earnings
+treasury_stock,BS,capiq,treasury stock
+total_equity,BS,capiq,total equity
+total_equity,BS,capiq,total shareholders equity
+total_equity,BS,capiq,total stockholders equity
+total_liabilities_and_equity,BS,capiq,total liabilities and equity
+total_liabilities_and_equity,BS,capiq,total liabilities and shareholders equity
+cf_net_income,CF,capiq,net income
+depreciation_and_amortization,CF,capiq,depreciation and amortization
+depreciation_and_amortization,CF,capiq,depreciation & amortization
+stock_based_compensation,CF,capiq,stock-based compensation
+stock_based_compensation,CF,capiq,stock based compensation
+stock_based_compensation,CF,capiq,share-based compensation
+change_in_accounts_receivable,CF,capiq,change in accounts receivable
+change_in_accounts_receivable,CF,capiq,decrease (increase) in accounts receivable
+change_in_inventories,CF,capiq,change in inventories
+change_in_inventories,CF,capiq,decrease (increase) in inventories
+change_in_accounts_payable,CF,capiq,change in accounts payable
+change_in_accounts_payable,CF,capiq,increase (decrease) in accounts payable
+cash_from_operations,CF,capiq,cash from operations
+cash_from_operations,CF,capiq,net cash from operating activities
+cash_from_operations,CF,capiq,cash flows from operating activities
+capital_expenditure,CF,capiq,capital expenditure
+capital_expenditure,CF,capiq,capital expenditures
+capital_expenditure,CF,capiq,purchases of property and equipment
+acquisitions,CF,capiq,acquisitions
+acquisitions,CF,capiq,acquisition of businesses
+cash_from_investing,CF,capiq,cash from investing
+cash_from_investing,CF,capiq,net cash from investing activities
+cash_from_investing,CF,capiq,cash flows from investing activities
+debt_issuance,CF,capiq,debt issuance
+debt_issuance,CF,capiq,proceeds from issuance of debt
+debt_repayment,CF,capiq,debt repayment
+debt_repayment,CF,capiq,repayment of debt
+share_buybacks,CF,capiq,share buybacks
+share_buybacks,CF,capiq,repurchase of common stock
+share_buybacks,CF,capiq,stock repurchases
+dividends_paid,CF,capiq,dividends paid
+dividends_paid,CF,capiq,payment of dividends
+cash_from_financing,CF,capiq,cash from financing
+cash_from_financing,CF,capiq,net cash from financing activities
+cash_from_financing,CF,capiq,cash flows from financing activities
+net_change_in_cash,CF,capiq,net change in cash
+net_change_in_cash,CF,capiq,net increase (decrease) in cash
+free_cash_flow,CF,capiq,free cash flow

@@ -205,7 +205,7 @@ transformed as (
             when pt.periodtypeabbreviation in ('A', 'K') then 'FY'
             when pt.periodtypeabbreviation = 'YTD' then 'YTD'
             when pt.periodtypeabbreviation = 'LTM' then 'LTM'
-            when pt.periodtypeabbreviation = 'SA' then 'H' || cast(s.fiscal_quarter / 2 as varchar)
+            when pt.periodtypeabbreviation = 'SA' then 'H' || cast(floor(s.fiscal_quarter / 2) as integer)::varchar
             else pt.periodtypeabbreviation
         end as fiscal_period,
         -- Derive period_start_date from period_end_date and period type

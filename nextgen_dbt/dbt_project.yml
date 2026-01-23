@@ -348,18 +348,7 @@ seeds:
       +database: RAW
       +schema: SEEDS
 
-    # Equity metric mappings
-    metric_mappings_seed:
-      +database: RAW
-      +schema: SEEDS
-
-    # Financial statement structure seeds (vendor-agnostic)
-    structure_seed:
-      +database: RAW
-      +schema: SEEDS
-
-    # CapIQ line item mappings (vendor-specific)
-    capiq:
+    unified:
       +database: RAW
       +schema: SEEDS
 

@@ -1,0 +1,213 @@
+line_item_key,statement_type,vendor,range_start,range_end,include_exclude,display_name_override,section,parent_key
+,IS,capiq,1000100,1000799,include,,revenue,total_revenues
+total_revenues,IS,capiq,1000800,1000800,include,Total Revenues,revenue,
+cost_of_goods_sold,IS,capiq,1000900,1000900,include,Cost of Goods Sold,costs,
+,IS,capiq,1000901,1001299,include,,costs,
+gross_profit,IS,capiq,1001300,1001300,include,Gross Profit,profit,
+selling_general_and_admin_expenses,IS,capiq,1001400,1001400,include,Selling General & Admin Expenses,opex,total_operating_expenses
+,IS,capiq,1001401,1001599,include,,opex,total_operating_expenses
+provision_for_bad_debts_is,IS,capiq,1001600,1001600,include,Provision for Bad Debts,opex,total_operating_expenses
+,IS,capiq,1001601,1001899,include,,opex,total_operating_expenses
+r_and_d_expenses,IS,capiq,1001900,1001900,include,R&D Expenses,opex,total_operating_expenses
+,IS,capiq,1001901,1001999,include,,opex,total_operating_expenses
+depreciation_and_amortization_is,IS,capiq,1002000,1002000,include,Depreciation & Amortization (IS),opex,total_operating_expenses
+amortization_of_goodwill_and_intangible_assets_is,IS,capiq,1002100,1002100,include,Amortization of Goodwill and Intangible Assets (IS),opex,total_operating_expenses
+,IS,capiq,1002101,1002299,include,,opex,total_operating_expenses
+other_operating_expenses,IS,capiq,1002300,1002300,include,Other Operating Expenses,opex,total_operating_expenses
+,IS,capiq,1002301,1002399,include,,opex,total_operating_expenses
+total_operating_expenses,IS,capiq,1002400,1002400,include,Total Operating Expenses,opex,
+operating_income,IS,capiq,1002500,1002500,include,Operating Income,profit,
+interest_expense,IS,capiq,1002600,1002600,include,Interest Expense,non_op,total_non_operating_income
+interest_and_investment_income,IS,capiq,1002700,1002700,include,Interest And Investment Income,non_op,total_non_operating_income
+,IS,capiq,1002800,1002800,exclude,,,
+income_loss_on_equity_investments,IS,capiq,1002900,1002900,include,Income (Loss) On Equity Investments,non_op,total_non_operating_income
+,IS,capiq,1002901,1002999,include,,non_op,total_non_operating_income
+currency_exchange_gains_loss,IS,capiq,1003000,1003000,include,Currency Exchange Gains (Loss),non_op,total_non_operating_income
+other_non_operating_income_expenses,IS,capiq,1003100,1003100,include,Other Non-Operating Income (Expenses),non_op,total_non_operating_income
+,IS,capiq,1003101,1003199,include,,non_op,total_non_operating_income
+income_before_one_off_items,IS,capiq,1003200,1003200,include,Income Before One-Off Items,profit,
+restructuring_charges,IS,capiq,1003300,1003300,include,Restructuring Charges,one_off,total_one_off_items
+,IS,capiq,1003301,1003399,include,,one_off,total_one_off_items
+merger_and_related_restructuring_charges,IS,capiq,1003400,1003400,include,Merger & Related Restructuring Charges,one_off,total_one_off_items
+,IS,capiq,1003401,1003599,include,,one_off,total_one_off_items
+gain_loss_on_sale_of_investments,IS,capiq,1003600,1003600,include,Gain (Loss) On Sale Of Investments,one_off,total_one_off_items
+,IS,capiq,1003601,1003799,include,,one_off,total_one_off_items
+asset_writedown,IS,capiq,1003800,1003800,include,Asset Writedown,one_off,total_one_off_items
+,IS,capiq,1003801,1003899,include,,one_off,total_one_off_items
+,IS,capiq,1003900,1004099,include,,one_off,total_one_off_items
+legal_settlements,IS,capiq,1004100,1004100,include,Legal Settlements,one_off,total_one_off_items
+,IS,capiq,1004101,1004199,include,,one_off,total_one_off_items
+other_unusual_items,IS,capiq,1004200,1004200,include,Other Unusual Items,one_off,total_one_off_items
+,IS,capiq,1004201,1004299,include,,one_off,total_one_off_items
+income_before_tax,IS,capiq,1004300,1004300,include,Income Before Tax,profit,
+income_tax_expense,IS,capiq,1004400,1004400,include,Income Tax Expense,taxes,
+,IS,capiq,1004401,1004599,include,,taxes,
+,IS,capiq,1004600,1004600,exclude,,,
+,IS,capiq,1004700,1004839,include,,adjustments,net_income
+,IS,capiq,1004840,1004840,exclude,,,
+,IS,capiq,1004841,1004859,include,,adjustments,net_income
+minority_interest,IS,capiq,1004860,1004860,include,Minority Interest,adjustments,net_income
+,IS,capiq,1004861,1004899,include,,adjustments,net_income
+net_income,IS,capiq,1004900,1004900,include,Net Income,profit,
+,IS,capiq,1005000,1005099,exclude,,,
+,IS,capiq,1005100,1005199,exclude,,,
+,IS,capiq,1005200,1005200,exclude,,,
+,IS,capiq,2000100,2001799,exclude,,,
+ebitda,IS,capiq,3000100,3000100,include,EBITDA,supplemental,
+ebita,IS,capiq,3000200,3000200,include,EBITA,supplemental,
+ebit,IS,capiq,3000300,3000300,include,EBIT,supplemental,
+,IS,capiq,3000400,3000599,exclude,,,
+effective_tax_rate,IS,capiq,3000600,3000600,include,Effective Tax Rate,supplemental,
+,IS,capiq,3000601,3001899,exclude,,,
+,IS,capiq,4000100,4001999,exclude,,,
+cash_and_equivalents,BS,capiq,1000100,1000100,include,Cash And Equivalents,current_assets,total_current_assets
+short_term_investments,BS,capiq,1000200,1000200,include,Short Term Investments,current_assets,total_current_assets
+,BS,capiq,1000300,1000399,exclude,,,
+,BS,capiq,1000400,1000400,exclude,,,
+accounts_receivable,BS,capiq,1000500,1000500,include,Accounts Receivable,current_assets,total_current_assets
+other_receivables,BS,capiq,1000600,1000600,include,Other Receivables,current_assets,total_current_assets
+notes_receivable,BS,capiq,1000700,1000700,include,Notes Receivable,current_assets,total_current_assets
+,BS,capiq,1000800,1000800,exclude,,,
+inventories,BS,capiq,1000900,1000900,include,Inventories,current_assets,total_current_assets
+,BS,capiq,1000901,1000999,include,,current_assets,total_current_assets
+prepaid_expenses,BS,capiq,1001000,1001000,include,Prepaid Expenses,current_assets,total_current_assets
+,BS,capiq,1001001,1001299,include,,current_assets,total_current_assets
+loans_held_for_sale,BS,capiq,1001300,1001300,include,Loans Held For Sale,current_assets,total_current_assets
+,BS,capiq,1001301,1001499,include,,current_assets,total_current_assets
+restricted_cash,BS,capiq,1001500,1001500,include,Restricted Cash,current_assets,total_current_assets
+,BS,capiq,1001501,1001599,include,,current_assets,total_current_assets
+other_current_assets,BS,capiq,1001600,1001600,include,Other Current Assets,current_assets,total_current_assets
+,BS,capiq,1001601,1001699,include,,current_assets,total_current_assets
+total_current_assets,BS,capiq,1001700,1001700,include,Total Current Assets,assets,
+,BS,capiq,1001800,1001900,exclude,,,
+net_property_plant_and_equipment,BS,capiq,1002000,1002000,include,Net Property Plant And Equipment,non_current_assets,total_non_current_assets
+long_term_investments,BS,capiq,1002100,1002100,include,Long-term Investments,non_current_assets,total_non_current_assets
+,BS,capiq,1002101,1002199,include,,non_current_assets,total_non_current_assets
+goodwill,BS,capiq,1002200,1002200,include,Goodwill,non_current_assets,total_non_current_assets
+,BS,capiq,1002201,1002299,include,,non_current_assets,total_non_current_assets
+other_intangibles,BS,capiq,1002300,1002300,include,Other Intangibles,non_current_assets,total_non_current_assets
+,BS,capiq,1002301,1002599,include,,non_current_assets,total_non_current_assets
+accounts_receivable_long_term,BS,capiq,1002600,1002600,include,Accounts Receivable Long-Term,non_current_assets,total_non_current_assets
+,BS,capiq,1002601,1002699,include,,non_current_assets,total_non_current_assets
+loans_receivable_long_term,BS,capiq,1002700,1002700,include,Loans Receivable Long-Term,non_current_assets,total_non_current_assets
+,BS,capiq,1002701,1002799,include,,non_current_assets,total_non_current_assets
+deferred_tax_assets_long_term,BS,capiq,1002800,1002800,include,Deferred Tax Assets Long-Term,non_current_assets,total_non_current_assets
+,BS,capiq,1002801,1002999,include,,non_current_assets,total_non_current_assets
+other_long_term_assets,BS,capiq,1003000,1003000,include,Other Long-Term Assets,non_current_assets,total_non_current_assets
+total_assets,BS,capiq,1003100,1003100,include,Total Assets,assets,
+accounts_payable,BS,capiq,2000100,2000100,include,Accounts Payable,current_liabilities,total_current_liabilities
+,BS,capiq,2000101,2000199,include,,current_liabilities,total_current_liabilities
+accrued_expenses,BS,capiq,2000200,2000200,include,Accrued Expenses,current_liabilities,total_current_liabilities
+,BS,capiq,2000201,2000299,include,,current_liabilities,total_current_liabilities
+short_term_borrowings,BS,capiq,2000300,2000300,include,Short-term Borrowings,current_liabilities,total_current_liabilities
+,BS,capiq,2000301,2000399,include,,current_liabilities,total_current_liabilities
+current_portion_of_long_term_debt,BS,capiq,2000400,2000400,include,Current Portion of Long-Term Debt,current_liabilities,total_current_liabilities
+,BS,capiq,2000401,2000499,include,,current_liabilities,total_current_liabilities
+current_portion_of_leases,BS,capiq,2000500,2000500,include,Current Portion of Leases,current_liabilities,total_current_liabilities
+,BS,capiq,2000501,2000799,include,,current_liabilities,total_current_liabilities
+current_income_taxes_payable,BS,capiq,2000800,2000800,include,Current Income Taxes Payable,current_liabilities,total_current_liabilities
+,BS,capiq,2000801,2000899,include,,current_liabilities,total_current_liabilities
+unearned_revenue_current,BS,capiq,2000900,2000900,include,Unearned Revenue Current,current_liabilities,total_current_liabilities
+,BS,capiq,2000901,2001099,include,,current_liabilities,total_current_liabilities
+other_current_liabilities,BS,capiq,2001100,2001100,include,Other Current Liabilities,current_liabilities,total_current_liabilities
+,BS,capiq,2001101,2001199,include,,current_liabilities,total_current_liabilities
+total_current_liabilities,BS,capiq,2001200,2001200,include,Total Current Liabilities,liabilities,
+long_term_debt,BS,capiq,2001300,2001300,include,Long-Term Debt,non_current_liabilities,total_non_current_liabilities
+,BS,capiq,2001301,2001399,include,,non_current_liabilities,total_non_current_liabilities
+long_term_leases,BS,capiq,2001400,2001400,include,Long-Term Leases,non_current_liabilities,total_non_current_liabilities
+,BS,capiq,2001401,2001799,include,,non_current_liabilities,total_non_current_liabilities
+unearned_revenue_non_current,BS,capiq,2001800,2001800,include,Unearned Revenue Non Current,non_current_liabilities,total_non_current_liabilities
+,BS,capiq,2001801,2001899,include,,non_current_liabilities,total_non_current_liabilities
+pension_and_other_post_retirement_benefits,BS,capiq,2001900,2001900,include,Pension & Other Post Retirement Benefits,non_current_liabilities,total_non_current_liabilities
+,BS,capiq,2001901,2001999,include,,non_current_liabilities,total_non_current_liabilities
+deferred_tax_liability_non_current,BS,capiq,2002000,2002000,include,Deferred Tax Liability Non Current,non_current_liabilities,total_non_current_liabilities
+,BS,capiq,2002001,2002099,include,,non_current_liabilities,total_non_current_liabilities
+other_non_current_liabilities,BS,capiq,2002100,2002100,include,Other Non Current Liabilities,non_current_liabilities,total_non_current_liabilities
+,BS,capiq,2002101,2002199,include,,non_current_liabilities,total_non_current_liabilities
+total_liabilities,BS,capiq,2002200,2002200,include,Total Liabilities,liabilities,
+preferred_stock_redeemable,BS,capiq,2002300,2002300,include,Preferred Stock Redeemable,equity,total_equity
+,BS,capiq,2002301,2002699,include,,equity,total_equity
+total_preferred_equity,BS,capiq,2002700,2002700,include,Total Preferred Equity,equity,total_equity
+,BS,capiq,2002701,2002799,include,,equity,total_equity
+common_stock,BS,capiq,2002800,2002800,include,Common Stock,equity,total_equity
+,BS,capiq,2002801,2002899,include,,equity,total_equity
+additional_paid_in_capital,BS,capiq,2002900,2002900,include,Additional Paid In Capital,equity,total_equity
+,BS,capiq,2002901,2002999,include,,equity,total_equity
+retained_earnings,BS,capiq,2003000,2003000,include,Retained Earnings,equity,total_equity
+,BS,capiq,2003001,2003099,include,,equity,total_equity
+treasury_stock,BS,capiq,2003100,2003100,include,Treasury Stock,equity,total_equity
+,BS,capiq,2003101,2003199,include,,equity,total_equity
+comprehensive_income_and_other,BS,capiq,2003200,2003200,include,Comprehensive Income and Other,equity,total_equity
+,BS,capiq,2003201,2003299,include,,equity,total_equity
+,BS,capiq,2003300,2003300,exclude,,,
+minority_interest_bs,BS,capiq,2003350,2003350,include,Minority Interest,equity,total_equity
+total_equity,BS,capiq,2003400,2003400,include,Total Equity,equity,
+total_liabilities_and_equity,BS,capiq,2003500,2003500,include,Total Liabilities and Equity,balance,
+,BS,capiq,3000100,3009999,exclude,,,
+cf_net_income,CF,capiq,1000100,1000100,include,Net Income,net_income,cash_from_operations
+,CF,capiq,1000200,1000400,exclude,,,
+depreciation_and_amortization,CF,capiq,1000500,1000500,include,Depreciation And Amortization,non_cash_expense,total_non_cash_expense
+amortization_of_deferred_charges,CF,capiq,1000600,1000600,include,Amortization of Deferred Charges,non_cash_expense,total_non_cash_expense
+,CF,capiq,1000601,1000699,include,,non_cash_expense,total_non_cash_expense
+deferred_taxes,CF,capiq,1000700,1000700,include,Deferred Taxes,non_cash_expense,total_non_cash_expense
+gain_loss_on_investments,CF,capiq,1000800,1000800,include,Gain Loss On Investments,non_cash_expense,total_non_cash_expense
+,CF,capiq,1000801,1000899,include,,non_cash_expense,total_non_cash_expense
+gains_and_losses,CF,capiq,1000900,1000900,include,Gains And Losses,non_operating_gains,total_non_operating_gains
+,CF,capiq,1001000,1001099,include,,non_cash_expense,total_non_cash_expense
+provision_for_credit_losses,CF,capiq,1001100,1001100,include,Provision for Credit Losses,non_cash_expense,total_non_cash_expense
+,CF,capiq,1001101,1001199,include,,non_cash_expense,total_non_cash_expense
+income_loss_on_equity_investments_cf,CF,capiq,1001200,1001200,include,Income Loss On Equity Investments,non_cash_expense,total_non_cash_expense
+,CF,capiq,1001201,1001299,include,,non_cash_expense,total_non_cash_expense
+stock_based_compensation,CF,capiq,1001300,1001300,include,Stock-Based Compensation,non_cash_expense,total_non_cash_expense
+,CF,capiq,1001400,1001499,include,,non_cash_expense,total_non_cash_expense
+provision_for_bad_debts,CF,capiq,1001500,1001500,include,Provision For Bad Debts,non_cash_expense,total_non_cash_expense
+,CF,capiq,1001600,1001699,include,,non_cash_expense,total_non_cash_expense
+,CF,capiq,1001700,1001799,include,,other,total_other_operating_activities
+other_operating_activities,CF,capiq,1001800,1001800,include,Other Operating Activities,other,total_other_operating_activities
+change_in_trading_asset_securities,CF,capiq,1001900,1001900,include,Change in Trading Asset Securities,other,total_other_operating_activities
+,CF,capiq,1001901,1001999,include,,other,total_other_operating_activities
+change_in_accounts_receivable,CF,capiq,1002000,1002000,include,Change In Accounts Receivable,changes_in_working_capital,total_changes_in_working_capital
+change_in_inventories,CF,capiq,1002100,1002100,include,Change In Inventories,changes_in_working_capital,total_changes_in_working_capital
+change_in_accounts_payable,CF,capiq,1002200,1002200,include,Change In Accounts Payable,changes_in_working_capital,total_changes_in_working_capital
+change_in_deferred_revenue,CF,capiq,1002300,1002300,include,Change In Deferred Revenue,changes_in_working_capital,total_changes_in_working_capital
+,CF,capiq,1002301,1002399,include,,changes_in_working_capital,total_changes_in_working_capital
+change_in_income_taxes,CF,capiq,1002400,1002400,include,Change In Income Taxes,changes_in_working_capital,total_changes_in_working_capital
+,CF,capiq,1002401,1002499,include,,changes_in_working_capital,total_changes_in_working_capital
+,CF,capiq,1002500,1002599,include,,changes_in_working_capital,total_changes_in_working_capital
+net_changes_in_operating_assets_and_liabilities,CF,capiq,1002600,1002600,include,Net Changes In Operating Assets And Liabilities,changes_in_working_capital,total_changes_in_working_capital
+cash_from_operations,CF,capiq,1002700,1002700,include,Cash From Operations,operating_activities,
+capital_expenditure,CF,capiq,1002800,1002800,include,Capital Expenditure,capital_expenditures,total_capital_expenditures
+capitalized_software,CF,capiq,1002900,1002900,include,Capitalized Software,capitalized_software,total_capitalized_software
+acquisitions,CF,capiq,1003000,1003000,include,Acquisitions,acquisitions,total_acquisitions
+divestitures,CF,capiq,1003100,1003100,include,Divestitures,acquisitions,total_acquisitions
+,CF,capiq,1003101,1003199,include,,acquisitions,total_acquisitions
+,CF,capiq,1003200,1003299,include,,acquisitions,total_acquisitions
+sale_purchase_of_intangibles,CF,capiq,1003300,1003300,include,Sale Purchase Of Intangibles,acquisitions,total_acquisitions
+investment_purchases,CF,capiq,1003400,1003400,include,Investment Purchases,investments,total_investments
+investment_proceeds,CF,capiq,1003500,1003500,include,Investment Proceeds,investments,total_investments
+other_investing,CF,capiq,1003600,1003600,include,Other Investing,investments,total_investments
+cash_from_investing,CF,capiq,1003700,1003700,include,Cash From Investing,investing_activities,
+,CF,capiq,1003800,1003899,include,,debt_related,total_debt_related
+,CF,capiq,1003900,1003999,include,,debt_related,total_debt_related
+debt_issuance,CF,capiq,1004000,1004000,include,Debt Issuance,debt_related,total_debt_related
+,CF,capiq,1004100,1004199,include,,debt_related,total_debt_related
+,CF,capiq,1004200,1004299,include,,debt_related,total_debt_related
+debt_repayment,CF,capiq,1004300,1004300,include,Debt Repayment,debt_related,total_debt_related
+equity_issued,CF,capiq,1004400,1004400,include,Equity Issued,equity_related,total_equity_related
+share_buybacks,CF,capiq,1004500,1004500,include,Share Buybacks,equity_related,total_equity_related
+,CF,capiq,1004600,1004699,include,,equity_related,total_equity_related
+,CF,capiq,1004700,1004700,exclude,,,
+,CF,capiq,1004800,1004899,exclude,,,
+,CF,capiq,1004900,1004999,include,,other_financing,total_other_financing_activities
+,CF,capiq,1005000,1005099,include,,other_financing,total_other_financing_activities
+dividends_paid,CF,capiq,1005100,1005100,include,Dividends Paid,equity_related,total_equity_related
+,CF,capiq,1005101,1005199,include,,other_financing,total_other_financing_activities
+,CF,capiq,1005200,1005299,include,,other_financing,total_other_financing_activities
+other_financing_activities,CF,capiq,1005300,1005300,include,Other Financing Activities,other_financing,total_other_financing_activities
+cash_from_financing,CF,capiq,1005400,1005400,include,Cash From Financing,financing_activities,
+foreign_exchange_rate_adjustments,CF,capiq,1005500,1005500,include,Foreign Exchange Rate Adjustments,cash_summary,
+,CF,capiq,1005600,1005699,include,,cash_summary,
+net_change_in_cash,CF,capiq,1005700,1005700,include,Net Change In Cash,cash_summary,
+free_cash_flow,CF,capiq,1005800,1005800,include,Free Cash Flow,cash_summary,
+,CF,capiq,1005900,1009999,exclude,,,
+,CF,capiq,2000100,2009999,exclude,,,

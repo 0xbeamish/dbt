@@ -1,0 +1,183 @@
+line_item_key,statement_type,display_name,section,parent_key,line_type,depth,sort_order
+total_revenues,IS,Total Revenues,revenue,,subtotal,1,100
+cost_of_goods_sold,IS,Cost of Goods Sold,costs,,detail,2,200
+gross_profit,IS,Gross Profit,profit,,calculated,1,300
+selling_general_and_admin_expenses,IS,SG&A Expenses,operating_expenses,total_operating_expenses,detail,2,350
+r_and_d_expenses,IS,R&D Expenses,operating_expenses,total_operating_expenses,detail,2,360
+provision_for_bad_debts_is,IS,Provision for Bad Debts,operating_expenses,total_operating_expenses,detail,2,365
+depreciation_and_amortization_is,IS,Depreciation & Amortization,operating_expenses,total_operating_expenses,detail,2,370
+amortization_of_goodwill_and_intangible_assets_is,IS,Amortization of Goodwill and Intangible Assets,operating_expenses,total_operating_expenses,detail,2,375
+other_operating_expenses,IS,Other Operating Expenses,operating_expenses,total_operating_expenses,detail,2,380
+total_operating_expenses,IS,Total Operating Expenses,operating_expenses,,subtotal,1,400
+operating_income,IS,Operating Income,profit,,calculated,1,500
+interest_expense,IS,Interest Expense,non_operating,total_non_operating_income,detail,2,600
+interest_income,IS,Interest Income,non_operating,total_non_operating_income,detail,2,610
+interest_and_investment_income,IS,Interest And Investment Income,non_operating,total_non_operating_income,detail,2,615
+other_non_operating_income,IS,Other Non-Operating Income,non_operating,total_non_operating_income,detail,2,620
+currency_exchange_gains_loss,IS,Currency Exchange Gains (Loss),non_operating,total_non_operating_income,detail,2,630
+income_loss_on_equity_investments,IS,Income (Loss) On Equity Investments,non_operating,total_non_operating_income,detail,2,640
+other_non_operating_income_expenses,IS,Other Non-Operating Income (Expenses),non_operating,total_non_operating_income,detail,2,645
+total_non_operating_income,IS,Total Non-Operating Income,non_operating,,subtotal,1,650
+income_before_one_off_items,IS,Income Before One-Off Items,pretax_income,,subtotal,1,700
+restructuring_charges,IS,Restructuring Charges,one_off_items,total_one_off_items,detail,2,710
+merger_and_related_restructuring_charges,IS,Merger & Related Restructuring Charges,one_off_items,total_one_off_items,detail,2,720
+gain_loss_on_sale_of_investments,IS,Gain (Loss) On Sale Of Investments,one_off_items,total_one_off_items,detail,2,730
+asset_writedown,IS,Asset Writedown,one_off_items,total_one_off_items,detail,2,740
+legal_settlements,IS,Legal Settlements,one_off_items,total_one_off_items,detail,2,745
+other_unusual_items,IS,Other Unusual Items,one_off_items,total_one_off_items,detail,2,748
+total_one_off_items,IS,Total One-Off Items,one_off_items,,subtotal,1,750
+income_before_tax,IS,Income Before Tax,pretax_income,,subtotal,1,800
+income_tax_expense,IS,Income Tax Expense,taxes,,detail,2,850
+income_tax_benefit,IS,Income Tax Benefit,taxes,,detail,2,855
+net_income_continuing_operations,IS,Net Income From Continuing Operations,net_income,,subtotal,1,870
+discontinued_operations,IS,Discontinued Operations,discontinued,,detail,2,880
+minority_interest,IS,Minority Interest,net_income,,detail,2,895
+net_income,IS,Net Income,net_income,,calculated,1,900
+net_income_attributable_to_parent,IS,Net Income Attributable to Parent,net_income,,calculated,1,910
+net_income_attributable_to_noncontrolling,IS,Net Income Attributable to Noncontrolling Interest,net_income,,detail,2,920
+preferred_dividends,IS,Preferred Dividends,net_income,,detail,2,930
+net_income_available_to_common,IS,Net Income Available to Common,net_income,,calculated,1,940
+basic_eps,IS,Basic EPS,per_share,,detail,1,1000
+diluted_eps,IS,Diluted EPS,per_share,,detail,1,1010
+weighted_avg_shares_basic,IS,Weighted Average Shares Basic,per_share,,detail,1,1020
+total_shares_outstanding,IS,Total Shares Outstanding,per_share,,detail,1,1025
+weighted_avg_shares_diluted,IS,Weighted Average Shares Diluted,per_share,,detail,1,1030
+ebitda,IS,EBITDA,supplemental,,calculated,1,1100
+ebita,IS,EBITA,supplemental,,calculated,1,1110
+ebit,IS,EBIT,supplemental,,calculated,1,1120
+effective_tax_rate,IS,Effective Tax Rate,supplemental,,calculated,1,1130
+total_revenues_pct_chg,IS,Total Revenues % Change,ratios,,calculated,1,1200
+gross_profit_margin,IS,Gross Profit Margin,ratios,,calculated,1,1210
+operating_margin,IS,Operating Margin,ratios,,calculated,1,1220
+cash_and_equivalents,BS,Cash And Equivalents,current_assets,total_current_assets,detail,2,100
+short_term_investments,BS,Short Term Investments,current_assets,total_current_assets,detail,2,110
+marketable_securities,BS,Marketable Securities,current_assets,total_current_assets,detail,2,115
+accounts_receivable,BS,Accounts Receivable,current_assets,total_current_assets,detail,2,120
+other_receivables,BS,Other Receivables,current_assets,total_current_assets,detail,2,130
+notes_receivable,BS,Notes Receivable,current_assets,total_current_assets,detail,2,140
+inventories,BS,Inventories,current_assets,total_current_assets,detail,2,150
+prepaid_expenses,BS,Prepaid Expenses,current_assets,total_current_assets,detail,2,160
+loans_held_for_sale,BS,Loans Held For Sale,current_assets,total_current_assets,detail,2,165
+deferred_tax_assets_current,BS,Deferred Tax Assets (Current),current_assets,total_current_assets,detail,2,170
+other_current_assets,BS,Other Current Assets,current_assets,total_current_assets,detail,2,180
+restricted_cash,BS,Restricted Cash,current_assets,total_current_assets,detail,2,185
+total_current_assets,BS,Total Current Assets,assets,,subtotal,1,200
+net_property_plant_and_equipment,BS,Net Property Plant And Equipment,non_current_assets,total_non_current_assets,detail,2,300
+gross_property_plant_and_equipment,BS,Gross Property Plant And Equipment,non_current_assets,total_non_current_assets,detail,2,305
+accumulated_depreciation,BS,Accumulated Depreciation,non_current_assets,total_non_current_assets,detail,2,310
+goodwill,BS,Goodwill,non_current_assets,total_non_current_assets,detail,2,320
+intangible_assets,BS,Intangible Assets,non_current_assets,total_non_current_assets,detail,2,330
+other_intangibles,BS,Other Intangibles,non_current_assets,total_non_current_assets,detail,2,335
+long_term_investments,BS,Long Term Investments,non_current_assets,total_non_current_assets,detail,2,340
+accounts_receivable_long_term,BS,Accounts Receivable Long-Term,non_current_assets,total_non_current_assets,detail,2,345
+loans_receivable_long_term,BS,Loans Receivable Long-Term,non_current_assets,total_non_current_assets,detail,2,347
+deferred_tax_assets,BS,Deferred Tax Assets,non_current_assets,total_non_current_assets,detail,2,350
+deferred_tax_assets_long_term,BS,Deferred Tax Assets Long-Term,non_current_assets,total_non_current_assets,detail,2,352
+right_of_use_assets,BS,Right-of-Use Assets,non_current_assets,total_non_current_assets,detail,2,360
+other_non_current_assets,BS,Other Non-Current Assets,non_current_assets,total_non_current_assets,detail,2,370
+other_long_term_assets,BS,Other Long-Term Assets,non_current_assets,total_non_current_assets,detail,2,375
+total_non_current_assets,BS,Total Non-Current Assets,assets,,subtotal,1,380
+total_assets,BS,Total Assets,assets,,grand_total,0,400
+accounts_payable,BS,Accounts Payable,current_liabilities,total_current_liabilities,detail,2,500
+short_term_debt,BS,Short Term Debt,current_liabilities,total_current_liabilities,detail,2,510
+short_term_borrowings,BS,Short-term Borrowings,current_liabilities,total_current_liabilities,detail,2,512
+current_portion_of_long_term_debt,BS,Current Portion of Long-Term Debt,current_liabilities,total_current_liabilities,detail,2,515
+current_portion_of_leases,BS,Current Portion of Leases,current_liabilities,total_current_liabilities,detail,2,517
+accrued_expenses,BS,Accrued Expenses,current_liabilities,total_current_liabilities,detail,2,520
+accrued_compensation,BS,Accrued Compensation,current_liabilities,total_current_liabilities,detail,2,525
+deferred_revenue_current,BS,Deferred Revenue (Current),current_liabilities,total_current_liabilities,detail,2,530
+unearned_revenue_current,BS,Unearned Revenue Current,current_liabilities,total_current_liabilities,detail,2,535
+income_taxes_payable,BS,Income Taxes Payable,current_liabilities,total_current_liabilities,detail,2,540
+current_income_taxes_payable,BS,Current Income Taxes Payable,current_liabilities,total_current_liabilities,detail,2,542
+current_lease_liabilities,BS,Current Lease Liabilities,current_liabilities,total_current_liabilities,detail,2,550
+other_current_liabilities,BS,Other Current Liabilities,current_liabilities,total_current_liabilities,detail,2,560
+total_current_liabilities,BS,Total Current Liabilities,liabilities,,subtotal,1,600
+long_term_debt,BS,Long Term Debt,non_current_liabilities,total_non_current_liabilities,detail,2,700
+long_term_leases,BS,Long-Term Leases,non_current_liabilities,total_non_current_liabilities,detail,2,705
+deferred_tax_liabilities,BS,Deferred Tax Liabilities,non_current_liabilities,total_non_current_liabilities,detail,2,710
+deferred_tax_liability_non_current,BS,Deferred Tax Liability Non Current,non_current_liabilities,total_non_current_liabilities,detail,2,712
+deferred_revenue_non_current,BS,Deferred Revenue (Non-Current),non_current_liabilities,total_non_current_liabilities,detail,2,720
+unearned_revenue_non_current,BS,Unearned Revenue Non Current,non_current_liabilities,total_non_current_liabilities,detail,2,722
+pension_liabilities,BS,Pension Liabilities,non_current_liabilities,total_non_current_liabilities,detail,2,730
+pension_and_other_post_retirement_benefits,BS,Pension & Other Post Retirement Benefits,non_current_liabilities,total_non_current_liabilities,detail,2,732
+non_current_lease_liabilities,BS,Non-Current Lease Liabilities,non_current_liabilities,total_non_current_liabilities,detail,2,740
+other_non_current_liabilities,BS,Other Non-Current Liabilities,non_current_liabilities,total_non_current_liabilities,detail,2,750
+total_non_current_liabilities,BS,Total Non-Current Liabilities,liabilities,,subtotal,1,780
+total_liabilities,BS,Total Liabilities,liabilities,,subtotal,0,800
+preferred_stock_redeemable,BS,Preferred Stock Redeemable,equity,total_equity,detail,2,820
+preferred_stock_convertible,BS,Preferred Stock Convertible,equity,total_equity,detail,2,830
+total_preferred_equity,BS,Total Preferred Equity,equity,total_equity,subtotal,2,840
+preferred_stock,BS,Preferred Stock,equity,total_equity,detail,2,850
+common_stock,BS,Common Stock,equity,total_equity,detail,2,900
+additional_paid_in_capital,BS,Additional Paid-In Capital,equity,total_equity,detail,2,910
+retained_earnings,BS,Retained Earnings,equity,total_equity,detail,2,920
+treasury_stock,BS,Treasury Stock,equity,total_equity,detail,2,930
+accumulated_other_comprehensive_income,BS,Accumulated Other Comprehensive Income,equity,total_equity,detail,2,940
+comprehensive_income_and_other,BS,Comprehensive Income and Other,equity,total_equity,detail,2,942
+noncontrolling_interest,BS,Noncontrolling Interest,equity,total_equity,detail,2,950
+minority_interest_bs,BS,Minority Interest,equity,total_equity,detail,2,952
+total_stockholders_equity,BS,Total Stockholders Equity,equity,total_equity,subtotal,1,960
+total_equity,BS,Total Equity,equity,,subtotal,0,970
+total_liabilities_and_equity,BS,Total Liabilities and Equity,balance,,grand_total,0,1000
+cf_net_income,CF,Net Income,operating_activities,cash_from_operations,detail,2,100
+depreciation_and_amortization,CF,Depreciation And Amortization,operating_activities,total_non_cash_adjustments,detail,3,200
+amortization_of_deferred_charges,CF,Amortization of Deferred Charges,operating_activities,total_non_cash_adjustments,detail,3,205
+deferred_taxes,CF,Deferred Taxes,operating_activities,total_non_cash_adjustments,detail,3,210
+stock_based_compensation,CF,Stock-Based Compensation,operating_activities,total_non_cash_adjustments,detail,3,220
+gain_loss_on_investments,CF,Gain Loss On Investments,operating_activities,total_non_cash_adjustments,detail,3,230
+gains_and_losses,CF,Gains And Losses,operating_activities,total_non_operating_gains,detail,3,240
+impairment_charges,CF,Impairment Charges,operating_activities,total_non_cash_adjustments,detail,3,250
+provision_for_bad_debts,CF,Provision For Bad Debts,operating_activities,total_non_cash_adjustments,detail,3,260
+provision_for_credit_losses,CF,Provision for Credit Losses,operating_activities,total_non_cash_adjustments,detail,3,262
+income_loss_on_equity_investments_cf,CF,Income Loss On Equity Investments,operating_activities,total_non_cash_adjustments,detail,3,265
+amortization_of_debt_discount,CF,Amortization of Debt Discount,operating_activities,total_non_cash_adjustments,detail,3,270
+other_non_cash_items,CF,Other Non-Cash Items,operating_activities,total_non_cash_adjustments,detail,3,280
+total_non_cash_expense,CF,Total Non-Cash Adjustments,operating_activities,cash_from_operations,subtotal,2,285
+total_non_cash_adjustments,CF,Total Non-Cash Adjustments,operating_activities,cash_from_operations,subtotal,2,290
+total_non_operating_gains,CF,Total Non-Operating Gains/Losses,operating_activities,cash_from_operations,subtotal,2,295
+change_in_accounts_receivable,CF,Change In Accounts Receivable,operating_activities,total_changes_in_working_capital,detail,3,300
+change_in_inventories,CF,Change In Inventories,operating_activities,total_changes_in_working_capital,detail,3,310
+change_in_accounts_payable,CF,Change In Accounts Payable,operating_activities,total_changes_in_working_capital,detail,3,320
+change_in_accrued_expenses,CF,Change In Accrued Expenses,operating_activities,total_changes_in_working_capital,detail,3,330
+change_in_deferred_revenue,CF,Change In Deferred Revenue,operating_activities,total_changes_in_working_capital,detail,3,340
+change_in_prepaid_expenses,CF,Change In Prepaid Expenses,operating_activities,total_changes_in_working_capital,detail,3,350
+change_in_income_taxes,CF,Change In Income Taxes,operating_activities,total_changes_in_working_capital,detail,3,360
+other_working_capital_changes,CF,Other Working Capital Changes,operating_activities,total_changes_in_working_capital,detail,3,370
+net_changes_in_operating_assets_and_liabilities,CF,Net Changes In Operating Assets And Liabilities,operating_activities,total_changes_in_working_capital,detail,3,380
+total_changes_in_working_capital,CF,Total Changes In Working Capital,operating_activities,cash_from_operations,subtotal,2,390
+change_in_trading_asset_securities,CF,Change in Trading Asset Securities,operating_activities,total_other_operating_activities,detail,3,391
+other_operating_activities,CF,Other Operating Activities,operating_activities,total_other_operating_activities,detail,3,392
+total_other_operating_activities,CF,Total Other Operating Activities,operating_activities,cash_from_operations,subtotal,2,395
+cash_from_operations,CF,Cash From Operations,operating_activities,,subtotal,1,400
+capital_expenditure,CF,Capital Expenditure,investing_activities,total_capital_expenditures,detail,3,500
+total_capital_expenditures,CF,Total Capital Expenditures,investing_activities,cash_from_investing,subtotal,2,505
+capitalized_software,CF,Capitalized Software,investing_activities,total_capitalized_software,detail,3,510
+total_capitalized_software,CF,Total Capitalized Software,investing_activities,cash_from_investing,subtotal,2,515
+acquisitions,CF,Acquisitions,investing_activities,total_acquisitions,detail,3,520
+divestitures,CF,Divestitures,investing_activities,total_acquisitions,detail,3,525
+sale_purchase_of_intangibles,CF,Sale Purchase Of Intangibles,investing_activities,total_acquisitions,detail,3,530
+total_acquisitions,CF,Total Acquisitions,investing_activities,cash_from_investing,subtotal,2,535
+investment_purchases,CF,Investment Purchases,investing_activities,total_investments,detail,3,550
+investment_proceeds,CF,Investment Proceeds,investing_activities,total_investments,detail,3,560
+other_investing,CF,Other Investing,investing_activities,total_investments,detail,3,565
+other_investing_activities,CF,Other Investing Activities,investing_activities,total_investments,detail,3,570
+total_investments,CF,Total Investments,investing_activities,cash_from_investing,subtotal,2,575
+cash_from_investing,CF,Cash From Investing,investing_activities,,subtotal,1,600
+debt_issuance,CF,Debt Issuance,financing_activities,total_debt_related,detail,3,700
+debt_repayment,CF,Debt Repayment,financing_activities,total_debt_related,detail,3,710
+total_debt_related,CF,Total Debt Related,financing_activities,cash_from_financing,subtotal,2,715
+equity_issued,CF,Equity Issued,financing_activities,total_equity_related,detail,3,720
+share_buybacks,CF,Share Buybacks,financing_activities,total_equity_related,detail,3,730
+dividends_paid,CF,Dividends Paid,financing_activities,total_equity_related,detail,3,740
+total_equity_related,CF,Total Equity Related,financing_activities,cash_from_financing,subtotal,2,745
+payment_of_financing_lease,CF,Payment of Financing Lease,financing_activities,total_other_financing_activities,detail,3,750
+other_financing_activities,CF,Other Financing Activities,financing_activities,total_other_financing_activities,detail,3,760
+total_other_financing_activities,CF,Total Other Financing Activities,financing_activities,cash_from_financing,subtotal,2,765
+cash_from_financing,CF,Cash From Financing,financing_activities,,subtotal,1,800
+foreign_exchange_rate_adjustments,CF,Foreign Exchange Rate Adjustments,cash_summary,,detail,1,900
+net_change_in_cash,CF,Net Change In Cash,cash_summary,,calculated,1,950
+beginning_cash_balance,CF,Beginning Cash Balance,cash_summary,,detail,1,960
+ending_cash_balance,CF,Ending Cash Balance,cash_summary,,detail,1,970
+free_cash_flow,CF,Free Cash Flow,supplemental,,calculated,1,1000
+levered_free_cash_flow,CF,Levered Free Cash Flow,supplemental,,calculated,1,1010
+unlevered_free_cash_flow,CF,Unlevered Free Cash Flow,supplemental,,calculated,1,1020
