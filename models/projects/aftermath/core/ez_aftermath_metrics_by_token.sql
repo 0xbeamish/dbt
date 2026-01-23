@@ -5,6 +5,7 @@
         database="aftermath",
         schema="core",
         alias="ez_metrics_by_token",
+        tags=["ez_metrics"]
     )
 }}
 
@@ -76,10 +77,21 @@ WITH
         FROM {{ ref("fact_aftermath_spot_tvl") }}
         GROUP BY 1, 2
     )
+    , date_spine as (
+        {{ custom_date_spine(
+            ctes_list=[
+                'spot_volumes',
+                'tvl',
+                'spot_fees_revenue',
+                'spot_dau_txns'
+            ]
+            , column_name='token'
+        )}}
+    )
 
     SELECT
-        spot_volumes.date, 
-        upper(spot_volumes.token) as token,
+        date_spine.date, 
+        upper(date_spine.token) as token,
 
         -- Standardized Metrics
         -- Usage Metrics
@@ -97,11 +109,16 @@ WITH
         SUM(spot_fees_revenue.fees_native) AS spot_fees_native, 
         SUM(spot_fees_revenue.service_cash_flow_native) AS service_fee_allocation_native, 
         SUM(spot_fees_revenue.foundation_cash_flow_native) AS foundation_fee_allocation_native
-    FROM spot_volumes
-    LEFT JOIN spot_dau_txns ON spot_volumes.date = spot_dau_txns.date AND lower(spot_volumes.token) = lower(spot_dau_txns.token)
-    LEFT JOIN spot_fees_revenue ON spot_volumes.date = spot_fees_revenue.date AND lower(spot_volumes.token) = lower(spot_fees_revenue.token)
-    LEFT JOIN tvl ON spot_volumes.date = tvl.date AND lower(spot_volumes.token) = lower(tvl.token)
+    FROM date_spine
+    LEFT JOIN spot_volumes USING(date, token)
+    LEFT JOIN spot_dau_txns USING(date, token)
+    LEFT JOIN spot_fees_revenue USING(date, token)
+    LEFT JOIN tvl USING(date, token)
+    WHERE TRUE
+    AND date_spine.date < to_date(sysdate())
+    AND date_spine.token IS NOT NULL
     GROUP BY 1, 2
+
 
 
 
