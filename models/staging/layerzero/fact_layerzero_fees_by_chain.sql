@@ -15,8 +15,6 @@ with agg as (
                 ref('fact_layerzero_base_dvn_fees'),
                 ref('fact_layerzero_bsc_executor_fees'),
                 ref('fact_layerzero_bsc_dvn_fees'),
-                ref('fact_layerzero_blast_executor_fees'),
-                ref('fact_layerzero_blast_dvn_fees'),
                 ref('fact_layerzero_ethereum_executor_fees'),
                 ref('fact_layerzero_ethereum_dvn_fees'),
                 ref('fact_layerzero_optimism_executor_fees'),

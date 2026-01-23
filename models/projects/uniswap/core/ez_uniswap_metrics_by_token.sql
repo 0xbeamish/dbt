@@ -21,9 +21,7 @@ WITH
         SELECT * FROM {{ ref('fact_uniswap_v3_avalanche_trading_vol_fees_traders_by_pool') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_base_trading_vol_fees_traders_by_pool') }}
-        UNION ALL
-        SELECT * FROM {{ ref('fact_uniswap_v3_blast_trading_vol_fees_traders_by_pool') }}
-        UNION ALL
+        UNION ALL        
         SELECT * FROM {{ ref('fact_uniswap_v3_bsc_trading_vol_fees_traders_by_pool') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_ethereum_trading_vol_fees_traders_by_pool') }}
@@ -91,10 +89,7 @@ WITH
         SELECT * FROM {{ ref('fact_uniswap_bsc_tvl_by_token') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_base_tvl_by_token') }}
-        UNION ALL
-        SELECT * FROM {{ ref('fact_uniswap_blast_tvl_by_token') }}
-        UNION ALL
-        SELECT * FROM {{ ref('fact_uniswap_polygon_tvl_by_token') }}
+        UNION ALL        SELECT * FROM {{ ref('fact_uniswap_polygon_tvl_by_token') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_ethereum_tvl_by_token') }}
         UNION ALL

@@ -1,4 +1,5 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table",
+        enabled=false,) }}
 
 select *, 'blast' as chain, 'renzo_protocol' as app, 'DeFi' as category 
 from (

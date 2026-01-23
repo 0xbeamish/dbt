@@ -10,10 +10,6 @@
                 {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 WHERE SYMBOL = 'ETH'
                 AND IS_NATIVE = TRUE
-            {% elif chain == 'blast' %}
-                {{ source('BLAST_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                WHERE SYMBOL = 'ETH'
-                AND IS_NATIVE = TRUE
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 WHERE SYMBOL = 'ETH'
@@ -66,8 +62,6 @@
             FROM
                {% if chain == 'base' %}
                     {{ source('BASE_FLIPSIDE', 'fact_event_logs') }} e
-                {% elif chain == 'blast' %}
-                    {{ source('BLAST_FLIPSIDE', 'fact_event_logs') }} e
                 {% elif chain == 'ethereum' %}
                     {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }} e
                 {% elif chain == 'bsc' %}

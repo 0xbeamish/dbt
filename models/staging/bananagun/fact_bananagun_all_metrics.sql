@@ -18,17 +18,6 @@ WITH all_metrics AS (
     UNION ALL
 
     SELECT 
-        'blast' as chain,
-        trade_date,
-        "trading_volume",
-        "dau",
-        "daily_txns",
-        "fees_usd"
-    FROM {{ ref('fact_bananagun_blast_metrics') }}
-
-    UNION ALL
-
-    SELECT 
         'base' as chain,
         trade_date,
         "trading_volume",

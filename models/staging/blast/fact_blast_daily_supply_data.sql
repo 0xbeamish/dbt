@@ -2,7 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="BLAST",
-    )
+    
+        enabled=false,)
 }}
 
 select 

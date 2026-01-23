@@ -1,4 +1,5 @@
-{{ config(materialized="table", unique_key="date") }}
+{{ config(materialized="table", unique_key="date",
+        enabled=false,) }}
 with
     blast_data as (
         select raw_date as date, sum(tx_fee) as fees_native, sum(gas_usd) as fees

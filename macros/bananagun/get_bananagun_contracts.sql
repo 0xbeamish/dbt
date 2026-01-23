@@ -7,8 +7,6 @@ WITH all_contracts AS (
     FROM
         {% if chain == 'base' %}
             {{ source('BASE_FLIPSIDE', 'fact_traces') }}
-        {% elif chain == 'blast' %}
-            {{ source('BLAST_FLIPSIDE', 'fact_traces') }}
         {% elif chain == 'ethereum' %}
             {{ source('ETHEREUM_FLIPSIDE', 'fact_traces') }}
         {% elif chain == 'bsc' %}

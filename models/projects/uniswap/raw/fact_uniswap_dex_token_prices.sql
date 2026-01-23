@@ -17,7 +17,6 @@ with
                     ref("fact_uniswap_v3_arbitrum_priced_tokens"),
                     ref("fact_uniswap_v3_avalanche_priced_tokens"),
                     ref("fact_uniswap_v3_base_priced_tokens"),
-                    ref("fact_uniswap_v3_blast_priced_tokens"),
                     ref("fact_uniswap_v3_bsc_priced_tokens"),
                     ref("fact_uniswap_v3_ethereum_priced_tokens"),
                     ref("fact_uniswap_v3_optimism_priced_tokens"),

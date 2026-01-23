@@ -126,8 +126,6 @@
             {{ source('AVALANCHE_FLIPSIDE', 'fact_traces') }}
         {% elif chain == "base" %}
             {{ source('BASE_FLIPSIDE', 'fact_traces') }}
-        {% elif chain == "blast" %}
-            {{ source('BLAST_FLIPSIDE', 'fact_traces') }}
         {% elif chain == "bsc" %}
             {{ source('BSC_FLIPSIDE', 'fact_traces') }}
         {% elif chain == "ethereum" %}

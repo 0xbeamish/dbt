@@ -2,7 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="LAYERZERO"
-    )
+    ,
+        enabled=false,)
 }}
 
 

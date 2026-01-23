@@ -11,8 +11,6 @@
                 {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "base" %}
                 {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
-            {% elif chain == "blast" %}
-                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "bsc" %}
                 {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "ethereum" %}
@@ -38,8 +36,6 @@
                 {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "base" %}
                 {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
-            {% elif chain == "blast" %}
-                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "bsc" %}
                 {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "ethereum" %}

@@ -45,15 +45,6 @@ with
             amount_restaked_usd,
             num_restaked_eth_net_change,
             amount_restaked_usd_net_change
-        from {{ ref('fact_renzo_protocol_blast_restaked_eth_count_with_usd_and_change') }}
-        union all
-        select
-            date,
-            chain,
-            num_restaked_eth,
-            amount_restaked_usd,
-            num_restaked_eth_net_change,
-            amount_restaked_usd_net_change
         from {{ ref('fact_renzo_protocol_bsc_restaked_eth_count_with_usd_and_change') }}
         union all
         select

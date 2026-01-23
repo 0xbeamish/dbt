@@ -52,15 +52,6 @@ with
             sum(amount_restaked_usd) as amount_restaked_usd,
             sum(num_restaked_eth_net_change) as num_restaked_eth_net_change,
             sum(amount_restaked_usd_net_change) as amount_restaked_usd_net_change
-        from {{ ref('fact_renzo_protocol_blast_restaked_eth_count_with_usd_and_change') }}
-        group by 1
-        union all
-        select
-            date,
-            sum(num_restaked_eth) as num_restaked_eth,
-            sum(amount_restaked_usd) as amount_restaked_usd,
-            sum(num_restaked_eth_net_change) as num_restaked_eth_net_change,
-            sum(amount_restaked_usd_net_change) as amount_restaked_usd_net_change
         from {{ ref('fact_renzo_protocol_bsc_restaked_eth_count_with_usd_and_change') }}
         group by 1
         union all

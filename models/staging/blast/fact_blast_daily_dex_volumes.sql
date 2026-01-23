@@ -4,7 +4,8 @@
         unique_key=["date"],
         incremental_strategy="merge",
         snowflake_warehouse="BLAST",
-    )
+    
+        enabled=false,)
 }}
 
 WITH dex_volumes AS (

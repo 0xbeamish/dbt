@@ -9,7 +9,8 @@
                 DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
             "
         ]
-    )
+    ,
+        enabled=false,)
 }}
 
 with

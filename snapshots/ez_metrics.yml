@@ -251,6 +251,7 @@ snapshots:
     config:
       <<: *common_config
       database: blast
+      enabled: false
 
   - name: ez_bluefin_metrics_snapshot
     relation: ref('ez_bluefin_metrics')

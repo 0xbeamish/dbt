@@ -11,8 +11,6 @@ WITH fee_exploded AS (
                 {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "base" %}
                 {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
-            {% elif chain == "blast" %}
-                {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "bsc" %}
                 {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% elif chain == "ethereum" %}
@@ -54,8 +52,6 @@ WITH fee_exploded AS (
                     {{ source('AVALANCHE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "base" %}
                     {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                {% elif chain == "blast" %}
-                    {{ source('BLAST_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "bsc" %}
                     {{ source('BSC_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
                 {% elif chain == "ethereum" %}

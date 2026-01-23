@@ -16,8 +16,6 @@
         {{ source('AVALANCHE_FLIPSIDE', 'fact_transactions') }}
     {% elif chain == "base" %}
         {{ source('BASE_FLIPSIDE', 'fact_transactions') }}
-    {% elif chain == "blast" %}
-        {{ source('BLAST_FLIPSIDE', 'fact_transactions') }}
     {% elif chain == "bsc" %}
         {{ source('BSC_FLIPSIDE', 'fact_transactions') }}
     {% elif chain == "optimism" %}
@@ -52,8 +50,6 @@
         {{ source('AVALANCHE_FLIPSIDE', 'ez_token_transfers') }}
     {% elif chain == "base" %}
         {{ source('BASE_FLIPSIDE', 'ez_token_transfers') }}
-    {% elif chain == "blast" %}
-        {{ source('BLAST_FLIPSIDE', 'ez_token_transfers') }}
     {% elif chain == "bsc" %}
         {{ source('BSC_FLIPSIDE', 'ez_token_transfers') }}
     {% elif chain == "optimism" %}
@@ -87,8 +83,6 @@
         {{ source('AVALANCHE_FLIPSIDE', 'ez_native_transfers') }}
     {% elif chain == "base" %}
         {{ source('BASE_FLIPSIDE', 'ez_native_transfers') }}
-    {% elif chain == "blast" %}
-        {{ source('BLAST_FLIPSIDE', 'ez_native_transfers') }}
     {% elif chain == "bsc" %}
         {{ source('BSC_FLIPSIDE', 'ez_native_transfers') }}
     {% elif chain == "optimism" %}
@@ -123,8 +117,6 @@
             {{ source('AVALANCHE_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% elif chain == "base" %}
             {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
-        {% elif chain == "blast" %}
-            {{ source('BLAST_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% elif chain == "bsc" %}
             {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
         {% elif chain == "optimism" %}

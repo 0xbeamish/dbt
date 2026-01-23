@@ -72,8 +72,6 @@
         FROM
             {% if chain == 'base' %}
                 {{ source('BASE_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t
-            {% elif chain == 'blast' %}
-                {{ source('BLAST_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t
             {% elif chain == 'ethereum' %}
                 {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t
             {% elif chain == 'bsc' %}
@@ -89,8 +87,6 @@
             FROM
                  {% if chain == 'base' %}
                     {{ source('BASE_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t2
-                {% elif chain == 'blast' %}
-                    {{ source('BLAST_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t2
                 {% elif chain == 'ethereum' %}
                     {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }} t2
                 {% elif chain == 'bsc' %}

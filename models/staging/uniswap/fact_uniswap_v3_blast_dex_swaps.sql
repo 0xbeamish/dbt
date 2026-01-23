@@ -2,7 +2,8 @@
     config(
         materialized="incremental",
         unique_key=["tx_hash", "event_index"],
-    )
+    
+        enabled=false,)
 }}
 {{
     fact_uniswap_v3_fork_dex_swaps(

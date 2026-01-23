@@ -1,3 +1,5 @@
+{{ config(enabled=false) }}
+
 with
 extracted_raw_data as (
     {{

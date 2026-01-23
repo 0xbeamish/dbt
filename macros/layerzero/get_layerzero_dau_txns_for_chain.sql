@@ -11,8 +11,6 @@
             {{ source('AVALANCHE_FLIPSIDE', 'fact_event_logs') }}
         {% elif chain == "base" %}
             {{ source('BASE_FLIPSIDE', 'fact_event_logs') }}
-        {% elif chain == "blast" %}
-            {{ source('BLAST_FLIPSIDE', 'fact_event_logs') }}
         {% elif chain == "bsc" %}
             {{ source('BSC_FLIPSIDE', 'fact_event_logs') }}
         {% elif chain == "ethereum" %}

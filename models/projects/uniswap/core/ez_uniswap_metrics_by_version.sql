@@ -43,9 +43,7 @@ with v4_metrics as (
     select * from {{ ref('fact_uniswap_v3_avalanche_trading_vol_fees_traders_by_pool') }}
     union all
     select * from {{ ref('fact_uniswap_v3_base_trading_vol_fees_traders_by_pool') }}
-    union all
-    select * from {{ ref('fact_uniswap_v3_blast_trading_vol_fees_traders_by_pool') }}
-    union all
+    union all    
     select * from {{ ref('fact_uniswap_v3_bsc_trading_vol_fees_traders_by_pool') }}
     union all
     select * from {{ ref('fact_uniswap_v3_ethereum_trading_vol_fees_traders_by_pool') }}
@@ -83,10 +81,7 @@ with v4_metrics as (
     select * from {{ ref('fact_uniswap_v3_avalanche_tvl_by_pool') }}
     union all
     select * from {{ ref('fact_uniswap_v3_base_tvl_by_pool') }}
-    union all
-    select * from {{ ref('fact_uniswap_v3_blast_tvl_by_pool') }}
-    union all
-    select * from {{ ref('fact_uniswap_v3_bsc_tvl_by_pool') }}
+    union all    select * from {{ ref('fact_uniswap_v3_bsc_tvl_by_pool') }}
     union all
     select * from {{ ref('fact_uniswap_v3_ethereum_tvl_by_pool') }}
     union all

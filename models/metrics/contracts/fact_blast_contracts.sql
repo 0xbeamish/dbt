@@ -1,4 +1,5 @@
-{{ config(materialized="incremental", unique_key="date") }}
+{{ config(materialized="incremental", unique_key="date",
+        enabled=false,) }}
 
 select
     'blast' as chain,

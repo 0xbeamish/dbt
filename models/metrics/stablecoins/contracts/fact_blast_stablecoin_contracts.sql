@@ -1,4 +1,5 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table",
+        enabled=false,) }}
 select symbol, contract_address, num_decimals, coingecko_id, initial_supply
 from
     (

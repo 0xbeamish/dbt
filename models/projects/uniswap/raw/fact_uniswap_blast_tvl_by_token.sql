@@ -5,7 +5,8 @@
         database="uniswap",
         schema="raw",
         alias="fact_uniswap_blast_tvl_by_token",
-    )
+    
+        enabled=false,)
 }}
 
 {{
