@@ -7,6 +7,19 @@
     )
 }}
 
+/*
+    Unified Financial Metrics Fact Table
+
+    Joins source metrics with TWO mapping systems:
+    1. dim_line_items (via stg_vendor_translations) - Standard financial statement items (IS/BS/CF)
+    2. gold_equity_metric_mapping - Non-standard metrics (segment revenue, KPIs, Visible Alpha, etc.)
+
+    Match priority:
+    1. ID-range match (presentation_order) → dim_line_items
+    2. String match (metric_name) → dim_line_items
+    3. Metric mapping fallback → gold_equity_metric_mapping (for non-FS metrics)
+*/
+
 with active_companies as (
     select cik, ticker
     from {{ ref('gold_equity_companies_metadata') }}
@@ -15,6 +28,10 @@ with active_companies as (
 
 translations as (
     select * from {{ ref('stg_vendor_translations') }}
+),
+
+metric_mappings as (
+    select * from {{ ref('gold_equity_metric_mapping') }}
 ),
 
 source_metrics as (
@@ -26,6 +43,7 @@ source_metrics as (
     inner join active_companies ac on fm.cik = ac.cik
 ),
 
+-- Priority 1: ID-range matches (standard FS items)
 id_matches as (
     select
         sm.unique_id,
@@ -42,6 +60,7 @@ id_matches as (
         and sm.presentation_order between t.range_start and t.range_end
 ),
 
+-- Priority 2: String matches (standard FS items)
 string_matches as (
     select
         sm.unique_id,
@@ -59,10 +78,29 @@ string_matches as (
     where sm.unique_id not in (select unique_id from id_matches)
 ),
 
+-- Priority 3: Metric mapping fallback (non-standard metrics like segment revenue, VA data)
+metric_mapping_matches as (
+    select
+        sm.unique_id,
+        mm.metric_key as line_item_key,
+        'include' as include_exclude,
+        mm.metric_friendly_name as display_name_override,
+        null as mapped_section,
+        null as mapped_parent_key
+    from source_metrics sm
+    inner join metric_mappings mm
+        on lower(sm.metric_name) = mm.original_metric_name_lower
+        and sm.source_system = mm.source
+    where sm.unique_id not in (select unique_id from id_matches)
+      and sm.unique_id not in (select unique_id from string_matches)
+),
+
 all_matches as (
     select * from id_matches
     union all
     select * from string_matches
+    union all
+    select * from metric_mapping_matches
 )
 
 select
