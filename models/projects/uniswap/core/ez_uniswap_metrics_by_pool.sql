@@ -20,7 +20,7 @@ with
         SELECT * FROM {{ ref('fact_uniswap_v3_avalanche_trading_vol_fees_traders_by_pool') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_base_trading_vol_fees_traders_by_pool') }}
-        UNION ALL        
+        UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_bsc_trading_vol_fees_traders_by_pool') }}
         UNION ALL
         SELECT * FROM {{ ref('fact_uniswap_v3_ethereum_trading_vol_fees_traders_by_pool') }}
@@ -56,7 +56,9 @@ with
         SELECT date_spine.date, dimensions.chain, dimensions.version, dimensions.pool
         FROM {{ ref('dim_date_spine') }} date_spine
         CROSS JOIN (SELECT DISTINCT chain, version, pool FROM all_data) dimensions
-        WHERE date_spine.date >= (SELECT MIN(date) FROM all_data)
+        WHERE
+            date_spine.date >= (SELECT MIN(date) FROM all_data)
+            AND date_spine.date < TO_DATE(SYSDATE())
     )
 select
     date_spine.date
