@@ -45,7 +45,7 @@ treasury_models as (
     {{ custom_date_spine(ctes_list=['filtered_treasury'], column_name='token') }}
 )
 
-select 
+select
     date_spine.date
     , 'stargate' as artemis_id
     , date_spine.token
@@ -54,6 +54,9 @@ select
 
     -- Treasury Data
     , filtered_treasury.treasury
-    
+
 from date_spine
-left join filtered_treasury using (date, token)
+left join filtered_treasury
+    on date_spine.date = filtered_treasury.date
+    and date_spine.token = filtered_treasury.token
+where {{ filter_null_metrics(['filtered_treasury']) }}

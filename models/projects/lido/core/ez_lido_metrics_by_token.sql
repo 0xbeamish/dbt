@@ -124,11 +124,28 @@ SELECT
     , treasury_native_cte.treasury_native as own_token_treasury_native
 
 FROM date_spine
-LEFT JOIN fees USING (date, token)
-LEFT JOIN revenues_expenses USING (date, token)
-LEFT JOIN treasury_cte USING(date, token)
-LEFT JOIN treasury_native_cte USING(date, token)
-LEFT JOIN net_treasury_cte USING(date, token)
-LEFT JOIN token_incentives_cte USING(date, token)
-LEFT JOIN steth_outstanding USING(date, token)
-LEFT JOIN eth_deposited USING(date, token)
+LEFT JOIN fees
+    ON date_spine.date = fees.date
+    AND date_spine.token = fees.token
+LEFT JOIN revenues_expenses
+    ON date_spine.date = revenues_expenses.date
+    AND date_spine.token = revenues_expenses.token
+LEFT JOIN treasury_cte
+    ON date_spine.date = treasury_cte.date
+    AND date_spine.token = treasury_cte.token
+LEFT JOIN treasury_native_cte
+    ON date_spine.date = treasury_native_cte.date
+    AND date_spine.token = treasury_native_cte.token
+LEFT JOIN net_treasury_cte
+    ON date_spine.date = net_treasury_cte.date
+    AND date_spine.token = net_treasury_cte.token
+LEFT JOIN token_incentives_cte
+    ON date_spine.date = token_incentives_cte.date
+    AND date_spine.token = token_incentives_cte.token
+LEFT JOIN steth_outstanding
+    ON date_spine.date = steth_outstanding.date
+    AND date_spine.token = steth_outstanding.token
+LEFT JOIN eth_deposited
+    ON date_spine.date = eth_deposited.date
+    AND date_spine.token = eth_deposited.token
+WHERE {{ filter_null_metrics(['fees', 'revenues_expenses', 'treasury_cte', 'treasury_native_cte', 'net_treasury_cte', 'token_incentives_cte', 'steth_outstanding', 'eth_deposited']) }}

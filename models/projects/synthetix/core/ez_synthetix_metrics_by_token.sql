@@ -115,16 +115,16 @@ with
         group by 1,2
     )
 select
-    date
-    , token
+    date_token_spine.date
+    , date_token_spine.token
 
     -- Standardized Metrics
 
     -- Crypto Metrics
     , coalesce(tvl.tvl, 0) as tvl
-    , coalesce(tvl.tvl - lag(tvl.tvl) over (order by date), 0) as tvl_net_change
+    , coalesce(tvl.tvl - lag(tvl.tvl) over (order by date_token_spine.date), 0) as tvl_net_change
     , coalesce(tvl.tvl_native, 0) as tvl_native
-    , coalesce(tvl.tvl_native - lag(tvl.tvl_native) over (order by date), 0) as tvl_native_net_change
+    , coalesce(tvl.tvl_native - lag(tvl.tvl_native) over (order by date_token_spine.date), 0) as tvl_native_net_change
 
     -- Cashflow Metrics
     , coalesce(fees.fees_usd, 0) as fees
@@ -142,12 +142,31 @@ select
     , coalesce(treasury_native.own_token_treasury, 0) as own_token_treasury
     , coalesce(treasury_native.own_token_treasury_native, 0) as own_token_treasury_native
 from date_token_spine
-left join treasury_by_token using(date, token)
-left join net_treasury using(date, token)
-left join treasury_native using(date, token)
-left join tvl using(date, token)
-left join fees using(date, token)
-left join token_cashflow using(date, token)
-left join service_cashflow using(date, token)
-left join treasury_cashflow using(date, token)
-left join fee_sharing_cashflow using(date, token)
+left join treasury_by_token
+    on date_token_spine.date = treasury_by_token.date
+    and date_token_spine.token = treasury_by_token.token
+left join net_treasury
+    on date_token_spine.date = net_treasury.date
+    and date_token_spine.token = net_treasury.token
+left join treasury_native
+    on date_token_spine.date = treasury_native.date
+    and date_token_spine.token = treasury_native.token
+left join tvl
+    on date_token_spine.date = tvl.date
+    and date_token_spine.token = tvl.token
+left join fees
+    on date_token_spine.date = fees.date
+    and date_token_spine.token = fees.token
+left join token_cashflow
+    on date_token_spine.date = token_cashflow.date
+    and date_token_spine.token = token_cashflow.token
+left join service_cashflow
+    on date_token_spine.date = service_cashflow.date
+    and date_token_spine.token = service_cashflow.token
+left join treasury_cashflow
+    on date_token_spine.date = treasury_cashflow.date
+    and date_token_spine.token = treasury_cashflow.token
+left join fee_sharing_cashflow
+    on date_token_spine.date = fee_sharing_cashflow.date
+    and date_token_spine.token = fee_sharing_cashflow.token
+where {{ filter_null_metrics(['treasury_by_token', 'net_treasury', 'treasury_native', 'tvl', 'fees', 'token_cashflow', 'service_cashflow', 'treasury_cashflow', 'fee_sharing_cashflow']) }}

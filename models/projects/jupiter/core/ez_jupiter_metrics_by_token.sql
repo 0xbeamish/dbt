@@ -42,4 +42,7 @@ SELECT
     , jupiter_perps.perp_dau
     
 FROM date_spine
-LEFT JOIN jupiter_perps using (date, token)
+LEFT JOIN jupiter_perps
+    ON date_spine.date = jupiter_perps.date
+    AND date_spine.token = jupiter_perps.token
+WHERE {{ filter_null_metrics(['jupiter_perps']) }}

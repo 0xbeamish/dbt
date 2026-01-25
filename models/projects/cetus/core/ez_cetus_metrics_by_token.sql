@@ -119,6 +119,7 @@ WITH
     LEFT JOIN spot_dau_txns ON ds.date = spot_dau_txns.date AND lower(ds.token) = lower(spot_dau_txns.token)
     LEFT JOIN spot_fees_revenue ON ds.date = spot_fees_revenue.date AND lower(ds.token) = lower(spot_fees_revenue.token)
     LEFT JOIN tvl ON ds.date = tvl.date AND lower(ds.token) = lower(tvl.token)
+    WHERE {{ filter_null_metrics(['spot_volumes', 'spot_dau_txns', 'spot_fees_revenue', 'tvl']) }}
     GROUP BY 1, 2, 3
 
 

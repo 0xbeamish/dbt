@@ -42,6 +42,8 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_token_spine dts
-left join lending_metrics lm using (date, token)
-where true
-and dts.date < to_date(sysdate())
+left join lending_metrics lm
+    on dts.date = lm.date
+    and dts.token = lm.token
+where {{ filter_null_metrics(['lm']) }}
+    and dts.date < to_date(sysdate())

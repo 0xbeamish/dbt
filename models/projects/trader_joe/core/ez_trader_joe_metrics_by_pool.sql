@@ -35,6 +35,7 @@ with
         from {{ ref('dim_date_spine') }} date_spine
         cross join (select distinct chain, version, pool, token_0, token_0_symbol, token_1, token_1_symbol from tvl_by_pool) dimensions
         where date_spine.date >= (select min(date) from tvl_by_pool)
+        and date_spine.date < to_date(sysdate())
     )
 
 select
@@ -65,5 +66,14 @@ select
     , trading_volume_pool.gas_cost_usd as gas_cost
 
 from date_spine
-left join tvl_by_pool using(date, chain, version, pool)
-left join trading_volume_pool using(date, chain, version, pool)
+left join tvl_by_pool
+    on date_spine.date = tvl_by_pool.date
+    and date_spine.chain = tvl_by_pool.chain
+    and date_spine.version = tvl_by_pool.version
+    and date_spine.pool = tvl_by_pool.pool
+left join trading_volume_pool
+    on date_spine.date = trading_volume_pool.date
+    and date_spine.chain = trading_volume_pool.chain
+    and date_spine.version = trading_volume_pool.version
+    and date_spine.pool = trading_volume_pool.pool
+where {{ filter_null_metrics(['tvl_by_pool', 'trading_volume_pool']) }}

@@ -31,6 +31,9 @@ SELECT
     titan_data.volume,
     titan_data.dau
 FROM date_spine
-LEFT JOIN titan_data using (date, token)
+LEFT JOIN titan_data
+    ON date_spine.date = titan_data.date
+    AND date_spine.token = titan_data.token
+WHERE {{ filter_null_metrics(['titan_data']) }}
 ORDER BY date_spine.date, titan_data.volume DESC
 

@@ -12,7 +12,7 @@
 WITH justlend_key_lending_metrics AS (
     SELECT
         date
-        , underlying_token AS symbol
+        , underlying_token AS token
         , SUM(borrows) AS outstanding_supply_nominal
         , SUM(borrows_usd) AS outstanding_supply
         , SUM(supply) AS net_deposits_nominal
@@ -24,10 +24,10 @@ WITH justlend_key_lending_metrics AS (
 )
 
 , date_spine as (
-    SELECT date_spine.date, dimensions.token
-    FROM {{ ref('dim_date_spine') }} date_spine
-    CROSS JOIN (SELECT DISTINCT UPPER(COALESCE(symbol, 'Other')) as token FROM justlend_key_lending_metrics) dimensions
-    WHERE date_spine.date >= (SELECT MIN(date) FROM justlend_key_lending_metrics)
+    {{ custom_date_spine(
+        ctes_list=['justlend_key_lending_metrics'],
+        column_name='token'
+    ) }}
 )
 
 SELECT
@@ -47,4 +47,5 @@ SELECT
 FROM date_spine
 LEFT JOIN justlend_key_lending_metrics
     ON date_spine.date = justlend_key_lending_metrics.date
-    AND date_spine.token = UPPER(COALESCE(justlend_key_lending_metrics.symbol, 'Other'))
+    AND date_spine.token = UPPER(COALESCE(justlend_key_lending_metrics.token, 'Other'))
+WHERE {{ filter_null_metrics(['justlend_key_lending_metrics']) }}

@@ -104,5 +104,6 @@ left join volume_data v
   on v.date = tds.date and v.symbol = tds.symbol
 left join depth d
   on d.date = tds.date and d.symbol = tds.symbol
+where {{ filter_null_metrics(['o', 's', 'f', 'v', 'd']) }}
 group by 1, 2
 order by 1, 2

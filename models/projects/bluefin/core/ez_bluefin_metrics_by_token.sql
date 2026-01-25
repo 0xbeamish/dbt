@@ -96,10 +96,19 @@ WITH
         SUM(spot_fees_revenue.service_fee_allocation_native) AS service_fee_allocation_native, 
         SUM(spot_fees_revenue.service_fee_allocation) AS service_fee_allocation, 
     FROM date_spine ds
-    LEFT JOIN spot_volumes using (date, token)
-    LEFT JOIN spot_dau_txns using (date, token)
-    LEFT JOIN spot_fees_revenue using (date, token)
-    LEFT JOIN tvl using (date, token)
+    LEFT JOIN spot_volumes
+        ON ds.date = spot_volumes.date
+        AND ds.token = spot_volumes.token
+    LEFT JOIN spot_dau_txns
+        ON ds.date = spot_dau_txns.date
+        AND ds.token = spot_dau_txns.token
+    LEFT JOIN spot_fees_revenue
+        ON ds.date = spot_fees_revenue.date
+        AND ds.token = spot_fees_revenue.token
+    LEFT JOIN tvl
+        ON ds.date = tvl.date
+        AND ds.token = tvl.token
+    WHERE {{ filter_null_metrics(['spot_volumes', 'spot_dau_txns', 'spot_fees_revenue', 'tvl']) }}
     GROUP BY 1, 2
 
 

@@ -26,4 +26,7 @@ select
     date_spine.token,
     cypher_transfers.transfer_volume
 from date_spine
-left join cypher_transfers using (date, token)
+left join cypher_transfers
+    on date_spine.date = cypher_transfers.date
+    and date_spine.token = cypher_transfers.token
+where {{ filter_null_metrics(['cypher_transfers']) }}

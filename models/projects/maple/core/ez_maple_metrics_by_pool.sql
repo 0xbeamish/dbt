@@ -119,10 +119,11 @@ SELECT
     COALESCE(deposits.mean_withdrawal, 0) as mean_withdrawal,
     COALESCE(deposits.median_deposit, 0) as median_deposit,
     COALESCE(deposits.median_withdrawal, 0) as median_withdrawal
-FROM 
+FROM
     date_pool_spine dps
 LEFT JOIN fees ON dps.date = fees.date AND dps.pool_name = fees.pool_name
 LEFT JOIN tvl ON dps.date = tvl.date AND dps.pool_name = tvl.pool_name
 LEFT JOIN revenues ON dps.date = revenues.date AND dps.pool_name = revenues.pool_name
 LEFT JOIN usage_ratios ON dps.date = usage_ratios.date AND dps.pool_name = usage_ratios.pool_name
 LEFT JOIN deposits ON dps.date = deposits.date AND dps.pool_name = deposits.pool_name
+WHERE {{ filter_null_metrics(['fees', 'tvl', 'revenues', 'usage_ratios', 'deposits']) }}

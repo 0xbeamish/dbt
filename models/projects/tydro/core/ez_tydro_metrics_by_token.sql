@@ -12,7 +12,7 @@
 WITH tydro_key_lending_metrics AS (
     SELECT
         date
-        , cg.symbol AS symbol
+        , cg.symbol AS token
         , SUM(borrows) AS outstanding_supply_nominal
         , SUM(borrows_usd) AS outstanding_supply
         , SUM(supply) AS net_deposits_nominal
@@ -30,10 +30,10 @@ WITH tydro_key_lending_metrics AS (
 )
 
 , date_spine as (
-    SELECT date_spine.date, dimensions.token
-    FROM {{ ref('dim_date_spine') }} date_spine
-    CROSS JOIN (SELECT DISTINCT UPPER(COALESCE(symbol, 'Other')) as token FROM tydro_key_lending_metrics) dimensions
-    WHERE date_spine.date >= (SELECT MIN(date) FROM tydro_key_lending_metrics)
+    {{ custom_date_spine(
+        ctes_list=['tydro_key_lending_metrics'],
+        column_name='token'
+    ) }}
 )
 
 SELECT
@@ -60,4 +60,5 @@ SELECT
 FROM date_spine
 LEFT JOIN tydro_key_lending_metrics
     ON date_spine.date = tydro_key_lending_metrics.date
-    AND date_spine.token = UPPER(COALESCE(tydro_key_lending_metrics.symbol, 'Other'))
+    AND date_spine.token = UPPER(COALESCE(tydro_key_lending_metrics.token, 'Other'))
+WHERE {{ filter_null_metrics(['tydro_key_lending_metrics']) }}

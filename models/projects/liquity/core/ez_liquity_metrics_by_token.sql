@@ -122,10 +122,25 @@ select
 
 
 from date_token_spine dts
-left join tvl using (date, token)
-left join outstanding_supply os using (date, token)
-left join fees_and_revs fr using (date, token)
-left join treasury_by_token using (date, token)
-left join net_treasury using (date, token)
-left join treasury_native using (date, token)
-left join token_incentives ti using (date, token)
+left join tvl
+    on dts.date = tvl.date
+    and dts.token = tvl.token
+left join outstanding_supply os
+    on dts.date = os.date
+    and dts.token = os.token
+left join fees_and_revs fr
+    on dts.date = fr.date
+    and dts.token = fr.token
+left join treasury_by_token
+    on dts.date = treasury_by_token.date
+    and dts.token = treasury_by_token.token
+left join net_treasury
+    on dts.date = net_treasury.date
+    and dts.token = net_treasury.token
+left join treasury_native
+    on dts.date = treasury_native.date
+    and dts.token = treasury_native.token
+left join token_incentives ti
+    on dts.date = ti.date
+    and dts.token = ti.token
+where {{ filter_null_metrics(['tvl', 'os', 'fr', 'treasury_by_token', 'net_treasury', 'treasury_native', 'ti']) }}

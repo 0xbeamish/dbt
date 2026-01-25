@@ -29,4 +29,7 @@ SELECT
     , drift_funding.open_interest
     
 FROM date_spine
-LEFT JOIN drift_funding using (date, token)
+LEFT JOIN drift_funding
+    ON date_spine.date = drift_funding.date
+    AND date_spine.token = drift_funding.token
+WHERE {{ filter_null_metrics(['drift_funding']) }}

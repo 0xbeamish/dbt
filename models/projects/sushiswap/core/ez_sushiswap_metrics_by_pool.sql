@@ -43,6 +43,7 @@ with
         from {{ ref('dim_date_spine') }} date_spine
         cross join (select distinct chain, version, pool, token_0, token_0_symbol, token_1, token_1_symbol from tvl_by_pool) dimensions
         where date_spine.date >= (select min(date) from tvl_by_pool)
+        and date_spine.date < to_date(sysdate())
     )
 
 select
@@ -83,5 +84,14 @@ select
 
 
 from date_spine
-left join tvl_by_pool using(date, chain, version, pool)
-left join trading_volume_pool tvp using(date, chain, version, pool)
+left join tvl_by_pool
+    on date_spine.date = tvl_by_pool.date
+    and date_spine.chain = tvl_by_pool.chain
+    and date_spine.version = tvl_by_pool.version
+    and date_spine.pool = tvl_by_pool.pool
+left join trading_volume_pool tvp
+    on date_spine.date = tvp.date
+    and date_spine.chain = tvp.chain
+    and date_spine.version = tvp.version
+    and date_spine.pool = tvp.pool
+where {{ filter_null_metrics(['tvl_by_pool', 'tvp']) }}

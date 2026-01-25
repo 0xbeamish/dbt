@@ -33,18 +33,7 @@ with swap_metrics as (
         from {{ref('fact_aerodrome_token_incentives')}}
 )
 , date_spine as (
-    SELECT
-        ds.date
-    FROM {{ ref('dim_date_spine') }} ds
-    WHERE ds.date
-        between (
-                    select min(min_date) from (
-                        select min(date) as min_date from swap_metrics
-                        UNION ALL
-                        select min(date) as min_date from tvl_metrics
-                    )
-                )
-        and to_date(sysdate())
+    {{ custom_date_spine(ctes_list=['swap_metrics', 'tvl_metrics']) }}
 )
 SELECT
     ds.date

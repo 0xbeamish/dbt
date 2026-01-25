@@ -40,7 +40,7 @@ WITH
             column_name='token'
         ) }}
     )
-SELECT 
+SELECT
     date_spine.date
     , date_spine.token
     , mints_burns.tokenized_market_cap
@@ -50,5 +50,10 @@ SELECT
     , mints_burns.net_tokenization
     , number_of_tokens.num_of_tokens
 FROM date_spine
-LEFT JOIN mints_burns USING (date, token)
-LEFT JOIN number_of_tokens USING (date, token)
+LEFT JOIN mints_burns
+    ON date_spine.date = mints_burns.date
+    AND date_spine.token = mints_burns.token
+LEFT JOIN number_of_tokens
+    ON date_spine.date = number_of_tokens.date
+    AND date_spine.token = number_of_tokens.token
+WHERE {{ filter_null_metrics(['mints_burns', 'number_of_tokens']) }}

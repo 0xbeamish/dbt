@@ -60,3 +60,4 @@ LEFT JOIN usde_tvl ON usde_tvl.date = dts.date AND LOWER(usde_tvl.token) = LOWER
 LEFT JOIN usdtb_tvl ON usdtb_tvl.date = dts.date AND LOWER(usdtb_tvl.token) = LOWER(dts.token)
 LEFT JOIN reserve_fund_tvl ON reserve_fund_tvl.date = dts.date AND LOWER(reserve_fund_tvl.token) = LOWER(dts.token)
 WHERE dts.token IS NOT NULL
+    AND {{ filter_null_metrics(['usde_tvl', 'usdtb_tvl', 'reserve_fund_tvl']) }}

@@ -123,9 +123,22 @@ select
     , COALESCE(treasury.treasury, 0) AS treasury
     , COALESCE(treasury_native.treasury_native, 0) AS own_token_treasury_native
 from date_spine
-left join fees_revenue_expenses using (date, token)
-left join treasury using (date, token)
-left join treasury_native using (date, token)
-left join net_treasury using (date, token)
-left join tvl_metrics using (date, token)
-left join outstanding_supply using (date, token)
+left join fees_revenue_expenses
+    on date_spine.date = fees_revenue_expenses.date
+    and date_spine.token = fees_revenue_expenses.token
+left join treasury
+    on date_spine.date = treasury.date
+    and date_spine.token = treasury.token
+left join treasury_native
+    on date_spine.date = treasury_native.date
+    and date_spine.token = treasury_native.token
+left join net_treasury
+    on date_spine.date = net_treasury.date
+    and date_spine.token = net_treasury.token
+left join tvl_metrics
+    on date_spine.date = tvl_metrics.date
+    and date_spine.token = tvl_metrics.token
+left join outstanding_supply
+    on date_spine.date = outstanding_supply.date
+    and date_spine.token = outstanding_supply.token
+where {{ filter_null_metrics(['fees_revenue_expenses', 'treasury', 'treasury_native', 'net_treasury', 'tvl_metrics', 'outstanding_supply']) }}

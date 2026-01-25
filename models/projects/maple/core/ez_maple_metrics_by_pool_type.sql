@@ -77,4 +77,7 @@ SELECT
     maple_data.median_deposit,
     maple_data.median_withdrawal
 FROM date_spine
-LEFT JOIN maple_data using (date, pool_type)
+LEFT JOIN maple_data
+    ON date_spine.date = maple_data.date
+    AND date_spine.pool_type = maple_data.pool_type
+WHERE {{ filter_null_metrics(['maple_data']) }}

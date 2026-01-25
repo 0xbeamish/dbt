@@ -35,10 +35,10 @@ WITH primary_stats AS (
 )
 
 , date_spine as (
-    SELECT date_spine.date, dimensions.pool_type
-    FROM {{ ref('dim_date_spine') }} date_spine
-    CROSS JOIN (SELECT DISTINCT pool_type FROM all_data) dimensions
-    WHERE date_spine.date >= (SELECT MIN(date) FROM all_data)
+    {{ custom_date_spine(
+        ctes_list=['all_data'],
+        column_name='pool_type'
+    ) }}
 )
 
 SELECT
@@ -59,3 +59,4 @@ SELECT
 FROM date_spine
 LEFT JOIN primary_stats ON date_spine.date = primary_stats.date AND date_spine.pool_type = 'ondo_gm'
 LEFT JOIN secondary_stats ON date_spine.date = secondary_stats.date AND date_spine.pool_type = 'dex'
+WHERE {{ filter_null_metrics(['primary_stats', 'secondary_stats']) }}

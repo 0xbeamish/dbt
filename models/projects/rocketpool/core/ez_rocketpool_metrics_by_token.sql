@@ -127,11 +127,28 @@ select
     
 
 from date_spine
-left join staked_eth_metrics using (date, token)
-left join fees_revs_cte f using (date, token)
-left join token_incentives_cte ti using (date, token)
-left join treasury_cte t using (date, token)
-left join treasury_native_cte tn using (date, token)
-left join net_treasury_cte nt using (date, token)
-left join outstanding_supply_cte os using (date, token)
-left join token_holders_cte th using (date, token)
+left join staked_eth_metrics
+    on date_spine.date = staked_eth_metrics.date
+    and date_spine.token = staked_eth_metrics.token
+left join fees_revs_cte f
+    on date_spine.date = f.date
+    and date_spine.token = f.token
+left join token_incentives_cte ti
+    on date_spine.date = ti.date
+    and date_spine.token = ti.token
+left join treasury_cte t
+    on date_spine.date = t.date
+    and date_spine.token = t.token
+left join treasury_native_cte tn
+    on date_spine.date = tn.date
+    and date_spine.token = tn.token
+left join net_treasury_cte nt
+    on date_spine.date = nt.date
+    and date_spine.token = nt.token
+left join outstanding_supply_cte os
+    on date_spine.date = os.date
+    and date_spine.token = os.token
+left join token_holders_cte th
+    on date_spine.date = th.date
+    and date_spine.token = th.token
+where {{ filter_null_metrics(['staked_eth_metrics', 'f', 'ti', 't', 'os', 'th']) }}

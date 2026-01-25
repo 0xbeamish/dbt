@@ -138,9 +138,22 @@ select
 
 
 from date_token_spine
-left join treasury_by_token using (date, token)
-left join net_treasury using (date, token)
-left join treasury_native using (date, token)
-left join swap_metrics using (date, token)
-left join tvl using (date, token)
-left join token_incentives using (date, token)
+left join treasury_by_token
+    on date_token_spine.date = treasury_by_token.date
+    and date_token_spine.token = treasury_by_token.token
+left join net_treasury
+    on date_token_spine.date = net_treasury.date
+    and date_token_spine.token = net_treasury.token
+left join treasury_native
+    on date_token_spine.date = treasury_native.date
+    and date_token_spine.token = treasury_native.token
+left join swap_metrics
+    on date_token_spine.date = swap_metrics.date
+    and date_token_spine.token = swap_metrics.token
+left join tvl
+    on date_token_spine.date = tvl.date
+    and date_token_spine.token = tvl.token
+left join token_incentives
+    on date_token_spine.date = token_incentives.date
+    and date_token_spine.token = token_incentives.token
+where {{ filter_null_metrics(['treasury_by_token', 'net_treasury', 'treasury_native', 'swap_metrics', 'tvl', 'token_incentives']) }}

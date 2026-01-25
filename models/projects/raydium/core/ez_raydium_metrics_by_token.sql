@@ -23,9 +23,12 @@ with raydium_volumes as (
     {{ custom_date_spine(ctes_list=['raydium_volumes'], column_name='token') }}
 )
 
-SELECT 
+SELECT
     date_spine.date
     , date_spine.token
     , raydium_volumes.spot_volume
 FROM date_spine
-LEFT JOIN raydium_volumes using (date, token)
+LEFT JOIN raydium_volumes
+    ON date_spine.date = raydium_volumes.date
+    AND date_spine.token = raydium_volumes.token
+WHERE {{ filter_null_metrics(['raydium_volumes']) }}

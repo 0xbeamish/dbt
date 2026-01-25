@@ -24,7 +24,9 @@ with open_interest_data as (
         , open_interest_data.open_interest
         , funding_rates.funding_rate
     from open_interest_data
-    left join funding_rates using (date, token)
+    left join funding_rates
+        on open_interest_data.date = funding_rates.date
+        and open_interest_data.token = funding_rates.token
 )
 , date_spine as (
     select
@@ -47,4 +49,8 @@ select
     , combined_data.open_interest
     , combined_data.funding_rate
 from date_spine
-left join combined_data using (date, market, token)
+left join combined_data
+    on date_spine.date = combined_data.date
+    and date_spine.market = combined_data.market
+    and date_spine.token = combined_data.token
+where {{ filter_null_metrics(['combined_data']) }}

@@ -34,6 +34,7 @@ with morpho_data as (
     FROM {{ ref('dim_date_spine') }} date_spine
     CROSS JOIN (SELECT DISTINCT chain, market FROM morpho_data) dimensions
     WHERE date_spine.date >= (SELECT MIN(date) FROM morpho_data)
+        and date_spine.date < to_date(sysdate())
 )
 
 SELECT

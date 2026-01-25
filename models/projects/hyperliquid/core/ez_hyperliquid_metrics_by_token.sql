@@ -111,13 +111,27 @@ select
     , depth.depth_2bps
     , depth.depth_3bps
 from date_spine ds
-left join unique_traders_data using (date, token)
-left join perp_volume_data using (date, token)
-left join open_interest_data using (date, token)
-left join daily_transactions_data using (date, token)
-left join liquidation_data using (date, token)
-left join trading_fees using (date, token)
-left join holders using (date, token)
+left join unique_traders_data
+    on ds.date = unique_traders_data.date
+    and ds.token = unique_traders_data.token
+left join perp_volume_data
+    on ds.date = perp_volume_data.date
+    and ds.token = perp_volume_data.token
+left join open_interest_data
+    on ds.date = open_interest_data.date
+    and ds.token = open_interest_data.token
+left join daily_transactions_data
+    on ds.date = daily_transactions_data.date
+    and ds.token = daily_transactions_data.token
+left join liquidation_data
+    on ds.date = liquidation_data.date
+    and ds.token = liquidation_data.token
+left join trading_fees
+    on ds.date = trading_fees.date
+    and ds.token = trading_fees.token
+left join holders
+    on ds.date = holders.date
+    and ds.token = holders.token
 left join volume_by_base_asset_and_trade_type sv
     on ds.date = sv.date
     and ds.token = sv.token
@@ -126,11 +140,11 @@ left join volume_by_base_asset_and_trade_type pv
     on ds.date = pv.date
     and ds.token = pv.token
     and pv.trade_type = 'perp'
-left join funding_rates 
+left join funding_rates
     on ds.date = funding_rates.date
     and ds.token = funding_rates.token
-left join depth 
+left join depth
     on ds.date = depth.date
     and ds.token = depth.token
-where true
-    and ds.date < to_date(sysdate())
+where ds.date < to_date(sysdate())
+    and {{ filter_null_metrics(['unique_traders_data', 'perp_volume_data', 'open_interest_data', 'daily_transactions_data', 'liquidation_data', 'trading_fees', 'holders', 'sv', 'pv', 'funding_rates', 'depth']) }}

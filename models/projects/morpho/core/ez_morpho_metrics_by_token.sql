@@ -120,7 +120,14 @@ select
     , treasury_data.net_treasury
     , treasury_data.treasury
     
-from date_spine 
-left join morpho_token_incentives using (date, token)
-left join metrics_by_token using (date, token)
-left join treasury_data using (date, token)
+from date_spine
+left join morpho_token_incentives
+    on date_spine.date = morpho_token_incentives.date
+    and date_spine.token = morpho_token_incentives.token
+left join metrics_by_token
+    on date_spine.date = metrics_by_token.date
+    and date_spine.token = metrics_by_token.token
+left join treasury_data
+    on date_spine.date = treasury_data.date
+    and date_spine.token = treasury_data.token
+where {{ filter_null_metrics(['morpho_token_incentives', 'metrics_by_token', 'treasury_data']) }}

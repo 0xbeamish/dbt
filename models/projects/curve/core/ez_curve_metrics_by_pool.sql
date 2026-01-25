@@ -41,6 +41,7 @@ with
         from {{ ref('dim_date_spine') }} date_spine
         cross join (select distinct chain, pool from tvl_by_pool) dimensions
         where date_spine.date >= (select min(date) from tvl_by_pool)
+        and date_spine.date < to_date(sysdate())
     )
 
 select
@@ -65,5 +66,12 @@ select
     , trading_volume_pool.trading_fees * 0.5 as lp_fee_allocation
 
 from date_spine
-left join tvl_by_pool using(date, chain, pool)
-left join trading_volume_pool using(date, chain, pool)
+left join tvl_by_pool
+    on date_spine.date = tvl_by_pool.date
+    and date_spine.chain = tvl_by_pool.chain
+    and date_spine.pool = tvl_by_pool.pool
+left join trading_volume_pool
+    on date_spine.date = trading_volume_pool.date
+    and date_spine.chain = trading_volume_pool.chain
+    and date_spine.pool = trading_volume_pool.pool
+where {{ filter_null_metrics(['tvl_by_pool', 'trading_volume_pool']) }}

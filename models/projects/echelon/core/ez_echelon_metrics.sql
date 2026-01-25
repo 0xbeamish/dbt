@@ -32,10 +32,7 @@ WITH tvl_data AS (
 ),
 
 date_spine AS (
-    SELECT date
-    FROM {{ ref('dim_date_spine') }}
-    WHERE date >= (SELECT MIN(date) FROM tvl_data)
-        AND date < CURRENT_DATE()
+    {{ custom_date_spine(ctes_list=['tvl_data']) }}
 )
 
 SELECT
@@ -53,4 +50,3 @@ FROM date_spine
 LEFT JOIN tvl_data USING (date)
 WHERE TRUE
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
-AND date_spine.date < CURRENT_DATE()

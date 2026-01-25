@@ -61,22 +61,28 @@ WITH trading_data AS (
 )
 , aggregated_data as (
     SELECT
-        date,
-        CASE 
-            WHEN rnk <= 10 AND token IS NOT NULL THEN token
+        trading_data.date,
+        CASE
+            WHEN rnk <= 10 AND trading_data.token IS NOT NULL THEN trading_data.token
             ELSE 'Other'
         END AS token,
         SUM(txns) AS txns,
         SUM(volume) AS volume,
-        SUM(open_interest) AS open_interest,
-        AVG(funding_rate) AS funding_rate,
-        SUM(depth_1bps) AS depth_1bps,
-        SUM(depth_2bps) AS depth_2bps,
-        SUM(depth_3bps) AS depth_3bps
+        SUM(open_interest.open_interest) AS open_interest,
+        AVG(funding_rates.funding_rate) AS funding_rate,
+        SUM(depth.depth_1bps) AS depth_1bps,
+        SUM(depth.depth_2bps) AS depth_2bps,
+        SUM(depth.depth_3bps) AS depth_3bps
     FROM trading_data
-    left join open_interest using (date, token)
-    left join funding_rates using (date, token)
-    left join depth using (date, token)
+    left join open_interest
+        on trading_data.date = open_interest.date
+        and trading_data.token = open_interest.token
+    left join funding_rates
+        on trading_data.date = funding_rates.date
+        and trading_data.token = funding_rates.token
+    left join depth
+        on trading_data.date = depth.date
+        and trading_data.token = depth.token
     GROUP BY 1, 2
 )
 , date_spine AS (
@@ -94,5 +100,8 @@ SELECT
     aggregated_data.depth_2bps,
     aggregated_data.depth_3bps
 FROM date_spine
-LEFT JOIN aggregated_data using (date, token)
+LEFT JOIN aggregated_data
+    ON date_spine.date = aggregated_data.date
+    AND date_spine.token = aggregated_data.token
+WHERE {{ filter_null_metrics(['aggregated_data']) }}
 ORDER BY date_spine.date, aggregated_data.volume DESC

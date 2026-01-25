@@ -62,3 +62,4 @@ LEFT JOIN supply
 LEFT JOIN fundamentals
     ON date_spine.date = fundamentals.date
     AND date_spine.token = fundamentals.token
+WHERE {{ filter_null_metrics(['supply', 'fundamentals']) }}

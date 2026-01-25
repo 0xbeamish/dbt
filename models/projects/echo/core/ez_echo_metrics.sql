@@ -34,10 +34,7 @@ WITH tvl_data AS (
 market_data AS ({{ get_coingecko_metrics('echo-protocol') }}),
 
 date_spine AS (
-    SELECT date
-    FROM {{ ref('dim_date_spine') }}
-    WHERE date >= (SELECT MIN(date) FROM tvl_data)
-        AND date < CURRENT_DATE()
+    {{ custom_date_spine(ctes_list=['tvl_data']) }}
 )
 
 SELECT
@@ -66,4 +63,3 @@ LEFT JOIN tvl_data USING (date)
 LEFT JOIN market_data USING (date)
 WHERE TRUE
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
-AND date_spine.date < CURRENT_DATE()

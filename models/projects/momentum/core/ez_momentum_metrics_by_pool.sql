@@ -63,7 +63,16 @@ WITH
         spot_fees_revenue.foundation_fee_allocation AS foundation_fee_allocation
 
     FROM date_spine
-    LEFT JOIN spot_volumes USING (date, pool_address)
-    LEFT JOIN spot_dau_txns USING (date, pool_address)
-    LEFT JOIN spot_fees_revenue USING (date, pool_address)
-    LEFT JOIN tvl USING (date, pool_address)
+    LEFT JOIN spot_volumes
+        ON date_spine.date = spot_volumes.date
+        AND date_spine.pool_address = spot_volumes.pool_address
+    LEFT JOIN spot_dau_txns
+        ON date_spine.date = spot_dau_txns.date
+        AND date_spine.pool_address = spot_dau_txns.pool_address
+    LEFT JOIN spot_fees_revenue
+        ON date_spine.date = spot_fees_revenue.date
+        AND date_spine.pool_address = spot_fees_revenue.pool_address
+    LEFT JOIN tvl
+        ON date_spine.date = tvl.date
+        AND date_spine.pool_address = tvl.pool_address
+    WHERE {{ filter_null_metrics(['spot_volumes', 'spot_dau_txns', 'spot_fees_revenue', 'tvl']) }}

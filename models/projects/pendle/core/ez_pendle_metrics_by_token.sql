@@ -119,10 +119,21 @@ SELECT
     , revenue - token_incentives as earnings
 
 FROM date_token_spine dts
-LEFT JOIN swap_fees f USING (date, token)
-LEFT JOIN yield_fees yf USING (date, token)
-LEFT JOIN token_incentives_cte ti USING (date, token)
-LEFT JOIN tvl t USING (date, token)
-LEFT JOIN other_fees USING (date, token)
+LEFT JOIN swap_fees f
+    ON dts.date = f.date
+    AND dts.token = f.token
+LEFT JOIN yield_fees yf
+    ON dts.date = yf.date
+    AND dts.token = yf.token
+LEFT JOIN token_incentives_cte ti
+    ON dts.date = ti.date
+    AND dts.token = ti.token
+LEFT JOIN tvl t
+    ON dts.date = t.date
+    AND dts.token = t.token
+LEFT JOIN other_fees
+    ON dts.date = other_fees.date
+    AND dts.token = other_fees.token
 WHERE dts.date < to_date(sysdate())
-and token is not null
+    AND dts.token is not null
+    AND {{ filter_null_metrics(['f', 'yf', 'ti', 't', 'other_fees']) }}

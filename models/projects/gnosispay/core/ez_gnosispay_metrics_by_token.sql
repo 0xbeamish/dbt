@@ -26,4 +26,7 @@ select
     date_spine.token,
     gnosispay_transfers.transfer_volume
 from date_spine
-left join gnosispay_transfers using (date, token)
+left join gnosispay_transfers
+    on date_spine.date = gnosispay_transfers.date
+    and date_spine.token = gnosispay_transfers.token
+where {{ filter_null_metrics(['gnosispay_transfers']) }}

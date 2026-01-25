@@ -34,13 +34,12 @@ with swap_metrics as (
     group by 1,2
 )
 , date_pool_spine as (
-    SELECT distinct date, pool_address
-    FROM {{ ref('dim_date_spine') }}
-    cross join (
-        SELECT distinct pool_address FROM tvl
-        UNION
-        SELECT distinct pool_address FROM swap_metrics
-    )
+    {{
+        custom_date_spine(
+            ctes_list=['swap_metrics', 'tvl'],
+            column_name='pool_address'
+        )
+    }}
 )
 
 select
@@ -71,5 +70,10 @@ select
     , swap_metrics.staking_fee_allocation as staking_revenue
 
 from date_pool_spine
-left join swap_metrics using (date, pool_address)
-left join tvl using (date, pool_address)
+left join swap_metrics
+    on date_pool_spine.date = swap_metrics.date
+    and date_pool_spine.pool_address = swap_metrics.pool_address
+left join tvl
+    on date_pool_spine.date = tvl.date
+    and date_pool_spine.pool_address = tvl.pool_address
+where {{ filter_null_metrics(['swap_metrics', 'tvl']) }}

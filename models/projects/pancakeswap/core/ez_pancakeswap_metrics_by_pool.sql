@@ -138,4 +138,9 @@ select
     , pool_data.foundation_fee_allocation
     , pool_data.revenue
 from date_spine
-left join pool_data using (date, chain, version, pool)
+left join pool_data
+    on date_spine.date = pool_data.date
+    and date_spine.chain = pool_data.chain
+    and date_spine.version = pool_data.version
+    and date_spine.pool = pool_data.pool
+where {{ filter_null_metrics(['pool_data']) }}

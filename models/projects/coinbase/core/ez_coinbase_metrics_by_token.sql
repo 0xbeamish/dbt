@@ -32,4 +32,8 @@ select
     -- Usage data
     , open_interest_data.open_interest
 from date_spine
-left join open_interest_data using (date, market, token)
+left join open_interest_data
+    on date_spine.date = open_interest_data.date
+    and date_spine.market = open_interest_data.market
+    and date_spine.token = open_interest_data.token
+where {{ filter_null_metrics(['open_interest_data']) }}

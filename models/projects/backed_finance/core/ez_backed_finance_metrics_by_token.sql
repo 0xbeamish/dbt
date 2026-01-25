@@ -114,3 +114,4 @@ LEFT JOIN dex_volumes dv ON dts.date = dv.date AND dts.token = dv.token
 LEFT JOIN net_flows nf ON dts.date = nf.date AND dts.token = nf.token
 LEFT JOIN arb_opportunities ao ON dts.date = ao.date AND dts.token = ao.token
 WHERE dts.token IS NOT NULL
+    AND {{ filter_null_metrics(['tm', 'tmc', 'uh', 'k', 'dv', 'nf', 'ao']) }}

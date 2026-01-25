@@ -121,9 +121,22 @@ select
     , treasury_native.own_token_treasury_native as own_token_treasury_native
 
 from date_token_spine
-left join treasury_by_token using (date, token)
-left join net_treasury using (date, token)
-left join treasury_native using (date, token)
-left join fees_and_revenue using (date, token)
-left join token_incentives using (date, token)
-left join tvl using (date, token)
+left join treasury_by_token
+    on date_token_spine.date = treasury_by_token.date
+    and date_token_spine.token = treasury_by_token.token
+left join net_treasury
+    on date_token_spine.date = net_treasury.date
+    and date_token_spine.token = net_treasury.token
+left join treasury_native
+    on date_token_spine.date = treasury_native.date
+    and date_token_spine.token = treasury_native.token
+left join fees_and_revenue
+    on date_token_spine.date = fees_and_revenue.date
+    and date_token_spine.token = fees_and_revenue.token
+left join token_incentives
+    on date_token_spine.date = token_incentives.date
+    and date_token_spine.token = token_incentives.token
+left join tvl
+    on date_token_spine.date = tvl.date
+    and date_token_spine.token = tvl.token
+where {{ filter_null_metrics(['treasury_by_token', 'net_treasury', 'treasury_native', 'fees_and_revenue', 'token_incentives', 'tvl']) }}

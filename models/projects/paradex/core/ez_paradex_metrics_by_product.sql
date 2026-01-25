@@ -46,26 +46,26 @@ fees AS (
     )
 ),
 date_spine AS (
-    SELECT
-        date
-    FROM {{ ref("dim_date_spine") }}
-    WHERE date BETWEEN (SELECT MIN(date) FROM volume) AND SYSDATE()
+    {{ custom_date_spine(
+        ctes_list=['volume'],
+        column_name='product_type'
+    ) }}
 )
 SELECT
     ds.date,
-    v.product_type as product,
+    ds.product_type as product,
     COALESCE(SUM(v.volume), 0)         AS perp_volume,
     COALESCE(SUM(o.open_interest), 0)  AS open_interest,
     COALESCE(SUM(f.fees), 0)           AS perp_fees
 FROM date_spine ds
 LEFT JOIN volume v
     ON v.date = ds.date
+   AND v.product_type = ds.product_type
 LEFT JOIN oi o
     ON o.date = ds.date
-   AND o.product_type = v.product_type
+   AND o.product_type = ds.product_type
 LEFT JOIN fees f
     ON f.date = ds.date
-   AND f.product_type = v.product_type
-WHERE product IS NOT NULL
+   AND f.product_type = ds.product_type
 GROUP BY 1, 2
 ORDER BY 1, 2

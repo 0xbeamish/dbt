@@ -26,4 +26,7 @@ select
     date_spine.token,
     holyheld_transfers.transfer_volume
 from date_spine
-left join holyheld_transfers using (date, token)
+left join holyheld_transfers
+    on date_spine.date = holyheld_transfers.date
+    and date_spine.token = holyheld_transfers.token
+where {{ filter_null_metrics(['holyheld_transfers']) }}

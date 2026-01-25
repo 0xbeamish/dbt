@@ -116,10 +116,23 @@ SELECT
     
     , token_holder_count
 FROM date_token_spine dts
-FULL JOIN fees_tvl_metrics m using (date, token)
-FULL JOIN token_incentives_cte ti using (date, token)
-FULL JOIN treasury_by_token using (date, token)
-FULL JOIN net_treasury using (date, token)
-FULL JOIN treasury_native using (date, token)
-FULL JOIN token_holder_data th using (date, token)
+FULL JOIN fees_tvl_metrics m
+    ON dts.date = m.date
+    AND dts.token = m.token
+FULL JOIN token_incentives_cte ti
+    ON dts.date = ti.date
+    AND dts.token = ti.token
+FULL JOIN treasury_by_token
+    ON dts.date = treasury_by_token.date
+    AND dts.token = treasury_by_token.token
+FULL JOIN net_treasury
+    ON dts.date = net_treasury.date
+    AND dts.token = net_treasury.token
+FULL JOIN treasury_native
+    ON dts.date = treasury_native.date
+    AND dts.token = treasury_native.token
+FULL JOIN token_holder_data th
+    ON dts.date = th.date
+    AND dts.token = th.token
 WHERE dts.date < to_date(sysdate())
+    AND {{ filter_null_metrics(['m', 'ti', 'treasury_by_token', 'net_treasury', 'treasury_native', 'th']) }}

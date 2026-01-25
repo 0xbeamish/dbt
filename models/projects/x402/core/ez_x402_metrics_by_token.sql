@@ -47,4 +47,5 @@ left join aggregated
     on date_spine.date = aggregated.date
 where aggregated.token_address is not null
     and date_spine.date < to_date(sysdate())
+    and {{ filter_null_metrics(['aggregated']) }}
 

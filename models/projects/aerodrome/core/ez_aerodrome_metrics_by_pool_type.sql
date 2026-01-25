@@ -26,5 +26,8 @@ SELECT
     , date_spine.pool_type
     , aerodrome_data.spot_volume
 FROM date_spine
-LEFT JOIN aerodrome_data USING (date, pool_type)
+LEFT JOIN aerodrome_data
+    ON date_spine.date = aerodrome_data.date
+    AND date_spine.pool_type = aerodrome_data.pool_type
+WHERE {{ filter_null_metrics(['aerodrome_data']) }}
 ORDER BY 1 ASC, 3 DESC

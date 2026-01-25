@@ -28,10 +28,13 @@ with m0_collateral as (
     {{ custom_date_spine(ctes_list=['m0_collateral'], column_name='token') }}
 )
 
-select 
+select
     date_spine.date
     , date_spine.token
     , m0_collateral.tvl
     , m0_collateral.yield
 from date_spine
-left join m0_collateral using (date, token)
+left join m0_collateral
+    on date_spine.date = m0_collateral.date
+    and date_spine.token = m0_collateral.token
+where {{ filter_null_metrics(['m0_collateral']) }}

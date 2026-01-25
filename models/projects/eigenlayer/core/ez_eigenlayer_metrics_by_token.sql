@@ -37,5 +37,8 @@ SELECT
     , eigenlayer_restaked.tvl_native
     , eigenlayer_restaked.tvl
 FROM date_spine
-LEFT JOIN eigenlayer_restaked using (date, token_symbol)
+LEFT JOIN eigenlayer_restaked
+    ON date_spine.date = eigenlayer_restaked.date
+    AND date_spine.token_symbol = eigenlayer_restaked.token_symbol
+WHERE {{ filter_null_metrics(['eigenlayer_restaked']) }}
 ORDER BY date_spine.date, date_spine.token_symbol

@@ -72,5 +72,12 @@ select
     -- Bespoke Data
     , lending_metrics.lending_loans / nullif(lending_metrics.lending_deposits, 0) as utilization_ratio
 from date_spine
-left join lending_metrics using (date, chain, vault_address)
-left join apy_metrics using (date, chain, vault_address)
+left join lending_metrics
+    on date_spine.date = lending_metrics.date
+    and date_spine.chain = lending_metrics.chain
+    and date_spine.vault_address = lending_metrics.vault_address
+left join apy_metrics
+    on date_spine.date = apy_metrics.date
+    and date_spine.chain = apy_metrics.chain
+    and date_spine.vault_address = apy_metrics.vault_address
+where {{ filter_null_metrics(['lending_metrics', 'apy_metrics']) }}

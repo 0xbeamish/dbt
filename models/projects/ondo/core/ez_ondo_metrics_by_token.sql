@@ -105,10 +105,25 @@ SELECT
     , COALESCE(ao.arbitrage_opportunity, 0) AS avg_tokenization_parity_gap
     , COALESCE(k.lending_supply, 0) AS lending_supply
 FROM date_token_spine dts
-LEFT JOIN tvl t USING (date, token)
-LEFT JOIN fundamentals f USING (date, token)
-LEFT JOIN unique_holders uh USING (date, token)
-LEFT JOIN dex_to_equity_volume_ratio dv USING (date, token)
-LEFT JOIN gm_token_supply_data nf USING (date, token)
-LEFT JOIN arbitrage_opportunity ao USING (date, token)
-LEFT JOIN lending_supply k USING (date, token)
+LEFT JOIN tvl t
+    ON dts.date = t.date
+    AND dts.token = t.token
+LEFT JOIN fundamentals f
+    ON dts.date = f.date
+    AND dts.token = f.token
+LEFT JOIN unique_holders uh
+    ON dts.date = uh.date
+    AND dts.token = uh.token
+LEFT JOIN dex_to_equity_volume_ratio dv
+    ON dts.date = dv.date
+    AND dts.token = dv.token
+LEFT JOIN gm_token_supply_data nf
+    ON dts.date = nf.date
+    AND dts.token = nf.token
+LEFT JOIN arbitrage_opportunity ao
+    ON dts.date = ao.date
+    AND dts.token = ao.token
+LEFT JOIN lending_supply k
+    ON dts.date = k.date
+    AND dts.token = k.token
+WHERE {{ filter_null_metrics(['t', 'f', 'uh', 'dv', 'nf', 'ao', 'k']) }}

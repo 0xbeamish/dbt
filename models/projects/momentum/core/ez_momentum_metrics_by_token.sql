@@ -144,5 +144,8 @@ WITH
         , combined_data.tvl_native
         , combined_data.tvl
     FROM date_spine
-    LEFT JOIN combined_data using (date, token)
+    LEFT JOIN combined_data
+        ON date_spine.date = combined_data.date
+        AND date_spine.token = combined_data.token
+    WHERE {{ filter_null_metrics(['combined_data']) }}
     

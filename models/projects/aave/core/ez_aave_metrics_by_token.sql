@@ -216,11 +216,28 @@ select
     , lend_apy
     , borrow_apy
 from date_spine
-left join aave_key_lending_metrics using (date, symbol)
-left join aave_flashloan_fees using (date, symbol)
-left join liquidation_data using (date, symbol)
-left join aave_ecosystem_incentives using (date, symbol)
-left join dao_trading_revenue using (date, symbol)
-left join safety_incentives using (date, symbol)
-left join gho_treasury_revenue using (date, symbol)
-left join treasury using (date, symbol)
+left join aave_key_lending_metrics
+    on date_spine.date = aave_key_lending_metrics.date
+    and date_spine.symbol = aave_key_lending_metrics.symbol
+left join aave_flashloan_fees
+    on date_spine.date = aave_flashloan_fees.date
+    and date_spine.symbol = aave_flashloan_fees.symbol
+left join liquidation_data
+    on date_spine.date = liquidation_data.date
+    and date_spine.symbol = liquidation_data.symbol
+left join aave_ecosystem_incentives
+    on date_spine.date = aave_ecosystem_incentives.date
+    and date_spine.symbol = aave_ecosystem_incentives.symbol
+left join dao_trading_revenue
+    on date_spine.date = dao_trading_revenue.date
+    and date_spine.symbol = dao_trading_revenue.symbol
+left join safety_incentives
+    on date_spine.date = safety_incentives.date
+    and date_spine.symbol = safety_incentives.symbol
+left join gho_treasury_revenue
+    on date_spine.date = gho_treasury_revenue.date
+    and date_spine.symbol = gho_treasury_revenue.symbol
+left join treasury
+    on date_spine.date = treasury.date
+    and date_spine.symbol = treasury.symbol
+where {{ filter_null_metrics(['aave_key_lending_metrics', 'aave_flashloan_fees', 'liquidation_data', 'aave_ecosystem_incentives', 'dao_trading_revenue', 'safety_incentives', 'gho_treasury_revenue', 'treasury']) }}

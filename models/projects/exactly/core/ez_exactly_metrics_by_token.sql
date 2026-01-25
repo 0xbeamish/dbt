@@ -26,4 +26,7 @@ select
     date_spine.token,
     exactly_transfers.transfer_volume
 from date_spine
-left join exactly_transfers using (date, token)
+left join exactly_transfers
+    on date_spine.date = exactly_transfers.date
+    and date_spine.token = exactly_transfers.token
+where {{ filter_null_metrics(['exactly_transfers']) }}

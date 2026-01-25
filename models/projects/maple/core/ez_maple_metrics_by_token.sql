@@ -225,12 +225,31 @@ SELECT
     , COALESCE(deposits.median_deposit, 0) as median_deposit
     , COALESCE(deposits.median_withdrawal, 0) as median_withdrawal
 FROM date_token_spine dts
-LEFT JOIN fees using(date, token)
-LEFT JOIN revenues using(date, token)
-LEFT JOIN token_incentives using(date, token)
-LEFT JOIN treasury using(date, token)
-LEFT JOIN treasury_native using(date, token)
-LEFT JOIN net_treasury using(date, token)
-LEFT JOIN tvl using(date, token)
-LEFT JOIN usage_ratios using(date, token)
-LEFT JOIN deposits using(date, token)
+LEFT JOIN fees
+    ON dts.date = fees.date
+    AND dts.token = fees.token
+LEFT JOIN revenues
+    ON dts.date = revenues.date
+    AND dts.token = revenues.token
+LEFT JOIN token_incentives
+    ON dts.date = token_incentives.date
+    AND dts.token = token_incentives.token
+LEFT JOIN treasury
+    ON dts.date = treasury.date
+    AND dts.token = treasury.token
+LEFT JOIN treasury_native
+    ON dts.date = treasury_native.date
+    AND dts.token = treasury_native.token
+LEFT JOIN net_treasury
+    ON dts.date = net_treasury.date
+    AND dts.token = net_treasury.token
+LEFT JOIN tvl
+    ON dts.date = tvl.date
+    AND dts.token = tvl.token
+LEFT JOIN usage_ratios
+    ON dts.date = usage_ratios.date
+    AND dts.token = usage_ratios.token
+LEFT JOIN deposits
+    ON dts.date = deposits.date
+    AND dts.token = deposits.token
+WHERE {{ filter_null_metrics(['fees', 'revenues', 'token_incentives', 'treasury', 'treasury_native', 'net_treasury', 'tvl', 'usage_ratios', 'deposits']) }}
