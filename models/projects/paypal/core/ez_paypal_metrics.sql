@@ -216,6 +216,7 @@ select
     , latest_mc + (coalesce(pit_metrics.long_term_debt, 0) + coalesce(pit_metrics.short_term_debt, 0)) - pit_metrics.cash_and_cash_equivalents as latest_ev
     , latest_ev / (pit_metrics.revenue * 4) as latest_ev_to_sales
     , latest_ev / (pit_metrics.gross_profit * 4) as latest_ev_to_gross_profit
+    , latest_ev / (pit_metrics.net_income * 4) as latest_ev_to_net_income
     , latest_mc / (pit_metrics.revenue * 4) as latest_price_to_sales
     , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
 

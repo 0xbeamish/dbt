@@ -117,6 +117,7 @@ select
     , latest_ev / nullif(pit_metrics.revenue * 4, 0) as latest_ev_to_sales
     , latest_ev / nullif(pit_metrics.ebitda * 4, 0) as latest_ev_to_ebitda
     , latest_ev / nullif(pit_metrics.gross_profit * 4, 0) as latest_ev_to_gross_profit
+    , latest_ev / nullif(pit_metrics.net_income * 4, 0) as latest_ev_to_net_income
     , latest_mc / nullif(pit_metrics.revenue * 4, 0) as latest_price_to_sales
     , latest_mc / nullif(pit_metrics.ebitda * 4, 0) as latest_price_to_ebitda
     , latest_mc / nullif(pit_metrics.net_income * 4, 0) as latest_price_to_earnings
