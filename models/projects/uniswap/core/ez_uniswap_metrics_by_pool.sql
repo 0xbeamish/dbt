@@ -84,3 +84,5 @@ select
 from date_spine
 left join tvl_by_pool using(date, chain, version, pool)
 left join trading_volume_pool using(date, chain, version, pool)
+WHERE
+    tvl is not null
