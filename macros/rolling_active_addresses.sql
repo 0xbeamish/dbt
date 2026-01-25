@@ -156,23 +156,6 @@
             from {{ source('sei_dune', 'transactions') }}
             where from_hex is not null
         ),
-    {% elif chain == 'sei_wasm' %}
-        -- SEI WASM (cosmos) - using Dune cosmos_transactions
-        distinct_dates as (
-            select
-                CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time)::date as raw_date
-            from {{ source('sei_dune', 'cosmos_transactions') }}
-            {% if is_incremental() %}
-                where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
-            {% endif %}
-        ),
-        distinct_dates_for_rolling_active_address as (
-            select distinct
-                CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', block_time)::date as raw_date
-                , signer_hex as from_address
-            from {{ source('sei_dune', 'cosmos_transactions') }}
-            where signer_hex is not null
-        ),
     {% elif chain == 'starknet' %}
         distinct_dates as (
             select distinct
