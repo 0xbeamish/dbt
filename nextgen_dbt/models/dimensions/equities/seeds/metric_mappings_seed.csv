@@ -308,3 +308,5 @@ total_expenses,Total Expenses,total expenses,visible_alpha,CME
 operating_income_divided_loss,Operating Income / Loss,operating income/(loss),visible_alpha,CME
 operating_income_divided_loss_minus_operating,Operating Income / Loss - Operating,operating income/(loss) - operating,visible_alpha,CME
 net_income_divided_loss,Net Income / Loss,net income/(loss),visible_alpha,CME
+total_shares_outstanding,Total Shares Outstanding,Total Common Shares Outstanding,spglobal_capiq,
+total_debt,Total Debt,Total Debt,spglobal_capiq,
