@@ -1,0 +1,156 @@
+metric,metric_friendly_name,ticker,value,date,sector,unit
+total_payment_volume,Total Payment Volume,eq-xyz,254649000000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,eq-pypl,1756679000000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,eq-fis,320000000000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,eq-adyey,1499556000000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,trx,42533300000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,eth,32434200000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,bnb,2936600000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,sol,556200000,2025-09-30,payments,$
+tpv_growth_rate,TPV Growth Rate,eq-xyz,0.0774,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,eq-pypl,0.0626,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,eq-fis,0.095,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,eq-adyey,0.4343,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,trx,0.5409,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,eth,0.7743,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,bnb,2.4357,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,sol,-0.3024,2025-09-30,payments,%
+take_rate,Take Rate,eq-xyz,0.0262,2025-09-30,payments,%
+take_rate,Take Rate,eq-pypl,0.0168,2025-09-30,payments,%
+take_rate,Take Rate,eq-fis,0.0316,2025-09-30,payments,%
+take_rate,Take Rate,eq-adyey,0.0015,2025-09-30,payments,%
+mc_to_volume,MC / Volume,eq-xyz,6.54,2025-09-30,payments,x
+mc_to_volume,MC / Volume,eq-pypl,33.47,2025-09-30,payments,x
+mc_to_volume,MC / Volume,eq-fis,8.73,2025-09-30,payments,x
+mc_to_volume,MC / Volume,eq-adyey,28.42,2025-09-30,payments,x
+mc_to_volume,MC / Volume,trx,1.5,2025-09-30,payments,x
+mc_to_volume,MC / Volume,eth,0.09,2025-09-30,payments,x
+mc_to_volume,MC / Volume,bnb,0.01,2025-09-30,payments,x
+mc_to_volume,MC / Volume,sol,0.01,2025-09-30,payments,x
+price_to_sales,Price to Sales,eq-revolut,17.92114695,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-chym,3.475148973,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-nu,4.647912002,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-sofi,8.283059074,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-wise,7.411094225,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,ether-fi,14.38533147,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,ena,7.150135253,2025-09-30,neobanks,x
+customer_balances,Customer Balances,eq-revolut,40770000000,2025-09-30,neobanks,$
+customer_balances,Customer Balances,eq-chym,,2025-09-30,neobanks,$
+customer_balances,Customer Balances,eq-nu,38800000000,2025-09-30,neobanks,$
+customer_balances,Customer Balances,eq-sofi,32900000000,2025-09-30,neobanks,$
+customer_balances,Customer Balances,eq-wise,26595000000,2025-09-30,neobanks,$
+customer_balances,Customer Balances,ether-fi,11571686528.45,2025-09-30,neobanks,$
+customer_balances,Customer Balances,ena,16203614808.33,2025-09-30,neobanks,$
+funded_accounts,# of Funded Accounts,eq-revolut,70000000,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,eq-chym,9100000,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,eq-nu,93500000,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,eq-sofi,12600000,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,eq-wise,13400000,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,ether-fi,21100,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,ena,,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,metamask,30000000,2025-09-30,neobanks,
+funded_accounts,# of Funded Accounts,phantom,978400,2025-09-30,neobanks,
+revenue_per_user,Revenue / User,eq-revolut,59.79,2025-09-30,neobanks,$
+revenue_per_user,Revenue / User,eq-chym,227.03,2025-09-30,neobanks,$
+revenue_per_user,Revenue / User,eq-nu,150.68,2025-09-30,neobanks,$
+revenue_per_user,Revenue / User,eq-sofi,263.68,2025-09-30,neobanks,$
+revenue_per_user,Revenue / User,eq-wise,83.44,2025-09-30,neobanks,$
+revenue_per_user,Revenue / User,ether-fi,256.37,2025-09-30,neobanks,$
+revenue_per_user,Revenue / User,ena,,2025-09-30,neobanks,$
+price_to_sales,Price to Sales,eq-coin,48.69807395,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-hood,18.83,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-etor,0.16,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-schw,7.37,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-blsh,71.85620915,2025-09-30,trading,x
+price_to_sales,Price to Sales,uni,5.588903751,2025-09-30,trading,x
+price_to_sales,Price to Sales,ray,1.26585583,2025-09-30,trading,x
+price_to_sales,Price to Sales,met,0.3666754412,2025-09-30,trading,x
+price_to_sales,Price to Sales,aero,5.334030152,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-coin,52.59604093,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-hood,57.88932656,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-etor,15.73464402,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-schw,17.93509833,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-blsh,297.1351351,2025-09-30,trading,x
+price_to_earnings,Price to Earning,uni,0,2025-09-30,trading,x
+price_to_earnings,Price to Earning,ray,14.07980841,2025-09-30,trading,x
+price_to_earnings,Price to Earning,met,3.639906976,2025-09-30,trading,x
+price_to_earnings,Price to Earning,aero,1.943311118,2025-09-30,trading,x
+trading_volume,Trading Volume,eq-coin,1364000000000,2025-09-30,trading,$
+trading_volume,Trading Volume,eq-hood,4568600000000,2025-09-30,trading,$
+trading_volume,Trading Volume,eq-etor,167614400000,2025-09-30,trading,$
+trading_volume,Trading Volume,eq-schw,,2025-09-30,trading,$
+trading_volume,Trading Volume,eq-blsh,786400000000,2025-09-30,trading,$
+trading_volume,Trading Volume,uni,997500000000,2025-09-30,trading,$
+trading_volume,Trading Volume,ray,895200000000,2025-09-30,trading,$
+trading_volume,Trading Volume,met,245900000000,2025-09-30,trading,$
+trading_volume,Trading Volume,aero,189300000000,2025-09-30,trading,$
+take_rate,Take Rate,eq-coin,0.0103,2025-09-30,trading,%
+take_rate,Take Rate,eq-hood,0.0106,2025-09-30,trading,%
+take_rate,Take Rate,eq-etor,0.0041,2025-09-30,trading,%
+take_rate,Take Rate,eq-schw,,2025-09-30,trading,%
+take_rate,Take Rate,eq-blsh,0.0002,2025-09-30,trading,%
+take_rate,Take Rate,uni,0.0009,2025-09-30,trading,%
+take_rate,Take Rate,ray,0.0005,2025-09-30,trading,%
+take_rate,Take Rate,met,0.0031,2025-09-30,trading,%
+take_rate,Take Rate,aero,0.0009,2025-09-30,trading,%
+total_balance,Total Balance,eq-coin,516000000000,2025-09-30,trading,$
+total_balance,Total Balance,eq-hood,333000000000,2025-09-30,trading,$
+total_balance,Total Balance,eq-etor,20500000000,2025-09-30,trading,$
+total_balance,Total Balance,eq-schw,11593000000000,2025-09-30,trading,$
+total_balance,Total Balance,eq-blsh,21200000000,2025-09-30,trading,$
+price_to_sales,Price to Sales,eq-lc,2.160030053,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-fch,2.045503792,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-afrm,6.752411576,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-klar,3.181063123,2025-09-30,lending,x
+price_to_sales,Price to Sales,aave,5.487743207,2025-09-30,lending,x
+price_to_sales,Price to Sales,morpho,9.459210269,2025-09-30,lending,x
+price_to_sales,Price to Sales,eul,6.224424324,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-figr,12.44355473,2025-10-01,lending,x
+price_to_book,Price to Book,eq-lc,1.704109589,2025-09-30,lending,x
+price_to_book,Price to Book,eq-fch,0.452394,2025-09-30,lending,x
+price_to_book,Price to Book,eq-afrm,7.285151515,2025-09-30,lending,x
+price_to_book,Price to Book,eq-klar,4.145419847,2025-09-30,lending,x
+price_to_book,Price to Book,aave,4.063816599,2025-09-30,lending,x
+price_to_book,Price to Book,morpho,36.25946731,2025-09-30,lending,x
+price_to_book,Price to Book,eul,16.55300992,2025-09-30,lending,x
+price_to_book,Price to Book,eq-figr,6.61500114,2025-10-01,lending,x
+loans_outstanding,Loan Outstanding,eq-lc,2563737864.08,2025-09-30,lending,$
+loans_outstanding,Loan Outstanding,eq-fch,2829000000,2025-09-30,lending,$
+loans_outstanding,Loan Outstanding,eq-afrm,7200000000,2025-09-30,lending,$
+loans_outstanding,Loan Outstanding,eq-klar,10095000000,2025-09-30,lending,$
+loans_outstanding,Loan Outstanding,aave,22596583495.07,2025-09-30,lending,$
+loans_outstanding,Loan Outstanding,morpho,3740505503,2025-09-30,lending,$
+loans_outstanding,Loan Outstanding,eul,860795452.62,2025-09-30,lending,$
+loans_outstanding,Loan Outstanding,eq-figr,377900000,2025-10-01,lending,$
+net_interest_margin,Net Interest Margin,eq-lc,0.0618,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,eq-fch,0.0935,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,eq-afrm,0.0525,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,eq-klar,0.0088,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,aave,0.0098,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,morpho,0.0151,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,eul,0.0162,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,eq-figr,0.0082,2025-10-01,lending,%
+credit_loss,Credit Loss,eq-lc,31100000,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-fch,405000,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-afrm,136100000,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-klar,143880000,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-figr,2300000,2025-10-01,lending,$
+credit_loss_ratio,Credit Loss Ratio,eq-lc,0.0121,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-fch,0.0001,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-afrm,0.0189,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-klar,0.0143,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-figr,0.0061,2025-10-01,lending,%
+market_cap,Market Cap,eq-dkng,15700000000,2025-10-01,prediction_markets,$
+market_cap,Market Cap,kalshi,11000000000,2025-10-02,prediction_markets,$
+market_cap,Market Cap,polymarket,9000000000,2025-10-03,prediction_markets,$
+revenue,Revenue,eq-dkng,5458104000,2025-10-04,prediction_markets,$
+revenue,Revenue,kalshi,263500000,2025-10-05,prediction_markets,$
+revenue,Revenue,polymarket,20940000,2025-10-06,prediction_markets,$
+monthly_active_users,Monthly Active Users,eq-dkng,120000,2025-10-07,prediction_markets,
+monthly_active_users,Monthly Active Users,polymarket,100900,2025-10-09,prediction_markets,
+volume,Volume,eq-dkng,51659000000,2025-10-10,prediction_markets,$
+volume,Volume,kalshi,9057941477,2025-10-11,prediction_markets,$
+volume,Volume,polymarket,24574581721,2025-10-12,prediction_markets,$
+take_rate,Take Rate,eq-dkng,0.1056564006,2025-10-13,prediction_markets,%
+take_rate,Take Rate,kalshi,0.02909049486,2025-10-14,prediction_markets,%
+take_rate,Take Rate,polymarket,0.0008520999559,2025-10-15,prediction_markets,%

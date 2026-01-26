@@ -22,7 +22,7 @@
     - metric_friendly_name: Human-readable display name
     - original_metric_name: The metric name as it appears in the source
     - original_metric_name_lower: Lowercase version for case-insensitive matching
-    - source: Data source identifier (capiq, sec_xbrl, etc.)
+    - source: Data source identifier (spglobal_capiq, visible_alpha, etc.)
 */
 
 select
