@@ -35,7 +35,7 @@ with
         select
             coalesce(a.address, l.address, c.address, null) address,
             coalesce(l.address_name, c.name, null) name,
-            coalesce(l.label, c.symbol, null) namespace,
+            lower(coalesce(l.label, c.symbol, null)) namespace,
             coalesce(a.token_standard, null) category,
             coalesce(a.modified_timestamp, l.modified_timestamp, c.modified_timestamp, null) modified_timestamp
         from contract_standard a
