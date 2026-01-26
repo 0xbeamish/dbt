@@ -5,29 +5,7 @@
     incremental_predicates = [ " DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate()) " ]
 ) }}
 
-WITH tron_fees AS (
-
-    SELECT
-        transaction_hash AS tx_hash,
-        MAX(amount) AS gas,
-        MAX(usd_amount) AS gas_usd,
-        MAX(usd_exchange_rate) AS price
-    FROM
-        tron_allium.assets.trx_token_transfers
-    WHERE
-        transfer_type = 'fees'
-
-{% if is_incremental() %}
-AND block_timestamp >= (
-    SELECT
-        DATEADD('day', -3, MAX(block_timestamp))
-    FROM
-        {{ this }})
-    {% endif %}
-    GROUP BY
-        transaction_hash
-),
-new_contracts AS (
+WITH new_contracts AS (
     SELECT
         DISTINCT address,
         contract.name,
@@ -42,36 +20,38 @@ new_contracts AS (
     WHERE
         chain = 'tron'
 ),
+-- We dont want to 0x. We use tron scan to map things and use the tron address format (from and to)
+-- Tron Address has a unique format starting with T and NOT 0x
 transactions AS (
-    SELECT
+    select 
         *
-    FROM
-        tron_allium.raw.transactions AS t
+    from sonarx_tron.tron_share.transactions
     WHERE
         1 = 1
-
 {% if is_incremental() %}
 -- this filter will only be applied on an incremental run
-AND block_timestamp >= (
+AND datetime >= (
     SELECT
         DATEADD('day', -3, MAX(block_timestamp))
     FROM
         {{ this }})
-    {% endif %}
+{% endif %}
 ),
 transactions_with_contracts AS (
     SELECT
-        HASH AS tx_hash,
+        concat('0x', transaction_hash) AS tx_hash,
         COALESCE(
-            to_address,
-            t.from_address
+            t.trx_to_address,
+            t.trx_contract_address, 
+            t.trx_from_address, 
+            t.trx_owner_address
         ) AS contract_address,
-        block_timestamp,
+        datetime as block_timestamp,
         DATE_TRUNC(
             'day',
-            block_timestamp
+            datetime
         ) raw_date,
-        t.from_address,
+        coalesce(t.trx_from_address, t.trx_owner_address) as from_address,
         'tron' AS chain,
         new_contracts.name,
         new_contracts.app,
@@ -81,36 +61,24 @@ transactions_with_contracts AS (
         -- Check labeled categories first, then fall back to EOA for simple transfers
         -- This ensures labeled contracts aren't incorrectly classified as EOA
         CASE
+            WHEN t.token_address = '0xtrooooooooooooooooooooooooooooooooooooon'
+            and t.contract_type = 'TransferContract' THEN 'EOA'
             WHEN new_contracts.category IS NOT NULL THEN new_contracts.category
-            WHEN t.input = '0x'
-            AND t.value :: DOUBLE > 0 THEN 'EOA'
             ELSE NULL
         END AS category,
         CAST(CURRENT_TIMESTAMP() AS timestamp_ntz) AS last_updated_timestamp,
-        fees.gas :: DOUBLE AS tx_fee,
-        fees.gas_usd :: DOUBLE AS gas_usd,
-        t.input,
+        t.fee::DOUBLE as tx_fee,
+        t.usd_fee::DOUBLE as gas_usd,
+        t.raw_data_hex as input,
         t.value
     FROM
         transactions t
-        LEFT JOIN tron_fees AS fees
-        ON t.hash = fees.tx_hash
         LEFT JOIN new_contracts
         ON LOWER(
-            t.to_address
+            coalesce(t.trx_to_address, t.trx_contract_address, t.trx_from_address, t.trx_owner_address)
         ) = LOWER(
             new_contracts.address
         )
-
-{% if is_incremental() %}
--- this filter will only be applied on an incremental run
-WHERE
-    block_timestamp >= (
-        SELECT
-            DATEADD('day', -3, MAX(block_timestamp))
-        FROM
-            {{ this }})
-        {% endif %}
     ),
 
 {% if is_incremental() %}
@@ -134,19 +102,12 @@ new_contracts_incremental AS (
                 t.raw_date,
                 t.from_address,
                 t.chain,
-                C.name,
-                C.app,
-                C.friendly_name,
-                C.sub_category,
-                C.last_updated AS contract_last_updated_timestamp,
-                -- Check labeled categories first, then fall back to EOA for simple transfers
-                -- This ensures labeled contracts aren't incorrectly classified as EOA
-                CASE
-                    WHEN C.category IS NOT NULL THEN C.category
-                    WHEN t.input = '0x'
-                    AND t.value :: DOUBLE > 0 THEN 'EOA'
-                    ELSE NULL
-                END AS category,
+                c.name,
+                c.app,
+                c.friendly_name,
+                c.sub_category,
+                c.last_updated AS contract_last_updated_timestamp,
+                coalesce(c.category, t.category) AS category,
                 CAST(CURRENT_TIMESTAMP() AS timestamp_ntz) AS last_updated_timestamp,
                 t.tx_fee,
                 t.gas_usd,
@@ -154,11 +115,11 @@ new_contracts_incremental AS (
                 t.value
             FROM
                 {{ this }} AS t
-                INNER JOIN new_contracts_incremental C
+                INNER JOIN new_contracts_incremental c
                 ON LOWER(
                     t.contract_address
                 ) = LOWER(
-                    C.address
+                    c.address
                 )
         ),
     {% endif %}
