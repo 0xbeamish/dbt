@@ -142,8 +142,8 @@ select
     , sei_evm_fundamental_metrics.evm_avg_tps
     , sei_evm_fundamental_metrics.evm_gas as evm_fees_native
     , sei_evm_fundamental_metrics.evm_gas_usd as evm_fees
-    , coalesce(wasm_new_users, 0) + coalesce(evm_new_users, 0) as new_users
-    , coalesce(wasm_returning_users, 0) + coalesce(evm_returning_users, 0) as returning_users
+    , sei_combined_fundamental_metrics.new_users
+    , sei_combined_fundamental_metrics.returning_users
     , defillama_data.tvl
 
     -- timestamp columns
