@@ -78,10 +78,12 @@ transactions_with_contracts AS (
         new_contracts.friendly_name,
         new_contracts.sub_category,
         new_contracts.last_updated AS contract_last_updated_timestamp,
+        -- Check labeled categories first, then fall back to EOA for simple transfers
+        -- This ensures labeled contracts aren't incorrectly classified as EOA
         CASE
+            WHEN new_contracts.category IS NOT NULL THEN new_contracts.category
             WHEN t.input = '0x'
             AND t.value :: DOUBLE > 0 THEN 'EOA'
-            WHEN new_contracts.category IS NOT NULL THEN new_contracts.category
             ELSE NULL
         END AS category,
         CAST(CURRENT_TIMESTAMP() AS timestamp_ntz) AS last_updated_timestamp,
@@ -137,10 +139,12 @@ new_contracts_incremental AS (
                 C.friendly_name,
                 C.sub_category,
                 C.last_updated AS contract_last_updated_timestamp,
+                -- Check labeled categories first, then fall back to EOA for simple transfers
+                -- This ensures labeled contracts aren't incorrectly classified as EOA
                 CASE
+                    WHEN C.category IS NOT NULL THEN C.category
                     WHEN t.input = '0x'
                     AND t.value :: DOUBLE > 0 THEN 'EOA'
-                    WHEN C.category IS NOT NULL THEN C.category
                     ELSE NULL
                 END AS category,
                 CAST(CURRENT_TIMESTAMP() AS timestamp_ntz) AS last_updated_timestamp,

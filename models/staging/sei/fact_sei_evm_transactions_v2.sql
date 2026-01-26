@@ -68,11 +68,14 @@ with
             , coalesce(nc_direct.friendly_name, nc_aa.friendly_name) as friendly_name
             , coalesce(nc_direct.sub_category, nc_aa.sub_category) as sub_category
             , block_time as contract_last_updated_timestamp
+            -- Priority: Use labeled category first, then fallback to EOA detection.
+            -- This ensures apps with proper labels (e.g., gaming) don't get overridden
+            -- by the EOA heuristic when transactions have empty data and value > 0.
             , case
-                when t.data_hex = '0x' and t.value > 0
-                then 'EOA'
                 when coalesce(nc_direct.category, nc_aa.category) is not null
                 then coalesce(nc_direct.category, nc_aa.category)
+                when t.data_hex = '0x' and t.value > 0
+                then 'EOA'
                 else null
             end as category
             , CAST(current_timestamp() AS TIMESTAMP_NTZ) AS last_updated_timestamp

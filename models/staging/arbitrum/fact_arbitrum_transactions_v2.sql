@@ -63,11 +63,13 @@ select
     new_contracts.app,
     new_contracts.friendly_name,
     new_contracts.sub_category,
+    -- Check labeled categories first, then fall back to EOA for simple transfers
+    -- This ensures labeled contracts aren't incorrectly classified as EOA
     case
-        when t.input_data = '0x' and t.value > 0
-        then 'EOA'
         when new_contracts.category is not null
         then new_contracts.category
+        when t.input_data = '0x' and t.value > 0
+        then 'EOA'
         else null
     end as category,
     sybil.user_type,
