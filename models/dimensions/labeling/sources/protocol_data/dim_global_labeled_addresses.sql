@@ -40,6 +40,7 @@ with unioned_labels as (
                 ref("fact_raydium_cpmm_pool_tags"),
                 ref("fact_raydium_amm_pool_tags"),
                 ref("fact_raydium_clmm_pool_tags"),
+                ref("fact_raydium_program_addresses"),
                 ref("fact_ethena_reserve_contract"),
                 ref("fact_myx_foundation_wallets"),
                 ref("fact_etherfi_treasury_addresses"),
@@ -52,7 +53,9 @@ with unioned_labels as (
                 ref("fact_jupiter_perps_pool_addresses"),
                 ref("fact_nado_addresses"),
                 ref("fact_solend_addresses"),
-                ref("fact_sun_v3_pool_addresses")
+                ref("fact_tulip_addresses"),
+                ref("fact_sun_v3_pool_addresses"),
+                ref("dim_juststable_address")
             ]
         )
     }}

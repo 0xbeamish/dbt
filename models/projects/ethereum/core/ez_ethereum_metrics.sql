@@ -164,6 +164,9 @@ WITH
         WHERE chain = 'ethereum'
         GROUP BY 1
     )
+    , chain_tvl as (
+        {{ get_artemis_tvl_for_chain("ethereum") }}
+    )
 
 select
     date_spine.date
@@ -185,8 +188,8 @@ select
     , fundamental_data.txns
     , rolling_metrics.wau AS chain_wau
     , rolling_metrics.mau AS chain_mau
-    , defillama_data.tvl AS chain_tvl
-    , defillama_data.tvl 
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl as tvl -- keeping for backwards compatibility
     , fundamental_data.avg_txn_fee AS chain_avg_txn_fee
     , fundamental_data.median_txn_fee AS chain_median_txn_fee
     , fundamental_data.returning_users
@@ -337,6 +340,7 @@ LEFT JOIN avg_tx_value avg USING (date)
 LEFT JOIN net_emissions_holder_revenue USING (date)
 LEFT JOIN stablecoin_fees_data USING (date)
 LEFT JOIN protocol_datahub_data USING (date)
+LEFT JOIN chain_tvl using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(sysdate())

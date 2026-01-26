@@ -95,6 +95,7 @@ All models use Snowflake warehouses specified in `dbt_project.yml`. Each protoco
 
 ## Important Notes
 
+- **NEVER update `dbt_project.yml`** - This file is managed separately and should not be modified
 - Never use relative paths in DBT models - always use `{{ ref('model_name') }}` or `{{ source('source_name', 'table_name') }}`
 - All timestamps should be in UTC timezone
 - Follow existing naming conventions: `fact_` for fact tables, `ez_` for easy-to-use aggregated metrics, `dim_` for dimensions

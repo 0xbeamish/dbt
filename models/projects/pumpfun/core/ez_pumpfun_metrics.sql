@@ -74,9 +74,8 @@ with date_spine as (
 , tvl as (
     SELECT 
         date,
-        SUM(TVL) as tvl
-    FROM {{ ref('fact_solana_application_tvl') }} 
-    where app = 'pumpfun'
+        SUM(balance) as tvl
+    FROM {{ ref('fact_pumpfun_tvl_by_token') }} 
     group by 1
 )
 

@@ -1,0 +1,6 @@
+sources:
+  - name: solana_flipside
+    schema: core
+    database: solana_flipside
+    tables:
+      - name: fact_token_account_owners

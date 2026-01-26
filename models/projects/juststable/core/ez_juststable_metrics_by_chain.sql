@@ -1,0 +1,17 @@
+{{
+    config(
+        snowflake_warehouse="JUSTSTABLE",
+        database="juststable",
+        schema="core",
+        alias="ez_metrics_by_chain",
+        tags=["ez_metrics"],
+    )
+}}
+
+SELECT
+    date
+    , artemis_id
+    , 'tron' AS chain
+    , tvl
+FROM {{ ref("ez_juststable_metrics") }}
+WHERE date < to_date(sysdate())

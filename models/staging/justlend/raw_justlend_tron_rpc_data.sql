@@ -8,10 +8,10 @@
 /*
 IMPORTANT: RPC Extraction Cutover Date
 ================================================================================
-HARDCODED CUTOFF DATE: 2026-01-19 (LAST DATE TO USE DEFILLAMA DATA)
+HARDCODED CUTOFF DATE: 2026-01-23 (LAST DATE TO USE DEFILLAMA DATA)
 
-- DefiLlama data: Up to and including 2026-01-19
-- RPC extraction: 2026-01-20 onwards (AFTER 2026-01-19)
+- DefiLlama data: Up to and including 2026-01-23
+- RPC extraction: 2026-01-24 onwards (AFTER 2026-01-23)
 
 DO NOT modify this date without:
 1. Verifying no data gaps between sources
@@ -27,8 +27,8 @@ WITH raw_rpc_data AS (
         SOURCE_URL,
         PARTITION_DATE
     FROM {{ source('PROD_LANDING', 'raw_justlend_lending_tron') }}
-    -- EXPLICIT CUTOFF: Only use RPC data AFTER 2026-01-19 (i.e., 2026-01-20 onwards)
-    WHERE TO_DATE(PARTITION_DATE) > '2026-01-19'::DATE
+    -- EXPLICIT CUTOFF: Only use RPC data AFTER 2026-01-23 (i.e., 2026-01-24 onwards)
+    WHERE TO_DATE(PARTITION_DATE) > '2026-01-23'::DATE
 ),
 
 max_extraction_per_date AS (
@@ -137,4 +137,4 @@ final AS (
 )
 
 SELECT * FROM final
-WHERE date > '2026-01-19' -- Filtering out some bad extractions + first date we extracted from RPC was 2026-01-20
+WHERE date > '2026-01-23' -- Filtering out some bad extractions + RPC extraction starts 2026-01-24

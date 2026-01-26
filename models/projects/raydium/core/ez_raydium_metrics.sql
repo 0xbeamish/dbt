@@ -70,10 +70,9 @@ with buyback_from_pair as (
 , tvl as (
     select 
         t.date, 
-        avg(t.tvl) as tvl
-    from pc_dbt_db.prod.fact_defillama_protocol_tvls t
-    join pc_dbt_db.prod.fact_defillama_protocols p on p.id = try_cast(t.DEFILLAMA_PROTOCOL_ID as int) and p.name ilike '%raydium%'
-    group by 1  -- duplicate entry in source tvl table causing issues with incremental merge
+        sum(balance) as tvl
+    FROM {{ ref("fact_raydium_tvl") }} t
+    GROUP BY 1
 )
 
 , price_data as (
@@ -135,9 +134,8 @@ select
     , v.number_of_swaps as spot_txns
     , v.number_of_swaps as txns
     , v.trading_volume as spot_volume
-
-    , coalesce(tvl.tvl,
-            LAST_VALUE(tvl.tvl IGNORE NULLS) OVER (ORDER BY v.date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) as tvl 
+    , tvl.tvl as spot_tvl
+    , tvl.tvl
 
     -- Money Metrics
     , bfp.buyback / 0.12 as spot_fees

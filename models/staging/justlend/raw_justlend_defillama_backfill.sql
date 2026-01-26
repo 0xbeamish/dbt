@@ -8,10 +8,10 @@
 /*
 IMPORTANT: RPC Extraction Cutover Date
 ================================================================================
-HARDCODED CUTOFF DATE: 2026-01-19 (LAST DATE TO USE DEFILLAMA DATA)
+HARDCODED CUTOFF DATE: 2026-01-23 (LAST DATE TO USE DEFILLAMA DATA)
 
-- DefiLlama data: Up to and including 2026-01-19
-- RPC extraction: 2026-01-20 onwards
+- DefiLlama data: Up to and including 2026-01-23
+- RPC extraction: 2026-01-24 onwards
 
 DO NOT modify this date without:
 1. Verifying no data gaps between sources
@@ -52,8 +52,8 @@ deduplicated AS (
         data_source
     FROM parsed_defillama
     WHERE date IS NOT NULL
-    -- EXPLICIT CUTOFF: Only use DefiLlama data up to and including 2026-01-19
-    AND date <= '2026-01-19'::DATE
+    -- EXPLICIT CUTOFF: Only use DefiLlama data up to and including 2026-01-23
+    AND date <= '2026-01-23'::DATE
     QUALIFY ROW_NUMBER() OVER (PARTITION BY date, token_symbol ORDER BY EXTRACTION_DATE DESC) = 1
 )
 

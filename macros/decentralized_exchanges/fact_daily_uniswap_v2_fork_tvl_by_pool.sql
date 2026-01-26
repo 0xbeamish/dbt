@@ -295,5 +295,9 @@
         tvl as tvl
     from tvl_daily_sum
     where date is not null
+    {% if chain == 'bsc' %}
+        and token_0 <> '0xbb73bb2505ac4643d5c0a99c2a1f34b3dfd09d11' -- Meta Games Coin - very suspicious project
+        and token_1 <> '0xbb73bb2505ac4643d5c0a99c2a1f34b3dfd09d11'
+    {% endif %}
 
 {% endmacro %}

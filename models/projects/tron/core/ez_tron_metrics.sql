@@ -67,6 +67,9 @@ with fundamental_data as (
 )
 
 , stablecoin_fees_data AS ({{ get_stablecoin_fees("tron") }})
+, chain_tvl as (
+    {{ get_artemis_tvl_for_chain("tron") }}
+)
 , date_spine as (
     {{ custom_date_spine(
         ctes_list=[
@@ -104,7 +107,8 @@ select
     , wau
     , mau AS chain_mau
     , mau
-    , tvl
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl as tvl -- keeping for backwards compatibility
     , txns AS chain_txns
     , txns
     , avg_txn_fee AS chain_avg_txn_fee
@@ -195,6 +199,7 @@ left join application_fees using (date)
 left join token_transfer_volume using (date)
 left join mints_and_burns using (date)
 left join stablecoin_fees_data using (date)
+left join chain_tvl using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

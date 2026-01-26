@@ -71,6 +71,9 @@ WITH
         WHERE chain = 'bsc'
         GROUP BY 1
     )
+    , chain_tvl as (
+        {{ get_artemis_tvl_for_chain("bsc") }}
+    )
 SELECT
     date_spine.date
     , 'bsc' AS artemis_id
@@ -90,8 +93,8 @@ SELECT
     , rolling_metrics.mau AS chain_mau
     , fundamental_data.txns AS chain_txns
     , fundamental_data.txns
-    , defillama_data.tvl AS chain_tvl
-    , defillama_data.tvl 
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl as tvl -- keeping for backwards compatibility
     , nft_metrics.nft_trading_volume AS chain_nft_trading_volume
     , bsc_dex_volumes.dex_volumes AS chain_spot_volume
     , bsc_dex_volumes.adjusted_dex_volumes AS chain_spot_volume_adjusted

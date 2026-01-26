@@ -33,6 +33,9 @@ with
             ]
         ) }}
     )
+    , chain_tvl as (
+        {{ get_artemis_tvl_for_chain("ink") }}
+    )
 select
     date_spine.date
     , 'ink' as artemis_id
@@ -44,6 +47,8 @@ select
     , fundamental_data.txns as txns
     , ink_dex_volumes.dex_volumes as chain_spot_volume
     , ink_dex_volumes.adjusted_dex_volumes as adjusted_dex_volumes
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl as tvl -- keeping for backwards compatibility
 
     -- Cashflow Metrics
     , fundamental_data.fees_native as fees_native
@@ -55,6 +60,7 @@ select
 from date_spine
 left join fundamental_data using (date)
 left join ink_dex_volumes using (date)
+left join chain_tvl using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
