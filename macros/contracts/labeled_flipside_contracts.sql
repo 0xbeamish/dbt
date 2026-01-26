@@ -10,11 +10,7 @@ with
                 trim(
                     replace(
                         replace(regexp_replace(
-                            {% if chain == 'ethereum' %}
-                                label, 
-                            {% else %}
-                                project_name,
-                            {% endif %}
+                            label,
                             '[^\x00-\x7F]', ''), ' ', '_'
                         ),
                         '-',
