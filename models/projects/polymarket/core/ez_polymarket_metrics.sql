@@ -33,11 +33,11 @@ metrics_without_sports as (
     FROM {{ ref("fact_polymarket_metrics_without_sports") }}
     GROUP BY 1
 ),
-tvl_data as (
+oi_data as (
     SELECT
-        date,
-        tvl
-    FROM {{ ref("fact_polymarket_tvl") }}
+        day as date,
+        open_interest as tvl
+    FROM {{ ref("fact_polymarket_oi") }}
 ),
 
 date_spine AS (
@@ -56,7 +56,7 @@ SELECT
     , metrics.volume as spot_volume
     , metrics.txns as spot_txns
     , metrics.open_interest
-    , tvl_data.tvl
+    , oi_data.tvl
 
     -- Bespoke Metrics
     , metrics_without_sports.spot_volume_without_sports as spot_volume_without_sports
@@ -68,6 +68,6 @@ SELECT
 FROM date_spine
 left join metrics using (date)
 left join metrics_without_sports using (date)
-left join tvl_data using (date)
+left join oi_data using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}

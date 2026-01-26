@@ -56,9 +56,11 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
-    tags:
-      - artemis_gaap
+    description: "The circulating supply of the underlying crypto token"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
 
   fdmc: &fdmc
     name: fdmc
@@ -81,6 +83,10 @@ column_definitions:
     tags:
       - artemis_gaap
       - override
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
 
   outstanding_supply_native: &outstanding_supply_native
     name: outstanding_supply_native
@@ -194,10 +200,12 @@ models:
       - *chain_txns
       - *chain_wau
       - *circulating_supply_native
+      - *created_on
       - *fdmc
       - *fees
       - *gross_emissions_native
       - *market_cap
+      - *modified_on
       - *outstanding_supply_native
       - *passive_revenue
       - *price
@@ -234,6 +242,8 @@ models:
     description: "This table stores metrics for the APTOS protocol"
     columns:
       - *artemis_stablecoin_transfer_volume
+      - *created_on
+      - *modified_on
       - *p2p_stablecoin_transfer_volume
       - *stablecoin_transfer_volume
     tests:

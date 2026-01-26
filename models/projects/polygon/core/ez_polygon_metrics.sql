@@ -27,7 +27,7 @@ with
     , fundamental_data AS ({{ get_fundamental_data_for_chain("polygon", "v2") }})
     , matic_market_data AS ({{ get_coingecko_metrics("polygon-ecosystem-token") }})
     , pol_market_data AS ({{ get_coingecko_metrics("polygon-ecosystem-token") }})
-    , defillama_data AS ({{ get_defillama_metrics("polygon") }})
+    , artemis_tvl AS ({{ get_artemis_tvl_for_chain("polygon") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("polygon", backfill_date) }})
     , github_data AS ({{ get_github_metrics("polygon") }})
     , contract_data AS ({{ get_contract_metrics("polygon") }})
@@ -120,8 +120,8 @@ SELECT
     , rolling_metrics.mau AS chain_mau
     , fundamental_data.txns AS chain_txns
     , fundamental_data.txns 
-    , defillama_data.tvl AS chain_tvl
-    , defillama_data.tvl
+    , artemis_tvl.chain_tvl AS chain_tvl
+    , artemis_tvl.chain_tvl AS tvl
     , fundamental_data.avg_txn_fee AS chain_avg_txn_fee
     , fundamental_data.median_txn_fee AS chain_median_txn_fee
     , fundamental_data.returning_users
@@ -214,7 +214,7 @@ FROM date_spine
 LEFT JOIN fundamental_data USING (date)
 LEFT JOIN matic_market_data USING (date)
 LEFT JOIN pol_market_data USING (date)
-LEFT JOIN defillama_data USING (date)
+LEFT JOIN artemis_tvl USING (date)
 LEFT JOIN stablecoin_data USING (date)
 LEFT JOIN github_data USING (date)
 LEFT JOIN contract_data USING (date)

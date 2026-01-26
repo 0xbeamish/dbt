@@ -32,7 +32,7 @@ with
         from {{ ref("fact_aptos_daa_txns_gas_gas_usd_revenue") }}
     )
     , market_metrics as ({{ get_coingecko_metrics("aptos") }})
-    , defillama_data as ({{ get_defillama_metrics("aptos") }})
+    , artemis_tvl as ({{ get_artemis_tvl_for_chain("aptos") }})
     , github_data as ({{ get_github_metrics("aptos") }})
     , rolling_metrics as ({{ get_rolling_active_address_metrics("aptos") }})
     , aptos_dex_volumes as (
@@ -86,8 +86,8 @@ select
     , fundamental_data.txns as txns
     , fundamental_data.avg_txn_fee as chain_avg_txn_fee
     , aptos_dex_volumes.dex_volumes as chain_spot_volume
-    , defillama_data.tvl as chain_tvl
-    , defillama_data.tvl as tvl
+    , artemis_tvl.chain_tvl as chain_tvl
+    , artemis_tvl.chain_tvl as tvl
 
     -- Fee Data
     , fundamental_data.fees as chain_fees
@@ -121,7 +121,7 @@ select
 from date_spine
 left join fundamental_data on date_spine.date = fundamental_data.date
 left join market_metrics on date_spine.date = market_metrics.date
-left join defillama_data on date_spine.date = defillama_data.date
+left join artemis_tvl on date_spine.date = artemis_tvl.date
 left join github_data on date_spine.date = github_data.date
 left join rolling_metrics on date_spine.date = rolling_metrics.date
 left join aptos_dex_volumes on date_spine.date = aptos_dex_volumes.date

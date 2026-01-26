@@ -45,7 +45,7 @@ with
     ),
     issuance_data as ({{ get_issuance_metrics("bitcoin") }}),
     price_data as ({{ get_coingecko_metrics("bitcoin") }}),
-    defillama_data as ({{ get_defillama_metrics("bitcoin") }}),
+    artemis_tvl AS ({{ get_artemis_tvl_for_chain("bitcoin") }}),
     github_data as ({{ get_github_metrics("bitcoin") }}),
     rolling_metrics as ({{ get_rolling_active_address_metrics("bitcoin") }}),
     etf_metrics as (
@@ -92,8 +92,8 @@ with
     )
     , date_spine as (
         {{ custom_date_spine(ctes_list=[
-                'fundamental_data', 'price_data', 'defillama_data', 'github_data', 
-                'rolling_metrics', 'etf_metrics', 'bitcoin_dex_volumes', 
+                'fundamental_data', 'price_data', 'artemis_tvl', 'github_data',
+                'rolling_metrics', 'etf_metrics', 'bitcoin_dex_volumes',
                 'net_emissions_holder_revenue', 'hashrate_data'
             ]
         ) }}
@@ -107,7 +107,7 @@ select
     , price
     , market_cap as market_cap
     , fdmc
-    , tvl
+    , artemis_tvl.chain_tvl as tvl
 
     --Usage Data
     , dau AS chain_dau
@@ -164,7 +164,7 @@ from date_spine
 left join fundamental_data using (date)
 left join issuance_data using (date)
 left join price_data using (date)
-left join defillama_data using (date)
+left join artemis_tvl using (date)
 left join github_data using (date)
 left join rolling_metrics using (date)
 left join etf_metrics using (date)

@@ -80,9 +80,11 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
-    tags:
-      - artemis_gaap
+    description: "The circulating supply of the underlying crypto token"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
 
   dau_over_100_balance: &dau_over_100_balance
     name: dau_over_100_balance
@@ -131,6 +133,10 @@ column_definitions:
     description: "The market cap of a token in USD"
     tags:
       - artemis_gaap
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
 
   new_users: &new_users
     name: new_users
@@ -202,9 +208,7 @@ column_definitions:
 
   price: &price
     name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
+    description: "Price of the asset in USD"
 
   returning_users: &returning_users
     name: returning_users
@@ -383,6 +387,8 @@ models:
     description: "This table stores metrics for the POLYGON protocol"
     columns:
       - *artemis_stablecoin_transfer_volume
+      - *created_on
+      - *modified_on
       - *p2p_stablecoin_transfer_volume
       - *stablecoin_transfer_volume
     tests:
@@ -444,6 +450,7 @@ models:
       - *chain_txns
       - *chain_wau
       - *circulating_supply_native
+      - *created_on
       - *dau_over_100_balance
       - *earnings
       - *fdmc
@@ -453,6 +460,7 @@ models:
       - *l1_fee_allocation
       - *low_sleep_users
       - *market_cap
+      - *modified_on
       - *new_users
       - *non_p2p_stablecoin_transfer_volume
       - *non_sybil_users
