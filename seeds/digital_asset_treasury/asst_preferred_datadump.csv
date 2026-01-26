@@ -1,3 +1,4 @@
-date,sata_average_price,sata_shares,sata_issued,sata_mc,atm_issurance
+date,sata_average_price,sata_shares,sata_issued,sata_notional,atm_issurance
 2025-11-10,80,2000000,2000000,160000000,0
-2026-01-05,95,2021729,12729,190404163,0
+2026-01-05,95,2021729,12729,190404163,12729
+2026-01-22,95,4262729,2250000,426300000,2250000

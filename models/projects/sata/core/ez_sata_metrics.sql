@@ -22,7 +22,7 @@ select
     , market_cap as fully_diluted_market_cap
     , num_of_shares
     , num_of_shares_issued
-    , sata_mc
+    , sata_notional
     , atm_issuance
     , share_price
     , share_volume

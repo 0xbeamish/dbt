@@ -19,7 +19,7 @@
 
 with
 sata_data as (
-    select date, sata_mc as sata_notional
+    select date, sata_notional
     from {{ ref('fact_sata_fundamental_metrics') }}
 )
 select
