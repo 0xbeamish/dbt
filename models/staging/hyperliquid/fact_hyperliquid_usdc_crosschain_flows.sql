@@ -79,5 +79,5 @@ with bridge2 as (
 )
 
 select * from bridge2
-union all
+union
 select * from cctp_mints
