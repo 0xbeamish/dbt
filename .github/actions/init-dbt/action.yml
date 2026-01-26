@@ -11,18 +11,19 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # Open PR to actions/setup-python for supporting uv caching https://github.com/actions/setup-python/pull/818
-    # Related GH issue https://github.com/actions/setup-python/issues/822
-    #
-    # - uses: actions/setup-python@v5
-    #   with:
-    #     cache: 'pip'
-    #     cache-dependency-path: 'requirements.txt'
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: true
+        cache-dependency-glob: "**/requirements.txt"
+        version: "0.5.24"
+
     - name: Set up dependencies
       shell: bash
       run: |
-        pip install uv==0.2.15
-        uv pip install -r requirements.txt --system
+        uv venv venv-artemis --python 3.11.5
+        . ./venv-artemis/bin/activate
+        uv pip sync requirements.txt
 
     - name: Download DBT Manifest
       shell: bash

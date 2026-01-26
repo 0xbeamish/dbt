@@ -26,10 +26,6 @@ jobs:
             project-path: "nextgen_dbt"
             cache-path: "nextgen_dbt"
     steps:
-      - uses: actions/setup-python@v2
-        with:
-          python-version: '3.11'
-
       - name: Check out PR
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
@@ -42,5 +38,10 @@ jobs:
       - name: Compile
         working-directory: ${{ matrix.project-path }}
         run: |
+          if [ "${{ matrix.project-path }}" = "." ]; then
+            . ./venv-artemis/bin/activate
+          else
+            . ../venv-artemis/bin/activate
+          fi
           dbt deps
           dbt compile --threads 16 --target prod
