@@ -62,9 +62,13 @@ with
             and date >= '2023-03-14'
     ),
     arbitrum as (
-        select 
+        select
             date_trunc('day', date) as date,
-            from_address,
+            -- cast to variant to avoid type mismatch bug. 
+            -- This is a workaround for the fact that the from_address column is of type string in the fact_arbitrum_stablecoin_transfers table
+            -- varchar/string is actually the correct type, but the other fact_<chain>_stablecoin_transfers tables have the variant type
+            -- doing this to avoid having to rebuild everything in the short term, as these tables are being migrated to the nextgen layer
+            from_address::variant as from_address,
             'arbitrum' as chain,
             symbol as token,
             transfer_volume
