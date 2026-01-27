@@ -112,12 +112,12 @@ gross_payment_volume,Gross Payment Volume,gross payment volume (gpv),visible_alp
 annual_recurring_revenue,Annual Recurring Revenue,annual recurring revenue,visible_alpha,TOST
 saas_arpu,SaaS ARPU,average revenue per location (arpu) - subscription,visible_alpha,TOST
 fintech_gross_profit,Fintech Gross Profit,gross profit/(loss) - financial technology solutions,visible_alpha,TOST
-gpv_square,GPV - Square,gpv - square,visible_alpha,SQ
-gpv_cash_app,GPV - Cash App,gpv - cash app,visible_alpha,SQ
-take_rate,Take Rate,take rate,visible_alpha,SQ
-cash_app_gross_profit_alt,Cash App Gross Profit (alt),gross profit/(loss) - cash app,visible_alpha,SQ
-square_gross_profit_alt,Square Gross Profit (alt),gross profit/(loss) - square,visible_alpha,SQ
-mtac_cash_app,Monthly Transacting Active Customers - Cash App,monthly transacting active customers(mtac) - cash app,visible_alpha,SQ
+gpv_square,GPV - Square,gpv - square,visible_alpha,XYZ
+gpv_cash_app,GPV - Cash App,gpv - cash app,visible_alpha,XYZ
+take_rate,Take Rate,take rate,visible_alpha,XYZ
+cash_app_gross_profit_alt,Cash App Gross Profit (alt),gross profit/(loss) - cash app,visible_alpha,XYZ
+square_gross_profit_alt,Square Gross Profit (alt),gross profit/(loss) - square,visible_alpha,XYZ
+mtac_cash_app,Monthly Transacting Active Customers - Cash App,monthly transacting active customers(mtac) - cash app,visible_alpha,XYZ
 ratings_billed_issuance,Ratings Billed Issuance,total revenue - ratings - transactions - operating,visible_alpha,SPGI
 indices_revenue,Indices Revenue,indices - business segments - revenue,spglobal_capiq,SPGI
 market_intelligence_subscription_revenue,Market Intelligence Subscription Revenue,total revenue - data & custom subscription - operating,visible_alpha,SPGI
@@ -126,7 +126,7 @@ free_cash_flow_conversion,Free Cash Flow Conversion,free cash flow,visible_alpha
 lending_contribution_profit,Lending Segment Contribution Profit,contribution profit/(loss) - lending - operating,visible_alpha,SOFI
 financial_services_productivity,Financial Services Productivity Loop,contribution profit/(loss) - financial services,visible_alpha,SOFI
 galileo_accounts,Galileo Accounts,total accounts - technology platform,visible_alpha,SOFI
-tangible_book_value_growth,Tangible Book Value Growth,tangible book value 1 yr. growth %,spglobal_capiq,SOFI
+tangible_book_value_growth,Tangible Book Value Growth,"tangible book value, 1 yr. growth %",spglobal_capiq,SOFI
 total_subscriber_count,Total Subscriber Count,active subscribers,visible_alpha,SEZL
 active_merchants,Active Merchants,unique merchants shopped at by consumers,visible_alpha,SEZL
 customer_subscription_revenue,Customer Subscription Revenue,subscription revenue,visible_alpha,SEZL
@@ -139,20 +139,20 @@ tier_1_capital_ratio,Bank Tier 1 Capital Ratio,tier 1 capital ratio,visible_alph
 admin_asset_mgmt_fees,Asset Management and Admin Fees,asset management and administration fees,visible_alpha,SCHW
 net_new_arr,Net New ARR,net new arr,visible_alpha,S
 gross_margin,Gross Margin,gross margin,visible_alpha,S
-rule_of_40,Rule of 40,rule of 40 revenue growth + operating margin,visible_alpha,S
+rule_of_40,Rule of 40,"rule of 40, revenue growth + operating margin",visible_alpha,S
 annual_recurring_revenue,Annual Recurring Revenue,annualized recurring revenue (arr),visible_alpha,S
 operating_margin,Operating Margin,operating margin,visible_alpha,S
 closed_loan_volume,Closed Loan Volume,closed loan origination volume,visible_alpha,RKT
 gain_on_sale_margin,Gain On Sale Margin,gain on sale margin,visible_alpha,RKT
 servicing_portfolio_upb,Servicing Portfolio UPB,ending servicing portfolio balance,visible_alpha,RKT
 purchase_market_share,Purchase Market Share,rocket market share,visible_alpha,RKT
-tpv_branded,TPV - Branded,tpv - branded,spglobal_capiq,PYPL
-tpv_venmo,TPV - Venmo,tpv - venmo,spglobal_capiq,PYPL
-total_tpv,Total Payment Volume (TPV),total payment volume (tpv),spglobal_capiq,PYPL
-transaction_margin_pct,Transaction Margin %,transaction margin,spglobal_capiq,PYPL
-active_accounts_consumer,Active Accounts - Consumer,active customer accounts - consumer,spglobal_capiq,PYPL
-active_accounts_merchant,Active Accounts - Merchant,active customer accounts - merchant,spglobal_capiq,PYPL
-rule_of_40_score,Rule of 40 Score,rule of 40 revenue growth + ebitda margin,visible_alpha,PLTR
+tpv_branded,TPV - Branded,tpv - branded,visible_alpha,PYPL
+tpv_venmo,TPV - Venmo,tpv - venmo,visible_alpha,PYPL
+total_tpv,Total Payment Volume (TPV),total payment volume (tpv),visible_alpha,PYPL
+transaction_margin_pct,Transaction Margin %,transaction margin,visible_alpha,PYPL
+active_accounts_consumer,Active Accounts - Consumer,active customer accounts - consumer,visible_alpha,PYPL
+active_accounts_merchant,Active Accounts - Merchant,active customer accounts - merchant,visible_alpha,PYPL
+rule_of_40_score,Rule of 40 Score,"rule of 40, revenue growth + ebitda margin",visible_alpha,PLTR
 total_customers,Total Customers,total customers,visible_alpha,PLTR
 free_cash_flow,Free Cash Flow,free cash flow (fcf),visible_alpha,PLTR
 total_dea_value,Total Deal Value,total deal value,visible_alpha,PLTR
@@ -258,12 +258,12 @@ partner_volume,Partner branded - Volume,partner branded - volume,visible_alpha,F
 active_members,Active Members,active members (m#),visible_alpha,CHYM
 total_revenue_platform,Total revenue - Platform,total revenue - platform,visible_alpha,CHYM
 total_purchase_volume_payment,Total purchase volume - Payment,total purchase volume - payment,visible_alpha,CHYM
-take_rate,Take Rate on Payment Volume,take rate - payment (%),visible_alpha,CHYM
-arpu,Average Revenue per Active Member,arpam - annualized ($),visible_alpha,CHYM
-usdc_circulation,USDC Circulation,usdc in circulation end of period,visible_alpha,CRCL
+take_rate,Take Rate on Payment Volume,take rate - payment,visible_alpha,CHYM
+arpu,Average Revenue per Active Member,arpam - annualized,visible_alpha,CHYM
+usdc_circulation,USDC Circulation,"usdc in circulation, end of period",visible_alpha,CRCL
 reserve_interest_income,Reserve Interest Income,reserve income,visible_alpha,CRCL
 gross_profit,Gross Profit,gross profit/(loss),visible_alpha,CRCL
-usdc_on_platform,USDC on Platform (Velocity),crcl usdc on platform end of period,visible_alpha,CRCL
+usdc_on_platform,USDC on Platform (Velocity),"crcl usdc on platform, end of period",visible_alpha,CRCL
 bitcoin_mined,Bitcoin Mined,bitcoin mined,visible_alpha,CORZ
 hash_rate,Hash Rate,corz ending hash rate (eh/sec) - digital assets self mined,visible_alpha,CORZ
 hpc_ai_hosting_revenue,HPC/AI Hosting Revenue,revenue - high-performance compute(hpc) services,visible_alpha,CORZ
@@ -299,7 +299,7 @@ revenue_post_trade,Revenue (Post Trade incl. NTI),revenue - post trade (includin
 gross_profit,Gross Profit,gross profit,visible_alpha,LSE
 operating_ebitda,Operating EBITDA,ebitda - operating,visible_alpha,LSE
 total_future_revenue,Total Future Revenue,total future revenue,visible_alpha,ICE
-net_cash_equities_options,Net Cash Equities & Options,cash equities & options net,visible_alpha,ICE
+net_cash_equities_options,Net Cash Equities & Options,"cash equities & options, net",visible_alpha,ICE
 total_revenues_less_transaction_expenses_exchanges,Total Revenues Less Transaction Expenses (Exchanges),total revenues less transaction expenses - exchanges,visible_alpha,ICE
 total_revenue_fids,Total Revenue (FIDS),total revenue - fids,visible_alpha,ICE
 total_mortgage_technology_revenues,Total Mortgage Technology Revenues,total mortgage technology revenues,visible_alpha,ICE
