@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: raw_artemis_financial_extraction
+    description: |
+      RAW layer for Artemis-extracted financial metrics from investor presentations and SEC filings.
+
+      Reads from DLT landing zone and applies minimal transformation (type casting).
+      Source data comes from Claude vision-based extraction of PDFs and HTML documents.
+
+    config:
+      tags: ['equities', 'financial_metrics', 'artemis', 'raw']
+
+    columns:
+      - name: unique_id
+        description: Unique identifier for the metric record (MD5 hash of ticker + metric + period + value)
+        tests:
+          - unique
+          - not_null
+
+      - name: company_name
+        description: Full company name (e.g., "NVIDIA Corporation")
+
+      - name: ticker
+        description: Stock ticker symbol, uppercased (e.g., "NVDA")
+        tests:
+          - not_null
+
+      - name: document_name
+        description: Source document filename without extension
+
+      - name: document_type
+        description: Type of document (e.g., "investor_presentation", "10-K", "10-Q", "8-K")
+
+      - name: metric_type
+        description: Standardized metric category (e.g., "revenue", "ebitda", "eps", "other")
+
+      - name: metric_name_raw
+        description: Original metric name as extracted from the document
+
+      - name: value
+        description: Numeric value of the metric
+        tests:
+          - not_null
+
+      - name: value_unit
+        description: Unit type (e.g., "absolute", "percentage", "ratio")
+
+      - name: scale
+        description: Scale of the value (e.g., "millions", "billions", "thousands", "units")
+
+      - name: period_type
+        description: Period granularity (e.g., "quarterly", "annual", "ytd")
+
+      - name: fiscal_year
+        description: Fiscal year of the metric (e.g., 2024, 2025)
+
+      - name: fiscal_quarter
+        description: Fiscal quarter (1-4) or null for annual metrics
+
+      - name: calendar_year
+        description: Calendar year if different from fiscal year
+
+      - name: calendar_quarter
+        description: Calendar quarter if different from fiscal quarter
+
+      - name: source_page
+        description: Page number in the source document where the metric was found
+
+      - name: verbatim_text
+        description: Exact text from the document showing the metric value
+
+      - name: extraction_confidence
+        description: Model confidence score for the extraction (0.0 to 1.0)
+
+      - name: is_guidance
+        description: Whether this metric is forward-looking guidance vs. actual results
+
+      - name: has_reconciliation
+        description: Whether a GAAP reconciliation was found for this non-GAAP metric
+
+      - name: extraction_timestamp
+        description: Timestamp when the extraction was performed
+        tests:
+          - not_null
+
+      - name: _loaded_at
+        description: Timestamp when the record was loaded into this table
