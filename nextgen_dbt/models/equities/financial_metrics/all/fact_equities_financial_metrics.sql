@@ -168,3 +168,7 @@ left join all_matches m on sm.unique_id = m.unique_id
 left join {{ ref('dim_line_items') }} d
     on m.metric_key = d.line_item_key
     and sm.statement_type = d.statement_type
+qualify row_number() over (
+    partition by sm.cik, sm.fiscal_year, sm.fiscal_period, m.metric_key
+    order by sm.report_date desc nulls last
+) = 1
