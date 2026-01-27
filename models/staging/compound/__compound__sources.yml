@@ -8,3 +8,4 @@ sources:
       - name: raw_compound_v3_lending_base
       - name: raw_compound_v3_lending_polygon
       - name: raw_compound_v3_lending_arbitrum
+      - name: raw_compound_v3_lending_optimism

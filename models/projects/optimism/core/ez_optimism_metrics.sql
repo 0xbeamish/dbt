@@ -101,6 +101,9 @@ with
         where chain = 'optimism'
         GROUP BY 1
     )
+    , chain_tvl as (
+        {{ get_artemis_tvl_for_chain("optimism") }}
+    )
     , date_spine as (
         {{ custom_date_spine(
             ctes_list=[
@@ -124,7 +127,8 @@ with
                 'mints_burns',
                 'unvested_supply',
                 'owned_supply',
-                'application_fees'
+                'application_fees',
+                'chain_tvl'
             ]
         ) }}
     )
@@ -137,7 +141,8 @@ select
     , price
     , market_cap as market_cap
     , fdmc
-    , tvl
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl as tvl  -- keeping for backwards compatibility
 
     --Usage Data
     , dau AS chain_dau
@@ -243,6 +248,7 @@ left join mints_burns using (date)
 left join unvested_supply using (date)
 left join owned_supply using (date)
 left join application_fees using (date)
+left join chain_tvl using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

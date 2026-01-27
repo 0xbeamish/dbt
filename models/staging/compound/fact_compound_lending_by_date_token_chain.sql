@@ -29,6 +29,7 @@ with v2_data as (
                 ref("fact_compound_v3_lending_arbitrum"),
                 ref("fact_compound_v3_lending_base"),
                 ref("fact_compound_v3_lending_ethereum"),
+                ref("fact_compound_v3_lending_optimism"),
                 ref("fact_compound_v3_lending_polygon"),
             ],
         )
