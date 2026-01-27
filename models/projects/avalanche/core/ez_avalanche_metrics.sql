@@ -56,7 +56,7 @@ bridge_flows_metrics as (
     from {{ ref("fact_avalanche_c_daily_dex_volumes") }}
 )
 , issued_supply_metrics as (
-    select 
+    select
         date,
         max_supply as max_supply_native,
         total_supply as total_supply_native,
@@ -70,8 +70,8 @@ bridge_flows_metrics as (
     WHERE date between '2014-04-13' AND to_date(sysdate()) -- Dev data goes back to 2014
 )
 , protocol_datahub_data AS (
-    SELECT 
-        DATE_TRUNC(DAY, date) AS date 
+    SELECT
+        DATE_TRUNC(DAY, date) AS date
         , SUM(COALESCE(fees, 0)) AS application_fees
         , SUM(lending_deposits) AS lending_deposits
         , SUM(lending_loans) AS lending_loans
@@ -84,12 +84,12 @@ select
     staking_data.date
     , 'avalanche' as artemis_id
 
-    --Market Data 
+    --Market Data
     , price
     , market_cap as market_cap
     , fdmc
 
-    --Chain Data 
+    --Chain Data
     , dau AS chain_dau
     , dau
     , wau AS chain_wau
@@ -111,6 +111,7 @@ select
     , total_staked_native AS total_staked_native
     , total_staked_usd AS total_staked
     , dune_dex_volumes_avalanche_c.dex_volumes AS chain_spot_volume
+    , dune_dex_volumes_avalanche_c.adjusted_dex_volumes AS chain_spot_volume_adjusted
     , nft_trading_volume AS chain_nft_trading_volume
     , p2p_native_transfer_volume
     , p2p_token_transfer_volume
@@ -118,7 +119,7 @@ select
     , coalesce(artemis_stablecoin_transfer_volume, 0) - coalesce(stablecoin_data.p2p_stablecoin_transfer_volume, 0) as non_p2p_stablecoin_transfer_volume
     , coalesce(dune_dex_volumes_avalanche_c.dex_volumes, 0) + coalesce(nft_trading_volume, 0) + coalesce(p2p_transfer_volume, 0) as settlement_volume
     , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(protocol_datahub_data.application_fees, 0) as total_economic_activity
-    
+
     --Fee Data
     , fees_native
     , case when fees is null then fees_native * price else fees end as chain_fees

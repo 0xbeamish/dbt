@@ -50,7 +50,7 @@ select
     , 'celo' as artemis_id
 
     -- Standardized Metrics
-    -- Market Data 
+    -- Market Data
     , price
     , market_cap
     , fdmc
@@ -64,6 +64,7 @@ select
     , mau AS chain_mau
     , avg_txn_fee AS chain_avg_txn_fee
     , celo_dex_volumes.dex_volumes AS chain_spot_volume
+    , celo_dex_volumes.adjusted_dex_volumes AS chain_spot_volume_adjusted
 
     -- Cashflow metrics
     , fees AS chain_fees

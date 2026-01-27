@@ -25,9 +25,9 @@ WITH
         AND date < to_date(sysdate())
     )
     , fundamental_data AS (
-        SELECT 
+        SELECT
             * EXCLUDE date
-            , TO_TIMESTAMP_NTZ(date) AS date 
+            , TO_TIMESTAMP_NTZ(date) AS date
         FROM {{ source('PROD_LANDING', 'ez_sui_metrics') }}
     )
     , market_data AS ({{ get_coingecko_metrics("sui") }})
@@ -35,7 +35,7 @@ WITH
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("sui", backfill_date) }})
     , github_data AS ({{ get_github_metrics("sui") }})
     , supply_data AS (
-        SELECT 
+        SELECT
             date
             , max_supply_native
             , total_supply_native
@@ -50,7 +50,7 @@ SELECT
 
     -- Standardized Metrics
 
-    -- Market Data 
+    -- Market Data
     , market_data.price
     , market_data.market_cap
     , market_data.fdmc
@@ -69,13 +69,14 @@ SELECT
     , defillama_data.tvl
     , fundamental_data.fees / fundamental_data.txns as chain_avg_txn_fee
     , defillama_data.dex_volumes AS chain_spot_volume
+    , defillama_data.dex_volumes AS chain_spot_volume_adjusted -- Added to this column to maintain metric consistency across chains
     , fundamental_data.returning_users
     , fundamental_data.new_users
 
     -- Fee Data
     , fundamental_data.fees_native
     , fundamental_data.fees AS chain_fees
-    , fundamental_data.fees 
+    , fundamental_data.fees
     , fundamental_data.revenue AS burned_fee_allocation
 
     -- Financial Statements

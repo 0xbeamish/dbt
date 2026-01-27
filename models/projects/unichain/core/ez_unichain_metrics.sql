@@ -64,7 +64,7 @@ select
     , fundamental_metrics.daa as chain_dau
     , fundamental_metrics.daa as dau
     , unichain_dex_volumes.dex_volumes as chain_spot_volume
-    , unichain_dex_volumes.adjusted_dex_volumes
+    , unichain_dex_volumes.adjusted_dex_volumes as chain_spot_volume_adjusted
 
     -- Fee Data
     , fundamental_metrics.fees_native as fees_native

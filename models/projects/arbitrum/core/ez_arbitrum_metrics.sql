@@ -74,8 +74,8 @@ with
         QUALIFY ROW_NUMBER() OVER (PARTITION BY date ORDER BY native_balance DESC) = 1
     )
     , application_fees AS (
-        SELECT 
-            DATE_TRUNC(DAY, date) AS date 
+        SELECT
+            DATE_TRUNC(DAY, date) AS date
             , SUM(fees) AS application_fees
         FROM {{ ref("ez_protocol_datahub_by_chain") }}
         WHERE chain = 'arbitrum'
@@ -105,7 +105,7 @@ select
     , 'arbitrum' as artemis_id
 
     -- Standardized Metrics
-    
+
     -- Market Data
     , market_metrics.price
     , market_metrics.market_cap
@@ -120,7 +120,7 @@ select
     , rolling_metrics.mau as chain_mau
     , fundamental_data.txns as chain_txns
     , fundamental_data.txns as txns
-    , fundamental_data.avg_txn_fee as chain_avg_txn_fee  
+    , fundamental_data.avg_txn_fee as chain_avg_txn_fee
     , fundamental_data.median_txn_fee as chain_median_txn_fee
     , arbitrum_dex_volumes.dex_volumes as chain_spot_volume
     , fundamental_data.returning_users
@@ -139,10 +139,10 @@ select
     , bridge_volume_metrics.bridge_volume as bridge_volume
     , bridge_daa_metrics.bridge_daa as bridge_dau
     , arbitrum_dex_volumes.dex_volumes
-    , arbitrum_dex_volumes.adjusted_dex_volumes
+    , arbitrum_dex_volumes.adjusted_dex_volumes as chain_spot_volume_adjusted
     , defillama_data.tvl as chain_tvl
     , defillama_data.tvl as tvl
-    
+
     -- Fee Data
     , coalesce(fundamental_data.fees_native, 0) + coalesce(timeboost_fees_native, 0) as fees_native
     , coalesce(fundamental_data.fees, 0) + coalesce(timeboost_fees, 0) as chain_fees
@@ -185,12 +185,12 @@ select
     , burns_mints.mints_native as gross_emissions_native
     , burns_mints.mints as gross_emissions
     , CASE
-        WHEN fundamental_data.date > '2023-03-22' THEN 10000000000 
-        ELSE 0 
+        WHEN fundamental_data.date > '2023-03-22' THEN 10000000000
+        ELSE 0
     END AS max_supply_native
     , CASE
-        WHEN fundamental_data.date > '2023-03-22' THEN 10000000000 
-        ELSE 0 
+        WHEN fundamental_data.date > '2023-03-22' THEN 10000000000
+        ELSE 0
     END AS total_supply_native
     , burns_mints.burns_native as burns_native
     , burns_mints.burns as burns
@@ -202,7 +202,7 @@ select
     , market_metrics.token_turnover_circulating
 
     -- Bespoke Metrics
-    , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity  
+    , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
     , avg.avg_tx_value AS average_transaction_value
 
     -- Lending Data

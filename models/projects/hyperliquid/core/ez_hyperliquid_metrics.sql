@@ -47,8 +47,9 @@ with perp_volume_data as (
 )
 , hype_staked_data as (
     -- snapshot data only starts as early as 2024-01-06
-    select date, chain, staked_hype, num_stakers
+    select date, chain, avg(staked_hype) as staked_hype, avg(num_stakers) as num_stakers
     from {{ ref("fact_hyperliquid_hype_staked") }}
+    GROUP BY date, chain
 )
 , spot_trading_volume_data as (
     select date, spot_trading_volume, chain
@@ -62,7 +63,7 @@ with perp_volume_data as (
     from {{ref('fact_hyperliquid_daily_supply_data')}}
 )
 , hyperliquid_api_supply_data as (
-    select 
+    select
         date
         , coalesce(max_supply_native, 0) as max_supply_native
         , coalesce(uncreated_tokens, 0) as uncreated_tokens
@@ -80,10 +81,10 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_perp_tvl") }}
 )
 , market_metrics as (
-    ({{ get_coingecko_metrics("hyperliquid") }}) 
+    ({{ get_coingecko_metrics("hyperliquid") }})
 )
 , auction_fees_data as (
-    select 
+    select
         date,
         -- USD-normalized total (HYPE is converted using price; USDC ~ USD)
         sum(
@@ -95,13 +96,13 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_auction_fees") }}
     left join market_metrics using (date)
     group by date
-   
+
 )
 , date_spine as (
     SELECT
         date,
         'hyperliquid' as chain
-    FROM {{ref("dim_date_spine")}}  
+    FROM {{ref("dim_date_spine")}}
     WHERE date between '2023-06-13' and to_date(sysdate())
 )
 , hyperevm_fundamental_metrics_data as (
@@ -111,15 +112,15 @@ with perp_volume_data as (
 
 , chain_tvl as (
     with agg as (
-        SELECT 
+        SELECT
             date
-            , tvl 
+            , tvl
         FROM {{ref('fact_defillama_chain_tvls')}}
         WHERE defillama_chain_name ilike '%hype%'
         UNION ALL
-        SELECT 
+        SELECT
             t.date
-            , -sum(tvl) as tvl 
+            , -sum(tvl) as tvl
         FROM {{ref('fact_defillama_protocol_tvls')}} t
         JOIN {{ref('fact_defillama_protocols')}} p ON p.id = t.defillama_protocol_id
         WHERE name in (
@@ -128,9 +129,9 @@ with perp_volume_data as (
         )
         GROUP BY 1
     )
-    SELECT 
+    SELECT
         date
-        , sum(tvl) as tvl 
+        , sum(tvl) as tvl
     FROM agg
     WHERE date > '2025-02-24'
     GROUP BY 1
@@ -156,7 +157,7 @@ with perp_volume_data as (
     group by date
 )
 , chain_spot_volume_data as (
-    select date, sum(daily_volume) as chain_spot_volume
+    select date, sum(daily_volume) as chain_spot_volume, sum(daily_volume_adjusted) as chain_spot_volume_adjusted
     from {{ ref("fact_hyperliquid_daily_dex_volumes") }}
     group by date
 )
@@ -191,6 +192,7 @@ select
     , perp_volume_data.perp_volume
     , spot_trading_volume_data.spot_trading_volume as spot_volume
     , chain_spot_volume_data.chain_spot_volume as chain_spot_volume
+    , chain_spot_volume_data.chain_spot_volume_adjusted as chain_spot_volume_adjusted
     , coalesce(perp_volume_data.perp_volume, 0) + coalesce(spot_trading_volume_data.spot_trading_volume, 0) as volume
     , perps_tvl_data.tvl as perps_tvl
     , chain_tvl.tvl as chain_tvl
@@ -199,7 +201,7 @@ select
     , hype_staked_data.staked_hype as total_staked_native
     , hype_staked_data.staked_hype * market_metrics.price as total_staked
     , liquidation_data.liquidation as perp_liquidation
-    
+
     -- Fee Data
     , fees_data.perp_fees
     , fees_data.spot_fees

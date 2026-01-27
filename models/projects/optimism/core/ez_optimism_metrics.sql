@@ -56,15 +56,15 @@ with
         from {{ ref("ez_optimism_adjusted_dau") }}
     )
     , token_incentives as (
-        select 
-            date, 
+        select
+            date,
             sum(token_incentives) as token_incentives
         from {{ ref("fact_optimism_token_incentives") }}
         group by 1
     )
     , revenue_share as (
         select
-            date, 
+            date,
             sum(revenue_share_native) as revenue_share_native,
             sum(revenue_share) as revenue_share
         from {{ ref("fact_optimism_revenue_share") }}
@@ -74,21 +74,21 @@ with
         select
             date,
             mints_native,
-            burns_native, 
+            burns_native,
             cumulative_mints_native,
             cumulative_burns_native
         from {{ ref("fact_optimism_mints_burns") }}
     )
     , unvested_supply as (
         select
-            date, 
-            total_vested_supply, 
+            date,
+            total_vested_supply,
             1545523296 - total_vested_supply AS total_unvested_supply
         from {{ ref("fact_optimism_all_supply_events") }}
     )
     , owned_supply as (
         select
-            date, 
+            date,
             native_balance AS foundation_owned_supply_native
         from {{ ref("fact_optimism_owned_supply") }}
         where contract_address = '0x4200000000000000000000000000000000000042'
@@ -169,6 +169,7 @@ select
     , coalesce(artemis_stablecoin_transfer_volume, 0) - coalesce(stablecoin_data.p2p_stablecoin_transfer_volume, 0) as non_p2p_stablecoin_transfer_volume
     , coalesce(dune_dex_volumes_optimism.dex_volumes, 0) + coalesce(nft_trading_volume, 0) + coalesce(p2p_transfer_volume, 0) as settlement_volume
     , dune_dex_volumes_optimism.dex_volumes AS chain_spot_volume
+    , dune_dex_volumes_optimism.adjusted_dex_volumes AS chain_spot_volume_adjusted
     , coalesce(fees, 0) - coalesce(l1_data_cost, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
 
     --Fee Data
@@ -179,13 +180,13 @@ select
     --Fee Allocation
     , l1_data_cost AS l1_fee_allocation
     , coalesce(fees, 0) - l1_data_cost as foundation_fee_allocation
-    
+
     --Financial Statements
     , coalesce(fees_native, 0) + coalesce(revenue_share_native, 0) - l1_data_cost_native as revenue_native  -- supply side: fees paid to squencer - fees paied to l1 (L2 Revenue)
     , coalesce(fees, 0) + (coalesce(revenue_share, 0)) - l1_data_cost as revenue
     , coalesce(fees, 0) + (coalesce(revenue_share, 0)) - l1_data_cost as passive_revenue
     , coalesce(token_incentives.token_incentives, 0) as token_incentives
-    , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings    
+    , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
     -- Supply Metrics
     , cumulative_mints_native AS max_supply_native
@@ -216,7 +217,7 @@ select
     , p2p_stablecoin_txns
     , p2p_stablecoin_dau
     , stablecoin_data.p2p_stablecoin_transfer_volume
-    
+
     --Bridge Data
     , bridge_volume
     , bridge_daa

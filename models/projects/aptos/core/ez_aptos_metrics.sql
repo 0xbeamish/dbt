@@ -36,7 +36,7 @@ with
     , github_data as ({{ get_github_metrics("aptos") }})
     , rolling_metrics as ({{ get_rolling_active_address_metrics("aptos") }})
     , aptos_dex_volumes as (
-        select 
+        select
             date
             , coalesce(volume_usd, 0) as dex_volumes
         from {{ ref("fact_aptos_dex_volumes") }}
@@ -56,7 +56,7 @@ with
             , circulating_supply_native
             , emissions_native as gross_emissions_native
         from {{ ref("fact_aptos_supply") }}
-    )   
+    )
     , date_spine as (
         select date
         from {{ ref("dim_date_spine") }}
@@ -86,6 +86,7 @@ select
     , fundamental_data.txns as txns
     , fundamental_data.avg_txn_fee as chain_avg_txn_fee
     , aptos_dex_volumes.dex_volumes as chain_spot_volume
+    , aptos_dex_volumes.dex_volumes as chain_spot_volume_adjusted -- Added for metric consistency across chains
     , artemis_tvl.chain_tvl as chain_tvl
     , artemis_tvl.chain_tvl as tvl
 

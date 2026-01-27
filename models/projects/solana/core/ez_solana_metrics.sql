@@ -33,7 +33,7 @@ WITH
     , market_data AS ({{ get_coingecko_metrics("solana") }})
     , staking_data AS ({{ get_staking_metrics("solana") }})
     , issuance_data AS (
-        SELECT date, chain, issuance 
+        SELECT date, chain, issuance
         FROM {{ ref("fact_solana_issuance_silver") }}
     )
     , nft_metrics AS ({{ get_nft_metrics("solana") }})
@@ -68,8 +68,8 @@ WITH
         FROM {{ ref('fact_solana_supply_data') }}
     )
     , application_fees AS (
-        SELECT 
-            DATE_TRUNC(DAY, date) AS date 
+        SELECT
+            DATE_TRUNC(DAY, date) AS date
             , SUM(COALESCE(fees, 0)) AS application_fees
         FROM {{ ref("ez_protocol_datahub_by_chain") }}
         WHERE chain = 'solana'
@@ -91,10 +91,10 @@ WITH
         )
 
         , holder_revenue AS (
-            SELECT 
+            SELECT
                 date
-                , SUM(COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0)) 
-                    OVER (ORDER BY date 
+                , SUM(COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0))
+                    OVER (ORDER BY date
                     ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
                 ) AS trailing_30d_revenue
             FROM fundamental_usage
@@ -102,7 +102,7 @@ WITH
             LEFT JOIN market_data USING (date)
         )
 
-        SELECT 
+        SELECT
             monthly_supply.date,
             (circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price AS net_emissions,
             h.trailing_30d_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price) AS token_holder_value_accrual,
@@ -155,10 +155,11 @@ SELECT
     , p2p_metrics.p2p_token_transfer_volume
     , p2p_metrics.p2p_transfer_volume
     , COALESCE(solana_dex_volumes.dex_volumes, 0) + COALESCE(nft_metrics.nft_trading_volume, 0) + COALESCE(p2p_metrics.p2p_transfer_volume, 0) as settlement_volume
-    , solana_dex_volumes.dex_volumes as chain_spot_volume
+    , solana_dex_volumes.dex_volumes as chain_spot_volume -- For Solana we already adjust the volume in the base metric
+    , solana_dex_volumes.dex_volumes as chain_spot_volume_adjusted
         -- Blockworks' REV
-    , COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0) AS rev 
-        -- TEA 
+    , COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) + COALESCE(jito_tips.tip_fees, 0) AS rev
+        -- TEA
     , COALESCE(rev, 0) + COALESCE(settlement_volume, 0) + COALESCE(application_fees.application_fees, 0) as total_economic_activity
 
     -- Bespoke Metrics
@@ -187,7 +188,7 @@ SELECT
     , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) + priority_fees) + jito_tips.tip_fees as active_revenue
     , nullif(coalesce(active_revenue, 0) + coalesce(passive_revenue, 0), 0) as revenue
     , issuance_data.issuance * market_data.price as token_incentives
-    , revenue - token_incentives as earnings
+    , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
 
     -- Developer Data
     , github_data.weekly_commits_core_ecosystem
@@ -219,7 +220,7 @@ SELECT
     , supply_data.circulating_supply as circulating_supply_native
 
     -- Turnover Data
-    , market_data.token_turnover_circulating 
+    , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
 
     -- Net Emissions to Holder Revenue
@@ -237,7 +238,7 @@ SELECT
     -- Lending Data
     , protocol_datahub_data.lending_deposits as chain_lending_deposits
     , protocol_datahub_data.lending_loans as chain_lending_loans
-    
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

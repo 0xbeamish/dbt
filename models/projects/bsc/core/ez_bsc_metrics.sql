@@ -182,6 +182,7 @@ LEFT JOIN staked_eth_metrics USING (date)
 LEFT JOIN supply_data USING (date)
 LEFT JOIN burns_supply_data USING (date)
 LEFT JOIN protocol_datahub_data USING (date)
+LEFT JOIN chain_tvl USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
