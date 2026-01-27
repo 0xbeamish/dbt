@@ -253,7 +253,7 @@ net_dollar_retention,Net Dollar Retention,retention rate - net,visible_alpha,CRW
 digital_assets_volume,Digital asset marketplace - Volume,digital asset marketplace - volume,visible_alpha,FIGR
 consumer_loan_volume,Consumer loan marketplace - Volume,consumer loan marketplace - volume,visible_alpha,FIGR
 branded_volume,Figure branded - Volume,figure branded - volume,visible_alpha,FIGR
-take_rate,Average take rate (%),average take rate (%),visible_alpha,FIGR
+average_take_rate,Average take rate (%),average take rate,visible_alpha,FIGR
 partner_volume,Partner branded - Volume,partner branded - volume,visible_alpha,FIGR
 active_members,Active Members,active members (m#),visible_alpha,CHYM
 total_revenue_platform,Total revenue - Platform,total revenue - platform,visible_alpha,CHYM
