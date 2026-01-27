@@ -1,7 +1,8 @@
 {{
     config(
-        materialized="table",
-        snowflake_warehouse="ANALYTICS_XL",
+        materialized="incremental",
+        unique_key="_log_id",
+        snowflake_warehouse="PUMPFUN",
         alias="fact_pumpfun_trades_full_history",
     )
 }}
@@ -36,18 +37,20 @@ select
 from {{ ref('fact_pumpfun_trades_silver') }}
 left join {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p
         on p.hour = date_trunc('hour', block_timestamp) and p.token_address = 'So11111111111111111111111111111111111111112'
+{% if is_incremental() %}
+where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+{% endif %}
 
+union all
 
-union all 
-
-select 
+select
     block_timestamp,
     block_timestamp::date as date,
     tx_id,
     _log_id,
     swap_program,
     program_id,
-    CASE 
+    CASE
         WHEN swap_from_symbol = 'SOL' THEN 'buy'
         WHEN swap_to_symbol = 'SOL' THEN 'sell'
     END AS event_name,
@@ -71,3 +74,6 @@ select
     creator_fee_basis_points,
     creator
 from {{ ref('fact_pumpfun_trades_decoded') }}
+{% if is_incremental() %}
+where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
+{% endif %}
