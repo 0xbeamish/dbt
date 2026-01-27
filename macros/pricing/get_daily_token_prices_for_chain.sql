@@ -1,4 +1,4 @@
-{% macro get_daily_token_prices_for_chain(chain) %}
+{% macro get_daily_token_prices_for_chain(chain, dune_24hr_volume_threshold=0) %}
 
 -- This macro gets prices for assets on a single chain, abstracting away the source of the data.
 
@@ -17,6 +17,7 @@ with dune_prices as (
         , price
     from {{ source("DUNE_PRICES", "day")}}
     where lower(blockchain) = lower('{{ chain }}')
+    and volume > {{ dune_24hr_volume_threshold }}
 )
 , coingecko_prices as (
     -- Same logic as get_multiple_coingecko_price_with_latest macro
@@ -41,7 +42,7 @@ with dune_prices as (
             on token_id = coingecko_token_id
         where chain = '{{ chain }}'
     )
-    select 
+    select
         date,
         '{{ chain }}' as chain,
         contract_address,

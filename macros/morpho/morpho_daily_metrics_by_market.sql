@@ -3,14 +3,12 @@
 {% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'plume', 'worldchain'] %}
 
 with prices_daily as (
-     {% if chain == 'avalanche' %}
-        {% set dune_chain = 'avalanche_c' %}
-    {% elif chain == 'bsc' %}
+     {% if chain == 'bsc' %}
         {% set dune_chain = 'bnb' %}
+        {{ get_daily_token_prices_for_chain(chain=dune_chain, dune_24hr_volume_threshold=100000) }} -- Need this for Lista on BNB but pricing is too bad on other chains, esp for low liquidity coins
     {% else %}
-        {% set dune_chain = chain %}
+        {{ get_multiple_coingecko_price_with_latest(chain=chain) }}
     {% endif %}
-    {{ get_daily_token_prices_for_chain(chain=dune_chain) }}
 )
 
 , date_market_token_spine as (
@@ -83,7 +81,7 @@ with prices_daily as (
             supply,
             LAST_VALUE(supply) IGNORE NULLS OVER (
                 PARTITION BY id
-                ORDER BY date 
+                ORDER BY date
                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
             )
         ) as filled_supply_native,
@@ -91,7 +89,7 @@ with prices_daily as (
             borrow,
             LAST_VALUE(borrow) IGNORE NULLS OVER (
                 PARTITION BY id
-                ORDER BY date 
+                ORDER BY date
                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
             )
         ) as filled_borrow_native,
@@ -99,7 +97,7 @@ with prices_daily as (
             collat,
             LAST_VALUE(collat) IGNORE NULLS OVER (
                 PARTITION BY id
-                ORDER BY date 
+                ORDER BY date
                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
             )
         ) as filled_collat_native,
@@ -116,7 +114,7 @@ with prices_daily as (
         sy_address,
         yield_token,
         pt.symbol as pt_symbol
-    FROM 
+    FROM
         {{ ref('fact_pendle_sy_info') }}
     LEFT JOIN {{ ref('dim_pendle_ethereum_market_metadata') }} USING(sy_address)
     LEFT JOIN {{ ref('dim_pendle_pt_metadata') }} pt USING(pt_address)
@@ -161,9 +159,9 @@ with prices_daily as (
         OR  (f.collateral_token = '0x0000000000000000000000000000000000000000' AND pc.contract_address LIKE '%native'))
         AND pc.date = f.date
     {% endif %}
-) 
-SELECT 
-    date, 
+)
+SELECT
+    date,
     '{{ chain }}' as chain,
     id,
     loan_token,
@@ -179,7 +177,7 @@ SELECT
     sum(coalesce(filled_supply_usd, 0) + coalesce(filled_collat_usd, 0) - coalesce(filled_borrow_usd, 0)) as tvl,
     sum(interest_fees_native) as interest_fees_native,
     sum(interest_fees) as interest_fees
-FROM filled_with_usd 
+FROM filled_with_usd
 WHERE TRUE
 GROUP BY 1, 2, 3, 4, 5, 6, 7
 
