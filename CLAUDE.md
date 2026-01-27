@@ -1,104 +1,222 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code when working with the Artemis dbt repository.
 
-## Repository Overview
+## Critical Rules
 
-This is the Artemis DBT repository that transforms raw blockchain data (transactions, traces, and decoded event logs) into high-fidelity metrics for the Artemis analytics platform. The repository uses DBT (data-build-tool) with Snowflake SQL syntax to build modular SQL models that power the Artemis Terminal, Sheets, and Snowflake integrations.
+**These rules must NEVER be violated:**
 
-## Common Development Commands
+- **NEVER run dbt commands with `--target prod`** - Only recommend production commands for manual user execution
+- **NEVER update `dbt_project.yml`** - This file is managed separately
+- **NEVER use relative paths in models** - Always use `{{ ref('model_name') }}` or `{{ source('source_name', 'table_name') }}`
 
-### Environment Setup
+## Repository Structure
+
+### Legacy vs Nextgen
+
+| Location | Type | Run dbt from |
+|----------|------|--------------|
+| `models/`, `macros/` | **Legacy** | `~/dbt/` (project root) |
+| `nextgen_dbt/` | **Nextgen** | `~/dbt/nextgen_dbt/` |
+
+**Working directory matters.** Always `cd` to the correct directory before running dbt commands.
+
 ```bash
-# Initial setup - installs dependencies and configures environment
-# Send "no" to `make clean-dev-schema` command in the script to automatically persist dev schema
-echo "no" | source syncenv
+# Legacy models
+cd ~/dbt && source syncenv && dbt compile -s <model>
+
+# Nextgen models
+cd ~/dbt/nextgen_dbt && source syncenv && dbt compile -s <model>
 ```
 
-### DBT Commands
+## Environment Setup
+
 ```bash
-# Compile DBT models
-dbt compile
-
-# Run tests
-dbt test
-
-# Build specific models and their dependencies
-make build-models <model_name>
-# Example: make build-models ez_uniswap_metrics
-
-# Build only modified models compared to production
-make build_dev_schema_target
-
-# Compare your changes with production
-make compare_dev_schema_target
-
-# Generate schema files
-make generate_schema
+source syncenv
 ```
 
-### Testing and Validation
-```bash
-# Run SQLFluff linting on changed files
-./dbt_scripts/run_sqlfluff_on_changed_files.sh
+When prompted "Would you like to drop your dev schema?", answer **"n"** to persist your dev schema.
 
-# Add a new snapshot
-python3 dbt_scripts/add_snapshot.py
-```
+## Snowflake Context
 
-## Architecture and Data Flow
+| Environment | Database | Schema |
+|-------------|----------|--------|
+| Production | `PC_DBT_DB` | `PROD` |
+| Development | `PC_DBT_DB` | `DEV_<USERNAME>` |
 
-### Data Model Structure
-The repository follows the STAR schema model with these key table types:
+**Always use full FQN in SQL queries:** `DATABASE.SCHEMA.TABLE`
 
-1. **Staging Models** (`models/staging/`): Raw data ingestion from various sources (Flipside, Goldsky, QuickNode)
-2. **Fact Tables** (`models/projects/<protocol>/core/fact_*.sql`): Protocol-specific business logic transformations
-3. **EZ Metrics** (`models/projects/<protocol>/core/ez_*_metrics.sql`): Aggregated metrics that feed into downstream applications
-4. **Dimensions** (`models/dimensions/`): Shared reference data across protocols
-
-### Key Conventions
-
-#### Model Configuration
-All models use Snowflake warehouses specified in `dbt_project.yml`. Each protocol has a dedicated warehouse (e.g., `UNISWAP_SM`, `ETHEREUM`, `ARBITRUM`).
-
-#### Incremental Model Pattern
 ```sql
-{{
-    config(
-        materialized="incremental",
-        snowflake_warehouse="<PROTOCOL_WAREHOUSE>",
-        database="<protocol>",
-        schema="core",
-        alias="ez_metrics",
-        incremental_strategy="merge",
-        unique_key="date"
-    )
-}}
+-- Example: Always write queries like this
+SELECT * FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_TRANSFERS LIMIT 10;
+
+-- NOT like this
+SELECT * FROM FACT_ETHEREUM_STABLECOIN_TRANSFERS LIMIT 10;
 ```
 
-#### Required Columns for Fact Tables
-- `date` [DATETIME]: The timestamp for the metric
-- `chain` [STRING]: Blockchain network
-- `protocol` [STRING]: Protocol name
-- Metric-specific columns (e.g., `fees`, `tvl`, `trading_volume`)
+## Query Discipline
 
-### Adding New Protocols/Metrics
+**All SQL queries must include LIMIT clauses to minimize data scanned.**
 
-2. **Create Fact Tables**: Add fact tables in `models/projects/<protocol>/core/fact_*.sql`
-3. **Create EZ Metrics**: Aggregate fact tables in `models/projects/<protocol>/core/ez_<protocol>_metrics.sql`
-4. **Test Changes**: View results in GitHub Actions CI ("Show Changed Models" step)
+### When Running Queries (Claude's Own Exploration)
 
-### Data Sources
-- **Flipside**: Use `<chain>_flipside` prefix (e.g., `polygon_flipside.core.ez_token_transfers`)
-- **Goldsky**: Raw blockchain data ingestion
-- **QuickNode**: RPC-based data collection
+Always use appropriate LIMIT values based on the purpose:
 
-## Important Notes
+| Purpose | LIMIT | Example |
+|---------|-------|---------|
+| Quick sanity check | 10 | `SELECT * FROM table LIMIT 10` |
+| Pattern exploration | 100 | `SELECT DISTINCT col FROM table LIMIT 100` |
+| Sample analysis | 1,000 | `SELECT * FROM table WHERE date > '2024-01-01' LIMIT 1000` |
 
-- **NEVER update `dbt_project.yml`** - This file is managed separately and should not be modified
-- Never use relative paths in DBT models - always use `{{ ref('model_name') }}` or `{{ source('source_name', 'table_name') }}`
-- All timestamps should be in UTC timezone
-- Follow existing naming conventions: `fact_` for fact tables, `ez_` for easy-to-use aggregated metrics, `dim_` for dimensions
-- Use incremental models for large datasets to optimize performance
-- Always specify a Snowflake warehouse in model configs
-- PR CI will automatically compile and test your changes - check the "Show Changed Models" action for a preview of your query results
+```sql
+-- CORRECT: Always include LIMIT
+SELECT * FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_TRANSFERS
+WHERE date >= '2024-01-01'
+LIMIT 100;
+
+-- WRONG: Never run unlimited queries on fact tables
+SELECT * FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_TRANSFERS;
+```
+
+### When Providing Reference Queries to Users
+
+All example queries provided to users **must include LIMIT clauses**:
+
+```sql
+-- Checking recent transfers
+SELECT date, from_address, to_address, transfer_volume
+FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_TRANSFERS
+WHERE date >= CURRENT_DATE - 7
+LIMIT 100;
+
+-- Aggregations are acceptable without LIMIT when grouped
+SELECT date, SUM(transfer_volume) as daily_volume
+FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_TRANSFERS
+WHERE date >= '2024-01-01'
+GROUP BY date
+ORDER BY date DESC
+LIMIT 30;
+```
+
+**Exception:** Aggregations with `GROUP BY` that produce bounded result sets (e.g., daily summaries) may omit LIMIT if the date range is constrained.
+
+## Workflow Guidelines
+
+### Tracing Data Lineage
+
+When investigating issues or explaining data flow, **always trace both upstream and downstream**:
+
+1. **Identify upstream dependencies**: Find all `{{ ref() }}` and `{{ source() }}` calls
+2. **Identify downstream dependents**: Search for models that `{{ ref() }}` the affected model
+3. **Create a visual diagram**:
+
+```
+UPSTREAM                          AFFECTED                      DOWNSTREAM
+source_table ──┐
+               ├──▶ [fact_model] ──┬──▶ ez_metrics
+ref_model ─────┘                   └──▶ downstream_agg
+```
+
+### Providing Example SQL
+
+When helping users understand data or trace issues:
+
+1. **Always include full FQN** (`PC_DBT_DB.PROD.<TABLE>`)
+2. **Include diagnostic queries** for table metadata:
+
+```sql
+-- Check table state
+SELECT table_name, row_count, created, last_altered
+FROM PC_DBT_DB.INFORMATION_SCHEMA.TABLES
+WHERE table_schema = 'PROD' AND table_name = '<TABLE_NAME>';
+
+-- Check column types
+SELECT column_name, data_type
+FROM PC_DBT_DB.INFORMATION_SCHEMA.COLUMNS
+WHERE table_schema = 'PROD' AND table_name = '<TABLE_NAME>';
+```
+
+3. **Always include LIMIT clauses** (see [Query Discipline](#query-discipline))
+
+### Understanding Data Scale
+
+This repository processes **large-scale blockchain data**:
+
+| Scale | Example |
+|-------|---------|
+| Small chain | ~1B observations |
+| Large chain | ~100B+ observations |
+| Single table | Can span years of blockchain history |
+
+**Always consider:**
+- Incremental models are preferred for large datasets
+- Warehouse size matters - check `snowflake_warehouse` in model configs
+- Date filters are critical for performance
+
+### Cloning Tables for Incremental Development
+
+To test incremental models without full refreshes, clone production tables into your dev schema:
+
+```bash
+python dbt_scripts/clone_object_into_dev_schema.py <model_name> [<model_name2> ...]
+```
+
+This script:
+1. Looks up the production table for each model
+2. Creates a zero-copy clone in your `DEV_<USERNAME>` schema
+3. Allows you to run incremental models against existing data
+
+**Example:**
+```bash
+# Clone a single model's table
+python dbt_scripts/clone_object_into_dev_schema.py fact_ethereum_stablecoin_transfers
+
+# Clone multiple models
+python dbt_scripts/clone_object_into_dev_schema.py fact_ethereum_transfers fact_ethereum_events
+```
+
+## Naming Conventions
+
+| Prefix | Purpose | Example |
+|--------|---------|---------|
+| `fact_` | Fact tables (events, transactions) | `fact_ethereum_stablecoin_transfers` |
+| `ez_` | Aggregated metrics (user-friendly) | `ez_uniswap_metrics` |
+| `dim_` | Dimension tables (reference data) | `dim_contracts` |
+| `agg_` | Aggregations | `agg_daily_stablecoin_breakdown` |
+
+## Data Sources
+
+| Source | Prefix Pattern | Example |
+|--------|----------------|---------|
+| Flipside | `<CHAIN>_FLIPSIDE` | `ETHEREUM_FLIPSIDE.CORE.EZ_DECODED_EVENT_LOGS` |
+| Dune | `<CHAIN>_DUNE` | `SEI_DUNE.LOGS` |
+| Goldsky | Raw blockchain data | Via `{{ source() }}` |
+
+## Common dbt Commands
+
+```bash
+dbt compile -s <model>           # Compile without running
+dbt run -s <model>               # Run a specific model
+dbt run -s +<model>              # Run model and all upstream
+dbt run -s <model>+              # Run model and all downstream
+dbt run -s +<model>+             # Run full lineage
+dbt run -s <model> --full-refresh  # Full rebuild (not incremental)
+dbt test -s <model>              # Run tests
+dbt ls -s <model>                # List model and dependencies
+```
+
+## Making Recommendations
+
+When suggesting dbt commands for fixes:
+
+1. **Specify the working directory** (legacy vs nextgen)
+2. **Include `--full-refresh`** if schema changes were made
+3. **List models in dependency order** if multiple need rebuilding
+4. **Never include `--target prod`** - recommend for manual execution only
+
+```bash
+# Example recommendation format:
+# After merging, run the following from ~/dbt/:
+dbt run -s fact_holyheld_transfers --full-refresh
+dbt run -s +ez_holyheld_metrics
+```

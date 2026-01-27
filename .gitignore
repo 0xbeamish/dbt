@@ -227,6 +227,3 @@ Temporary Items
 dbt_scripts/grant_permissions.sql
 
 .vscode
-
-# Claude
-.claude/
