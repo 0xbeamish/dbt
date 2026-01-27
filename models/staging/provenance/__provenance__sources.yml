@@ -4,3 +4,7 @@ sources:
     database: LANDING_DATABASE
     tables:
       - name: raw_provenance_stats
+      - name: raw_provenance_participants
+      - name: raw_provenance_loan_ledger_total_balance
+      - name: raw_provenance_loan_ledger_payments_metric
+      - name: raw_provenance_loan_ledger_disbursements_metric

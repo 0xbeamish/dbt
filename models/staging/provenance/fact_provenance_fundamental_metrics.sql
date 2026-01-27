@@ -25,6 +25,24 @@ with txns as (
         , amount as volume
     from {{ ref("fact_provenance_volume") }}
 )
+, loan_payments as (
+    select 
+        date
+        , amount as loan_payments
+    from {{ ref("fact_provenance_loan_payments") }}
+)
+, loan_disbursements as (
+    select 
+        date
+        , amount as loan_disbursements
+    from {{ ref("fact_provenance_loan_disbursements") }}
+)
+, loan_balance as (
+    select 
+        date
+        , amount as loan_balance
+    from {{ ref("fact_provenance_loan_balance") }}
+)
 , staked_native as (
     select 
         date
@@ -68,6 +86,9 @@ select
     , chain_fees
     , dau
     , volume
+    , loan_payments
+    , loan_disbursements
+    , loan_balance
     , staked_native
     , trading_tvl
     , tvl
@@ -77,9 +98,9 @@ select
     , total_supply - foundation_owned_supply as outstanding_supply_native
     , outstanding_supply_native - circulating_supply as locked_tokens
     , circulating_supply as circulating_supply_native
-from txns
+from dau
+left join txns using (date)
 left join fees using (date)
-left join dau using (date)
 left join volume using (date)
 left join staked_native using (date)
 left join total_supply using (date)
@@ -87,5 +108,8 @@ left join foundation_owned_supply using (date)
 left join circulating_supply using (date)
 left join tvl using (date)
 left join trading_tvl using (date)
+left join loan_payments using (date)
+left join loan_disbursements using (date)
+left join loan_balance using (date)
 where date < to_date(sysdate())
 
