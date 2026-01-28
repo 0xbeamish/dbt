@@ -513,9 +513,9 @@ column_definitions:
       description: "The number of shares that convertible debt can be converted into"
     - name: non_convertible_debt
       description: "The total value of non-convertible debt instruments in USD"
-    - name: warrents
+    - name: eq_warrants
       description: "The total value of warrants in USD"
-    - name: warrent_shares
+    - name: eq_warrant_shares
       description: "The number of shares that warrants can be exercised into"
     - name: num_of_tokens
       description: "The number of crypto tokens held by the DAT company"

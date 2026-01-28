@@ -1,4 +1,4 @@
-date,num_of_tokens,price,NAV,convertible_debt,convertible_debt_shares,non_convertible_debt,warrents,warrent_shares,share_price,num_of_shares,mc,mNav,fully_diluted_mnav,token_per_share,jp_usd,latest_cash 
+date,num_of_tokens,price,NAV,convertible_debt,convertible_debt_shares,non_convertible_debt,warrants,warrant_shares,share_price,num_of_shares,mc,mNav,fully_diluted_mnav,token_per_share,jp_usd,latest_cash 
 2024-04-08,97.85,71624.18,7008562.57,,,,,,0.125255453,170013487,21295116.36,3.04,3.04,0.5756,151.69,6270000
 2024-04-23,117.72,66406.95,7817539.33,,,,,,0.219619794,170013487,37338327.05,4.78,4.78,0.6924,154.81,6270000
 2024-06-11,141.07,67329.15,9498305.31,,,,,,0.566734614,181692187,102971251.49,10.84,10.84,0.7764,157.04,6270000

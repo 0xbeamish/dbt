@@ -1,4 +1,4 @@
-date,num_of_tokens,price,NAV,convertible_debt,convertible_debt_shares,non_convertible_debt,warrents,warrent_shares,share_price,num_of_shares,mc,mNav,fully_diluted_mnav,token_per_share,latest_cash
+date,num_of_tokens,price,NAV,convertible_debt,convertible_debt_shares,non_convertible_debt,warrants,warrant_shares,share_price,num_of_shares,mc,mNav,fully_diluted_mnav,token_per_share,latest_cash
 2025-05-01,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 2025-05-09,4812.22,102962.54,495478396.44,0,0,0,0,0,31.51,346470000.00,10917269700.00,22.03,22.03,0.00001389,25000
 2025-06-04,37229.69,104812.92,3902152453.28,0,0,0,0,0,45.70,346470000.00,15833679000.00,4.06,4.06,0.00010745,25000

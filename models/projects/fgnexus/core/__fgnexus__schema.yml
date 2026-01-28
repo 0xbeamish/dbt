@@ -96,12 +96,12 @@ column_definitions:
     name: token_price
     description: "The price of the underlying crypto token in USD"
 
-  warrent_shares: &warrent_shares
-    name: warrent_shares
+  eq_warrant_shares: &eq_warrant_shares
+    name: eq_warrant_shares
     description: "The number of shares that warrants can be exercised into"
 
-  warrents: &warrents
-    name: warrents
+  eq_warrants: &eq_warrants
+    name: eq_warrants
     description: "The total value of warrants in USD"
 
 models:
@@ -131,8 +131,8 @@ models:
       - *share_volume
       - *token_per_share
       - *token_price
-      - *warrent_shares
-      - *warrents
+      - *eq_warrant_shares
+      - *eq_warrants
     tests:
       - not_null:
           column_name: date

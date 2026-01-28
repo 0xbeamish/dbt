@@ -1,4 +1,4 @@
-date,num_of_tokens,price,nav,convertible_debt,convertible_debt_shares,non_convertible_debt,warrents,warrent_shares,share_price,num_of_shares,mc,mnav,fully_diluted_mnav,token_per_share,strk,strk_shares_converted,strf,strd,strc,latest_cash
+date,num_of_tokens,price,nav,convertible_debt,convertible_debt_shares,non_convertible_debt,warrants,warrant_shares,share_price,num_of_shares,mc,mnav,fully_diluted_mnav,token_per_share,strk,strk_shares_converted,strf,strd,strc,latest_cash
 2020-08-10,21454,11837,253940700.08,,,,,,12.36,112161970,1386546273.14,5.46,5.46,0.00019,,,,,,53880000
 2020-08-11,21454,11384,244238557.66,,,,,,13.49,112161970,1512952813.33,6.19,6.19,0.00019,,,,,,53880000
 2020-08-12,21454,11576,248353434.86,,,,,,13.7,112161970,1537067636.88,6.19,6.19,0.00019,,,,,,53880000
