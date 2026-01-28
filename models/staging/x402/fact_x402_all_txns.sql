@@ -149,26 +149,27 @@ SELECT
         , t.full_server_url
         , t.amount_usd
         , t.buyer_address
-        , CASE 
+        , CASE
             WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
             THEN 1
             ELSE 0
           END AS circular_txn_flag
-        , CASE 
-            WHEN s.seller_address IS NOT NULL THEN 1 
-            ELSE 0 
+        , CASE
+            WHEN fp.buyer_address IS NOT NULL THEN 1
+            ELSE 0
           END AS funded_by_seller_flag
-        , CASE 
+        , CASE
             WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
-               OR s.seller_address IS NOT NULL
+               OR fp.buyer_address IS NOT NULL
             THEN 1
             ELSE 0
           END AS fraud_flag
     FROM base_txns_aggregated t
-    LEFT JOIN {{ ref('fact_x402_sellers') }} s
-        ON LOWER(t.buyer_address) = LOWER(s.receiver_address)
-        AND ARRAY_CONTAINS(LOWER(s.seller_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
-        AND t.date > s.initial_transfer_time
+    LEFT JOIN {{ ref('int_x402_funded_pairs') }} fp
+        ON LOWER(t.buyer_address) = fp.buyer_address
+        AND LOWER(t.original_seller_address) = fp.seller_address
+        AND fp.chain = 'base'
+        AND t.date = fp.date
 )
 , polygon_txns_deduped AS (
     SELECT
@@ -270,26 +271,27 @@ SELECT
         , t.full_server_url
         , t.amount_usd
         , t.buyer_address
-        , CASE 
+        , CASE
             WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
             THEN 1
             ELSE 0
           END AS circular_txn_flag
-        , CASE 
-            WHEN s.seller_address IS NOT NULL THEN 1 
-            ELSE 0 
+        , CASE
+            WHEN fp.buyer_address IS NOT NULL THEN 1
+            ELSE 0
           END AS funded_by_seller_flag
-        , CASE 
+        , CASE
             WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
-               OR s.seller_address IS NOT NULL
+               OR fp.buyer_address IS NOT NULL
             THEN 1
             ELSE 0
           END AS fraud_flag
     FROM polygon_txns_aggregated t
-    LEFT JOIN {{ ref('fact_x402_sellers') }} s
-        ON LOWER(t.buyer_address) = LOWER(s.receiver_address)
-        AND ARRAY_CONTAINS(LOWER(s.seller_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
-        AND t.date > s.initial_transfer_time
+    LEFT JOIN {{ ref('int_x402_funded_pairs') }} fp
+        ON LOWER(t.buyer_address) = fp.buyer_address
+        AND LOWER(t.original_seller_address) = fp.seller_address
+        AND fp.chain = 'polygon'
+        AND t.date = fp.date
 )
 , solana_txns_deduped AS (
     SELECT
@@ -390,26 +392,27 @@ SELECT
         , t.full_server_url
         , t.amount_usd
         , t.buyer_address
-        , CASE 
+        , CASE
             WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
             THEN 1
             ELSE 0
           END AS circular_txn_flag
-        , CASE 
-            WHEN s.seller_address IS NOT NULL THEN 1 
-            ELSE 0 
+        , CASE
+            WHEN fp.buyer_address IS NOT NULL THEN 1
+            ELSE 0
           END AS funded_by_seller_flag
-        , CASE 
+        , CASE
             WHEN ARRAY_CONTAINS(LOWER(t.buyer_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
-               OR s.seller_address IS NOT NULL
+               OR fp.buyer_address IS NOT NULL
             THEN 1
             ELSE 0
           END AS fraud_flag
     FROM solana_txns_aggregated t
-    LEFT JOIN {{ ref('fact_x402_sellers') }} s
-        ON LOWER(t.buyer_address) = LOWER(s.receiver_address)
-        AND ARRAY_CONTAINS(LOWER(s.seller_address)::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT(LOWER(t.original_seller_address))))
-        AND t.date > s.initial_transfer_time
+    LEFT JOIN {{ ref('int_x402_funded_pairs') }} fp
+        ON t.buyer_address = fp.buyer_address
+        AND t.original_seller_address = fp.seller_address
+        AND fp.chain = 'solana'
+        AND t.date = fp.date
 )
 , all_txns AS (
     SELECT * FROM base_txns
