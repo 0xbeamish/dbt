@@ -10,6 +10,14 @@ models:
       merge_exclude_columns: ["block_number", "ingested_at"]
       database: BRONZE
       schema: KAIA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_kaia_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_kaia_blocks')
+          upstream_timestamp_column: TIME
+          name: bronze_blocks_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -135,6 +143,14 @@ models:
       merge_exclude_columns: ["transaction_hash", "ingested_at"]
       database: BRONZE
       schema: KAIA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_kaia_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_kaia_transactions')
+          upstream_timestamp_column: BLOCK_TIME
+          name: bronze_transactions_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -269,6 +285,14 @@ models:
       merge_exclude_columns: ["transaction_hash", "event_index", "ingested_at"]
       database: BRONZE
       schema: KAIA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_kaia_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_kaia_events')
+          upstream_timestamp_column: BLOCK_TIME
+          name: bronze_events_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -361,6 +385,14 @@ models:
       merge_exclude_columns: ["transaction_hash", "trace_index", "ingested_at"]
       database: BRONZE
       schema: KAIA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_kaia_traces')
+          name: bronze_traces_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_kaia_traces')
+          upstream_timestamp_column: BLOCK_TIME
+          name: bronze_traces_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

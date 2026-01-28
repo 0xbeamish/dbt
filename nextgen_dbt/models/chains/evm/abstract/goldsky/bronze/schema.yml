@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # ============================================================================
+
+  - name: bronze_abstract_blocks
+    description: "BRONZE layer for Abstract blocks - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: ABSTRACT
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_abstract_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_abstract_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
+
+  - name: bronze_abstract_transactions
+    description: "BRONZE layer for Abstract transactions - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: ABSTRACT
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_abstract_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_abstract_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_abstract_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+
+  - name: bronze_abstract_events
+    description: "BRONZE layer for Abstract events - normalized with topics parsed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: ABSTRACT
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_abstract_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_abstract_events')
+          name: bronze_events_timestamp_range_matches_raw

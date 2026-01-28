@@ -1,0 +1,59 @@
+{% set lookback_days = get_lookback_days() %}
+
+{{ config(
+    alias="fact_events",
+    materialized="incremental",
+    unique_key=["transaction_hash", "log_index"],
+    incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_timestamp')
+    ],
+    snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
+    database="RAW",
+    schema="HYPEREVM"
+) }}
+
+-- RAW layer: Incremental table over Goldsky parquet source with explicit type enforcement
+-- Explicitly list columns to prevent schema drift and force errors on upstream changes
+-- Incremental: Uses get_lookback_days() for consistent date filtering
+-- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
+-- Custom: Use --vars '{"lookback_days": 7}' to override window size
+--
+-- RAW layer rules:
+-- - No renames: Keep original field names from source
+-- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
+-- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
+
+
+-- Column order matches Goldsky parquet structure
+-- Extract from parquet_raw JSON column and cast to appropriate types
+-- Note: Type casting is for type safety, NOT data transformation (no LOWER(), no value conversions, etc.)
+--
+-- PERFORMANCE OPTIMIZATION: Extract all fields once in CTE, then filter on extracted timestamp
+-- This avoids redundant JSON extraction and allows use of build_date_cte_filter macro
+with source_data as (
+    select
+        parquet_raw:block_hash::varchar(16777216) as block_hash,
+        parquet_raw:block_number::number(38,0) as block_number,
+        parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
+        parquet_raw:contract_address::varchar(16777216) as contract_address,
+        parquet_raw:data::varchar(16777216) as data,
+        parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
+        parquet_raw:log_index::number(38,0) as log_index,
+        parquet_raw:topics::varchar(16777216) as topics,  -- Comma-separated list of topic hashes
+        parquet_raw:transaction_hash::varchar(16777216) as transaction_hash,
+        parquet_raw:transaction_index::number(38,0) as transaction_index,
+        -- Audit timestamps (matches Bronze/Silver/Gold pattern)
+        current_timestamp::timestamp_ntz as ingested_at,
+        current_timestamp::timestamp_ntz as updated_at
+    from {{ source("PROD_LANDING", "raw_hyperevm_logs_parquet") }}
+)
+select *
+from source_data
+where {{ build_date_cte_filter(
+    date_column='block_timestamp',
+    lookback_days=lookback_days
+) }}
+-- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
+qualify row_number() over (partition by transaction_hash, log_index order by block_timestamp desc) = 1

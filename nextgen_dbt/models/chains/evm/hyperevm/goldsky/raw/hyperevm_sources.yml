@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_hyperevm_transactions_parquet
+        description: "Raw parquet source for HyperEVM transactions (Goldsky)"
+      - name: raw_hyperevm_logs_parquet
+        description: "Raw parquet source for HyperEVM event logs (Goldsky)"
+      - name: raw_hyperevm_blocks_parquet
+        description: "Raw parquet source for HyperEVM blocks (Goldsky)"
+      - name: raw_hyperevm_traces_parquet
+        description: "Raw parquet source for HyperEVM traces (Goldsky)"
+      - name: raw_hyperevm_backfill_logs_parquet
+        description: "Backfill parquet source for HyperEVM event logs (Goldsky) - historical gap-fill"
+      - name: missing_hyperevm_logs
+        description: "JSON source for missing HyperEVM logs - manual gap-fill for known missing events"
+

@@ -35,4 +35,13 @@ sources:
         description: "Legacy Abstract transactions table"
       - name: fact_abstract_events
         description: "Legacy Abstract events table"
+      # HyperEVM
+      - name: fact_hyperevm_blocks
+        description: "Legacy HyperEVM blocks table"
+      - name: fact_hyperevm_transactions
+        description: "Legacy HyperEVM transactions table"
+      - name: fact_hyperevm_events
+        description: "Legacy HyperEVM events table"
+      - name: fact_hyperevm_traces
+        description: "Legacy HyperEVM traces table"
       # Add more legacy tables as needed for validation tests

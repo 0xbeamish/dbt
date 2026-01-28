@@ -1,0 +1,485 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # ============================================================================
+
+  - name: bronze_hyperevm_blocks
+    description: "BRONZE layer for HyperEVM blocks - normalized and typed with schema alignment"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: HYPEREVM
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_hyperevm_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_hyperevm_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Block number (height) in the chain"
+        tests:
+          - relationships:
+              to: ref('raw_hyperevm_blocks')
+              field: block_number
+              name: bronze_blocks_fk_to_raw
+      - name: block_hash
+        description: "Hash of the block"
+      - name: block_timestamp
+        description: "Timestamp when the block was mined"
+      - name: block_date
+        description: "Date of the block (for clustering and optimized joins)"
+      - name: tx_count
+        description: "Number of transactions in the block"
+      - name: size
+        description: "Block size in bytes"
+      - name: miner
+        description: "Address of the miner/validator (lowercased)"
+      - name: extra_data
+        description: "Extra data field included by the miner"
+      - name: parent_hash
+        description: "Hash of the parent block"
+      - name: gas_used
+        description: "Total gas used by all transactions in this block"
+      - name: gas_limit
+        description: "Maximum gas allowed in this block"
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas"
+      - name: blob_gas_used
+        description: "EIP-4844 blob gas used (NULL for Goldsky)"
+      - name: excess_blob_gas
+        description: "EIP-4844 excess blob gas (NULL for Goldsky)"
+      - name: difficulty
+        description: "Block difficulty"
+      - name: sha3_uncles
+        description: "SHA3 hash of the uncles data"
+      - name: uncle_blocks
+        description: "Uncle blocks (NULL for Goldsky)"
+      - name: nonce
+        description: "Block nonce"
+      - name: receipts_root
+        description: "Root hash of the receipts trie"
+      - name: state_root
+        description: "Root hash of the state trie"
+      - name: transactions_root
+        description: "Root hash of the transactions trie"
+      - name: logs_bloom
+        description: "Bloom filter for logs"
+      - name: parent_beacon_block_root
+        description: "Parent beacon block root (NULL for Goldsky)"
+      - name: withdrawals
+        description: "Withdrawals data (NULL for Goldsky)"
+      - name: withdrawals_root
+        description: "Root hash of withdrawals"
+      - name: requests_hash
+        description: "Requests hash (NULL for Goldsky)"
+      - name: network
+        description: "Network name (NULL for Goldsky)"
+      - name: mix_hash
+        description: "Mix hash (NULL for Goldsky)"
+      - name: builder_name
+        description: "Builder name (NULL for HyperEVM)"
+      - name: builder_censors
+        description: "Builder censors flag (NULL for HyperEVM)"
+      - name: builder_entity
+        description: "Builder entity (NULL for HyperEVM)"
+      - name: builder_category
+        description: "Builder category (NULL for HyperEVM)"
+      - name: block_burn
+        description: "Gas burned in the block (gas_used * base_fee_per_gas)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships"
+      - name: chain
+        description: "Chain name for filtering"
+      - name: vm_type
+        description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_system
+        description: "Data source system (goldsky)"
+      - name: ingested_at
+        description: "Timestamp when the record was ingested"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+
+  - name: bronze_hyperevm_transactions
+    description: "BRONZE layer for HyperEVM transactions - normalized and typed with schema alignment"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: HYPEREVM
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_hyperevm_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_hyperevm_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Block number containing this transaction"
+      - name: block_timestamp
+        description: "Timestamp of the block"
+      - name: block_date
+        description: "Date of the block (for clustering and optimized joins)"
+      - name: transaction_hash
+        description: "Unique hash identifying the transaction (lowercased)"
+        tests:
+          - relationships:
+              to: ref('raw_hyperevm_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+      - name: from_address
+        description: "Address that sent the transaction (lowercased)"
+      - name: to_address
+        description: "Address that received the transaction (lowercased)"
+      - name: origin_function_signature
+        description: "First 4 bytes of input data (function selector)"
+      - name: value
+        description: "Value transferred in native token units (float)"
+      - name: value_precise_raw
+        description: "Value transferred in Wei (string)"
+      - name: value_precise
+        description: "Value transferred in native token units (string)"
+      - name: tx_fee
+        description: "Transaction fee in native token units"
+      - name: tx_fee_precise
+        description: "Transaction fee in Wei (string)"
+      - name: tx_succeeded
+        description: "Whether the transaction succeeded"
+      - name: tx_type
+        description: "Transaction type (0=legacy, 1=EIP-2930, 2=EIP-1559)"
+      - name: nonce
+        description: "Transaction nonce"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: input_data
+        description: "Transaction input data (calldata)"
+      - name: gas_price
+        description: "Gas price in Wei"
+      - name: effective_gas_price
+        description: "Effective gas price paid"
+      - name: gas_used
+        description: "Actual gas used"
+      - name: gas_limit
+        description: "Gas limit for the transaction"
+      - name: cumulative_gas_used
+        description: "Cumulative gas used in the block up to this transaction"
+      - name: max_fee_per_gas
+        description: "EIP-1559 max fee per gas"
+      - name: max_priority_fee_per_gas
+        description: "EIP-1559 max priority fee per gas"
+      - name: max_fee_per_blob_gas
+        description: "EIP-4844 max fee per blob gas"
+      - name: blob_versioned_hashes
+        description: "EIP-4844 blob versioned hashes"
+      - name: blob_gas_used
+        description: "EIP-4844 blob gas used (NULL for Goldsky)"
+      - name: blob_gas_price
+        description: "EIP-4844 blob gas price (NULL for Goldsky)"
+      - name: y_parity
+        description: "Signature y-parity (NULL for Goldsky)"
+      - name: access_list
+        description: "EIP-2930 access list (NULL for Goldsky)"
+      - name: authorization_list
+        description: "EIP-7702 authorization list (NULL for Goldsky)"
+      - name: r
+        description: "Signature r value (NULL for Goldsky)"
+      - name: s
+        description: "Signature s value (NULL for Goldsky)"
+      - name: v
+        description: "Signature v value (NULL for Goldsky)"
+      - name: fallback_price
+        description: "Fallback price for genesis transactions (NULL for HyperEVM)"
+      - name: receipt_contract_address
+        description: "Contract address created by this transaction"
+      - name: receipt_root_hash
+        description: "Pre-Byzantium state root"
+      - name: receipt_l1_blob_base_fee_scalar
+        description: "L1 blob base fee scalar (OP-stack)"
+      - name: receipt_l1_block_number
+        description: "L1 block number (OP-stack)"
+      - name: receipt_l1_base_fee_scalar
+        description: "L1 base fee scalar (OP-stack)"
+      - name: gateway_fee
+        description: "Celo-specific gateway fee"
+      - name: fee_currency
+        description: "Celo-specific fee currency"
+      - name: gateway_fee_recipient
+        description: "Celo-specific gateway fee recipient"
+      - name: l1_fee
+        description: "L1 fee (NULL for L1 chains like HyperEVM)"
+      - name: l1_transaction_metadata
+        description: "L1 transaction metadata (NULL for L1 chains)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships"
+      - name: chain
+        description: "Chain name for filtering"
+      - name: vm_type
+        description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_system
+        description: "Data source system (goldsky)"
+      - name: ingested_at
+        description: "Timestamp when the record was ingested"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+
+  - name: bronze_hyperevm_events
+    description: "BRONZE layer for HyperEVM events - normalized with topics parsed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: HYPEREVM
+    tests:
+      # Note: Bronze events exclude 2 known bad transactions, so rowcount will differ slightly
+      # Use timestamp_range_match to validate date coverage instead
+      - timestamp_range_match:
+          upstream_model: ref('raw_hyperevm_events')
+          name: bronze_events_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Block number containing this event"
+      - name: block_timestamp
+        description: "Timestamp of the block"
+      - name: block_date
+        description: "Date of the block (for clustering and optimized joins)"
+      - name: transaction_hash
+        description: "Hash of the transaction that emitted this event (lowercased)"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: event_index
+        description: "Position of the event within the block"
+      - name: contract_address
+        description: "Address of the contract that emitted the event (lowercased)"
+      - name: topics
+        description: "Array of indexed event topics"
+      - name: topic_0
+        description: "Event signature hash"
+      - name: topic_1
+        description: "First indexed parameter"
+      - name: topic_2
+        description: "Second indexed parameter"
+      - name: topic_3
+        description: "Third indexed parameter"
+      - name: data
+        description: "Non-indexed event data"
+      - name: event_removed
+        description: "Whether the event was removed due to reorg (always false for Goldsky)"
+      - name: topic_data
+        description: "Concatenated topics 1-3 without 0x prefix"
+      - name: origin_function_signature
+        description: "Function signature (NULL for Goldsky)"
+      - name: tx_succeeded
+        description: "Transaction success status (NULL for Goldsky)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships"
+      - name: chain
+        description: "Chain name for filtering"
+      - name: vm_type
+        description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_system
+        description: "Data source system (goldsky)"
+      - name: ingested_at
+        description: "Timestamp when the record was ingested"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+
+  - name: bronze_hyperevm_traces
+    description: "BRONZE layer for HyperEVM traces - normalized with trace_index computed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: HYPEREVM
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_hyperevm_traces')
+          name: bronze_traces_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_hyperevm_traces')
+          name: bronze_traces_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Block number containing this trace"
+      - name: block_timestamp
+        description: "Timestamp of the block"
+      - name: block_date
+        description: "Date of the block (for clustering and optimized joins)"
+      - name: transaction_hash
+        description: "Hash of the transaction (lowercased)"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: trace_index
+        description: "Computed index of the trace within the transaction"
+      - name: from_address
+        description: "Address that initiated the internal call (lowercased)"
+      - name: to_address
+        description: "Address that received the internal call (lowercased)"
+      - name: input
+        description: "Input data for the internal call"
+      - name: output
+        description: "Output data from the internal call"
+      - name: type
+        description: "Type of trace (call, create, suicide, etc.)"
+      - name: identifier
+        description: "Trace address as identifier (VM-agnostic naming)"
+      - name: sub_traces
+        description: "Number of child traces"
+      - name: value
+        description: "Value transferred in native token units"
+      - name: value_precise_raw
+        description: "Value transferred in Wei"
+      - name: value_precise
+        description: "Value transferred in native token units (string)"
+      - name: value_hex
+        description: "Original hex value if available"
+      - name: gas
+        description: "Gas provided for the internal call"
+      - name: gas_used
+        description: "Gas used by the internal call"
+      - name: tx_from_address
+        description: "Transaction sender address (NULL in Bronze, enriched in Silver)"
+      - name: tx_to_address
+        description: "Transaction recipient address (NULL in Bronze, enriched in Silver)"
+      - name: origin_function_signature
+        description: "Function signature (NULL for Goldsky)"
+      - name: trace_succeeded
+        description: "Whether the trace succeeded"
+      - name: error_reason
+        description: "Error message if the trace failed"
+      - name: revert_reason
+        description: "Revert reason (NULL for Goldsky)"
+      - name: tx_succeeded
+        description: "Transaction success status (NULL in Bronze, enriched in Silver)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships"
+      - name: chain
+        description: "Chain name for filtering"
+      - name: vm_type
+        description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_system
+        description: "Data source system (goldsky)"
+      - name: ingested_at
+        description: "Timestamp when the record was ingested"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+
+  - name: bronze_hyperevm_backfill_events
+    description: "BRONZE layer for HyperEVM backfill events - historical gap-fill (81M rows), incremental load"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: HYPEREVM
+    columns:
+      - name: block_number
+        description: "Block number containing this event"
+      - name: block_timestamp
+        description: "Timestamp of the block"
+      - name: block_date
+        description: "Date of the block (for clustering and optimized joins)"
+      - name: transaction_hash
+        description: "Hash of the transaction (lowercased)"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: event_index
+        description: "Position of the event within the block"
+      - name: contract_address
+        description: "Address of the contract that emitted the event (lowercased)"
+      - name: topics
+        description: "Array of indexed event topics"
+      - name: topic_0
+        description: "Event signature hash"
+      - name: topic_1
+        description: "First indexed parameter"
+      - name: topic_2
+        description: "Second indexed parameter"
+      - name: topic_3
+        description: "Third indexed parameter"
+      - name: data
+        description: "Non-indexed event data"
+      - name: event_removed
+        description: "Whether the event was removed due to reorg"
+      - name: topic_data
+        description: "Concatenated topics 1-3 without 0x prefix"
+      - name: origin_function_signature
+        description: "Function signature (NULL for Goldsky)"
+      - name: tx_succeeded
+        description: "Transaction success status (NULL for Goldsky)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships"
+      - name: chain
+        description: "Chain name for filtering"
+      - name: vm_type
+        description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_system
+        description: "Data source system (goldsky_backfill)"
+      - name: ingested_at
+        description: "Timestamp when the record was ingested"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+
+  - name: bronze_hyperevm_missing_events
+    description: "BRONZE layer for HyperEVM missing events - manual gap-fill (133K rows), incremental load"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: HYPEREVM
+    columns:
+      - name: block_number
+        description: "Block number containing this event"
+      - name: block_timestamp
+        description: "Timestamp of the block"
+      - name: block_date
+        description: "Date of the block (for clustering and optimized joins)"
+      - name: transaction_hash
+        description: "Hash of the transaction (lowercased)"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: event_index
+        description: "Position of the event within the block"
+      - name: contract_address
+        description: "Address of the contract that emitted the event (lowercased)"
+      - name: topics
+        description: "Array of indexed event topics"
+      - name: topic_0
+        description: "Event signature hash"
+      - name: topic_1
+        description: "First indexed parameter"
+      - name: topic_2
+        description: "Second indexed parameter"
+      - name: topic_3
+        description: "Third indexed parameter"
+      - name: data
+        description: "Non-indexed event data"
+      - name: event_removed
+        description: "Whether the event was removed due to reorg"
+      - name: topic_data
+        description: "Concatenated topics 1-3 without 0x prefix"
+      - name: origin_function_signature
+        description: "Function signature (NULL for Goldsky)"
+      - name: tx_succeeded
+        description: "Transaction success status (NULL for Goldsky)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships"
+      - name: chain
+        description: "Chain name for filtering"
+      - name: vm_type
+        description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_system
+        description: "Data source system (missing_logs)"
+      - name: ingested_at
+        description: "Timestamp when the record was ingested"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"

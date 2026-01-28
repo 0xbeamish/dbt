@@ -1,21 +1,42 @@
 version: 2
 
 models:
-  - name: gold_abstract_blocks
-    description: "Gold layer for Abstract blocks - production-grade blocks ready for EVM unified layer stacking"
-    config:
-      materialized: incremental
-      database: GOLD
-      schema: ABSTRACT
-    # No legacy comparison test - fact_abstract_blocks does not exist in legacy
+  # ============================================================================
+  # GOLD LAYER - Final production data with legacy comparison tests
+  # ============================================================================
 
-  - name: gold_abstract_transactions
-    description: "Gold layer for Abstract transactions - production-grade transactions ready for EVM unified layer stacking"
+  - name: gold_abstract_blocks
+    description: "GOLD layer for Abstract blocks - production-grade blocks ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
       schema: ABSTRACT
     tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_abstract_blocks')
+          name: gold_blocks_rowcount_matches_bronze
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('bronze_abstract_blocks')
+              field: block_number
+              name: gold_blocks_fk_to_bronze
+    # No legacy comparison test - fact_abstract_blocks does not exist in legacy
+
+  - name: gold_abstract_transactions
+    description: "GOLD layer for Abstract transactions - production-grade transactions ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: ABSTRACT
+    tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_abstract_transactions')
+          name: gold_transactions_rowcount_matches_bronze
+      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -29,14 +50,26 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('bronze_abstract_transactions')
+              field: transaction_hash
+              name: gold_transactions_fk_to_bronze
 
   - name: gold_abstract_events
-    description: "Gold layer for Abstract events - production-grade events ready for EVM unified layer stacking"
+    description: "GOLD layer for Abstract events - production-grade events ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
       schema: ABSTRACT
     tests:
+      # Data flow validation - gold reads from silver (enrichment required)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_abstract_events')
+          name: gold_events_rowcount_matches_silver
+      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:

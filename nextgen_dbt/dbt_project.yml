@@ -176,6 +176,25 @@ models:
               +database: GOLD
               +schema: ABSTRACT
               +materialized: incremental
+        # HyperEVM via Goldsky
+        hyperevm:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: HYPEREVM
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: HYPEREVM
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: HYPEREVM
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: HYPEREVM
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         all:
           +database: GOLD
@@ -296,6 +315,9 @@ vars:
       fact_types: ["blocks", "events", "transactions"]  # No traces for Abstract
     - name: "plasma"
       model_ref: "gold_plasma"
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "hyperevm"
+      model_ref: "gold_hyperevm"
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "bsc"
       model_ref: "gold_bsc"

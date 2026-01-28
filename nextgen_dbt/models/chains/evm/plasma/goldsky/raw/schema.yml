@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  # ============================================================================
+  # RAW LAYER - Data quality tests on source extraction
+  # ============================================================================
+
+  - name: raw_plasma_blocks
+    description: "RAW layer for Plasma blocks - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: PLASMA
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number]
+          name: raw_blocks_unique_pk
+    columns:
+      - name: block_number
+        tests:
+          - not_null:
+              name: raw_blocks_block_number_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_blocks_block_timestamp_not_null
+
+  - name: raw_plasma_transactions
+    description: "RAW layer for Plasma transactions - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: PLASMA
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: raw_transactions_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_transactions_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_transactions_block_timestamp_not_null
+
+  - name: raw_plasma_events
+    description: "RAW layer for Plasma events - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: PLASMA
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, log_index]
+          name: raw_events_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_events_block_timestamp_not_null
+
+  - name: raw_plasma_traces
+    description: "RAW layer for Plasma traces - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: PLASMA
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [trace_id]
+          name: raw_traces_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_traces_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_traces_block_timestamp_not_null

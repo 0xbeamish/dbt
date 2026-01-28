@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # ============================================================================
+
+  - name: bronze_plasma_blocks
+    description: "BRONZE layer for Plasma blocks - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: PLASMA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_plasma_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_plasma_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('raw_plasma_blocks')
+              field: block_number
+              name: bronze_blocks_fk_to_raw
+
+  - name: bronze_plasma_transactions
+    description: "BRONZE layer for Plasma transactions - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: PLASMA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_plasma_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_plasma_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_plasma_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+
+  - name: bronze_plasma_events
+    description: "BRONZE layer for Plasma events - normalized with topics parsed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: PLASMA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_plasma_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_plasma_events')
+          name: bronze_events_timestamp_range_matches_raw
+
+  - name: bronze_plasma_traces
+    description: "BRONZE layer for Plasma traces - normalized with trace_index computed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: PLASMA
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_plasma_traces')
+          name: bronze_traces_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_plasma_traces')
+          name: bronze_traces_timestamp_range_matches_raw

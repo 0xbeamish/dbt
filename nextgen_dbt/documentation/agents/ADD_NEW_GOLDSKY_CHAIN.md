@@ -110,6 +110,11 @@ After receiving the chain name, search for metadata from the following sources:
      - If the chain's metrics model is referenced, `is_bam_supported` = `TRUE`
      - If not referenced, `is_bam_supported` = `FALSE`
    - Review `dbt/models/staging/plasma/__plasma__sources.yml` as reference for source structure
+   - **CRITICAL - Check for Data Quality Issues:**
+     - Look for excluded transaction hashes in legacy fact files
+     - Check for backfill sources (e.g., `raw_{chain}_backfill_*_parquet`)
+     - Check for missing data gap-fill sources (e.g., `missing_{chain}_logs`)
+     - Review any UNION ALL patterns that combine main + backfill + missing data
 
 2. **Web Research (Prioritize Official Chain Documentation):**
    - **FIRST**: Check official chain documentation (e.g., `https://<chain>.to/docs`, `https://docs.<chain>.xyz`)
@@ -121,7 +126,11 @@ After receiving the chain name, search for metadata from the following sources:
      - The parameter passed to the macro is the `coingecko_id` value
      - Use the same value for `gas_token_coingecko_id` if it's an L1 chain
      - If the file doesn't exist, check CoinGecko website: Visit `https://www.coingecko.com/en/coins/<token-name>` and find the "API ID" field
-   - **THIRD**: Check other sources if needed:
+   - **THIRD**: Verify critical metadata from authoritative sources:
+     - **Chain ID**: Use ChainList (https://chainlist.org/) to confirm EIP-155 chain ID
+     - **Block Explorer**: Find official block explorer URL
+     - Cross-reference with at least 2 sources for chain ID (testnet vs mainnet IDs differ!)
+   - **FOURTH**: Check other sources if needed:
      - Determine if L1 or L2 (affects settlement_chain_id, tech_stack, da_layer)
 
 3. **Compile Research Results:**
@@ -134,6 +143,8 @@ Create a metadata table with three columns:
 Organize into sections:
 - **Confirmed from Codebase/Web**: Fields with values and sources
 - **Needs Confirmation/Research**: Fields marked with `???` or uncertain values
+
+**IMPORTANT**: Never accept metadata values from a plan or external source without verification. Always verify chain ID, native token, and block explorer from authoritative sources (ChainList, official docs, CoinGecko).
 
 **Step 1c: Present to User for Verification**
 
@@ -190,10 +201,23 @@ Add new row to [`nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv`](ne
 
 Run:
 
-- `dbt seed --select chains_seed`
-- `dbt run --select +dim_chains`
+```bash
+source syncenv  # Required before any dbt commands
+dbt seed --select chains_seed
+dbt run --select +gold_chains_metadata
+```
 
-Verify entry exists in `GOLD.CHAINS_METADATA.chains` with `is_current = true` using the verification query above.
+Verify entry exists in `GOLD.CHAINS_METADATA.chains` with `is_current = true` using the verification query:
+
+```sql
+SELECT artemis_chain_id, chain, vm_type, chain_id_number,
+       native_token_symbol, gas_token_symbol, settlement_chain_id, is_current
+FROM GOLD.CHAINS_METADATA.chains
+WHERE chain = '{chain_name}' AND is_current = true;
+-- Expected: 1 row with is_current = true
+```
+
+**IMPORTANT**: This step must complete successfully before proceeding. Bronze layer models cross-join to `gold_chains_metadata` to get `artemis_chain_id` and `vm_type`.
 
 ### 4. Create RAW Layer Models
 
@@ -206,12 +230,18 @@ Create directory structure: `nextgen_dbt/models/chains/evm/<chain>/goldsky/raw/`
   - `raw_{chain}_transactions_parquet`
   - `raw_{chain}_logs_parquet`
   - `raw_{chain}_traces_parquet` (if available)
+  - `raw_{chain}_backfill_logs_parquet` (if backfill data exists - check legacy code)
+  - `missing_{chain}_logs` (if manual gap-fill data exists - check legacy code)
 
 - `raw_{chain}_blocks.sql` - Extract using `parquet_raw:column_name::type` pattern
 - `raw_{chain}_transactions.sql` - Extract using `parquet_raw:column_name::type` pattern
 - `raw_{chain}_events.sql` - Extract from `logs_parquet` table
 - `raw_{chain}_traces.sql` - Extract (if traces table exists)
+- `raw_{chain}_backfill_events.sql` - Extract backfill data (if applicable)
+- `raw_{chain}_missing_events.sql` - Extract missing/gap-fill data (if applicable)
 - `schema.yml` - Document all columns
+
+**Note on Backfill/Missing Data**: If the legacy implementation has backfill sources or manual gap-fill data (see Step 1b), create corresponding RAW models. These will be schema-aligned in Bronze and UNION'd in Silver. See `documentation/overview/SPECIAL_CASES.md` for patterns (e.g., Case 9: HyperEVM).
 
 **RAW Layer Requirements:**
 
@@ -248,7 +278,11 @@ Create directory: `nextgen_dbt/models/chains/evm/<chain>/goldsky/bronze/`
 - `bronze_{chain}_transactions.sql`
 - `bronze_{chain}_events.sql`
 - `bronze_{chain}_traces.sql` (if available)
+- `bronze_{chain}_backfill_events.sql` (if backfill data exists - view materialization)
+- `bronze_{chain}_missing_events.sql` (if missing data exists - view materialization)
 - `schema.yml` - Document all columns
+
+**Backfill/Missing Data Handling**: If the chain has backfill or missing data sources (identified in Step 1b), create corresponding Bronze models that are schema-aligned with the main Bronze events model. Use view materialization since this data is static. Add any excluded transaction hash filters from legacy code to the main Bronze events model.
 
 **BRONZE Layer Transformations:**
 
@@ -371,11 +405,13 @@ Create directory: `nextgen_dbt/models/chains/evm/<chain>/goldsky/silver/`
 
 **Files to create:**
 
-- `silver_{chain}_blocks.sql`
-- `silver_{chain}_transactions.sql`
-- `silver_{chain}_events.sql`
-- `silver_{chain}_traces.sql` (if available)
+- `silver_{chain}_blocks.sql` (often disabled - pass-through from Bronze to Gold)
+- `silver_{chain}_transactions.sql` (often disabled - pass-through from Bronze to Gold)
+- `silver_{chain}_events.sql` (ACTIVE - joins to transactions for tx addresses)
+- `silver_{chain}_traces.sql` (ACTIVE if traces exist - joins to transactions for tx addresses)
 - `schema.yml` - Document all columns
+
+**Note on Disabled Silver Models**: For chains where Silver adds no enrichment (blocks, transactions), the Silver layer can be disabled and Gold can reference Bronze directly. Use a comment header: `-- Silver layer: DISABLED for {chain} {fact_type} (deprecated optimization pattern)`.
 
 **SILVER Layer Requirements:**
 
@@ -384,6 +420,32 @@ Create directory: `nextgen_dbt/models/chains/evm/<chain>/goldsky/silver/`
 - Select from Bronze (minimal transformations)
 - If Silver enriches data, preserve `bronze_source_row_hash` and recompute `source_row_hash`
 - If Silver is pass-through, use Bronze's `source_row_hash` directly
+
+**1a. Multi-Source UNION Pattern (for backfill/missing data):**
+
+If the chain has backfill and/or missing data sources, Silver events should UNION them:
+
+```sql
+{% if not is_incremental() %}
+bronze_backfill as (select * from {{ ref("bronze_{chain}_backfill_events") }}),
+bronze_missing as (select * from {{ ref("bronze_{chain}_missing_events") }}),
+{% endif %}
+
+unified_events as (
+    select * from bronze_events
+    {% if not is_incremental() %}
+    where transaction_hash not in (select transaction_hash from bronze_backfill)
+    union all
+    select * from bronze_backfill
+    union all
+    select * from bronze_missing
+    where transaction_hash not in (select transaction_hash from bronze_events)
+        and transaction_hash not in (select transaction_hash from bronze_backfill)
+    {% endif %}
+)
+```
+
+Priority: backfill > main > missing. Backfill/missing are only included on full refresh. See `documentation/overview/SPECIAL_CASES.md` (Case 9: HyperEVM) for complete example.
 
 **2. Event Enrichment (Goldsky-specific - CRITICAL):**
 
@@ -400,10 +462,12 @@ select
         coalesce(lower(t.to_address), '')
     )) as source_row_hash  -- Recomputed
 from bronze_{chain}_events e
-inner join silver_{chain}_transactions t
+inner join bronze_{chain}_transactions t  -- Can join to Bronze if Silver is pass-through
     on e.transaction_hash = t.transaction_hash
     and e.block_number = t.block_number
 ```
+
+**Note on Join Source**: If Silver transactions is a pass-through model (no enrichment), you can join directly to `bronze_{chain}_transactions` for performance. The key requirement is accessing `from_address` and `to_address` which are available in Bronze after LOWER() normalization. Use Silver transactions if it adds enrichment beyond Bronze.
 
 **3. Schema Alignment (CRITICAL):**
 
@@ -523,39 +587,34 @@ dbt run --select chains.evm.{chain}.gold.* --vars '{"test_mode": true}'
 - [ ] Test mode limiting data to ~30 days
 - [ ] Row counts match Silver (with test mode applied)
 
-### 8. Update Unified EVM Layer
+### 8. Update Unified EVM Layer (Config-Driven)
 
-Add UNION ALL to unified tables in [`nextgen_dbt/models/chains/evm/all/`](nextgen_dbt/models/chains/evm/all/):
+**The unified EVM layer is config-driven via `dbt_project.yml` - no SQL file edits required.**
 
-**Files to update:**
+The `build_evm_union_all_sql` macro automatically generates UNION ALL statements for all chains configured in `vars.evm_chains`. Adding a new chain to the unified layer requires only updating `dbt_project.yml`.
 
-- `fact_evm_blocks.sql` - Add UNION ALL with `chain_aware_incremental_filter`
-- `fact_evm_events.sql` - Add UNION ALL with `chain_aware_incremental_filter`
-- `fact_evm_transactions.sql` - Add UNION ALL with `chain_aware_incremental_filter`
-- `fact_evm_traces.sql` - Add UNION ALL with `chain_aware_incremental_filter` (if traces available)
+**Update `dbt_project.yml`** - Add your chain to the `evm_chains` variable:
 
-**Pattern for each file:**
-
-```sql
-UNION ALL
--- Reference: chains/evm/<chain>/goldsky/gold/gold_{chain}_transactions.sql
-select * from {{ ref("gold_{chain}_transactions") }} gtx_{chain}
-where {{ chain_aware_incremental_filter(
-    'gtx_{chain}',
-    'transaction_hash',  -- or ['transaction_hash', 'event_index'] for events, 'block_number' for blocks
-    date_column='block_date',
-    hash_column='source_row_hash',
-    lookback_days=lookback_days
-) }}
+```yaml
+vars:
+  evm_chains:
+    # ... existing chains ...
+    - name: "{chain}"
+      model_ref: "gold_{chain}"
+      fact_types: ["blocks", "events", "traces", "transactions"]  # Omit "traces" if not available
 ```
 
-**Chain-aware incremental logic:**
+**How the macro works:**
 
-- New chains get full historical load
-- Existing chains get 3-day incremental
-- This is handled by the macro automatically
+The `build_evm_union_all_sql` macro (in `macros/combine_chains/build_evm_union_all_sql.sql`):
+1. Reads all chains from `var('evm_chains', [])`
+2. Queries the target table to detect new vs existing chains
+3. Generates UNION ALL statements with appropriate filtering:
+   - New chains: Full load (all historical data)
+   - Existing chains: Incremental load (date-based filtering)
+4. Adds `_dbt_load_type` observability column
 
-**Reference:** [`nextgen_dbt/models/chains/evm/all/fact_evm_transactions.sql`](nextgen_dbt/models/chains/evm/all/fact_evm_transactions.sql) lines 48-80 for examples.
+**No manual UNION ALL edits needed** - The macro handles everything automatically.
 
 **CRITICAL - Schema Compatibility Test (must succeed!):**
 
@@ -581,6 +640,7 @@ dbt run --select chains.evm.all.fact_evm_blocks --vars '{"test_mode": true}'
 
 **Success Criteria:**
 
+- [ ] Chain added to `evm_chains` in `dbt_project.yml`
 - [ ] All unified tables build successfully
 - [ ] UNION ALL test query succeeds
 - [ ] Row counts include new chain data

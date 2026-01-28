@@ -235,7 +235,7 @@ All transactions have standard metadata (fees, gas price, nonce, etc.)
 
 **Genesis Reality:**
 Ethereum's launch day (July 29, 2015) included special genesis transactions:
-- Initial ETH allocations
+- Initial ETH allocations (~8,893 rows)
 - No transaction fees (genesis transactions had no fees)
 - Special handling required for pricing (pre-market period)
 
@@ -260,15 +260,38 @@ null as tx_type,                                  -- Legacy transactions
 0.31 as fallback_price_usd  -- Approximate initial ETH price
 ```
 
-**Incremental Strategy:**
+### Existence-Based Incremental Filter Pattern
+
+**The Pattern:**
 ```sql
 {% if is_incremental() %}
     where tx_hash not in (select transaction_hash from {{ this }})
 {% endif %}
 ```
-- Genesis transactions are static (single date)
-- Only filter on first run or if source changes
-- No timestamp-based filtering needed (all same date)
+
+**Why Existence-Based (not Date-Based)?**
+
+| Approach | Static Historical Data | Streaming Data |
+|----------|------------------------|----------------|
+| **Date filter** | ❌ Returns 0 rows but still executes query | ✅ Filters to recent window |
+| **Existence filter** | ✅ Skips entirely when already loaded | ❌ Slow for large tables |
+
+Genesis transactions have a fixed date (2015-07-29). A date filter like `block_timestamp >= CURRENT_DATE - 7` would:
+1. Execute the query against the source table
+2. Return 0 rows (all data is from 2015)
+3. Waste compute on every incremental run
+
+The existence filter checks if data already exists in target and skips the source entirely.
+
+**Shared Pattern:** HyperEVM backfill/missing events use the same pattern (see Case 9)
+
+**When to Use Each:**
+
+| Data Type | Filter Pattern | Example |
+|-----------|----------------|---------|
+| Streaming (new data daily) | Date-based | `bronze_ethereum_transactions.sql` |
+| Static historical (one-time load) | Existence-based | `bronze_ethereum_genesis_transactions.sql` |
+| Gap-fill/backfill | Existence-based | `bronze_hyperevm_backfill_events.sql` |
 
 ---
 
@@ -389,6 +412,201 @@ unique_key = ["artemis_chain_id", "block_number"]
 - Immutable identifier (UUID derived from chain code + vm_type)
 - Doesn't change even if chain metadata changes
 - Consistent across all SCD Type 2 versions of `gold_chains_metadata`
+
+---
+
+## Case 9: HyperEVM Backfill & Missing Events
+
+### The Problem
+
+**Data Quality Issues:**
+HyperEVM Goldsky source has three data quality challenges:
+1. **Backfill data**: Historical gap-fill from separate `raw_hyperevm_backfill_logs_parquet` source (~81M rows)
+2. **Missing events**: Manual gap-fill from `missing_hyperevm_logs` JSON source (~133K rows)
+3. **Bad transactions**: Two known corrupt transactions that must be excluded
+
+### Root Cause Analysis: Excluded Transactions
+
+Two specific transactions contain corrupt/malformed event log data in the Goldsky parquet source:
+
+| Transaction Hash | Issue | Impact |
+|------------------|-------|--------|
+| `0x0e9a896f0d466f2080c84a37242160ab09fb84677f6b42237bffc693109324c1` | Truncated topic fields | Schema validation failure in Bronze |
+| `0x52c08720d2812d2e43c93a6783b8799b5c7520cd84b7929b23a3afdc5af3de1d` | Malformed data field | Parsing failure in Bronze |
+
+**How Identified:**
+- Discovered during initial HyperEVM integration when Bronze layer validation failed
+- Manual inspection confirmed corrupt data at source (not a transformation issue)
+- Cross-referenced with HyperEVM block explorer - these transactions exist but their event logs are not retrievable
+- Carried forward from legacy `fact_hyperevm_events.sql` filtered_backfill CTE
+
+**Could This Happen Again?**
+- Yes, Goldsky source data quality issues can occur with any chain
+- Monitor Bronze layer validation tests for early detection
+- If new corrupt transactions appear, add to the exclusion list in Bronze layer
+
+**Data Impact:**
+- Excludes 2 transactions from ~millions of HyperEVM events (<0.0001% data loss)
+- No material impact on analytics or downstream models
+
+### The Solution: Multi-Source UNION in Silver
+
+**Pattern:** Same as Ethereum Genesis Transactions (Case 3)
+
+**Files:**
+```
+RAW:    raw_hyperevm_events.sql, raw_hyperevm_backfill_events.sql, raw_hyperevm_missing_events.sql
+Bronze: bronze_hyperevm_events.sql (with excluded tx filter), bronze_hyperevm_backfill_events.sql, bronze_hyperevm_missing_events.sql
+Silver: silver_hyperevm_events.sql (UNION ALL of all 3 sources)
+```
+
+### Bronze Layer: Incremental Materialization for Static Data
+
+**Why Incremental (not View)?**
+- Backfill table is 81M rows - too large to re-read on every downstream run
+- Same pattern as Ethereum genesis transactions (Case 3)
+- Static historical data doesn't need date-based filtering
+
+**Existence-Based vs Date-Based Incremental Filters:**
+
+| Filter Type | Use Case | Pattern |
+|-------------|----------|---------|
+| **Date-based** | Streaming data with recent timestamps | `WHERE block_timestamp >= CURRENT_DATE - N` |
+| **Existence-based** | Static historical data (genesis, backfill) | `WHERE (pk) NOT IN (SELECT pk FROM {{ this }})` |
+
+**Why Date Filter Fails for Backfill:**
+- Backfill data has historical timestamps (not recent)
+- Date filter would return 0 rows but still execute the query
+- Existence filter skips entirely when data already loaded
+
+**Implementation (Bronze backfill layer):**
+```sql
+{% set lookback_days = get_lookback_days() %}
+
+{{ config(
+    alias="fact_backfill_events",
+    materialized="incremental",
+    unique_key=["transaction_hash", "event_index"],
+    incremental_strategy="merge",
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
+    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
+    snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
+    database="BRONZE",
+    schema="HYPEREVM"
+) }}
+
+with raw_backfill as (
+    select * from {{ ref("raw_hyperevm_backfill_events") }}
+    where transaction_hash not in (
+        '0x0e9a896f0d466f2080c84a37242160ab09fb84677f6b42237bffc693109324c1',
+        '0x52c08720d2812d2e43c93a6783b8799b5c7520cd84b7929b23a3afdc5af3de1d'
+    )
+    -- EXISTENCE-BASED INCREMENTAL FILTER (for static historical data)
+    -- Pattern: Skip rows that already exist in target table
+    -- Why not date filter? Backfill data is historical with scattered dates, not recent timestamps
+    -- Reference: bronze_ethereum_genesis_transactions.sql uses same pattern
+    {% if is_incremental() %}
+        and (lower(transaction_hash), log_index) not in (
+            select transaction_hash, event_index from {{ this }}
+        )
+    {% endif %}
+),
+```
+
+### Silver Layer: Jinja Conditionals for Incremental Efficiency
+
+**Why Jinja Conditionals (not just Date Filters)?**
+
+The Silver layer uses `{% if not is_incremental() %}` to completely exclude backfill/missing CTEs from incremental runs:
+
+```sql
+{% if not is_incremental() %}
+bronze_backfill as (select * from {{ ref("bronze_hyperevm_backfill_events") }}),
+bronze_missing as (select * from {{ ref("bronze_hyperevm_missing_events") }}),
+-- Pre-compute distinct transaction hashes...
+{% endif %}
+```
+
+**Critical Difference:**
+- **Date filter approach**: Query still executes, just returns 0 rows (wastes compute)
+- **Jinja conditional approach**: Query NOT compiled into SQL at all (no compute)
+
+**The Logic is Fundamentally Different:**
+
+| Run Type | Main Events | Backfill | Missing | Deduplication Logic |
+|----------|-------------|----------|---------|---------------------|
+| `--full-refresh` | ✅ Include | ✅ Include | ✅ Include | Anti-join deduplication (backfill > main > missing) |
+| Incremental | ✅ Include | ❌ Exclude | ❌ Exclude | Pass-through (no deduplication needed) |
+
+On `--full-refresh`, we need complex anti-join logic to dedupe overlapping data.
+On incremental, backfill/missing are already in the target table - only new main events matter.
+
+**Anti-Join Deduplication Pattern:**
+```sql
+unified_events as (
+    {% if not is_incremental() %}
+    -- Main events: exclude transactions that exist in backfill (backfill takes precedence)
+    select e.* from bronze_events e
+    left join backfill_tx_hashes b on e.transaction_hash = b.transaction_hash
+    where b.transaction_hash is null
+    union all
+    -- Backfill events: include all (highest priority)
+    select * from bronze_backfill
+    union all
+    -- Missing events: exclude transactions that exist in main or backfill (gap-fill only)
+    select m.* from bronze_missing m
+    left join main_and_backfill_tx_hashes mb on m.transaction_hash = mb.transaction_hash
+    where mb.transaction_hash is null
+    {% else %}
+    -- Incremental: only process main bronze events (backfill/missing already loaded)
+    select * from bronze_events
+    {% endif %}
+)
+```
+
+**Pre-computed Hash CTEs for Efficient Anti-Joins:**
+```sql
+-- Pre-compute distinct transaction hashes for efficient anti-join lookups
+backfill_tx_hashes as (
+    select distinct transaction_hash from bronze_backfill
+),
+main_and_backfill_tx_hashes as (
+    select distinct transaction_hash from bronze_events
+    union  -- UNION (not UNION ALL) implicitly dedupes overlapping hashes
+    select distinct transaction_hash from bronze_backfill
+),
+```
+
+**Excluded Transactions (Bronze layer):**
+```sql
+and transaction_hash not in (
+    '0x0e9a896f0d466f2080c84a37242160ab09fb84677f6b42237bffc693109324c1',
+    '0x52c08720d2812d2e43c93a6783b8799b5c7520cd84b7929b23a3afdc5af3de1d'
+)
+```
+
+### Priority-Based Deduplication
+
+**Data Priority (highest to lowest):**
+1. **Backfill**: Highest priority - official gap-fill from Goldsky
+2. **Main**: Standard streaming data
+3. **Missing**: Lowest priority - manual gap-fill only where no other data exists
+
+**Anti-Join Logic:**
+- Main events: `LEFT JOIN backfill WHERE backfill.tx IS NULL` (exclude if in backfill)
+- Missing events: `LEFT JOIN (main UNION backfill) WHERE combined.tx IS NULL` (exclude if in either)
+
+### Key Points Summary
+
+- Backfill/missing only included on `--full-refresh` (static historical data)
+- Bronze uses existence-based filter for static data (not date-based)
+- Silver uses Jinja conditionals to exclude static data CTEs from incremental runs entirely
+- Priority: backfill > main > missing (backfill takes precedence)
+- Bad transactions filtered in Bronze layer with explicit exclusion list
+- Gold layer unchanged (references Silver transparently)
+- Pattern mirrors Ethereum genesis transactions (Case 3)
 
 ---
 

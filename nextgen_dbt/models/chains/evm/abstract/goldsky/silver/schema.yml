@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  # ============================================================================
+  # SILVER LAYER - Data flow validation (events enriched with tx data)
+  # Note: Blocks and transactions skip silver layer (direct bronze -> gold)
+  # ============================================================================
+
+  - name: silver_abstract_blocks
+    description: "SILVER layer for Abstract blocks - pass-through from bronze (deprecated for optimization)"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: ABSTRACT
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_abstract_blocks')
+          name: silver_blocks_rowcount_matches_bronze
+
+  - name: silver_abstract_transactions
+    description: "SILVER layer for Abstract transactions - pass-through from bronze (deprecated for optimization)"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: ABSTRACT
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_abstract_transactions')
+          name: silver_transactions_rowcount_matches_bronze
+
+  - name: silver_abstract_events
+    description: "SILVER layer for Abstract events - enriched with tx_from/tx_to from transactions"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: ABSTRACT
+    tests:
+      # Silver events join to transactions for enrichment - validate the join worked
+      - timestamp_range_match:
+          upstream_model: ref('bronze_abstract_events')
+          name: silver_events_timestamp_range_matches_bronze
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
+        tests:
+          - relationships:
+              to: ref('bronze_abstract_transactions')
+              field: transaction_hash
+              name: silver_events_tx_exists_in_bronze_transactions

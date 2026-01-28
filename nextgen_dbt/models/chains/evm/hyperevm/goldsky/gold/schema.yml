@@ -1,0 +1,408 @@
+version: 2
+
+models:
+  # ============================================================================
+  # GOLD LAYER - Final production data with legacy comparison tests
+  # ============================================================================
+
+  - name: gold_hyperevm_blocks
+    description: "GOLD layer for HyperEVM blocks - production-grade blocks ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: HYPEREVM
+    tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_hyperevm_blocks')
+          name: gold_blocks_rowcount_matches_bronze
+      # Legacy comparison test (disabled by default)
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_hyperevm_blocks
+          unique_key: [block_number]
+          include_columns: [miner, block_hash, tx_count, gas_used, size, block_timestamp]
+          column_mappings:
+            tx_count: transaction_count
+          aggregate_columns: [tx_count, gas_used, size]
+          numeric_columns: [tx_count, gas_used, size]
+          timestamp_columns: [block_timestamp]
+    columns:
+      - name: block_number
+        description: "Block number (height) in the chain"
+        tests:
+          - relationships:
+              to: ref('bronze_hyperevm_blocks')
+              field: block_number
+              name: gold_blocks_fk_to_bronze
+      - name: block_hash
+        description: "Hash of the block"
+      - name: block_timestamp
+        description: "Timestamp when the block was mined"
+      - name: block_date
+        description: "Date of the block (for clustering and optimized joins)"
+      - name: network
+        description: "Network name (NULL for Goldsky)"
+      - name: tx_count
+        description: "Number of transactions in the block"
+      - name: size
+        description: "Block size in bytes"
+      - name: miner
+        description: "Address of the miner/validator"
+      - name: mix_hash
+        description: "Mix hash (NULL for Goldsky)"
+      - name: extra_data
+        description: "Extra data field"
+      - name: parent_hash
+        description: "Hash of the parent block"
+      - name: gas_used
+        description: "Total gas used in the block"
+      - name: gas_limit
+        description: "Maximum gas allowed in the block"
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas"
+      - name: blob_gas_used
+        description: "EIP-4844 blob gas used"
+      - name: excess_blob_gas
+        description: "EIP-4844 excess blob gas"
+      - name: difficulty
+        description: "Block difficulty"
+      - name: sha3_uncles
+        description: "SHA3 hash of uncles"
+      - name: uncle_blocks
+        description: "Uncle blocks"
+      - name: nonce
+        description: "Block nonce"
+      - name: receipts_root
+        description: "Receipts trie root"
+      - name: state_root
+        description: "State trie root"
+      - name: transactions_root
+        description: "Transactions trie root"
+      - name: logs_bloom
+        description: "Bloom filter for logs"
+      - name: parent_beacon_block_root
+        description: "Parent beacon block root"
+      - name: withdrawals
+        description: "Withdrawals data"
+      - name: withdrawals_root
+        description: "Withdrawals root"
+      - name: requests_hash
+        description: "Requests hash"
+      - name: builder_name
+        description: "Builder name (NULL for HyperEVM)"
+      - name: builder_censors
+        description: "Builder censors flag (NULL for HyperEVM)"
+      - name: builder_entity
+        description: "Builder entity (NULL for HyperEVM)"
+      - name: builder_category
+        description: "Builder category (NULL for HyperEVM)"
+      - name: block_burn
+        description: "Gas burned in the block"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+      - name: chain
+        description: "Chain name"
+      - name: vm_type
+        description: "VM type"
+      - name: source_system
+        description: "Data source system"
+      - name: ingested_at
+        description: "Ingestion timestamp"
+      - name: updated_at
+        description: "Last update timestamp"
+      - name: source_row_hash
+        description: "Hash for change detection"
+
+  - name: gold_hyperevm_transactions
+    description: "GOLD layer for HyperEVM transactions - production-grade transactions ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: HYPEREVM
+    tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_hyperevm_transactions')
+          name: gold_transactions_rowcount_matches_bronze
+      # Legacy comparison test (disabled by default)
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_hyperevm_transactions
+          unique_key: [transaction_hash]
+          include_columns: [gas_used, input_data, from_address, to_address, block_timestamp]
+          column_mappings:
+            gas_used: receipt_gas_used
+            input_data: input
+          aggregate_columns: [gas_used]
+          numeric_columns: [gas_used]
+          timestamp_columns: [block_timestamp]
+    columns:
+      - name: block_number
+        description: "Block number"
+      - name: block_timestamp
+        description: "Block timestamp"
+      - name: block_date
+        description: "Block date"
+      - name: transaction_hash
+        description: "Transaction hash"
+        tests:
+          - relationships:
+              to: ref('bronze_hyperevm_transactions')
+              field: transaction_hash
+              name: gold_transactions_fk_to_bronze
+      - name: from_address
+        description: "Sender address"
+      - name: to_address
+        description: "Recipient address"
+      - name: origin_function_signature
+        description: "Function selector"
+      - name: value
+        description: "Value transferred"
+      - name: value_precise_raw
+        description: "Value in Wei"
+      - name: value_precise
+        description: "Value (string)"
+      - name: tx_fee
+        description: "Transaction fee"
+      - name: tx_fee_precise
+        description: "Transaction fee in Wei"
+      - name: tx_succeeded
+        description: "Success status"
+      - name: tx_type
+        description: "Transaction type"
+      - name: nonce
+        description: "Nonce"
+      - name: transaction_index
+        description: "Position in block"
+      - name: input_data
+        description: "Calldata"
+      - name: gas_price
+        description: "Gas price"
+      - name: effective_gas_price
+        description: "Effective gas price"
+      - name: gas_used
+        description: "Gas used"
+      - name: gas_limit
+        description: "Gas limit"
+      - name: cumulative_gas_used
+        description: "Cumulative gas used"
+      - name: max_fee_per_gas
+        description: "EIP-1559 max fee"
+      - name: max_priority_fee_per_gas
+        description: "EIP-1559 priority fee"
+      - name: blob_versioned_hashes
+        description: "Blob hashes"
+      - name: max_fee_per_blob_gas
+        description: "Max blob gas fee"
+      - name: blob_gas_used
+        description: "Blob gas used"
+      - name: blob_gas_price
+        description: "Blob gas price"
+      - name: y_parity
+        description: "Signature parity"
+      - name: access_list
+        description: "Access list"
+      - name: authorization_list
+        description: "Authorization list"
+      - name: r
+        description: "Signature r"
+      - name: s
+        description: "Signature s"
+      - name: v
+        description: "Signature v"
+      - name: fallback_price
+        description: "Fallback price (NULL)"
+      - name: l1_fee
+        description: "L1 fee (NULL for L1)"
+      - name: l1_transaction_metadata
+        description: "L1 metadata (NULL for L1)"
+      - name: artemis_chain_id
+        description: "Artemis chain ID"
+      - name: chain
+        description: "Chain name"
+      - name: vm_type
+        description: "VM type"
+      - name: source_system
+        description: "Source system"
+      - name: ingested_at
+        description: "Ingestion timestamp"
+      - name: updated_at
+        description: "Update timestamp"
+      - name: source_row_hash
+        description: "Row hash"
+
+  - name: gold_hyperevm_events
+    description: "GOLD layer for HyperEVM events - production-grade events ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: HYPEREVM
+    tests:
+      # Data flow validation - gold reads from silver (enrichment required)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_hyperevm_events')
+          name: gold_events_rowcount_matches_silver
+      # Legacy comparison test (disabled by default)
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_hyperevm_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [topic_0, topics, data, contract_address, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
+    columns:
+      - name: block_number
+        description: "Block number"
+      - name: block_timestamp
+        description: "Block timestamp"
+      - name: block_date
+        description: "Block date"
+      - name: transaction_hash
+        description: "Transaction hash"
+      - name: transaction_index
+        description: "Transaction index"
+      - name: event_index
+        description: "Event index"
+      - name: contract_address
+        description: "Contract address"
+      - name: topics
+        description: "Event topics array"
+      - name: topic_0
+        description: "Event signature"
+      - name: topic_1
+        description: "Indexed param 1"
+      - name: topic_2
+        description: "Indexed param 2"
+      - name: topic_3
+        description: "Indexed param 3"
+      - name: data
+        description: "Non-indexed data"
+      - name: event_removed
+        description: "Removed flag"
+      - name: origin_function_signature
+        description: "Function signature (NULL)"
+      - name: tx_succeeded
+        description: "Tx success (NULL)"
+      - name: topic_data
+        description: "Concatenated topics"
+      - name: tx_from_address
+        description: "Transaction sender"
+      - name: tx_to_address
+        description: "Transaction recipient"
+      - name: artemis_chain_id
+        description: "Artemis chain ID"
+      - name: chain
+        description: "Chain name"
+      - name: vm_type
+        description: "VM type"
+      - name: source_system
+        description: "Source system"
+      - name: ingested_at
+        description: "Ingestion timestamp"
+      - name: updated_at
+        description: "Update timestamp"
+      - name: source_row_hash
+        description: "Row hash"
+
+  - name: gold_hyperevm_traces
+    description: "GOLD layer for HyperEVM traces - production-grade traces ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: HYPEREVM
+    tests:
+      # Data flow validation - gold reads from silver (enrichment required)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_hyperevm_traces')
+          name: gold_traces_rowcount_matches_silver
+      # Legacy comparison test (disabled by default)
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_hyperevm_traces
+          unique_key: [transaction_hash]
+          # Custom join: construct trace_id from type + transaction_hash + identifier
+          # Legacy trace_id format: call_0x123..._0_5 (type_txhash_identifier)
+          # New identifier format: [0,5] -> needs conversion to 0_5
+          join_override: "LOWER(n.type) || '_' || n.transaction_hash || '_' || REPLACE(REPLACE(REPLACE(n.identifier, '[', ''), ']', ''), ',', '_') = l.trace_id"
+          include_columns: [from_address, to_address, input, output, gas, gas_used, block_timestamp]
+          aggregate_columns: [gas, gas_used]
+          numeric_columns: [gas, gas_used]
+          timestamp_columns: [block_timestamp]
+    columns:
+      - name: block_number
+        description: "Block number"
+      - name: block_timestamp
+        description: "Block timestamp"
+      - name: block_date
+        description: "Block date"
+      - name: transaction_hash
+        description: "Transaction hash"
+      - name: transaction_index
+        description: "Transaction index"
+      - name: trace_index
+        description: "Trace index"
+      - name: from_address
+        description: "From address"
+      - name: to_address
+        description: "To address"
+      - name: input
+        description: "Input data"
+      - name: output
+        description: "Output data"
+      - name: type
+        description: "Trace type"
+      - name: identifier
+        description: "Trace identifier"
+      - name: sub_traces
+        description: "Sub-trace count"
+      - name: value
+        description: "Value transferred"
+      - name: value_precise_raw
+        description: "Value in Wei"
+      - name: value_precise
+        description: "Value (string)"
+      - name: value_hex
+        description: "Hex value"
+      - name: gas
+        description: "Gas provided"
+      - name: gas_used
+        description: "Gas used"
+      - name: tx_from_address
+        description: "Transaction sender"
+      - name: tx_to_address
+        description: "Transaction recipient"
+      - name: origin_function_signature
+        description: "Function signature (NULL)"
+      - name: trace_succeeded
+        description: "Trace success"
+      - name: error_reason
+        description: "Error reason"
+      - name: revert_reason
+        description: "Revert reason"
+      - name: tx_succeeded
+        description: "Transaction success"
+      - name: artemis_chain_id
+        description: "Artemis chain ID"
+      - name: chain
+        description: "Chain name"
+      - name: vm_type
+        description: "VM type"
+      - name: source_system
+        description: "Source system"
+      - name: ingested_at
+        description: "Ingestion timestamp"
+      - name: updated_at
+        description: "Update timestamp"
+      - name: source_row_hash
+        description: "Row hash"

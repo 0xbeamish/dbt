@@ -1,13 +1,22 @@
 version: 2
 
 models:
+  # ============================================================================
+  # GOLD LAYER - Final production data with legacy comparison tests
+  # ============================================================================
+
   - name: gold_plasma_blocks
-    description: "Gold layer for Plasma blocks - production-grade blocks ready for EVM unified layer stacking"
+    description: "GOLD layer for Plasma blocks - production-grade blocks ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
       schema: PLASMA
     tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_plasma_blocks')
+          name: gold_blocks_rowcount_matches_bronze
+      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -20,14 +29,26 @@ models:
           aggregate_columns: [tx_count, gas_used, size]
           numeric_columns: [tx_count, gas_used, size]
           timestamp_columns: [block_timestamp]
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('bronze_plasma_blocks')
+              field: block_number
+              name: gold_blocks_fk_to_bronze
 
   - name: gold_plasma_transactions
-    description: "Gold layer for Plasma transactions - production-grade transactions ready for EVM unified layer stacking"
+    description: "GOLD layer for Plasma transactions - production-grade transactions ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
       schema: PLASMA
     tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_plasma_transactions')
+          name: gold_transactions_rowcount_matches_bronze
+      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -41,14 +62,26 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('bronze_plasma_transactions')
+              field: transaction_hash
+              name: gold_transactions_fk_to_bronze
 
   - name: gold_plasma_events
-    description: "Gold layer for Plasma events - production-grade events ready for EVM unified layer stacking"
+    description: "GOLD layer for Plasma events - production-grade events ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
       schema: PLASMA
     tests:
+      # Data flow validation - gold reads from silver (enrichment required)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_plasma_events')
+          name: gold_events_rowcount_matches_silver
+      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -62,12 +95,17 @@ models:
           timestamp_columns: [block_timestamp]
 
   - name: gold_plasma_traces
-    description: "Gold layer for Plasma traces - production-grade traces ready for EVM unified layer stacking"
+    description: "GOLD layer for Plasma traces - production-grade traces ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
       schema: PLASMA
     tests:
+      # Data flow validation - gold reads from silver (enrichment required)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_plasma_traces')
+          name: gold_traces_rowcount_matches_silver
+      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
