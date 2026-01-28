@@ -26,12 +26,6 @@ metrics_without_sports as (
     FROM {{ ref("fact_polymarket_metrics_without_sports") }}
     GROUP BY 1
 ),
-tvl_data as (
-    SELECT
-        date,
-        tvl
-    FROM {{ ref("fact_polymarket_tvl") }}
-),
 date_spine AS (
     SELECT date
     FROM {{ ref("dim_date_spine") }}
@@ -50,7 +44,8 @@ SELECT
     , metrics.txns as spot_txns
     , metrics.txns as txns
     , metrics.open_interest
-    , tvl_data.tvl
+    -- TVL = Open Interest for prediction markets (previously used USDC balances which undercounted)
+    , metrics.open_interest as tvl
 
     -- Bespoke Metrics
     , metrics_without_sports.spot_volume_without_sports as spot_volume_without_sports
@@ -59,4 +54,3 @@ SELECT
 FROM date_spine
 LEFT JOIN metrics USING (date)
 LEFT JOIN metrics_without_sports USING (date)
-LEFT JOIN tvl_data USING (date)
