@@ -2,9 +2,8 @@
     config(
         materialized = "incremental",
         snowflake_warehouse = "METIS",
-        database = "METIS",
-        schema = "core",
-        alias = "ez_metrics",
+        database = "RESULTS",
+        schema = "EZ_METRICS",
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
@@ -81,12 +80,12 @@ select
     , fees.fees_usd as fees
     , fees.fees_usd * 0.7 as validator_fee_allocation
     , fees.fees_usd * 0.3 as other_fee_allocation
- 
+
     -- Supply Metrics
     , supply_data.premine_unlocks_native
     , supply_data.net_supply_change_native
     , supply_data.circulating_supply_native
- 
+
     -- Other Metrics
     , market_data.token_turnover_circulating
     , market_data.token_turnover_fdv
