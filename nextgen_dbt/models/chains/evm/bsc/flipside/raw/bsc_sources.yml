@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: BSC_FLIPSIDE
+    database: bsc_flipside
+    schema: core
+    description: "Flipside BSC (BNB Smart Chain) core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from BSC"
+      - name: fact_transactions
+        description: "Raw transaction data from BSC"
+      - name: fact_traces
+        description: "Raw internal transaction traces from BSC"
+      - name: fact_blocks
+        description: "Raw block data from BSC"

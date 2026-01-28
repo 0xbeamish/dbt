@@ -2,9 +2,11 @@ version: 2
 
 models:
   - name: gold_ethereum_blocks
-    description: "Gold layer for Ethereum blocks - production-grade blocks ready for EVM unified layer stacking (view over Silver)"
+    description: "Gold layer for Ethereum blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: [block_number]
+      incremental_strategy: merge
       database: GOLD
       schema: ETHEREUM
     tests:
@@ -124,11 +126,12 @@ models:
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+      - name: chain
+        description: "Chain name for filtering - always 'ethereum'"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Ethereum"
+        data_type: varchar(16777216)
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
@@ -143,9 +146,11 @@ models:
         data_type: varchar(32)
 
   - name: gold_ethereum_transactions
-    description: "Gold layer for Ethereum transactions - production-grade transactions ready for EVM unified layer stacking (view over Silver)"
+    description: "Gold layer for Ethereum transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Silver)"
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: [transaction_hash]
+      incremental_strategy: merge
       database: GOLD
       schema: ETHEREUM
     tests:
@@ -161,8 +166,6 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [value, tx_fee, nonce, transaction_index]
           timestamp_columns: [block_timestamp]
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -186,7 +189,7 @@ models:
         description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
         data_type: varchar(16777216)
       - name: value
-        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        description: "Amount of ETH transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
         data_type: float
       - name: value_precise_raw
         description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values (usually in smallest unit)"
@@ -195,7 +198,7 @@ models:
         description: "String representation of numeric values adjusted for human readability while maintaining precision"
         data_type: varchar(16777216)
       - name: tx_fee
-        description: "Total fee paid for transaction execution in native token units"
+        description: "Total fee paid for transaction execution in ETH"
         data_type: float
       - name: tx_fee_precise
         description: "Exact transaction fee as string to prevent floating-point precision loss"
@@ -216,10 +219,10 @@ models:
         description: "Encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)
       - name: gas_price
-        description: "Price per gas unit in Gwei (1 Gwei = 1e-9 native token)"
+        description: "Price per gas unit in Wei (standardized from Gwei in Bronze layer)"
         data_type: float
       - name: effective_gas_price
-        description: "Actual price paid per gas unit for EIP-1559 transactions, in Gwei"
+        description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei (standardized from Gwei in Bronze layer)"
         data_type: float
       - name: gas_used
         description: "Actual gas units consumed by transaction execution"
@@ -231,22 +234,22 @@ models:
         description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
         data_type: number(38,0)
       - name: max_fee_per_gas
-        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Gwei"
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
         data_type: float
       - name: max_priority_fee_per_gas
-        description: "Maximum tip per gas unit for validator (EIP-1559), in Gwei"
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
         data_type: float
       - name: blob_versioned_hashes
         description: "Array of blob commitment hashes for EIP-4844 transactions"
         data_type: variant
       - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit"
+        description: "Maximum price sender will pay per blob gas unit, in Wei"
         data_type: float
       - name: blob_gas_used
         description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
         data_type: varchar(16777216)
       - name: blob_gas_price
-        description: "Actual price paid per blob gas unit"
+        description: "Actual price paid per blob gas unit, in Wei"
         data_type: float
       - name: y_parity
         description: "Y coordinate parity for signature recovery (EIP-2098)"
@@ -269,14 +272,21 @@ models:
       - name: fallback_price
         description: "Fallback price for genesis transactions ($0.31), null for regular transactions"
         data_type: float
+      - name: l1_fee
+        description: "NULL for L1 chains like Ethereum - used by L2 chains to track L1 settlement fees"
+        data_type: float
+      - name: l1_transaction_metadata
+        description: "NULL for L1 chains like Ethereum - used by L2 chains to store L1 transaction metadata"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+      - name: chain
+        description: "Chain name for filtering - always 'ethereum'"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Ethereum"
+        data_type: varchar(16777216)
       - name: source_system
         description: "Source system identifier - 'flipside' for regular transactions, 'genesis_parquet' for genesis"
         data_type: varchar(16777216)
@@ -291,9 +301,11 @@ models:
         data_type: varchar(32)
 
   - name: gold_ethereum_events
-    description: "Gold layer for Ethereum events - production-grade events ready for EVM unified layer stacking (view over Silver)"
+    description: "Gold layer for Ethereum events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: [transaction_hash, event_index]
+      incremental_strategy: merge
       database: GOLD
       schema: ETHEREUM
     tests:
@@ -308,8 +320,6 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -323,16 +333,14 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
       - name: event_index
         description: "Zero-based sequential position of the event within a transaction's execution"
         data_type: number(38,0)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: contract_address
-        description: "Smart contract address that emitted this event or received the transaction (normalized to lowercase)"
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
         data_type: varchar(16777216)
       - name: topics
         description: "Array containing all indexed parameters of the event"
@@ -355,12 +363,6 @@ models:
       - name: event_removed
         description: "Boolean flag indicating if the event was removed due to chain reorganization"
         data_type: boolean
-      - name: origin_from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: origin_to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
-        data_type: varchar(16777216)
       - name: origin_function_signature
         description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
         data_type: varchar(16777216)
@@ -370,23 +372,21 @@ models:
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
         data_type: varchar(16777216)
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase)"
+        data_type: varchar(16777216)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
+      - name: chain
+        description: "Chain name for filtering - always 'ethereum'"
+        data_type: varchar(16777216)
       - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        description: "Chain-defined VM type from dimension table - always 'evm' for Ethereum"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-      - name: tx_to_address
-        description: "Transaction recipient address (for future investigations)"
-        data_type: varchar(16777216)
-      - name: tx_from_address
-        description: "Transaction sender address (for USDT Issue/Redeem standardization)"
-        data_type: varchar(16777216)
-      - name: bronze_source_row_hash
-        description: "Preserved Bronze hash for data lineage and debugging"
-        data_type: varchar(32)
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
@@ -401,13 +401,13 @@ models:
         data_type: varchar(32)
 
   - name: gold_ethereum_traces
-    description: "Gold layer for Ethereum traces - production-grade traces ready for EVM unified layer stacking (view over Silver)"
+    description: "Gold layer for Ethereum traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: [transaction_hash, trace_index]
+      incremental_strategy: merge
       database: GOLD
       schema: ETHEREUM
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -449,7 +449,7 @@ models:
         description: "Count of immediate child traces spawned by this trace"
         data_type: number(18,0)
       - name: value
-        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        description: "Amount of ETH transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
         data_type: float
       - name: value_precise_raw
         description: "Numeric representation of value preserving exact precision (converted from VARCHAR to NUMERIC in Bronze)"
@@ -466,11 +466,11 @@ models:
       - name: gas_used
         description: "Actual gas consumed by this trace execution"
         data_type: number(38,0)
-      - name: origin_from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase)"
         data_type: varchar(16777216)
-      - name: origin_to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase)"
         data_type: varchar(16777216)
       - name: origin_function_signature
         description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
@@ -490,11 +490,12 @@ models:
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+      - name: chain
+        description: "Chain name for filtering - always 'ethereum'"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Ethereum"
+        data_type: varchar(16777216)
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
@@ -507,4 +508,3 @@ models:
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
         data_type: varchar(32)
-

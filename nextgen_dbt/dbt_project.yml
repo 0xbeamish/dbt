@@ -297,6 +297,9 @@ vars:
     - name: "plasma"
       model_ref: "gold_plasma"
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "bsc"
+      model_ref: "gold_bsc"
+      fact_types: ["blocks", "events", "traces", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"
