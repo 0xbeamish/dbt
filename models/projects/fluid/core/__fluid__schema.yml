@@ -74,6 +74,18 @@ column_definitions:
     name: tvl
     description: "The total value locked in a protocol"
 
+  buybacks_native: &buybacks_native
+    name: buybacks_native
+    description: "The total amount of tokens bought back in native token units"
+    tags:
+      - artemis_gaap
+
+  buybacks: &buybacks
+    name: buybacks
+    description: "The total amount of tokens bought back in USD"
+    tags:
+      - artemis_gaap
+
 models:
   - name: ez_fluid_metrics_by_chain
     description: "This table stores metrics for the FLUID protocol"
@@ -85,6 +97,8 @@ models:
       - *spot_txns
       - *spot_volume
       - *tvl
+      - *buybacks_native
+      - *buybacks
     tests:
       - not_null:
           column_name: date
@@ -121,6 +135,8 @@ models:
       - *token_turnover_fdv
       - *token_volume
       - *tvl
+      - *buybacks_native
+      - *buybacks
     tests:
       - not_null:
           column_name: date
@@ -143,6 +159,8 @@ models:
       - *lending_loan_capacity
       - *lending_loans
       - *tvl
+      - *buybacks_native
+      - *buybacks
     tests:
       - not_null:
           column_name: date

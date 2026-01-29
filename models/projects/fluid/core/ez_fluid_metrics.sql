@@ -40,14 +40,21 @@ with
         {{ get_coingecko_metrics('instadapp')}}
     )
     , token_incentives as (
-        select 
+        select
             date,
             sum(amount_usd) as token_incentives
         from {{ ref("fact_fluid_token_incentives") }}
         group by 1
     )
+    , fluid_buybacks as (
+        select
+            date
+            , amount_native as buybacks_native
+            , amount as buybacks
+        from {{ ref("fact_fluid_buybacks") }}
+    )
     , date_spine as (
-        {{ custom_date_spine(ctes_list=['lending_metrics', 'market_metrics']) }}
+        {{ custom_date_spine(ctes_list=['lending_metrics', 'market_metrics', 'fluid_buybacks']) }}
     )
     
 select 
@@ -79,10 +86,15 @@ select
     , lm.interest_fees as fees
     -- TODO Add spot_fees and fees metric
     , ti.token_incentives as token_incentives
+
+    -- Buybacks
+    , fb.buybacks_native as buybacks_native
+    , fb.buybacks as buybacks
+
     -- Other Metrics
     , mm.token_turnover_circulating
     , mm.token_turnover_fdv
-    
+
 
     -- Timestamp Columns
     , sysdate() as created_on
@@ -92,6 +104,7 @@ left join lending_metrics lm using(date)
 left join market_metrics mm using(date)
 left join spot_metrics sm using(date)
 left join token_incentives ti using(date)
+left join fluid_buybacks fb using(date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())

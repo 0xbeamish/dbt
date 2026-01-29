@@ -20,7 +20,7 @@ with
         group by 1,2
     )
     , spot_metrics as (
-        select 
+        select
             date
             , chain
             , sum(spot_txns) as spot_txns
@@ -29,8 +29,16 @@ with
         from {{ ref("fact_fluid_spot_metrics") }}
         group by 1,2
     )
+    , fluid_buybacks as (
+        select
+            date
+            , 'ethereum' as chain  -- FLUID buybacks are Ethereum-only; will need updating if buybacks occur on other chains
+            , amount_native
+            , amount
+        from {{ ref("fact_fluid_buybacks") }}
+    )
     , date_chain_spine as (
-        {{ custom_date_spine(ctes_list=['lending_metrics', 'spot_metrics'], column_name='chain') }}
+        {{ custom_date_spine(ctes_list=['lending_metrics', 'spot_metrics', 'fluid_buybacks'], column_name='chain') }}
     )
     
 select 
@@ -53,12 +61,17 @@ select
 
     -- Fee Metrics
     , lm.interest_fees as interest_fees
-    
+
+    -- Buybacks (fact model fills 0s for non-buyback days)
+    , fb.amount_native as buybacks_native
+    , fb.amount as buybacks
+
     -- Timestamp Columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_chain_spine dcs
 left join lending_metrics lm using (date, chain)
 left join spot_metrics sm using (date, chain)
-where true
+left join fluid_buybacks fb using (date, chain)
+where {{ filter_null_metrics(['lm', 'sm', 'fb']) }}
 and dcs.date < to_date(sysdate())
