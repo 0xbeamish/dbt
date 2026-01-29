@@ -382,4 +382,8 @@ seeds:
       +database: RAW
       +schema: SEEDS
 
+    metric_override_seed:
+      +database: RAW
+      +schema: SEEDS
+
 

@@ -118,6 +118,10 @@ all_matches as (
     select * from string_matches
     union all
     select * from metric_mapping_matches
+),
+
+metric_overrides as (
+    select * from {{ ref('metric_override_seed') }}
 )
 
 select
@@ -154,8 +158,14 @@ select
     coalesce(d.sort_order, (sm.presentation_order % 10000) / 10) as sort_order,
     coalesce(m.include_exclude, 'include') as include_exclude,
 
-    -- The value
-    sm.value,
+    -- The value (with override logic applied)
+    -- scale: positive value multiplies, negative value divides (e.g., -1000 means divide by 1000)
+    case
+        when ovr.type = 'replace' then ovr.value
+        when ovr.type = 'scale' and ovr.value < 0 then sm.value / abs(ovr.value)
+        when ovr.type = 'scale' then sm.value * ovr.value
+        else sm.value
+    end as value,
     sm.currency,
 
     -- Attributes
@@ -168,6 +178,11 @@ left join all_matches m on sm.unique_id = m.unique_id
 left join {{ ref('dim_line_items') }} d
     on m.metric_key = d.line_item_key
     and sm.statement_type = d.statement_type
+left join metric_overrides ovr
+    on sm.ticker = ovr.ticker
+    and m.metric_key = ovr.metric_key
+    and (ovr.fiscal_year is null or sm.fiscal_year = ovr.fiscal_year)
+    and (ovr.fiscal_period is null or sm.fiscal_period = ovr.fiscal_period)
 qualify row_number() over (
     partition by sm.cik, sm.fiscal_year, sm.fiscal_period, m.metric_key
     order by sm.report_date desc nulls last
