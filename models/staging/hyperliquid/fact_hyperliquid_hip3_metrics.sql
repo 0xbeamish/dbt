@@ -16,6 +16,7 @@ with base_trades as (
             WHEN base_asset ILIKE '%flx%' THEN 'FLX'
             WHEN base_asset ILIKE '%hyna%' THEN 'HYNA'
             WHEN base_asset ILIKE '%km%' THEN 'KM'
+            WHEN base_asset ILIKE '%cash%' THEN 'CASH'
         END AS provider,
         transaction_hash,
         from_address,
@@ -28,7 +29,8 @@ with base_trades as (
         base_asset ilike '%flx%' OR
         base_asset ilike '%vntl%' OR
         base_asset ilike '%hyna%' OR
-        base_asset ilike '%km%'
+        base_asset ilike '%km%' OR
+        base_asset ilike '%cash%'
 ),
 
 -- DAU aggregated at date + provider level (users should only be counted once per provider per day)

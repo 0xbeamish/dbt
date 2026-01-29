@@ -1,0 +1,56 @@
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="DREAMCASH",
+        database="RESULTS",
+        schema="EZ_METRICS",
+        alias="ez_metrics",
+        incremental_strategy="merge",
+        unique_key=["date"],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        tags=["ez_metrics"],
+    )
+}}
+
+{% set backfill_date = var("backfill_date", None) %}
+
+with aggregated AS (
+        SELECT
+            date
+            , MAX(perp_dau) AS perp_dau
+            , SUM(perp_txns) AS perp_txns
+            , SUM(perp_fees) AS perp_fees
+            , SUM(perp_volume) AS perp_volume
+            , SUM(open_interest) AS open_interest
+        FROM {{ ref('fact_dreamcash_metrics') }}
+        GROUP BY 1
+    )
+    , date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'aggregated'
+        ]
+    ) }}
+)
+
+SELECT
+    date_spine.date
+    , 'dreamcash' as artemis_id
+    , aggregated.perp_dau AS perp_dau
+    , aggregated.perp_txns AS perp_txns
+    , aggregated.perp_fees AS perp_fees
+    -- Market Deployers earn 50% of the trading fees
+    , aggregated.perp_fees * 0.5 AS revenue
+    , aggregated.perp_volume AS perp_volume
+    , aggregated.open_interest AS open_interest
+
+    -- timestamp columns
+    , sysdate() AS created_on
+    , sysdate() AS modified_on
+FROM date_spine
+LEFT JOIN aggregated
+    ON date_spine.date = aggregated.date
+WHERE true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+AND date_spine.date < TO_DATE(SYSDATE())

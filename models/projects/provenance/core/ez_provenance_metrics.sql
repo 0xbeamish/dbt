@@ -17,6 +17,8 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
+-- commented out metrics because historical data is not available
+
 with metrics as (
     select
         date

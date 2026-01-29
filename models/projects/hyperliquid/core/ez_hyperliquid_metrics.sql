@@ -23,6 +23,11 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_perp_volume") }}
     group by date, chain
 )
+, hip3_data as (
+    select date, sum(volume) as perp_volume, sum(fees) as hip3_perp_fees
+    from {{ ref("fact_hyperliquid_hip3_metrics") }}
+    group by date
+)
 , unique_traders_data as (
     select date, max(total_unique_traders) as unique_traders, chain
     from {{ ref("fact_hyperliquid_perp_dau") }}
@@ -98,13 +103,6 @@ with perp_volume_data as (
     group by date
 
 )
-, date_spine as (
-    SELECT
-        date,
-        'hyperliquid' as chain
-    FROM {{ref("dim_date_spine")}}
-    WHERE date between '2023-06-13' and to_date(sysdate())
-)
 , hyperevm_fundamental_metrics_data as (
     select date, chain, daa, txns, hyperevm_burns, hyperevm_burns_native
     from {{ ref("fact_hyperliquid_hyperevm_fundamental_metrics") }}
@@ -170,6 +168,33 @@ with perp_volume_data as (
     where chain = 'hyperevm'
     group by 1
 )
+, date_spine as (
+    {{ custom_date_spine(ctes_list=[
+            'perp_volume_data'
+            , 'hip3_data'
+            , 'unique_traders_data'
+            , 'daily_transactions_data'
+            , 'fees_data'
+            , 'hypercore_spot_burns_data'
+            , 'daily_assistance_fund_data'
+            , 'hype_staked_data'
+            , 'spot_trading_volume_data'
+            , 'first_principles_supply_data'
+            , 'hyperliquid_api_supply_data'
+            , 'perps_tvl_data'
+            , 'market_metrics'
+            , 'auction_fees_data'
+            , 'hyperevm_fundamental_metrics_data'
+            , 'chain_tvl'
+            , 'new_users_data'
+            , 'open_interest_data'
+            , 'oi_and_funding_data'
+            , 'liquidation_data'
+            , 'chain_spot_volume_data'
+            , 'protocol_datahub_data'
+        ]
+    ) }}
+)
 select
     date_spine.date
     , 'hyperliquid' as artemis_id
@@ -190,6 +215,8 @@ select
     , hyperevm_data.txns as chain_txns
     , coalesce(daily_transactions_data.trades, 0) + coalesce(hyperevm_data.txns, 0) as txns
     , perp_volume_data.perp_volume
+    , hip3_data.perp_volume as hip3_perp_volume
+    , perp_volume_data.perp_volume - coalesce(hip3_data.perp_volume, 0) as perp_volume_excluding_hip3
     , spot_trading_volume_data.spot_trading_volume as spot_volume
     , chain_spot_volume_data.chain_spot_volume as chain_spot_volume
     , chain_spot_volume_data.chain_spot_volume_adjusted as chain_spot_volume_adjusted
@@ -203,7 +230,8 @@ select
     , liquidation_data.liquidation as perp_liquidation
 
     -- Fee Data
-    , fees_data.perp_fees
+    , hip3_data.hip3_perp_fees as hip3_perp_fees
+    , nullif(coalesce(fees_data.perp_fees, 0) + coalesce(hip3_data.hip3_perp_fees, 0), 0) as perp_fees
     , fees_data.spot_fees
     , auction_fees_data.auction_fees
     , hyperevm_data.hyperevm_burns_native * market_metrics.price as chain_fees -- A portion of HyperEVM fees are burned
@@ -270,6 +298,7 @@ left join oi_and_funding_data using(date)
 left join liquidation_data using(date)
 left join chain_spot_volume_data using(date)
 left join protocol_datahub_data using(date)
+left join hip3_data using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
