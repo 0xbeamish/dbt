@@ -5,14 +5,28 @@
         incremental_strategy="merge",
         cluster_by=["cik", "statement_type", "period_end_date"],
         database="SILVER",
-        snowflake_warehouse="EQUITIES_S",
+        snowflake_warehouse="EQUITIES_L",
         schema="EQUITIES"
     )
 }}
 
-with source as (
+/*
+    Financial Statements with Source Priority Fallback
+    Priority: 1. spglobal_capiq 2. visible_alpha
+*/
+
+with source_priority as (
+    select 'spglobal_capiq' as data_source, 1 as priority union all
+    select 'visible_alpha' as data_source, 2 as priority
+),
+
+structure as (
+    select * from {{ ref('dim_line_items') }}
+),
+
+primary_source as (
     select
-        unique_id,
+        md5(cik || '|' || fiscal_year || '|' || fiscal_period || '|' || statement_type || '|' || coalesce(metric_key, lower(regexp_replace(original_metric_name, '[^a-zA-Z0-9]', '_')))) as unique_id,
         cik,
         ticker,
         spglobal_company_id,
@@ -46,12 +60,118 @@ with source as (
     where statement_type in ('IS', 'BS', 'CF')
       and presentation_order is not null
     {% if is_incremental() %}
-      and period_end_date >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
+      and (
+          period_end_date >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
+          or report_date >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
+      )
     {% endif %}
 ),
 
-structure as (
-    select * from {{ ref('dim_line_items') }}
+capiq_periods_by_company as (
+    select distinct cik, fiscal_year, fiscal_period
+    from {{ ref('fact_equities_financial_metrics') }}
+    where data_source = 'spglobal_capiq'
+),
+
+fallback_source as (
+    select
+        md5(f.cik || '|' || f.fiscal_year || '|' || f.fiscal_period || '|' || d.statement_type || '|' || f.metric_key) as unique_id,
+        f.cik,
+        f.ticker,
+        f.spglobal_company_id,
+        f.fiscal_year,
+        f.fiscal_period,
+        f.period_start_date,
+        f.period_end_date,
+        f.report_date,
+        f.original_metric_name as line_item,
+        f.metric_description as line_item_description,
+        f.capiq_data_item_id,
+        case when f.metric_key = 'effective_tax_rate' then f.value / 100 else f.value end as value,
+        f.currency,
+        d.statement_type,
+        f.section_name as source_section,
+        coalesce(d.sort_order * 10 + 10000, 999999) as presentation_order,
+        coalesce(d.sort_order, 9999) as item_order,
+        100 as section_order,
+        coalesce(f.is_gaap, false) as is_gaap,
+        f.is_not_meaningful,
+        f.data_source as source_system,
+        f.include_exclude,
+        coalesce(f.display_name, d.display_name, regexp_replace(f.original_metric_name, '(, Total( - CF)?| - \\(CF\\)| - CF| \\(CF\\))$', '')) as display_name,
+        f.metric_key as line_item_key,
+        coalesce(f.section, d.section, 'unclassified') as section,
+        coalesce(f.parent_key, d.parent_key) as parent_key,
+        coalesce(f.line_type, d.line_type, 'detail') as line_type,
+        coalesce(f.depth, d.depth, 2) as depth,
+        coalesce(f.sort_order, d.sort_order) as sort_order
+    from {{ ref('fact_equities_financial_metrics') }} f
+    inner join {{ ref('dim_line_items') }} d on f.metric_key = d.line_item_key
+    -- Only use fallback for periods where CapIQ has data
+    inner join capiq_periods_by_company cp
+        on f.cik = cp.cik
+        and f.fiscal_year = cp.fiscal_year
+        and f.fiscal_period = cp.fiscal_period
+    where f.data_source != 'spglobal_capiq'
+      and f.metric_key is not null
+      and d.statement_type in ('IS', 'BS', 'CF')
+    {% if is_incremental() %}
+      and (
+          f.period_end_date >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
+          or f.report_date >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
+      )
+    {% endif %}
+),
+
+all_sources as (
+    select * from primary_source
+    union all
+    select * from fallback_source
+),
+
+source_with_priority as (
+    select s.*, sp.priority as source_priority
+    from all_sources s
+    inner join source_priority sp on s.source_system = sp.data_source
+),
+
+source as (
+    select
+        unique_id,
+        cik,
+        ticker,
+        spglobal_company_id,
+        fiscal_year,
+        fiscal_period,
+        period_start_date,
+        period_end_date,
+        report_date,
+        line_item,
+        line_item_description,
+        capiq_data_item_id,
+        value,
+        currency,
+        statement_type,
+        source_section,
+        presentation_order,
+        item_order,
+        section_order,
+        is_gaap,
+        is_not_meaningful,
+        source_system,
+        include_exclude,
+        display_name,
+        line_item_key,
+        section,
+        parent_key,
+        line_type,
+        depth,
+        sort_order
+    from source_with_priority
+    qualify row_number() over (
+        partition by cik, fiscal_year, fiscal_period, line_item_key
+        order by source_priority asc, report_date desc nulls last
+    ) = 1
 ),
 
 filtered as (
@@ -61,7 +181,7 @@ filtered as (
 
 synthetic_subtotals as (
     select
-        md5(f.cik || '|' || f.fiscal_year || '|' || f.fiscal_period || '|' || f.statement_type || '|' || f.parent_key || '|synthetic') as unique_id,
+        md5(f.cik || '|' || f.fiscal_year || '|' || f.fiscal_period || '|' || f.statement_type || '|' || f.parent_key) as unique_id,
         f.cik,
         max(f.ticker) as ticker,
         max(f.spglobal_company_id) as spglobal_company_id,
@@ -112,7 +232,7 @@ synthetic_subtotals as (
 
 synthetic_fcf as (
     select
-        md5(cik || '|' || fiscal_year || '|' || fiscal_period || '|CF|free_cash_flow|synthetic') as unique_id,
+        md5(cik || '|' || fiscal_year || '|' || fiscal_period || '|CF|free_cash_flow') as unique_id,
         cik,
         max(ticker) as ticker,
         max(spglobal_company_id) as spglobal_company_id,
@@ -159,7 +279,7 @@ combined as (
 )
 
 select
-    unique_id,
+    md5(cik || '|' || fiscal_year || '|' || fiscal_period || '|' || statement_type || '|' || line_item_key) as unique_id,
     cik,
     ticker,
     spglobal_company_id,
