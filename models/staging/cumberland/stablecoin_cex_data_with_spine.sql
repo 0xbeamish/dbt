@@ -3,7 +3,7 @@
         materialized="table",
         database="OUTPUT",
         schema="CUMBERLAND",
-        warehouse="ANALYTICS_XL"
+        snowflake_warehouse="ANALYTICS_XL"
     )
 }}
 
@@ -48,7 +48,7 @@ apps AS (
 
 -- Base aggregates (need all historical data to find first occurrences)
 base_all AS (
-    SELECT 
+    SELECT
         DATE,
         LOWER(CHAIN) AS CHAIN,
         LOWER(SYMBOL) AS SYMBOL,
@@ -84,7 +84,7 @@ first_occurrence AS (
 
 -- Cross product of all combinations with their friendly names
 all_combinations AS (
-    SELECT 
+    SELECT
         ch.CHAIN,
         s.SYMBOL,
         a.ARTEMIS_APPLICATION_ID,
@@ -97,7 +97,7 @@ all_combinations AS (
 -- Create spine: only dates >= first occurrence for each combination
 -- Join combinations with first occurrence dates, then join with calendar
 stablecoin_spine AS (
-    SELECT 
+    SELECT
         c.DATE,
         ac.CHAIN,
         ac.SYMBOL,
@@ -116,7 +116,7 @@ stablecoin_spine AS (
 -- Base aggregates for the full 365-day period (all data needed for on-the-fly calculations)
 -- No date filtering here - we need all 365 days for percentile/trend/utilization calculations
 base AS (
-    SELECT 
+    SELECT
         DATE,
         CHAIN,
         SYMBOL,
@@ -129,7 +129,7 @@ base AS (
     -- No WHERE clause - return all 365 days for on-the-fly calculations
 )
 
-SELECT 
+SELECT
     s.DATE,
     s.CHAIN,
     s.SYMBOL,

@@ -4,6 +4,7 @@
         materialized="incremental",
         unique_key=["tx_hash", "index"],
         snowflake_warehouse="POLYGON_SM",
+        incremental_predicates = ["DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"]
     )
 }}
 

@@ -3,7 +3,7 @@
         materialized="table",
         database="OUTPUT",
         schema="CUMBERLAND",
-        warehouse="ANALYTICS_XL",
+        snowflake_warehouse="ANALYTICS_XL",
         enabled=false
     )
 }}
@@ -18,7 +18,7 @@
 
 -- Base aggregates: USDC and USDT, all chains, group by symbol and category (null categories become 'unlabeled')
 WITH base_all AS (
-    SELECT 
+    SELECT
         LOWER(SYMBOL) AS SYMBOL,
         LOWER(CHAIN) AS CHAIN,
         COALESCE(LOWER(ARTEMIS_CATEGORY_ID), 'unlabeled') AS CATEGORY,
@@ -34,7 +34,7 @@ WITH base_all AS (
 
 -- Address-level supply by symbol and category (for median calculation)
 address_supply AS (
-    SELECT 
+    SELECT
         LOWER(SYMBOL) AS SYMBOL,
         COALESCE(LOWER(ARTEMIS_CATEGORY_ID), 'unlabeled') AS CATEGORY,
         ADDRESS,
@@ -48,7 +48,7 @@ address_supply AS (
 
 -- Calculate median supply per address by symbol and category
 median_supply_by_category AS (
-    SELECT 
+    SELECT
         SYMBOL,
         CATEGORY,
         MEDIAN(SUPPLY_PER_ADDRESS) AS MEDIAN_SUPPLY_PER_ADDRESS
@@ -58,7 +58,7 @@ median_supply_by_category AS (
 
 -- Calculate total supply by symbol across all categories for percentage calculations
 total_supply AS (
-    SELECT 
+    SELECT
         SYMBOL,
         SUM(STABLECOIN_SUPPLY) AS TOTAL_SUPPLY_ALL_CATEGORIES
     FROM base_all
@@ -67,7 +67,7 @@ total_supply AS (
 
 -- By-category totals: one row per symbol and category (including 'unlabeled' for null categories)
 by_category_totals AS (
-    SELECT 
+    SELECT
         SYMBOL,
         CATEGORY,
         COUNT(DISTINCT CHAIN) AS NUM_CHAINS,
@@ -79,7 +79,7 @@ by_category_totals AS (
     GROUP BY SYMBOL, CATEGORY
 )
 
-SELECT 
+SELECT
     DATEADD('day', -1, CURRENT_DATE()) AS DATE,
     ct.SYMBOL,
     ct.CATEGORY,
@@ -87,16 +87,16 @@ SELECT
     -- Supply metrics
     COALESCE(ct.TOTAL_STABLECOIN_SUPPLY, 0) AS TOTAL_STABLECOIN_SUPPLY,
     -- Percent of total supply
-    CASE 
-        WHEN ts.TOTAL_SUPPLY_ALL_CATEGORIES > 0 
+    CASE
+        WHEN ts.TOTAL_SUPPLY_ALL_CATEGORIES > 0
         THEN (COALESCE(ct.TOTAL_STABLECOIN_SUPPLY, 0) / ts.TOTAL_SUPPLY_ALL_CATEGORIES) * 100
         ELSE 0
     END AS PERCENT_OF_TOTAL_SUPPLY,
     -- Address metrics
     COALESCE(ct.TOTAL_ADDRESSES, 0) AS TOTAL_ADDRESSES,
     -- Average supply per address
-    CASE 
-        WHEN COALESCE(ct.TOTAL_ADDRESSES, 0) > 0 
+    CASE
+        WHEN COALESCE(ct.TOTAL_ADDRESSES, 0) > 0
         THEN COALESCE(ct.TOTAL_STABLECOIN_SUPPLY, 0) / ct.TOTAL_ADDRESSES
         ELSE 0
     END AS AVG_SUPPLY_PER_ADDRESS,
@@ -109,4 +109,3 @@ LEFT JOIN median_supply_by_category ms
     ON ct.SYMBOL = ms.SYMBOL
     AND ct.CATEGORY = ms.CATEGORY
 ORDER BY ct.SYMBOL, PERCENT_OF_TOTAL_SUPPLY DESC
-

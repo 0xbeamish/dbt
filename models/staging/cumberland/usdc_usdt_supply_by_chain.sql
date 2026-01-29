@@ -3,7 +3,7 @@
         materialized="table",
         database="OUTPUT",
         schema="CUMBERLAND",
-        warehouse="ANALYTICS_XL",
+        snowflake_warehouse="ANALYTICS_XL",
         enabled=false
     )
 }}
