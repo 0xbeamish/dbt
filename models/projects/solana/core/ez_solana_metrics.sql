@@ -122,6 +122,43 @@ WITH
         WHERE chain = 'solana'
         GROUP BY 1
     )
+    , rpv_data AS (
+        WITH 
+            b2b AS (
+                SELECT date, SUM(amount) as amount
+                FROM {{ ref('fact_solana_stablecoin_b2b_payments') }}
+                WHERE 1=1 
+                {% if is_incremental() %}
+                    AND date >= (select max(date) from {{ this }})
+                {% endif %}
+                GROUP BY 1
+            ),
+            p2p AS (
+                SELECT date, SUM(amount) as amount
+                FROM {{ ref('fact_solana_stablecoin_p2p_payments') }}
+                WHERE 1=1 
+                {% if is_incremental() %}
+                    AND date >= (select max(date) from {{ this }})
+                {% endif %}
+                GROUP BY 1
+            ),
+            card AS (
+                SELECT date, SUM(amount) as amount
+                FROM {{ ref('fact_solana_stablecoin_card_payments') }}
+                WHERE 1=1 
+                {% if is_incremental() %}
+                    AND date >= (select max(date) from {{ this }})
+                {% endif %}
+                GROUP BY 1
+            )
+        SELECT
+            COALESCE(b2b.date, p2p.date, card.date) as date,
+            COALESCE(b2b.amount, 0) + COALESCE(p2p.amount, 0) + COALESCE(card.amount, 0) as real_payment_volume
+        FROM b2b
+        FULL OUTER JOIN p2p USING (date)
+        FULL OUTER JOIN card USING (date)
+        where date is not null
+    )
 
 SELECT
     date_spine.date
@@ -211,6 +248,7 @@ SELECT
     , stablecoin_data.p2p_stablecoin_txns
     , stablecoin_data.p2p_stablecoin_dau
     , stablecoin_data.p2p_stablecoin_transfer_volume
+    , rpv_data.real_payment_volume as real_payment_volume
 
     -- Supply Data
     , issuance_data.issuance AS gross_emissions_native
@@ -258,10 +296,11 @@ LEFT JOIN solana_dex_volumes USING (date)
 LEFT JOIN jito_tips USING (date)
 LEFT JOIN supply_data USING (date)
 LEFT JOIN application_fees USING (date)
-LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
-LEFT JOIN net_emissions_holder_revenue on date_spine.date = net_emissions_holder_revenue.date
-LEFT JOIN stablecoin_fees_data on date_spine.date = stablecoin_fees_data.date
-LEFT JOIN protocol_datahub_data on date_spine.date = protocol_datahub_data.date
+LEFT JOIN avg_tx_value avg USING (date)
+LEFT JOIN net_emissions_holder_revenue USING (date)
+LEFT JOIN stablecoin_fees_data USING (date)
+LEFT JOIN protocol_datahub_data USING (date)
+LEFT JOIN rpv_data USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
