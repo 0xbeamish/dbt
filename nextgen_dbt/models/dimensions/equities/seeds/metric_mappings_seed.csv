@@ -1,312 +1,313 @@
-metric_key,metric_friendly_name,original_metric_name,source,company_ticker,metric_unit
-total_revenues,Total Revenues,total revenues,spglobal_capiq,,currency
-total_revenues,Total Revenues,total revenue,spglobal_capiq,,currency
-total_revenues_pct_chg,Total Revenues %Chg,total revenues %chg,spglobal_capiq,,percentage
-total_revenues_pct_chg,Total Revenues %Chg,total revenues % chg,spglobal_capiq,,percentage
-total_revenues_pct_chg,Total Revenues %Chg,total revenue %chg,spglobal_capiq,,percentage
-total_revenues_pct_chg,Total Revenues %Chg,revenue growth,spglobal_capiq,,percentage
-cost_of_sales,Cost of Sales,cost of sales,spglobal_capiq,,currency
-cost_of_sales,Cost of Sales,cost of goods sold,spglobal_capiq,,currency
-cost_of_sales,Cost of Sales,cost of goods sold total,spglobal_capiq,,currency
-cost_of_sales,Cost of Sales,cost of revenue,spglobal_capiq,,currency
-cost_of_sales,Cost of Sales,cogs,spglobal_capiq,,currency
-gross_profit,Gross Profit,gross profit,spglobal_capiq,,currency
-gross_profit,Gross Profit,gross income,spglobal_capiq,,currency
-gross_profit_margin,Gross Profit Margin,gross profit margin,spglobal_capiq,,percentage
-gross_profit_margin,Gross Profit Margin,gross margin,spglobal_capiq,,percentage
-sga_expenses,SG&A Expenses,selling general & administrative expenses,spglobal_capiq,,currency
-sga_expenses,SG&A Expenses,selling general and administrative expenses,spglobal_capiq,,currency
-sga_expenses,SG&A Expenses,selling general & admin expenses total,spglobal_capiq,,currency
-sga_expenses,SG&A Expenses,selling general & admin expenses,spglobal_capiq,,currency
-sga_expenses,SG&A Expenses,sg&a,spglobal_capiq,,currency
-sga_expenses,SG&A Expenses,sg&a expenses,spglobal_capiq,,currency
-sga_expenses,SG&A Expenses,sga,spglobal_capiq,,currency
-rd_expenses,R&D Expenses,research & development expenses,spglobal_capiq,,currency
-rd_expenses,R&D Expenses,research and development expenses,spglobal_capiq,,currency
-rd_expenses,R&D Expenses,research & development,spglobal_capiq,,currency
-rd_expenses,R&D Expenses,r&d expenses,spglobal_capiq,,currency
-rd_expenses,R&D Expenses,r&d,spglobal_capiq,,currency
-rd_expenses,R&D Expenses,research and development expense from footnotes,spglobal_capiq,,currency
-other_operating_expenses,Other Operating Expenses,other operating expenses,spglobal_capiq,,currency
-other_operating_expenses,Other Operating Expenses,other operating expense,spglobal_capiq,,currency
-other_operating_expenses,Other Operating Expenses,other operating expenses total,spglobal_capiq,,currency
-operating_profit,Operating Profit,operating profit,spglobal_capiq,,currency
-operating_profit,Operating Profit,operating income,spglobal_capiq,,currency
-operating_profit,Operating Profit,operating income (loss),spglobal_capiq,,currency
-operating_margin,Operating Margin,operating margin,spglobal_capiq,,percentage
-operating_margin,Operating Margin,operating profit margin,spglobal_capiq,,percentage
-interest_and_investment_income,Interest and Investment Income,interest and investment income,spglobal_capiq,,currency
-interest_and_investment_income,Interest and Investment Income,interest income,spglobal_capiq,,currency
-interest_and_investment_income,Interest and Investment Income,investment income,spglobal_capiq,,currency
-interest_expense,Interest Expense,interest expense,spglobal_capiq,,currency
-interest_expense,Interest Expense,interest expense total,spglobal_capiq,,currency
-interest_expense,Interest Expense,interest expense net,spglobal_capiq,,currency
-non_operating_income,Non-Operating Income,non-operating income,spglobal_capiq,,currency
-non_operating_income,Non-Operating Income,nonoperating income,spglobal_capiq,,currency
-non_operating_income,Non-Operating Income,other non-operating income,spglobal_capiq,,currency
-non_operating_income,Non-Operating Income,other non operating income (expenses),spglobal_capiq,,currency
-non_operating_income,Non-Operating Income,other income (expense),spglobal_capiq,,currency
-total_non_operating_income,Total Non-Operating Income,total non-operating income,spglobal_capiq,,currency
-total_non_operating_income,Total Non-Operating Income,total nonoperating income,spglobal_capiq,,currency
-total_non_operating_income,Total Non-Operating Income,non-operating income total,spglobal_capiq,,currency
-total_non_operating_income,Total Non-Operating Income,net interest expenses,spglobal_capiq,,currency
-income_before_taxes,Income Before Taxes,income before provision for income taxes,spglobal_capiq,,currency
-income_before_taxes,Income Before Taxes,income before taxes,spglobal_capiq,,currency
-income_before_taxes,Income Before Taxes,pretax income,spglobal_capiq,,currency
-income_before_taxes,Income Before Taxes,earnings before taxes,spglobal_capiq,,currency
-income_before_taxes,Income Before Taxes,ebt incl. unusual items,spglobal_capiq,,currency
-income_before_taxes,Income Before Taxes,ebt excl. unusual items,spglobal_capiq,,currency
-income_before_taxes,Income Before Taxes,ebt,spglobal_capiq,,currency
-provision_for_income_taxes,Provision for Income Taxes,provision for income taxes,spglobal_capiq,,currency
-provision_for_income_taxes,Provision for Income Taxes,income tax expense,spglobal_capiq,,currency
-provision_for_income_taxes,Provision for Income Taxes,income taxes,spglobal_capiq,,currency
-provision_for_income_taxes,Provision for Income Taxes,tax provision,spglobal_capiq,,currency
-consolidated_net_income,Consolidated Net Income,consolidated net income,spglobal_capiq,,currency
-consolidated_net_income,Consolidated Net Income,net income,spglobal_capiq,,currency
-consolidated_net_income,Consolidated Net Income,net income (loss),spglobal_capiq,,currency
-consolidated_net_income,Consolidated Net Income,net income - (is),spglobal_capiq,,currency
-consolidated_net_income,Consolidated Net Income,net income to company,spglobal_capiq,,currency
-consolidated_net_income,Consolidated Net Income,earnings from continuing operations,spglobal_capiq,,currency
-net_income_to_common,Net Income to Common,net income attributable to common shareholders,spglobal_capiq,,currency
-net_income_to_common,Net Income to Common,net income to common,spglobal_capiq,,currency
-net_income_to_common,Net Income to Common,net income available to common,spglobal_capiq,,currency
-net_income_to_common,Net Income to Common,net income to common incl extra items,spglobal_capiq,,currency
-net_income_to_common,Net Income to Common,net income to common excl. extra items,spglobal_capiq,,currency
-basic_eps,Basic EPS,basic eps,spglobal_capiq,,currency
-basic_eps,Basic EPS,basic earnings per share,spglobal_capiq,,currency
-basic_eps,Basic EPS,net eps - basic,spglobal_capiq,,currency
-basic_eps,Basic EPS,basic eps - continuing operations,spglobal_capiq,,currency
-diluted_eps,Diluted EPS,diluted eps,spglobal_capiq,,currency
-diluted_eps,Diluted EPS,diluted earnings per share,spglobal_capiq,,currency
-diluted_eps,Diluted EPS,net eps - diluted,spglobal_capiq,,currency
-diluted_eps,Diluted EPS,diluted eps - continuing operations,spglobal_capiq,,currency
-basic_shares_outstanding,Basic Shares Outstanding,basic weighted average shares outstanding,spglobal_capiq,,nominal
-basic_shares_outstanding,Basic Shares Outstanding,basic shares outstanding,spglobal_capiq,,nominal
-basic_shares_outstanding,Basic Shares Outstanding,weighted average shares outstanding - basic,spglobal_capiq,,nominal
-total_shares_outstanding,Total Shares Outstanding,total shares outstanding,spglobal_capiq,,nominal
-total_shares_outstanding,Total Shares Outstanding,shares outstanding,spglobal_capiq,,nominal
-diluted_shares_outstanding,Diluted Shares Outstanding,diluted weighted average shares outstanding,spglobal_capiq,,nominal
-diluted_shares_outstanding,Diluted Shares Outstanding,diluted shares outstanding,spglobal_capiq,,nominal
-diluted_shares_outstanding,Diluted Shares Outstanding,weighted average shares outstanding - diluted,spglobal_capiq,,nominal
-ebitda,EBITDA,ebitda,spglobal_capiq,,currency
-ebit,EBIT,ebit,spglobal_capiq,,currency
-effective_tax_rate,Effective Tax Rate,effective tax rate,spglobal_capiq,,percentage
-effective_tax_rate,Effective Tax Rate,effective tax rate - (ratio),spglobal_capiq,,percentage
-effective_tax_rate,Effective Tax Rate,tax rate,spglobal_capiq,,percentage
-volume_vpc,Volume (VPC),volume per customer,spglobal_capiq,WISE,currency
-take_rate,Take Rate,take rate,spglobal_capiq,WISE,percentage
-gross_margin,Gross Margin,gross margin,spglobal_capiq,WISE,percentage
-total_payment_volume,Total Payment Volume (TPV),total vol. - visa inc.,visible_alpha,V,currency
-take_rate,Take Rate,take rate as a % of total revenue,visible_alpha,V,percentage
-processed_transactions,Processed Transactions,processed transaction,visible_alpha,V,nominal
-other_revenues,Services Revenue,service revenues,visible_alpha,V,currency
-crossborder_volume_growth,Cross Border Volume Credit Card Growth Rate,cross-border volume cc growth rate,visible_alpha,V,percentage
-conversion_rate,Conversion Rate,loan funnel conversion rate,visible_alpha,UPST,percentage
-contribution_margin,Contribution Margin,contribution margin,visible_alpha,UPST,percentage
-loan_origination_volume,Loan Original Volume,transaction volume,visible_alpha,UPST,currency
-automated_approval_rate,Automated Approval Rate,% of fully automated loans,visible_alpha,UPST,percentage
-average_daily_volume,Average Daily Volume (ADV),total average daily volumes,visible_alpha,TW,currency
-variable_revenue_per_million,Variable Revenue Per Million,variable fees per million,visible_alpha,TW,currency
-adjusted_ebitda_margin,Adjusted EBITDA Margin,ebitda margin,visible_alpha,TW,percentage
-gross_payment_volume,Gross Payment Volume,gross payment volume (gpv),visible_alpha,TOST,currency
-annual_recurring_revenue,Annual Recurring Revenue,annual recurring revenue,visible_alpha,TOST,currency
-saas_arpu,SaaS ARPU,average revenue per location (arpu) - subscription,visible_alpha,TOST,currency
-fintech_gross_profit,Fintech Gross Profit,gross profit/(loss) - financial technology solutions,visible_alpha,TOST,currency
-gpv_square,GPV - Square,gpv - square,visible_alpha,XYZ,currency
-gpv_cash_app,GPV - Cash App,gpv - cash app,visible_alpha,XYZ,currency
-take_rate,Take Rate,take rate,visible_alpha,XYZ,percentage
-cash_app_gross_profit_alt,Cash App Gross Profit (alt),gross profit/(loss) - cash app,visible_alpha,XYZ,currency
-square_gross_profit_alt,Square Gross Profit (alt),gross profit/(loss) - square,visible_alpha,XYZ,currency
-mtac_cash_app,Monthly Transacting Active Customers - Cash App,monthly transacting active customers(mtac) - cash app,visible_alpha,XYZ,nominal
-ratings_billed_issuance,Ratings Billed Issuance,total revenue - ratings - transactions - operating,visible_alpha,SPGI,currency
-indices_revenue,Indices Revenue,indices - business segments - revenue,spglobal_capiq,SPGI,currency
-market_intelligence_subscription_revenue,Market Intelligence Subscription Revenue,total revenue - data & custom subscription - operating,visible_alpha,SPGI,currency
-adjusted_operating_margin,Adjusted Operating Margin,operating margin - operating,visible_alpha,SPGI,percentage
-free_cash_flow_conversion,Free Cash Flow Conversion,free cash flow,visible_alpha,SPGI,currency
-lending_contribution_profit,Lending Segment Contribution Profit,contribution profit/(loss) - lending - operating,visible_alpha,SOFI,currency
-financial_services_productivity,Financial Services Productivity Loop,contribution profit/(loss) - financial services,visible_alpha,SOFI,currency
-galileo_accounts,Galileo Accounts,total accounts - technology platform,visible_alpha,SOFI,nominal
+metric_key,metric_friendly_name,original_metric_name,source,company_ticker,unit,description
+total_revenues,Total Revenues,total revenues,spglobal_capiq,,currency,asdf
+total_revenues,Total Revenues,total revenue,spglobal_capiq,,currency,asdf
+total_revenues_pct_chg,Total Revenues %Chg,total revenues %chg,spglobal_capiq,,percentage,
+total_revenues_pct_chg,Total Revenues %Chg,total revenues % chg,spglobal_capiq,,percentage,
+total_revenues_pct_chg,Total Revenues %Chg,total revenue %chg,spglobal_capiq,,percentage,
+total_revenues_pct_chg,Total Revenues %Chg,revenue growth,spglobal_capiq,,percentage,
+cost_of_sales,Cost of Sales,cost of sales,spglobal_capiq,,currency,
+cost_of_sales,Cost of Sales,cost of goods sold,spglobal_capiq,,currency,
+cost_of_sales,Cost of Sales,cost of goods sold total,spglobal_capiq,,currency,
+cost_of_sales,Cost of Sales,cost of revenue,spglobal_capiq,,currency,
+cost_of_sales,Cost of Sales,cogs,spglobal_capiq,,currency,
+gross_profit,Gross Profit,gross profit,spglobal_capiq,,currency,
+gross_profit,Gross Profit,gross income,spglobal_capiq,,currency,
+gross_profit_margin,Gross Profit Margin,gross profit margin,spglobal_capiq,,percentage,
+gross_profit_margin,Gross Profit Margin,gross margin,spglobal_capiq,,percentage,
+sga_expenses,SG&A Expenses,selling general & administrative expenses,spglobal_capiq,,currency,
+sga_expenses,SG&A Expenses,selling general and administrative expenses,spglobal_capiq,,currency,
+sga_expenses,SG&A Expenses,selling general & admin expenses total,spglobal_capiq,,currency,
+sga_expenses,SG&A Expenses,selling general & admin expenses,spglobal_capiq,,currency,
+sga_expenses,SG&A Expenses,sg&a,spglobal_capiq,,currency,
+sga_expenses,SG&A Expenses,sg&a expenses,spglobal_capiq,,currency,
+sga_expenses,SG&A Expenses,sga,spglobal_capiq,,currency,
+rd_expenses,R&D Expenses,research & development expenses,spglobal_capiq,,currency,
+rd_expenses,R&D Expenses,research and development expenses,spglobal_capiq,,currency,
+rd_expenses,R&D Expenses,research & development,spglobal_capiq,,currency,
+rd_expenses,R&D Expenses,r&d expenses,spglobal_capiq,,currency,
+rd_expenses,R&D Expenses,r&d,spglobal_capiq,,currency,
+rd_expenses,R&D Expenses,research and development expense from footnotes,spglobal_capiq,,currency,
+other_operating_expenses,Other Operating Expenses,other operating expenses,spglobal_capiq,,currency,
+other_operating_expenses,Other Operating Expenses,other operating expense,spglobal_capiq,,currency,
+other_operating_expenses,Other Operating Expenses,other operating expenses total,spglobal_capiq,,currency,
+operating_profit,Operating Profit,operating profit,spglobal_capiq,,currency,
+operating_profit,Operating Profit,operating income,spglobal_capiq,,currency,
+operating_profit,Operating Profit,operating income (loss),spglobal_capiq,,currency,
+operating_margin,Operating Margin,operating margin,spglobal_capiq,,percentage,
+operating_margin,Operating Margin,operating profit margin,spglobal_capiq,,percentage,
+interest_and_investment_income,Interest and Investment Income,interest and investment income,spglobal_capiq,,currency,
+interest_and_investment_income,Interest and Investment Income,interest income,spglobal_capiq,,currency,
+interest_and_investment_income,Interest and Investment Income,investment income,spglobal_capiq,,currency,
+interest_expense,Interest Expense,interest expense,spglobal_capiq,,currency,
+interest_expense,Interest Expense,interest expense total,spglobal_capiq,,currency,
+interest_expense,Interest Expense,interest expense net,spglobal_capiq,,currency,
+non_operating_income,Non-Operating Income,non-operating income,spglobal_capiq,,currency,
+non_operating_income,Non-Operating Income,nonoperating income,spglobal_capiq,,currency,
+non_operating_income,Non-Operating Income,other non-operating income,spglobal_capiq,,currency,
+non_operating_income,Non-Operating Income,other non operating income (expenses),spglobal_capiq,,currency,
+non_operating_income,Non-Operating Income,other income (expense),spglobal_capiq,,currency,
+total_non_operating_income,Total Non-Operating Income,total non-operating income,spglobal_capiq,,currency,
+total_non_operating_income,Total Non-Operating Income,total nonoperating income,spglobal_capiq,,currency,
+total_non_operating_income,Total Non-Operating Income,non-operating income total,spglobal_capiq,,currency,
+total_non_operating_income,Total Non-Operating Income,net interest expenses,spglobal_capiq,,currency,
+income_before_taxes,Income Before Taxes,income before provision for income taxes,spglobal_capiq,,currency,
+income_before_taxes,Income Before Taxes,income before taxes,spglobal_capiq,,currency,
+income_before_taxes,Income Before Taxes,pretax income,spglobal_capiq,,currency,
+income_before_taxes,Income Before Taxes,earnings before taxes,spglobal_capiq,,currency,
+income_before_taxes,Income Before Taxes,ebt incl. unusual items,spglobal_capiq,,currency,
+income_before_taxes,Income Before Taxes,ebt excl. unusual items,spglobal_capiq,,currency,
+income_before_taxes,Income Before Taxes,ebt,spglobal_capiq,,currency,
+provision_for_income_taxes,Provision for Income Taxes,provision for income taxes,spglobal_capiq,,currency,
+provision_for_income_taxes,Provision for Income Taxes,income tax expense,spglobal_capiq,,currency,
+provision_for_income_taxes,Provision for Income Taxes,income taxes,spglobal_capiq,,currency,
+provision_for_income_taxes,Provision for Income Taxes,tax provision,spglobal_capiq,,currency,
+consolidated_net_income,Consolidated Net Income,consolidated net income,spglobal_capiq,,currency,
+consolidated_net_income,Consolidated Net Income,net income,spglobal_capiq,,currency,
+consolidated_net_income,Consolidated Net Income,net income (loss),spglobal_capiq,,currency,
+consolidated_net_income,Consolidated Net Income,net income - (is),spglobal_capiq,,currency,
+consolidated_net_income,Consolidated Net Income,net income to company,spglobal_capiq,,currency,
+consolidated_net_income,Consolidated Net Income,earnings from continuing operations,spglobal_capiq,,currency,
+net_income_to_common,Net Income to Common,net income attributable to common shareholders,spglobal_capiq,,currency,
+net_income_to_common,Net Income to Common,net income to common,spglobal_capiq,,currency,
+net_income_to_common,Net Income to Common,net income available to common,spglobal_capiq,,currency,
+net_income_to_common,Net Income to Common,net income to common incl extra items,spglobal_capiq,,currency,
+net_income_to_common,Net Income to Common,net income to common excl. extra items,spglobal_capiq,,currency,
+basic_eps,Basic EPS,basic eps,spglobal_capiq,,currency,
+basic_eps,Basic EPS,basic earnings per share,spglobal_capiq,,currency,
+basic_eps,Basic EPS,net eps - basic,spglobal_capiq,,currency,
+basic_eps,Basic EPS,basic eps - continuing operations,spglobal_capiq,,currency,
+diluted_eps,Diluted EPS,diluted eps,spglobal_capiq,,currency,
+diluted_eps,Diluted EPS,diluted earnings per share,spglobal_capiq,,currency,
+diluted_eps,Diluted EPS,net eps - diluted,spglobal_capiq,,currency,
+diluted_eps,Diluted EPS,diluted eps - continuing operations,spglobal_capiq,,currency,
+basic_shares_outstanding,Basic Shares Outstanding,basic weighted average shares outstanding,spglobal_capiq,,nominal,
+basic_shares_outstanding,Basic Shares Outstanding,basic shares outstanding,spglobal_capiq,,nominal,
+basic_shares_outstanding,Basic Shares Outstanding,weighted average shares outstanding - basic,spglobal_capiq,,nominal,
+total_shares_outstanding,Total Shares Outstanding,total shares outstanding,spglobal_capiq,,nominal,
+total_shares_outstanding,Total Shares Outstanding,shares outstanding,spglobal_capiq,,nominal,
+diluted_shares_outstanding,Diluted Shares Outstanding,diluted weighted average shares outstanding,spglobal_capiq,,nominal,
+diluted_shares_outstanding,Diluted Shares Outstanding,diluted shares outstanding,spglobal_capiq,,nominal,
+diluted_shares_outstanding,Diluted Shares Outstanding,weighted average shares outstanding - diluted,spglobal_capiq,,nominal,
+ebitda,EBITDA,ebitda,spglobal_capiq,,currency,
+ebitda,EBITDA,ebitda,visible_alpha,,currency,
+ebit,EBIT,ebit,spglobal_capiq,,currency,
+effective_tax_rate,Effective Tax Rate,effective tax rate,spglobal_capiq,,percentage,
+effective_tax_rate,Effective Tax Rate,effective tax rate - (ratio),spglobal_capiq,,percentage,
+effective_tax_rate,Effective Tax Rate,tax rate,spglobal_capiq,,percentage,
+volume_vpc,Volume (VPC),volume per customer,spglobal_capiq,WISE,currency,
+take_rate,Take Rate,take rate,spglobal_capiq,WISE,percentage,
+gross_margin,Gross Margin,gross margin,spglobal_capiq,WISE,percentage,
+total_payment_volume,Total Payment Volume (TPV),total vol. - visa inc.,visible_alpha,V,currency,
+take_rate,Take Rate,take rate as a % of total revenue,visible_alpha,V,percentage,
+processed_transactions,Processed Transactions,processed transaction,visible_alpha,V,nominal,
+other_revenues,Services Revenue,service revenues,visible_alpha,V,currency,
+crossborder_volume_growth,Cross Border Volume Credit Card Growth Rate,cross-border volume cc growth rate,visible_alpha,V,percentage,
+conversion_rate,Conversion Rate,loan funnel conversion rate,visible_alpha,UPST,percentage,
+contribution_margin,Contribution Margin,contribution margin,visible_alpha,UPST,percentage,
+loan_origination_volume,Loan Original Volume,transaction volume,visible_alpha,UPST,currency,
+automated_approval_rate,Automated Approval Rate,% of fully automated loans,visible_alpha,UPST,percentage,
+average_daily_volume,Average Daily Volume (ADV),total average daily volumes,visible_alpha,TW,currency,
+variable_revenue_per_million,Variable Revenue Per Million,variable fees per million,visible_alpha,TW,currency,
+adjusted_ebitda_margin,Adjusted EBITDA Margin,ebitda margin,visible_alpha,TW,percentage,
+gross_payment_volume,Gross Payment Volume,gross payment volume (gpv),visible_alpha,TOST,currency,
+annual_recurring_revenue,Annual Recurring Revenue,annual recurring revenue,visible_alpha,TOST,currency,
+saas_arpu,SaaS ARPU,average revenue per location (arpu) - subscription,visible_alpha,TOST,currency,
+fintech_gross_profit,Fintech Gross Profit,gross profit/(loss) - financial technology solutions,visible_alpha,TOST,currency,
+gpv_square,GPV - Square,gpv - square,visible_alpha,XYZ,currency,
+gpv_cash_app,GPV - Cash App,gpv - cash app,visible_alpha,XYZ,currency,
+take_rate,Take Rate,take rate,visible_alpha,XYZ,percentage,
+cash_app_gross_profit_alt,Cash App Gross Profit (alt),gross profit/(loss) - cash app,visible_alpha,XYZ,currency,
+square_gross_profit_alt,Square Gross Profit (alt),gross profit/(loss) - square,visible_alpha,XYZ,currency,
+mtac_cash_app,Monthly Transacting Active Customers - Cash App,monthly transacting active customers(mtac) - cash app,visible_alpha,XYZ,nominal,
+ratings_billed_issuance,Ratings Billed Issuance,total revenue - ratings - transactions - operating,visible_alpha,SPGI,currency,
+indices_revenue,Indices Revenue,indices - business segments - revenue,spglobal_capiq,SPGI,currency,
+market_intelligence_subscription_revenue,Market Intelligence Subscription Revenue,total revenue - data & custom subscription - operating,visible_alpha,SPGI,currency,
+adjusted_operating_margin,Adjusted Operating Margin,operating margin - operating,visible_alpha,SPGI,percentage,
+free_cash_flow_conversion,Free Cash Flow Conversion,free cash flow,visible_alpha,SPGI,currency,
+lending_contribution_profit,Lending Segment Contribution Profit,contribution profit/(loss) - lending - operating,visible_alpha,SOFI,currency,
+financial_services_productivity,Financial Services Productivity Loop,contribution profit/(loss) - financial services,visible_alpha,SOFI,currency,
+galileo_accounts,Galileo Accounts,total accounts - technology platform,visible_alpha,SOFI,nominal,
 tangible_book_value_growth,Tangible Book Value Growth,"tangible book value, 1 yr. growth %",spglobal_capiq,SOFI,percentage
-total_subscriber_count,Total Subscriber Count,active subscribers,visible_alpha,SEZL,nominal
-active_merchants,Active Merchants,unique merchants shopped at by consumers,visible_alpha,SEZL,nominal
-customer_subscription_revenue,Customer Subscription Revenue,subscription revenue,visible_alpha,SEZL,currency
-gmv,GMV (Gross Merchandise Value),gmv,visible_alpha,SEZL,currency
-net_income,Net Income,net income - (is),spglobal_capiq,SEZL,currency
-net_new_assets,Net New Assets,core net new client assets,visible_alpha,SCHW,currency
-net_interest_margin,Net Interest Margin (NIM),net interest margin,visible_alpha,SCHW,percentage
-client_cash_sweep_balances,Client Cash Sweep Balances,transactional sweep cash,visible_alpha,SCHW,currency
-tier_1_capital_ratio,Bank Tier 1 Capital Ratio,tier 1 capital ratio,visible_alpha,SCHW,percentage
-admin_asset_mgmt_fees,Asset Management and Admin Fees,asset management and administration fees,visible_alpha,SCHW,currency
-net_new_arr,Net New ARR,net new arr,visible_alpha,S,currency
-gross_margin,Gross Margin,gross margin,visible_alpha,S,percentage
+total_subscriber_count,Total Subscriber Count,active subscribers,visible_alpha,SEZL,nominal,
+active_merchants,Active Merchants,unique merchants shopped at by consumers,visible_alpha,SEZL,nominal,
+customer_subscription_revenue,Customer Subscription Revenue,subscription revenue,visible_alpha,SEZL,currency,
+gmv,GMV (Gross Merchandise Value),gmv,visible_alpha,SEZL,currency,
+net_income,Net Income,net income - (is),spglobal_capiq,SEZL,currency,
+net_new_assets,Net New Assets,core net new client assets,visible_alpha,SCHW,currency,
+net_interest_margin,Net Interest Margin (NIM),net interest margin,visible_alpha,SCHW,percentage,
+client_cash_sweep_balances,Client Cash Sweep Balances,transactional sweep cash,visible_alpha,SCHW,currency,
+tier_1_capital_ratio,Bank Tier 1 Capital Ratio,tier 1 capital ratio,visible_alpha,SCHW,percentage,
+admin_asset_mgmt_fees,Asset Management and Admin Fees,asset management and administration fees,visible_alpha,SCHW,currency,
+net_new_arr,Net New ARR,net new arr,visible_alpha,S,currency,
+gross_margin,Gross Margin,gross margin,visible_alpha,S,percentage,
 rule_of_40,Rule of 40,"rule of 40, revenue growth + operating margin",visible_alpha,S,percentage
-annual_recurring_revenue,Annual Recurring Revenue,annualized recurring revenue (arr),visible_alpha,S,currency
-operating_margin,Operating Margin,operating margin,visible_alpha,S,percentage
-closed_loan_volume,Closed Loan Volume,closed loan origination volume,visible_alpha,RKT,currency
-gain_on_sale_margin,Gain On Sale Margin,gain on sale margin,visible_alpha,RKT,percentage
-servicing_portfolio_upb,Servicing Portfolio UPB,ending servicing portfolio balance,visible_alpha,RKT,currency
-purchase_market_share,Purchase Market Share,rocket market share,visible_alpha,RKT,percentage
-tpv_branded,TPV - Branded,tpv - branded,visible_alpha,PYPL,currency
-tpv_venmo,TPV - Venmo,tpv - venmo,visible_alpha,PYPL,currency
-total_tpv,Total Payment Volume (TPV),total payment volume (tpv),visible_alpha,PYPL,currency
-transaction_margin_pct,Transaction Margin %,transaction margin,visible_alpha,PYPL,percentage
-active_accounts_consumer,Active Accounts - Consumer,active customer accounts - consumer,visible_alpha,PYPL,nominal
-active_accounts_merchant,Active Accounts - Merchant,active customer accounts - merchant,visible_alpha,PYPL,nominal
+annual_recurring_revenue,Annual Recurring Revenue,annualized recurring revenue (arr),visible_alpha,S,currency,
+operating_margin,Operating Margin,operating margin,visible_alpha,S,percentage,
+closed_loan_volume,Closed Loan Volume,closed loan origination volume,visible_alpha,RKT,currency,
+gain_on_sale_margin,Gain On Sale Margin,gain on sale margin,visible_alpha,RKT,percentage,
+servicing_portfolio_upb,Servicing Portfolio UPB,ending servicing portfolio balance,visible_alpha,RKT,currency,
+purchase_market_share,Purchase Market Share,rocket market share,visible_alpha,RKT,percentage,
+tpv_branded,TPV - Branded,tpv - branded,visible_alpha,PYPL,currency,
+tpv_venmo,TPV - Venmo,tpv - venmo,visible_alpha,PYPL,currency,
+total_tpv,Total Payment Volume (TPV),total payment volume (tpv),visible_alpha,PYPL,currency,
+transaction_margin_pct,Transaction Margin %,transaction margin,visible_alpha,PYPL,percentage,
+active_accounts_consumer,Active Accounts - Consumer,active customer accounts - consumer,visible_alpha,PYPL,nominal,
+active_accounts_merchant,Active Accounts - Merchant,active customer accounts - merchant,visible_alpha,PYPL,nominal,
 rule_of_40_score,Rule of 40 Score,"rule of 40, revenue growth + ebitda margin",visible_alpha,PLTR,percentage
-total_customers,Total Customers,total customers,visible_alpha,PLTR,nominal
-free_cash_flow,Free Cash Flow,free cash flow (fcf),visible_alpha,PLTR,currency
-total_dea_value,Total Deal Value,total deal value,visible_alpha,PLTR,currency
-data_center_revenue,Data Center Revenue,revenue - data center,visible_alpha,NVDA,currency
-gross_margin,Gross Margin,gross profit margin %,spglobal_capiq,NVDA,percentage
-networking_revenue,Networking Revenue,revenue - networking,visible_alpha,NVDA,currency
-free_cash_flow_margin,Free Cash Flow Margin,fcf margin,visible_alpha,NVDA,percentage
-compute_revenue,Compute Revenue,revenue - compute,visible_alpha,NVDA,currency
-active_customers,Active Customers,active customers,visible_alpha,NU,nominal
-credit_portfolio_interest_earning,Credit Portfolio Interest-Earning,interest earning portfolio (iep),visible_alpha,NU,currency
-efficiency_ratio,Efficiency Ratio,efficiency ratio,visible_alpha,NU,percentage
-subscription_related_revenue,Subscription Related Revenue,subscription related revenue,visible_alpha,NDAQ,currency
-market_data,Market Data,market data,visible_alpha,NDAQ,currency
-technology_solutions_revenue,Technology Solutions Revenue,technology solutions - business segments - revenue,spglobal_capiq,NDAQ,currency
-financial_technology_revenue,Financial Technology Revenue,financial technology - business segments - revenue,spglobal_capiq,NDAQ,currency
-ebitda_margin,EBITDA Margin,ebitda margin %,spglobal_capiq,NDAQ,percentage
-bitcoin_holdings,Bitcoin Holdings (Total BTC),total btc owned,visible_alpha,MSTR,nominal
-btc_yield,BTC Yield,btc yield,visible_alpha,MSTR,percentage
-subscription_revenue,Subscription Revenue,revenue - subscriptions services,visible_alpha,MSTR,currency
-subscription_billings,Subscription Billings,billings - subscription services,visible_alpha,MSTR,currency
-azure_growth_cc,Azure Growth (cc),revenue - azure and other cloud services - cc growth,visible_alpha,MSFT,percentage
-commercial_cloud_gross_margin,Commercial Cloud Gross Margin,gross margin - commercial cloud,visible_alpha,MSFT,percentage
-m365_copilot_revenue,M365 Copilot Revenue,revenue - microsoft 365 copilot,visible_alpha,MSFT,currency
-m365_copilot_seats,M365 Copilot Seats,seat - microsoft 365 copilot,visible_alpha,MSFT,nominal
-intelligent_cloud_operating_income,Intelligent Cloud Operating Income,intelligent cloud - business segments - operating income,spglobal_capiq,MSFT,currency
-capex,Capital Expenditures,capital expenditures,visible_alpha,MSFT,currency
-copilot_revenue,Microsoft 365 Copilot Revenue,revenue - microsoft 365 copilot,visible_alpha,MSFT,currency
-comission_per_million,Commission Per Million,average transaction fee per million - transaction fees,visible_alpha,MKTX,currency
-information_services_revenue,Information Services Revenue,information services,visible_alpha,MKTX,currency
-free_cash_flow,Free Cash Flow,free cash flow,visible_alpha,MKTX,currency
-gmv,Gross Merchandise Volume (GMV),gmv,visible_alpha,MELI,currency
-tpv,Total Payment Volume (TPV),tpv,visible_alpha,MELI,currency
-credit_portfolio,Credit Portfolio,credit portfolio,visible_alpha,MELI,currency
-commerce_take_rate,Commerce Take Rate,take rate - commerce,visible_alpha,MELI,percentage
-fintech_take_rate,Fintech Take Rate,fintech take rate,visible_alpha,MELI,nominal
-hash_rate,Hash Rate,ending hash rate installed capacity (eh/s),visible_alpha,MARA,percentage
-bitcoin_production,Bitcoin Production,bitcoin mined,visible_alpha,MARA,nominal
-gross_dollar_volume,Gross Dollar Volume (GDV),total gdv - worldwide,visible_alpha,MA,currency
-crossborder_volume_fees,Cross Border Volume Fees,cross border volume fees,visible_alpha,MA,currency
-switched_transactions,Switched Transactions,switched transactions,visible_alpha,MA,nominal
-vas_revenue,Value-Added Services & Solutions,net revenue - value-added services and solutions,visible_alpha,MA,currency
-rebates_incentives,Rebates & Incentives,rebates and incentives,visible_alpha,MA,currency
-marketplace_origination_volume,Marketplace Origination Volume,marketplace originations,visible_alpha,LC,currency
-net_interest_income,Net Interest Income,net interest income,visible_alpha,LC,currency
-pre_provision_net_revenue,Pre-Provision Net Revenue,pre tax pre provision income,visible_alpha,LC,currency
-capital_ratio,Capital Ratio (CET1),cet1 capital ratio,visible_alpha,LC,percentage
-gmv,GMV (Gross Merchandise Value),gmv,visible_alpha,KLAR,currency
-credit_loss_rate,Credit Loss Rate,provision for credit losses,visible_alpha,KLAR,currency
-pay_in_4_volume,Pay-in-4 Volume,gmv - pay later,visible_alpha,KLAR,currency
-marketing_revenue,Marketing Revenue,sales and marketing,visible_alpha,KLAR,currency
-adj_operating_income,Adj. Operating Income,operating income/(loss) - operating,visible_alpha,KLAR,currency
-daily_average_revenue_trades,Daily Average Revenue Trades,daily average revenue trades - (darts'),spglobal_capiq,IBKR,currency
-total_accounts,Total Accounts,total accounts,visible_alpha,IBKR,nominal
-customer_equity,Customer equity,customer equity,visible_alpha,IBKR,currency
-net_interest_margin,Net Interest Margin,net interest margin,visible_alpha,IBKR,percentage
-commission_per_dart,Commission per DART,commission per dart,visible_alpha,IBKR,nominal
-net_funded_accounts,Net Cumulative Funded Accounts,net funded customers,visible_alpha,HOOD,nominal
-auc,Assets Under Custody (AUC),total assets under custody,visible_alpha,HOOD,currency
-gold_subscribers,Gold Subscribers,gold subscribers,visible_alpha,HOOD,nominal
-net_interest_revenue,Net Interest Revenue,net interest income,visible_alpha,HOOD,currency
-crypto_notional_volume,Crypto Notional Volume,total trading volume - crypto,visible_alpha,HOOD,currency
-merchant_solutions_revenue,Merchant Solutions Revenue,merchant solutions - business segments - revenue,spglobal_capiq,GPN,currency
-issuer_solutions_revenue,Issuer Solutions Revenue,issuer solutions - business segments - revenue,spglobal_capiq,GPN,currency
-adjusted_operating_margin,Adjusted Operating Margin,operating margin,visible_alpha,GPN,percentage
-transaction_volume,Transaction Volume,total transaction volume - merchant services,visible_alpha,GPN,currency
-free_cash_flow,Free Cash Flow,free cash flow,visible_alpha,GPN,currency
-google_cloud_revenue,Google Cloud Revenue,google cloud - business segments - revenue,spglobal_capiq,GOOGL,currency
-google_cloud_operating_margin,Google Cloud Operating Margin,operating margin - cloud solutions,visible_alpha,GOOGL,percentage
-search_other_revenue,Search & Other Revenue,google search & other revenue,visible_alpha,GOOGL,currency
-traffic_acquisition_costs,Traffic Acquisition Costs (TAC),traffic acquisition costs (tac),visible_alpha,GOOGL,currency
-capex,Capital Expenditures,capital expenditures,visible_alpha,GOOGL,currency
-trading_volume,Trading Volume,total volume,visible_alpha,GEMI,currency
-assets_on_platform,Assets On Platform,assets on platform,visible_alpha,GEMI,currency
-staking_aum,Staking AUM,staking balance,visible_alpha,GEMI,currency
-trading_volume,Trading Volume,total volume,visible_alpha,FRGE,currency
-net_take_rate,Net Take Rate,net take rate,visible_alpha,FRGE,percentage
-custody_assets,Custody Assets,assets under custody,visible_alpha,FRGE,currency
-placement_fees,Placement Fees,placement fees,visible_alpha,FRGE,currency
-total_revenue,Total Revenue,total revenues,spglobal_capiq,FRGE,currency
-funded_accounts,Funded Accounts,funded accounts,visible_alpha,ETOR,nominal
-total_commissions,Total Commissions,effective fee rate - etoro,visible_alpha,ETOR,percentage
-assets_under_admin,Assets Under Administration,assets under administration (aua),visible_alpha,ETOR,currency
-net_trading_contribution,Net Trading Contribution,net trading contribution,visible_alpha,ETOR,currency
-mups,Monthly Unique Payers (MUPs),monthly unique players,visible_alpha,DKNG,nominal
-arpmup,Average Rev Per MUP (ARPMUP),average revenue per monthly unique players,visible_alpha,DKNG,currency
-take_rate,Sportsbook Hold GGR(%),sportsbook hold ggr,visible_alpha,DKNG,percentage
-sportsbook_net_gaming_revenue,Sportsbook net gaming revenue,sportsbook ngr,visible_alpha,DKNG,currency
-igaming_net_gaming_revenue,iGaming net gaming revenue,igaming ngr,visible_alpha,DKNG,currency
-monthly_transacting_members,Monthly Transacting Members,monthly transacting members (mtm),visible_alpha,DAVE,nominal
-extracash_origination_volume,Extracash Origination Volume,extracash origination volume,visible_alpha,DAVE,currency
-arpu,ARPU (Average Revenue Per User),average revenue per transacting member,visible_alpha,DAVE,currency
-operating_ebitda,Operating EBITDA,ebitda - operating,visible_alpha,DAVE,currency
-annual_recurring_revenue,Annual Recurring Revenue,arr - ending,visible_alpha,CRWD,currency
-module_adoption_5_plus,Module Adoption (Deals with 5+ Modules),customers with 5+ cloud module subscriptions,visible_alpha,CRWD,nominal
-free_cash_flow_margin,Free Cash Flow Margin,fcf margin,visible_alpha,CRWD,percentage
-magic_number,Magic Number (Sales Efficiency),magic number,visible_alpha,CRWD,currency
-net_dollar_retention,Net Dollar Retention,retention rate - net,visible_alpha,CRWD,percentage
-digital_assets_volume,Digital asset marketplace - Volume,digital asset marketplace - volume,visible_alpha,FIGR,currency
-consumer_loan_volume,Consumer loan marketplace - Volume,consumer loan marketplace - volume,visible_alpha,FIGR,currency
-branded_volume,Figure branded - Volume,figure branded - volume,visible_alpha,FIGR,currency
-average_take_rate,Average take rate (%),average take rate,visible_alpha,FIGR,percentage
-partner_volume,Partner branded - Volume,partner branded - volume,visible_alpha,FIGR,currency
-active_members,Active Members,active members (m#),visible_alpha,CHYM,nominal
-total_revenue_platform,Total revenue - Platform,total revenue - platform,visible_alpha,CHYM,currency
-total_purchase_volume_payment,Total purchase volume - Payment,total purchase volume - payment,visible_alpha,CHYM,nominal
-take_rate,Take Rate on Payment Volume,take rate - payment,visible_alpha,CHYM,percentage
-arpu,Average Revenue per Active Member,arpam - annualized,visible_alpha,CHYM,currency
+total_customers,Total Customers,total customers,visible_alpha,PLTR,nominal,
+free_cash_flow,Free Cash Flow,free cash flow (fcf),visible_alpha,PLTR,currency,
+total_dea_value,Total Deal Value,total deal value,visible_alpha,PLTR,currency,
+data_center_revenue,Data Center Revenue,revenue - data center,visible_alpha,NVDA,currency,
+gross_margin,Gross Margin,gross profit margin %,spglobal_capiq,NVDA,percentage,
+networking_revenue,Networking Revenue,revenue - networking,visible_alpha,NVDA,currency,
+free_cash_flow_margin,Free Cash Flow Margin,fcf margin,visible_alpha,NVDA,percentage,
+compute_revenue,Compute Revenue,revenue - compute,visible_alpha,NVDA,currency,
+active_customers,Active Customers,active customers,visible_alpha,NU,nominal,
+credit_portfolio_interest_earning,Credit Portfolio Interest-Earning,interest earning portfolio (iep),visible_alpha,NU,currency,
+efficiency_ratio,Efficiency Ratio,efficiency ratio,visible_alpha,NU,percentage,
+subscription_related_revenue,Subscription Related Revenue,subscription related revenue,visible_alpha,NDAQ,currency,
+market_data,Market Data,market data,visible_alpha,NDAQ,currency,
+technology_solutions_revenue,Technology Solutions Revenue,technology solutions - business segments - revenue,spglobal_capiq,NDAQ,currency,
+financial_technology_revenue,Financial Technology Revenue,financial technology - business segments - revenue,spglobal_capiq,NDAQ,currency,
+ebitda_margin,EBITDA Margin,ebitda margin %,spglobal_capiq,NDAQ,percentage,
+bitcoin_holdings,Bitcoin Holdings (Total BTC),total btc owned,visible_alpha,MSTR,nominal,
+btc_yield,BTC Yield,btc yield,visible_alpha,MSTR,percentage,
+subscription_revenue,Subscription Revenue,revenue - subscriptions services,visible_alpha,MSTR,currency,
+subscription_billings,Subscription Billings,billings - subscription services,visible_alpha,MSTR,currency,
+azure_growth_cc,Azure Growth (cc),revenue - azure and other cloud services - cc growth,visible_alpha,MSFT,percentage,
+commercial_cloud_gross_margin,Commercial Cloud Gross Margin,gross margin - commercial cloud,visible_alpha,MSFT,percentage,
+m365_copilot_revenue,M365 Copilot Revenue,revenue - microsoft 365 copilot,visible_alpha,MSFT,currency,
+m365_copilot_seats,M365 Copilot Seats,seat - microsoft 365 copilot,visible_alpha,MSFT,nominal,
+intelligent_cloud_operating_income,Intelligent Cloud Operating Income,intelligent cloud - business segments - operating income,spglobal_capiq,MSFT,currency,
+capex,Capital Expenditures,capital expenditures,visible_alpha,MSFT,currency,
+copilot_revenue,Microsoft 365 Copilot Revenue,revenue - microsoft 365 copilot,visible_alpha,MSFT,currency,
+comission_per_million,Commission Per Million,average transaction fee per million - transaction fees,visible_alpha,MKTX,currency,
+information_services_revenue,Information Services Revenue,information services,visible_alpha,MKTX,currency,
+free_cash_flow,Free Cash Flow,free cash flow,visible_alpha,MKTX,currency,
+gmv,Gross Merchandise Volume (GMV),gmv,visible_alpha,MELI,currency,
+tpv,Total Payment Volume (TPV),tpv,visible_alpha,MELI,currency,
+credit_portfolio,Credit Portfolio,credit portfolio,visible_alpha,MELI,currency,
+commerce_take_rate,Commerce Take Rate,take rate - commerce,visible_alpha,MELI,percentage,
+fintech_take_rate,Fintech Take Rate,fintech take rate,visible_alpha,MELI,nominal,
+hash_rate,Hash Rate,ending hash rate installed capacity (eh/s),visible_alpha,MARA,percentage,
+bitcoin_production,Bitcoin Production,bitcoin mined,visible_alpha,MARA,nominal,
+gross_dollar_volume,Gross Dollar Volume (GDV),total gdv - worldwide,visible_alpha,MA,currency,
+crossborder_volume_fees,Cross Border Volume Fees,cross border volume fees,visible_alpha,MA,currency,
+switched_transactions,Switched Transactions,switched transactions,visible_alpha,MA,nominal,
+vas_revenue,Value-Added Services & Solutions,net revenue - value-added services and solutions,visible_alpha,MA,currency,
+rebates_incentives,Rebates & Incentives,rebates and incentives,visible_alpha,MA,currency,
+marketplace_origination_volume,Marketplace Origination Volume,marketplace originations,visible_alpha,LC,currency,
+net_interest_income,Net Interest Income,net interest income,visible_alpha,LC,currency,
+pre_provision_net_revenue,Pre-Provision Net Revenue,pre tax pre provision income,visible_alpha,LC,currency,
+capital_ratio,Capital Ratio (CET1),cet1 capital ratio,visible_alpha,LC,percentage,
+gmv,GMV (Gross Merchandise Value),gmv,visible_alpha,KLAR,currency,
+credit_loss_rate,Credit Loss Rate,provision for credit losses,visible_alpha,KLAR,currency,
+pay_in_4_volume,Pay-in-4 Volume,gmv - pay later,visible_alpha,KLAR,currency,
+marketing_revenue,Marketing Revenue,sales and marketing,visible_alpha,KLAR,currency,
+adj_operating_income,Adj. Operating Income,operating income/(loss) - operating,visible_alpha,KLAR,currency,
+daily_average_revenue_trades,Daily Average Revenue Trades,daily average revenue trades - (darts'),spglobal_capiq,IBKR,currency,
+total_accounts,Total Accounts,total accounts,visible_alpha,IBKR,nominal,
+customer_equity,Customer equity,customer equity,visible_alpha,IBKR,currency,
+net_interest_margin,Net Interest Margin,net interest margin,visible_alpha,IBKR,percentage,
+commission_per_dart,Commission per DART,commission per dart,visible_alpha,IBKR,nominal,
+net_funded_accounts,Net Cumulative Funded Accounts,net funded customers,visible_alpha,HOOD,nominal,
+auc,Assets Under Custody (AUC),total assets under custody,visible_alpha,HOOD,currency,
+gold_subscribers,Gold Subscribers,gold subscribers,visible_alpha,HOOD,nominal,
+net_interest_revenue,Net Interest Revenue,net interest income,visible_alpha,HOOD,currency,
+crypto_notional_volume,Crypto Notional Volume,total trading volume - crypto,visible_alpha,HOOD,currency,
+merchant_solutions_revenue,Merchant Solutions Revenue,merchant solutions - business segments - revenue,spglobal_capiq,GPN,currency,
+issuer_solutions_revenue,Issuer Solutions Revenue,issuer solutions - business segments - revenue,spglobal_capiq,GPN,currency,
+adjusted_operating_margin,Adjusted Operating Margin,operating margin,visible_alpha,GPN,percentage,
+transaction_volume,Transaction Volume,total transaction volume - merchant services,visible_alpha,GPN,currency,
+free_cash_flow,Free Cash Flow,free cash flow,visible_alpha,GPN,currency,
+google_cloud_revenue,Google Cloud Revenue,google cloud - business segments - revenue,spglobal_capiq,GOOGL,currency,
+google_cloud_operating_margin,Google Cloud Operating Margin,operating margin - cloud solutions,visible_alpha,GOOGL,percentage,
+search_other_revenue,Search & Other Revenue,google search & other revenue,visible_alpha,GOOGL,currency,
+traffic_acquisition_costs,Traffic Acquisition Costs (TAC),traffic acquisition costs (tac),visible_alpha,GOOGL,currency,
+capex,Capital Expenditures,capital expenditures,visible_alpha,GOOGL,currency,
+trading_volume,Trading Volume,total volume,visible_alpha,GEMI,currency,
+assets_on_platform,Assets On Platform,assets on platform,visible_alpha,GEMI,currency,
+staking_aum,Staking AUM,staking balance,visible_alpha,GEMI,currency,
+trading_volume,Trading Volume,total volume,visible_alpha,FRGE,currency,
+net_take_rate,Net Take Rate,net take rate,visible_alpha,FRGE,percentage,
+custody_assets,Custody Assets,assets under custody,visible_alpha,FRGE,currency,
+placement_fees,Placement Fees,placement fees,visible_alpha,FRGE,currency,
+total_revenue,Total Revenue,total revenues,spglobal_capiq,FRGE,currency,
+funded_accounts,Funded Accounts,funded accounts,visible_alpha,ETOR,nominal,
+total_commissions,Total Commissions,effective fee rate - etoro,visible_alpha,ETOR,percentage,
+assets_under_admin,Assets Under Administration,assets under administration (aua),visible_alpha,ETOR,currency,
+net_trading_contribution,Net Trading Contribution,net trading contribution,visible_alpha,ETOR,currency,
+mups,Monthly Unique Payers (MUPs),monthly unique players,visible_alpha,DKNG,nominal,
+arpmup,Average Rev Per MUP (ARPMUP),average revenue per monthly unique players,visible_alpha,DKNG,currency,
+take_rate,Sportsbook Hold GGR(%),sportsbook hold ggr,visible_alpha,DKNG,percentage,
+sportsbook_net_gaming_revenue,Sportsbook net gaming revenue,sportsbook ngr,visible_alpha,DKNG,currency,
+igaming_net_gaming_revenue,iGaming net gaming revenue,igaming ngr,visible_alpha,DKNG,currency,
+monthly_transacting_members,Monthly Transacting Members,monthly transacting members (mtm),visible_alpha,DAVE,nominal,
+extracash_origination_volume,Extracash Origination Volume,extracash origination volume,visible_alpha,DAVE,currency,
+arpu,ARPU (Average Revenue Per User),average revenue per transacting member,visible_alpha,DAVE,currency,
+operating_ebitda,Operating EBITDA,ebitda - operating,visible_alpha,DAVE,currency,
+annual_recurring_revenue,Annual Recurring Revenue,arr - ending,visible_alpha,CRWD,currency,
+module_adoption_5_plus,Module Adoption (Deals with 5+ Modules),customers with 5+ cloud module subscriptions,visible_alpha,CRWD,nominal,
+free_cash_flow_margin,Free Cash Flow Margin,fcf margin,visible_alpha,CRWD,percentage,
+magic_number,Magic Number (Sales Efficiency),magic number,visible_alpha,CRWD,currency,
+net_dollar_retention,Net Dollar Retention,retention rate - net,visible_alpha,CRWD,percentage,
+digital_assets_volume,Digital asset marketplace - Volume,digital asset marketplace - volume,visible_alpha,FIGR,currency,
+consumer_loan_volume,Consumer loan marketplace - Volume,consumer loan marketplace - volume,visible_alpha,FIGR,currency,
+branded_volume,Figure branded - Volume,figure branded - volume,visible_alpha,FIGR,currency,
+average_take_rate,Average take rate (%),average take rate,visible_alpha,FIGR,percentage,
+partner_volume,Partner branded - Volume,partner branded - volume,visible_alpha,FIGR,currency,
+active_members,Active Members,active members (m#),visible_alpha,CHYM,nominal,
+total_revenue_platform,Total revenue - Platform,total revenue - platform,visible_alpha,CHYM,currency,
+total_purchase_volume_payment,Total purchase volume - Payment,total purchase volume - payment,visible_alpha,CHYM,nominal,
+take_rate,Take Rate on Payment Volume,take rate - payment,visible_alpha,CHYM,percentage,
+arpu,Average Revenue per Active Member,arpam - annualized,visible_alpha,CHYM,currency,
 usdc_circulation,USDC Circulation,"usdc in circulation, end of period",visible_alpha,CRCL,currency
-reserve_interest_income,Reserve Interest Income,reserve income,visible_alpha,CRCL,currency
-gross_profit,Gross Profit,gross profit/(loss),visible_alpha,CRCL,currency
+reserve_interest_income,Reserve Interest Income,reserve income,visible_alpha,CRCL,currency,
+gross_profit,Gross Profit,gross profit/(loss),visible_alpha,CRCL,currency,
 usdc_on_platform,USDC on Platform (Velocity),"crcl usdc on platform, end of period",visible_alpha,CRCL,currency
-bitcoin_mined,Bitcoin Mined,bitcoin mined,visible_alpha,CORZ,nominal
-hash_rate,Hash Rate,corz ending hash rate (eh/sec) - digital assets self mined,visible_alpha,CORZ,nominal
-hpc_ai_hosting_revenue,HPC/AI Hosting Revenue,revenue - high-performance compute(hpc) services,visible_alpha,CORZ,currency
-subscription_services_revenue,Subscription & Services Revenue,subscription and services revenue,visible_alpha,COIN,currency
-institutional_trading_volume,Institutional Trading Volume,institutional trading volume,visible_alpha,COIN,currency
-usdc_stablecoin_revenue,USDC Stablecoin Revenue,stablecoin revenue,visible_alpha,COIN,currency
-adj_ebitda_margin,Adj. EBITDA Margin,adjusted ebitda margin,visible_alpha,COIN,percentage
-options_adv,Options ADV,average daily volume - options,visible_alpha,CBOE,currency
-access_and_capacity_fees,Access and Capacity Fees,access and capacity fees,visible_alpha,CBOE,currency
-global_fx_volume,Global FX Volume,volume - global fx,visible_alpha,CBOE,currency
-revenue_per_contract,Revenue Per Contract,revenue per contract - options,visible_alpha,CBOE,currency
-total_volume_index_options,Total Volume (Index Options),total volume - index options,visible_alpha,CBOE,currency
-gmv,GMV (Gross Merchandise Value),gmv,visible_alpha,AFRM,currency
-rltc,Revenue Less Transaction Costs (RLTC),revenue less transaction costs,visible_alpha,AFRM,currency
-active_consumers,Active Consumers,active consumers,visible_alpha,AFRM,nominal
-transactions_per_consumer,Transactions per Active Consumer,transaction per active consumer,visible_alpha,AFRM,nominal
-take_rate,Take Rate as % of GMV,take rate,visible_alpha,AFRM,percentage
-processed_volume,Processed Volume,total processed volume,visible_alpha,ADYEY,currency
-net_revenue,Net Revenue,total net revenue,visible_alpha,ADYEY,currency
-ebitda_margin,EBITDA Margin %,ebitda margin %,spglobal_capiq,ADYEY,percentage
-net_take_rate,Net Take Rate,net take rate,visible_alpha,ADYEY,percentage
-gross_revenue,Gross Revenue,gross revenue,visible_alpha,ADYEY,currency
-ebitda,EBITDA,ebitda,spglobal_capiq,MARA,currency
-ebitda_margin,EBITDA Margin %,ebitda margin %,spglobal_capiq,TOST,percentage
-commercial_revenue_us,Commercial Revenue (US),total revenue - united states - commercial,visible_alpha,PLTR,currency
-usdc_minted,USDC Minted,usdc minted,visible_alpha,CRCL,currency
-net_consumer_loan_marketplace_revenue,Net Consumer Loan Marketplace Revenue,net consumer loan marketplace revenue,visible_alpha,FIGR,currency
-active_customers,Active Customers,active customers,visible_alpha,WISE,nominal
-net_income_interest,Net Income Interest,total revenue - net interest income,visible_alpha,WISE,currency
-total_revenue_data_analytics,Total Revenue (Data & Analytics),total revenue - data & analytics,visible_alpha,LSE,currency
-revenue_capital_markets,Revenue (Capital Markets),revenue - capital markets,visible_alpha,LSE,currency
-revenue_post_trade,Revenue (Post Trade incl. NTI),revenue - post trade (including nti),visible_alpha,LSE,currency
-gross_profit,Gross Profit,gross profit,visible_alpha,LSE,currency
-operating_ebitda,Operating EBITDA,ebitda - operating,visible_alpha,LSE,currency
-total_future_revenue,Total Future Revenue,total future revenue,visible_alpha,ICE,currency
+bitcoin_mined,Bitcoin Mined,bitcoin mined,visible_alpha,CORZ,nominal,
+hash_rate,Hash Rate,corz ending hash rate (eh/sec) - digital assets self mined,visible_alpha,CORZ,nominal,
+hpc_ai_hosting_revenue,HPC/AI Hosting Revenue,revenue - high-performance compute(hpc) services,visible_alpha,CORZ,currency,
+subscription_services_revenue,Subscription & Services Revenue,subscription and services revenue,visible_alpha,COIN,currency,
+institutional_trading_volume,Institutional Trading Volume,institutional trading volume,visible_alpha,COIN,currency,
+usdc_stablecoin_revenue,USDC Stablecoin Revenue,stablecoin revenue,visible_alpha,COIN,currency,
+adj_ebitda_margin,Adj. EBITDA Margin,adjusted ebitda margin,visible_alpha,COIN,percentage,
+options_adv,Options ADV,average daily volume - options,visible_alpha,CBOE,currency,
+access_and_capacity_fees,Access and Capacity Fees,access and capacity fees,visible_alpha,CBOE,currency,
+global_fx_volume,Global FX Volume,volume - global fx,visible_alpha,CBOE,currency,
+revenue_per_contract,Revenue Per Contract,revenue per contract - options,visible_alpha,CBOE,currency,
+total_volume_index_options,Total Volume (Index Options),total volume - index options,visible_alpha,CBOE,currency,
+gmv,GMV (Gross Merchandise Value),gmv,visible_alpha,AFRM,currency,
+rltc,Revenue Less Transaction Costs (RLTC),revenue less transaction costs,visible_alpha,AFRM,currency,
+active_consumers,Active Consumers,active consumers,visible_alpha,AFRM,nominal,
+transactions_per_consumer,Transactions per Active Consumer,transaction per active consumer,visible_alpha,AFRM,nominal,
+take_rate,Take Rate as % of GMV,take rate,visible_alpha,AFRM,percentage,
+processed_volume,Processed Volume,total processed volume,visible_alpha,ADYEY,currency,
+net_revenue,Net Revenue,total net revenue,visible_alpha,ADYEY,currency,
+ebitda_margin,EBITDA Margin %,ebitda margin %,spglobal_capiq,ADYEY,percentage,
+net_take_rate,Net Take Rate,net take rate,visible_alpha,ADYEY,percentage,
+gross_revenue,Gross Revenue,gross revenue,visible_alpha,ADYEY,currency,
+ebitda,EBITDA,ebitda,spglobal_capiq,MARA,currency,
+ebitda_margin,EBITDA Margin %,ebitda margin %,spglobal_capiq,TOST,percentage,
+commercial_revenue_us,Commercial Revenue (US),total revenue - united states - commercial,visible_alpha,PLTR,currency,
+usdc_minted,USDC Minted,usdc minted,visible_alpha,CRCL,currency,
+net_consumer_loan_marketplace_revenue,Net Consumer Loan Marketplace Revenue,net consumer loan marketplace revenue,visible_alpha,FIGR,currency,
+active_customers,Active Customers,active customers,visible_alpha,WISE,nominal,
+net_income_interest,Net Income Interest,total revenue - net interest income,visible_alpha,WISE,currency,
+total_revenue_data_analytics,Total Revenue (Data & Analytics),total revenue - data & analytics,visible_alpha,LSE,currency,
+revenue_capital_markets,Revenue (Capital Markets),revenue - capital markets,visible_alpha,LSE,currency,
+revenue_post_trade,Revenue (Post Trade incl. NTI),revenue - post trade (including nti),visible_alpha,LSE,currency,
+gross_profit,Gross Profit,gross profit,visible_alpha,LSE,currency,
+operating_ebitda,Operating EBITDA,ebitda - operating,visible_alpha,LSE,currency,
+total_future_revenue,Total Future Revenue,total future revenue,visible_alpha,ICE,currency,
 net_cash_equities_options,Net Cash Equities & Options,"cash equities & options, net",visible_alpha,ICE,currency
-total_revenues_less_transaction_expenses_exchanges,Total Revenues Less Transaction Expenses (Exchanges),total revenues less transaction expenses - exchanges,visible_alpha,ICE,currency
-total_revenue_fids,Total Revenue (FIDS),total revenue - fids,visible_alpha,ICE,currency
-total_mortgage_technology_revenues,Total Mortgage Technology Revenues,total mortgage technology revenues,visible_alpha,ICE,currency
-total_revenue,Total Revenue,total revenue,visible_alpha,CME,currency
-total_expenses,Total Expenses,total expenses,visible_alpha,CME,currency
-operating_income_divided_loss,Operating Income / Loss,operating income/(loss),visible_alpha,CME,currency
-operating_income_divided_loss_minus_operating,Operating Income / Loss - Operating,operating income/(loss) - operating,visible_alpha,CME,currency
-net_income_divided_loss,Net Income / Loss,net income/(loss),visible_alpha,CME,currency
-total_shares_outstanding,Total Shares Outstanding,Total Common Shares Outstanding,spglobal_capiq,,nominal
-total_debt,Total Debt,Total Debt,spglobal_capiq,,currency
+total_revenues_less_transaction_expenses_exchanges,Total Revenues Less Transaction Expenses (Exchanges),total revenues less transaction expenses - exchanges,visible_alpha,ICE,currency,
+total_revenue_fids,Total Revenue (FIDS),total revenue - fids,visible_alpha,ICE,currency,
+total_mortgage_technology_revenues,Total Mortgage Technology Revenues,total mortgage technology revenues,visible_alpha,ICE,currency,
+total_revenue,Total Revenue,total revenue,visible_alpha,CME,currency,
+total_expenses,Total Expenses,total expenses,visible_alpha,CME,currency,
+operating_income_divided_loss,Operating Income / Loss,operating income/(loss),visible_alpha,CME,currency,
+operating_income_divided_loss_minus_operating,Operating Income / Loss - Operating,operating income/(loss) - operating,visible_alpha,CME,currency,
+net_income_divided_loss,Net Income / Loss,net income/(loss),visible_alpha,CME,currency,
+total_shares_outstanding,Total Shares Outstanding,Total Common Shares Outstanding,spglobal_capiq,,nominal,
+total_debt,Total Debt,Total Debt,spglobal_capiq,,currency,

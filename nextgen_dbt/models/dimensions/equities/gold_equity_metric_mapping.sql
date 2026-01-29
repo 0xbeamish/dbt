@@ -32,5 +32,6 @@ select
     lower(original_metric_name) as original_metric_name_lower,
     source,
     company_ticker,
-    unit
+    unit,
+    description
 from {{ ref('metric_mappings_seed') }}
