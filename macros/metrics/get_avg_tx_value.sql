@@ -63,19 +63,21 @@ native_transfers as (
         WITH transfers as (
             {% if chain == "tron" %}
                 select
-                    block_timestamp,
+                    datetime as block_timestamp,
                     block_number,
                     transaction_hash as tx_hash,
-                    unique_id as index,
-                    from_address,
-                    to_address,
-                    amount
-                from tron_allium.assets.trx_token_transfers t1
-                where to_address != from_address
-                    and lower(to_address) != lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq') -- Burn address of tron
-                    and lower(from_address) != lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq')
+                    transaction_index as index,
+                    coalesce(trx_from_address, trx_owner_address) as from_address,
+                    coalesce(trx_to_address, trx_contract_address) as to_address,
+                    value as amount
+                from sonarx_tron.tron_share.transactions t1
+                where trx_from_address != trx_to_address
+                and lower(trx_to_address) not in (lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq'), lower('T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb')) -- Burn address of tron
+                and lower(trx_from_address) not in (lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq'), lower('T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'))
+                and token_address = '0xtrooooooooooooooooooooooooooooooooooooon'
+                and contract_type = 'TransferContract' 
                     {% if is_incremental() %}
-                        and block_timestamp >= (
+                        and datetime >= (
                             select dateadd('day', -3, max(this.date))
                             from {{ this }} as this
                         )

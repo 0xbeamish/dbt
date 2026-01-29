@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        unique_key=["tx_hash", "index"],
+        unique_key=["tx_hash", "from_address", "to_address", "amount"],
     )
 }}
 

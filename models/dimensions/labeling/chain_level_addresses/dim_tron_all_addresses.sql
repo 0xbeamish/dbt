@@ -8,10 +8,10 @@
 }}
 
 WITH source_data AS (
-    SELECT from_address, to_address, receipt_contract_address, _updated_at as last_updated
-    FROM tron_allium.raw.transactions
+    SELECT coalesce(trx_from_address, trx_owner_address) as from_address, trx_to_address as to_address, trx_contract_address as receipt_contract_address, coalesce(date_updated, date_created) as last_updated
+    FROM  sonarx_tron.tron_share.transactions
     {% if is_incremental() %}
-        WHERE _updated_at > (SELECT MAX(last_updated) FROM {{ this }})
+        WHERE coalesce(date_updated, date_created) > (SELECT MAX(last_updated) FROM {{ this }})
     {% endif %}
 ),
 union_data AS (

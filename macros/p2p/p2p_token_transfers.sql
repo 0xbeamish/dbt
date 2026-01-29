@@ -1,16 +1,19 @@
 {% macro p2p_token_transfers(chain) %}
-with
-    {% if chain == "near" %}
-        distinct_peer_address as (
-            select address
-            from {{ ref("dim_" ~ chain ~ "_eoa_addresses") }}
+    WITH {% if chain == "near" %}
+        distinct_peer_address AS (
+            SELECT
+                address
+            FROM
+                {{ ref(
+                    "dim_" ~ chain ~ "_eoa_addresses"
+                ) }}
         ),
-        transfers as (
-            select
+        transfers AS (
+            SELECT
                 block_timestamp,
-                block_id as block_number,
+                block_id AS block_number,
                 tx_hash,
-                ez_token_transfers_id as index,
+                ez_token_transfers_id AS INDEX,
                 from_address,
                 to_address,
                 coalesce(amount_raw_precise/pow(10, t5.decimals), 0) as amount,
@@ -223,28 +226,61 @@ with
                         )
                     {% endif %}
             {% elif chain == "tron" %}
+                with chain_prices as (
+                    select date as date, contract_address, decimals, symbol, shifted_token_price_usd as price
+                    from {{ ref("fact_coingecko_token_date_adjusted_gold") }}
+                    inner join {{ ref('dim_coingecko_token_map')}}
+                        on coingecko_id = coingecko_token_id
+                    where
+                        chain = 'tron'
+                        and date < dateadd(day, -1, to_date(sysdate()))
+                    union
+                    select dateadd('day', -1, to_date(sysdate())) as date, contract_address, decimals, symbol, token_current_price as price
+                    from {{ ref("fact_coingecko_token_realtime_data") }}
+                    inner join {{ ref('dim_coingecko_token_map')}}
+                        on token_id = coingecko_token_id
+                    where chain = 'tron'
+                    union
+                    select to_date(sysdate()) as date, contract_address, decimals, symbol, token_current_price as price
+                    from {{ ref("fact_coingecko_token_realtime_data") }}
+                    inner join {{ ref('dim_coingecko_token_map')}}
+                        on token_id = coingecko_token_id
+                    where chain = 'tron'
+                ),
+                prices as (
+                    select 
+                        date,
+                        contract_address,
+                        max(decimals) as decimals,
+                        max(symbol) as symbol,
+                        max(price) as price
+                    from chain_prices
+                    group by date, contract_address
+                )
                 select
-                    block_timestamp,
-                    block_number,
-                    transaction_hash as tx_hash,
-                    unique_id as index,
-                    from_address,
-                    to_address,
-                    amount,
-                    token_address,
-                    usd_amount as amount_usd
-                from tron_allium.assets.trc20_token_transfers
-                where to_address != from_address
-                    and lower(to_address) != lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq')
-                    and lower(from_address) != lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq')
-                    and not lower(to_address) in (select lower(contract_address) from distinct_contracts)
-                    and not lower(from_address) in (select lower(contract_address) from distinct_contracts)
-                    {% if is_incremental() %}
-                        and block_timestamp >= (
-                            select dateadd('day', -3, max(block_timestamp))
-                            from {{ this }}
-                        )
-                    {% endif %}
+                    t.block_number,
+                    t.datetime::timestampntz as block_timestamp,
+                    CONCAT('0x', t.transaction_hash) as tx_hash,
+                    t.transaction_index as index,
+                    t.trx_from_address as from_address,
+                    t.trx_to_address as to_address,
+                    t.value as amount,
+                    t.token_address,
+                    t.value * coalesce(prices.price, 0) as amount_usd
+                    -- value_usd as amount_usd
+                from sonarx_tron.tron_share.token_transfers as t
+                left join prices on lower(t.token_address) = lower(prices.contract_address) and to_date(datetime::timestampntz) = prices.date
+                where trx_to_address != trx_from_address
+                and lower(trx_to_address) not in (lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq'), lower('T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb')) 
+                and lower(trx_from_address) not in (lower('TMerfyf1KwvKeszfVoLH3PEJH52fC2DENq'), lower('T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'))
+                and not lower(trx_to_address) in (select lower(contract_address) from distinct_contracts)
+                and not lower(trx_from_address) in (select lower(contract_address) from distinct_contracts)
+                {% if is_incremental() %}
+                    and datetime::timestampntz >= (
+                        select dateadd('day', -3, max(block_timestamp))
+                        from {{ this }}
+                    )
+                {% endif %}
             {% endif %}
         )
     {% endif %}
@@ -266,5 +302,4 @@ with
             from {{ this }}
         )
     {% endif %}
-
 {% endmacro %}
