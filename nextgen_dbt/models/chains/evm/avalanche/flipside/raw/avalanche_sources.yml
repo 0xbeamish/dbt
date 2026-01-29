@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: AVALANCHE_FLIPSIDE
+    database: avalanche_flipside
+    schema: core
+    description: "Flipside Avalanche C-Chain core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from Avalanche"
+      - name: fact_transactions
+        description: "Raw transaction data from Avalanche"
+      - name: fact_traces
+        description: "Raw internal transaction traces from Avalanche"
+      - name: fact_blocks
+        description: "Raw block data from Avalanche"

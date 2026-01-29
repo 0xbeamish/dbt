@@ -5,3 +5,4 @@ abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ET
 plasma,evm,eip155,9745,eip155:9745,XPL,18,layer-1,smart-contracts,plasma,,XPL,18,plasma,,,,Plasma,https://plasmascan.to,TRUE,FALSE,FALSE,FALSE,TRUE,0xbeamish
 hyperevm,evm,eip155,999,eip155:999,HYPE,18,layer-1,smart-contracts,hyperliquid,,HYPE,18,hyperliquid,,,,HyperEVM,https://hyperevmscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala
 bsc,evm,eip155,56,eip155:56,BNB,18,layer-1,smart-contracts,binancecoin,4,BNB,18,binancecoin,,,,BNB Smart Chain,https://bscscan.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
+avalanche,evm,eip155,43114,eip155:43114,AVAX,18,layer-1,smart-contracts,avalanche-2,6,AVAX,18,avalanche-2,,,,Avalanche,https://snowtrace.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers

@@ -2,6 +2,80 @@
 
 Systematically migrate a blockchain from the legacy `models/staging/<chain>` location to the nextgen medallion architecture in `nextgen_dbt/models/chains/evm/<chain>/<provider>/`.
 
+---
+
+## Environment Setup (DO THIS FIRST!)
+
+Before running any SQL or dbt commands, set up your environment:
+
+### Step 0.1: Initialize Environment
+
+```bash
+# 1. Navigate to the dbt root directory
+cd ~/dbt
+
+# 2. Run syncenv and ALLOW dropping the dev schema (press 'y')
+source syncenv
+# When prompted "Would you like to drop your dev schema?", answer 'y'
+
+# 3. Navigate to nextgen_dbt for all dbt commands
+cd nextgen_dbt
+```
+
+**All dbt commands in this guide should be run from `~/dbt/nextgen_dbt/`**
+
+### Step 0.2: Running SQL Queries
+
+After running `source syncenv` once, you have two options for executing SQL:
+
+**Option A: SnowSQL CLI**
+```bash
+# Connect to Snowflake
+snowsql -a <account> -u <username>
+
+# Run queries directly
+SELECT * FROM <CHAIN>_FLIPSIDE.CORE.fact_blocks LIMIT 10;
+```
+
+**Option B: Python Script with Snowflake Connector**
+```python
+import snowflake.connector
+import os
+
+conn = snowflake.connector.connect(
+    user=os.environ['SNOWFLAKE_USER'],
+    password=os.environ['SNOWFLAKE_PASSWORD'],
+    account=os.environ['SNOWFLAKE_ACCOUNT'],
+    warehouse='NEXT_GEN_XL',
+    database='RAW',
+    schema='PUBLIC'
+)
+
+cursor = conn.cursor()
+cursor.execute("SELECT * FROM BSC_FLIPSIDE.CORE.fact_blocks LIMIT 10")
+for row in cursor:
+    print(row)
+```
+
+**Tip:** Use Python scripts for schema discovery queries (DESCRIBE TABLE, SHOW TABLES) to save query results for analysis.
+
+### Step 0.3: Environment Verification
+
+Verify your environment is correctly set up:
+
+```bash
+# Check you're in the right directory
+pwd  # Should show ~/dbt/nextgen_dbt
+
+# Verify dbt can connect
+dbt debug
+
+# Verify Snowflake access
+snowsql -q "SELECT CURRENT_USER(), CURRENT_ROLE(), CURRENT_WAREHOUSE();"
+```
+
+---
+
 ## Overview
 
 This workflow guides you through migrating a chain's core data pipeline (blocks, transactions, events/logs, traces) from the legacy dbt structure to the new medallion architecture (RAW → BRONZE → SILVER → GOLD).
@@ -41,6 +115,83 @@ Read the legacy model files to determine the data provider. Look for patterns li
 | **Flipside** | Ethereum | `nextgen_dbt/models/chains/evm/ethereum/flipside/` |
 | **Dune** | Kaia | `nextgen_dbt/models/chains/evm/kaia/dune/` |
 | **Goldsky** | Plasma or Abstract | `nextgen_dbt/models/chains/evm/plasma/goldsky/` or `nextgen_dbt/models/chains/evm/abstract/goldsky/` |
+
+### Step 1.3.5: Identify Tack-In Files for Core Datasets (CRITICAL!)
+
+**Goal:** Identify any supplementary data files that must be combined with the four core datasets (blocks, transactions, events, traces) to make them complete.
+
+**What are tack-in files?**
+
+Tack-in files are supplementary datasets that get UNIONed or merged with core data to fill gaps. Not all chains have them - some chains are "pure" with complete data directly from the source.
+
+**Example: Ethereum Genesis Transactions**
+
+Ethereum has `raw_ethereum_genesis_transactions.sql` which contains 8,893 initial ETH allocations from launch day (July 29, 2015). These are NOT in Flipside's `fact_transactions` table, so they flow through:
+- RAW: `raw_ethereum_genesis_transactions.sql` → extracts from parquet
+- Bronze: `bronze_ethereum_genesis_transactions.sql` → applies transformations
+- Silver: `silver_ethereum_transactions.sql` → UNIONs genesis with regular transactions
+
+**Search for tack-in files:**
+
+```bash
+# List all legacy files
+ls -la models/staging/<chain>/
+
+# Search for patterns that suggest tack-in data
+grep -l "genesis\|backfill\|historical\|pre_launch\|airdrop\|initial" models/staging/<chain>/*.sql
+```
+
+**Common tack-in patterns:**
+
+| Core Dataset | Potential Tack-In Files | Why Needed |
+|--------------|------------------------|------------|
+| **Transactions** | Genesis allocations, pre-mine distributions, historical corrections | Initial token distributions not in transaction logs |
+| **Blocks** | Genesis block data | Block 0 metadata may be special |
+| **Events** | Pre-deployment events, migration events | Events from before current indexer coverage |
+| **Traces** | Genesis traces, internal transaction backfills | Call traces for genesis activity |
+
+**Check nextgen reference for tack-ins:**
+
+```bash
+# See if reference chain has tack-in files
+ls nextgen_dbt/models/chains/evm/ethereum/flipside/raw/
+ls nextgen_dbt/models/chains/evm/ethereum/flipside/bronze/
+```
+
+**Document tack-in requirements:**
+
+```markdown
+## Tack-In Files for <chain>
+
+### Transactions:
+- [ ] Genesis transactions needed? (Check if block 0 allocations exist in source)
+- [ ] Historical backfills needed?
+- [ ] Source: <parquet file / manual seed / other>
+
+### Blocks:
+- [ ] Genesis block special handling?
+
+### Events:
+- [ ] Pre-deployment events?
+
+### Traces:
+- [ ] Genesis traces?
+
+### Conclusion:
+- Chain is PURE (no tack-ins needed) ☐
+- Chain requires tack-ins: <list files> ☐
+```
+
+**If tack-ins are needed:**
+1. Identify the source data (parquet, seed file, manual entry)
+2. Create RAW layer model to extract tack-in data
+3. Create Bronze layer model to transform tack-in data (matching core schema)
+4. Modify Silver layer to UNION tack-in with core data
+5. Follow Ethereum's pattern: only include tack-ins on `--full-refresh`, skip on incremental
+
+**If no tack-ins needed:**
+
+Most chains are "pure" - proceed directly with core migration. Document that no tack-ins were identified.
 
 ### Step 1.4: Verify Source Access and Schema (CRITICAL - Do This FIRST!)
 
@@ -229,8 +380,8 @@ For columns that exist in target but NOT in reference, either:
 ### Step 2.2: Build the Dimension Table
 
 ```bash
-cd ~/dbt/nextgen_dbt
-source ../syncenv  # Answer 'n' to keep dev schema
+# Ensure environment is set up (see Step 0.1)
+# Run from ~/dbt/nextgen_dbt
 
 # Load seed
 dbt seed --select chains_seed
@@ -474,8 +625,8 @@ If this fails, fix schema alignment in Silver layer.
 ### Step 6.1: Build Each Layer
 
 ```bash
-cd ~/dbt/nextgen_dbt
-source ../syncenv
+# Ensure environment is set up (see Step 0.1)
+# Run from ~/dbt/nextgen_dbt
 
 # Build each layer incrementally
 dbt run --select chains.evm.<chain>.raw.* --vars '{"test_mode": true}'
@@ -581,6 +732,86 @@ Use web search to identify unknown contract addresses:
 grep -i "<address>" nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv
 ```
 
+### Step 7.5.5: Verify Protocol Codes Exist in protocols_seed.csv (CRITICAL!)
+
+**Every `protocol_code` used in protocol_contracts_seed.csv must exist in protocols_seed.csv.**
+
+**Before adding contracts, check if the protocol exists:**
+
+```bash
+# Get all unique protocol_codes you plan to add
+# For each protocol_code, check if it exists:
+grep "^<protocol_code>," nextgen_dbt/models/dimensions/protocols/seeds/protocols_seed.csv
+```
+
+**If the protocol does NOT exist, you must add it:**
+
+1. **Research the protocol using web search:**
+   - Official website
+   - CoinGecko ID (for tokens)
+   - DefiLlama protocol ID
+   - X/Twitter handle
+   - GitHub repository
+   - Protocol type and category
+
+2. **Add to protocols_seed.csv with these required fields:**
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `protocol_code` | Lowercase snake_case identifier | `abracadabra` |
+| `protocol_name` | Display name | `Abracadabra Money` |
+| `protocol_name_clean` | Snake_case clean name | `abracadabra_money` |
+| `aliases` | JSON array of alternative names | `["Abracadabra", "MIM", "SPELL"]` |
+| `protocol_type` | Type of protocol | `defi_app`, `token`, `infrastructure` |
+| `category_code` | Category | `defi`, `stablecoin`, `bridge`, `asset_management` |
+| `subcategory_code` | Subcategory | `lending`, `dex`, `tokenized_treasury` |
+| `coingecko_id` | CoinGecko identifier | `spell-token` |
+| `is_visible` | Visibility flag | `TRUE` |
+| `token_symbol` | Token symbol if applicable | `spell` |
+| `description` | Brief description | `Omnichain DeFi lending platform...` |
+| `website_url` | Official website | `https://abracadabra.money/` |
+| `x_handle` | X/Twitter handle | `https://x.com/MaboroshiHeroes` |
+| `source_system` | Source identifier | `<chain>_migration` |
+| `updated_by` | Your identifier | `<chain>_migration` |
+
+**Example protocol entry:**
+
+```csv
+abracadabra,Abracadabra Money,abracadabra_money,"[""Abracadabra Money"", ""MIM"", ""SPELL""]",defi_app,defi,lending,spell-token,,,TRUE,spell,,"Omnichain DeFi lending platform that uses interest-bearing tokens as collateral to mint Magic Internet Money (MIM).",https://abracadabra.money/,,https://x.com/MaboroshiHeroes,,,,,avalanche_migration,"{""external_ids"": {""coingecko"": ""spell-token"", ""defillama"": ""abracadabra""}}",avalanche_migration
+```
+
+**Common protocol types by contract category:**
+
+| Contract Type | Likely Protocol Type | Example |
+|---------------|---------------------|---------|
+| Stablecoin token | `token` or `defi_app` | Circle (USDC), Tether (USDT) |
+| Wrapped native | `token` | WETH, WAVAX |
+| Bridge | `infrastructure` | Ava Labs, Wormhole |
+| Tokenized treasury | `defi_app` | VanEck, WisdomTree |
+| DeFi protocol | `defi_app` | Abracadabra, Avant |
+| Meme token | `token` | Mu Inu |
+
+**For unknown/unidentified protocols:**
+
+If you cannot identify the protocol behind a contract:
+1. Add `unknown` as the protocol_code
+2. Use `Unknown Protocol` as the name
+3. Set `is_visible=FALSE`
+4. Add a description explaining it's a placeholder
+
+**Rebuild protocols dimension after adding:**
+
+```bash
+# Ensure environment is set up (see Step 0.1)
+# Run from ~/dbt/nextgen_dbt
+
+# Reload seed
+dbt seed --select protocols_seed --full-refresh
+
+# Rebuild dimension
+dbt run --select +gold_protocols_metadata --full-refresh
+```
+
 ### Step 7.6: Add Contracts to Protocol Contracts Seed
 
 **File:** `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`
@@ -617,8 +848,8 @@ circle,ethereum,evm,0x55fe002aeff02f77364de339a1292923a15844b8,treasury,reserve,
 After adding contracts:
 
 ```bash
-cd ~/dbt/nextgen_dbt
-source ../syncenv
+# Ensure environment is set up (see Step 0.1)
+# Run from ~/dbt/nextgen_dbt
 
 # Reload seed
 dbt seed --select protocol_contracts_seed --full-refresh
@@ -648,6 +879,9 @@ Include in your PR:
 - Row count comparisons
 - Any special handling required
 - Post-merge dbt commands
+- Link to migration report: `documentation/migration_reports/<chain>_migration_report.md`
+
+**Note:** The full migration report is created in Phase 11. Update the PR description to link to it.
 
 ---
 
@@ -787,3 +1021,246 @@ TODO: Add detailed guidance for:
 - Legacy comparison test setup and tuning
 - Test coverage requirements per layer
 -->
+
+---
+
+## Phase 10: Specialty Model Inventory & Tracking (Post-Core)
+
+**After completing core model migration**, inventory ALL remaining legacy models for visibility and future migration planning.
+
+**Important distinction:**
+- **Tack-in files** (Step 1.3.5): Data that completes core datasets (genesis transactions, backfills) → migrated WITH core models
+- **Specialty models** (this phase): Analytical models built ON TOP of core data (stablecoin transfers, bridge flows) → migrated SEPARATELY
+
+### Step 10.1: Inventory All Legacy Models
+
+List all files in the legacy folder that were NOT migrated:
+
+```bash
+ls -la models/staging/<chain>/
+```
+
+Categorize into specialty model types:
+
+| Category | File Patterns | Nextgen Dependency | Migration Notes |
+|----------|--------------|-------------------|-----------------|
+| **Stablecoin** | `*_stablecoin_transfers.sql`, `*_stablecoin_contracts.sql`, `*_stablecoin_metrics_*.sql`, `*_stablecoin_balances.sql`, `*_premint_addresses.sql` | `gold_protocol_contracts` | Separate stablecoin workflow |
+| **Bridge** | `*_bridge_transfers.sql`, `*_bridge_flows.sql`, `*_bridge_*.sql` | Bridge addresses in seed | Separate bridge workflow |
+| **P2P Transfers** | `*_p2p_*.sql` | Stablecoin + token models | Depends on transfer models |
+| **Token Transfers** | `*_token_transfers.sql`, `*_token_unlocks_*.sql` | `gold_protocol_contracts` | Generic ERC20 logic |
+| **Balances** | `*_address_balances*.sql`, `*_daily_balances.sql`, `*_current_balances.sql` | Token transfers | Separate balances workflow |
+| **Staking/Validators** | `*_amount_staked_*.sql`, `*_validator_rewards_*.sql` | Chain-specific | May not have nextgen equivalent |
+| **Supply/Issuance** | `*_issuance_*.sql`, `*_circulating_supply_*.sql` | Chain-specific | May integrate with chain metadata |
+| **DEX/DeFi** | `*_dex_volumes.sql`, `*_nft_trading_*.sql` | Protocol-specific | Separate DeFi workflow |
+| **Dimensions** | `dim_<chain>_*.sql` | Various | May migrate to nextgen dimensions |
+| **Tests** | `_test_*.yml` | Model migration | Update after models migrate |
+
+### Step 10.2: Stablecoin Model Migration Checklist
+
+If the chain has stablecoin models (`*_stablecoin_*.sql`):
+
+- [ ] All stablecoin contract addresses added to `protocol_contracts_seed.csv` (Phase 7)
+- [ ] Premint/treasury addresses added to `protocol_contracts_seed.csv`
+- [ ] `dbt seed --select protocol_contracts_seed --full-refresh` run
+- [ ] `dbt run --select +gold_protocol_contracts` run
+- [ ] Verify: `SELECT * FROM GOLD.PROTOCOL_CONTRACTS.protocol_contracts WHERE chain = '<chain>' AND asset_class = 'stablecoin';`
+
+**Then use the stablecoin migration workflow** (separate skill/documentation).
+
+### Step 10.3: Bridge Model Migration Checklist
+
+If the chain has bridge models (`*_bridge_*.sql`):
+
+- [ ] All bridge contract addresses added to `protocol_contracts_seed.csv` (Phase 7)
+- [ ] Bridge direction (inbound/outbound/bidirectional) documented
+- [ ] Destination chain identified
+- [ ] `protocol_contracts_seed.csv` includes `destination_chain`, `destination_vm_type`, `bridge_direction`
+
+### Step 10.4: Document Unmigrated Models
+
+Create a tracking issue or document for models NOT migrated:
+
+```markdown
+## Unmigrated Legacy Models for <chain>
+
+### Stablecoin (requires stablecoin workflow):
+- fact_<chain>_stablecoin_transfers.sql
+- fact_<chain>_stablecoin_metrics_*.sql
+
+### Bridge (requires bridge workflow):
+- fact_<chain>_bridge_transfers.sql
+
+### Chain-Specific (no nextgen equivalent yet):
+- fact_<chain>_amount_staked_silver.sql
+- fact_<chain>_validator_rewards_silver.sql
+
+### Low Priority / Deprecated:
+- dim_<chain>_bots.sql (may be replaced by labeling system)
+```
+
+### Step 10.5: Summary Checklist
+
+Before considering the migration "complete":
+
+**Core Pipeline:**
+- [ ] Tack-in files identified (Step 1.3.5) - or confirmed chain is "pure"
+- [ ] Core models migrated (blocks, transactions, events, traces)
+- [ ] Tack-in files migrated and UNIONed in Silver layer (if applicable)
+- [ ] All layers build successfully with `--vars '{"test_mode": true}'`
+- [ ] Schema compatible with unified layer (UNION ALL test passes)
+
+**Configuration:**
+- [ ] Chain added to `chains_seed.csv` and `dbt_project.yml`
+- [ ] Contract addresses extracted and added to `protocol_contracts_seed.csv`
+
+**Documentation:**
+- [ ] Specialty models inventoried (this phase)
+- [ ] Tracking document created for unmigrated specialty models
+- [ ] Migration report created (Phase 11)
+- [ ] PR created with migration summary
+
+### Step 10.6: Request Tracking Document
+
+At the end of the migration, ask:
+
+> "Would you like me to create a tracking document for <chain>'s unmigrated specialty models?"
+
+The tracking document should list all specialty models from Step 10.1 with their dependencies and migration status.
+
+---
+
+## Phase 11: Publish Migration Summary Report
+
+**At the end of every migration, create a summary report documenting the work completed.**
+
+### Step 11.1: Create Migration Report
+
+**Save migration reports to:** `nextgen_dbt/documentation/migration_reports/`
+
+**Filename format:** `<chain>_migration_report.md`
+
+**Example:** `nextgen_dbt/documentation/migration_reports/avalanche_migration_report.md`
+
+### Step 11.2: Migration Report Template
+
+```markdown
+# Chain Migration Report: <CHAIN>
+
+## Summary
+- **Chain:** <chain_name>
+- **Provider:** Flipside / Dune / Goldsky
+- **Migration Date:** YYYY-MM-DD
+- **Migrated By:** @username
+- **PR:** #<number>
+
+## Migration Scope
+
+### Core Models Migrated
+| Layer | Models |
+|-------|--------|
+| RAW | raw_<chain>_blocks, raw_<chain>_transactions, raw_<chain>_events, raw_<chain>_traces |
+| Bronze | bronze_<chain>_blocks, bronze_<chain>_transactions, bronze_<chain>_events, bronze_<chain>_traces |
+| Silver | silver_<chain>_* (enabled/deprecated) |
+| Gold | gold_<chain>_blocks, gold_<chain>_transactions, gold_<chain>_events, gold_<chain>_traces |
+
+### Tack-In Files
+- [ ] None needed (chain is "pure")
+- [ ] Genesis transactions: <filename>
+- [ ] Backfills: <filename>
+- [ ] Other: <filename>
+
+## Configuration Changes
+
+### chains_seed.csv
+- Added entry for `<chain>` with chain_id `<id>`
+
+### dbt_project.yml
+- Added `<chain>` to `evm_chains` variable
+
+### protocol_contracts_seed.csv
+- Added <N> contracts:
+  - <N> stablecoins (USDC, USDT, DAI, etc.)
+  - <N> wrapped tokens (W<NATIVE>)
+  - <N> bridge addresses
+  - <N> treasury addresses
+
+### protocols_seed.csv
+- Added <N> new protocols: <list>
+
+## Schema Notes
+
+### NULL-Padded Columns (not available in source)
+- `blob_gas_used`, `excess_blob_gas` - EIP-4844 not supported
+- `parent_beacon_block_root`, `withdrawals*` - No Beacon Chain
+- `authorization_list` - EIP-7702 not supported
+- <other chain-specific notes>
+
+### Provider-Specific Transformations
+- Gas price: Converted from Gwei to Wei (* 1e9)
+- Addresses: Normalized to lowercase
+- <other transformations>
+
+## Validation Results
+
+**Validation Report:** `documentation/migration_validation_reports/<chain>_migration_validation_report.md`
+
+| Check | Status |
+|-------|--------|
+| All layers build | ✅ |
+| UNION ALL compatible | ✅ |
+| Row counts reasonable | ✅ |
+| Protocol codes verified | ✅ |
+
+## Unmigrated Specialty Models
+
+The following models exist in legacy but are NOT part of this migration:
+
+### High Priority (stablecoin/bridge workflows)
+- fact_<chain>_stablecoin_transfers.sql
+- fact_<chain>_bridge_transfers.sql
+
+### Medium Priority
+- fact_<chain>_token_transfers.sql
+- fact_<chain>_address_balances.sql
+
+### Low Priority / Chain-Specific
+- fact_<chain>_validator_rewards_silver.sql
+- dim_<chain>_*.sql
+
+## Post-Merge Commands
+
+```bash
+# After merging, run from ~/dbt/nextgen_dbt:
+
+# Load seeds
+dbt seed --select chains_seed protocol_contracts_seed protocols_seed
+
+# Build dimension tables
+dbt run --select +gold_chains_metadata +gold_protocol_contracts +gold_protocols_metadata
+
+# Build chain models (full refresh for initial load)
+dbt run --select chains.evm.<chain> --full-refresh
+
+# Build unified layer
+dbt run --select chains.evm.all
+```
+
+## Notes
+
+<Any additional notes, gotchas, or context for future reference>
+```
+
+### Step 11.3: Publish Report
+
+1. Create the report file at `nextgen_dbt/documentation/migration_reports/<chain>_migration_report.md`
+2. Fill in all sections based on the migration work completed
+3. Include the report in the PR description or link to it
+
+### Step 11.4: Final Migration Checklist
+
+Before closing the migration:
+
+- [ ] Migration report created at `documentation/migration_reports/<chain>_migration_report.md`
+- [ ] Validation report created at `documentation/migration_validation_reports/<chain>_migration_validation_report.md`
+- [ ] PR created with summary and post-merge commands
+- [ ] All protocol_codes verified in protocols_seed.csv

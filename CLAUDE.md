@@ -7,7 +7,6 @@ This file provides guidance to Claude Code when working with the Artemis dbt rep
 **These rules must NEVER be violated:**
 
 - **NEVER run dbt commands with `--target prod`** - Only recommend production commands for manual user execution
-- **NEVER update `dbt_project.yml`** - This file is managed separately
 - **NEVER use relative paths in models** - Always use `{{ ref('model_name') }}` or `{{ source('source_name', 'table_name') }}`
 
 ## Repository Structure
