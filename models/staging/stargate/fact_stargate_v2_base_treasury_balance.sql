@@ -1,7 +1,8 @@
 {{
     config(
-        materialized="table",
-        unique_key="unique_id",
+        materialized="incremental",
+        unique_key=["unique_id", "protocol"],
+        incremental_strategy="merge",
         snowflake_warehouse="MEDIUM",
     )
 }}
@@ -18,14 +19,17 @@ treasury_data as (
 , treasury_balances as (
     select
         date
-        , case 
+        , case
             when substr(t1.symbol, 0, 2) = 'S*' then 'stargate'
             else 'wallet'
-        end as protocol        
+        end as protocol
         , treasury_data.contract_address
         , upper(replace(t1.symbol, 'S*', '')) as symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from treasury_data
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(treasury_data.contract_address) and t1.chain = 'base'
@@ -69,8 +73,11 @@ treasury_data as (
         , 'aerodrome' as protocol
         , lower('0xeBf418Fe2512e7E6bd9b87a8F0f294aCDC67e6B4') as contract_address
         , 'veAERO' as symbol
+        , NULL as address
+        , NULL as balance_raw
         , balance_native
         , balance_native * price as balance
+        , ve_aero_flattened_data.date || '-' || NULL || '-' || contract_address as unique_id
     from ve_aero_flattened_data
     left join ve_aero_prices
         on ve_aero_flattened_data.date = ve_aero_prices.date
@@ -83,12 +90,15 @@ treasury_data as (
     select * from ve_aero_balances
 )
 
-select 
+select
     date
     , protocol
     , 'base' as chain
     , contract_address
     , symbol
+    , address
+    , balance_raw
     , balance_native
     , balance
+    , unique_id
 from balances

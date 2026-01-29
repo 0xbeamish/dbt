@@ -1,8 +1,9 @@
 {{
     config(
-        materialized="table",
-        snowflake_warehouse="BSC_TVL_WH",
-        unique_key='unique_id'
+        materialized="incremental",
+        unique_key="unique_id",
+        incremental_strategy="merge",
+        snowflake_warehouse="BSC_TVL_WH"
     )
 }}
 

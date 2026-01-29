@@ -1,7 +1,11 @@
-{{ config(
-    materialized="table",
-    snowflake_warehouse="ANALYTICS_XL"
-) }}
+{{
+    config(
+        materialized="incremental",
+        unique_key="unique_id",
+        incremental_strategy="merge",
+        snowflake_warehouse="TULIP"
+    )
+}}
 
 {{ forward_filled_address_balances(
     chain='solana',

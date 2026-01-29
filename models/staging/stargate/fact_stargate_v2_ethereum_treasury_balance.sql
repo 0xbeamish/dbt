@@ -1,12 +1,13 @@
 {{
     config(
-        materialized="table",
-        unique_key="unique_id",
+        materialized="incremental",
+        unique_key=["unique_id", "protocol"],
+        incremental_strategy="merge",
         snowflake_warehouse="MEDIUM",
     )
 }}
 
-with 
+with
 treasury_data as (
     {{ forward_filled_address_balances(
         artemis_application_id="stargate",
@@ -18,37 +19,43 @@ treasury_data as (
 , treasury_balances as (
     select
         date
-        , case 
+        , case
             when substr(t1.symbol, 0, 2) = 'S*' then 'stargate'
             when lower(treasury_data.contract_address) in (
                 lower('0x72E95b8931767C79bA4EeE721354d6E99a61D004') -- variableDebtEthUSDC
                 , lower('0x6df1C1E379bC5a00a7b4C6e67A203333772f45A8') --variableDebtEthUSDT
                 , lower('0xeA51d7853EEFb32b6ee06b1C12E6dcCA88Be0fFE') --variableDebtEthWETH
                 , lower('0x23878914EFE38d27C4D67Ab83ed1b93A74D4086a') --aEthUSDT
-                , lower('0x98C23E9d8f34FEFb1B7BD6a91B7FF122F4e16F5c') --aEthUSDC   
+                , lower('0x98C23E9d8f34FEFb1B7BD6a91B7FF122F4e16F5c') --aEthUSDC
                 , lower('0xbcca60bb61934080951369a648fb03df4f96263c') --aUSDC
             ) then 'aave'
             else 'wallet'
-        end as protocol        
+        end as protocol
         , treasury_data.contract_address
         , upper(replace(t1.symbol, 'S*', '')) as symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from treasury_data
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(treasury_data.contract_address) and t1.chain = 'ethereum'
 )
 
 , aura_balance as (
-    select 
+    select
         date
         , 'aura' as protocol
         , token_address as contract_address
         , token as symbol
+        , pool_address as address
+        , NULL as balance_raw
         , token_balance as balance_native
         , tvl_token_adjusted as balance
+        , date || '-' || address || '-' || contract_address as unique_id
     from {{ ref("fact_balancer_v2_ethereum_tvl_by_pool_and_token")}}
-    where pool_address = lower('0x3ff3a210e57cFe679D9AD1e9bA6453A716C56a2e') 
+    where pool_address = lower('0x3ff3a210e57cFe679D9AD1e9bA6453A716C56a2e')
 )
 
 , aura_rewards as (
@@ -59,13 +66,16 @@ treasury_data as (
 )
 
 , aura_rewards_balance as (
-    select 
+    select
         date
         , 'aura' as protocol
         , aura_rewards.contract_address
         , t1.symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from aura_rewards
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(aura_rewards.contract_address) and t1.chain = 'ethereum'
@@ -80,13 +90,16 @@ treasury_data as (
 )
 
 , pancakeswap_balance as (
-    select 
+    select
         date
         , 'pancakeswap' as protocol
         , pancakeswap_pool.contract_address
         , t1.symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from pancakeswap_pool
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(pancakeswap_pool.contract_address) and t1.chain = 'ethereum'
@@ -106,8 +119,11 @@ treasury_data as (
         date
         , curve_usdc_stg_pool_raw.contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from curve_usdc_stg_pool_raw
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(curve_usdc_stg_pool_raw.contract_address) and t1.chain = 'ethereum'
@@ -122,7 +138,7 @@ treasury_data as (
 )
 
 , convex_ownership_in_curve_usdc_stg_gauge as (
-    select 
+    select
         date
         , sum(
             case
@@ -140,10 +156,10 @@ treasury_data as (
         "ethereum",
         "0xdf55670e27bE5cDE7228dD0A6849181891c9ebA1"
     )}}
-) 
+)
 
 , gauge_ownership_in_curve_usdc_stg_pool as (
-    select 
+    select
         date
         , sum(
             case
@@ -168,8 +184,11 @@ treasury_data as (
         date
         , convex_3crv_stg_pool_raw.contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from convex_3crv_stg_pool_raw
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(convex_3crv_stg_pool_raw.contract_address) and t1.chain = 'ethereum'
@@ -184,8 +203,11 @@ treasury_data as (
         , 'convex' as protocol
         , contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_native * convex_ownership_in_curve_usdc_stg_gauge.percent_ownership * gauge_ownership_in_curve_usdc_stg_pool.percent_ownership as balance_native
         , balance * convex_ownership_in_curve_usdc_stg_gauge.percent_ownership * gauge_ownership_in_curve_usdc_stg_pool.percent_ownership as balance
+        , unique_id
     from curve_usdc_stg_pool
     inner join convex_ownership_in_curve_usdc_stg_gauge using (date)
     inner join gauge_ownership_in_curve_usdc_stg_pool using (date)
@@ -198,26 +220,32 @@ treasury_data as (
         , 'convex' as protocol
         , contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from convex_3crv_stg_pool
 )
 
 
 , convex_balance as (
-    select 
+    select
         date
         , protocol
         , contract_address
         , symbol
+        , address
+        , sum(balance_raw) as balance_raw
         , sum(balance_native) as balance_native
         , sum(balance) as balance
+        , unique_id
     from convex_balance_raw
-    group by 1, 2, 3, 4
+    group by 1, 2, 3, 4, 5, 9
 )
 
 , stake_dao_ownership_in_curve_usdc_stg_gauge as (
-    select 
+    select
         date
         , sum(
             case
@@ -237,8 +265,11 @@ treasury_data as (
         , 'stake_dao' as protocol
         , contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_native * stake_dao_ownership_in_curve_usdc_stg_gauge.percent_ownership * gauge_ownership_in_curve_usdc_stg_pool.percent_ownership as balance_native
         , balance * stake_dao_ownership_in_curve_usdc_stg_gauge.percent_ownership * gauge_ownership_in_curve_usdc_stg_pool.percent_ownership as balance
+        , unique_id
     from curve_usdc_stg_pool
     inner join stake_dao_ownership_in_curve_usdc_stg_gauge using (date)
     inner join gauge_ownership_in_curve_usdc_stg_pool using (date)
@@ -246,7 +277,7 @@ treasury_data as (
 
 
 , treasury_ownership_in_curve_usdc_stg_gauge as (
-     select 
+     select
         date
         , sum(
             case
@@ -265,8 +296,11 @@ treasury_data as (
         , 'curve' as protocol
         , contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_native * treasury_ownership_in_curve_usdc_stg_gauge.percent_ownership * gauge_ownership_in_curve_usdc_stg_pool.percent_ownership as balance_native
         , balance * treasury_ownership_in_curve_usdc_stg_gauge.percent_ownership * gauge_ownership_in_curve_usdc_stg_pool.percent_ownership as balance
+        , unique_id
     from curve_usdc_stg_pool
     inner join treasury_ownership_in_curve_usdc_stg_gauge using (date)
     inner join gauge_ownership_in_curve_usdc_stg_pool using (date)
@@ -274,7 +308,7 @@ treasury_data as (
 
 
 , yearn_fi_ownership_in_curve_usdc_stg_pool as (
-    select 
+    select
         date
         , sum(
             case
@@ -293,15 +327,18 @@ treasury_data as (
         , 'yearn_fi' as protocol
         , contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_native * yearn_fi_ownership_in_curve_usdc_stg_pool.percent_ownership as balance_native
         , balance * yearn_fi_ownership_in_curve_usdc_stg_pool.percent_ownership as balance
+        , unique_id
     from curve_usdc_stg_pool
     inner join yearn_fi_ownership_in_curve_usdc_stg_pool using (date)
 )
 
 , balances as (
     select * from treasury_balances
-    union all 
+    union all
     select * from aura_balance
     union all
     select * from aura_rewards_balance
@@ -317,12 +354,15 @@ treasury_data as (
     select * from yearn_fi_balance
 )
 
-select 
+select
     date
     , protocol
     , 'ethereum' as chain
     , contract_address
     , symbol
+    , address
+    , balance_raw
     , balance_native
     , balance
+    , unique_id
 from balances

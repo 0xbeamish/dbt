@@ -1,4 +1,11 @@
-{{ config(materialized="table", snowflake_warehouse="STARGATE_MD") }}
+{{
+    config(
+        materialized="incremental",
+        unique_key="unique_id",
+        incremental_strategy="merge",
+        snowflake_warehouse="STARGATE_MD",
+    )
+}}
 
 
 {{forward_filled_token_balances(

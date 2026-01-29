@@ -1,7 +1,8 @@
 {{
     config(
-        materialized="table",
-        unique_key="unique_id",
+        materialized="incremental",
+        unique_key=["unique_id", "protocol"],
+        incremental_strategy="merge",
         snowflake_warehouse="MEDIUM",
     )
 }}
@@ -18,14 +19,17 @@ treasury_data as (
 , treasury_balances as (
     select
         date
-        , case 
+        , case
             when substr(t1.symbol, 0, 2) = 'S*' then 'stargate'
             else 'wallet'
-        end as protocol        
+        end as protocol
         , treasury_data.contract_address
+        , address
         , upper(replace(t1.symbol, 'S*', '')) as symbol
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from treasury_data
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(treasury_data.contract_address) and t1.chain = 'optimism'
@@ -41,7 +45,7 @@ treasury_data as (
     select
         block_timestamp::date as date
         , sum(
-            case 
+            case
                 when (
                     lower(decoded_log:from::string) = lower('0x392AC17A9028515a3bFA6CCe51F8b70306C6bd43') or lower(decoded_log:to::string) = lower('0x392AC17A9028515a3bFA6CCe51F8b70306C6bd43')
                 )  and event_name = 'Deposit' then decoded_log:amount::float
@@ -52,7 +56,7 @@ treasury_data as (
             end
         ) as balance_change
         , sum(
-            case 
+            case
                 when event_name = 'Deposit' then decoded_log:amount::float
                 else -decoded_log:amount::float
             end
@@ -87,13 +91,16 @@ treasury_data as (
 )
 
 , dex_balance_raw as (
-    select 
+    select
         date
         , 'velodrome' as protocol
         , dex_pool.contract_address
         , t1.symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from dex_pool
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(dex_pool.contract_address) and t1.chain = 'optimism'
@@ -113,8 +120,11 @@ treasury_data as (
         , protocol
         , contract_address
         , symbol
+        , address
+        , balance_raw
         , balance_percentage * balance_native as balance_native
         , balance_percentage * balance as balance
+        , unique_id
     from dex_balance_raw
     left join velodrome_balances
         on dex_balance_raw.date = velodrome_balances.date
@@ -126,8 +136,11 @@ treasury_data as (
         , 'yearn_fi' as protocol
         , contract_address
         , symbol
+        , address
+        , balance_raw
         , (1-balance_percentage) * balance_native as balance_native
         , (1-balance_percentage) * balance as balance
+        , unique_id
     from dex_balance_raw
     left join velodrome_balances
         on dex_balance_raw.date = velodrome_balances.date
@@ -141,13 +154,16 @@ treasury_data as (
 )
 
 , velodrome_gauge_balance as (
-    select 
+    select
         date
         , 'velodrome' as protocol
         , velodrome_gauge_pool.contract_address
         , t1.symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from velodrome_gauge_pool
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(velodrome_gauge_pool.contract_address) and t1.chain = 'optimism'
@@ -164,12 +180,15 @@ treasury_data as (
     select * from velodrome_gauge_balance
 )
 
-select 
+select
     date
     , protocol
     , 'optimism' as chain
     , contract_address
     , symbol
+    , address
+    , balance_raw
     , balance_native
     , balance
+    , unique_id
 from balances

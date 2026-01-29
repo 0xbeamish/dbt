@@ -1,7 +1,8 @@
 {{
     config(
-        materialized="table",
-        unique_key="unique_id",
+        materialized="incremental",
+        unique_key=["unique_id", "protocol"],
+        incremental_strategy="merge",
         snowflake_warehouse="MEDIUM",
     )
 }}
@@ -18,14 +19,17 @@ treasury_data as (
 , treasury_balances as (
     select
         date
-        , case 
+        , case
             when substr(t1.symbol, 0, 2) = 'S*' then 'stargate'
             else 'wallet'
-        end as protocol        
+        end as protocol
+        , address
         , treasury_data.contract_address
         , upper(replace(t1.symbol, 'S*', '')) as symbol
         , balance_native
         , balance
+        , balance_raw
+        , unique_id
     from treasury_data
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(treasury_data.contract_address) and t1.chain = 'bsc'
@@ -39,13 +43,16 @@ treasury_data as (
 )
 
 , pancakeswap_balance as (
-    select 
+    select
         date
         , 'pancakeswap' as protocol
+        , address
         , pancakeswap_pool.contract_address
         , upper(case when t1.symbol = 'bsc-usd' then 'USDT' else t1.symbol end) as symbol
         , balance_native
         , balance
+        , balance_raw
+        , unique_id
     from pancakeswap_pool
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(pancakeswap_pool.contract_address) and t1.chain = 'bsc'
@@ -56,12 +63,15 @@ treasury_data as (
 )
 
 , staked_cake_date as (
-    select 
+    select
         block_timestamp::date as date
         , 'pancakeswap' as protocol
         , '0x5692db8177a81a6c6afc8084c2976c9933ec1bab' as contract_address
         , 'veCAKE' as symbol
+        , NULL AS address
+        , decoded_log:value::float as balance_raw
         , decoded_log:value::float/1e18 as balance_native
+        , date || '-' || NULL || '-' || contract_address as unique_id
     from {{ source('BSC_FLIPSIDE', 'ez_decoded_event_logs') }}
     where contract_address = lower('0x5692db8177a81a6c6afc8084c2976c9933ec1bab')
         and lower(decoded_log:locker::string) = lower('0x6e690075eedBC52244Dd4822D9F7887d4f27442F')
@@ -73,8 +83,11 @@ treasury_data as (
         , protocol
         , contract_address
         , symbol
+        , address
         , balance_native
         , balance_native * price as balance
+        , balance_raw
+        , unique_id
     from staked_cake_date
     left join cake_price
     where cake_price.date > '2023-12-06'
@@ -88,12 +101,15 @@ treasury_data as (
     select * from forward_fill_staked_cake
 )
 
-select 
+select
     date
     , protocol
     , 'bsc' as chain
+    , address
     , contract_address
     , symbol
     , balance_native
     , balance
+    , balance_raw
+    , unique_id
 from balances

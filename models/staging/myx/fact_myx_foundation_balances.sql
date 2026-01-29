@@ -1,4 +1,11 @@
-{{config(materialized="table",snowflake_warehouse="MYX")}}
+{{
+    config(
+        materialized="incremental",
+        unique_key="unique_id",
+        incremental_strategy="merge",
+        snowflake_warehouse="MYX"
+    )
+}}
 
 
 {{forward_filled_address_balances('bsc', 'myx', 'pool')}}

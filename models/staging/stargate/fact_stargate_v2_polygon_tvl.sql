@@ -1,7 +1,8 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         unique_key="unique_id",
+        incremental_strategy="merge",
         snowflake_warehouse="STARGATE_MD",
     )
 }}

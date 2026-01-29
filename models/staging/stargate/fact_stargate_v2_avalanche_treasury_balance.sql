@@ -1,7 +1,8 @@
 {{
     config(
-        materialized="table",
-        unique_key="unique_id",
+        materialized="incremental",
+        unique_key=["unique_id", "protocol"],
+        incremental_strategy="merge",
         snowflake_warehouse="MEDIUM",
     )
 }}
@@ -18,14 +19,17 @@ treasury_data as (
 , treasury_balances as (
     select
         date
-        , case 
+        , case
             when substr(t1.symbol, 0, 2) = 'S*' then 'stargate'
             else 'wallet'
-        end as protocol        
+        end as protocol
         , treasury_data.contract_address
         , upper(replace(t1.symbol, 'S*', '')) as symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from treasury_data
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(treasury_data.contract_address) and t1.chain = 'avalanche'
@@ -39,13 +43,16 @@ treasury_data as (
 )
 
 ,   trader_joe_balance as (
-    select 
+    select
         date
         , 'trader_joe' as protocol
         , trader_joe_pool.contract_address
         , t1.symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from trader_joe_pool
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(trader_joe_pool.contract_address) and t1.chain = 'avalanche'
@@ -53,17 +60,21 @@ treasury_data as (
 )
 
 , balances as (
+    -- Exclude addresses from trade_joe_balance
     select * from treasury_balances
     union all
     select * from trader_joe_balance
 )
 
-select 
+select
     date
     , protocol
     , 'avalanche' as chain
     , contract_address
     , symbol
+    , address
+    , balance_raw
     , balance_native
     , balance
+    , unique_id
 from balances

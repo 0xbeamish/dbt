@@ -1,11 +1,12 @@
 {{
     config(
-        materialized="table",
-        unique_key="unique_id",
+        materialized="incremental",
+        unique_key=["unique_id", "protocol"],
+        incremental_strategy="merge",
         snowflake_warehouse="MEDIUM",
     )
 }}
-with 
+with
 treasury_data as (
     {{ forward_filled_address_balances(
         artemis_application_id="stargate",
@@ -20,19 +21,25 @@ treasury_data as (
         , 'wallet' as protocol
         , treasury_data.contract_address
         , t1.symbol
+        , address
+        , balance_raw
         , balance_native
         , balance
+        , unique_id
     from treasury_data
     inner join {{ ref("dim_coingecko_token_map") }} t1
         on lower(t1.contract_address) = lower(treasury_data.contract_address) and t1.chain = 'mantle'
 )
 
-select 
+select
     date
     , protocol
     , 'mantle' as chain
     , contract_address
     , symbol
+    , address
+    , balance_raw
     , balance_native
     , balance
+    , unique_id
 from treasury_balances
