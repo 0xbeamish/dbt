@@ -10,21 +10,21 @@
 
 with block_rewards_classified AS (
   SELECT
-    b.timestamp,
-    b.number,
-    CASE
-      WHEN b.number < 14228706 THEN 32
-      WHEN b.number < 59200000 THEN 16
-      ELSE 8
-    END AS block_rewards,
-    CASE
-      WHEN b.number < 14228706 THEN 16
-      WHEN b.number < 59200000 THEN 160
-      ELSE 128
-    END AS voting_rewards
-  FROM {{ source("TRON_ALLIUM", "blocks") }} b
+      b.datetime as timestamp,
+      b.block_number as number,
+      CASE 
+        WHEN b.block_number < 14228706 THEN 32
+        WHEN b.block_number < 59200000 THEN 16
+        ELSE 8
+      END AS block_rewards,
+      CASE 
+        WHEN b.block_number < 14228706 THEN 16
+        WHEN b.block_number < 59200000 THEN 160
+        ELSE 128
+      END AS voting_rewards
+  FROM sonarx_tron.tron_share.blocks b
   {% if is_incremental() %}
-      where b.timestamp::date >= (select dateadd('day', -3, max(date)) from {{ this }})
+      where b.datetime::date >= (select dateadd('day', -3, max(date)) from {{ this }})
   {% endif %}
 )
 , block_issuance AS (
@@ -34,12 +34,11 @@ with block_rewards_classified AS (
 )
 , daily_burned AS (
   SELECT
-    DATE_TRUNC('day', block_timestamp) AS date,
-    SUM(amount) AS burned_trx
-  FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-  WHERE to_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
+      DATE_TRUNC('day', datetime) AS date,
+      SUM(trx_burned) AS burned_trx
+  FROM sonarx_tron.tron_share.blocks
   {% if is_incremental() %}
-      and block_timestamp::date >= (select dateadd('day', -3, max(date)) from {{ this }})
+      where datetime::date >= (select dateadd('day', -3, max(date)) from {{ this }})
   {% endif %}
   GROUP BY 1
 )

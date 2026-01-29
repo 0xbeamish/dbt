@@ -11,19 +11,19 @@ WITH date_spine AS (
 -- Step 1: Block issuance logic, will need updating if protocol rewards change in future
 block_rewards_classified AS (
   SELECT
-    b.timestamp,
-    b.number,
-    CASE 
-      WHEN b.number < 14228706 THEN 32
-      WHEN b.number < 59200000 THEN 16
-      ELSE 8
-    END AS block_rewards,
-    CASE 
-      WHEN b.number < 14228706 THEN 16
-      WHEN b.number < 59200000 THEN 160
-      ELSE 128
-    END AS voting_rewards
-  FROM {{ source("TRON_ALLIUM", "blocks") }} b
+      b.datetime as timestamp,
+      b.block_number as number,
+      CASE 
+        WHEN b.block_number < 14228706 THEN 32
+        WHEN b.block_number < 59200000 THEN 16
+        ELSE 8
+      END AS block_rewards,
+      CASE 
+        WHEN b.block_number < 14228706 THEN 16
+        WHEN b.block_number < 59200000 THEN 160
+        ELSE 128
+      END AS voting_rewards
+  FROM sonarx_tron.tron_share.blocks b
 ),
 block_issuance AS (
   SELECT *,
@@ -51,10 +51,9 @@ daily_issued_supply AS (
 -- Step 2: Burned TRX
 daily_burned AS (
   SELECT
-    DATE_TRUNC('day', block_timestamp) AS date,
-    SUM(amount) AS burned_trx
-  FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-  WHERE to_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
+      DATE_TRUNC('day', datetime) AS date,
+      SUM(trx_burned) AS burned_trx
+  FROM sonarx_tron.tron_share.blocks
   GROUP BY 1
 ),
 cumulative_burned AS (
@@ -74,10 +73,13 @@ cumulative_burned_summed AS (
 
 -- Step 3: Foundation balance tracking
 foundation_distribution AS (
-    SELECT DISTINCT to_address
-    FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-    WHERE from_address = 'TSnjgPDQfuxx72iaPy82v3T8HrsN4GVJzW'
-        AND to_address != 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
+    SELECT DISTINCT 
+        trx_to_address as to_address
+    from sonarx_tron.tron_share.transactions
+    where token_address = '0xtrooooooooooooooooooooooooooooooooooooon'
+    and contract_type = 'TransferContract' 
+    and trx_from_address = 'TSnjgPDQfuxx72iaPy82v3T8HrsN4GVJzW'
+    AND trx_to_address != 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
 
     UNION ALL 
     -- Manually include one known foundation addresses --> not including address 2 (TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb)
@@ -88,21 +90,25 @@ foundation_distribution AS (
 ),
 foundation_daily_net AS (
     SELECT 
-        DATE_TRUNC('day', block_timestamp) AS date, 
-        to_address AS address, 
-        SUM(amount) AS net_inflow
-    FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-    WHERE to_address IN (SELECT to_address FROM foundation_distribution)
+        DATE_TRUNC('day', datetime) AS date, 
+        trx_to_address AS address, 
+        SUM(value) AS net_inflow
+    FROM sonarx_tron.tron_share.transactions 
+    WHERE trx_to_address IN (SELECT to_address FROM foundation_distribution)
+    and token_address = '0xtrooooooooooooooooooooooooooooooooooooon'
+    and contract_type = 'TransferContract' 
     GROUP BY 1, 2
     
     UNION ALL
     
     SELECT 
-        DATE_TRUNC('day', block_timestamp) AS date, 
-        from_address AS address, 
-        -SUM(amount) AS net_outflow
-    FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-    WHERE from_address IN (SELECT to_address FROM foundation_distribution)
+        DATE_TRUNC('day', datetime) AS date, 
+        trx_from_address AS address, 
+        -SUM(value) AS net_outflow
+    FROM sonarx_tron.tron_share.transactions 
+    WHERE trx_from_address IN (SELECT to_address FROM foundation_distribution)
+    and token_address = '0xtrooooooooooooooooooooooooooooooooooooon'
+    and contract_type = 'TransferContract' 
     GROUP BY 1, 2
 ),
 foundation_net_flow AS (
@@ -120,24 +126,28 @@ foundation_balance AS (
 
 -- Step 4: Team vesting tracking
 team_distribution AS (
-  SELECT DISTINCT to_address
-  FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-  WHERE from_address IN (
+  SELECT DISTINCT trx_to_address as to_address
+  FROM sonarx_tron.tron_share.transactions
+  WHERE trx_from_address IN (
     'TMmF9dxMSGc4ez7KszamX892WjxHwPfs8g',
     'TXAxFbydXX5B4r5ZefWQTYBy4nxoQwNfmW',
     'TAvDfzoEVsb9vyDn3gf6n3oGmL84p5KQFF'
   )
-    AND to_address != 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
+  AND trx_to_address != 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
 ),
 team_daily_net AS (
-  SELECT DATE_TRUNC('day', block_timestamp) AS date, to_address AS address, SUM(amount) AS net_inflow
-  FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-  WHERE to_address IN (SELECT to_address FROM team_distribution)
+  SELECT DATE_TRUNC('day', datetime) AS date, trx_to_address AS address, SUM(value) AS net_inflow
+  FROM sonarx_tron.tron_share.transactions
+  WHERE trx_to_address IN (SELECT to_address FROM team_distribution)
+  and token_address = '0xtrooooooooooooooooooooooooooooooooooooon'
+  and contract_type = 'TransferContract' 
   GROUP BY 1, 2
   UNION ALL
-  SELECT DATE_TRUNC('day', block_timestamp) AS date, from_address AS address, -SUM(amount) AS net_outflow
-  FROM {{ source("TRON_ALLIUM_ASSETS", "trx_token_transfers") }}
-  WHERE from_address IN (SELECT to_address FROM team_distribution)
+  SELECT DATE_TRUNC('day', datetime) AS date, trx_from_address AS address, -SUM(value) AS net_outflow
+  FROM sonarx_tron.tron_share.transactions
+  WHERE trx_from_address IN (SELECT to_address FROM team_distribution)
+  and token_address = '0xtrooooooooooooooooooooooooooooooooooooon'
+  and contract_type = 'TransferContract' 
   GROUP BY 1, 2
 ),
 team_net_flow AS (
