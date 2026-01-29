@@ -77,3 +77,4 @@ from {{ ref('fact_pumpfun_trades_decoded') }}
 {% if is_incremental() %}
 where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 {% endif %}
+QUALIFY ROW_NUMBER() OVER (PARTITION BY _log_id ORDER BY block_timestamp DESC) = 1
