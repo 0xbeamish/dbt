@@ -155,7 +155,8 @@ SELECT
     sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
     count(distinct tx_id) as trades
   FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-  where swap_program <> 'pumpswap'
+  -- Exclude pumpswap and pump.fun: these are pulled separately from fact_pumpswap_trades and fact_pumpfun_trades_full_history to avoid non-deterministic row selection in the QUALIFY clause
+  where swap_program <> 'pumpswap' AND swap_program <> 'pump.fun'
   {% if is_incremental() %}
     and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
   {% endif %}
