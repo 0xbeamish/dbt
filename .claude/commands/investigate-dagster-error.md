@@ -1,6 +1,6 @@
 # Investigate Dagster/dbt Error
 
-Systematically investigate and diagnose Dagster pipeline errors affecting dbt models.
+Systematically investigate and diagnose Dagster pipeline errors affecting dbt models, then create a PR with the fix.
 
 ## Required Context
 
@@ -159,11 +159,78 @@ Provide a structured summary:
 
 ---
 
-### Phase 7: Remediation Recommendations
+### Phase 7: Apply Fix and Create PR
 
-1. **Code fix:** Describe the required code change
+**IMPORTANT: After identifying the fix, automatically create a PR.**
 
-2. **Post-merge dbt commands:**
+1. **Apply the code fix:**
+   - Use the Edit tool to make the necessary changes
+   - Ensure changes follow existing code patterns
+
+2. **Create a bugfix branch:**
+   ```bash
+   git checkout -b bugfix/<short-description-of-fix>
+   ```
+
+   Branch naming convention:
+   - `bugfix/fix-<model-name>-<error-type>` for model fixes
+   - `bugfix/fix-<macro-name>-<issue>` for macro fixes
+   - `bugfix/fix-<test-name>-column-ref` for test configuration fixes
+
+3. **Stage and commit the changes:**
+   ```bash
+   git add <modified-files>
+   git commit -m "<descriptive commit message>"
+   ```
+
+   Commit message should be concise but descriptive, e.g.:
+   - "Fix invalid column reference in stablecoin test"
+   - "Correct type mismatch in transfers model"
+
+4. **Push the branch:**
+   ```bash
+   git push -u origin bugfix/<branch-name>
+   ```
+
+5. **Create the Pull Request using gh CLI:**
+   ```bash
+   gh pr create --title "<PR title>" --body "$(cat <<'EOF'
+   ## Summary
+   <1-2 sentence description of what was fixed>
+
+   ## Root Cause
+   <Brief explanation of why the error occurred, including the PR that introduced it if known>
+
+   ## The Fix
+   <Description of the code change with before/after if helpful>
+
+   ## Files Changed
+   - `<path/to/file1>`
+   - `<path/to/file2>`
+
+   ## Testing
+   <How to validate the fix, e.g., dbt commands to run>
+
+   ## Timeline
+   | Date | Event |
+   |------|-------|
+   | <date> | Bug introduced in PR #XXX |
+   | <date> | Error manifested in production |
+   | <date> | Fix applied |
+
+   ---
+   🤖 Generated with Claude Code
+   EOF
+   )"
+   ```
+
+6. **Return the PR URL to the user**
+
+---
+
+### Phase 8: Post-PR Recommendations
+
+1. **Post-merge dbt commands:**
    ```bash
    # Rebuild affected models
    dbt run -s <model_name> --full-refresh
@@ -178,21 +245,29 @@ Provide a structured summary:
    dbt run -s +<model_name>+ --full-refresh
    ```
 
-3. **Validation queries:** SQL to verify the fix worked
+2. **Validation queries:** SQL to verify the fix worked
 
 ---
 
 ## Output Format
 
-Generate a PR description or investigation report with:
+The investigation will produce:
 
-1. **Executive Summary** (2-3 sentences)
-2. **Timeline Table** (key events)
-3. **Dependency Diagram** (ASCII art)
-4. **Root Cause Analysis** (with code snippets)
-5. **Supporting Evidence** (SQL queries and results)
-6. **Fix Applied** (code diff)
-7. **Post-Merge Steps** (dbt commands)
+1. **Investigation Report** (displayed in terminal):
+   - Executive Summary (2-3 sentences)
+   - Timeline Table (key events)
+   - Dependency Diagram (ASCII art)
+   - Root Cause Analysis (with code snippets)
+   - Supporting Evidence (SQL queries)
+
+2. **Pull Request** (created on GitHub):
+   - Clear title describing the fix
+   - Structured body with root cause, fix details, and testing instructions
+   - All relevant files committed
+
+3. **Post-Merge Instructions** (displayed in terminal):
+   - dbt commands to run after merging
+   - Validation queries
 
 ---
 
@@ -211,4 +286,7 @@ The agent will then:
 4. Search git history
 5. Generate diagnostic queries
 6. Build timeline
-7. Recommend fixes
+7. **Apply the fix**
+8. **Create a branch, commit, and push**
+9. **Open a PR with full documentation**
+10. Provide post-merge instructions
