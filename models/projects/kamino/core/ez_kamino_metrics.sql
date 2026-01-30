@@ -17,23 +17,23 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with 
+with
     date_spine AS (
         SELECT date
         FROM {{ ref("dim_date_spine")}}
         WHERE date >= '2023-11-01' AND date < to_date(sysdate())
     )
     , klend_fees_and_revenue AS (
-       SELECT 
-            date, 
-            klend_fees_usd AS fees, 
+       SELECT
+            date,
+            klend_fees_usd AS fees,
             klend_revenue_usd AS revenue
         FROM {{ ref("fact_kamino_fees_and_revenues") }}
     )
-    , kamino_transactions AS (    
-        SELECT 
-            date, 
-            tx_count AS txn, 
+    , kamino_transactions AS (
+        SELECT
+            date,
+            tx_count AS txn,
             dau
         FROM {{ ref("dim_kamino_transactions") }}
     )
@@ -42,8 +42,8 @@ with
         {{ get_coingecko_metrics('kamino') }}
     )
     , lending_metrics AS (
-        SELECT 
-            date, 
+        SELECT
+            date,
             sum(borrow_tvl) as borrow_tvl
             , sum(deposit_tvl) as deposit_tvl
             , sum(tvl) as tvl
@@ -52,8 +52,8 @@ with
         GROUP BY date
     )
     , token_incentives AS (
-        SELECT 
-            date, 
+        SELECT
+            date,
             sum(amount_native) as amount_native
             , sum(amount) as amount
         FROM {{ ref("fact_kamino_token_incentives") }}
@@ -103,5 +103,6 @@ with
     LEFT JOIN lending_metrics USING (date)
     LEFT JOIN token_incentives USING (date)
     WHERE true
-    {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+    -- Using 5-day lookback due to Allez Labs API delays (can be >3 days)
+    {{ ez_metrics_incremental('date_spine.date', backfill_date,custom_healing_days=5) }}
     AND date_spine.date < to_date(sysdate())
