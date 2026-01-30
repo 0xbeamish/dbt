@@ -23,6 +23,7 @@ with
         where
             contract_address = lower('0x8484Ef722627bf18ca5Ae6BcF031c23E6e922B30')
             and event_name = 'LockedEther'
+            and decoded_log:"amount"::float < 1e38 -- filter out weird large values
             {% if is_incremental() %}
 
                 and block_timestamp
@@ -47,6 +48,7 @@ with
         where
             contract_address = lower('0x8484Ef722627bf18ca5Ae6BcF031c23E6e922B30')
             and event_name = 'ExitedEther'
+            and decoded_log:"amount"::float < 1e38 -- filter out weird large values
             {% if is_incremental() %}
 
                 and block_timestamp
@@ -76,6 +78,7 @@ with
                 >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 
             {% endif %}
+            and raw_amount < 1e38 -- filter out weird large values
     ),
 
     erc20_withdraws as (
@@ -99,6 +102,7 @@ with
                 >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 
             {% endif %}
+            and raw_amount < 1e38 -- filter out weird large values
     )
 
 select *
