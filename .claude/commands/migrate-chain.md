@@ -4,11 +4,78 @@ Systematically migrate a blockchain from the legacy `models/staging/<chain>` loc
 
 ---
 
-## Environment Setup (DO THIS FIRST!)
+## Phase 0.0: Initial Setup and Scoping
+
+### Step 0.0.1: Confirm Migration Scope
+
+Before starting, confirm with the user:
+
+1. **What chain are you migrating?** (e.g., bsc, arbitrum, optimism)
+2. **Is this a brand new chain?** (no legacy tables exist) or **migrating existing legacy code?**
+3. **Which tables need to be migrated?**
+   - [ ] Blocks
+   - [ ] Transactions
+   - [ ] Events
+   - [ ] Traces
+
+   *Note: Most chains need all four. Some chains (like Abstract) don't have traces.*
+
+4. **Where is the legacy code?** (if migrating from legacy)
+   - Default: `models/staging/<chain>/`
+   - Confirm the path with user
+
+**If this is a NEW CHAIN** (no legacy tables):
+- Skip legacy analysis steps (Phase 1.2, Phase 4.3, Step 10)
+- Skip `compare_to_legacy` tests in Phase 9
+- Focus on reference implementation patterns
+
+**If MIGRATING from legacy:**
+- Follow all phases including legacy analysis
+- Use legacy code to inform implementation decisions
+- Include legacy comparison tests
+
+### Step 0.0.2: Snowflake Warehouse Setup
+
+Before starting migration work, verify that the required Snowflake warehouses exist.
+
+**Check if these warehouses exist:**
+```sql
+SHOW WAREHOUSES LIKE 'NEXT_GEN%';
+```
+
+**Required warehouses:**
+- `NEXT_GEN_XL` - For full refreshes and large operations
+- `NEXT_GEN_SMALL` - For incremental runs and testing
+
+**If warehouses don't exist**, provide the user with SQL to run manually:
+
+```sql
+-- Create XL warehouse (for full refresh and production runs)
+CREATE WAREHOUSE NEXT_GEN_XL
+  WITH WAREHOUSE_SIZE = 'XLARGE'
+  AUTO_SUSPEND = 60
+  AUTO_RESUME = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+
+-- Create SMALL warehouse (for incremental/test runs)
+CREATE WAREHOUSE NEXT_GEN_SMALL
+  WITH WAREHOUSE_SIZE = 'SMALL'
+  AUTO_SUSPEND = 60
+  AUTO_RESUME = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+```
+
+**CHECKPOINT:** Wait for user confirmation that warehouses are set up before proceeding.
+
+**Note:** Some chains may use chain-specific warehouses like `NEXTGEN_<CHAIN>_XL`. Check reference implementations for the provider (especially for Goldsky chains).
+
+---
+
+## Phase 0.1: Environment Setup
 
 Before running any SQL or dbt commands, set up your environment:
 
-### Step 0.1: Initialize Environment
+### Step 0.1.1: Initialize Environment
 
 ```bash
 # 1. Navigate to the dbt root directory
@@ -24,7 +91,7 @@ cd nextgen_dbt
 
 **All dbt commands in this guide should be run from `~/dbt/nextgen_dbt/`**
 
-### Step 0.2: Running SQL Queries
+### Step 0.1.2: Running SQL Queries
 
 After running `source syncenv` once, you have two options for executing SQL:
 
@@ -59,7 +126,7 @@ for row in cursor:
 
 **Tip:** Use Python scripts for schema discovery queries (DESCRIBE TABLE, SHOW TABLES) to save query results for analysis.
 
-### Step 0.3: Environment Verification
+### Step 0.1.3: Environment Verification
 
 Verify your environment is correctly set up:
 
@@ -94,6 +161,10 @@ Ask the user:
 
 ### Step 1.2: Add Legacy Code to Context
 
+**⚠️ NEW CHAINS ONLY:** If this is a brand new chain with no legacy tables, skip to Step 1.3 and identify the provider based on user input or available data sources.
+
+**For MIGRATING chains:**
+
 **Request from user:**
 ```
 Please add the entire legacy chain folder to context:
@@ -102,7 +173,9 @@ Please add the entire legacy chain folder to context:
 
 ### Step 1.3: Identify the Data Provider
 
-Read the legacy model files to determine the data provider. Look for patterns like:
+**For NEW CHAINS:** Ask the user which data provider will be used (Flipside, Dune, or Goldsky). This determines the reference implementation to follow.
+
+**For MIGRATING chains:** Read the legacy model files to determine the data provider. Look for patterns like:
 - `clean_flipside_evm_events('<chain>')` → **Flipside**
 - `source('<CHAIN>_FLIPSIDE', ...)` → **Flipside**
 - `source('<CHAIN>_DUNE', ...)` → **Dune**
@@ -117,6 +190,10 @@ Read the legacy model files to determine the data provider. Look for patterns li
 | **Goldsky** | Plasma or Abstract | `nextgen_dbt/models/chains/evm/plasma/goldsky/` or `nextgen_dbt/models/chains/evm/abstract/goldsky/` |
 
 ### Step 1.3.5: Identify Tack-In Files for Core Datasets (CRITICAL!)
+
+**⚠️ NEW CHAINS:** Most new chains are "pure" with complete data directly from the source. You can typically skip this step unless the user indicates there are genesis transactions, backfills, or supplementary data sources. Document as "Chain is PURE (no tack-ins needed)."
+
+**For MIGRATING chains:**
 
 **Goal:** Identify any supplementary data files that must be combined with the four core datasets (blocks, transactions, events, traces) to make them complete.
 
@@ -371,6 +448,37 @@ For columns that exist in target but NOT in reference, either:
 | `is_testnet` | Testnet flag | `FALSE` |
 | `is_active` | Active flag | `TRUE` |
 | `added_by` | Your username | `<username>` |
+
+**Research Sources and Citation Requirements:**
+
+For each field, research in this priority order and **cite all sources with links**:
+
+1. **Chain's official documentation** (highest priority) - Look for official docs, GitHub, or technical specifications
+2. **CoinGecko** - https://www.coingecko.com/ - For token symbols, decimals, coingecko_ids
+3. **Chainlist** - https://chainlist.org/ - For chain IDs, RPC endpoints, explorers
+4. **DefiLlama** - https://defillama.com/ - For chain metadata and TVL info
+5. **Block Explorer** - For on-chain verification and contract addresses
+6. **Other sources** (specify with URL)
+
+**Output format when documenting research:**
+```
+Field: <field_name>
+Value: <value>
+Source: [Source Name](URL)
+```
+
+**Example:**
+```
+Field: chain_id_number
+Value: 56
+Source: [BNB Chain Documentation](https://docs.bnbchain.org/docs/learn/intro)
+
+Field: coingecko_id
+Value: binancecoin
+Source: [CoinGecko BNB](https://www.coingecko.com/en/coins/bnb)
+```
+
+This creates an audit trail for future reference and verification.
 
 **For L2 chains only:**
 - `settlement_chain_id` - Chain ID of settlement layer (e.g., `1` for Ethereum)
@@ -937,6 +1045,102 @@ split_part(re.topics, ',', 1) as topic_0
 
 ---
 
+## Quick Reference: Common Commands
+
+### Environment Setup
+```bash
+# Initial setup (run once)
+cd ~/dbt
+source syncenv  # Answer 'y' to drop dev schema for clean start
+cd nextgen_dbt
+
+# For subsequent sessions
+cd ~/dbt/nextgen_dbt && source syncenv  # Answer 'n' to keep dev schema
+```
+
+### Model Development
+```bash
+# Compile only (syntax check)
+dbt compile -s models/chains/evm/<chain>/
+
+# Build specific layer (runs models + tests)
+dbt build -s models/chains/evm/<chain>/raw/* --vars '{"test_mode": true}'
+dbt build -s models/chains/evm/<chain>/bronze/* --vars '{"test_mode": true}'
+dbt build -s models/chains/evm/<chain>/silver/* --vars '{"test_mode": true}'
+dbt build -s models/chains/evm/<chain>/gold/* --vars '{"test_mode": true}'
+
+# Build entire chain (1-day test mode)
+dbt build -s models/chains/evm/<chain>/ --vars '{"test_mode": true}'
+
+# Run without tests
+dbt run -s models/chains/evm/<chain>/ --vars '{"test_mode": true}'
+```
+
+### Testing
+```bash
+# Pipeline tests (run with dbt build or separately)
+dbt test -s models/chains/evm/<chain>/
+
+# Legacy comparison tests (explicit)
+dbt test -s gold_<chain>_blocks --vars '{"run_legacy_comparison": true}'
+dbt test -s gold_<chain>_transactions --vars '{"run_legacy_comparison": true}'
+dbt test -s gold_<chain>_events --vars '{"run_legacy_comparison": true}'
+dbt test -s gold_<chain>_traces --vars '{"run_legacy_comparison": true}'
+
+# All legacy tests at once
+dbt test -s tag:legacy_comparison --select models/chains/evm/<chain>/ --vars '{"run_legacy_comparison": true}'
+
+# Custom lookback window
+dbt test -s gold_<chain>_blocks --vars '{"run_legacy_comparison": true, "lookback_days": 7}'
+```
+
+### Production Deployment
+```bash
+# Full refresh (all historical data)
+dbt run -s models/chains/evm/<chain>/ --full-refresh
+
+# Incremental run (new data only)
+dbt run -s models/chains/evm/<chain>/
+
+# Build unified layer (after chain is complete)
+dbt run -s chains.evm.all
+```
+
+### Dimension Tables
+```bash
+# Load seeds
+dbt seed --select chains_seed protocol_contracts_seed protocols_seed
+
+# Build dimension tables
+dbt run --select +gold_chains_metadata
+dbt run --select +gold_protocol_contracts
+dbt run --select +gold_protocols_metadata
+```
+
+### Debugging
+```bash
+# List models in selection
+dbt ls -s models/chains/evm/<chain>/ --resource-type model
+
+# Show model dependencies
+dbt ls -s +gold_<chain>_transactions
+
+# Verify environment
+dbt debug
+
+# Check Snowflake connection
+snowsql -q "SELECT CURRENT_USER(), CURRENT_ROLE(), CURRENT_WAREHOUSE();"
+```
+
+### Useful Flags
+- `--vars '{"test_mode": true}'` - Limit to 1-day window for testing
+- `--full-refresh` - Rebuild table from scratch (ignore incremental logic)
+- `-s` or `--select` - Select models to run
+- `--exclude` - Exclude models from run
+- `--selector` - Use selector from selectors.yml
+
+---
+
 ## Common Pitfalls
 
 1. **Don't forget to add chain to chains_seed.csv first**
@@ -970,63 +1174,201 @@ The agent will then:
 
 ---
 
-## Phase 9: Configure Tests in schema.yml
+## Phase 9: Testing and Validation
 
-> **PLACEHOLDER:** This section will be expanded with detailed testing guidance.
+### Overview: Two Types of Tests
 
-### Step 9.1: Test Types Overview
+NextGen DBT uses two complementary testing strategies:
 
-Tests are configured in `schema.yml` files and should include:
+1. **Pipeline Tests** (Data Flow Validation) - Run automatically with `dbt build`
+2. **Legacy Comparison Tests** (Data Quality Validation) - Run explicitly on demand
 
-1. **Uniqueness tests** - Verify primary keys
-2. **Not null tests** - Required columns
-3. **Accepted values tests** - Enum columns
-4. **Legacy comparison tests** - Validate against existing tables
-5. **Custom data quality tests** - Business logic validation
+### Step 9.1: Pipeline Tests (Automatic Data Flow Validation)
 
-### Step 9.2: Reference Test Patterns
+**What they do:** Validate that data flows correctly through RAW → BRONZE → SILVER → GOLD layers.
 
-See the Gold layer schema.yml files for test examples:
-- `nextgen_dbt/models/chains/evm/ethereum/flipside/gold/schema.yml`
+**Tests included:**
+- `dbt_utils.equal_rowcount` - Verify row counts match between layers
+- `timestamp_range_match` - Ensure timestamp boundaries are consistent
+- `relationships` - Validate foreign keys exist in upstream tables
+- `dbt_utils.unique_combination_of_columns` - Check uniqueness constraints
+- `not_null` - Verify required columns have no nulls
 
-Example legacy comparison test:
-```yaml
-tests:
-  - compare_to_legacy:
-      tags: ['legacy_comparison']
-      config:
-        enabled: "{{ var('run_legacy_comparison', false) }}"
-      legacy_table: fact_<chain>_transactions
-      unique_key: [transaction_hash]
-      include_columns: [from_address, to_address, value]
-```
-
-### Step 9.3: Running Tests
-
+**How to run:**
 ```bash
-# Run all tests for a chain
-dbt test --select chains.evm.<chain>
-
-# Run specific test tags
-dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'
+# Pipeline tests run automatically with dbt build
+cd ~/dbt/nextgen_dbt && source syncenv
+dbt build -s models/chains/evm/<chain>/ --vars '{"test_mode": true}'
 ```
 
-### Step 9.4: TODO - Detailed Test Configuration
+This single command:
+- Builds all models (RAW → BRONZE → SILVER → GOLD)
+- Runs all pipeline tests automatically
+- Stops if any test fails
 
-<!--
-TODO: Add detailed guidance for:
-- Configuring uniqueness tests per model
-- Setting up not_null tests for required columns
-- Creating custom data quality tests
-- Legacy comparison test setup and tuning
-- Test coverage requirements per layer
--->
+**Example pipeline test configuration (in schema.yml):**
+```yaml
+models:
+  - name: bronze_<chain>_transactions
+    tests:
+      # Row count should match raw layer
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_<chain>_transactions')
+
+      # Timestamp ranges should match
+      - timestamp_range_match:
+          compare_model: ref('raw_<chain>_transactions')
+          timestamp_column: block_timestamp
+
+      # Foreign key to bronze blocks
+      - relationships:
+          to: ref('bronze_<chain>_blocks')
+          field: block_number
+
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null
+          - unique
+```
+
+### Step 9.2: Legacy Comparison Tests (Manual Data Quality Validation)
+
+**What they do:** Compare Gold layer data against legacy `fact_*` tables in `PC_DBT_DB.PROD` to ensure nextgen produces identical results.
+
+**IMPORTANT:**
+- **For NEW CHAINS** (no legacy tables): Skip this section entirely. Legacy comparison tests are only for migrations.
+- **For MIGRATING chains**: Use these tests to validate that nextgen matches legacy output.
+
+**Key parameters in schema.yml:**
+
+| Parameter | Purpose | Example |
+|-----------|---------|---------|
+| `legacy_table` | Legacy table name | `fact_plasma_blocks` |
+| `unique_key` | Join key(s) | `[block_number]` or `[transaction_hash, event_index]` |
+| `include_columns` | Columns to compare | `[miner, block_hash, gas_used]` |
+| `column_mappings` | Map new→legacy names (if different) | `{miner: builder, block_hash: hash}` |
+| `aggregate_columns` | Columns for daily SUM comparison | `[tx_count, gas_used]` |
+| `numeric_columns` | Strict numeric comparison | `[gas_used, size]` |
+| `timestamp_columns` | Exact timestamp comparison | `[block_timestamp]` |
+| `join_override` | Custom join SQL (for complex keys) | See traces example |
+
+**Example configuration:**
+```yaml
+models:
+  - name: gold_<chain>_transactions
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_<chain>_transactions
+          unique_key: [transaction_hash]
+          include_columns: [gas_used, input_data, from_address, to_address, block_timestamp]
+          column_mappings:
+            gas_used: receipt_gas_used
+            input_data: input
+          aggregate_columns: [gas_used]
+          numeric_columns: [gas_used]
+          timestamp_columns: [block_timestamp]
+```
+
+**How to run:**
+```bash
+# Legacy tests are DISABLED by default
+# Must explicitly enable with --vars
+
+# Run for specific model
+dbt test -s gold_<chain>_blocks --vars '{"run_legacy_comparison": true}'
+
+# Run all legacy tests for chain
+dbt test -s tag:legacy_comparison --select models/chains/evm/<chain>/ --vars '{"run_legacy_comparison": true}'
+
+# Run with custom lookback (default: 3 days)
+dbt test -s gold_<chain>_blocks --vars '{"run_legacy_comparison": true, "lookback_days": 7}'
+
+# Full table scan (no lookback limit)
+dbt test -s gold_<chain>_blocks --vars '{"run_legacy_comparison": true, "lookback_days": 0}'
+```
+
+**Note:** Legacy tests are NOT triggered by `dbt build` - they must be run explicitly.
+
+### Step 9.3: Complete Testing Workflow
+
+**For NEW CHAINS (no legacy tables):**
+```bash
+cd ~/dbt/nextgen_dbt && source syncenv
+
+# 1. Compile check (syntax validation)
+dbt compile -s models/chains/evm/<chain>/
+
+# 2. Build with pipeline tests (1-day test mode)
+dbt build -s models/chains/evm/<chain>/ --vars '{"test_mode": true}'
+
+# 3. If successful, full refresh for production data
+dbt run -s models/chains/evm/<chain>/ --full-refresh
+```
+
+**For MIGRATING chains (legacy tables exist):**
+```bash
+cd ~/dbt/nextgen_dbt && source syncenv
+
+# 1. Compile check
+dbt compile -s models/chains/evm/<chain>/
+
+# 2. Build with pipeline tests
+dbt build -s models/chains/evm/<chain>/ --vars '{"test_mode": true}'
+
+# 3. Run legacy comparison tests (3-day lookback)
+dbt test -s gold_<chain>_blocks --vars '{"run_legacy_comparison": true}'
+dbt test -s gold_<chain>_transactions --vars '{"run_legacy_comparison": true}'
+dbt test -s gold_<chain>_events --vars '{"run_legacy_comparison": true}'
+dbt test -s gold_<chain>_traces --vars '{"run_legacy_comparison": true}'  # if applicable
+
+# 4. If all tests pass, full refresh
+dbt run -s models/chains/evm/<chain>/ --full-refresh
+```
+
+### Step 9.4: Test Configuration Best Practices
+
+**In schema.yml files:**
+
+1. **RAW layer tests:**
+   - `unique_combination_of_columns` on primary keys
+   - `not_null` on critical columns
+   - No legacy comparison (raw is source data)
+
+2. **BRONZE layer tests:**
+   - `equal_rowcount` vs raw
+   - `timestamp_range_match` vs raw
+   - `relationships` to raw tables
+   - No legacy comparison (bronze is transformed data)
+
+3. **SILVER layer tests:**
+   - `equal_rowcount` vs bronze (unless UNIONs are added)
+   - `timestamp_range_match` vs bronze
+   - `relationships` to upstream tables (events → transactions, traces → transactions)
+   - No legacy comparison (silver may have enrichment)
+
+4. **GOLD layer tests:**
+   - `equal_rowcount` vs silver/bronze (depending on chain)
+   - `compare_to_legacy` (ONLY if migrating from legacy)
+   - Business logic validation tests
+
+**Reference implementations:**
+- **Flipside**: `nextgen_dbt/models/chains/evm/ethereum/flipside/schema.yml`
+- **Dune**: `nextgen_dbt/models/chains/evm/kaia/dune/schema.yml`
+- **Goldsky**: `nextgen_dbt/models/chains/evm/plasma/goldsky/schema.yml`
+
+**Full documentation:** See `nextgen_dbt/documentation/overview/MACROS.md` Section 7 for complete `compare_to_legacy` parameter reference.
 
 ---
 
 ## Phase 10: Specialty Model Inventory & Tracking (Post-Core)
 
-**After completing core model migration**, inventory ALL remaining legacy models for visibility and future migration planning.
+**⚠️ NEW CHAINS:** This phase is only for chains being migrated from legacy code. If this is a brand new chain with no legacy tables, skip this entire phase.
+
+**For MIGRATING chains:** After completing core model migration, inventory ALL remaining legacy models for visibility and future migration planning.
 
 **Important distinction:**
 - **Tack-in files** (Step 1.3.5): Data that completes core datasets (genesis transactions, backfills) → migrated WITH core models
