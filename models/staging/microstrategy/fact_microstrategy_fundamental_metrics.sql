@@ -110,6 +110,11 @@ realtime_bitcoin_kpi as (
         , eq_ev_mNav
         , eq_fd_ev_mNav
         , nav_per_share
+        , eq_tokens_purchased
+        , eq_total_cost_basis
+        , eq_avg_cost_basis
+        , eq_unrealized_pnl
+        , eq_unrealized_pnl_pct
     from {{ref('fact_mstr_fundamental_metrics')}}
 )
 SELECT
@@ -139,6 +144,11 @@ SELECT
     , eq_ev_mNav
     , eq_fd_ev_mNav
     , nav_per_share
+    , eq_tokens_purchased
+    , eq_total_cost_basis
+    , eq_avg_cost_basis
+    , eq_unrealized_pnl
+    , eq_unrealized_pnl_pct
 FROM date_spine as ds
 LEFT JOIN mstr_data using (date)
 LEFT JOIN mstr_source_data using (date)

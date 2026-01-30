@@ -61,6 +61,13 @@ select
     , eq_ev_mNav
     , eq_fd_ev_mNav
     , nav_per_share
+    -- cost basis and PNL metrics (from fact table)
+    , eq_tokens_purchased
+    , eq_total_cost_basis
+    , eq_avg_cost_basis
+    , eq_unrealized_pnl
+    , eq_unrealized_pnl_pct
+    -- MSTR instrument metrics
     , coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0) as total_preferred_notional
     , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0)) / nullif(btc_nav, 0) * 100, 0) as eq_leverage_ratio
     , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0) + coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0)) / nullif(btc_nav, 0) * 100, 0) as eq_amplification_ratio

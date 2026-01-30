@@ -43,6 +43,12 @@ select
     , eq_fd_ev_mNav
     , nav_per_share
      -- timestamp columns
+    -- cost basis and PNL metrics
+    , eq_tokens_purchased
+    , eq_total_cost_basis
+    , eq_avg_cost_basis
+    , eq_unrealized_pnl
+    , eq_unrealized_pnl_pct
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_forward_industries_fundamental_metrics') }}

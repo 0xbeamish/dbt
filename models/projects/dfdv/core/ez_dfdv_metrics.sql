@@ -37,12 +37,18 @@ select
     , m_nav
     , fdm_nav
     , num_of_tokens / num_of_shares as token_per_share
-     -- timestamp columns
     , coalesce(latest_cash, 0) as latest_cash
     , nav_per_share
     , eq_ev
     , eq_ev_mNav
     , eq_fd_ev_mNav
+    -- cost basis and PNL metrics
+    , eq_tokens_purchased
+    , eq_total_cost_basis
+    , eq_avg_cost_basis
+    , eq_unrealized_pnl
+    , eq_unrealized_pnl_pct
+     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_dfdv_fundamental_metrics') }}

@@ -98,6 +98,25 @@ with source_data as (
     left join share_price_volume using (date)
     left join token_price using (date)
 )
+, cost_basis_calc as (
+    select
+        date,
+        num_of_shares,
+        num_of_tokens,
+        convertible_debt,
+        convertible_debt_shares,
+        non_convertible_debt,
+        eq_warrants,
+        eq_warrant_shares,
+        latest_cash,
+        share_price,
+        share_volume,
+        historical_volatility,
+        token_price,
+        lag(num_of_tokens) over (order by date) as prev_num_of_tokens,
+        num_of_tokens - coalesce(lag(num_of_tokens) over (order by date), 0) as tokens_purchased
+    from forward_fill_data
+)
 
 select
     date
@@ -117,10 +136,17 @@ select
     , coalesce(historical_volatility, 0) as historical_volatility
     , coalesce(share_volume, 0) as share_volume
     , coalesce(latest_cash, 0) as latest_cash
+    -- Token activity metrics
+    , coalesce(tokens_purchased, 0) as eq_tokens_purchased
+    -- Cost basis and PNL metrics
+    , sum(coalesce(tokens_purchased * token_price, 0)) over (order by date rows between unbounded preceding and current row) as eq_total_cost_basis
+    , coalesce(eq_total_cost_basis / nullif(num_of_tokens, 0), 0) as eq_avg_cost_basis
+    , coalesce(nav - eq_total_cost_basis, 0) as eq_unrealized_pnl
+    , coalesce((nav - eq_total_cost_basis) / nullif(eq_total_cost_basis, 0) * 100, 0) as eq_unrealized_pnl_pct
     , coalesce((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0), 0) as eq_ev
     , coalesce(((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0)) / nullif(nav, 0), 0) as eq_ev_mNav
     , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(eq_warrant_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as eq_fd_ev_mNav
     , coalesce(nav / nullif(fully_diluted_shares, 0), 0) as nav_per_share
     , coalesce(market_cap / nullif(nav, 0), 0) as m_nav
     , coalesce(fully_diluted_market_cap / nullif(nav, 0), 0) as fdm_nav
-from forward_fill_data
+from cost_basis_calc

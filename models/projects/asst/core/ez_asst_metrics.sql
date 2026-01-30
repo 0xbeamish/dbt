@@ -47,6 +47,13 @@ select
     , eq_ev_mNav
     , eq_fd_ev_mNav
     , nav_per_share
+    -- cost basis and PNL metrics
+    , eq_tokens_purchased
+    , eq_total_cost_basis
+    , eq_avg_cost_basis
+    , eq_unrealized_pnl
+    , eq_unrealized_pnl_pct
+    -- ASST-specific metrics
     , coalesce(sata_notional, 0) as total_preferred_notional
     , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0)) / nullif(nav, 0) * 100, 0) as eq_leverage_ratio
     , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0) + coalesce(sata_notional, 0)) / nullif(nav, 0) * 100, 0) as eq_amplification_ratio

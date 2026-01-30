@@ -42,6 +42,12 @@ select
     , eq_ev_mNav
     , eq_fd_ev_mNav
     , nav_per_share
+    -- cost basis and PNL metrics
+    , eq_tokens_purchased
+    , eq_total_cost_basis
+    , eq_avg_cost_basis
+    , eq_unrealized_pnl
+    , eq_unrealized_pnl_pct
      -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
