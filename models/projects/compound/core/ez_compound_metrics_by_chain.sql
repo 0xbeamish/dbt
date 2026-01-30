@@ -35,9 +35,8 @@ with
     , date_spine as (
         {{ custom_date_spine(
             ctes_list=[
-                'compound_by_chain',
-                'token_incentives',
-                'price_data'
+                "compound_by_chain",
+                "token_incentives"
             ],
             column_name='chain'
         ) }}

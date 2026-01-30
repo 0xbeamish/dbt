@@ -24,9 +24,11 @@ column_definitions:
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
-    description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
-    tags:
-      - artemis_gaap
+    description: "The circulating supply of the underlying crypto token"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
 
   date: &date
     name: date
@@ -62,6 +64,10 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
   passive_revenue: &passive_revenue
     name: passive_revenue
     description: "The portion of revenue that you have a claim to as a passive, vanilla tokenholder"
@@ -83,9 +89,7 @@ column_definitions:
 
   price: &price
     name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
+    description: "Price of the asset in USD"
 
   revenue: &revenue
     name: revenue
@@ -239,12 +243,14 @@ models:
       - *active_revenue
       - *burns_native
       - *circulating_supply_native
+      - *created_on
       - *date
       - *earnings
       - *fdmc
       - *fees
       - *gross_emissions_native
       - *market_cap
+      - *modified_on
       - *passive_revenue
       - *premine_unlocks_native
       - *price

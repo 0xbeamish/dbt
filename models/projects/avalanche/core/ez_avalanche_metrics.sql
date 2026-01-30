@@ -51,7 +51,7 @@ bridge_flows_metrics as (
     select date, bridge_daa
     from {{ ref("fact_avalanche_bridge_bridge_daa") }}
 )
-, avalanche_c_dex_volumes as (
+, dune_dex_volumes_avalanche_c as (
     select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
     from {{ ref("fact_avalanche_c_daily_dex_volumes") }}
 )
@@ -79,6 +79,9 @@ bridge_flows_metrics as (
     WHERE chain = 'avalanche'
     GROUP BY 1
 )
+, chain_tvl as (
+    {{ get_artemis_tvl_for_chain('avalanche') }}
+)
 
 select
     staking_data.date
@@ -100,7 +103,8 @@ select
     , txns
     , avg_txn_fee AS chain_avg_txn_fee
     , median_txn_fee AS chain_median_txn_fee
-    , tvl
+    , chain_tvl.chain_tvl as chain_tvl
+    , chain_tvl.chain_tvl as tvl -- Keeping for backward compatibility
     , returning_users
     , new_users
     , sybil_users
@@ -176,22 +180,23 @@ select
     , sysdate() as modified_on
 
 from staking_data
-left join fundamental_data on staking_data.date = fundamental_data.date
-left join price_data on staking_data.date = price_data.date
-left join defillama_data on staking_data.date = defillama_data.date
-left join stablecoin_data on staking_data.date = stablecoin_data.date
-left join github_data on staking_data.date = github_data.date
-left join contract_data on staking_data.date = contract_data.date
-left join issuance_data on staking_data.date = issuance_data.date
-left join nft_metrics on staking_data.date = nft_metrics.date
-left join p2p_metrics on staking_data.date = p2p_metrics.date
-left join rolling_metrics on staking_data.date = rolling_metrics.date
-left join bridge_volume_metrics on staking_data.date = bridge_volume_metrics.date
-left join bridge_daa_metrics on staking_data.date = bridge_daa_metrics.date
-left join bridge_flows_metrics on staking_data.date = bridge_flows_metrics.date
-left join avalanche_c_dex_volumes as dune_dex_volumes_avalanche_c on staking_data.date = dune_dex_volumes_avalanche_c.date
-left join issued_supply_metrics on staking_data.date = issued_supply_metrics.date
-left join protocol_datahub_data on staking_data.date = protocol_datahub_data.date
+left join fundamental_data using(date)
+left join price_data using(date)
+left join defillama_data using(date)
+left join stablecoin_data using(date)
+left join github_data using(date)
+left join contract_data using(date)
+left join issuance_data using(date)
+left join nft_metrics using(date)
+left join p2p_metrics using(date)
+left join rolling_metrics using(date)
+left join bridge_volume_metrics using(date)
+left join bridge_daa_metrics using(date)
+left join bridge_flows_metrics using(date)
+left join dune_dex_volumes_avalanche_c using(date)
+left join issued_supply_metrics using(date)
+left join protocol_datahub_data using(date)
+left join chain_tvl using(date)
 where true
 {{ ez_metrics_incremental("staking_data.date", backfill_date) }}
 and staking_data.date < to_date(sysdate())

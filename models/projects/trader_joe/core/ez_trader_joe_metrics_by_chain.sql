@@ -37,6 +37,8 @@ with trading_volume_by_pool as (
             relations=[
                 ref("fact_trader_joe_avalanche_tvl_by_pool"),
                 ref("fact_trader_joe_arbitrum_tvl_by_pool"),
+                ref("fact_trader_joe_v2_avalanche_tvl_by_pool"),
+                ref("fact_trader_joe_v2_arbitrum_tvl_by_pool"),
             ],
         )
     }}
@@ -81,7 +83,7 @@ select
     date_spine.date
     , 'trader_joe' as artemis_id
     , date_spine.chain
-    
+
     -- Standardized Metrics
 
     -- Usage Data
@@ -99,7 +101,7 @@ select
 
     -- Bespoke Metrics
     , daily_txns_data.daily_txns as number_of_swaps
-    
+
 from date_spine
 left join tvl_by_chain using(date, chain)
 left join trading_volume_by_chain using(date, chain)

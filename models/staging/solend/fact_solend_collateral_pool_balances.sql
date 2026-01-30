@@ -3,7 +3,7 @@
         materialized="incremental",
         unique_key=["unique_id"],
         incremental_strategy="merge",
-        snowflake_warehouse="ANALYTICS_XL",
+        snowflake_warehouse="SOLEND",
     )
 }}
 

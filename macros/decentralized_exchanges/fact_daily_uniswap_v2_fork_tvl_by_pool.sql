@@ -296,8 +296,13 @@
     from tvl_daily_sum
     where date is not null
     {% if chain == 'bsc' %}
-        and token_0 <> '0xbb73bb2505ac4643d5c0a99c2a1f34b3dfd09d11' -- Meta Games Coin - very suspicious project
-        and token_1 <> '0xbb73bb2505ac4643d5c0a99c2a1f34b3dfd09d11'
+        and lower(token_0) <> lower('0xbb73bb2505ac4643d5c0a99c2a1f34b3dfd09d11') -- Meta Games Coin - very suspicious project
+        and lower(token_1) <> lower('0xbb73bb2505ac4643d5c0a99c2a1f34b3dfd09d11')
+    {% elif app == 'trader_joe' %}
+        AND lower(pool) not in (
+                lower('0xe24563774dd4050e28e3c63567b2918495367626'), -- Bad pool on Avalanche
+                lower('0xc1bd8c3bc926d25836c325f35cce8f9f538d82d4') -- Bad pool on Arbitrum
+            )
     {% endif %}
 
 {% endmacro %}

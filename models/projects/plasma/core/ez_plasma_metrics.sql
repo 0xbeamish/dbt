@@ -53,7 +53,7 @@ stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("plasma", backfill_date) 
     {{ get_coingecko_metrics("plasma") }}
 )
 , date_spine as (
-    select 
+    select
         date
     from {{ ref("dim_date_spine") }}
     where date >= '2025-08-31'
@@ -68,6 +68,9 @@ stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("plasma", backfill_date) 
     FROM {{ ref("fact_protocol_datahub_by_chain_gold") }}
     WHERE chain = 'plasma'
     GROUP BY 1
+)
+, chain_tvl as (
+    {{ get_artemis_tvl_for_chain('plasma') }}
 )
 select
     ds.date
@@ -106,6 +109,9 @@ select
     , pdd.lending_deposits as chain_lending_deposits
     , pdd.lending_loans as chain_lending_loans
 
+    , ct.chain_tvl
+    , ct.chain_tvl as tvl -- Keeping for backwards compatibility
+
     -- Financial Statements
     , f.passive_revenue
     , f.active_revenue
@@ -120,7 +126,7 @@ select
     -- Turnover Data
     , md.token_turnover_circulating
     , md.token_turnover_fdv
-    
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -131,5 +137,6 @@ left join stablecoin_data sb using (date)
 left join supply_data sd using (date)
 left join market_data md using (date)
 left join protocol_datahub_data pdd using (date)
-where ds.date < to_date(sysdate()) 
+left join chain_tvl ct using (date)
+where ds.date < to_date(sysdate())
 {{ ez_metrics_incremental('date', backfill_date) }}

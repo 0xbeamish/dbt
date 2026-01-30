@@ -26,6 +26,8 @@ with
                 relations=[
                     ref("fact_trader_joe_arbitrum_tvl_by_pool"),
                     ref("fact_trader_joe_avalanche_tvl_by_pool"),
+                    ref("fact_trader_joe_v2_arbitrum_tvl_by_pool"),
+                    ref("fact_trader_joe_v2_avalanche_tvl_by_pool"),
                 ],
             )
         }}
