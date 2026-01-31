@@ -27,4 +27,7 @@ SELECT
     , date_spine.chain
     , transfer_data.transfer_volume
 FROM date_spine
-LEFT JOIN transfer_data USING (date, chain)
+LEFT JOIN transfer_data
+    ON date_spine.date = transfer_data.date
+    AND date_spine.chain = transfer_data.chain
+WHERE {{ filter_null_metrics(['transfer_data']) }}
