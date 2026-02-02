@@ -201,7 +201,7 @@ net_interest_income,Net Interest Income,net interest income,visible_alpha,LC,cur
 pre_provision_net_revenue,Pre-Provision Net Revenue,pre tax pre provision income,visible_alpha,LC,currency,
 capital_ratio,Capital Ratio (CET1),cet1 capital ratio,visible_alpha,LC,percentage,
 gmv,GMV (Gross Merchandise Value),gmv,visible_alpha,KLAR,currency,
-credit_loss_rate,Credit Loss Rate,provision for credit losses,visible_alpha,KLAR,currency,
+provision_for_credit_loss,Provision for Credit Losses,provision for credit losses,visible_alpha,KLAR,currency,
 pay_in_4_volume,Pay-in-4 Volume,gmv - pay later,visible_alpha,KLAR,currency,
 marketing_revenue,Marketing Revenue,sales and marketing,visible_alpha,KLAR,currency,
 adj_operating_income,Adj. Operating Income,operating income/(loss) - operating,visible_alpha,KLAR,currency,

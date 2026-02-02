@@ -43,7 +43,7 @@ primary_source as (
         statement_type,
         section_name as source_section,
         presentation_order,
-        presentation_order % 10000 as item_order,
+        coalesce(sort_order, presentation_order % 10000) as item_order,
         floor(presentation_order / 10000) as section_order,
         is_gaap,
         is_not_meaningful,

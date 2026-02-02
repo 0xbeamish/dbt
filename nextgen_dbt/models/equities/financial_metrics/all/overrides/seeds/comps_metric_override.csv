@@ -3,33 +3,41 @@ total_payment_volume,Total Payment Volume,eq-xyz,254649000000,2025-09-30,payment
 total_payment_volume,Total Payment Volume,eq-pypl,1756679000000,2025-09-30,payments,$
 total_payment_volume,Total Payment Volume,eq-fisv,320000000000,2025-09-30,payments,$
 total_payment_volume,Total Payment Volume,eq-adyey,1499556000000,2025-09-30,payments,$
-total_payment_volume,Total Payment Volume,trx,42533300000,2025-09-30,payments,$
-total_payment_volume,Total Payment Volume,eth,32434200000,2025-09-30,payments,$
-total_payment_volume,Total Payment Volume,bnb,2936600000,2025-09-30,payments,$
-total_payment_volume,Total Payment Volume,sol,556200000,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,trx,68211012903.7926,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,eth,41190894545.5546,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,bnb,18603993901.377,2025-09-30,payments,$
+total_payment_volume,Total Payment Volume,sol,6511900880.91796,2025-09-30,payments,$
 tpv_growth_rate,TPV Growth Rate,eq-xyz,0.0774,2025-09-30,payments,%
 tpv_growth_rate,TPV Growth Rate,eq-pypl,0.0626,2025-09-30,payments,%
 tpv_growth_rate,TPV Growth Rate,eq-fisv,0.095,2025-09-30,payments,%
 tpv_growth_rate,TPV Growth Rate,eq-adyey,0.4343,2025-09-30,payments,%
-tpv_growth_rate,TPV Growth Rate,trx,0.5409,2025-09-30,payments,%
-tpv_growth_rate,TPV Growth Rate,eth,0.7743,2025-09-30,payments,%
-tpv_growth_rate,TPV Growth Rate,bnb,2.4357,2025-09-30,payments,%
-tpv_growth_rate,TPV Growth Rate,sol,-0.3024,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,trx,4.9305,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,eth,6.252,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,bnb,6.4834,2025-09-30,payments,%
+tpv_growth_rate,TPV Growth Rate,sol,7.5533,2025-09-30,payments,%
 take_rate,Take Rate,eq-xyz,0.0262,2025-09-30,payments,%
 take_rate,Take Rate,eq-pypl,0.0168,2025-09-30,payments,%
 take_rate,Take Rate,eq-fisv,0.0316,2025-09-30,payments,%
 take_rate,Take Rate,eq-adyey,0.0015,2025-09-30,payments,%
-take_rate,Take Rate,trx,0.010162603825373,2025-09-30,payments,%
-take_rate,Take Rate,eth,0.0149577310918921,2025-09-30,payments,%
-take_rate,Take Rate,bnb,0.0080537601015457,2025-09-30,payments,%
-take_rate,Take Rate,sol,0.0873046293115871,2025-09-30,payments,%
-price_to_sales,Price to Sales,eq-revolut,17.92114695,2025-09-30,neobanks,x
-price_to_sales,Price to Sales,eq-chym,3.475148973,2025-09-30,neobanks,x
-price_to_sales,Price to Sales,eq-nu,4.647912002,2025-09-30,neobanks,x
-price_to_sales,Price to Sales,eq-sofi,8.283059074,2025-09-30,neobanks,x
-price_to_sales,Price to Sales,eq-wise,7.411094225,2025-09-30,neobanks,x
-price_to_sales,Price to Sales,ethfi,14.38533147,2025-09-30,neobanks,x
-price_to_sales,Price to Sales,ena,7.150135253,2025-09-30,neobanks,x
+take_rate,Take Rate,trx,0.00010162603825373,2025-09-30,payments,%
+take_rate,Take Rate,eth,0.000149577310918921,2025-09-30,payments,%
+take_rate,Take Rate,bnb,0.000080537601015457,2025-09-30,payments,%
+take_rate,Take Rate,sol,0.000873046293115871,2025-09-30,payments,%
+market_cap,Market Cap,eq-xyz,37568200000,2025-09-30,payments,$
+market_cap,Market Cap,eq-pypl,49451100000,2025-09-30,payments,$
+market_cap,Market Cap,eq-fisv,34255800000,2025-09-30,payments,$
+market_cap,Market Cap,eq-adyey,37586200000,2025-09-30,payments,$
+market_cap,Market Cap,trx,27539758226.7555,2025-09-30,payments,$
+market_cap,Market Cap,eth,333637808124.797,2025-09-30,payments,$
+market_cap,Market Cap,bnb,171284000000,2025-09-30,payments,$
+market_cap,Market Cap,sol,71840356471.1036,2025-09-30,payments,$
+price_to_sales,Price to Sales,eq-revolut,17.92,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-chym,4.50,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-nu,14.20,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-sofi,8.90,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,eq-wise,5.9,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,ethfi,13.03,2025-09-30,neobanks,x
+price_to_sales,Price to Sales,ena,6.28,2025-09-30,neobanks,x
 customer_balances,Customer Balances,eq-revolut,40770000000,2025-09-30,neobanks,$
 customer_balances,Customer Balances,eq-chym,,2025-09-30,neobanks,$
 customer_balances,Customer Balances,eq-nu,38800000000,2025-09-30,neobanks,$
@@ -55,25 +63,25 @@ revenue_per_user,Revenue / User,ethfi,256.37,2025-09-30,neobanks,$
 revenue_per_user,Revenue / User,ena,,2025-09-30,neobanks,$
 revenue_per_user,Revenue / User,eq-metamask,1.31,2025-09-30,neobanks,$
 revenue_per_user,Revenue / User,eq-phantom,6.28,2025-09-30,neobanks,$
-price_to_sales,Price to Sales,eq-coin,48.69807395,2025-09-30,trading,x
-price_to_sales,Price to Sales,eq-hood,18.83,2025-09-30,trading,x
-price_to_sales,Price to Sales,eq-etor,0.16,2025-09-30,trading,x
-price_to_sales,Price to Sales,eq-schw,7.37,2025-09-30,trading,x
-price_to_sales,Price to Sales,eq-blsh,71.85620915,2025-09-30,trading,x
-price_to_sales,Price to Sales,hype,25.27548816,2025-09-30,trading,x
-price_to_sales,Price to Sales,uni,5.588903751,2025-09-30,trading,x
-price_to_sales,Price to Sales,ray,1.26585583,2025-09-30,trading,x
-price_to_sales,Price to Sales,met,0.3666754412,2025-09-30,trading,x
-price_to_sales,Price to Sales,aero,5.334030152,2025-09-30,trading,x
-price_to_earnings,Price to Earning,eq-coin,52.59604093,2025-09-30,trading,x
-price_to_earnings,Price to Earning,eq-hood,57.88932656,2025-09-30,trading,x
-price_to_earnings,Price to Earning,eq-etor,15.73464402,2025-09-30,trading,x
-price_to_earnings,Price to Earning,eq-schw,17.93509833,2025-09-30,trading,x
-price_to_earnings,Price to Earning,eq-blsh,297.1351351,2025-09-30,trading,x
-price_to_earnings,Price to Earning,hype,22.01087363,2025-09-30,trading,x
-price_to_earnings,Price to Earning,ray,14.07980841,2025-09-30,trading,x
-price_to_earnings,Price to Earning,met,3.639906976,2025-09-30,trading,x
-price_to_earnings,Price to Earning,aero,1.943311118,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-coin,7.10,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-hood,21.30,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-etor,4.3,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-schw,8.0,2025-09-30,trading,x
+price_to_sales,Price to Sales,eq-blsh,23.0,2025-09-30,trading,x
+price_to_sales,Price to Sales,hype,38.2,2025-09-30,trading,x
+price_to_sales,Price to Sales,uni,4.98,2025-09-30,trading,x
+price_to_sales,Price to Sales,ray,1.32,2025-09-30,trading,x
+price_to_sales,Price to Sales,met,0.35,2025-09-30,trading,x
+price_to_sales,Price to Sales,aero,4.80,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-coin,16.4,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-hood,40.9,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-etor,13.2,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-schw,22.4,2025-09-30,trading,x
+price_to_earnings,Price to Earning,eq-blsh,-16.9,2025-09-30,trading,x
+price_to_earnings,Price to Earning,hype,39.51,2025-09-30,trading,x
+price_to_earnings,Price to Earning,ray,8.16,2025-09-30,trading,x
+price_to_earnings,Price to Earning,met,3.2,2025-09-30,trading,x
+price_to_earnings,Price to Earning,aero,3.32,2025-09-30,trading,x
 trading_volume,Trading Volume,eq-coin,1364000000000,2025-09-30,trading,$
 trading_volume,Trading Volume,eq-hood,4568600000000,2025-09-30,trading,$
 trading_volume,Trading Volume,eq-etor,167614400000,2025-09-30,trading,$
@@ -89,7 +97,7 @@ take_rate,Take Rate,eq-hood,0.0106,2025-09-30,trading,%
 take_rate,Take Rate,eq-etor,0.0041,2025-09-30,trading,%
 take_rate,Take Rate,eq-schw,,2025-09-30,trading,%
 take_rate,Take Rate,eq-blsh,0.0002,2025-09-30,trading,%
-take_rate,Take Rate,hype,0.0003,,,
+take_rate,Take Rate,hype,0.0003,2025-09-30,trading,%
 take_rate,Take Rate,uni,0.0009,2025-09-30,trading,%
 take_rate,Take Rate,ray,0.0005,2025-09-30,trading,%
 take_rate,Take Rate,met,0.0031,2025-09-30,trading,%
@@ -99,22 +107,22 @@ total_balance,Assets Under Custody,eq-hood,333000000000,2025-09-30,trading,$
 total_balance,Assets Under Custody,eq-etor,20500000000,2025-09-30,trading,$
 total_balance,Assets Under Custody,eq-schw,11593000000000,2025-09-30,trading,$
 total_balance,Assets Under Custody,eq-blsh,21200000000,2025-09-30,trading,$
-price_to_sales,Price to Sales,eq-lc,2.160030053,2025-09-30,lending,x
-price_to_sales,Price to Sales,eq-fch,2.045503792,2025-09-30,lending,x
-price_to_sales,Price to Sales,eq-afrm,6.752411576,2025-09-30,lending,x
-price_to_sales,Price to Sales,eq-klar,3.181063123,2025-09-30,lending,x
-price_to_sales,Price to Sales,aave,3.175578688,2025-09-30,lending,x
-price_to_sales,Price to Sales,morpho,6.545073915,2025-09-30,lending,x
-price_to_sales,Price to Sales,eul,0.7477844132,2025-09-30,lending,x
-price_to_sales,Price to Sales,eq-figr,12.44355473,2025-09-30,lending,x
-price_to_book,Price to Book,eq-lc,1.704109589,2025-09-30,lending,x
-price_to_book,Price to Book,eq-fch,0.452394,2025-09-30,lending,x
-price_to_book,Price to Book,eq-afrm,7.285151515,2025-09-30,lending,x
-price_to_book,Price to Book,eq-klar,4.145419847,2025-09-30,lending,x
-price_to_book,Price to Book,aave,2.357934139,2025-09-30,lending,x
-price_to_book,Price to Book,morpho,25.14875825,2025-09-30,lending,x
-price_to_book,Price to Book,eul,3.371444994,2025-09-30,lending,x
-price_to_book,Price to Book,eq-figr,6.61500114,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-lc,1.50,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-fch,2.93,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-afrm,6.00,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-klar,2.50,2025-09-30,lending,x
+price_to_sales,Price to Sales,aave,2.87,2025-09-30,lending,x
+price_to_sales,Price to Sales,morpho,6.63,2025-09-30,lending,x
+price_to_sales,Price to Sales,eul,0.65,2025-09-30,lending,x
+price_to_sales,Price to Sales,eq-figr,24.5,2025-09-30,lending,x
+price_to_book,Price to Book,eq-lc,1.49,2025-09-30,lending,x
+price_to_book,Price to Book,eq-fch,2.84,2025-09-30,lending,x
+price_to_book,Price to Book,eq-afrm,6.00,2025-09-30,lending,x
+price_to_book,Price to Book,eq-klar,3.87,2025-09-30,lending,x
+price_to_book,Price to Book,aave,2.18,2025-09-30,lending,x
+price_to_book,Price to Book,morpho,25.61,2025-09-30,lending,x
+price_to_book,Price to Book,eul,3.00,2025-09-30,lending,x
+price_to_book,Price to Book,eq-figr,11.23,2025-09-30,lending,x
 loans_outstanding,Loan Outstanding,eq-lc,2563737864.08,2025-09-30,lending,$
 loans_outstanding,Loan Outstanding,eq-fch,2829000000,2025-09-30,lending,$
 loans_outstanding,Loan Outstanding,eq-afrm,7200000000,2025-09-30,lending,$
@@ -126,21 +134,21 @@ loans_outstanding,Loan Outstanding,eq-figr,377900000,2025-09-30,lending,$
 net_interest_margin,Net Interest Margin,eq-lc,0.0618,2025-09-30,lending,%
 net_interest_margin,Net Interest Margin,eq-fch,0.0935,2025-09-30,lending,%
 net_interest_margin,Net Interest Margin,eq-afrm,0.0525,2025-09-30,lending,%
-net_interest_margin,Net Interest Margin,eq-klar,0.0088,2025-09-30,lending,%
+net_interest_margin,Net Interest Margin,eq-klar,0.0164,2025-09-30,lending,%
 net_interest_margin,Net Interest Margin,aave,0.0098,2025-09-30,lending,%
 net_interest_margin,Net Interest Margin,morpho,0.0151,2025-09-30,lending,%
 net_interest_margin,Net Interest Margin,eul,0.0127,2025-09-30,lending,%
 net_interest_margin,Net Interest Margin,eq-figr,0.0082,2025-09-30,lending,%
-credit_loss,Credit Loss,eq-lc,31100000,2025-09-30,lending,$
-credit_loss,Credit Loss,eq-fch,405000,2025-09-30,lending,$
-credit_loss,Credit Loss,eq-afrm,136100000,2025-09-30,lending,$
-credit_loss,Credit Loss,eq-klar,143880000,2025-09-30,lending,$
-credit_loss,Credit Loss,eq-figr,2300000,2025-09-30,lending,$
-credit_loss_ratio,Credit Loss Ratio,eq-lc,0.0121,2025-09-30,lending,%
-credit_loss_ratio,Credit Loss Ratio,eq-fch,0.0001,2025-09-30,lending,%
-credit_loss_ratio,Credit Loss Ratio,eq-afrm,0.0189,2025-09-30,lending,%
-credit_loss_ratio,Credit Loss Ratio,eq-klar,0.0143,2025-09-30,lending,%
-credit_loss_ratio,Credit Loss Ratio,eq-figr,0.0061,2025-09-30,lending,%
+credit_loss,Credit Loss,eq-lc,157822000,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-fch,248244750.,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-afrm,544416000,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-klar,519951000.,2025-09-30,lending,$
+credit_loss,Credit Loss,eq-figr,3066666.66666667,2025-09-30,lending,$
+credit_loss_ratio,Credit Loss Ratio,eq-lc,0.0615593357696022,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-fch,0.065,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-afrm,0.0756133333333333,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-klar,0.0515057949479941,2025-09-30,lending,%
+credit_loss_ratio,Credit Loss Ratio,eq-figr,0.00811502161065538,2025-09-30,lending,%
 market_cap,Market Cap,eq-dkng,15700000000,2025-09-30,prediction_markets,$
 market_cap,Market Cap,kalshi,11000000000,2025-09-30,prediction_markets,$
 market_cap,Market Cap,polymarket,9000000000,2025-09-30,prediction_markets,$
@@ -150,8 +158,6 @@ price_to_sales,Price to Sales,polymarket,238.7298858,2025-09-30,prediction_marke
 revenue,Revenue,eq-dkng,5458104000,2025-09-30,prediction_markets,$
 revenue,Revenue,kalshi,263500000,2025-09-30,prediction_markets,$
 revenue,Revenue,polymarket,37699511.192775,2025-09-30,prediction_markets,$
-daily_active_users,Daily Active Users,eq-dkng,120000,2025-09-30,prediction_markets,
-daily_active_users,Daily Active Users,polymarket,100900,2025-09-30,prediction_markets,
 volume,Volume,eq-dkng,51659000000,2025-09-30,prediction_markets,$
 volume,Volume,kalshi,9057941477,2025-09-30,prediction_markets,$
 volume,Volume,polymarket,24574581721,2025-09-30,prediction_markets,$
