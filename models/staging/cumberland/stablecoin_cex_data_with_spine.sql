@@ -1,9 +1,11 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         database="OUTPUT",
         schema="CUMBERLAND",
-        snowflake_warehouse="ANALYTICS_XL"
+        snowflake_warehouse="CUMBERLAND",
+        incremental_strategy="merge",
+        unique_key=["date", "chain", "symbol", "artemis_application_id"]
     )
 }}
 
@@ -11,15 +13,16 @@
 -- to intentionally avoid creating dependencies in dbt's dependency graph. This allows the model
 -- to run independently without waiting for upstream models.
 
--- Enhanced spine query: dates start from first occurrence per exchange+chain+symbol combination
--- This ensures percentile calculations only include dates where each combination actually existed
--- and avoids padding zeros for pre-existence periods
-
 WITH calendar AS (
     SELECT DATE
     FROM PC_DBT_DB.PROD.DIM_DATE_SPINE
-    WHERE DATE >= DATEADD('day', -395, CURRENT_DATE())  -- 365 days + 30 days buffer for anchor dates up to 30 days in past
-    AND DATE <= CURRENT_DATE()
+    {% if is_incremental() %}
+        WHERE DATE >= (SELECT DATEADD('day', -3, MAX(DATE)) FROM {{ this }})
+          AND DATE <= CURRENT_DATE()
+    {% else %}
+        WHERE DATE >= DATEADD('day', -395, CURRENT_DATE())  -- 365 days + 30 days buffer for anchor dates up to 30 days in past
+          AND DATE <= CURRENT_DATE()
+    {% endif %}
 ),
 
 stablecoins AS (
@@ -46,8 +49,8 @@ apps AS (
     )
 ),
 
--- Base aggregates (need all historical data to find first occurrences)
-base_all AS (
+-- Base aggregates with date filter pushed down to source
+base AS (
     SELECT
         DATE,
         LOWER(CHAIN) AS CHAIN,
@@ -58,7 +61,13 @@ base_all AS (
         SUM(STABLECOIN_DAILY_TXNS) AS STABLECOIN_DAILY_TXNS,
         SUM(STABLECOIN_SUPPLY)     AS STABLECOIN_SUPPLY
     FROM PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS
-    WHERE DATE >= DATEADD('day', -395, CURRENT_DATE())  -- 365 days + 30 days buffer for anchor dates up to 30 days in past
+    WHERE
+      {% if is_incremental() %}
+        DATE >= (SELECT DATEADD('day', -3, MAX(DATE)) FROM {{ this }})
+      {% else %}
+        DATE >= DATEADD('day', -395, CURRENT_DATE())  -- 365 days + 30 days buffer for anchor dates up to 30 days in past
+      {% endif %}
+      AND DATE <= CURRENT_DATE()
       AND STABLECOIN_SUPPLY > 0 -- remove negative days with missing data
       AND LOWER(ARTEMIS_CATEGORY_ID) = 'cex'
       AND LOWER(SYMBOL) IN ('usdc','usdt','pyusd','ausd','rlusd','usd1')
@@ -69,17 +78,6 @@ base_all AS (
           'bitfinex','cryptocom','gemini','deribit'
       )
     GROUP BY 1, 2, 3, 4
-),
-
--- Find first occurrence date for each exchange+chain+symbol combination
-first_occurrence AS (
-    SELECT
-        CHAIN,
-        SYMBOL,
-        ARTEMIS_APPLICATION_ID,
-        MIN(DATE) AS FIRST_DATE
-    FROM base_all
-    GROUP BY 1, 2, 3
 ),
 
 -- Cross product of all combinations with their friendly names
@@ -94,8 +92,7 @@ all_combinations AS (
     CROSS JOIN apps a
 ),
 
--- Create spine: only dates >= first occurrence for each combination
--- Join combinations with first occurrence dates, then join with calendar
+-- Create spine: all date/combination pairs
 stablecoin_spine AS (
     SELECT
         c.DATE,
@@ -104,29 +101,7 @@ stablecoin_spine AS (
         ac.ARTEMIS_APPLICATION_ID,
         ac.FRIENDLY_NAME
     FROM all_combinations ac
-    INNER JOIN first_occurrence fo
-        ON ac.CHAIN = fo.CHAIN
-       AND ac.SYMBOL = fo.SYMBOL
-       AND ac.ARTEMIS_APPLICATION_ID = fo.ARTEMIS_APPLICATION_ID
     CROSS JOIN calendar c
-    WHERE c.DATE >= fo.FIRST_DATE  -- Only include dates from first occurrence onward
-      AND c.DATE <= CURRENT_DATE()
-),
-
--- Base aggregates for the full 365-day period (all data needed for on-the-fly calculations)
--- No date filtering here - we need all 365 days for percentile/trend/utilization calculations
-base AS (
-    SELECT
-        DATE,
-        CHAIN,
-        SYMBOL,
-        ARTEMIS_APPLICATION_ID,
-        ROWS_AGGREGATED,
-        ADDRESSES,
-        STABLECOIN_DAILY_TXNS,
-        STABLECOIN_SUPPLY
-    FROM base_all
-    -- No WHERE clause - return all 365 days for on-the-fly calculations
 )
 
 SELECT
@@ -134,7 +109,7 @@ SELECT
     s.CHAIN,
     s.SYMBOL,
     s.ARTEMIS_APPLICATION_ID,
-    s.FRIENDLY_NAME,  -- authoritative from the dimension
+    s.FRIENDLY_NAME,
     COALESCE(b.ROWS_AGGREGATED, 0)        AS ROWS_AGGREGATED,
     COALESCE(b.ADDRESSES, 0)              AS ADDRESSES,
     COALESCE(b.STABLECOIN_DAILY_TXNS, 0)  AS STABLECOIN_DAILY_TXNS,
@@ -145,4 +120,3 @@ LEFT JOIN base b
    AND s.CHAIN = b.CHAIN
    AND s.SYMBOL = b.SYMBOL
    AND s.ARTEMIS_APPLICATION_ID = b.ARTEMIS_APPLICATION_ID
-ORDER BY s.FRIENDLY_NAME, s.CHAIN, s.SYMBOL, s.DATE
