@@ -30,5 +30,5 @@ FROM namespace_df t1
             -- BANDAID SOLUTION - TODO: Fix typo from app table
             AND artemis_application_id != 'zkysnc'
     ) t2 ON t1.namespace_cleaned = t2.namespace_cleaned and t1.namespace_cleaned != ''
-    LEFT JOIN {{ ref("dim_all_apps_gold") }} t3 
+    LEFT JOIN {{ ref("dim_all_apps_gold") }} t3
         ON t1.namespace_cleaned = PC_DBT_DB.PROD.clean_namespace(t3.artemis_application_id) 
