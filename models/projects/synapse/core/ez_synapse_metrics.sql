@@ -32,6 +32,11 @@ with
     bridge_daa_metrics as (
         select date, bridge_daa
         from {{ ref("fact_synapse_bridge_daa") }}
+    ),
+    tvl_metrics as (
+        select date, sum(balance_usd) as tvl
+        from {{ ref("fact_synapse_arbitrum_tvl") }}
+        group by 1
     )
     , market_metrics as ({{ get_coingecko_metrics("synapse-2") }})
     , date_spine as (
@@ -62,6 +67,7 @@ select
     , bridge_volume_metrics.bridge_volume as bridge_volume
     , bridge_flows_metrics.inflow
     , bridge_flows_metrics.outflow
+    , tvl_metrics.tvl
 
     -- Token Turnover/Other Data
     , market_metrics.token_turnover_circulating as token_turnover_circulating
@@ -75,6 +81,7 @@ left join bridge_volume_metrics using (date)
 left join bridge_daa_metrics using (date)
 left join market_metrics using (date)
 left join bridge_flows_metrics using (date)
+left join tvl_metrics using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

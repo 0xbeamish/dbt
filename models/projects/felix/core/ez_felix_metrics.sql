@@ -20,7 +20,7 @@ WITH
     date_spine AS (
         SELECT date_spine.date
         FROM {{ ref('dim_date_spine') }} date_spine
-        WHERE date_spine.date >= '2025-11-13' 
+        WHERE date_spine.date >= '2025-11-13'
             AND date_spine.date < TO_DATE(SYSDATE())
     )
     , aggregated AS (
@@ -34,6 +34,10 @@ WITH
         FROM {{ ref('fact_felix_metrics') }}
         GROUP BY 1
     )
+    , tvl_data AS (
+        SELECT date, tvl
+        FROM {{ ref('fact_felix_tvl') }}
+    )
 
 SELECT
     date_spine.date
@@ -45,13 +49,16 @@ SELECT
     , aggregated.perp_fees * 0.5 AS revenue
     , aggregated.perp_volume AS perp_volume
     , aggregated.open_interest AS open_interest
-    
+    , tvl_data.tvl AS tvl
+
     -- timestamp columns
     , sysdate() AS created_on
     , sysdate() AS modified_on
 FROM date_spine
 LEFT JOIN aggregated
     ON date_spine.date = aggregated.date
+LEFT JOIN tvl_data
+    ON date_spine.date = tvl_data.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

@@ -81,9 +81,9 @@ with perp_volume_data as (
         , coalesce(circulating_supply_native, 0) as circulating_supply_native
     from {{ref('fact_hyperliquid_supply_data')}}
 )
-, perps_tvl_data as (
-    select date, tvl
-    from {{ ref("fact_hyperliquid_perp_tvl") }}
+, tvl_data as (
+    select date, perp_tvl, spot_tvl, tvl as protocol_tvl
+    from {{ ref("fact_hyperliquid_tvl") }}
 )
 , market_metrics as (
     ({{ get_coingecko_metrics("hyperliquid") }})
@@ -109,31 +109,8 @@ with perp_volume_data as (
 )
 
 , chain_tvl as (
-    with agg as (
-        SELECT
-            date
-            , tvl
-        FROM {{ref('fact_defillama_chain_tvls')}}
-        WHERE defillama_chain_name ilike '%hype%'
-        UNION ALL
-        SELECT
-            t.date
-            , -sum(tvl) as tvl
-        FROM {{ref('fact_defillama_protocol_tvls')}} t
-        JOIN {{ref('fact_defillama_protocols')}} p ON p.id = t.defillama_protocol_id
-        WHERE name in (
-            'Hyperliquid HLP'
-        , 'Hyperliquid Spot Orderbook'
-        )
-        GROUP BY 1
-    )
-    SELECT
-        date
-        , sum(tvl) as tvl
-    FROM agg
-    WHERE date > '2025-02-24'
-    GROUP BY 1
-    )
+    {{ get_artemis_tvl_for_chain('hyperevm') }}
+)
 
 , new_users_data as (
     select date, new_users
@@ -181,7 +158,7 @@ with perp_volume_data as (
             , 'spot_trading_volume_data'
             , 'first_principles_supply_data'
             , 'hyperliquid_api_supply_data'
-            , 'perps_tvl_data'
+            , 'tvl_data'
             , 'market_metrics'
             , 'auction_fees_data'
             , 'hyperevm_fundamental_metrics_data'
@@ -221,9 +198,10 @@ select
     , chain_spot_volume_data.chain_spot_volume as chain_spot_volume
     , chain_spot_volume_data.chain_spot_volume_adjusted as chain_spot_volume_adjusted
     , coalesce(perp_volume_data.perp_volume, 0) + coalesce(spot_trading_volume_data.spot_trading_volume, 0) as volume
-    , perps_tvl_data.tvl as perps_tvl
-    , chain_tvl.tvl as chain_tvl
-    , coalesce(perps_tvl_data.tvl, 0) + coalesce(chain_tvl.tvl, 0) as tvl
+    , tvl_data.perp_tvl as perp_tvl
+    , tvl_data.spot_tvl as spot_tvl
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl as tvl
     , hype_staked_data.num_stakers
     , hype_staked_data.staked_hype as total_staked_native
     , hype_staked_data.staked_hype * market_metrics.price as total_staked
@@ -290,7 +268,7 @@ left join hype_staked_data using(date)
 left join perp_volume_data using(date)
 left join spot_trading_volume_data using(date)
 left join daily_assistance_fund_data using(date)
-left join perps_tvl_data using(date)
+left join tvl_data using(date)
 left join chain_tvl using(date)
 left join new_users_data using(date)
 left join open_interest_data using(date)

@@ -165,6 +165,10 @@ column_definitions:
     tags:
       - override
 
+  spot_tvl: &spot_tvl
+    name: spot_tvl
+    description: "The total value locked in Hyperliquid's spot orderbook."
+
   spot_volume: &spot_volume
     name: spot_volume
     description: "The total volume on a spot dex"
@@ -223,6 +227,33 @@ column_definitions:
     description: "The total value locked in a protocol"
 
 models:
+  - name: ez_hyperliquid_metrics_by_chain
+    description: "This table stores chain-level metrics for the HYPERLIQUID protocol"
+    columns:
+      - *price
+      - *market_cap
+      - *fdmc
+      - *token_volume
+      - *tvl
+      - *spot_tvl
+      - *chain_tvl
+      - *fees
+      - *revenue
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 3
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 3 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
   - name: ez_hyperliquid_metrics_by_quote_asset
     description: "This table stores metrics for the HYPERLIQUID protocol"
     columns:
@@ -349,6 +380,7 @@ models:
       - *price
       - *revenue
       - *spot_fees
+      - *spot_tvl
       - *spot_volume
       - *take_rate
       - *token_turnover_circulating

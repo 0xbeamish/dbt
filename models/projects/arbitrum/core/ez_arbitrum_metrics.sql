@@ -99,6 +99,9 @@ with
         WHERE chain = 'arbitrum'
         GROUP BY 1
     )
+    , chain_tvl as (
+        {{ get_artemis_tvl_for_chain("arbitrum") }}
+    )
 
 select
     date_spine.date
@@ -140,8 +143,8 @@ select
     , bridge_daa_metrics.bridge_daa as bridge_dau
     , arbitrum_dex_volumes.dex_volumes
     , arbitrum_dex_volumes.adjusted_dex_volumes as chain_spot_volume_adjusted
-    , defillama_data.tvl as chain_tvl
-    , defillama_data.tvl as tvl
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl as tvl
 
     -- Fee Data
     , coalesce(fundamental_data.fees_native, 0) + coalesce(timeboost_fees_native, 0) as fees_native
@@ -235,6 +238,7 @@ left join application_fees using (date)
 left join avg_tx_value avg using (date)
 left join revenue using (date)
 left join protocol_datahub_data using (date)
+left join chain_tvl using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 and date_spine.date < to_date(sysdate())

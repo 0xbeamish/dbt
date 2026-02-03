@@ -1,0 +1,29 @@
+{{
+    config(
+        snowflake_warehouse="KINETIQ",
+        database="kinetiq",
+        schema="core",
+        alias="ez_metrics_by_chain",
+    )
+}}
+
+{% set backfill_date = var("backfill_date", None) %}
+
+SELECT
+    date
+    , artemis_id
+    , 'hyperevm' AS chain
+    , price
+    , market_cap
+    , fdmc
+    , token_volume
+    , tvl
+    , tvl_native
+    , lst_tvl
+    , dau
+    , txs
+    , revenue
+    , yield_generated
+    , vault_tvl
+FROM {{ ref("ez_kinetiq_metrics") }}
+
