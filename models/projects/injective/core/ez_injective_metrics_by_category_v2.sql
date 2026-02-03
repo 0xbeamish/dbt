@@ -24,6 +24,7 @@ with source_data as (
 select
     date_spine.date
     , date_spine.category
+    , 'injective' as chain
     , source_data.txns
     , source_data.dau
     , source_data.returning_users
