@@ -1,10 +1,9 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="ANALYTICS_XL",
-        database="abracadabra",
-        schema="core",
-        alias="ez_metrics_by_chain",
+        snowflake_warehouse="ARBITRUM_TVL_WH",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
     )
 }}

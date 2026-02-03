@@ -1,9 +1,8 @@
 {{
     config(
         snowflake_warehouse="HYPURRFI",
-        database="hypurrfi",
-        schema="core",
-        alias="ez_metrics_by_chain",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
     )
 }}
 

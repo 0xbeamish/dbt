@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="ARBITRUM_TVL_WH",
-        database="abracadabra",
-        schema="core",
-        alias="ez_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
