@@ -1,17 +1,26 @@
 -- This query is used to calculate the daily volume of dex swaps on Solana.
 -- It excludes marginfi flash loans and is used to calculate the daily volume of dex swaps on Solana.
 
-{{ config(materialized="table", snowflake_warehouse="SOLANA") }}
-
-WITH raydium_volume AS (
-    WITH all_marginfi_flash_loans AS (
-        SELECT *
-        FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
-        WHERE program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA' and event_type = 'lendingAccountStartFlashloan'
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="SOLANA",
+        unique_key='date'
     )
+}}
 
+WITH all_marginfi_flash_loans AS (
+    SELECT tx_id
+    FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
+    WHERE program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA' and event_type = 'lendingAccountStartFlashloan'
+    {% if is_incremental() %}
+    AND block_timestamp > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+    {% endif %}
+)
+
+, raydium_volume AS (
     SELECT
-        DATE_TRUNC('day', block_timestamp) AS date, 
+        DATE_TRUNC('day', block_timestamp) AS date,
         SUM(
             CASE
                 WHEN swap_from_amount_usd IS NOT NULL AND swap_to_amount_usd IS NOT NULL THEN swap_to_amount_usd
@@ -22,8 +31,8 @@ WITH raydium_volume AS (
     WHERE
     CASE
         WHEN swap_to_amount_usd IS NOT NULL AND swap_from_amount_usd IS NOT NULL AND swap_from_amount_usd > 0 THEN swap_to_amount_usd / swap_from_amount_usd BETWEEN 0.6 AND 1.6
-        ELSE COALESCE(swap_to_amount_usd, swap_from_amount_usd) < 10000000  
-    END 
+        ELSE COALESCE(swap_to_amount_usd, swap_from_amount_usd) < 10000000
+    END
     AND swap_program IN (
         'raydium constant product market maker',
         'raydium concentrated liquidity',
@@ -31,18 +40,15 @@ WITH raydium_volume AS (
         'raydium liquidity pool program id v5'
     )
     AND tx_id NOT IN (SELECT tx_id FROM all_marginfi_flash_loans)
+    {% if is_incremental() %}
+    AND block_timestamp > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+    {% endif %}
     GROUP BY 1
-), 
+),
 
 orca_volume AS (
-    WITH all_marginfi_flash_loans AS (
-        SELECT *
-        FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
-        WHERE program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA' and event_type = 'lendingAccountStartFlashloan'
-    )
-
     SELECT
-        DATE_TRUNC('day', block_timestamp) AS date, 
+        DATE_TRUNC('day', block_timestamp) AS date,
         SUM(
             CASE
                 WHEN swap_from_amount_usd IS NOT NULL AND swap_to_amount_usd IS NOT NULL THEN swap_to_amount_usd
@@ -53,26 +59,23 @@ orca_volume AS (
     WHERE
     CASE
         WHEN swap_to_amount_usd IS NOT NULL AND swap_from_amount_usd IS NOT NULL AND swap_from_amount_usd > 0 THEN swap_to_amount_usd / swap_from_amount_usd BETWEEN 0.6 AND 1.6
-        ELSE COALESCE(swap_to_amount_usd, swap_from_amount_usd) < 10000000  
-    END 
+        ELSE COALESCE(swap_to_amount_usd, swap_from_amount_usd) < 10000000
+    END
     AND swap_program IN (
         'orca token swap',
         'ORCA Token Swap V2',
         'orca whirlpool program'
     )
     AND tx_id NOT IN (SELECT tx_id FROM all_marginfi_flash_loans)
+    {% if is_incremental() %}
+    AND block_timestamp > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+    {% endif %}
     GROUP BY 1
-), 
+),
 
 other_volume AS (
-    WITH all_marginfi_flash_loans AS (
-        SELECT *
-        FROM {{ source('SOLANA_FLIPSIDE', 'ez_events_decoded') }}
-        WHERE program_id = 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA' and event_type = 'lendingAccountStartFlashloan'
-    )
-
     SELECT
-        DATE_TRUNC('day', block_timestamp) AS date, 
+        DATE_TRUNC('day', block_timestamp) AS date,
         SUM(
             CASE
                 WHEN swap_from_amount_usd IS NOT NULL AND swap_to_amount_usd IS NOT NULL THEN swap_to_amount_usd
@@ -83,8 +86,8 @@ other_volume AS (
     WHERE
     CASE
         WHEN swap_to_amount_usd IS NOT NULL AND swap_from_amount_usd IS NOT NULL AND swap_from_amount_usd > 0 THEN swap_to_amount_usd / swap_from_amount_usd BETWEEN 0.6 AND 1.6
-        ELSE COALESCE(swap_to_amount_usd, swap_from_amount_usd) < 10000000  
-    END 
+        ELSE COALESCE(swap_to_amount_usd, swap_from_amount_usd) < 10000000
+    END
     AND swap_program IN (
         'Saber Stable Swap',
         'phoenix',
@@ -92,12 +95,15 @@ other_volume AS (
         'bonkswap'
     )
     AND tx_id NOT IN (SELECT tx_id FROM all_marginfi_flash_loans)
+    {% if is_incremental() %}
+    AND block_timestamp > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+    {% endif %}
     GROUP BY 1
-), 
+),
 
 pump_fun_volume as (
     SELECT
-        DATE_TRUNC('day', block_timestamp) AS date, 
+        DATE_TRUNC('day', block_timestamp) AS date,
         SUM(
             CASE
                 WHEN swap_from_amount_usd IS NOT NULL AND swap_to_amount_usd IS NOT NULL THEN swap_to_amount_usd
@@ -106,9 +112,12 @@ pump_fun_volume as (
         ) AS trading_volume
     FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
     WHERE swap_program IN ('pump.fun')
+    {% if is_incremental() %}
+    AND block_timestamp > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+    {% endif %}
     GROUP BY 1
     ORDER BY 1 ASC
-),  
+),
 
 pumpswap_volume as (
     WITH included_pump_txs AS (
@@ -119,16 +128,19 @@ pumpswap_volume as (
         LOWER(e.program_id) = LOWER('pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA')
         AND flattened.value:name::STRING = 'quote_mint'
         AND (e.decoded_instruction:name = 'sell' OR e.decoded_instruction:name = 'buy')
-        AND LOWER(flattened.value:pubkey::STRING) IN (LOWER('So11111111111111111111111111111111111111112'), 
+        AND LOWER(flattened.value:pubkey::STRING) IN (LOWER('So11111111111111111111111111111111111111112'),
                                                 LOWER('mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So'),
                                                 LOWER('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'),
                                                 LOWER('Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'),
                                                 LOWER('DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT')
             )
-    ) 
+        {% if is_incremental() %}
+        AND block_timestamp > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+        {% endif %}
+    )
 
     SELECT
-        DATE_TRUNC('day', block_timestamp) AS date, 
+        DATE_TRUNC('day', block_timestamp) AS date,
         SUM(
             CASE
                 WHEN swap_from_amount_usd IS NOT NULL AND swap_to_amount_usd IS NOT NULL THEN swap_to_amount_usd
@@ -138,62 +150,66 @@ pumpswap_volume as (
             END
         ) AS trading_volume
     FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }} AS ez
-    INNER JOIN included_pump_txs AS ipt 
+    INNER JOIN included_pump_txs AS ipt
         ON LOWER(ez.tx_id) = LOWER(ipt.tx_id)
     WHERE swap_program IN ('pumpswap')
+    {% if is_incremental() %}
+    AND block_timestamp > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+    {% endif %}
     GROUP BY 1
     ORDER BY 1 DESC
-), 
+),
 
 lifinity_volume as (
     SELECT
-        date, 
+        date,
         daily_volume AS trading_volume
-    FROM pc_dbt_db.prod.fact_lifinity_dex_volumes   
+    FROM pc_dbt_db.prod.fact_lifinity_dex_volumes
     ORDER BY 1 ASC
-), 
+),
 
 meteora_volume as (
     SELECT
-        date, 
+        date,
         spot_volume AS trading_volume
     FROM meteora.prod_core.ez_metrics
     ORDER BY 1 ASC
-), 
+),
 
 jupiter_volume as (
     SELECT
-        date, 
+        date,
         perp_volume + aggregator_volume_overall AS trading_volume
     FROM jupiter.prod_core.ez_metrics
     ORDER BY 1 ASC
 )
+, date_spine as (
+    SELECT date FROM {{ ref('dim_date_spine') }}
+    WHERE date between '2021-02-14' and to_date(sysdate()) -- min date of all supported dexes
+)
 
 SELECT
-    COALESCE(raydium.date, orca.date, other.date, pump_fun.date, lifinity.date, pumpswap.date, meteora.date, jupiter.date) AS date, 
+    date_spine.date,
     SUM(
-        COALESCE(raydium.trading_volume, 0) + 
-        COALESCE(orca.trading_volume, 0) + 
-        COALESCE(other.trading_volume, 0) + 
-        COALESCE(pump_fun.trading_volume, 0) + 
-        COALESCE(lifinity.trading_volume, 0) + 
-        COALESCE(pumpswap.trading_volume, 0) + 
-        COALESCE(meteora.trading_volume, 0) + 
+        COALESCE(raydium.trading_volume, 0) +
+        COALESCE(orca.trading_volume, 0) +
+        COALESCE(other.trading_volume, 0) +
+        COALESCE(pump_fun.trading_volume, 0) +
+        COALESCE(lifinity.trading_volume, 0) +
+        COALESCE(pumpswap.trading_volume, 0) +
+        COALESCE(meteora.trading_volume, 0) +
         COALESCE(jupiter.trading_volume, 0)
     ) AS daily_volume_usd
-FROM raydium_volume AS raydium
-FULL JOIN orca_volume AS orca
-    ON raydium.date = orca.date
-FULL JOIN other_volume AS other
-    ON raydium.date = other.date
-FULL JOIN pump_fun_volume AS pump_fun
-    ON raydium.date = pump_fun.date
-FULL JOIN lifinity_volume AS lifinity
-    ON raydium.date = lifinity.date
-FULL JOIN pumpswap_volume AS pumpswap
-    ON raydium.date = pumpswap.date
-FULL JOIN meteora_volume AS meteora
-    ON raydium.date = meteora.date
-FULL JOIN jupiter_volume AS jupiter
-    ON raydium.date = jupiter.date
+FROM date_spine
+LEFT JOIN raydium_volume AS raydium USING(date)
+LEFT JOIN orca_volume AS orca USING(date)
+LEFT JOIN other_volume AS other USING(date)
+LEFT JOIN pump_fun_volume AS pump_fun USING(date)
+LEFT JOIN lifinity_volume AS lifinity USING(date)
+LEFT JOIN pumpswap_volume AS pumpswap USING(date)
+LEFT JOIN meteora_volume AS meteora USING(date)
+LEFT JOIN jupiter_volume AS jupiter USING(date)
+{% if is_incremental() %}
+WHERE date_spine.date > (SELECT dateadd('day', -3, max(date)) FROM {{this}})
+{% endif %}
 GROUP BY 1
