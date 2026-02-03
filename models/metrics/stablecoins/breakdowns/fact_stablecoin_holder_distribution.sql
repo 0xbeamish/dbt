@@ -6,37 +6,42 @@
     )
 }}
 
-WITH ranked_balances AS (
+WITH address_balances AS (
+    -- Aggregate to address level first (source may have multiple rows per address)
     SELECT
         DATE,
         SYMBOL,
         ADDRESS,
-        STABLECOIN_SUPPLY AS balance
-    FROM {{ ref("agg_daily_stablecoin_balances") }}
-    where symbol IN ('USDC', 'USDT', 'PYUSD', 'USDG', 'FDUSD', 'AUSD', 'USDP', 'USD1', 'USDtb') and date > '2025-01-01' and STABLECOIN_SUPPLY > 100
+        SUM(STABLECOIN_SUPPLY) AS balance
+    FROM {{ ref("agg_daily_stablecoin_breakdown_with_labels") }}
+    WHERE symbol IN ('USDC', 'USDT', 'PYUSD', 'USDG', 'FDUSD', 'AUSD', 'USDP', 'USD1', 'USDtb')
+        AND date > '2025-01-01'
     {% if is_incremental() %}
-        and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+        AND date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
     {% endif %}
-    QUALIFY RANK() OVER (PARTITION BY DATE, SYMBOL ORDER BY STABLECOIN_SUPPLY DESC) <= 10
+    GROUP BY DATE, SYMBOL, ADDRESS
+    HAVING SUM(STABLECOIN_SUPPLY) > 100
 ),
 top_10 AS (
+    -- Filter to top 10 holders per date/symbol and sum their balances
     SELECT
         DATE,
         SYMBOL,
         SUM(balance) AS top_10_balance
-    FROM ranked_balances
+    FROM (
+        SELECT DATE, SYMBOL, balance
+        FROM address_balances
+        QUALIFY RANK() OVER (PARTITION BY DATE, SYMBOL ORDER BY balance DESC) <= 10
+    )
     GROUP BY DATE, SYMBOL
 ),
 totals AS (
+    -- Sum all balances for total supply
     SELECT
         DATE,
         SYMBOL,
-        SUM(STABLECOIN_SUPPLY) AS total_balance
-    FROM {{ ref("agg_daily_stablecoin_balances") }}
-    where symbol IN ('USDC', 'USDT', 'PYUSD', 'USDG', 'FDUSD', 'AUSD', 'USDP', 'USD1', 'USDtb') and date > '2025-01-01'
-    {% if is_incremental() %}
-        and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
-    {% endif %}
+        SUM(balance) AS total_balance
+    FROM address_balances
     GROUP BY DATE, SYMBOL
 )
 SELECT

@@ -67,7 +67,7 @@ select
         end
     ) as bridged_usd
     , native_usd - not_issued_usd + bridged_usd as net_circulation_usd
-from {{ ref("agg_daily_stablecoin_balances") }} t1
+from {{ ref("agg_daily_stablecoin_breakdown_with_labels") }} t1
 -- Used to maintain the bridge metadata for each stablecoin. It is important to update 
 -- this table when adding new stablecoins. 
 left join {{ ref("stablecoin_contract_bridged_metadata") }} t2
@@ -101,7 +101,7 @@ select
     , 0 as not_issued_usd
     , stablecoin_supply as bridged_usd
     , stablecoin_supply as net_circulation_usd
-from {{ ref('agg_daily_stablecoin_balances')}} t1
+from {{ ref('agg_daily_stablecoin_breakdown_with_labels')}} t1
 where lower(t1.contract_address) = lower('0xaf88d065e77c8cc2239327c5edb3a432268e5831')
     and t1.chain = 'arbitrum'
     and lower(t1.address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7')
