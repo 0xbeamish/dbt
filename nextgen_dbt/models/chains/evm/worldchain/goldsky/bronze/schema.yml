@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # ============================================================================
+
+  - name: bronze_worldchain_transactions
+    description: "BRONZE layer for World Chain transactions - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: WORLDCHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_worldchain_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_worldchain_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_worldchain_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+
+  - name: bronze_worldchain_events
+    description: "BRONZE layer for World Chain events - normalized with topics parsed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: WORLDCHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_worldchain_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_worldchain_events')
+          name: bronze_events_timestamp_range_matches_raw
+
+  - name: bronze_worldchain_traces
+    description: "BRONZE layer for World Chain traces - normalized with trace_index computed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: WORLDCHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_worldchain_traces')
+          name: bronze_traces_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_worldchain_traces')
+          name: bronze_traces_timestamp_range_matches_raw
+
+  - name: bronze_worldchain_blocks
+    description: "BRONZE layer for World Chain blocks - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: WORLDCHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_worldchain_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_worldchain_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('raw_worldchain_blocks')
+              field: block_number
+              name: bronze_blocks_fk_to_raw

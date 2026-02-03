@@ -322,6 +322,9 @@ vars:
     - name: "bsc"
       model_ref: "gold_bsc"
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "worldchain"
+      model_ref: "gold_worldchain"
+      fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "avalanche"
       model_ref: "gold_avalanche"
       fact_types: ["blocks", "events", "traces", "transactions"]

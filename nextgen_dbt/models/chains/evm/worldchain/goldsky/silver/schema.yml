@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  # ============================================================================
+  # SILVER LAYER - Data flow validation (events/traces enriched with tx data)
+  # Note: Blocks and Transactions skip silver layer (direct bronze -> gold)
+  #       - Blocks: No enrichment needed, pass-through eliminated
+  #       - Transactions: No enrichment needed, pass-through eliminated
+  #       - Events: Requires silver for tx_from/tx_to join (Goldsky limitation)
+  #       - Traces: Requires silver for tx_from/tx_to join (Goldsky limitation)
+  # ============================================================================
+
+  - name: silver_worldchain_transactions
+    description: "SILVER layer for World Chain transactions - DISABLED (pass-through eliminated for optimization)"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: WORLDCHAIN
+      enabled: false
+
+  - name: silver_worldchain_events
+    description: "SILVER layer for World Chain events - enriched with tx_from/tx_to from transactions"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: WORLDCHAIN
+    tests:
+      - timestamp_range_match:
+          upstream_model: ref('bronze_worldchain_events')
+          name: silver_events_timestamp_range_matches_bronze
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
+        tests:
+          - relationships:
+              to: ref('bronze_worldchain_transactions')
+              field: transaction_hash
+              name: silver_events_tx_exists_in_bronze_transactions
+
+  - name: silver_worldchain_traces
+    description: "SILVER layer for World Chain traces - enriched with tx_from/tx_to from transactions"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: WORLDCHAIN
+    tests:
+      - timestamp_range_match:
+          upstream_model: ref('bronze_worldchain_traces')
+          name: silver_traces_timestamp_range_matches_bronze
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
+        tests:
+          - relationships:
+              to: ref('bronze_worldchain_transactions')
+              field: transaction_hash
+              name: silver_traces_tx_exists_in_bronze_transactions
+
+  - name: silver_worldchain_blocks
+    description: "SILVER layer for World Chain blocks - pass-through from bronze (deprecated for optimization)"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: WORLDCHAIN
+      enabled: false
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_worldchain_blocks')
+          name: silver_blocks_rowcount_matches_bronze

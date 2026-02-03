@@ -578,6 +578,11 @@ WHERE from_address != LOWER(from_address);
 - [ ] Row counts reasonable vs legacy
 - [ ] Data quality checks pass
 
+### GitHub Integration
+
+- [ ] Validation report committed and pushed
+- [ ] PR commented (if on feature branch) OR validation PR created (if on main)
+
 ---
 
 ## Validation Report Output
@@ -616,6 +621,7 @@ After completing validation, create the report file using the template below. Th
 | 8. Chain Seed | ✅/❌ | |
 | 9. Protocol Contracts | ✅/❌ | |
 | 10. Functional | ✅/❌ | |
+| 11. GitHub Integration | ✅/❌ | |
 
 ## Issues Found
 1. [SEVERITY] Description
@@ -642,3 +648,155 @@ After completing validation, create the report file using the template below. Th
 | Missing gas conversion | Gas prices 1e9x too small | Add `* 1e9` in Bronze |
 | Missing address normalization | Uppercase addresses | Add `LOWER()` in Bronze |
 | Missing protocol in seed | FK violation potential | Add to `protocols_seed.csv` |
+
+---
+
+## Phase 12: GitHub Integration
+
+After completing validation and creating the report, update GitHub with findings.
+
+### Step 12.1: Determine Git Context
+
+```bash
+# Check current branch
+CURRENT_BRANCH=$(git branch --show-current)
+echo "Current branch: $CURRENT_BRANCH"
+
+# Check for uncommitted changes (validation report)
+git status --short
+```
+
+### Step 12.2: Commit Validation Report
+
+If the validation report was created:
+
+```bash
+# Stage and commit the validation report
+git add nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md
+
+git commit -m "$(cat <<'EOF'
+docs: add <chain> migration validation report
+
+Comprehensive validation of <chain> migration from legacy to NextGen DBT:
+- All 4 core models migrated (blocks, transactions, events, traces)
+- Schema compatibility verified with other chains
+- Chain seed verified via web research
+- [Add any notable findings]
+
+Co-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>
+EOF
+)"
+
+git push
+```
+
+### Step 12.3: GitHub Update (Branch-Aware)
+
+**Determine the appropriate action based on current branch:**
+
+#### If on a feature branch (not main/master):
+
+```bash
+# Check if PR exists for this branch
+PR_JSON=$(gh pr list --head "$CURRENT_BRANCH" --json number,title,url --limit 1)
+PR_NUMBER=$(echo "$PR_JSON" | jq -r '.[0].number // empty')
+
+if [ -n "$PR_NUMBER" ]; then
+    echo "Found PR #$PR_NUMBER - will comment with validation findings"
+    # Comment on the existing PR (see Step 12.4)
+else
+    echo "No PR found for branch $CURRENT_BRANCH"
+    echo "Create a PR first, or push and create one now"
+fi
+```
+
+#### If on main branch:
+
+```bash
+# Create a new branch for the validation report
+VALIDATION_BRANCH="docs/validate-<chain>-migration-$(date +%Y%m%d)"
+git checkout -b "$VALIDATION_BRANCH"
+git push -u origin "$VALIDATION_BRANCH"
+
+# Create a PR for the validation
+gh pr create \
+    --title "docs: add <chain> migration validation report" \
+    --body "$(cat <<'EOF'
+## Summary
+- Automated validation of <chain> NextGen migration
+- Created validation report documenting all 11 phases
+
+## Validation Status
+**[PASS/FAIL/NEEDS REVIEW]**
+
+## Key Findings
+[Summarize findings here]
+
+---
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+EOF
+)"
+```
+
+### Step 12.4: PR Comment Template
+
+When commenting on an existing PR, use this structure:
+
+```bash
+gh pr comment $PR_NUMBER --body "$(cat <<'EOF'
+## Migration Validation Report
+
+**Status: ✅ PASS / ❌ FAIL / ⚠️ NEEDS REVIEW**
+
+I've completed a comprehensive validation of the <CHAIN> migration across all 11 phases:
+
+| Phase | Result |
+|-------|--------|
+| 1. Legacy Completeness | ✅/❌ |
+| 2. Source Schema | ✅/❌ |
+| 3. Bronze Layer | ✅/❌ |
+| 4. Silver Layer | ✅/❌ |
+| 5. Gold Layer | ✅/❌ |
+| 6. Schema.yml | ✅/❌ |
+| 7. Project Config | ✅/❌ |
+| 8. Chain Seed | ✅/❌ |
+| 9. Protocol Contracts | ✅/❌ |
+| 10. Functional | ✅/❌/⚠️ |
+
+### Key Findings
+
+**Models Migrated:**
+- `gold_<chain>_blocks`
+- `gold_<chain>_transactions`
+- `gold_<chain>_events`
+- `gold_<chain>_traces`
+
+**Specialty Models NOT Migrated (expected):**
+- [List specialty models]
+
+### Architecture Notes
+- [Silver layer status]
+- [Cross-chain compatibility status]
+- [Chain seed verification source]
+
+### Recommended Post-Merge Testing
+```bash
+cd ~/Projects/dbt/nextgen_dbt && source syncenv
+dbt run --select chains.evm.<chain>.<provider>.* --vars '{"test_mode": true}'
+dbt test --select chains.evm.<chain>.<provider>.*
+```
+
+Full validation report committed: `nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md`
+EOF
+)"
+```
+
+### Step 12.5: Decision Logic Summary
+
+| Current Branch | PR Exists? | Action |
+|---------------|------------|--------|
+| Feature branch | Yes | Comment on existing PR with findings |
+| Feature branch | No | Prompt to create PR first, or create one |
+| main/master | N/A | Create new branch + PR for validation report |
+
+**Important:** Always commit and push the validation report before commenting or creating a PR, so the report is included in the PR/branch.
