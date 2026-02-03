@@ -9,7 +9,7 @@
         partition_by=["chain"],
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
-            'order_by': 'chain, artemis_application_id, address'
+            'order_by': 'chain, artemis_application_id, LEFT(address, 3)'
         }) }}"
     )
 }}

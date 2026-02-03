@@ -8,7 +8,7 @@
         alias="EZ_METRICS_BY_POOL",
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
-            'order_by': 'date, pool_address'
+            'order_by': 'date, LEFT(pool_address, 3)'
         }) }}"
     )
 }}
