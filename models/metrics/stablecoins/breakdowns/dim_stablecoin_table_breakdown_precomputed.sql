@@ -1,30 +1,32 @@
 {{ config(materialized='table', snowflake_warehouse='STABLECOIN_V2_LG') }}
 
-WITH chain_ranking AS (
-  SELECT 
+WITH base as (
+    SELECT
+        *
+    FROM {{ ref('dim_stablecoin_table_breakdown') }}
+), chain_ranking AS (
+  SELECT
     *,
     ROW_NUMBER() OVER (PARTITION BY chain ORDER BY stablecoin_supply DESC) as rank
-  FROM 
-    {{ ref('dim_stablecoin_table_breakdown') }}
+  FROM base
 ), symbol_ranking AS (
-  SELECT 
+  SELECT
     *,
     ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY stablecoin_supply DESC) as rank
-  FROM 
-    {{ ref('dim_stablecoin_table_breakdown') }}
+  FROM base
 )
-SELECT 
+SELECT
     * exclude(rank)
-FROM 
+FROM
     chain_ranking
-WHERE 
+WHERE
     rank <= 500
 
 UNION
 
-SELECT 
+SELECT
     * exclude(rank)
-FROM 
+FROM
     symbol_ranking
-WHERE 
+WHERE
     rank <= 500
