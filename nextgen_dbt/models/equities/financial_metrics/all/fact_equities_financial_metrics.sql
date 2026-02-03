@@ -11,27 +11,36 @@
     Unified Financial Metrics Fact Table
 
     Joins source metrics with TWO mapping systems:
-    1. dim_line_items (via stg_vendor_translations) - Standard financial statement items (IS/BS/CF)
-    2. gold_equity_metric_mapping - Non-standard metrics (segment revenue, KPIs, Visible Alpha, etc.)
+    1. dim_equity_financial_statements (via dim_equity_vendor_translations) - Standard financial statement items (IS/BS/CF)
+    2. vendor_metric_mapping_seed - Non-standard metrics (segment revenue, KPIs, Visible Alpha, etc.)
 
     Match priority:
-    1. ID-range match (presentation_order) → dim_line_items
-    2. String match (metric_name) → dim_line_items
-    3. Metric mapping fallback → gold_equity_metric_mapping (for non-FS metrics)
+    1. ID-range match (presentation_order) → dim_equity_financial_statements
+    2. String match (metric_name) → dim_equity_financial_statements
+    3. Metric mapping fallback → vendor_metric_mapping_seed (for non-FS metrics)
 */
 
 with active_companies as (
     select cik, ticker
-    from {{ ref('gold_equity_companies_metadata') }}
+    from {{ ref('dim_equity_companies') }}
     where is_active = true
 ),
 
 translations as (
-    select * from {{ ref('stg_vendor_translations') }}
+    select * from {{ ref('dim_equity_vendor_translations') }}
 ),
 
 metric_mappings as (
-    select * from {{ ref('gold_equity_metric_mapping') }}
+    select
+        vmm.metric_key,
+        gem.metric_friendly_name,
+        vmm.original_metric_name,
+        lower(vmm.original_metric_name) as original_metric_name_lower,
+        vmm.source,
+        vmm.company_ticker
+    from {{ ref('vendor_metric_mapping_seed') }} vmm
+    left join {{ ref('dim_equity_metrics') }} gem
+        on vmm.metric_key = gem.metric_key
 ),
 
 source_metrics as (
@@ -64,7 +73,7 @@ source_metrics as (
 id_matches as (
     select
         sm.unique_id,
-        t.line_item_key as metric_key,
+        t.metric_key,
         t.include_exclude,
         t.display_name_override,
         t.section as mapped_section,
@@ -81,7 +90,7 @@ id_matches as (
 string_matches as (
     select
         sm.unique_id,
-        t.line_item_key as metric_key,
+        t.metric_key,
         t.include_exclude,
         t.display_name_override,
         t.section as mapped_section,
@@ -175,7 +184,7 @@ select
 
 from source_metrics sm
 left join all_matches m on sm.unique_id = m.unique_id
-left join {{ ref('dim_line_items') }} d
+left join {{ ref('dim_equity_financial_statements') }} d
     on m.metric_key = d.line_item_key
     and sm.statement_type = d.statement_type
 left join metric_overrides ovr

@@ -40,7 +40,7 @@ with active_companies as (
     select
         cik,
         ticker
-    from {{ ref('gold_equity_companies_metadata') }}
+    from {{ ref('dim_equity_companies') }}
     where is_active = true
 ),
 

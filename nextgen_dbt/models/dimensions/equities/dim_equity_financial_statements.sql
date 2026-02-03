@@ -15,7 +15,7 @@
 */
 
 select
-    line_item_key,
+    metric_key as line_item_key,
     statement_type,
     display_name,
     section,
@@ -23,4 +23,4 @@ select
     line_type,
     depth,
     sort_order
-from {{ ref('dim_line_items_seed') }}
+from {{ ref('artemis_equity_financial_statements_seed') }}

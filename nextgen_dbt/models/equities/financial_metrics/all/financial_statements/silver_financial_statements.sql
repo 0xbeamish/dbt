@@ -21,7 +21,7 @@ with source_priority as (
 ),
 
 structure as (
-    select * from {{ ref('dim_line_items') }}
+    select * from {{ ref('dim_equity_financial_statements') }}
 ),
 
 primary_source as (
@@ -106,7 +106,7 @@ fallback_source as (
         coalesce(f.depth, d.depth, 2) as depth,
         coalesce(f.sort_order, d.sort_order) as sort_order
     from {{ ref('fact_equities_financial_metrics') }} f
-    inner join {{ ref('dim_line_items') }} d on f.metric_key = d.line_item_key
+    inner join {{ ref('dim_equity_financial_statements') }} d on f.metric_key = d.line_item_key
     -- Only use fallback for periods where CapIQ has data
     inner join capiq_periods_by_company cp
         on f.cik = cp.cik

@@ -1,4 +1,4 @@
-line_item_key,statement_type,display_name,section,parent_key,line_type,depth,sort_order
+metric_key,statement_type,display_name,section,parent_key,line_type,depth,sort_order
 total_revenues,IS,Total Revenues,revenue,,subtotal,1,100
 cost_of_goods_sold,IS,Cost of Goods Sold,costs,,detail,2,200
 gross_profit,IS,Gross Profit,profit,,calculated,1,300

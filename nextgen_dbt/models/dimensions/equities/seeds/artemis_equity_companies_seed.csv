@@ -1,0 +1,58 @@
+ticker,company_name,spglobal_company_id,cik,currency_type,exchange,sector,entity_type,state_of_incorporation,business_city,business_state,business_zip,business_phone,country_code,year_founded
+NVDA,Nvidia,32307,1045810,USD,Nasdaq Global Select,Semiconductors and Semiconductor Equipment,Public Company,DE,Santa Clara,CA,95051,408 486 2000,US,1993
+GOOGL,Alphabet,29096,1652044,USD,Nasdaq Global Select,Interactive Media and Services,Public Company,DE,Mountain View,CA,94043,650-253-0000,US,1998
+MSFT,Microsoft,21835,789019,USD,Nasdaq Global Select,Software,Public Company,WA,Redmond,WA,98052-6399,425 882 8080,US,1975
+V,Visa,38043467,1403161,USD,New York Stock Exchange,Financial Services,Public Company,DE,San Francisco,CA,94128-8999,650 432 3200,US,1958
+MA,Mastercard,6477196,1141391,USD,New York Stock Exchange,Financial Services,Public Company,DE,Purchase,NY,10577,914 249 2000,US,1966
+SCHW,Schwab,34093,316709,USD,New York Stock Exchange,Capital Markets,Public Company,DE,Westlake,TX,76262,817 859 5000,US,1971
+MELI,MercadoLibre,34322384,1099590,USD,Nasdaq Global Select,Broadline Retail,Public Company,DE,Montevideo,,11300,598 2 927 2770,UY,1999
+MSTR,MicroStrategy,384976,1050446,USD,Nasdaq Global Select,Software,Public Company,DE,Tysons Corner,VA,22182,703 848 8600,US,1989
+COIN,Coinbase,377154867,1679788,USD,Nasdaq Global Select,Capital Markets,Public Company,TX,New York,NY,10010,888 908 7930,US,2012
+NU,Nubank (Nu Holdings),412550767,1691493,USD,New York Stock Exchange,Banks,Public Company,,São Paulo,SP,05409-000,,BR,2013
+ADYEY,Adyen,128534719,1788707,USD,Euronext Amsterdam,Financial Services,Public Company,,Amsterdam,,1011 DJ,,NL,2006
+PLTR,Palantir,43580005,1321655,USD,Nasdaq Global Select,Software,Public Company,DE,Denver,CO,80202,720 358 3679,US,2003
+NDAQ,Nasdaq Inc,740535,1120193,USD,Nasdaq Global Select,Capital Markets,Public Company,DE,New York,NY,10036,212 401 8700,US,1971
+IBKR,Interactive Brokers,4185357,1381197,USD,Nasdaq Global Select,Capital Markets,Public Company,DE,Greenwich,CT,06830,203 618 5800,US,1977
+PYPL,PayPal,112732,1633917,USD,Nasdaq Global Market,Financial Services,Public Company,DE,San Jose,CA,95131,408 967 7000,US,1998
+XYZ,Block,83920810,1512673,USD,New York Stock Exchange,Financial Services,Public Company,DE,Oakland,CA,94612,415-375-3176,US,2009
+HOOD,Robinhood,276763615,1783879,USD,Nasdaq Global Select,Capital Markets,Public Company,DE,Menlo Park,CA,94025,844 428 5411,US,2013
+CRCL,Circle,1934984433,1876042,USD,New York Stock Exchange,Software,Public Company,DE,New York,NY,10007,332 334 0660,US,2013
+SOFI,SoFi,141582707,1818874,USD,New York Stock Exchange,Consumer Finance,Public Company,DE,San Francisco,CA,94105,855 456 7634,US,2011
+DKNG,DraftKings,648976269,1883685,USD,Nasdaq Global Select,Hotels Restaurants and Leisure,Public Company,NV,Boston,MA,02116,617 986 6744,US,
+CHYM,Chime,269197257,1795586,USD,Nasdaq Global Select,Financial Services,Public Company,DE,San Francisco,CA,94111,844 244 6363,US,2012
+KLAR,Klarna,248770629,2003292,USD,New York Stock Exchange,Financial Services,Public Company,,London,,SE1 7ND,44 80 8189 3333,GB,2005
+AFRM,Affirm,695381746,1820953,USD,Nasdaq Global Select,Financial Services,Public Company,NV,San Francisco,CA,94108,415 960 1518,US,2012
+WISE,Wise,202307377,1876631,GBP,London Stock Exchange,Financial Services,Public Company,,London,,EC2A 4JE,,GB,2010
+TOST,Toast,308700964,1650164,USD,New York Stock Exchange,Financial Services,Public Company,DE,Boston,MA,02210,617 297 1005,US,2011
+CORZ,Core Scientific,575837243,1839341,USD,Nasdaq Capital Market,Software,Public Company,DE,Dover,DE,19904,512 402 5233,US,2017
+GLXY,Galaxy Digital,24208067,1859392,USD,TSX Venture Exchange,Capital Markets,Public Company,DE,New York,NY,10282,212 390 9216,US,
+CME,CME Group,2004577,1156375,USD,Nasdaq Global Select,Capital Markets,Public Company,DE,Chicago,IL,60606,312 930 1000,US,1898
+ICE,Intercontinental Exchange,1081952,1571949,USD,New York Stock Exchange,Capital Markets,Public Company,DE,Atlanta,GA,30328,770 857 4700,US,2000
+LSEG,LSEG,4003514,1842726,USD,SEATS,Capital Markets,Public Company,,London,,EC4M 7LS,44 20 7797 1000,GB,1698
+CBOE,Cboe Global,32624297,1374310,USD,Better Alternative Trading System,Capital Markets,Public Company,DE,Chicago,IL,60607,312 786 5600,US,1973
+ASX,ASX Limited,1719233,1449003,USD,Australian Securities Exchange,Capital Markets,Public Company,,Sydney,NSW,2000,61 2 9338 0000,AU,1987
+ENX,Euronext,5522530,1774805,USD,Euronext Paris,Capital Markets,Public Company,,Amsterdam,,1012 JW,31 20 721 4400,NL,2000
+TW,Tradeweb,1507260,1758730,USD,Nasdaq Global Select,Capital Markets,Public Company,DE,New York,NY,10167,646-430-6000,US,1996
+MKTX,MarketAxess,109450,1278021,USD,Nasdaq Global Select,Capital Markets,Public Company,DE,New York,NY,10001,212 813 6000,US,2000
+OTCM,OTC Markets,7991502,1767287,USD,Pink Sheets LLC,Capital Markets,Public Company,DE,New York,NY,10282,212 896 4400,US,1904
+FRGE,Forge Global,266290161,1827821,USD,New York Stock Exchange,Capital Markets,Public Company,DE,San Francisco,CA,94111,415 881 1612,US,2014
+SEZL,Sezzle,327783573,1662991,USD,Nasdaq Capital Market,Financial Services,Public Company,DE,Minneapolis,MN,55402,651 240 6001,US,2016
+RKT,Rocket Companies,675705521,1805284,USD,New York Stock Exchange,Financial Services,Public Company,DE,Detroit,MI,48226,313 373 7990,US,1985
+UPST,Upstart,306975137,1647639,USD,Nasdaq Global Select,Consumer Finance,Public Company,DE,San Mateo,CA,94403,833 212 2461,US,2012
+LC,LendingClub,34600869,1409970,USD,New York Stock Exchange,Consumer Finance,Public Company,DE,San Francisco,CA,94105,415 930 7440,US,2006
+DAVE,Dave,428692535,1841408,USD,Nasdaq Global Market,Consumer Finance,Public Company,DE,Los Angeles,CA,90019,844 857 3283,US,2015
+ETOR,eToro,323344142,1493318,USD,Nasdaq Global Select,Capital Markets,Public Company,,Bnei Brak,,5120261,972 7 32656600,IL,2006
+FIGR,Figure Tech,1881204319,2064124,USD,Nasdaq Global Select,Consumer Finance,Public Company,NV,Reno,NV,89501,917 789 8049,US,2018
+S,SentinelOne,243722644,1583708,USD,New York Stock Exchange,Software,Public Company,DE,Mountain View,CA,94041,855 868 3733,US,2013
+CRWD,CrowdStrike,420347413,1535527,USD,Nasdaq Global Select,Software,Public Company,DE,Austin,TX,78701,888 512 8906,US,2011
+SPGI,S&P Global,21719,64040,USD,New York Stock Exchange,Capital Markets,Public Company,NY,New York,NY,10041-0001,212-438-1000,US,1860
+GPN,Global Payments,813574,1123360,USD,New York Stock Exchange,Financial Services,Public Company,GA,Atlanta,GA,30326,770 829 8000,US,1967
+GEMI,Gemini Space Station Inc.,1956982210,2055592,USD,Nasdaq Global Select,Capital Markets,Public Company,NV,New York,NY,10016,(646) 751-4401,US,2014
+BLSH,Bullish,1814007208,1872195,USD,New York Stock Exchange,Capital Markets,Public Company,,George Town,,9005,345 949 8066,KY,2020
+META,Meta,20765463,1326801,USD,Nasdaq Global Select,Interactive Media and Services,Public Company,DE,Menlo Park,CA,94025,650 543 4800,US,2004
+MARA,MARA Holdings,158387416,1507605,USD,Nasdaq Capital Market,Software,Public Company,NV,Hallandale Beach,FL,33009,800-804-1690,US,2010
+FISV,Fiserv,-1,-1,USD,,,Private Company,,Milwaukee,WI,,,US,1984
+REVOLUT,Revolut,-1,-1,USD,,,Private Company,,London,,,,GB,2015
+FCH,Funding Circle,-1,-1,USD,,,Private Company,,London,,,,GB,2010
+PHANTOM,Phantom,-1,-1,USD,,,Private Company,,San Francisco,CA,,,US,2021
+METAMASK,MetaMask,-1,-1,USD,,,Private Company,,San Francisco,CA,,,US,2016

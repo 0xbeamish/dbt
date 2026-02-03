@@ -1,4 +1,4 @@
-line_item_key,statement_type,vendor,range_start,range_end,include_exclude,display_name_override,section,parent_key
+metric_key,statement_type,vendor,range_start,range_end,include_exclude,display_name_override,section,parent_key
 ,IS,spglobal_capiq,1000100,1000799,include,,revenue,total_revenues
 total_revenues,IS,spglobal_capiq,1000800,1000800,include,Total Revenues,revenue,
 cost_of_goods_sold,IS,spglobal_capiq,1000900,1000900,include,Cost of Goods Sold,costs,

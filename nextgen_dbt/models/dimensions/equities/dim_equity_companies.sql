@@ -27,8 +27,19 @@ with seed_companies as (
     select
         ticker,
         company_name,
-        cik
-    from {{ ref('equity_companies_seed') }}
+        cik,
+        spglobal_company_id,
+        exchange,
+        sector,
+        entity_type,
+        state_of_incorporation,
+        business_city,
+        business_state,
+        business_zip,
+        business_phone,
+        country_code,
+        year_founded
+    from {{ ref('artemis_equity_companies_seed') }}
 ),
 
 -- Get CIK to companyid mapping from CapIQ
@@ -167,29 +178,32 @@ select
     sc.company_name,
     sc.cik,
     sc.ticker,
-    ce.exchangename as exchange,
-    ce.companyid as spglobal_company_id,  -- Get from CapIQ via CIK join
+
+    -- Seed values take priority, CapIQ as fallback
+    coalesce(nullif(sc.exchange, ''), ce.exchangename) as exchange,
+    coalesce(nullif(sc.spglobal_company_id, -1), ce.companyid) as spglobal_company_id,
 
     -- Company classification
-    ind.simpleindustrydescription as sector,
-    ce.companytypename as entity_type,
+    coalesce(nullif(sc.sector, ''), ind.simpleindustrydescription) as sector,
+    coalesce(nullif(sc.entity_type, ''), ce.companytypename) as entity_type,
 
     -- Incorporation
-    incs.abbreviation as state_of_incorporation,
+    coalesce(nullif(sc.state_of_incorporation, ''), incs.abbreviation) as state_of_incorporation,
 
     -- Business location
-    ce.city as business_city,
-    bs.abbreviation as business_state,
-    ce.zipcode as business_zip,
-    ce.officephonevalue as business_phone,
-    cnt.isocountry2 as country_code,
+    coalesce(nullif(sc.business_city, ''), ce.city) as business_city,
+    coalesce(nullif(sc.business_state, ''), bs.abbreviation) as business_state,
+    coalesce(nullif(sc.business_zip, ''), ce.zipcode) as business_zip,
+    coalesce(nullif(sc.business_phone, ''), ce.officephonevalue) as business_phone,
+    coalesce(nullif(sc.country_code, ''), cnt.isocountry2) as country_code,
 
     -- Other attributes
-    ce.yearfounded as year_founded,
+    coalesce(sc.year_founded, ce.yearfounded) as year_founded,
 
-    -- Status (active if Operating or Operating Subsidiary)
+    -- Status (active if Operating or Operating Subsidiary, or if seed has entity_type filled in)
     case
         when ce.companystatustypename in ('Operating', 'Operating Subsidiary') then true
+        when sc.entity_type is not null and sc.entity_type != '' then true
         else false
     end as is_active
 
