@@ -21,7 +21,7 @@ WITH
     date_spine AS (
         SELECT date_spine.date
         FROM {{ ref('dim_date_spine') }} date_spine
-        WHERE date_spine.date >= '2025-05-01' 
+        WHERE date_spine.date >= '2025-05-01'
             AND date_spine.date < TO_DATE(SYSDATE())
     )
     , aggregated AS (
@@ -36,6 +36,13 @@ WITH
         FROM {{ ref('fact_x402_agg_txns') }}
         GROUP BY 1
     )
+    , sellers AS (
+        SELECT
+            date
+            , COUNT(DISTINCT ARRAY_TO_STRING(seller_address, ',')) AS sellers
+        FROM {{ ref('fact_x402_all_txns') }}
+        GROUP BY 1
+    )
 
 SELECT
     date_spine.date
@@ -48,13 +55,16 @@ SELECT
     , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
-    
+    , COALESCE(sellers.sellers, 0) AS sellers
+
     -- timestamp columns
     , sysdate() AS created_on
     , sysdate() AS modified_on
 FROM date_spine
 LEFT JOIN aggregated
     ON date_spine.date = aggregated.date
+LEFT JOIN sellers
+    ON date_spine.date = sellers.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
