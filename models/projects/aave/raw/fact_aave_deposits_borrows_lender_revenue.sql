@@ -55,8 +55,14 @@ select
     , stable_borrow_fees_nominal
     , interest_rate_fees_nominal
     , interest_rate_fees
-    , reserve_factor_revenue_nominal
-    , reserve_factor_revenue
+    , CASE WHEN lower(token_address) = lower('0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f')
+        THEN interest_rate_fees_nominal
+        ELSE reserve_factor_revenue_nominal
+    END AS reserve_factor_revenue_nominal
+    , CASE WHEN lower(token_address) = lower('0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f')
+        THEN interest_rate_fees
+        ELSE reserve_factor_revenue
+    END AS reserve_factor_revenue
     , daily_liquidity_rate
     , daily_borrow_rate
     , stable_borrow_rate

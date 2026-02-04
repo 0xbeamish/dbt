@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
-        full_refresh=var("full_refresh", false),
+
         tags=["ez_metrics"],
     )
 }}
@@ -109,8 +109,9 @@ WITH
     , gho_treasury_revenue AS (
         SELECT
             date
-            , SUM(amount_usd) AS gho_revenue
-        FROM {{ ref("fact_aave_gho_treasury_revenue")}}
+            , SUM(reserve_factor_revenue) AS gho_revenue
+        FROM {{ ref("fact_aave_deposits_borrows_lender_revenue")}}
+        WHERE lower(token_address) = lower('0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f')
         GROUP BY 1
     )
     , issued_supply_metrics as (
@@ -155,10 +156,10 @@ WITH
     )
     , net_emissions_holder_revenue as (
         with daily_values AS (
-            SELECT 
-                ds.date 
+            SELECT
+                ds.date
                 , COALESCE(aave_key_lending_metrics.reserve_factor_revenue,0) + COALESCE(liquidation_data.liquidation_fee,0)
-                    + COALESCE(dao_trading_revenue.trading_fees, 0) + COALESCE(gho_treasury_revenue.gho_revenue, 0) as holder_revenue
+                    + COALESCE(dao_trading_revenue.trading_fees, 0) as holder_revenue
                 , COALESCE(aave_ecosystem_incentives.ecosystem_incentives, 0) + COALESCE(safety_incentives.safety_incentives, 0) AS net_emissions
             FROM date_spine ds
             LEFT JOIN safety_incentives using (date)
@@ -166,23 +167,22 @@ WITH
             LEFT JOIN aave_key_lending_metrics using (date)
             LEFT JOIN liquidation_data using (date)
             LEFT JOIN dao_trading_revenue using (date)
-            LEFT JOIN gho_treasury_revenue using(date)
         )
 
-        SELECT 
+        SELECT
             date,  -- Start of month (e.g., 2025-12-01)
             SUM(net_emissions) OVER (
-                ORDER BY date 
+                ORDER BY date
                 ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
             ) AS trailing_30d_emissions,
             SUM(holder_revenue) OVER (
-                ORDER BY date 
+                ORDER BY date
                 ROWS BETWEEN 29 PRECEDING AND CURRENT ROW
             ) AS trailing_30d_revenue,
 
             -- Metrics to be used in ez metrics below
             trailing_30d_revenue - trailing_30d_emissions as token_holder_value_accrual,
-            
+
             trailing_30d_emissions / nullif(trailing_30d_revenue, 0) AS net_emissions_to_holder_revenue
         FROM daily_values
         QUALIFY date = date_trunc(month, date) -- Can toggle here if we want to make this quarterly
@@ -223,18 +223,17 @@ SELECT
     , aave_key_lending_metrics.reserve_factor_revenue AS reserve_factor_fees
     , COALESCE(aave_key_lending_metrics.interest_rate_fees, 0)
         + COALESCE(aave_flashloan_fees.flashloan_fees, 0)
-        + COALESCE(gho_treasury_revenue.gho_revenue, 0)
-        + coalesce(liquidation_data.liquidation_bonus, 0) -- Seen as a fee paid by the user being liquidated 
-        AS fees
+        + coalesce(liquidation_data.liquidation_bonus, 0) -- Seen as a fee paid by the user being liquidated
+        AS fees -- Note that GHO related fees are included in the lending_interest_fees
     , COALESCE(aave_key_lending_metrics.supply_side_deposit_revenue, 0) + COALESCE(aave_flashloan_fees.flashloan_fees, 0) AS lp_fee_allocation
     , dao_trading_revenue.trading_fees AS dao_fee_allocation
-    , COALESCE(gho_treasury_revenue.gho_revenue, 0) + COALESCE(aave_key_lending_metrics.reserve_factor_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) AS treasury_fee_allocation
+    , COALESCE(aave_key_lending_metrics.reserve_factor_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) AS treasury_fee_allocation
     , liquidation_data.liquidation_bonus AS liquidator_fee_allocation
 
     -- Financial Statements
     , COALESCE(active_revenue.active_revenue, 0) AS active_revenue
-    , COALESCE(aave_key_lending_metrics.reserve_factor_revenue, 0) + COALESCE(dao_trading_revenue.trading_fees, 0) 
-        + COALESCE(gho_treasury_revenue.gho_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) AS passive_revenue
+    , COALESCE(aave_key_lending_metrics.reserve_factor_revenue, 0) + COALESCE(dao_trading_revenue.trading_fees, 0)
+        + coalesce(liquidation_data.liquidation_fee, 0) AS passive_revenue -- GHO revenue is already captured in the reserve_factor_revenue
     , COALESCE(passive_revenue, 0) AS revenue
     , COALESCE(aave_ecosystem_incentives.ecosystem_incentives, 0) + COALESCE(safety_incentives.safety_incentives, 0) AS token_incentives
     , COALESCE(revenue, 0) - COALESCE(token_incentives, 0) AS earnings

@@ -89,12 +89,13 @@ with
         group by 1, 2
     )
     , gho_treasury_revenue as (
-        select
+        SELECT
             date
             , chain
-            , sum(amount_usd) as gho_revenue
-        from {{ ref("fact_aave_gho_treasury_revenue")}}
-        group by 1, 2
+            , SUM(reserve_factor_revenue) AS gho_revenue
+        FROM {{ ref("fact_aave_deposits_borrows_lender_revenue")}}
+        WHERE token_address = lower('0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f')
+        GROUP BY 1, 2
     )
     , date_spine as (
         {{ custom_date_spine(
@@ -130,7 +131,7 @@ select
     , flashloan_fees
     , gho_revenue as gho_fees
     , liquidation_fee as liquidation_fees
-    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_fees, 0) + coalesce(liquidation_bonus, 0) as fees
+    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(liquidation_bonus, 0) as fees
 
     -- Allocation metrics
     , supply_side_deposit_revenue + flashloan_fees as service_fee_allocation
@@ -138,10 +139,10 @@ select
     , reserve_factor_revenue as reserve_factor_treasury_fee_allocation
     , trading_fees as dao_treasury_fee_allocation
     , gho_revenue as gho_treasury_fee_allocation
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_fee, 0) as treasury_fee_allocation
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(liquidation_fee, 0) as treasury_fee_allocation
 
     -- Financial Statements
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_fee, 0) as revenue
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(liquidation_fee, 0) as revenue
     , ecosystem_incentives
     , safety_incentives
     , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives

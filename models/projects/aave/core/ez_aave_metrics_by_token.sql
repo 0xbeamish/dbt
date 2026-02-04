@@ -128,15 +128,16 @@ with
         group by 1, 2
     )
     , gho_treasury_revenue as (
-        select
+        SELECT
             date
             , cg.symbol
-            , sum(amount_usd) as gho_revenue
-            , sum(amount_nominal) as gho_revenue_nominal
-        from {{ ref("fact_aave_gho_treasury_revenue")}} t1
+            , sum(reserve_factor_revenue_nominal) AS gho_revenue_nominal
+            , SUM(reserve_factor_revenue) AS gho_revenue
+        FROM {{ ref("fact_aave_deposits_borrows_lender_revenue")}}  t1
         left join {{ ref("dim_coingecko_token_map") }} cg
             on lower(cg.contract_address) = lower(t1.token_address)
             and lower(cg.chain) = lower(t1.chain)
+        WHERE token_address = lower('0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f')
         group by 1, 2
     )
     , date_spine as (
@@ -170,8 +171,9 @@ select
     , liquidation_data.liquidation_bonus as lending_liquidation_bonus -- seen as a fee paid by the user being liquidated
     , liquidation_data.liquidation_bonus_native as lending_liquidation_bonus_native
 
-    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_bonus, 0) as fees
-    , coalesce(interest_rate_fees_nominal, 0) + coalesce(flashloan_fees_native, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_bonus_native, 0) as fees_native
+    -- Fees (note GHO fees are already included within the interest rate fees)
+    , coalesce(interest_rate_fees, 0) + coalesce(flashloan_fees, 0) + coalesce(liquidation_data.liquidation_bonus, 0) as fees
+    , coalesce(interest_rate_fees_nominal, 0) + coalesce(flashloan_fees_native, 0) + coalesce(liquidation_data.liquidation_bonus_native, 0) as fees_native
 
     -- Fee allocations
     , supply_side_deposit_revenue + flashloan_fees as service_fee_allocation
@@ -184,11 +186,12 @@ select
     , trading_fees_nominal as dao_treasury_fee_allocation_native
     , gho_revenue as gho_treasury_fee_allocation
     , gho_revenue_nominal as gho_treasury_fee_allocation_native
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) as treasury_fee_allocation
-    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as treasury_fee_allocation_native
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(liquidation_data.liquidation_fee, 0) as treasury_fee_allocation
+    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as treasury_fee_allocation_native
 
-    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(gho_revenue, 0) + coalesce(liquidation_data.liquidation_fee, 0) as revenue
-    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(gho_revenue_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as revenue_native
+    -- Revenue (note GHO revenue is already included in the reserve factor revenue)
+    , coalesce(reserve_factor_revenue, 0) + coalesce(trading_fees, 0) + coalesce(liquidation_data.liquidation_fee, 0) as revenue
+    , coalesce(reserve_factor_revenue_nominal, 0) + coalesce(trading_fees_nominal, 0) + coalesce(liquidation_data.liquidation_fee_native, 0) as revenue_native
     , coalesce(ecosystem_incentives_native, 0) + coalesce(safety_incentives_nominal, 0) as token_incentives_native
     , coalesce(ecosystem_incentives, 0) + coalesce(safety_incentives, 0) as token_incentives
 
