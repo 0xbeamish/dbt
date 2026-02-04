@@ -29,6 +29,7 @@ with seed_companies as (
         company_name,
         cik,
         spglobal_company_id,
+        currency_type,
         exchange,
         sector,
         entity_type,
@@ -182,6 +183,7 @@ select
     -- Seed values take priority, CapIQ as fallback
     coalesce(nullif(sc.exchange, ''), ce.exchangename) as exchange,
     coalesce(nullif(sc.spglobal_company_id, -1), ce.companyid) as spglobal_company_id,
+    sc.currency_type,
 
     -- Company classification
     coalesce(nullif(sc.sector, ''), ind.simpleindustrydescription) as sector,
