@@ -2,7 +2,8 @@
     config(
         materialized="view",
         database="GOLD",
-        schema="CYBERSYN"
+        schema="CYBERSYN",
+        tags=["nextgen_equities"]
     )
 }}
 

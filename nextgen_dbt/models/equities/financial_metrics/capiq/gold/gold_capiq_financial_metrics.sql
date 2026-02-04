@@ -3,7 +3,8 @@
         materialized="view",
         database="GOLD",
         snowflake_warehouse="EQUITIES_S",
-        schema="CAPIQ"
+        schema="CAPIQ",
+        tags=["nextgen_equities"]
     )
 }}
 

@@ -5,7 +5,8 @@
         incremental_strategy="merge",
         cluster_by=["cik", "estimate_date"],
         database="SILVER",
-        schema="CAPIQ"
+        schema="CAPIQ",
+        tags=["nextgen_equities"]
     )
 }}
 

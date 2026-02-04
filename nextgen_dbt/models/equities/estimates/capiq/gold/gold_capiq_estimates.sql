@@ -2,7 +2,8 @@
     config(
         materialized="view",
         database="GOLD",
-        schema="CAPIQ"
+        schema="CAPIQ",
+        tags=["nextgen_equities"]
     )
 }}
 

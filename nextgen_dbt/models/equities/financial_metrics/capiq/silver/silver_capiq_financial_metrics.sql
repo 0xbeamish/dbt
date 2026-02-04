@@ -6,7 +6,8 @@
         cluster_by=["cik", "period_end_date"],
         database="SILVER",
         snowflake_warehouse="SOLANA_2XLG",
-        schema="CAPIQ"
+        schema="CAPIQ",
+        tags=["nextgen_equities"]
     )
 }}
 

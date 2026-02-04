@@ -6,7 +6,8 @@
         cluster_by=["cik", "event_date"],
         database="GOLD",
         schema="EQUITIES",
-        warehouse="ANALYTICS_XL"
+        warehouse="EQUITIES_L",
+        tags=["nextgen_equities"]
     )
 }}
 

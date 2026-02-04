@@ -5,7 +5,8 @@
         incremental_strategy="merge",
         cluster_by=["cik", "event_date"],
         database="SILVER",
-        schema="CYBERSYN"
+        schema="CYBERSYN",
+        tags=["nextgen_equities"]
     )
 }}
 

@@ -6,7 +6,8 @@
         cluster_by=["cik", "statement_type", "period_end_date"],
         database="SILVER",
         snowflake_warehouse="EQUITIES_L",
-        schema="EQUITIES"
+        schema="EQUITIES",
+        tags=["nextgen_equities"]
     )
 }}
 

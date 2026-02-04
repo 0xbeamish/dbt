@@ -2,7 +2,8 @@
     config(
         materialized="table",
         database="GOLD",
-        schema="EQUITIES"
+        schema="EQUITIES",
+        tags=["nextgen_equities"]
     )
 }}
 
