@@ -64,6 +64,10 @@ select
         coalesce(substring(e.topic_2, 3), ''),
         coalesce(substring(e.topic_3, 3), '')
     ), '') as topic_data,
+    -- Override pattern: Placeholder columns for decoded/enriched data
+    null::boolean as has_override,
+    null::varchar as override_event_type,
+    null::variant as override_decoded_log,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering

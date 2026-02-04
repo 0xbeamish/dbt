@@ -52,6 +52,10 @@ select
     topic_data,
     tx_from_address,  -- Transaction sender address (enriched in Silver via join)
     tx_to_address,  -- Transaction recipient address (enriched in Silver via join)
+    -- Override pattern: Placeholder columns for decoded/enriched data
+    has_override,
+    override_event_type,
+    override_decoded_log,
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)

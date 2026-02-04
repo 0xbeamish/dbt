@@ -75,6 +75,10 @@ events_with_hash as (
     -- Schema alignment: Null columns for fields Goldsky doesn't provide
     null::varchar(16777216) as origin_function_signature,  -- Goldsky doesn't provide
     null::boolean as tx_succeeded,  -- Goldsky doesn't provide
+    -- Override pattern: Placeholder columns for decoded/enriched data
+    null::boolean as has_override,
+    null::varchar as override_event_type,
+    null::variant as override_decoded_log,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering

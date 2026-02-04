@@ -539,6 +539,15 @@ models:
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
         data_type: varchar(32)
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
+        data_type: boolean
+      - name: override_event_type
+        description: "Type identifier for the override (NULL placeholder in Bronze)"
+        data_type: varchar
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
+        data_type: variant
 
   - name: bronze_ethereum_traces
     description: "Bronze layer for Ethereum traces - normalized addresses, computed block_date, and row hashing for incremental efficiency"

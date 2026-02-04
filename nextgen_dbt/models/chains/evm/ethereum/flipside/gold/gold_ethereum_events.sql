@@ -41,6 +41,10 @@ select
     topic_data,  -- Computed column from Bronze
     tx_from_address,  -- From Bronze (Flipside provides in RAW)
     tx_to_address,  -- From Bronze (Flipside provides in RAW)
+    -- Override pattern: Passed through from Bronze
+    has_override,
+    override_event_type,
+    override_decoded_log,
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
     chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)

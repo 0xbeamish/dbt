@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  # ============================================================================
+  # GOLD LAYER - Final production data with data flow validation tests
+  # ============================================================================
+
+  - name: gold_tempo_blocks
+    description: "GOLD layer for Tempo blocks - production-grade blocks ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: TEMPO
+    tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_tempo_blocks')
+          name: gold_blocks_rowcount_matches_bronze
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('bronze_tempo_blocks')
+              field: block_number
+              name: gold_blocks_fk_to_bronze
+    # No legacy comparison test - fact_tempo_blocks does not exist in legacy
+
+  - name: gold_tempo_transactions
+    description: "GOLD layer for Tempo transactions - production-grade transactions ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: TEMPO
+    tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_tempo_transactions')
+          name: gold_transactions_rowcount_matches_bronze
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('bronze_tempo_transactions')
+              field: transaction_hash
+              name: gold_transactions_fk_to_bronze
+    # No legacy comparison test - Tempo nextgen is new implementation
+
+  - name: gold_tempo_events
+    description: "GOLD layer for Tempo events - production-grade events ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: TEMPO
+    tests:
+      # Data flow validation - gold reads from silver (enrichment required)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_tempo_events')
+          name: gold_events_rowcount_matches_silver
+    # No legacy comparison test - Tempo nextgen is new implementation
+    columns:
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available from TIP-20 transfers"
+        data_type: boolean
+      - name: override_event_type
+        description: "Type identifier for the override (tip20_transfer for TIP-20 transfers)"
+        data_type: varchar
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data from TIP-20 transfers"
+        data_type: variant

@@ -54,7 +54,7 @@ select
     gas_used,
     tx_from_address,  -- Transaction sender address (enriched in Silver via join)
     tx_to_address,  -- Transaction recipient address (enriched in Silver via join)
-    origin_function_signature,  -- ⚠️ Always NULL (Goldsky doesn't provide) - SCHEMA ALIGNMENT ONLY
+    origin_function_signature,  -- Always NULL (Goldsky doesn't provide) - SCHEMA ALIGNMENT ONLY
     trace_succeeded,
     error_reason,
     revert_reason,

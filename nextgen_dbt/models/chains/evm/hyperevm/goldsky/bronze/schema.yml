@@ -290,6 +290,12 @@ models:
         description: "Timestamp when the record was last updated"
       - name: source_row_hash
         description: "MD5 hash of mutable fields for change detection"
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
+      - name: override_event_type
+        description: "Type identifier for the override (NULL placeholder in Bronze)"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
 
   - name: bronze_hyperevm_traces
     description: "BRONZE layer for HyperEVM traces - normalized with trace_index computed"

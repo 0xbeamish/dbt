@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  # ============================================================================
+  # SILVER LAYER - Data flow validation (events/traces enriched with tx data)
+  # Note: Blocks and transactions skip silver layer (direct bronze -> gold)
+  # ============================================================================
+
+  - name: silver_tempo_blocks
+    description: "SILVER layer for Tempo blocks - pass-through from bronze (deprecated for optimization)"
+    config:
+      enabled: false
+
+  - name: silver_tempo_transactions
+    description: "SILVER layer for Tempo transactions - pass-through from bronze (deprecated for optimization)"
+    config:
+      enabled: false
+
+  - name: silver_tempo_events
+    description: "SILVER layer for Tempo events - enriched with tx_from/tx_to and TIP-20 transfer data"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: TEMPO
+    tests:
+      # Silver events join to transactions and TIP-20 transfers for enrichment
+      # Note: Rowcount may differ from Bronze due to inner join filtering orphan events
+      - timestamp_range_match:
+          upstream_model: ref('bronze_tempo_events')
+          name: silver_events_timestamp_range_matches_bronze
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
+        tests:
+          - relationships:
+              to: ref('bronze_tempo_transactions')
+              field: transaction_hash
+              name: silver_events_tx_exists_in_bronze_transactions
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data (TIP-20 transfer) is available"
+      - name: override_event_type
+        description: "Type identifier for the override (e.g., 'tip20_transfer')"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data"
+        tests:
+          - not_null:
+              name: silver_events_override_decoded_log_not_null_when_has_override
+              config:
+                where: "has_override = true"

@@ -360,6 +360,15 @@ models:
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
         data_type: varchar(32)
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available"
+        data_type: boolean
+      - name: override_event_type
+        description: "Type identifier for the override"
+        data_type: varchar
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data"
+        data_type: variant
 
   - name: gold_bsc_traces
     description: "Gold layer for BSC traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"

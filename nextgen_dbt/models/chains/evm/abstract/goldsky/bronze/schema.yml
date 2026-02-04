@@ -53,3 +53,10 @@ models:
       - timestamp_range_match:
           upstream_model: ref('raw_abstract_events')
           name: bronze_events_timestamp_range_matches_raw
+    columns:
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
+      - name: override_event_type
+        description: "Type identifier for the override (NULL placeholder in Bronze)"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"

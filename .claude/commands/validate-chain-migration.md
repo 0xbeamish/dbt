@@ -163,6 +163,7 @@ diff <(grep "as " nextgen_dbt/models/chains/evm/ethereum/flipside/raw/raw_ethere
 | **Row hashing** | All tables | `md5(concat_ws('|', ...))` on mutable fields |
 | **Chain metadata** | All tables | Cross join to `gold_chains_metadata` |
 | **Column renaming** | Various | `tx_hash` → `transaction_hash`, etc. |
+| **Override columns** | Events only | `has_override`, `override_event_type`, `override_decoded_log` (NULL placeholders) |
 
 **Search for missing transformations:**
 
@@ -316,6 +317,9 @@ ls nextgen_dbt/models/chains/evm/<chain>/flipside/*/schema.yml
 | `transaction_hash` | "Unique 66-character identifier..." |
 | `artemis_chain_id` | "Immutable Artemis chain ID..." |
 | `source_row_hash` | "MD5 hash of mutable/correctable content fields..." |
+| `has_override` (events) | "Boolean indicating if decoded/enriched data is available..." |
+| `override_event_type` (events) | "Type identifier for the override..." |
+| `override_decoded_log` (events) | "JSON containing the decoded/enriched data..." |
 
 ### Step 6.3: Chain-Specific Documentation
 

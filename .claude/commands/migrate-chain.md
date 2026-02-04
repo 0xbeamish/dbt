@@ -609,6 +609,7 @@ where 1=1
 - **Flipside-specific**: Gas prices in Gwei → multiply by 1e9 for Wei
 - **Dune-specific**: Timezone conversion LA → UTC, hex conversions
 - **Goldsky-specific**: Parquet extraction, topics array from comma-separated string
+- **Override columns (events only):** Add NULL placeholders for `has_override`, `override_event_type`, `override_decoded_log`
 
 ### Step 4.3: SILVER Layer
 
@@ -687,6 +688,133 @@ Ensure ALL four layers have schema.yml:
 - `bronze/schema.yml` - Transformed column definitions
 - `silver/schema.yml` - (if used) Enriched column definitions
 - `gold/schema.yml` - Production column definitions with tests
+
+### Step 4.5.6: Override Columns for Events (REQUIRED)
+
+**Override columns enable enrichment of events with decoded/pre-processed data** (e.g., TIP-20 transfers on Tempo, decoded logs from external sources).
+
+**IMPORTANT:** Override columns are **ONLY** added to events tables, NOT blocks, transactions, or traces.
+
+#### The Three Override Columns
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `has_override` | BOOLEAN | Indicates if decoded/enriched data is available for this event |
+| `override_event_type` | VARCHAR | Type identifier for the override (e.g., 'tip20_transfer') |
+| `override_decoded_log` | VARIANT | JSON containing the decoded/enriched data |
+
+#### Column Flow Through Medallion Layers
+
+| Layer | has_override | override_event_type | override_decoded_log | Notes |
+|-------|--------------|---------------------|---------------------|-------|
+| **Bronze** | NULL | NULL | NULL | Placeholder columns - always NULL |
+| **Silver** | Computed | Computed | Computed | Enrichment happens here (if applicable) |
+| **Gold** | Pass-through | Pass-through | Pass-through | Direct SELECT from Silver |
+
+**Most chains:** Override columns remain NULL throughout (no enrichment source exists). The columns are placeholders for future enrichment.
+
+**Chains with enrichment (e.g., Tempo):** Silver layer joins to enrichment source and populates override columns.
+
+#### Implementation Patterns
+
+**Bronze layer (ALL chains):**
+```sql
+-- Override columns - NULL placeholders in Bronze
+null::boolean as has_override,
+null::varchar as override_event_type,
+null::variant as override_decoded_log,
+```
+
+**Silver layer (chains WITHOUT enrichment):**
+```sql
+-- Pass through from Bronze (remain NULL)
+be.has_override,
+be.override_event_type,
+be.override_decoded_log,
+```
+
+**Silver layer (chains WITH enrichment - e.g., Tempo TIP-20):**
+```sql
+-- Override pattern: Indicates if decoded/enriched data is available
+case when tip20.transaction_hash is not null then true else false end as has_override,
+-- Override event type: Type identifier for the override
+case when tip20.transaction_hash is not null then 'tip20_transfer' else null end as override_event_type,
+-- Override decoded log: Contains the decoded/enriched data
+case when tip20.transaction_hash is not null then tip20.decoded_json else null end as override_decoded_log,
+```
+
+**Gold layer (ALL chains):**
+```sql
+-- Pass through from Silver
+se.has_override,
+se.override_event_type,
+se.override_decoded_log,
+```
+
+#### Hash Computation Note
+
+**IMPORTANT:** When computing `source_row_hash` in Silver layer with override columns:
+- **Include** `override_decoded_log` (contains the actual enrichment data)
+- **Exclude** `override_event_type` (redundant - derivable from presence of decoded_log)
+- **Exclude** `has_override` (derivable from presence of decoded_log)
+
+Example hash computation:
+```sql
+md5(concat_ws('|',
+    -- ... other mutable fields ...
+    coalesce(override_decoded_log::varchar, '')
+    -- NOTE: override_event_type excluded (redundant with override_decoded_log)
+)) as source_row_hash
+```
+
+#### Schema.yml Documentation
+
+**Bronze layer:**
+```yaml
+columns:
+  - name: has_override
+    description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
+    data_type: boolean
+  - name: override_event_type
+    description: "Type identifier for the override (NULL placeholder in Bronze)"
+    data_type: varchar
+  - name: override_decoded_log
+    description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
+    data_type: variant
+```
+
+**Silver layer (with enrichment):**
+```yaml
+columns:
+  - name: has_override
+    description: "Boolean indicating if decoded/enriched data is available from <enrichment_source>"
+    data_type: boolean
+  - name: override_event_type
+    description: "Type identifier for the override (e.g., 'tip20_transfer' for TIP-20 transfers)"
+    data_type: varchar
+  - name: override_decoded_log
+    description: "JSON containing the decoded/enriched data from <enrichment_source>"
+    data_type: variant
+```
+
+**Gold layer:**
+```yaml
+columns:
+  - name: has_override
+    description: "Boolean indicating if decoded/enriched data is available"
+    data_type: boolean
+  - name: override_event_type
+    description: "Type identifier for the override"
+    data_type: varchar
+  - name: override_decoded_log
+    description: "JSON containing the decoded/enriched data"
+    data_type: variant
+```
+
+#### Reference Implementations
+
+- **Without enrichment:** `nextgen_dbt/models/chains/evm/ethereum/flipside/` (override columns are NULL placeholders)
+- **With enrichment:** `nextgen_dbt/models/chains/evm/tempo/goldsky/` (TIP-20 transfers populate override columns)
 
 ---
 
@@ -1153,6 +1281,7 @@ snowsql -q "SELECT CURRENT_USER(), CURRENT_ROLE(), CURRENT_WAREHOUSE();"
 8. **Snowflake error 002043 is vague** - It doesn't tell you what's missing. Check warehouse FIRST, then run DESCRIBE TABLE queries to diagnose.
 9. **Use existing warehouses** - Don't use placeholder warehouse names. Use `NEXT_GEN_XL` or check `SHOW WAREHOUSES` for available options.
 10. **Don't skip schema.yml files** - Every layer needs a schema.yml with model definitions, column descriptions, and tests. Copy from reference implementation and adapt.
+11. **Override columns are events-only** - Don't add `has_override`, `override_event_type`, `override_decoded_log` to blocks, transactions, or traces tables. These columns are exclusively for events.
 
 ---
 

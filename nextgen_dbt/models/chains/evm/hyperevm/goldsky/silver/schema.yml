@@ -127,6 +127,12 @@ models:
         description: "MD5 hash including Bronze hash + tx addresses"
       - name: updated_at
         description: "Timestamp when the record was last updated"
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (passed through from Bronze)"
+      - name: override_event_type
+        description: "Type identifier for the override (passed through from Bronze)"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (passed through from Bronze)"
 
   - name: silver_hyperevm_traces
     description: "SILVER layer for HyperEVM traces - enriched with tx_from/tx_to from transactions"

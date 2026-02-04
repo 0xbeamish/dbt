@@ -66,6 +66,10 @@ events_enriched as (
         e.topic_data,  -- Computed column from Bronze
         lower(t.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
         lower(t.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
+        -- Override pattern: Passed through from Bronze
+        e.has_override,
+        e.override_event_type,
+        e.override_decoded_log,
         e.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
         e.chain,  -- Chain name for filtering
         e.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)

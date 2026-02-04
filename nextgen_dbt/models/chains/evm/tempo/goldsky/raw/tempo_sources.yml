@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_tempo_transactions_parquet
+        description: "Raw parquet source for Tempo transactions (Goldsky)"
+      - name: raw_tempo_logs_parquet
+        description: "Raw parquet source for Tempo event logs (Goldsky)"
+      - name: raw_tempo_blocks_parquet
+        description: "Raw parquet source for Tempo blocks (Goldsky)"
+      - name: raw_tempo_tip20_transfers_parquet
+        description: "Raw parquet source for Tempo TIP-20 token transfers (Goldsky)"

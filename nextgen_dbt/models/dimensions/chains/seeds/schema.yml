@@ -1,0 +1,69 @@
+version: 2
+
+seeds:
+  - name: chains_seed
+    description: |
+      Seed data for chain metadata. Each row defines a blockchain with its properties.
+
+      ## Chain-Specific Notes
+
+      ### Tempo (chain_id: 4217)
+      Tempo is a USD-native blockchain where gas can be paid in any USD-denominated stablecoin.
+      There is no separate native gas token - the chain uses USD as its unit of account.
+
+      - `native_token_symbol = "USD"`: Represents Tempo's USD unit of account
+      - `coingecko_id = "usd-coin"`: Used for pricing since Tempo USD is pegged to $1 USD.
+        This maps to USDC's CoinGecko ID as a proxy for $1 USD value.
+      - `gas_token_coingecko_id = "usd-coin"`: Same reasoning - gas costs are denominated in USD
+      - `tech_stack = "reth"`: Tempo uses the Reth (Rust Ethereum) client
+    columns:
+      - name: chain
+        description: "Unique chain identifier (lowercase, no spaces)"
+      - name: vm_type
+        description: "Virtual machine type (e.g., 'evm', 'movevm', 'hypercore')"
+      - name: chain_id_format
+        description: "Chain ID format prefix (e.g., 'eip155' for EVM chains)"
+      - name: chain_id_number
+        description: "Numeric chain ID"
+      - name: legacy_chain_agnostic_id
+        description: "Legacy chain agnostic ID (e.g., 'eip155:1')"
+      - name: native_token_symbol
+        description: "Symbol of the chain's native token"
+      - name: native_token_decimals
+        description: "Decimal places for the native token (typically 18 for EVM)"
+      - name: chain_type
+        description: "Chain type (e.g., 'layer-1', 'layer-2')"
+      - name: chain_category
+        description: "Chain category (e.g., 'smart-contracts')"
+      - name: coingecko_id
+        description: "CoinGecko ID for native token pricing. For USD-native chains like Tempo, uses 'usd-coin' as a $1 proxy."
+      - name: wormhole_id
+        description: "Wormhole bridge chain ID (if applicable)"
+      - name: gas_token_symbol
+        description: "Symbol of the gas token (often same as native token)"
+      - name: gas_token_decimals
+        description: "Decimal places for the gas token"
+      - name: gas_token_coingecko_id
+        description: "CoinGecko ID for gas token pricing"
+      - name: settlement_chain_id
+        description: "Chain ID of the settlement layer (NULL for L1s)"
+      - name: tech_stack
+        description: "Technology stack (e.g., 'op-stack', 'zk-stack', 'reth')"
+      - name: da_layer
+        description: "Data availability layer (e.g., 'ethereum', 'celestia')"
+      - name: display_name
+        description: "Human-readable chain name for display"
+      - name: block_explorer_url
+        description: "URL of the chain's block explorer"
+      - name: is_stablecoin_supported
+        description: "Whether stablecoin pipeline is enabled"
+      - name: is_bam_supported
+        description: "Whether Blockchain Activity Monitor is enabled"
+      - name: is_expensive
+        description: "Whether the chain has expensive compute/storage"
+      - name: is_testnet
+        description: "Whether this is a testnet"
+      - name: is_active
+        description: "Whether the chain is currently active"
+      - name: added_by
+        description: "Username of who added this chain"

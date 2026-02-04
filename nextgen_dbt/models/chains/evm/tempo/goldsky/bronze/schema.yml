@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # ============================================================================
+
+  - name: bronze_tempo_blocks
+    description: "BRONZE layer for Tempo blocks - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: TEMPO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_tempo_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_tempo_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('raw_tempo_blocks')
+              field: number
+              name: bronze_blocks_fk_to_raw
+
+  - name: bronze_tempo_transactions
+    description: "BRONZE layer for Tempo transactions - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: TEMPO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_tempo_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_tempo_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_tempo_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+
+  - name: bronze_tempo_events
+    description: "BRONZE layer for Tempo events - normalized with topics parsed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: TEMPO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_tempo_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_tempo_events')
+          name: bronze_events_timestamp_range_matches_raw
+    columns:
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
+        data_type: boolean
+      - name: override_event_type
+        description: "Type identifier for the override (NULL placeholder in Bronze)"
+        data_type: varchar
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
+        data_type: variant
+
+  - name: bronze_tempo_tip20_transfers
+    description: "BRONZE layer for Tempo TIP-20 transfers - normalized with decoded_json"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: TEMPO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_tempo_tip20_transfers')
+          name: bronze_tip20_transfers_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_tempo_tip20_transfers')
+          name: bronze_tip20_transfers_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_tempo_tip20_transfers')
+              field: transaction_hash
+              name: bronze_tip20_transfers_fk_to_raw
