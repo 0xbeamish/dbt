@@ -26,8 +26,16 @@ with aggregated as (
     select
         date
         , chain
-        , COUNT(DISTINCT ARRAY_TO_STRING(seller_address, ',')) AS sellers
-    from {{ ref('fact_x402_all_txns') }}
+        , COUNT(DISTINCT seller_key) AS sellers
+    from (
+        select
+            date
+            , chain
+            , ARRAY_TO_STRING(seller_address, ',') AS seller_key
+        from {{ ref('fact_x402_all_txns') }}
+        group by 1, 2, 3
+        having COUNT(DISTINCT buyer_address) >= 2
+    )
     group by 1, 2
 )
 , date_spine as (

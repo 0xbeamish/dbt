@@ -39,8 +39,15 @@ WITH
     , sellers AS (
         SELECT
             date
-            , COUNT(DISTINCT ARRAY_TO_STRING(seller_address, ',')) AS sellers
-        FROM {{ ref('fact_x402_all_txns') }}
+            , COUNT(DISTINCT seller_key) AS sellers
+        FROM (
+            SELECT
+                date
+                , ARRAY_TO_STRING(seller_address, ',') AS seller_key
+            FROM {{ ref('fact_x402_all_txns') }}
+            GROUP BY 1, 2
+            HAVING COUNT(DISTINCT buyer_address) >= 2
+        )
         GROUP BY 1
     )
 
