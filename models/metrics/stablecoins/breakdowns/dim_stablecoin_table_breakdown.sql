@@ -1,4 +1,11 @@
-{{ config(materialized='table', snowflake_warehouse='STABLECOIN_V2_LG') }}
+{{
+    config(
+        materialized='incremental',
+        unique_key=['app_or_address', 'chain', 'symbol', 'date'],
+        incremental_strategy='merge',
+        snowflake_warehouse='STABLECOIN_V2_LG'
+    )
+}}
 with
     max_date as (
         select max(date) as max_date from {{ref('agg_daily_stablecoin_breakdown_with_labels_silver')}}
@@ -19,7 +26,12 @@ with
             , sum(case when stablecoin_supply < 0 then 0 else stablecoin_supply end) as stablecoin_supply
             , sum(stablecoin_daily_txns) as stablecoin_txns
         from {{ref('agg_daily_stablecoin_breakdown_with_labels_silver')}}
-        where date >= (select dateadd('day', -60, max_date) from max_date)
+        where
+            {% if is_incremental() %}
+                date >= (select dateadd('day', -1, max_date) from max_date)
+            {% else %}
+                date >= (select dateadd('day', -60, max_date) from max_date)
+            {% endif %}
         group by date, chain, symbol, app_or_address, month_number
         order by date
     )
@@ -39,8 +51,9 @@ with
                     round(coalesce(stablecoin_supply, 0)::NUMBER(38, 18), 2)
                 )
             ) WITHIN GROUP (ORDER BY date ASC) AS historical_L_30_stablecoin_supply
+            , date
         from stablecoin_metrics_by_chain
-        group by app_or_address, chain, symbol, month_number
+        group by app_or_address, chain, symbol, month_number, date
     )
 , data as (
     select
@@ -68,6 +81,7 @@ with
             NULLIF(LAG(stablecoin_supply) OVER (partition by app_or_address, chain, symbol  ORDER BY month_number desc), 0))
         * 100 AS stablecoin_supply_pct_chg
         , historical_L_30_stablecoin_supply
+        , date
     from monthly_data
 )
 select
@@ -85,6 +99,7 @@ select
     , stablecoin_supply
     , stablecoin_supply_pct_chg
     , historical_L_30_stablecoin_supply
+    , date
 from data
 where month_number = 0
 order by stablecoin_supply desc
