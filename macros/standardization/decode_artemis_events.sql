@@ -15,7 +15,7 @@
             , array_size(topics) - 1 as indexed_topic_count
         from {{ ref("fact_" ~ chain ~ "_events") }}
         {% if is_incremental() and realtime %}
-            where block_timestamp >= (select dateadd('day', -1, max(block_timestamp)) from {{ this }})
+            where block_timestamp >= (select TIMEADD('hour', -2, max(block_timestamp)) from {{ this }})
         {% elif is_incremental() and not realtime %}
             where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
