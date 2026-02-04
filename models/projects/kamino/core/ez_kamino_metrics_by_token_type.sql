@@ -11,8 +11,7 @@
 with lending_metrics as (
     SELECT
         date
-        , CASE WHEN symbol = 'SOL' THEN 'SOL'
-            WHEN symbol = 'USDC' THEN 'USDC'
+        , CASE WHEN symbol in ('SOL', 'USDC', 'PYUSD', 'PRIME', 'JLP', 'syrupUSDC', 'cbBTC') THEN symbol
             WHEN symbol ilike '%usdt%' or symbol in ('CASH') or symbol ilike '%eur%' THEN 'Other Stable'
             WHEN RIGHT(symbol, 1) = 'x' THEN 'xStocks'
             WHEN symbol in ('POPCAT', 'WIF', 'MEW', 'FARTCOIN', 'PENGU', 'WEN') THEN 'Meme'
