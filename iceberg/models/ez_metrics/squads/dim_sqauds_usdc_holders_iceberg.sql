@@ -11,6 +11,5 @@
         }) }}"
 )}}
 
-select * 
+select *
 from pc_dbt_db.prod.dim_squads_usdc_holders_table
-order by usdc_supply desc

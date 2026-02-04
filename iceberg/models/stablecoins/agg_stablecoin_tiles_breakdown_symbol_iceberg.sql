@@ -16,5 +16,4 @@
 select
     *
 from PC_DBT_DB.PROD.agg_stablecoin_tiles_breakdown_symbol
-order by breakdown
     

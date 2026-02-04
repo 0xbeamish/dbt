@@ -16,5 +16,4 @@
 select
     *
 from PC_DBT_DB.PROD.agg_stablecoin_flows_breakdown_application
-order by application
     

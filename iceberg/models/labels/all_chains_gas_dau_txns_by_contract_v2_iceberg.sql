@@ -20,4 +20,3 @@ SELECT
     * EXCLUDE (date),
     date::DATE AS date
 FROM PC_DBT_DB.PROD.ALL_CHAINS_GAS_DAU_TXNS_BY_CONTRACT_V2
-ORDER BY chain, date, namespace, contract_address

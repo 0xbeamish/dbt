@@ -18,4 +18,3 @@ SELECT
     to_json(name) AS name,
     to_json(historical_l_30_stablecoin_supply) AS historical_l_30_stablecoin_supply
 FROM PC_DBT_DB.PROD.dim_stablecoin_table_breakdown_precomputed
-ORDER BY stablecoin_supply, chain, symbol
