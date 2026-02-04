@@ -16,8 +16,9 @@ models:
           name: bronze_blocks_rowcount_matches_raw
       - timestamp_range_match:
           upstream_model: ref('raw_kaia_blocks')
-          upstream_timestamp_column: TIME
-          name: bronze_blocks_timestamp_range_matches_raw
+          timestamp_column: block_date
+          upstream_timestamp_column: DATE
+          name: bronze_blocks_date_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -149,8 +150,9 @@ models:
           name: bronze_transactions_rowcount_matches_raw
       - timestamp_range_match:
           upstream_model: ref('raw_kaia_transactions')
-          upstream_timestamp_column: BLOCK_TIME
-          name: bronze_transactions_timestamp_range_matches_raw
+          timestamp_column: block_date
+          upstream_timestamp_column: BLOCK_DATE
+          name: bronze_transactions_date_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -291,8 +293,9 @@ models:
           name: bronze_events_rowcount_matches_raw
       - timestamp_range_match:
           upstream_model: ref('raw_kaia_events')
-          upstream_timestamp_column: BLOCK_TIME
-          name: bronze_events_timestamp_range_matches_raw
+          timestamp_column: block_date
+          upstream_timestamp_column: BLOCK_DATE
+          name: bronze_events_date_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -391,8 +394,9 @@ models:
           name: bronze_traces_rowcount_matches_raw
       - timestamp_range_match:
           upstream_model: ref('raw_kaia_traces')
-          upstream_timestamp_column: BLOCK_TIME
-          name: bronze_traces_timestamp_range_matches_raw
+          timestamp_column: block_date
+          upstream_timestamp_column: BLOCK_DATE
+          name: bronze_traces_date_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
