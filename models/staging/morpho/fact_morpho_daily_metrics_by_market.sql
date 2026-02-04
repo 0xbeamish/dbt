@@ -31,13 +31,16 @@ SELECT
     loan_symbol,
     collateral_token,
     collat_symbol,
-    collat_native,
-    collateral,
-    supply_native,
-    supply,
-    borrow_native,
-    borrow,
+
+    -- Note there are sometimes some SLIGHTLY negative values due to rounding errors so we just set them to 0
+    case when collat_native < 0 then 0 else collat_native end as collat_native,
+    case when collateral < 0 then 0 else collateral end as collateral,
+    case when supply_native < 0 then 0 else supply_native end as supply_native,
+    case when supply < 0 then 0 else supply end as supply,
+    case when borrow_native < 0 then 0 else borrow_native end as borrow_native,
+    case when borrow < 0 then 0 else borrow end as borrow,
     case when tvl < 0 then 0 else tvl end as tvl,
-    interest_fees_native,
-    interest_fees
+    case when interest_fees_native < 0 then 0 else interest_fees_native end as interest_fees_native,
+    case when interest_fees < 0 then 0 else interest_fees end as interest_fees
 FROM unioned
+where (supply - borrow) >=0  -- Some unlisted markets also cause DQ issues specifically where there are more borrows than there is supply so we filter these out
