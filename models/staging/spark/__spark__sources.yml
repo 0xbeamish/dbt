@@ -8,4 +8,5 @@ sources:
       - name: raw_spark_sll_revenue_fees
       - name: raw_spark_morpho_curator_fees
       - name: raw_spark_sparklend_revenue
+      - name: RAW_SPARK_TREASURY
 

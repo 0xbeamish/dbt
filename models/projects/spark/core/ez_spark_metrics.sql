@@ -61,9 +61,15 @@ with
         from {{ ref('fact_spark_ethereum_liquidation_revenue') }}
         group by 1
     )
+    , spark_treasury as (
+        select
+            date
+            , treasury
+        from {{ ref('fact_spark_treasury') }}
+    )
     , market_metrics as ( {{ get_coingecko_metrics("spark-2") }} )
     , date_spine as (
-        {{ custom_date_spine(ctes_list=["spark_metrics", "token_incentives", "market_metrics", "spark_sll_revenue_fees"]) }}
+        {{ custom_date_spine(ctes_list=["spark_metrics", "token_incentives", "market_metrics", "spark_sll_revenue_fees", "spark_treasury"]) }}
     )
 
 select
@@ -102,6 +108,9 @@ select
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
 
+    -- Treasury
+    , spark_treasury.treasury
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -110,6 +119,7 @@ left join spark_metrics using (date)
 left join token_incentives using (date)
 left join spark_sll_revenue_fees using (date)
 left join spark_liquidation_data using (date)
+left join spark_treasury using (date)
 left join market_metrics using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
