@@ -1,4 +1,4 @@
-{{ 
+{{
     config(
         snowflake_warehouse="COMMON",
         database="common",

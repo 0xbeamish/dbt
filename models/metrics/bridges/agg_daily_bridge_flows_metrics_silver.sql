@@ -109,3 +109,4 @@ select
 from unioned
 where date < to_date(sysdate())
     and source_chain != destination_chain
+    and amount_usd IS NOT NULL
