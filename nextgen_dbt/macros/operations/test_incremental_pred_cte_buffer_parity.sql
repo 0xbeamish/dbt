@@ -1,24 +1,24 @@
-{% macro test_filter_parity(lookback_days=3, force_full_chains=[], force_full_events=[]) %}
+{% macro test_incremental_pred_cte_buffer_parity(lookback_days=3, force_full_chains=[], force_full_events=[]) %}
     {#-
         Test to verify SAFETY BUFFER pattern between PREDICATE and CTE filter macros.
-        
+
         Safety Design:
         - Predicates (target): Use lookback_days + 1 (wider window)
         - CTE filters (source): Use exact lookback_days
         - Result: Target window is 1 day wider, ensuring edge records can match
-        
+
         Usage:
             # Basic test (default lookback_days=3)
-            dbt run-operation test_filter_parity
-            
+            dbt run-operation test_incremental_pred_cte_buffer_parity
+
             # Custom lookback days
-            dbt run-operation test_filter_parity --args '{"lookback_days": 7}'
-            
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 7}'
+
             # With forced chains
-            dbt run-operation test_filter_parity --args '{"lookback_days": 3, "force_full_chains": ["ethereum"]}'
-            
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "force_full_chains": ["ethereum"]}'
+
             # With forced chains and events
-            dbt run-operation test_filter_parity --args '{"lookback_days": 3, "force_full_chains": ["ethereum"], "force_full_events": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]}'
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "force_full_chains": ["ethereum"], "force_full_events": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]}'
     -#}
 
     {% if execute %}
@@ -289,16 +289,16 @@
         {{ log("=" * 80, info=true) }}
         {{ log("", info=true) }}
         {{ log("# Default test", info=true) }}
-        {{ log("dbt run-operation test_filter_parity", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity", info=true) }}
         {{ log("", info=true) }}
         {{ log("# Custom lookback", info=true) }}
-        {{ log("dbt run-operation test_filter_parity --args '{\"lookback_days\": 7}'", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 7}'", info=true) }}
         {{ log("", info=true) }}
         {{ log("# With forced chains", info=true) }}
-        {{ log("dbt run-operation test_filter_parity --args '{\"lookback_days\": 3, \"force_full_chains\": [\"ethereum\"]}'", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"force_full_chains\": [\"ethereum\"]}'", info=true) }}
         {{ log("", info=true) }}
         {{ log("# With forced events (Transfer topic)", info=true) }}
-        {{ log("dbt run-operation test_filter_parity --args '{\"lookback_days\": 3, \"force_full_events\": [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\"]}'", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"force_full_events\": [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\"]}'", info=true) }}
         {{ log("", info=true) }}
         
     {% endif %}

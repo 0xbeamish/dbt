@@ -3,11 +3,17 @@
         Builds incremental predicate for MERGE operations on target table.
         Uses dbt_internal_dest alias required for incremental_predicates config.
 
-        IMPORTANT: This macro uses return() instead of printing output to avoid recursion
-        in config blocks. Config evaluation re-renders printed output multiple times, causing
-        "maximum recursion depth exceeded" errors.
+        RELATIONSHIP TO CTE FILTER:
+          - CTE filter (build_chain_event_date_cte_filter) filters SOURCE data
+          - Pred filter (this macro) filters TARGET data during MERGE
+          - CTE filter supports runtime mode for new chain/event detection
+          - Pred filter does NOT need runtime mode because:
+            * New chains have NO rows in target (all INSERTs, predicate irrelevant)
+            * New events have NO rows in target (all INSERTs, predicate irrelevant)
+            * Existing chains/events are covered by lookback + forced overrides
 
-        SIMPLIFIED: No chain ID mapping needed. Filters directly on `chain` column.
+        IMPORTANT: This macro uses return() instead of printing output to avoid recursion
+        in config blocks. Config evaluation re-renders printed output multiple times.
 
         When lookback_days is none (from get_lookback_days() on --full-refresh),
         returns 1=1 to scan all target data.
@@ -25,8 +31,7 @@
             {{ config(
                 materialized="incremental",
                 incremental_predicates=[
-                    build_chain_event_date_pred_filter(lookback_days, force_full_chains, force_full_events),
-                    "dbt_internal_dest.chain in (select distinct chain from dbt_internal_source)"
+                    build_chain_event_date_pred_filter(lookback_days, force_full_chains, force_full_events)
                 ]
             ) }}
 
@@ -42,6 +47,7 @@
         Note:
             The dbt_internal_dest prefix is required by dbt's incremental_predicates feature.
             It refers to the target (destination) table during MERGE operations.
+            The +1 buffer ensures edge records can match (CTE uses exact, pred uses +1).
     -#}
     {%- if lookback_days is none -%}
         {%- do return("1=1") -%}
@@ -51,7 +57,7 @@
         {# Build list of clauses #}
         {%- set clauses = [] -%}
 
-        {# Always include date-based filter #}
+        {# Always include date-based filter with +1 buffer #}
         {%- do clauses.append(prefix ~ "block_date >= dateadd(day, -" ~ (lookback_days + 1) ~ ", sysdate()::date)") -%}
 
         {# Add forced chains if specified - filter directly on chain column #}

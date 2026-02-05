@@ -1,8 +1,5 @@
 {{ config(
-    materialized='incremental',
-    incremental_strategy='merge',
-    unique_key=['artemis_chain_id', 'topic_0', 'indexed_topic_count'],
-    merge_exclude_columns=['first_seen_at'],
+    materialized='table',
     cluster_by=['artemis_chain_id'],
     snowflake_warehouse="NEXT_GEN_XL",
     database="CORE",
@@ -12,63 +9,62 @@
     full_refresh=var("allow_full_refresh_registries", false)
 ) }}
 
-/*
-PERSISTENT CHAIN EVENT REGISTRY
-===============================
+-- Permanent registry of all chain+event combinations ever PROCESSED (decoded)
+-- Used by fact_evm_decoded_events to detect truly new chains/events vs rare existing ones
+--
+-- UPDATE STRATEGY (two mechanisms work together):
+--   1. Post-hook (update_evm_chain_event_registry macro): Fast incremental updates after each
+--      decoded_events run. Uses additive logic for occurrence_count (efficient but may drift
+--      after full refresh of decoded_events).
+--   2. Model rebuild (this file): Periodic full refresh resets all values to ground truth.
+--      Run with: dbt run -s int_evm_chain_event_registry --vars '{"allow_full_refresh_registries": true}'
+--
+-- MAINTENANCE: Schedule periodic rebuilds (weekly/monthly) if accurate occurrence_count matters.
+-- The post-hook handles day-to-day updates; the model rebuild corrects any drift.
+--
+-- Note: Post-hook duplicates the SELECT logic below - if changing, update both places
+-- TODO: Move to orchestration-level management to eliminate duplication
+--
+-- Hardcoded reference breaks dbt circular dependency (decoded_events refs this registry)
+-- Protected against decoded_events not existing (returns empty table with schema)
 
-Purpose:
-    Track all event types (topic_0 + indexed_topic_count) ever seen per chain.
-    This prevents the "time-bomb" where rare events incorrectly trigger full historical loads.
+{# Check if decoded_events table exists at compile time #}
+{% set table_exists_query %}
+    SELECT COUNT(*) as cnt
+    FROM CORE.INFORMATION_SCHEMA.TABLES
+    WHERE TABLE_SCHEMA = 'EVM' AND TABLE_NAME = 'DECODED_EVENTS'
+{% endset %}
 
-Critical Design Decision:
-    This registry is APPEND-ONLY and NEVER uses lookback windows.
-    Unlike downstream_hashes (which only sees last N days), this table maintains
-    a permanent record of every event combination seen across all time.
+{% if execute %}
+    {% set result = run_query(table_exists_query) %}
+    {% set table_exists = result.columns[0].values()[0] > 0 %}
+{% else %}
+    {% set table_exists = true %}
+{% endif %}
 
-Why This Matters:
-    Without this registry, rare events (e.g., monthly liquidations) that don't occur
-    within the lookback_days window will be classified as "NEW" events, triggering
-    expensive full historical loads of billions of rows.
-
-Usage:
-    - fact_evm_decoded_events queries this table to determine:
-      * Is this chain new? (no entries in registry)
-      * Is this event type new for this chain? (not in registry)
-    - Registry updates incrementally with new event types as they appear
-
-Typical Size:
-    ~10K-50K rows (orders of magnitude smaller than fact tables)
-    - 20 chains × ~500 event types = ~10K rows steady state
-    - Grows slowly (~10-50 new event types per week)
-
-Update Frequency:
-    - Only when truly NEW event types appear in upstream
-    - NOT on every run (most runs add 0 rows)
-
-Monitoring:
-    SELECT
-        date_trunc('week', last_processed_at) as week,
-        count(*) as total_events,
-        count(*) - lag(count(*)) over (order by week) as new_this_week
-    FROM {{ this }}
-    GROUP BY 1
-    ORDER BY 1 DESC;
-
-    Alert if: >100 new event types in one week (suggests dim_events_silver mass update)
-*/
-
--- Source from base events (not decoded) for maximum coverage
--- This ensures we capture ALL event types, even those not yet in dim_events_silver
+{% if table_exists %}
 select
     artemis_chain_id,
+    chain,
     topic_0,
-    array_size(topics) - 1 as indexed_topic_count,
+    indexed_topic_count,
     min(block_date) as first_seen_at,
     max(block_date) as last_seen_at,
     count(*) as occurrence_count,
-    max(ingested_at) as last_processed_at
-from {{ ref('fact_evm_events') }}
-{% if is_incremental() %}
-where ingested_at > (select coalesce(max(last_processed_at), '1900-01-01'::timestamp) from {{ this }})
+    max(processed_at) as last_processed_at
+from CORE.EVM.decoded_events  -- Hardcoded to break dbt ref cycle
+group by 1, 2, 3, 4
+{% else %}
+-- decoded_events table doesn't exist yet - return empty table with schema
+-- Run fact_evm_decoded_events first to populate, then re-run this model
+select
+    null::varchar as artemis_chain_id,
+    null::varchar as chain,
+    null::varchar as topic_0,
+    null::number as indexed_topic_count,
+    null::date as first_seen_at,
+    null::date as last_seen_at,
+    null::number as occurrence_count,
+    null::timestamp as last_processed_at
+where false
 {% endif %}
-group by 1, 2, 3
