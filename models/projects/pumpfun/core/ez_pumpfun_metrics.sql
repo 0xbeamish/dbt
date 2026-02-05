@@ -108,12 +108,12 @@ select
     --Cashflow Metrics
     , pumpswap_metrics.spot_protocol_fees
     , pumpswap_metrics.spot_lp_fees
-    , pumpswap_metrics.spot_protocol_fees + pumpswap_metrics.spot_lp_fees as spot_fees
+    , coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) + coalesce(pumpswap_metrics.spot_creator_fees, 0) as spot_fees
     , pumpswap_metrics.spot_creator_fees
     , pumpfun_metrics.launchpad_creator_fees
     , coalesce(pumpswap_metrics.spot_creator_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) as creator_fees
-    , pumpfun_metrics.launchpad_fees as launchpad_fees
-    , pumpfun_metrics.launchpad_fees + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) as fees 
+    , coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) as launchpad_fees
+    , coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) + coalesce(pumpswap_metrics.spot_creator_fees, 0) as fees 
 
     -- Financial Statement Metrics
     , coalesce(pumpfun_buybacks.revenue, 0) as revenue --buybacks = revenue
