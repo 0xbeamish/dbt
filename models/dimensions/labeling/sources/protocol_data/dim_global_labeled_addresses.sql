@@ -58,7 +58,9 @@ with unioned_labels as (
                 ref("fact_sun_v3_pool_addresses"),
                 ref("dim_juststable_address"),
                 ref("fact_velodrome_optimism_addresses"),
-                ref("fact_derive_optimism_addresses")
+                ref("fact_derive_optimism_addresses"),
+                ref("fact_fluid_treasury_addresses"),
+                ref("fact_euler_treasury_addresses")
             ]
         )
     }}

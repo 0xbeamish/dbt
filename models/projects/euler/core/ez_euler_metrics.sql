@@ -56,6 +56,19 @@ with lending_metrics as (
 , market_metrics as (
     {{get_coingecko_metrics("euler")}}
 )
+, treasury_data as (
+    select
+        date,
+        sum(balance) as treasury
+        , sum(case when lower(CONTRACT_ADDRESS) = lower('0xd9Fcd98c322942075A5C3860693e9f4f03AAE07b') then balance
+            end) as own_token_treasury
+        , sum(case when lower(CONTRACT_ADDRESS) = lower('0xd9Fcd98c322942075A5C3860693e9f4f03AAE07b') then balance_native
+            end) as own_token_treasury_native
+        , sum(case when lower(CONTRACT_ADDRESS) <> lower('0xd9Fcd98c322942075A5C3860693e9f4f03AAE07b') then balance
+            end) as net_treasury
+    from {{ ref('fact_euler_treasury_balances') }}
+    group by 1
+)
 , token_incentives as (
     select
         date
@@ -64,10 +77,7 @@ with lending_metrics as (
     group by 1
 )
 , date_spine as (
-    SELECT
-        date
-    from {{ ref("dim_date_spine") }}
-    where date between (select min(date) from lending_metrics) and to_date(sysdate())
+    {{ custom_date_spine(ctes_list=['lending_metrics', 'market_metrics', 'token_incentives', 'treasury_data']) }}
 )
 select
     ds.date
@@ -82,7 +92,7 @@ select
     , lending_metrics.lending_deposits
     , lending_metrics.lending_loans
     , lending_metrics.tvl
-    
+
     -- Fee Metrics
     , lending_metrics.lending_interest_fees
     , lending_metrics.lending_interest_fees as fees
@@ -92,6 +102,12 @@ select
     , token_incentives.token_incentives
     , token_incentives.token_incentives as expenses
     , coalesce(lending_metrics.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
+
+    -- Treasury
+    , treasury_data.treasury
+    , treasury_data.own_token_treasury
+    , treasury_data.own_token_treasury_native
+    , treasury_data.net_treasury
 
     -- Other Metrics
     , market_metrics.token_turnover_circulating
@@ -120,6 +136,7 @@ left join lending_metrics using (date)
 left join market_metrics using (date)
 left join apy_metrics using (date)
 left join tvl_weighted using (date)
+left join treasury_data using (date)
 left join token_incentives using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}

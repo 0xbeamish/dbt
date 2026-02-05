@@ -17,9 +17,9 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with 
+with
     lending_metrics as (
-        select 
+        select
             date
             , sum(total_borrow) as total_borrow
             , sum(total_supply) as total_supply
@@ -28,7 +28,7 @@ with
         group by 1
     )
     , spot_metrics as (
-        select 
+        select
             date
             , sum(spot_txns) as spot_txns
             , sum(spot_dau) as spot_dau
@@ -53,13 +53,26 @@ with
             , amount as buybacks
         from {{ ref("fact_fluid_buybacks") }}
     )
-    , date_spine as (
-        {{ custom_date_spine(ctes_list=['lending_metrics', 'market_metrics', 'fluid_buybacks']) }}
+    , treasury_data as (
+        select
+            date
+            , sum(balance) as treasury
+            , sum(case when lower(CONTRACT_ADDRESS) = lower('0x6f40d4a6237c257fff2db00fa0510deeecd303eb') then balance
+                end) as own_token_treasury
+            , sum(case when lower(CONTRACT_ADDRESS) = lower('0x6f40d4a6237c257fff2db00fa0510deeecd303eb') then balance_native
+                end) as own_token_treasury_native
+            , sum(case when lower(CONTRACT_ADDRESS) <> lower('0x6f40d4a6237c257fff2db00fa0510deeecd303eb') then balance
+                end) as net_treasury
+        from {{ ref('fact_fluid_treasury_balances') }}
+        group by 1
     )
-    
-select 
+    , date_spine as (
+        {{ custom_date_spine(ctes_list=['lending_metrics', 'market_metrics', 'fluid_buybacks', 'treasury_data']) }}
+    )
+
+select
     ds.date
-    
+
     -- Standardized Metrics
 
     -- Market Metrics
@@ -91,6 +104,12 @@ select
     , fb.buybacks_native as buybacks_native
     , fb.buybacks as buybacks
 
+    -- Treasury
+    , treasury_data.treasury
+    , treasury_data.own_token_treasury
+    , treasury_data.own_token_treasury_native
+    , treasury_data.net_treasury
+
     -- Other Metrics
     , mm.token_turnover_circulating
     , mm.token_turnover_fdv
@@ -105,6 +124,7 @@ left join market_metrics mm using(date)
 left join spot_metrics sm using(date)
 left join token_incentives ti using(date)
 left join fluid_buybacks fb using(date)
+left join treasury_data using(date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
