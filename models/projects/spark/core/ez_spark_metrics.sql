@@ -95,6 +95,7 @@ select
    , spark_metrics.reserve_factor_revenue as lending_interest_revenue
    , coalesce(spark_sll_revenue_fees.revenue, 0) + coalesce(spark_metrics.reserve_factor_revenue, 0) + coalesce(spark_liquidation_data.liquidation_fee, 0) as revenue
     , token_incentives.token_incentives
+    , token_incentives.token_incentives as expenses
     , coalesce(revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
     -- Token Turnover/Other Data

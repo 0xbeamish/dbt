@@ -79,7 +79,22 @@ WITH
     , outstanding_supply AS (
         SELECT date, 'DAI' as token, outstanding_supply FROM {{ ref('fact_dai_supply') }}
     )
-
+    , maker_sky_buybacks as (
+        SELECT
+            date
+            , 'SKY' as token
+            , amount_native as buybacks_native
+            , amount as buybacks
+        FROM {{ ref('fact_maker_sky_buybacks') }}
+    )
+    , sky_token_incentives_native as (
+        SELECT
+            date
+            , 'SKY' as token
+            , sum(token_incentives_native) as token_incentives_native
+        FROM {{ ref('fact_maker_sky_token_incentives') }}
+        GROUP BY 1, 2
+    )
 
     , date_spine AS (
         {{ custom_date_spine(
@@ -87,7 +102,9 @@ WITH
                 'fees_revenue_expenses',
                 'treasury',
                 'tvl_metrics',
-                'outstanding_supply'
+                'outstanding_supply',
+                'maker_sky_buybacks',
+                'sky_token_incentives_native'
             ],
             column_name='token'
         ) }}
@@ -113,12 +130,17 @@ select
 
     -- Financial Metrics
     , COALESCE(fees_revenue_expenses.protocol_revenue, 0) AS revenue
-    , COALESCE(fees_revenue_expenses.token_incentives, 0) AS token_incentives
+    , COALESCE(fees_revenue_expenses.token_incentives, 0) + COALESCE(sky_token_incentives_native.token_incentives_native, 0) AS token_incentives
+    , COALESCE(sky_token_incentives_native.token_incentives_native, 0) AS token_incentives_native
     , COALESCE(fees_revenue_expenses.operating_expenses, 0) AS operating_expenses
     , COALESCE(fees_revenue_expenses.direct_expenses, 0) AS direct_expenses
     , COALESCE(fees_revenue_expenses.total_expenses, 0) AS total_expenses
     , COALESCE(fees_revenue_expenses.protocol_revenue - fees_revenue_expenses.total_expenses, 0) AS earnings
-    
+
+    -- Buybacks (protocol-level, only for SKY token)
+    , maker_sky_buybacks.buybacks_native
+    , maker_sky_buybacks.buybacks
+
     -- Treasury Metrics
     , COALESCE(treasury.treasury, 0) AS treasury
     , COALESCE(treasury_native.treasury_native, 0) AS own_token_treasury_native
@@ -141,4 +163,10 @@ left join tvl_metrics
 left join outstanding_supply
     on date_spine.date = outstanding_supply.date
     and date_spine.token = outstanding_supply.token
-where {{ filter_null_metrics(['fees_revenue_expenses', 'treasury', 'treasury_native', 'net_treasury', 'tvl_metrics', 'outstanding_supply']) }}
+left join maker_sky_buybacks
+    on date_spine.date = maker_sky_buybacks.date
+    and date_spine.token = maker_sky_buybacks.token
+left join sky_token_incentives_native
+    on date_spine.date = sky_token_incentives_native.date
+    and date_spine.token = sky_token_incentives_native.token
+where {{ filter_null_metrics(['fees_revenue_expenses', 'treasury', 'treasury_native', 'net_treasury', 'tvl_metrics', 'outstanding_supply', 'maker_sky_buybacks', 'sky_token_incentives_native']) }}

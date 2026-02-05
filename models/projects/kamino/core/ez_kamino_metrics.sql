@@ -87,6 +87,7 @@ with
         , klend_fees_and_revenue.revenue as passive_revenue
         , klend_fees_and_revenue.revenue
         , token_incentives.amount as token_incentives
+        , token_incentives.amount as expenses
         , coalesce(klend_fees_and_revenue.revenue, 0) - coalesce(token_incentives.amount, 0) as earnings
 
         -- Turnover Data

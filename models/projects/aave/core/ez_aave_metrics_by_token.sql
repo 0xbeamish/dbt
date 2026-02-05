@@ -140,6 +140,15 @@ with
         WHERE token_address = lower('0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f')
         group by 1, 2
     )
+    , aave_buybacks as (
+        select
+            date
+            , 'AAVE' as symbol
+            , sum(buybacks) as buybacks
+            , sum(buybacks_native) as buybacks_native
+        from {{ ref('fact_aave_buybacks') }}
+        group by 1, 2
+    )
     , date_spine as (
         {{ custom_date_spine(
             ctes_list=[
@@ -150,7 +159,8 @@ with
                 'treasury',
                 'dao_trading_revenue',
                 'safety_incentives',
-                'gho_treasury_revenue'
+                'gho_treasury_revenue',
+                'aave_buybacks'
             ],
             column_name='symbol'
         ) }}
@@ -199,6 +209,10 @@ select
     , coalesce(revenue_native, 0) - coalesce(token_incentives_native, 0) as earnings_native
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
 
+    -- Buybacks (protocol-level, only for AAVE token)
+    , aave_buybacks.buybacks_native
+    , aave_buybacks.buybacks
+
     -- Lending
     , outstanding_supply as lending_loans
     , outstanding_supply_nominal as lending_loans_native
@@ -243,4 +257,7 @@ left join gho_treasury_revenue
 left join treasury
     on date_spine.date = treasury.date
     and date_spine.symbol = treasury.symbol
-where {{ filter_null_metrics(['aave_key_lending_metrics', 'aave_flashloan_fees', 'liquidation_data', 'aave_ecosystem_incentives', 'dao_trading_revenue', 'safety_incentives', 'gho_treasury_revenue', 'treasury']) }}
+left join aave_buybacks
+    on date_spine.date = aave_buybacks.date
+    and date_spine.symbol = aave_buybacks.symbol
+where {{ filter_null_metrics(['aave_key_lending_metrics', 'aave_flashloan_fees', 'liquidation_data', 'aave_ecosystem_incentives', 'dao_trading_revenue', 'safety_incentives', 'gho_treasury_revenue', 'treasury', 'aave_buybacks']) }}

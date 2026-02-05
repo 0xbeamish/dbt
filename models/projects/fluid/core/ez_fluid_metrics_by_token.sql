@@ -23,12 +23,20 @@ with
         select
             date
             , 'FLUID' as token  -- Buybacks are protocol-level, assigned to FLUID token
-            , amount_native
-            , amount
+            , amount_native as buybacks_native
+            , amount as buybacks
         from {{ ref("fact_fluid_buybacks") }}
     )
+    , fluid_token_incentives as (
+        select
+            date
+            , 'FLUID' as token  -- Token incentives are protocol-level, assigned to FLUID token
+            , amount_raw as token_incentives_native
+            , amount_usd as token_incentives
+        from {{ ref("fact_fluid_token_incentives") }}
+    )
     , date_token_spine as (
-        {{ custom_date_spine(ctes_list=['lending_metrics', 'fluid_buybacks'], column_name='token') }}
+        {{ custom_date_spine(ctes_list=['lending_metrics', 'fluid_buybacks', 'fluid_token_incentives'], column_name='token') }}
     )
     
 select
@@ -42,13 +50,17 @@ select
     , lm.total_supply as lending_loan_capacity
     , lm.total_supply as lending_deposits
     , lm.total_supply - lm.total_borrow as tvl
-    
+
     -- Fee Metrics
     , lm.interest_fees as interest_fees
 
-    -- Buybacks (fact model fills 0s for non-buyback days)
-    , fb.amount_native as buybacks_native
-    , fb.amount as buybacks
+    -- Buybacks (protocol-level, only for FLUID token)
+    , fb.buybacks_native
+    , fb.buybacks
+
+    -- Token Incentives (protocol-level, only for FLUID token)
+    , fti.token_incentives_native
+    , fti.token_incentives
 
     -- Timestamp Columns
     , sysdate() as created_on
@@ -60,5 +72,8 @@ left join lending_metrics lm
 left join fluid_buybacks fb
     on dts.date = fb.date
     and dts.token = fb.token
-where {{ filter_null_metrics(['lm', 'fb']) }}
+left join fluid_token_incentives fti
+    on dts.date = fti.date
+    and dts.token = fti.token
+where {{ filter_null_metrics(['lm', 'fb', 'fti']) }}
     and dts.date < to_date(sysdate())

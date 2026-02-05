@@ -119,6 +119,16 @@ with fees as (
     FROM {{ ref('fact_maple_net_deposits') }}
     GROUP BY 1, 2
 )
+, maple_buybacks as (
+    SELECT
+        date
+        , 'MAPLE' as token
+        , buybacks_native
+    FROM {{ ref('fact_maple_buybacks') }}
+)
+, maple_price as (
+    {{ get_coingecko_metrics('maple') }}
+)
 , date_token_spine as (
     SELECT
         distinct
@@ -143,6 +153,8 @@ with fees as (
                 SELECT distinct token from usage_ratios
                 UNION
                 SELECT distinct token from deposits
+                UNION
+                SELECT distinct token from maple_buybacks
                 )
     where date >= '2020-03-01' and date < to_date(sysdate()) AND token is not null
 )
@@ -180,12 +192,16 @@ SELECT
     , COALESCE(token_incentives.token_incentives_native, 0) as token_incentives_native
     , COALESCE(token_incentives.token_incentives_native, 0) as expenses_native
     , COALESCE(revenues.revenue_native, 0) - COALESCE(token_incentives.token_incentives_native, 0) as earnings_native
-    
+
     -- USD
     , COALESCE(revenues.revenue, 0) as revenue
     , COALESCE(token_incentives.token_incentives, 0) as token_incentives
     , COALESCE(token_incentives.token_incentives, 0) as expenses
     , COALESCE(revenues.revenue, 0) - COALESCE(token_incentives.token_incentives, 0) as earnings
+
+    -- Buybacks (protocol-level, only for MAPLE token)
+    , maple_buybacks.buybacks_native
+    , maple_buybacks.buybacks_native * maple_price.price as buybacks
     
     -- Treasury Metrics
     -- Native
@@ -252,4 +268,9 @@ LEFT JOIN usage_ratios
 LEFT JOIN deposits
     ON dts.date = deposits.date
     AND dts.token = deposits.token
-WHERE {{ filter_null_metrics(['fees', 'revenues', 'token_incentives', 'treasury', 'treasury_native', 'net_treasury', 'tvl', 'usage_ratios', 'deposits']) }}
+LEFT JOIN maple_buybacks
+    ON dts.date = maple_buybacks.date
+    AND dts.token = maple_buybacks.token
+LEFT JOIN maple_price
+    ON dts.date = maple_price.date
+WHERE {{ filter_null_metrics(['fees', 'revenues', 'token_incentives', 'treasury', 'treasury_native', 'net_treasury', 'tvl', 'usage_ratios', 'deposits', 'maple_buybacks']) }}

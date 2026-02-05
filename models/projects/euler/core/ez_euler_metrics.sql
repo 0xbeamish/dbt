@@ -44,17 +44,24 @@ with lending_metrics as (
     select
         date
         , sum(tvl) as tvl
-        , sum(borrow_apy * tvl) / nullif(sum(tvl), 0) as borrow_apy_tvl_weighted
-        , sum(supply_apy * tvl) / nullif(sum(tvl), 0) as supply_apy_tvl_weighted
-        , sum(borrow_apy_7d * tvl) / nullif(sum(tvl), 0) as borrow_apy_7d_tvl_weighted
-        , sum(supply_apy_7d * tvl) / nullif(sum(tvl), 0) as supply_apy_7d_tvl_weighted
-        , sum(borrow_apy_30d * tvl) / nullif(sum(tvl), 0) as borrow_apy_30d_tvl_weighted
-        , sum(supply_apy_30d * tvl) / nullif(sum(tvl), 0) as supply_apy_30d_tvl_weighted
+        , sum(coalesce(borrow_apy, 0) * coalesce(tvl, 0)) / nullif(sum(tvl), 0) as borrow_apy_tvl_weighted
+        , sum(coalesce(supply_apy, 0) * coalesce(tvl, 0)) / nullif(sum(tvl), 0) as supply_apy_tvl_weighted
+        , sum(coalesce(borrow_apy_7d, 0) * coalesce(tvl, 0)) / nullif(sum(tvl), 0) as borrow_apy_7d_tvl_weighted
+        , sum(coalesce(supply_apy_7d, 0) * coalesce(tvl, 0)) / nullif(sum(tvl), 0) as supply_apy_7d_tvl_weighted
+        , sum(coalesce(borrow_apy_30d, 0) * coalesce(tvl, 0)) / nullif(sum(tvl), 0) as borrow_apy_30d_tvl_weighted
+        , sum(coalesce(supply_apy_30d, 0) * coalesce(tvl, 0)) / nullif(sum(tvl), 0) as supply_apy_30d_tvl_weighted
     from {{ ref("ez_euler_metrics_by_pool") }}
     group by 1
 )
 , market_metrics as (
     {{get_coingecko_metrics("euler")}}
+)
+, token_incentives as (
+    select
+        date
+        , sum(token_incentives) as token_incentives
+    from {{ ref("fact_euler_token_incentives") }}
+    group by 1
 )
 , date_spine as (
     SELECT
@@ -82,13 +89,16 @@ select
 
     -- Revenue Metrics
     , lending_metrics.revenue
+    , token_incentives.token_incentives
+    , token_incentives.token_incentives as expenses
+    , coalesce(lending_metrics.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
 
     -- Other Metrics
     , market_metrics.token_turnover_circulating
     , market_metrics.token_turnover_fdv
 
     -- Bespoke Data
-    , lending_metrics.lending_loans / nullif(lending_metrics.lending_deposits, 0) as utilization_ratio
+    , coalesce(lending_metrics.lending_loans, 0) / nullif(lending_metrics.lending_deposits, 0) as utilization_ratio
     , apy_metrics.borrow_apy
     , apy_metrics.supply_apy
     , apy_metrics.borrow_apy_7d
@@ -110,6 +120,7 @@ left join lending_metrics using (date)
 left join market_metrics using (date)
 left join apy_metrics using (date)
 left join tvl_weighted using (date)
+left join token_incentives using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
