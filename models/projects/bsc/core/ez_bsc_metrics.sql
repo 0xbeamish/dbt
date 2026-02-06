@@ -26,7 +26,6 @@ WITH
     )
     , fundamental_data AS ({{ get_fundamental_data_for_chain("bsc", "v2") }})
     , market_data AS ({{ get_coingecko_metrics("binancecoin") }})
-    , defillama_data AS ({{ get_defillama_metrics("bsc") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("bsc", backfill_date) }})
     , github_data AS ({{ get_github_metrics("Binance Smart Chain") }})
     , contract_data AS ({{ get_contract_metrics("bsc") }})
@@ -171,7 +170,6 @@ SELECT
 FROM date_spine
 LEFT JOIN fundamental_data USING (date)
 LEFT JOIN market_data USING (date)
-LEFT JOIN defillama_data USING (date)
 LEFT JOIN stablecoin_data USING (date)
 LEFT JOIN github_data USING (date)
 LEFT JOIN contract_data USING (date)

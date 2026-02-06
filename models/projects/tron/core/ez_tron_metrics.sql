@@ -22,7 +22,6 @@ with fundamental_data as (
     {{ get_fundamental_data_for_chain("tron", "v2") }}
 )
 , market_metrics as ({{ get_coingecko_metrics("tron") }})
-, defillama_data as ({{ get_defillama_metrics("tron") }})
 , stablecoin_data as ({{ get_stablecoin_metrics_by_chain("tron", backfill_date) }})
 , github_data as ({{ get_github_metrics("tron") }})
 , p2p_metrics as ({{ get_p2p_metrics("tron") }})
@@ -75,7 +74,6 @@ with fundamental_data as (
         ctes_list=[
             'fundamental_data',
             'market_metrics',
-            'defillama_data',
             'stablecoin_data',
             'github_data',
             'p2p_metrics',
@@ -188,7 +186,6 @@ select
 from date_spine
 left join fundamental_data using (date)
 left join market_metrics using (date)
-left join defillama_data using (date)
 left join stablecoin_data using (date)
 left join github_data using (date)
 left join p2p_metrics using (date)

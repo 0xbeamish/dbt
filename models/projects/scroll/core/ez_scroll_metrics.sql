@@ -36,7 +36,6 @@ with
     )
     , github_data as ({{ get_github_metrics("scroll") }})
     , contract_data as ({{ get_contract_metrics("scroll") }})
-    , defillama_data as ({{ get_defillama_metrics("scroll") }})
     , rolling_metrics as ({{ get_rolling_active_address_metrics("scroll") }})
     , scroll_dex_volumes as (
         select date, daily_volume as dex_volumes, daily_volume_adjusted as adjusted_dex_volumes
@@ -49,7 +48,6 @@ with
                 'fundamental_data',
                 'github_data',
                 'contract_data',
-                'defillama_data',
                 'rolling_metrics',
                 'scroll_dex_volumes',
                 'market_metrics'
@@ -112,7 +110,6 @@ from date_spine
 left join fundamental_data using (date)
 left join github_data using (date)
 left join contract_data using (date)
-left join defillama_data using (date)
 left join rolling_metrics using (date)
 left join scroll_dex_volumes using (date)
 left join market_metrics using (date)

@@ -24,7 +24,6 @@ with fundamental_data as (
     select * from {{ ref("fact_avalanche_fundamental_data") }}
 )
 , price_data as ({{ get_coingecko_metrics("avalanche-2") }})
-, defillama_data as ({{ get_defillama_metrics("avalanche") }})
 , stablecoin_data as ({{ get_stablecoin_metrics_by_chain("avalanche", backfill_date) }})
 , staking_data as ({{ get_staking_metrics("avalanche") }})
 , github_data as ({{ get_github_metrics("avalanche") }})
@@ -182,7 +181,6 @@ select
 from staking_data
 left join fundamental_data using(date)
 left join price_data using(date)
-left join defillama_data using(date)
 left join stablecoin_data using(date)
 left join github_data using(date)
 left join contract_data using(date)

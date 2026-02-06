@@ -21,7 +21,6 @@
 with
     fundamental_data as ({{ get_fundamental_data_for_chain("optimism", "v2") }}),
     price_data as ({{ get_coingecko_metrics("optimism") }}),
-    defillama_data as ({{ get_defillama_metrics("optimism") }}),
     stablecoin_data as ({{ get_stablecoin_metrics_by_chain("optimism", backfill_date) }}),
     github_data as ({{ get_github_metrics("optimism") }}),
     contract_data as ({{ get_contract_metrics("optimism") }}),
@@ -109,7 +108,6 @@ with
             ctes_list=[
                 'fundamental_data',
                 'price_data',
-                'defillama_data',
                 'stablecoin_data',
                 'github_data',
                 'contract_data',
@@ -230,7 +228,6 @@ select
 from date_spine
 left join fundamental_data using (date)
 left join price_data using (date)
-left join defillama_data using (date)
 left join stablecoin_data using (date)
 left join expenses_data using (date)
 left join github_data using (date)

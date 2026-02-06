@@ -31,7 +31,6 @@ WITH
     )
     , fundamental_data AS ({{ get_fundamental_data_for_chain("ethereum", "v2") }})
     , market_data AS ({{ get_coingecko_metrics("ethereum") }})
-    , defillama_data AS ({{ get_defillama_metrics("ethereum") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("ethereum", backfill_date) }})
     , staking_data AS ({{ get_staking_metrics("ethereum") }})
     , censored_block_metrics AS ({{ get_censored_block_metrics("ethereum") }})
@@ -318,7 +317,6 @@ select
 FROM date_spine
 LEFT JOIN fundamental_data USING (date)
 LEFT JOIN market_data USING (date)
-LEFT JOIN defillama_data USING (date)
 LEFT JOIN stablecoin_data USING (date)
 LEFT JOIN censored_block_metrics USING (date)
 LEFT JOIN staking_data USING (date)
