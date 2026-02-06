@@ -12,9 +12,6 @@ WITH daily_snapshots AS (
         balance_change,
         ROW_NUMBER() OVER (PARTITION BY date, owner ORDER BY block_timestamp DESC) as rn
     FROM {{ ref('fact_jupiter_supply_token_balances_filtered') }}
-    {% if is_incremental() %}
-        WHERE date > (SELECT MAX(date) FROM {{ this }})
-    {% endif %}
 ),
 last_balances AS (
     SELECT date, owner, balance

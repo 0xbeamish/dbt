@@ -158,6 +158,16 @@ select
     left join daily_supply_data using (date)
     group by 1
 )
+, treasury_data as (
+    select
+        date,
+        jup_dao as own_token_treasury_native,
+        jup_dao * market_metrics.price as own_token_treasury,
+        jup_dao * market_metrics.price as treasury,
+        0 as net_treasury
+    from {{ ref('fact_jupiter_supply_balances_daily') }}
+    left join market_metrics using (date)
+)
 
 select
     date_spine.date
@@ -242,6 +252,12 @@ select
     , mjrd.tokenholder_value_accrual as tokenholder_value_accrual
     , mjrd.net_emissions_to_holder_revenue as net_emissions_to_holder_revenue
 
+    -- Treasury
+    , treasury_data.treasury
+    , treasury_data.own_token_treasury
+    , treasury_data.own_token_treasury_native
+    , treasury_data.net_treasury
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -257,6 +273,7 @@ left join supply_data using (date)
 left join monthly_jupiter_revenue_data mjrd using (date)
 left join daily_open_interest_data oi using (date)
 left join lend_metrics lm using (date)
+left join treasury_data using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=3) }}
 and date_spine.date < to_date(sysdate())

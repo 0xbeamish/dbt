@@ -26,7 +26,7 @@ WHERE mint = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
     'CPZmKkAhD2wv1Z21EUZvdH8ZeSD13geAnSfyVBwcW8XK'   -- Jup DAO
   )
 {% if is_incremental() %}
-  AND block_timestamp > (SELECT MAX(block_timestamp) FROM {{ this }})
+  AND block_timestamp > (SELECT DATEADD(day, -3, MAX(block_timestamp)) FROM {{ this }})
 {% else %}
   AND block_timestamp >= '2024-01-26'::TIMESTAMP
 {% endif %}
