@@ -76,6 +76,14 @@ with lending_metrics as (
     from {{ ref("fact_euler_token_incentives") }}
     group by 1
 )
+, buybacks as (
+    select
+        date
+        , sum(buybacks) as buybacks
+        , sum(buybacks_native) as buybacks_native
+    from {{ ref("fact_euler_buybacks") }}
+    group by 1
+)
 , date_spine as (
     {{ custom_date_spine(ctes_list=['lending_metrics', 'market_metrics', 'token_incentives', 'treasury_data']) }}
 )
@@ -100,8 +108,10 @@ select
     -- Revenue Metrics
     , lending_metrics.revenue
     , token_incentives.token_incentives
-    , token_incentives.token_incentives as expenses
-    , coalesce(lending_metrics.revenue, 0) - coalesce(token_incentives.token_incentives, 0) as earnings
+    , buybacks.buybacks
+    , buybacks.buybacks_native
+    , coalesce(token_incentives.token_incentives, 0) + coalesce(buybacks.buybacks, 0) as expenses
+    , coalesce(lending_metrics.revenue, 0) - coalesce(token_incentives.token_incentives, 0) - coalesce(buybacks.buybacks, 0) as earnings
 
     -- Treasury
     , treasury_data.treasury
@@ -138,6 +148,7 @@ left join apy_metrics using (date)
 left join tvl_weighted using (date)
 left join treasury_data using (date)
 left join token_incentives using (date)
+left join buybacks using (date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
