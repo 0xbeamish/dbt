@@ -4,6 +4,14 @@
 version: 2
 
 column_definitions:
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
   spot_txns: &spot_txns
     name: spot_txns
     description: "The number of daily trades on a spot dex"
@@ -16,6 +24,8 @@ models:
   - name: ez_kalshi_metrics
     description: "This table stores metrics for the KALSHI protocol"
     columns:
+      - *created_on
+      - *modified_on
       - *spot_txns
       - *spot_volume
     tests:
