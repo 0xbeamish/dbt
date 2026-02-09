@@ -36,7 +36,7 @@ with cctp_received as (
         and lower(from_address) = lower('0x0000000000000000000000000000000000000000') -- mint
 )
 
-select
+select DISTINCT
     m.block_timestamp
 
     /* matching the bridge schema */
