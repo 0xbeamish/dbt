@@ -20,7 +20,7 @@
         from (
             select account as address, max(datetime) as last_updated_at
             from sonarx_xrp.xrp_share.transactions
-            where account is not null 
+            where account is not null
             {% if is_incremental() %}
                 and datetime > (select max(last_updated_at) from {{ this }})
             {% endif %}
@@ -44,8 +44,12 @@
         ) all_eoa_address
         group by 1
     {% elif chain == "solana" %}
-        select distinct signer as address,  'signer' as address_type
-        from {{ source('SOLANA_FLIPSIDE', 'ez_signers') }} 
+        select distinct signer as address,  'signer' as address_type, last_tx_date
+        from {{ source('SOLANA_FLIPSIDE', 'ez_signers') }}
+        {% if is_incremental() %}
+        where
+            last_tx_date > (select max(last_tx_date) from {{ this }})
+        {% endif %}
     {% elif chain == "sui" %}
         select distinct from_address as address, 'eoa' as address_type
         from {{ref('fact_sui_token_transfers')}}
@@ -57,7 +61,7 @@
     {% elif chain == "tron" %}
         select COALESCE(trx_from_address, trx_owner_address) as address, 'eoa' as address_type, max(datetime) as last_updated_at
         from sonarx_tron.tron_share.transactions
-        where trx_from_address is not null 
+        where trx_from_address is not null
         {% if is_incremental() %}
             and datetime > (select max(last_updated_at) from {{this}})
         {% endif %}
