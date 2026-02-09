@@ -118,6 +118,105 @@ graph TD
 
 ---
 
+## Layer-Specific Rules (CRITICAL)
+
+### RAW Layer Rules
+
+**Purpose:** Extract source data AS-IS with type enforcement. RAW is a mirror of the source with explicit types.
+
+**ALLOWED:**
+- Explicit type casting (e.g., `column::number(38,0)`)
+- Column listing (every source column must be listed)
+- Incremental filtering (`build_date_cte_filter`)
+- Test mode filtering (`test_mode_filter`)
+- Adding audit timestamps (`ingested_at`, `updated_at`)
+
+**FORBIDDEN:**
+- ❌ **NULL padding** - If source lacks a column, do NOT add `null::type as column_name` in RAW
+- ❌ Column renames (e.g., `tx_hash as transaction_hash`)
+- ❌ Address normalization (`LOWER()`)
+- ❌ Unit conversions (e.g., Gwei to Wei)
+- ❌ Computed columns (e.g., `block_timestamp::date as block_date`)
+- ❌ Hash computations
+- ❌ Joins to other tables
+
+**REQUIRED:**
+- ✅ Extract ALL columns from source (use `DESCRIBE TABLE` to verify)
+- ✅ Include source audit columns if available (`inserted_timestamp`, `modified_timestamp`)
+- ✅ Use explicit type casting on every column
+- ✅ Document any columns that differ from reference chain
+
+**Validation Query:**
+```sql
+-- Before writing RAW, run this to get actual source columns
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_transactions;
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_blocks;
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_event_logs;
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_traces;
+```
+
+### Bronze Layer Rules
+
+**Purpose:** Transform and normalize data. This is where provider-specific logic lives.
+
+**ALLOWED:**
+- All transformations
+- Address normalization (`LOWER()`)
+- Unit conversions (e.g., `gas_price * 1e9` for Flipside Gwei→Wei)
+- Column renames (e.g., `tx_hash as transaction_hash`)
+- Computed columns (e.g., `block_timestamp::date as block_date`)
+- Hash computation (`md5(concat_ws(...))`)
+- Cross join to `gold_chains_metadata` for chain identifiers
+- **NULL padding for missing columns** (columns that exist in reference but not in source)
+
+**FORBIDDEN:**
+- Joins to fact/dimension tables (except `gold_chains_metadata`)
+- Heavy business logic (belongs in Silver/Gold)
+
+**NULL Padding Pattern:**
+```sql
+-- If source lacks EIP-4844 columns, NULL-pad them in Bronze:
+null::variant as blob_versioned_hashes,
+null::float as max_fee_per_blob_gas,
+null::varchar(16777216) as blob_gas_used,
+null::float as blob_gas_price,
+```
+
+**Documentation Requirement:** When NULL-padding columns, add a comment explaining why:
+```sql
+-- EIP-4844 blob columns - NULL for Optimism (not supported on OP-Stack)
+null::variant as blob_versioned_hashes,
+```
+
+### Silver Layer Rules
+
+**Purpose:** Chain standardization and enrichment. Combine multiple sources if needed.
+
+**ALLOWED:**
+- UNION ALL of Bronze tables (e.g., regular events + genesis events)
+- Joins for enrichment (e.g., events to transactions for addresses)
+- Minimal transformations
+
+**FORBIDDEN:**
+- Heavy transformations (should be done in Bronze)
+- Provider-specific logic (should be done in Bronze)
+
+### Gold Layer Rules
+
+**Purpose:** Production-ready views with business logic flags.
+
+**ALLOWED:**
+- Thin SELECT from Silver
+- Business logic flags (e.g., `is_gas_fee`, `is_native_transfer_from_tx`)
+- Test mode filtering for development
+
+**FORBIDDEN:**
+- Heavy transformations
+- Joins to other tables
+- Materialization (Gold should be views)
+
+---
+
 ## Related Documentation
 
 - **Cross-Chain Unified Layer:** See `CROSS_CHAIN_UNIFIED_ARCHITECTURE.md`

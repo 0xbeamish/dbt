@@ -154,6 +154,9 @@ events_enriched as (
         e.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
         e.chain,  -- Chain name for filtering
         e.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+        e.has_override,
+        e.override_event_type,
+        e.override_decoded_log,
         e.source_system,
         e.ingested_at,
         md5(concat_ws('|',

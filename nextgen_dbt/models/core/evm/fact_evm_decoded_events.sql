@@ -121,6 +121,9 @@ events as (
         e.source_system,
         e.ingested_at,
         e.source_row_hash,
+        e.has_override,  -- Boolean flag for override presence
+        e.override_event_type,  -- Type of override (e.g., 'genesis_transfer')
+        e.override_decoded_log,  -- Pre-computed decoded log (bypasses UDF when has_override is true)
         array_size(e.topics) - 1 as indexed_topic_count,
         -- Classification mirrors the WHERE clause logic for observability
         -- Note: forced_chains uses JOIN (maps human-readable names), forced_events uses IN (direct hash match)
@@ -192,6 +195,7 @@ pre_filtered_events as (
 
 decoded_events as (
     -- Call UDF on pre-filtered rows only
+    -- Override handling: If has_override=true, use override_decoded_log instead of calling UDF
     select
         e.block_number,
         e.block_timestamp,
@@ -217,15 +221,33 @@ decoded_events as (
         e.event_info,
         e.pre_enrichment_hash,
         e.load_classification,
-        -- Decode event log via UDF (ONLY for pre-filtered rows)
-        pc_dbt_db.prod.decode_evm_event_log_v5(e.event_info, e.data, e.topics) as decoded_log_with_status,
-        decoded_log_with_status[0] as decoded_log,
-        decoded_log_with_status[1]::boolean as decoded_log_status,
-        -- Final hash: pre_enrichment_hash + UDF output
+        e.has_override,
+        e.override_event_type,
+        e.override_decoded_log,
+        -- Decode event log: Use override if has_override is true, otherwise call UDF
+        -- IFF ensures UDF is NOT called when override exists (unlike COALESCE which evaluates all args)
+        iff(
+            e.has_override = true,
+            null,
+            pc_dbt_db.prod.decode_evm_event_log_v5(e.event_info, e.data, e.topics)
+        ) as _udf_result,
+        -- Extract decoded_log: prefer override, fallback to UDF result
+        iff(
+            e.has_override = true,
+            e.override_decoded_log,
+            _udf_result[0]
+        ) as decoded_log,
+        -- Decode status: true if has_override is true, otherwise from UDF
+        iff(
+            e.has_override = true,
+            true,
+            _udf_result[1]::boolean
+        ) as decoded_log_status,
+        -- Final hash: pre_enrichment_hash + decoded output
         md5(concat_ws('|',
             e.pre_enrichment_hash,
-            coalesce(decoded_log_with_status[0]::varchar, ''),
-            coalesce(decoded_log_with_status[1]::varchar, '')
+            coalesce(iff(e.has_override = true, e.override_decoded_log, _udf_result[0])::varchar, ''),
+            coalesce(iff(e.has_override = true, 'true', _udf_result[1]::varchar), '')
         )) as source_row_hash
     from pre_filtered_events e
 ),

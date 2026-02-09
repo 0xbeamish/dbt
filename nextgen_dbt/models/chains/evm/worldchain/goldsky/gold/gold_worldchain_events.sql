@@ -53,6 +53,9 @@ select
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    has_override,
+    override_event_type,
+    override_decoded_log,
     source_system,
     ingested_at,
     current_timestamp::timestamp_ntz as updated_at,

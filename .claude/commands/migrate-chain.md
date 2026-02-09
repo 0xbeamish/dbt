@@ -272,27 +272,50 @@ Most chains are "pure" - proceed directly with core migration. Document that no 
 
 ### Step 1.4: Verify Source Access and Schema (CRITICAL - Do This FIRST!)
 
-**Before writing any code**, verify that the source tables exist and understand their actual schema:
+**Before writing any code**, verify that the source tables exist and understand their actual schema. The approach differs by provider:
 
+**Flipside:**
 ```sql
--- 1. Verify database/schema/table access
-SHOW DATABASES LIKE '<CHAIN>_FLIPSIDE';  -- or _DUNE
+SHOW DATABASES LIKE '<CHAIN>_FLIPSIDE';
 SHOW TABLES IN <CHAIN>_FLIPSIDE.CORE;
-
--- 2. Get actual column schemas for ALL four tables
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_blocks;
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_transactions;
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_event_logs;
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_traces;
+```
 
--- 3. Verify warehouse exists
+**Dune:** (check `<chain>_sources.yml` for actual database/schema — naming varies)
+```sql
+SHOW DATABASES LIKE '<DB_NAME>';  -- e.g., 'zksync_dune'
+SHOW TABLES IN <DB>.<SCHEMA>;    -- e.g., zksync_dune.kaia
+DESCRIBE TABLE <DB>.<SCHEMA>.blocks;
+DESCRIBE TABLE <DB>.<SCHEMA>.transactions;
+DESCRIBE TABLE <DB>.<SCHEMA>.logs;
+DESCRIBE TABLE <DB>.<SCHEMA>.traces;
+```
+
+**Goldsky:** (parquet sources in landing zone — single `parquet_raw` VARIANT column)
+```sql
+-- Verify tables exist
+SHOW TABLES LIKE 'raw_<chain>%' IN LANDING_DATABASE.PROD_LANDING;
+-- Inspect parquet structure (sample a row to see available keys)
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet LIMIT 1;
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_transactions_parquet LIMIT 1;
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_logs_parquet LIMIT 1;
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_traces_parquet LIMIT 1;
+```
+
+**For all providers, also verify warehouse exists:**
+```sql
 SHOW WAREHOUSES LIKE 'NEXT_GEN%';
+-- Or chain-specific: SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>%';
 ```
 
 **Why this matters:**
 - Snowflake error 002043 ("Object does not exist") is vague and doesn't tell you WHAT is missing
 - Different chains may have different columns (e.g., BSC lacks `authorization_list` from EIP-7702)
-- Warehouse names must match exactly - use `NEXT_GEN_XL` not placeholder values
+- Goldsky parquet tables have a single VARIANT column — you must inspect the JSON keys, not DESCRIBE
+- Warehouse names must match exactly
 
 **Document any schema differences** from the reference implementation for NULL-padding in RAW layer.
 
@@ -389,22 +412,44 @@ DESCRIBE TABLE ETHEREUM_FLIPSIDE.CORE.fact_transactions;
 - **Different column names:** Provider variations in naming
 - **Different types:** Type mismatches between chains
 
-### Step 1.5.4: Adjust RAW Layer for Schema Differences
+### Step 1.5.4: Document Schema Differences for Bronze Layer
 
-For columns that exist in reference but NOT in the target chain, NULL-pad them:
+**⚠️ IMPORTANT: Do NOT NULL-pad in RAW layer. NULL padding happens in Bronze.**
 
-```sql
--- Example: BSC doesn't have EIP-4844 columns
-null::number(38,0) as blob_gas_used,
-null::number(38,0) as excess_blob_gas,
-null::variant as blob_versioned_hashes,
+**In RAW layer:**
+- Extract ONLY columns that exist in the source
+- Include ALL columns from source (use DESCRIBE TABLE to verify)
+- Include source audit columns (`inserted_timestamp`, `modified_timestamp`) if available
+
+**Document differences for Bronze layer:**
+
+Create a list of columns that exist in reference chain but NOT in target chain source:
+
+```markdown
+## Schema Differences: <chain> vs Reference (Ethereum)
+
+### Missing from source (NULL-pad in Bronze):
+- `blob_versioned_hashes` - EIP-4844 not supported
+- `max_fee_per_blob_gas` - EIP-4844 not supported
+- `authorization_list` - EIP-7702 not supported
+- `requests_hash` - Prague upgrade not supported
+
+### Extra columns in source (include in RAW):
+- `l1_fee` - L2-specific column
+- `l1_gas_used` - L2-specific column
+- `source_hash` - OP-Stack specific
 ```
 
-For columns that exist in target but NOT in reference, either:
-1. Add them (if useful for downstream processing)
-2. Exclude them (if chain-specific and not needed)
+**In Bronze layer:**
+- Add NULL-padded columns with comments explaining why
+- Example:
+```sql
+-- EIP-4844 blob columns - NULL for Optimism (not supported on OP-Stack)
+null::variant as blob_versioned_hashes,
+null::float as max_fee_per_blob_gas,
+```
 
-**Goal:** RAW layer output schema must be compatible with Bronze layer expectations.
+**Goal:** RAW extracts source as-is; Bronze normalizes schema across chains.
 
 ### Step 1.5.5: Common Schema Differences by Chain Type
 
@@ -554,12 +599,74 @@ nextgen_dbt/models/chains/evm/<chain>/<provider>/
 
 ### Layer Rules (CRITICAL - Non-Negotiable)
 
+**Reference Document:** `nextgen_dbt/documentation/overview/MEDALLION_ARCHITECTURE.md`
+
 | Layer | Purpose | Allowed | Forbidden |
 |-------|---------|---------|-----------|
-| **RAW** | Source extraction | Type casting, deduplication, test mode | Renames, LOWER(), transformations |
-| **BRONZE** | Transformations | ALL transforms, LOWER(), hex conversions, hashing | Joins to data tables (except gold_chains_metadata) |
-| **SILVER** | Enrichment | Joins for enrichment, minimal transforms | Heavy transformations |
+| **RAW** | Source extraction | Type casting, column listing, incremental filtering, audit timestamps | ❌ NULL padding, ❌ renames, ❌ LOWER(), ❌ transformations, ❌ computed columns |
+| **BRONZE** | Transformations | ALL transforms, LOWER(), hex conversions, hashing, **NULL padding for missing columns** | Joins to data tables (except gold_chains_metadata) |
+| **SILVER** | Enrichment | Joins for enrichment, UNION ALL, minimal transforms | Heavy transformations |
 | **GOLD** | Production views | Thin SELECT from Silver, business flags | Heavy transforms, joins |
+
+### RAW Layer - Detailed Rules
+
+**⚠️ CRITICAL: RAW is a mirror of the source. It should extract ALL columns from source with NO modifications except type casting.**
+
+**ALLOWED in RAW:**
+- ✅ Explicit type casting (e.g., `column::number(38,0)`)
+- ✅ Column listing (every source column must be listed)
+- ✅ Incremental filtering (`build_date_cte_filter`)
+- ✅ Test mode filtering (`test_mode_filter`)
+- ✅ Adding audit timestamps (`ingested_at`, `updated_at`)
+- ✅ Including source audit columns (`inserted_timestamp`, `modified_timestamp`)
+
+**FORBIDDEN in RAW:**
+- ❌ **NULL padding** - If source lacks a column, do NOT add `null::type as column_name`
+- ❌ Column renames (e.g., `tx_hash as transaction_hash`)
+- ❌ Address normalization (`LOWER()`)
+- ❌ Unit conversions (e.g., Gwei to Wei)
+- ❌ Computed columns (e.g., `block_timestamp::date as block_date`)
+- ❌ Hash computations
+- ❌ Joins to other tables
+
+**Before writing any RAW model, verify the actual source schema:**
+
+**Flipside:**
+```sql
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_blocks;
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_transactions;
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_event_logs;
+DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_traces;
+```
+
+**Dune:** (check `<chain>_sources.yml` for actual database/schema)
+```sql
+DESCRIBE TABLE <DB>.<SCHEMA>.blocks;
+DESCRIBE TABLE <DB>.<SCHEMA>.transactions;
+DESCRIBE TABLE <DB>.<SCHEMA>.logs;
+DESCRIBE TABLE <DB>.<SCHEMA>.traces;
+```
+
+**Goldsky:** (parquet sources — use SELECT to inspect the `parquet_raw` VARIANT column)
+```sql
+-- Goldsky tables have a single parquet_raw VARIANT column; inspect keys with:
+SELECT DISTINCT key FROM (
+    SELECT f.key FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet, LATERAL FLATTEN(input => parquet_raw) f
+) LIMIT 100;
+-- Or simply sample a row:
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet LIMIT 1;
+-- Repeat for: raw_<chain>_transactions_parquet, raw_<chain>_logs_parquet, raw_<chain>_traces_parquet
+```
+
+**NULL padding belongs in BRONZE, not RAW:**
+```sql
+-- WRONG (in RAW):
+null::variant as blob_versioned_hashes,  -- DON'T DO THIS IN RAW
+
+-- CORRECT (in BRONZE):
+-- EIP-4844 blob columns - NULL for Optimism (not supported on OP-Stack)
+null::variant as blob_versioned_hashes,
+```
 
 ### Step 4.1: RAW Layer
 
@@ -609,7 +716,7 @@ where 1=1
 - **Flipside-specific**: Gas prices in Gwei → multiply by 1e9 for Wei
 - **Dune-specific**: Timezone conversion LA → UTC, hex conversions
 - **Goldsky-specific**: Parquet extraction, topics array from comma-separated string
-- **Override columns (events only):** Add NULL placeholders for `has_override`, `override_event_type`, `override_decoded_log`
+- **Override columns (events only):** Add `FALSE as has_override`, `NULL` for `override_event_type` and `override_decoded_log` (see Step 4.5.6 for full details including enrichment and synthetic patterns)
 
 ### Step 4.3: SILVER Layer
 
@@ -618,8 +725,11 @@ where 1=1
 **Key patterns:**
 - Simple pass-through from Bronze (most cases)
 - **Goldsky only**: Join events to transactions for tx addresses
-- UNION genesis transactions (Ethereum only)
+- **Tack-in (UNION ALL):** Append rows that don't exist in the source — e.g., genesis balances, historical backfills, L1 bridge snapshots. These are complete synthetic rows created in Bronze and UNIONed here.
+- **Enrichment (LEFT JOIN):** Attach pre-decoded or supplementary data to existing events — e.g., when the chain provides decoded transfer data in a separate source that would otherwise require UDF decoding. The override columns (`has_override`, `override_event_type`, `override_decoded_log`) are populated from the join.
 - Schema MUST match reference chain exactly
+
+**Deciding which pattern to use:** Survey the chain's data sources and legacy code. If data represents rows missing from the core source, use tack-in. If data enriches existing rows with information we'd otherwise compute ourselves, use enrichment. See Step 4.5.6 for override column implementation details.
 
 ### Step 4.4: GOLD Layer
 
@@ -691,7 +801,7 @@ Ensure ALL four layers have schema.yml:
 
 ### Step 4.5.6: Override Columns for Events (REQUIRED)
 
-**Override columns enable enrichment of events with decoded/pre-processed data** (e.g., TIP-20 transfers on Tempo, decoded logs from external sources).
+**Override columns enable pre-decoded or synthetic event data to bypass the UDF decoding step** in `fact_evm_decoded_events`. Two patterns exist: **Enrichment** (joining pre-decoded data to existing events) and **Synthetic Events** (appending new rows that don't exist in the source).
 
 **IMPORTANT:** Override columns are **ONLY** added to events tables, NOT blocks, transactions, or traces.
 
@@ -699,87 +809,172 @@ Ensure ALL four layers have schema.yml:
 
 | Column | Type | Description |
 |--------|------|-------------|
-| `has_override` | BOOLEAN | Indicates if decoded/enriched data is available for this event |
-| `override_event_type` | VARCHAR | Type identifier for the override (e.g., 'tip20_transfer') |
-| `override_decoded_log` | VARIANT | JSON containing the decoded/enriched data |
+| `has_override` | BOOLEAN | `TRUE` if this event has pre-decoded data; `FALSE` otherwise (never NULL) |
+| `override_event_type` | VARCHAR | Type identifier for the override (e.g., `'tip20_transfer'`, `'genesis_dai'`) |
+| `override_decoded_log` | VARIANT | Flat JSON matching UDF output structure (e.g., `{from, to, value}` for Transfer) |
+
+#### The Golden Rule: Flat JSON Matching UDF Output
+
+`override_decoded_log` **must** use the same flat key structure the UDF would produce. For ERC-20/TIP-20 Transfer events:
+
+```sql
+-- CORRECT: Flat structure matching UDF output
+object_construct(
+    'from', '0xabc...',
+    'to', '0xdef...',
+    'value', '1000000'
+)
+
+-- WRONG: Nested structure (will break downstream)
+object_construct(
+    'event_name', 'Transfer',
+    'decoded_flat', object_construct('from', ..., 'to', ..., 'value', ...)
+)
+
+-- WRONG: Non-standard keys (will break downstream)
+object_construct('sender', ..., 'recipient', ..., 'amount', ...)
+```
+
+#### Two Override Patterns
+
+| Aspect | Enrichment (Tempo TIP-20) | Synthetic Events (Optimism Genesis) |
+|--------|---------------------------|-------------------------------------|
+| **What it does** | Joins pre-decoded data to existing events | Creates NEW event rows that don't exist in source |
+| **Where overrides are set** | Silver layer (LEFT JOIN) | Bronze layer (dedicated models) |
+| **How rows enter Silver** | LEFT JOIN enrichment source to events | UNION ALL with regular events |
+| **has_override source** | Computed from join match | Set to `TRUE` in Bronze genesis models |
+| **Use case** | Chain has a separate pre-decoded data source | Historical events missing from source (genesis balances, airdrops) |
+| **Reference** | `tempo/goldsky/silver/silver_tempo_events.sql` | `optimism/flipside/bronze/bronze_optimism_genesis_*.sql` |
 
 #### Column Flow Through Medallion Layers
 
 | Layer | has_override | override_event_type | override_decoded_log | Notes |
 |-------|--------------|---------------------|---------------------|-------|
-| **Bronze** | NULL | NULL | NULL | Placeholder columns - always NULL |
-| **Silver** | Computed | Computed | Computed | Enrichment happens here (if applicable) |
+| **Bronze (regular events)** | `FALSE` | `NULL` | `NULL` | Placeholder — standardized to `FALSE` (not `NULL`) |
+| **Bronze (synthetic events)** | `TRUE` | Set explicitly | Flat JSON | Only for chains with synthetic event models |
+| **Silver** | Computed or pass-through | Computed or pass-through | Computed or pass-through | Enrichment happens here (if applicable) |
 | **Gold** | Pass-through | Pass-through | Pass-through | Direct SELECT from Silver |
 
-**Most chains:** Override columns remain NULL throughout (no enrichment source exists). The columns are placeholders for future enrichment.
-
-**Chains with enrichment (e.g., Tempo):** Silver layer joins to enrichment source and populates override columns.
+**Most chains:** Override columns remain `FALSE`/`NULL` throughout (no override source exists). The columns are placeholders for future use.
 
 #### Implementation Patterns
 
-**Bronze layer (ALL chains):**
+##### Bronze Layer
+
+**Regular events (ALL chains):**
 ```sql
--- Override columns - NULL placeholders in Bronze
-null::boolean as has_override,
-null::varchar as override_event_type,
-null::variant as override_decoded_log,
+-- Override columns - FALSE placeholder (standardized across all chains)
+FALSE as has_override,
+NULL::varchar as override_event_type,
+NULL::variant as override_decoded_log,
 ```
 
-**Silver layer (chains WITHOUT enrichment):**
+**Synthetic events (e.g., Optimism genesis stablecoin balances):**
 ```sql
--- Pass through from Bronze (remain NULL)
+-- In bronze_optimism_genesis_dai_transfers.sql:
+TRUE as has_override,
+'genesis_dai' as override_event_type,
+object_construct(
+    'from', '0x0000000000000000000000000000000000000000',
+    'to', to_address,
+    'value', balance_raw
+) as override_decoded_log,
+```
+
+##### Silver Layer
+
+**Chains WITHOUT overrides (most chains):**
+```sql
+-- Pass through from Bronze (remain FALSE/NULL)
 be.has_override,
 be.override_event_type,
 be.override_decoded_log,
 ```
 
-**Silver layer (chains WITH enrichment - e.g., Tempo TIP-20):**
+**Enrichment pattern (e.g., Tempo TIP-20 — LEFT JOIN in Silver):**
 ```sql
--- Override pattern: Indicates if decoded/enriched data is available
-case when tip20.transaction_hash is not null then true else false end as has_override,
--- Override event type: Type identifier for the override
-case when tip20.transaction_hash is not null then 'tip20_transfer' else null end as override_event_type,
--- Override decoded log: Contains the decoded/enriched data
-case when tip20.transaction_hash is not null then tip20.decoded_json else null end as override_decoded_log,
+-- LEFT JOIN to pre-decoded source
+LEFT JOIN bronze_tip20 tip20
+    ON e.transaction_hash = tip20.transaction_hash
+    AND e.event_index = tip20.event_index
+
+-- Override columns (simplified expressions — no CASE needed)
+tip20.transaction_hash IS NOT NULL as has_override,
+IFF(tip20.transaction_hash IS NOT NULL, 'tip20_transfer', NULL) as override_event_type,
+tip20.override_decoded_log,
 ```
 
-**Gold layer (ALL chains):**
+**Synthetic events pattern (e.g., Optimism genesis — UNION ALL in Silver):**
 ```sql
--- Pass through from Silver
+-- Regular events from Bronze
+SELECT ... FROM bronze_optimism_events
+WHERE ...
+
+UNION ALL
+
+-- Synthetic genesis events (only on --full-refresh)
+SELECT ... FROM bronze_optimism_genesis_dai_transfers
+-- has_override, override_event_type, override_decoded_log already set in Bronze
+```
+
+##### Gold Layer
+
+**ALL chains (pass-through):**
+```sql
 se.has_override,
 se.override_event_type,
 se.override_decoded_log,
 ```
 
-#### Hash Computation Note
+#### Hash Computation
 
-**IMPORTANT:** When computing `source_row_hash` in Silver layer with override columns:
-- **Include** `override_decoded_log` (contains the actual enrichment data)
-- **Exclude** `override_event_type` (redundant - derivable from presence of decoded_log)
-- **Exclude** `has_override` (derivable from presence of decoded_log)
+**Use `source_row_hash` chaining, not JSON serialization.** Hashing `override_decoded_log::varchar` forces Snowflake to serialize the VARIANT to a string on every row — a performance tax. Instead, chain the upstream `source_row_hash`:
 
-Example hash computation:
 ```sql
+-- CORRECT: Hash chain (efficient — no JSON serialization)
 md5(concat_ws('|',
-    -- ... other mutable fields ...
+    e.source_row_hash,
+    coalesce(lower(t.to_address), ''),
+    coalesce(lower(t.from_address), ''),
+    coalesce(tip20.source_row_hash, '')  -- Chain upstream hash
+)) as source_row_hash
+
+-- AVOID: JSON serialization (expensive on large tables)
+md5(concat_ws('|',
+    ...,
     coalesce(override_decoded_log::varchar, '')
-    -- NOTE: override_event_type excluded (redundant with override_decoded_log)
 )) as source_row_hash
 ```
 
+**Why this works:** If the override data changes, `tip20.source_row_hash` changes, which changes the Silver hash — change detection still works without serializing the VARIANT.
+
 #### Schema.yml Documentation
 
-**Bronze layer:**
+**Bronze layer (regular events):**
 ```yaml
 columns:
   - name: has_override
-    description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
+    description: "Boolean indicating if decoded/enriched data is available (FALSE placeholder in Bronze events)"
     data_type: boolean
   - name: override_event_type
-    description: "Type identifier for the override (NULL placeholder in Bronze)"
+    description: "Type identifier for the override (NULL placeholder in Bronze events)"
     data_type: varchar
   - name: override_decoded_log
-    description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
+    description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze events)"
+    data_type: variant
+```
+
+**Bronze layer (synthetic events):**
+```yaml
+columns:
+  - name: has_override
+    description: "Always TRUE — these are synthetic events with pre-decoded data"
+    data_type: boolean
+  - name: override_event_type
+    description: "Type identifier (e.g., 'genesis_dai' for genesis DAI transfers)"
+    data_type: varchar
+  - name: override_decoded_log
+    description: "Flat JSON with keys matching UDF output (e.g., {from, to, value} for Transfer)"
     data_type: variant
 ```
 
@@ -787,13 +982,13 @@ columns:
 ```yaml
 columns:
   - name: has_override
-    description: "Boolean indicating if decoded/enriched data is available from <enrichment_source>"
+    description: "TRUE if decoded/enriched data is available from <enrichment_source>"
     data_type: boolean
   - name: override_event_type
     description: "Type identifier for the override (e.g., 'tip20_transfer' for TIP-20 transfers)"
     data_type: varchar
   - name: override_decoded_log
-    description: "JSON containing the decoded/enriched data from <enrichment_source>"
+    description: "Flat JSON containing the decoded/enriched data from <enrichment_source>"
     data_type: variant
 ```
 
@@ -807,14 +1002,15 @@ columns:
     description: "Type identifier for the override"
     data_type: varchar
   - name: override_decoded_log
-    description: "JSON containing the decoded/enriched data"
+    description: "Flat JSON containing the decoded/enriched data"
     data_type: variant
 ```
 
 #### Reference Implementations
 
-- **Without enrichment:** `nextgen_dbt/models/chains/evm/ethereum/flipside/` (override columns are NULL placeholders)
-- **With enrichment:** `nextgen_dbt/models/chains/evm/tempo/goldsky/` (TIP-20 transfers populate override columns)
+- **Without overrides:** `nextgen_dbt/models/chains/evm/ethereum/flipside/` (override columns are FALSE/NULL placeholders)
+- **Enrichment pattern:** `nextgen_dbt/models/chains/evm/tempo/goldsky/` (TIP-20 transfers joined in Silver)
+- **Synthetic events pattern:** `nextgen_dbt/models/chains/evm/optimism/flipside/` (genesis stablecoin balances appended in Silver)
 
 ---
 
@@ -1273,15 +1469,18 @@ snowsql -q "SELECT CURRENT_USER(), CURRENT_ROLE(), CURRENT_WAREHOUSE();"
 
 1. **Don't forget to add chain to chains_seed.csv first**
 2. **Don't transform data in RAW layer** - keep AS-IS
-3. **Don't skip address normalization** - ALL addresses must be `LOWER()` in Bronze
-4. **Don't include immutable fields in hash** - only hash mutable columns
-5. **Don't forget test mode filtering** - add to RAW and GOLD layers
-6. **Match schema exactly** - UNION ALL requires identical column order and types
-7. **Don't assume schema parity across chains** - Ethereum has Beacon Chain and EIP-4844 columns that other chains lack. Use Step 1.4 to verify schema BEFORE writing code.
-8. **Snowflake error 002043 is vague** - It doesn't tell you what's missing. Check warehouse FIRST, then run DESCRIBE TABLE queries to diagnose.
-9. **Use existing warehouses** - Don't use placeholder warehouse names. Use `NEXT_GEN_XL` or check `SHOW WAREHOUSES` for available options.
-10. **Don't skip schema.yml files** - Every layer needs a schema.yml with model definitions, column descriptions, and tests. Copy from reference implementation and adapt.
-11. **Override columns are events-only** - Don't add `has_override`, `override_event_type`, `override_decoded_log` to blocks, transactions, or traces tables. These columns are exclusively for events.
+3. **❌ Don't NULL-pad in RAW layer** - If source lacks a column, omit it from RAW. NULL padding happens in BRONZE. This is a common mistake!
+4. **Always run DESCRIBE TABLE before writing RAW** - Know the actual source schema before coding
+5. **Don't skip address normalization** - ALL addresses must be `LOWER()` in Bronze
+6. **Don't include immutable fields in hash** - only hash mutable columns
+7. **Don't forget test mode filtering** - add to RAW and GOLD layers
+8. **Match schema exactly** - UNION ALL requires identical column order and types
+9. **Don't assume schema parity across chains** - Ethereum has Beacon Chain and EIP-4844 columns that other chains lack. Use Step 1.4 to verify schema BEFORE writing code.
+10. **Snowflake error 002043 is vague** - It doesn't tell you what's missing. Check warehouse FIRST, then run DESCRIBE TABLE queries to diagnose.
+11. **Use existing warehouses** - Don't use placeholder warehouse names. Use `NEXT_GEN_XL` or check `SHOW WAREHOUSES` for available options.
+12. **Don't skip schema.yml files** - Every layer needs a schema.yml with model definitions, column descriptions, and tests. Copy from reference implementation and adapt.
+13. **Include source audit columns in RAW** - If source has `inserted_timestamp`/`modified_timestamp`, include them in RAW.
+14. **Override columns are events-only** - Don't add `has_override`, `override_event_type`, `override_decoded_log` to blocks, transactions, or traces tables. These columns are exclusively for events.
 
 ---
 

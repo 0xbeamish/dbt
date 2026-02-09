@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: OPTIMISM_FLIPSIDE
+    database: optimism_flipside
+    schema: core
+    description: "Flipside Optimism core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from Optimism"
+      - name: fact_transactions
+        description: "Raw transaction data from Optimism"
+      - name: fact_traces
+        description: "Raw internal transaction traces from Optimism"
+      - name: fact_blocks
+        description: "Raw block data from Optimism"
+
+  - name: OPTIMISM_GENESIS_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Genesis stablecoin balances from Optimism regenesis event (2021-11-11)"
+    tables:
+      - name: raw_optimism_genesis_dai_stablecoin_balances
+        description: "Genesis DAI balances at Optimism mainnet launch"
+      - name: raw_optimism_genesis_usdce_stablecoin_balances
+        description: "Genesis USDC.e (bridged) balances at Optimism mainnet launch"
+      - name: raw_optimism_genesis_usdt_stablecoin_balances
+        description: "Genesis USDT balances at Optimism mainnet launch"
+      - name: raw_optimism_genesis_s_usd_stablecoin_balances
+        description: "Genesis sUSD balances at Optimism mainnet launch"

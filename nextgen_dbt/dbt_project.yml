@@ -195,6 +195,25 @@ models:
               +database: GOLD
               +schema: HYPEREVM
               +materialized: incremental
+        # Optimism via Flipside
+        optimism:
+          flipside:
+            raw:
+              +database: RAW
+              +schema: OPTIMISM
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: OPTIMISM
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: OPTIMISM
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: OPTIMISM
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         all:
           +database: GOLD
@@ -328,6 +347,9 @@ vars:
     - name: "avalanche"
       model_ref: "gold_avalanche"
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "optimism"
+      model_ref: "gold_optimism"
+      fact_types: ["blocks", "events", "traces", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"
@@ -335,8 +357,6 @@ vars:
     # - name: "arbitrum"
     #   model_ref: "gold_arbitrum"
     #   fact_types: ["blocks", "events", "traces", "transactions"]
-    # - name: "optimism"
-    #   model_ref: "gold_optimism"
   # Test mode: Set to true to enable date filtering for testing with limited data
   test_mode: false
   # Test date range: Only used when test_mode is true (for most RAW models)

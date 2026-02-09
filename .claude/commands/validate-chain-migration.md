@@ -101,51 +101,189 @@ Document ALL models NOT migrated (for tracking):
 
 ### Step 2.1: Verify Source Access
 
+**First, identify the provider from the chain's source file:**
+
+```bash
+cat nextgen_dbt/models/chains/evm/<chain>/*/raw/*sources*.yml
+```
+
+**Then verify access based on provider:**
+
+**Flipside:**
 ```sql
--- Check database exists
-SHOW DATABASES LIKE '<CHAIN>_FLIPSIDE';  -- or _DUNE
-
--- Check tables exist
+SHOW DATABASES LIKE '<CHAIN>_FLIPSIDE';
 SHOW TABLES IN <CHAIN>_FLIPSIDE.CORE;
+```
 
--- Verify warehouse exists
+**Dune:** (database/schema varies — check sources.yml)
+```sql
+SHOW DATABASES LIKE '<DB_NAME>';
+SHOW TABLES IN <DB>.<SCHEMA>;
+```
+
+**Goldsky:**
+```sql
+SHOW TABLES LIKE 'raw_<chain>%' IN LANDING_DATABASE.PROD_LANDING;
+```
+
+**All providers:**
+```sql
 SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>%';
 ```
 
 ### Step 2.2: Compare Source Schema to RAW Layer
 
-**For each source table, verify columns match:**
+**Verify RAW layer extracts all source columns correctly. Approach differs by provider:**
 
+**Flipside / Dune:** (structured tables — use DESCRIBE)
 ```sql
--- Get actual source columns
+-- Flipside example:
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_blocks;
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_transactions;
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_event_logs;
 DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_traces;
+
+-- Dune example (check sources.yml for actual paths):
+DESCRIBE TABLE <DB>.<SCHEMA>.blocks;
+DESCRIBE TABLE <DB>.<SCHEMA>.transactions;
+DESCRIBE TABLE <DB>.<SCHEMA>.logs;
+DESCRIBE TABLE <DB>.<SCHEMA>.traces;
+```
+
+**Goldsky:** (parquet sources — single VARIANT column, inspect JSON keys)
+```sql
+-- Sample a row to see available keys:
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet LIMIT 1;
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_transactions_parquet LIMIT 1;
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_logs_parquet LIMIT 1;
+SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_traces_parquet LIMIT 1;
 ```
 
 **Compare against RAW layer SQL:**
-- Every column in source should be in RAW layer
-- NO transformations in RAW (only type casting)
-- NO NULL padding in RAW layer - if source lacks columns, they should be omitted
+- Every column/key in source should be in RAW layer
+- NO transformations in RAW (only type casting / parquet extraction)
+- NO NULL padding in RAW layer — if source lacks columns, they should be omitted
 
 ### Step 2.3: Cross-Chain RAW Schema Comparison
 
-**Compare RAW schemas across chains with same provider:**
+**Compare RAW schemas across chains with the same provider:**
 
 ```bash
-# For Flipside chains, compare to Ethereum
-diff <(grep "as " nextgen_dbt/models/chains/evm/ethereum/flipside/raw/raw_ethereum_blocks.sql | sort) \
-     <(grep "as " nextgen_dbt/models/chains/evm/<chain>/flipside/raw/raw_<chain>_blocks.sql | sort)
+# Identify reference chain for this provider
+# Flipside → Ethereum, Dune → Kaia, Goldsky → Plasma or Abstract
+
+# Compare column lists (works for any provider)
+diff <(grep "as " nextgen_dbt/models/chains/evm/<reference_chain>/<provider>/raw/raw_<reference>_blocks.sql | sort) \
+     <(grep "as " nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | sort)
 ```
 
 **Expected differences:**
-- Chain-specific columns may be NULL-padded (e.g., Beacon chain columns for non-Ethereum)
+- Chain-specific columns may differ (e.g., Beacon chain columns for non-Ethereum)
+- Goldsky chains may have different parquet keys depending on the chain's VM
 - Document any differences in schema.yml
 
 **CRITICAL:** RAW should NOT have NULL padding. If source lacks a column, either:
 1. Omit it from RAW (preferred)
 2. NULL-pad in Bronze with clear documentation
+
+---
+
+## Phase 2.5: Medallion Architecture Validation (CRITICAL)
+
+**Reference Document:** `nextgen_dbt/documentation/overview/MEDALLION_ARCHITECTURE.md`
+
+This phase validates that the migration follows medallion architecture rules. These rules are NON-NEGOTIABLE.
+
+### Step 2.5.1: RAW Layer - Check for Forbidden Patterns
+
+**Scan RAW files for violations:**
+
+```bash
+# Check for NULL padding (FORBIDDEN in RAW)
+grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
+
+# Check for LOWER() (FORBIDDEN in RAW)
+grep -n -i "lower(" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
+
+# Check for column renames with "as" that change names (FORBIDDEN in RAW)
+# Review manually - some "as" is OK for type casting, but not for renaming
+grep -n "as transaction_hash\|as block_date\|as from_address" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
+
+# Check for computed columns (FORBIDDEN in RAW)
+grep -n "::date as\|* 1e9\|md5(" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
+```
+
+**If any of the above return results, FAIL this check and fix the RAW files:**
+- Remove NULL padding → move to Bronze
+- Remove LOWER() → move to Bronze
+- Remove column renames → keep source column names
+- Remove computed columns → move to Bronze
+
+### Step 2.5.2: RAW Layer - Verify Source Columns Included
+
+**Get source columns and compare to RAW SQL:**
+
+Use the provider-appropriate method from Step 2.2 (DESCRIBE TABLE for Flipside/Dune, SELECT parquet_raw for Goldsky).
+
+**Checklist:**
+- [ ] All source columns/keys are present in RAW (with type casting or parquet extraction)
+- [ ] `inserted_timestamp` included if available in source (Flipside)
+- [ ] `modified_timestamp` included if available in source (Flipside)
+- [ ] No extra columns added that don't exist in source (except `ingested_at`, `updated_at`)
+
+### Step 2.5.3: Bronze Layer - Verify Required Transformations
+
+**Check Bronze files have required transformations:**
+
+```bash
+# Check for LOWER() on address columns (REQUIRED in Bronze)
+grep -c "lower(" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+# Should return non-zero for each file
+
+# Check for block_date computation (REQUIRED in Bronze)
+grep "block_timestamp::date as block_date" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+
+# Check for chain metadata cross join (REQUIRED in Bronze)
+grep "gold_chains_metadata" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+
+# Check for source_row_hash computation (REQUIRED in Bronze)
+grep "md5(concat_ws" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+```
+
+### Step 2.5.4: Bronze Layer - Verify NULL Padding Location
+
+**If NULL padding is needed, verify it's in Bronze with documentation:**
+
+```bash
+# Find NULL-padded columns in Bronze
+grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+```
+
+**For each NULL-padded column, verify:**
+- [ ] Comment explains WHY it's NULL (e.g., "EIP-4844 not supported on OP-Stack")
+- [ ] Column doesn't exist in source (confirmed via DESCRIBE TABLE)
+- [ ] Column is needed for cross-chain schema compatibility
+
+### Step 2.5.5: Medallion Architecture Checklist
+
+| Rule | RAW | Bronze | Silver | Gold |
+|------|-----|--------|--------|------|
+| Extract all source columns | ✅ Required | - | - | - |
+| Type casting | ✅ Required | Optional | - | - |
+| NULL padding | ❌ Forbidden | ✅ Required | - | - |
+| Column renames | ❌ Forbidden | ✅ Required | - | - |
+| LOWER() on addresses | ❌ Forbidden | ✅ Required | - | - |
+| block_date computation | ❌ Forbidden | ✅ Required | - | - |
+| source_row_hash | ❌ Forbidden | ✅ Required | - | - |
+| Chain metadata join | ❌ Forbidden | ✅ Required | - | - |
+| Gwei→Wei conversion | ❌ Forbidden | ✅ Required (Flipside) | - | - |
+| UNION ALL (tack-ins) | ❌ Forbidden | - | ✅ Here | - |
+| Business flags | ❌ Forbidden | - | - | ✅ Here |
+
+**Validation Result:**
+- [ ] RAW layer follows all rules
+- [ ] Bronze layer has all required transformations
+- [ ] NULL padding is in Bronze (not RAW) with documentation
 
 ---
 
@@ -163,34 +301,97 @@ diff <(grep "as " nextgen_dbt/models/chains/evm/ethereum/flipside/raw/raw_ethere
 | **Row hashing** | All tables | `md5(concat_ws('|', ...))` on mutable fields |
 | **Chain metadata** | All tables | Cross join to `gold_chains_metadata` |
 | **Column renaming** | Various | `tx_hash` → `transaction_hash`, etc. |
-| **Override columns** | Events only | `has_override`, `override_event_type`, `override_decoded_log` (NULL placeholders) |
+| **Override columns** | Events only | `has_override` (`FALSE`), `override_event_type`, `override_decoded_log` |
 
 **Search for missing transformations:**
 
 ```bash
 # Check address normalization
-grep -L "LOWER(" nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/*.sql
+grep -L "LOWER(" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
 
 # Check block_date
-grep -L "block_date" nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/*.sql
+grep -L "block_date" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
 
 # Check gas price conversion (Flipside only)
 grep "gas_price" nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/bronze_<chain>_transactions.sql
 ```
 
-### Step 3.2: Cross-Chain Bronze Schema Comparison
+### Step 3.2: Override Pattern Validation
+
+**Two override patterns exist.** Identify which (if any) applies to this chain, then validate correctness.
+
+#### Step 3.2.1: Identify Override Pattern
+
+```bash
+# Find any Bronze model that constructs override_decoded_log (excludes the regular events placeholder)
+grep -l "override_decoded_log" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql | grep -v "_events.sql"
+
+# Check Silver layer for tack-in (UNION ALL) or enrichment (LEFT JOIN) patterns
+grep -n "UNION ALL\|LEFT JOIN" \
+  nextgen_dbt/models/chains/evm/<chain>/*/silver/silver_<chain>_events.sql 2>/dev/null
+```
+
+**Classification:**
+
+| Pattern | Indicators | When to use |
+|---------|-----------|-------------|
+| **None** | No extra Bronze models produce `override_decoded_log`; columns are FALSE/NULL throughout | Most chains — no pre-decoded or supplementary event data |
+| **Tack-in (UNION ALL)** | Bronze has models that create complete synthetic event rows with `has_override = TRUE`; Silver UNIONs them with regular events | Data represents rows missing from the source (genesis balances, historical backfills, L1 snapshots) |
+| **Enrichment (LEFT JOIN)** | Bronze has models that produce `override_decoded_log` for existing events; Silver LEFT JOINs them to events | Chain provides pre-decoded data in a separate source that would otherwise require UDF decoding |
+
+#### Step 3.2.2: Validate `has_override` Uses FALSE (Not NULL)
+
+```bash
+# Check Bronze regular events — must use FALSE, not NULL
+grep -n "has_override" nextgen_dbt/models/chains/evm/<chain>/*/bronze/bronze_<chain>_events.sql
+```
+
+**Expected:** `FALSE as has_override` (NOT `null::boolean as has_override`)
+
+#### Step 3.2.3: Validate `override_decoded_log` Uses Flat JSON
+
+**If the chain has override models (identified in Step 3.2.1), check the JSON structure:**
+
+```bash
+# Find where override_decoded_log is constructed (in any Bronze model except regular events)
+grep -l "override_decoded_log" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql | grep -v "_events.sql" | \
+  xargs grep -A 5 "object_construct" 2>/dev/null
+```
+
+**Flat JSON rule:** Keys must match what the UDF would produce for that event type.
+
+| Event Type | Required Keys | Wrong Keys |
+|------------|--------------|------------|
+| Transfer (ERC-20/TIP-20) | `from`, `to`, `value` | `sender`/`recipient`/`amount`, nested `decoded_flat` |
+| Approval | `owner`, `spender`, `value` | Non-standard names |
+
+#### Step 3.2.4: Validate Hash Computation (Enrichment Pattern Only)
+
+**If enrichment pattern is used, verify Silver hash uses `source_row_hash` chaining:**
+
+```bash
+# Check Silver events hash computation
+grep -A 10 "source_row_hash" nextgen_dbt/models/chains/evm/<chain>/*/silver/silver_<chain>_events.sql
+```
+
+**Expected:** Uses the upstream model's `source_row_hash` for hash chaining (NOT `override_decoded_log::varchar`)
+
+**Why:** Serializing VARIANT to VARCHAR for hashing is a performance tax on large tables. Hash-chaining the upstream `source_row_hash` is equivalent and avoids JSON serialization.
+
+### Step 3.3: Cross-Chain Bronze Schema Comparison
 
 **Bronze schemas MUST be identical across all chains:**
 
 ```bash
-# Compare column lists
-diff <(grep "as " nextgen_dbt/models/chains/evm/ethereum/flipside/bronze/bronze_ethereum_transactions.sql | sort) \
-     <(grep "as " nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/bronze_<chain>_transactions.sql | sort)
+# Compare column lists against reference chain for same provider
+# Flipside → Ethereum, Dune → Kaia, Goldsky → Plasma or Abstract
+diff <(grep "as " nextgen_dbt/models/chains/evm/<reference_chain>/<provider>/bronze/bronze_<reference>_transactions.sql | sort) \
+     <(grep "as " nextgen_dbt/models/chains/evm/<chain>/<provider>/bronze/bronze_<chain>_transactions.sql | sort)
 ```
 
 **If differences exist, verify they are documented and intentional.**
 
-### Step 3.3: Validate Unique Keys
+### Step 3.4: Validate Unique Keys
 
 **Check unique_key format consistency:**
 
@@ -202,7 +403,7 @@ diff <(grep "as " nextgen_dbt/models/chains/evm/ethereum/flipside/bronze/bronze_
 | traces | `["transaction_hash", "trace_index"]` (array) |
 
 ```bash
-grep "unique_key" nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/*.sql
+grep "unique_key" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
 ```
 
 ---
@@ -216,7 +417,7 @@ grep "unique_key" nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/*.sql
 Check if Silver is active or deprecated:
 
 ```bash
-grep "enabled" nextgen_dbt/models/chains/evm/<chain>/flipside/silver/*.sql
+grep "enabled" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
 ```
 
 **If Silver is ACTIVE (e.g., Ethereum):**
@@ -256,7 +457,7 @@ LIMIT 0;
 
 ```bash
 grep -E "materialized|unique_key|incremental_strategy|snowflake_warehouse" \
-  nextgen_dbt/models/chains/evm/<chain>/flipside/gold/*.sql
+  nextgen_dbt/models/chains/evm/<chain>/*/gold/*.sql
 ```
 
 **Verify:**
@@ -296,7 +497,7 @@ SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>%';
 ### Step 6.1: File Existence Check
 
 ```bash
-ls nextgen_dbt/models/chains/evm/<chain>/flipside/*/schema.yml
+ls nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
 ```
 
 **Required files:**
@@ -327,7 +528,7 @@ ls nextgen_dbt/models/chains/evm/<chain>/flipside/*/schema.yml
 
 ```bash
 grep -i "avalanche\|chain-specific\|null.*not supported\|does not have" \
-  nextgen_dbt/models/chains/evm/<chain>/flipside/*/schema.yml
+  nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
 ```
 
 **Examples of required documentation:**
@@ -340,7 +541,7 @@ grep -i "avalanche\|chain-specific\|null.*not supported\|does not have" \
 **Verify tests are defined:**
 
 ```bash
-grep -c "tests:" nextgen_dbt/models/chains/evm/<chain>/flipside/*/schema.yml
+grep -c "tests:" nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
 ```
 
 **At minimum, Gold layer should have:**
@@ -372,7 +573,7 @@ grep -A5 "<chain>" nextgen_dbt/dbt_project.yml
 **Verify sources.yml exists:**
 
 ```bash
-cat nextgen_dbt/models/chains/evm/<chain>/flipside/raw/<chain>_sources.yml
+cat nextgen_dbt/models/chains/evm/<chain>/*/raw/*sources*.yml
 ```
 
 **Verify:**
@@ -549,6 +750,15 @@ WHERE from_address != LOWER(from_address);
 - [ ] Tack-in files identified and integrated (or confirmed none needed)
 - [ ] Specialty models inventoried for future work
 
+### Medallion Architecture Compliance
+
+- [ ] RAW layer extracts ALL source columns (verified via DESCRIBE TABLE)
+- [ ] RAW layer has NO NULL padding (moved to Bronze)
+- [ ] RAW layer has NO transformations (LOWER, renames, computed columns)
+- [ ] RAW layer includes source audit columns (inserted_timestamp, modified_timestamp)
+- [ ] Bronze layer has NULL padding with comments explaining why
+- [ ] Bronze layer has all required transformations (LOWER, block_date, hash, etc.)
+
 ### Schema Alignment
 
 - [ ] RAW schema matches source (no transformations)
@@ -617,6 +827,7 @@ After completing validation, create the report file using the template below. Th
 |-------|--------|-------|
 | 1. Legacy Completeness | ✅/❌ | |
 | 2. Source Schema | ✅/❌ | |
+| **2.5. Medallion Architecture** | ✅/❌ | RAW has no NULL padding, Bronze has all transforms |
 | 3. Bronze Layer | ✅/❌ | |
 | 4. Silver Layer | ✅/❌ | |
 | 5. Gold Layer | ✅/❌ | |
@@ -758,6 +969,7 @@ I've completed a comprehensive validation of the <CHAIN> migration across all 11
 |-------|--------|
 | 1. Legacy Completeness | ✅/❌ |
 | 2. Source Schema | ✅/❌ |
+| **2.5. Medallion Architecture** | ✅/❌ |
 | 3. Bronze Layer | ✅/❌ |
 | 4. Silver Layer | ✅/❌ |
 | 5. Gold Layer | ✅/❌ |

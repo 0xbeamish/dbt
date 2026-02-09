@@ -70,6 +70,10 @@ select
     c.artemis_chain_id,
     c.chain,
     c.vm_type,
+    -- Override pattern: Placeholder columns for decoded/enriched data
+    FALSE as has_override,
+    NULL::varchar as override_event_type,
+    NULL::variant as override_decoded_log,
     'missing_logs' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,
     current_timestamp::timestamp_ntz as updated_at,

@@ -1,0 +1,895 @@
+version: 2
+
+models:
+  - name: bronze_optimism_blocks
+    description: "Bronze layer for OPTIMISM blocks - normalized addresses, computed block_date, and row hashing for incremental efficiency"
+    config:
+      materialized: incremental
+      unique_key: ["block_number"]
+      incremental_strategy: merge
+      merge_exclude_columns: ["block_number", "ingested_at"]
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: network
+        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
+        data_type: varchar(16)
+      - name: tx_count
+        description: "Number of transactions included in the block"
+        data_type: number(18,0)
+      - name: size
+        description: "Block size in bytes"
+        data_type: number(38,0)
+      - name: miner
+        description: "Address that received block rewards (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: mix_hash
+        description: "256-bit hash used in consensus process"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in wei (EIP-1559)"
+        data_type: number(38,0)
+      - name: blob_gas_used
+        description: "Gas consumed by blob transactions - typically NULL for OPTIMISM"
+        data_type: number(38,0)
+      - name: excess_blob_gas
+        description: "Excess blob gas above target - typically NULL for OPTIMISM"
+        data_type: number(38,0)
+      - name: difficulty
+        description: "Mining difficulty at block production time"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
+        data_type: varchar(16777216)
+      - name: uncle_blocks
+        description: "Array of uncle block headers"
+        data_type: variant
+      - name: nonce
+        description: "Proof-of-Authority nonce value for OPTIMISM consensus"
+        data_type: number(38,0)
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts in the block"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+        data_type: varchar(16777216)
+      - name: parent_beacon_block_root
+        description: "Typically NULL for OPTIMISM (no Beacon Chain)"
+        data_type: varchar(16777216)
+      - name: withdrawals
+        description: "Typically NULL for OPTIMISM (no staking withdrawals)"
+        data_type: variant
+      - name: withdrawals_root
+        description: "Typically NULL for OPTIMISM (no staking withdrawals)"
+        data_type: varchar(16777216)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to this block"
+        data_type: number(38,0)
+      - name: requests_hash
+        description: "NULL-padded in Bronze - Prague upgrade not supported on Optimism"
+        data_type: varchar(16777216)
+      - name: fact_blocks_id
+        description: "Primary key - unique identifier for each row from source system"
+        data_type: varchar(32)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'optimism' for this table"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
+      - name: builder_name
+        description: "Default 'Unknown' - OPTIMISM does not have MEV builder tags like Ethereum"
+        data_type: varchar(16777216)
+      - name: builder_censors
+        description: "Default 'Non-Censoring' - OPTIMISM does not have MEV builder tags like Ethereum"
+        data_type: varchar(16777216)
+      - name: builder_entity
+        description: "Default 'Unknown' - OPTIMISM does not have MEV builder tags like Ethereum"
+        data_type: varchar(16777216)
+      - name: builder_category
+        description: "Default 'Block Proposer' - OPTIMISM does not have MEV builder tags like Ethereum"
+        data_type: varchar(16777216)
+      - name: block_burn
+        description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
+        data_type: number(38,0)
+      - name: source_system
+        description: "Source system identifier - always 'flipside' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        data_type: varchar(32)
+
+  - name: bronze_optimism_transactions
+    description: "Bronze layer for OPTIMISM transactions - normalized addresses, computed block_date, gas price conversion (Gwei to Wei), and row hashing for incremental efficiency"
+    config:
+      materialized: incremental
+      unique_key: ["transaction_hash"]
+      incremental_strategy: merge
+      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of numeric values preserving exact precision without any adjustments"
+        data_type: varchar(16777216)
+      - name: value_precise
+        description: "String representation of numeric values adjusted for human readability while maintaining precision"
+        data_type: varchar(16777216)
+      - name: tx_fee
+        description: "Total fee paid for transaction execution in native token units"
+        data_type: float
+      - name: tx_fee_precise
+        description: "Exact transaction fee as string to prevent floating-point precision loss"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718)"
+        data_type: number(38,0)
+      - name: nonce
+        description: "Sequential counter of transactions sent by the from_address"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+        data_type: varchar(16777216)
+      - name: gas_price
+        description: "Price per gas unit in Wei (1e18), standardized from provider format (Gwei for Flipside)"
+        data_type: float
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei (1e18)"
+        data_type: float
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas units the sender is willing to consume for this transaction"
+        data_type: number(38,0)
+      - name: cumulative_gas_used
+        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
+        data_type: number(38,0)
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei (1e18)"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18)"
+        data_type: float
+      - name: blob_versioned_hashes
+        description: "NULL-padded in Bronze - EIP-4844 blob transactions not supported on OP-Stack"
+        data_type: variant
+      - name: max_fee_per_blob_gas
+        description: "NULL-padded in Bronze - EIP-4844 not supported on OP-Stack"
+        data_type: float
+      - name: blob_gas_used
+        description: "NULL-padded in Bronze - EIP-4844 not supported on OP-Stack"
+        data_type: varchar(16777216)
+      - name: blob_gas_price
+        description: "NULL-padded in Bronze - EIP-4844 not supported on OP-Stack"
+        data_type: float
+      - name: y_parity
+        description: "Y coordinate parity for signature recovery (EIP-2098)"
+        data_type: number(38,0)
+      - name: access_list
+        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
+        data_type: variant
+      - name: authorization_list
+        description: "NULL-padded in Bronze - EIP-7702 authorization entries not supported on OP-Stack"
+        data_type: variant
+      - name: r
+        description: "R component of ECDSA signature (32 bytes)"
+        data_type: varchar(16777216)
+      - name: s
+        description: "S component of ECDSA signature (32 bytes)"
+        data_type: varchar(16777216)
+      - name: v
+        description: "Recovery identifier for ECDSA signature"
+        data_type: number(38,0)
+      - name: fact_transactions_id
+        description: "Primary key - unique identifier for each row from source system"
+        data_type: varchar(32)
+      - name: fallback_price
+        description: "Always NULL - OPTIMISM does not have genesis transactions requiring fallback prices"
+        data_type: float
+      - name: l1_fee
+        description: "L1 data posting fee in native token units (ETH) - cost of posting transaction data to Ethereum L1"
+        data_type: float
+      - name: l1_transaction_metadata
+        description: "VARIANT containing L2-specific fields: l1_fee_precise_raw, l1_fee_precise, l1_fee_scalar, l1_gas_used, l1_gas_price, l1_base_fee_scalar, l1_blob_base_fee, l1_blob_base_fee_scalar, mint, mint_precise_raw, mint_precise, source_hash"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'optimism' for this table"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'flipside' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
+
+  - name: bronze_optimism_events
+    description: "Bronze layer for OPTIMISM events - normalized addresses, computed block_date and topic_data, and row hashing for incremental efficiency"
+    config:
+      materialized: incremental
+      unique_key: ["transaction_hash", "event_index"]
+      incremental_strategy: merge
+      merge_exclude_columns: ["transaction_hash", "event_index", "ingested_at"]
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array containing all indexed parameters of the event"
+        data_type: variant
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization"
+        data_type: boolean
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase, renamed from origin_from_address)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase, renamed from origin_to_address)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: fact_event_logs_id
+        description: "Primary key - unique identifier for each row from source system"
+        data_type: varchar(32)
+      - name: topic_data
+        description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'optimism' for this table"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
+      - name: has_override
+        description: "Boolean flag indicating if override_decoded_log is populated - enables UDF bypass in downstream decoding"
+        data_type: boolean
+      - name: override_event_type
+        description: "Type of override (e.g., 'genesis_transfer', 'tip20_transfer') - NULL for regular events"
+        data_type: varchar(16777216)
+      - name: override_decoded_log
+        description: "Pre-computed decoded event structure - bypasses UDF in fact_evm_decoded_events when has_override is true"
+        data_type: variant
+      - name: source_system
+        description: "Source system identifier - always 'flipside' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
+
+  # Genesis stablecoin transfers - split by stablecoin for traceability
+  # Each stablecoin has its own Bronze file with override_decoded_log
+  # Combined in Silver via UNION ALL
+
+  - name: bronze_optimism_genesis_dai_transfers
+    description: "Bronze layer: Genesis DAI transfers - schema-aligned with bronze_optimism_events, includes override_decoded_log for UDF bypass"
+    config:
+      materialized: table
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Block number (0 for genesis events)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "Genesis timestamp: 2021-11-11 00:00:00"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Genesis date: 2021-11-11"
+        data_type: date
+      - name: transaction_hash
+        description: "Synthetic transaction hash (0x + md5 of 'genesis' + contract + address)"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Transaction index (0 for all genesis transfers)"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Sequential event index within this stablecoin"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "DAI contract: 0xda10009cbd5d07dd0cecc66161fc93d7c9000da1"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array of Transfer event topics [signature, from, to]"
+        data_type: variant
+      - name: topic_0
+        description: "ERC-20 Transfer event signature"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "From address (null address for genesis mints)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "To address (recipient of genesis balance)"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "NULL (Transfer event only has 2 indexed params)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Placeholder '0x' - actual value in override_decoded_log"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Always false for genesis events"
+        data_type: boolean
+      - name: tx_from_address
+        description: "Null address (genesis has no origin tx)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "DAI contract address"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "NULL (no function call for genesis events)"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Always true for genesis events"
+        data_type: boolean
+      - name: fact_event_logs_id
+        description: "NULL (no Flipside ID for synthetic events)"
+        data_type: varchar(32)
+      - name: topic_data
+        description: "Computed column - concatenation of topic_1, topic_2"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name - always 'optimism'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type - always 'evm'"
+        data_type: varchar(16777216)
+      - name: has_override
+        description: "Boolean flag - always TRUE for genesis transfers (enables UDF bypass)"
+        data_type: boolean
+      - name: override_event_type
+        description: "Override type - always 'genesis_transfer' for genesis stablecoin transfers"
+        data_type: varchar(16777216)
+      - name: override_decoded_log
+        description: "Pre-computed decoded Transfer event structure - bypasses UDF in downstream decoded_events when present"
+        data_type: variant
+      - name: source_system
+        description: "Source system identifier - always 'genesis_landing'"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash for incremental change detection"
+        data_type: varchar(32)
+
+  - name: bronze_optimism_genesis_usdce_transfers
+    description: "Bronze layer: Genesis USDC.e (bridged USDC) transfers - schema-aligned with bronze_optimism_events"
+    config:
+      materialized: table
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Block number (0 for genesis events)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "Genesis timestamp: 2021-11-11 00:00:00"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Genesis date: 2021-11-11"
+        data_type: date
+      - name: transaction_hash
+        description: "Synthetic transaction hash"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Transaction index (0 for all genesis transfers)"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Sequential event index within this stablecoin"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "USDC.e contract: 0x7f5c764cbc14f9669b88837ca1490cca17c31607"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array of Transfer event topics"
+        data_type: variant
+      - name: topic_0
+        description: "ERC-20 Transfer event signature"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "From address (null address)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "To address"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "NULL"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Placeholder '0x'"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Always false"
+        data_type: boolean
+      - name: tx_from_address
+        description: "Null address"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "USDC.e contract address"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "NULL"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Always true"
+        data_type: boolean
+      - name: fact_event_logs_id
+        description: "NULL"
+        data_type: varchar(32)
+      - name: topic_data
+        description: "Concatenation of topic_1, topic_2"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name - 'optimism'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "VM type - 'evm'"
+        data_type: varchar(16777216)
+      - name: has_override
+        description: "Boolean flag - always TRUE for genesis transfers"
+        data_type: boolean
+      - name: override_event_type
+        description: "Override type - always 'genesis_transfer'"
+        data_type: varchar(16777216)
+      - name: override_decoded_log
+        description: "Pre-computed decoded Transfer event - bypasses UDF"
+        data_type: variant
+      - name: source_system
+        description: "Source - 'genesis_landing'"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Ingestion timestamp"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Update timestamp"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash for change detection"
+        data_type: varchar(32)
+
+  - name: bronze_optimism_genesis_usdt_transfers
+    description: "Bronze layer: Genesis USDT transfers - schema-aligned with bronze_optimism_events"
+    config:
+      materialized: table
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Block number (0 for genesis events)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "Genesis timestamp: 2021-11-11 00:00:00"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Genesis date: 2021-11-11"
+        data_type: date
+      - name: transaction_hash
+        description: "Synthetic transaction hash"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Transaction index (0 for all genesis transfers)"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Sequential event index within this stablecoin"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "USDT contract: 0x94b008aa00579c1307b0ef2c499ad98a8ce58e58"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array of Transfer event topics"
+        data_type: variant
+      - name: topic_0
+        description: "ERC-20 Transfer event signature"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "From address (null address)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "To address"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "NULL"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Placeholder '0x'"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Always false"
+        data_type: boolean
+      - name: tx_from_address
+        description: "Null address"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "USDT contract address"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "NULL"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Always true"
+        data_type: boolean
+      - name: fact_event_logs_id
+        description: "NULL"
+        data_type: varchar(32)
+      - name: topic_data
+        description: "Concatenation of topic_1, topic_2"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name - 'optimism'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "VM type - 'evm'"
+        data_type: varchar(16777216)
+      - name: has_override
+        description: "Boolean flag - always TRUE for genesis transfers"
+        data_type: boolean
+      - name: override_event_type
+        description: "Override type - always 'genesis_transfer'"
+        data_type: varchar(16777216)
+      - name: override_decoded_log
+        description: "Pre-computed decoded Transfer event - bypasses UDF"
+        data_type: variant
+      - name: source_system
+        description: "Source - 'genesis_landing'"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Ingestion timestamp"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Update timestamp"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash for change detection"
+        data_type: varchar(32)
+
+  - name: bronze_optimism_genesis_susd_transfers
+    description: "Bronze layer: Genesis sUSD (Synthetix USD) transfers - schema-aligned with bronze_optimism_events"
+    config:
+      materialized: table
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Block number (0 for genesis events)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "Genesis timestamp: 2021-11-11 00:00:00"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Genesis date: 2021-11-11"
+        data_type: date
+      - name: transaction_hash
+        description: "Synthetic transaction hash"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Transaction index (0 for all genesis transfers)"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Sequential event index within this stablecoin"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "sUSD contract: 0x8c6f28f2f1a3c87f0f938b96d27520d9751ec8d9"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array of Transfer event topics"
+        data_type: variant
+      - name: topic_0
+        description: "ERC-20 Transfer event signature"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "From address (null address)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "To address"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "NULL"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Placeholder '0x'"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Always false"
+        data_type: boolean
+      - name: tx_from_address
+        description: "Null address"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "sUSD contract address"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "NULL"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Always true"
+        data_type: boolean
+      - name: fact_event_logs_id
+        description: "NULL"
+        data_type: varchar(32)
+      - name: topic_data
+        description: "Concatenation of topic_1, topic_2"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name - 'optimism'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "VM type - 'evm'"
+        data_type: varchar(16777216)
+      - name: has_override
+        description: "Boolean flag - always TRUE for genesis transfers"
+        data_type: boolean
+      - name: override_event_type
+        description: "Override type - always 'genesis_transfer'"
+        data_type: varchar(16777216)
+      - name: override_decoded_log
+        description: "Pre-computed decoded Transfer event - bypasses UDF"
+        data_type: variant
+      - name: source_system
+        description: "Source - 'genesis_landing'"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Ingestion timestamp"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Update timestamp"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash for change detection"
+        data_type: varchar(32)
+
+  - name: bronze_optimism_traces
+    description: "Bronze layer for OPTIMISM traces - normalized addresses, computed block_date, and row hashing for incremental efficiency"
+    config:
+      materialized: incremental
+      unique_key: ["transaction_hash", "trace_index"]
+      incremental_strategy: merge
+      merge_exclude_columns: ["transaction_hash", "trace_index", "ingested_at"]
+      database: BRONZE
+      schema: OPTIMISM
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: trace_index
+        description: "Sequential index of trace within the transaction's execution"
+        data_type: number(19,0)
+      - name: from_address
+        description: "Address that initiated this specific internal call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Destination address for this internal call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Hex-encoded input data for this trace (function call data)"
+        data_type: varchar(16777216)
+      - name: output
+        description: "Hex-encoded output data from trace execution"
+        data_type: varchar(16777216)
+      - name: type
+        description: "The type of EVM operation performed (e.g., 'CALL', 'DELEGATECALL', 'STATICCALL')"
+        data_type: varchar(16777216)
+      - name: identifier
+        description: "Array describing the trace's position in the execution tree (mapped from trace_address)"
+        data_type: varchar(16777216)
+      - name: sub_traces
+        description: "Count of immediate child traces spawned by this trace"
+        data_type: number(18,0)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei)"
+        data_type: float
+      - name: value_precise_raw
+        description: "Numeric representation of value preserving exact precision"
+        data_type: number(38,0)
+      - name: value_precise
+        description: "String representation of numeric values adjusted for human readability while maintaining precision"
+        data_type: varchar(16777216)
+      - name: value_hex
+        description: "Hexadecimal representation of transaction values as provided by the blockchain RPC"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas allocated to this specific trace execution"
+        data_type: number(38,0)
+      - name: gas_used
+        description: "Actual gas consumed by this trace execution"
+        data_type: number(38,0)
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: trace_succeeded
+        description: "Boolean indicating if the trace executed successfully"
+        data_type: boolean
+      - name: error_reason
+        description: "Technical reason for trace failure"
+        data_type: varchar(16777216)
+      - name: revert_reason
+        description: "Human-readable revert message from contract require/revert statements"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: fact_traces_id
+        description: "Primary key - unique identifier for each row from source system"
+        data_type: varchar(32)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'optimism' for this table"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'flipside' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)

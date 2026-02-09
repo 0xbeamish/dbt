@@ -85,11 +85,9 @@ events_enriched as (
         lower(t.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
         lower(t.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
         -- Override pattern: Indicates if decoded/enriched data is available
-        case when tip20.transaction_hash is not null then true else false end as has_override,
-        -- Override event type: Type identifier for the override
-        case when tip20.transaction_hash is not null then 'tip20_transfer' else null end as override_event_type,
-        -- Override decoded log: Contains the decoded/enriched data
-        case when tip20.transaction_hash is not null then tip20.decoded_json else null end as override_decoded_log,
+        tip20.transaction_hash IS NOT NULL as has_override,
+        IFF(tip20.transaction_hash IS NOT NULL, 'tip20_transfer', NULL) as override_event_type,
+        tip20.override_decoded_log,
         e.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
         e.chain,  -- Chain name for filtering
         e.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
@@ -100,8 +98,7 @@ events_enriched as (
             e.source_row_hash,  -- Existing Bronze hash
             coalesce(lower(t.to_address), ''),
             coalesce(lower(t.from_address), ''),
-            -- Include override JSON in hash for change detection (type is derived from JSON presence)
-            coalesce(tip20.decoded_json::varchar, '')
+            coalesce(tip20.source_row_hash, '')  -- Hash chain from bronze tip20 (avoids JSON serialization)
         )) as source_row_hash,
         current_timestamp::timestamp_ntz as updated_at
     from bronze_events e

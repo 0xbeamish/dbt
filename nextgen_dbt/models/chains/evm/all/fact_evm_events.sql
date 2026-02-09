@@ -79,6 +79,9 @@ select
     artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
     chain,  -- Chain name for filtering
     vm_type,  -- Chain-defined VM type from dimension table (carried through from Bronze)
+    has_override,  -- Boolean flag: true when override_decoded_log is populated
+    override_event_type,  -- Type of override (e.g., 'genesis_transfer', 'tip20_transfer')
+    override_decoded_log,  -- Pre-computed decoded log (bypasses UDF when has_override is true)
     tx_to_address,  -- Transaction recipient address (for future investigations)
     tx_from_address,  -- Transaction sender address (for USDT Issue/Redeem standardization)
     source_system,

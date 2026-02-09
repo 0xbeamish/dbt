@@ -99,6 +99,11 @@ event_info                VARIANT        -- From dim_events_silver
 decoded_log               VARIANT        -- UDF decoded parameters (JSON)
 decoded_log_status        BOOLEAN        -- Decoding success status
 
+-- Override fields (for pre-computed decoded events)
+has_override              BOOLEAN        -- True when override_decoded_log is populated
+override_event_type             VARCHAR        -- Type of override (e.g., 'genesis_transfer', 'tip20_transfer')
+override_decoded_log      VARIANT        -- Pre-computed decoded log (bypasses UDF)
+
 -- Source metadata
 source_system             VARCHAR
 ingested_at               TIMESTAMP_NTZ
@@ -110,6 +115,7 @@ source_row_hash           VARCHAR
 - Joins to `dim_events_silver` (external to nextgen dbt - migration planned) on `topic_0` and `indexed_topic_count`
 - Uses UDF for decoding: `decode_evm_event_log()`
 - `decoded_log` is JSON object: `{"from": "...", "to": "...", "value": "..."}`
+- **Override Pattern**: When `has_override = true`, the `override_decoded_log` is used directly and the UDF is bypassed via IFF (not COALESCE, which evaluates all arguments)
 - TODO: Replace external dim_events_silver reference with dbt model (see EXTERNAL_DEPENDENCIES.md)
 
 ---
@@ -428,6 +434,42 @@ Balance aggregation table:
 - Includes `address_prefix` for anonymization
 - Incremental logic brings forward latest balance
 - Uses `block_date` for date granularity (not `block_timestamp`)
+
+### Override Pattern (Events)
+
+The 3-column override pattern allows pre-computed decoded event data to bypass the UDF:
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `has_override` | BOOLEAN | True when override is populated |
+| `override_event_type` | VARCHAR | Classification of override source |
+| `override_decoded_log` | VARIANT | Pre-computed decoded log JSON |
+
+**Override Types:**
+- `genesis_transfer` - Synthetic Transfer events for genesis balances (e.g., Optimism stablecoin genesis)
+- `tip20_transfer` - Tempo TIP-20 token transfer events
+- `backfill_events` - Historical gap-fill events
+
+**Implementation:**
+```sql
+-- In fact_evm_decoded_events, IFF ensures UDF is bypassed when override exists:
+iff(
+    e.has_override = true,
+    e.override_decoded_log,  -- Use pre-computed value
+    udf_decode_event(...)    -- Only called when has_override is false/null
+) as decoded_log
+```
+
+**Key Points:**
+- **IFF vs COALESCE**: Must use IFF because COALESCE evaluates all arguments (UDF would still be called)
+- **Bronze Origin**: Override columns are NULL-padded at Bronze level for regular events
+- **Tack-In Population**: Override columns are populated by tack-in datasets (genesis, backfill, etc.)
+- **Flow Through**: Columns flow from Bronze → Silver → Gold → Unified → Decoded
+
+**Adding New Override Sources:**
+1. Create Bronze tack-in model with 3 override columns populated
+2. UNION into Silver layer (if active) or referenced from Gold
+3. Ensure `override_decoded_log` matches expected structure: `{event_name: ..., decoded_flat: {...}}`
 
 ---
 

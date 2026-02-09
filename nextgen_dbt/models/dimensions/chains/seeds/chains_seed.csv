@@ -8,3 +8,4 @@ hyperevm,evm,eip155,999,eip155:999,HYPE,18,layer-1,smart-contracts,hyperliquid,,
 bsc,evm,eip155,56,eip155:56,BNB,18,layer-1,smart-contracts,binancecoin,4,BNB,18,binancecoin,,,,BNB Smart Chain,https://bscscan.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 worldchain,evm,eip155,480,eip155:480,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,World Chain,https://worldscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,onchainlu
 avalanche,evm,eip155,43114,eip155:43114,AVAX,18,layer-1,smart-contracts,avalanche-2,6,AVAX,18,avalanche-2,,,,Avalanche,https://snowtrace.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
+optimism,evm,eip155,10,eip155:10,ETH,18,layer-2,smart-contracts,ethereum,24,ETH,18,ethereum,1,op-stack,ethereum,Optimism,https://optimistic.etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers

@@ -52,13 +52,13 @@ select
     -- Amount: raw string and converted number
     ct.amount::varchar(16777216) as amount_raw,  -- Keep original string for precision
     ct.amount_converted as amount,  -- Converted to number
-    -- Decoded JSON: Contains transfer details for downstream processing
+    -- override_decoded_log: Flat JSON matching UDF output for Transfer event
+    -- Keys: from, to, value (matches decode_evm_event_log_v5 output for Transfer signature)
     object_construct(
-        'amount', ct.amount_converted,
-        'contract_address', lower(ct.contract_address),
-        'recipient', lower(ct.recipient),
-        'sender', lower(ct.sender)
-    )::variant as decoded_json,
+        'from', lower(ct.sender),
+        'to', lower(ct.recipient),
+        'value', ct.amount_converted
+    )::variant as override_decoded_log,
     -- Metadata
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,

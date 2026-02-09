@@ -62,17 +62,17 @@ models:
           name: bronze_events_timestamp_range_matches_raw
     columns:
       - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
+        description: "Boolean indicating if decoded/enriched data is available (FALSE placeholder in Bronze events)"
         data_type: boolean
       - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder in Bronze)"
+        description: "Type identifier for the override (NULL placeholder in Bronze events)"
         data_type: varchar
       - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
+        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze events)"
         data_type: variant
 
   - name: bronze_tempo_tip20_transfers
-    description: "BRONZE layer for Tempo TIP-20 transfers - normalized with decoded_json"
+    description: "BRONZE layer for Tempo TIP-20 transfers - normalized with override_decoded_log"
     config:
       materialized: incremental
       database: BRONZE

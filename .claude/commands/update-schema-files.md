@@ -222,7 +222,7 @@ When creating new schema.yml files, use Ethereum as reference for:
 - `fallback_price`: Only for chains with genesis transactions (Ethereum)
 - `builder_*` columns: Only enriched for Ethereum, placeholder values for others
 - Beacon chain columns: Only for Ethereum post-merge
-- **Override columns (events only):** `has_override`, `override_event_type`, `override_decoded_log` - NULL placeholders in Bronze/Gold for most chains; computed in Silver for chains with enrichment (e.g., Tempo TIP-20)
+- **Override columns (events only):** `has_override` (`FALSE`, not `NULL`), `override_event_type`, `override_decoded_log` — placeholders in Bronze for most chains. Two patterns populate them: **Enrichment** (Silver LEFT JOIN, e.g., Tempo TIP-20) and **Synthetic Events** (Bronze genesis models with `has_override=TRUE`, e.g., Optimism genesis stablecoins)
 
 ### When adding descriptions:
 1. First check if Ethereum has the same column - copy description
