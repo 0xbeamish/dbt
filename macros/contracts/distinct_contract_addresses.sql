@@ -31,22 +31,13 @@
         from stellar_contracts
         group by contract_address
     {% elif chain == "sei" %}
+        -- NOTE: WASM contracts removed - Sei no longer uses Cosmos/WASM, only EVM.
         select min(block_time) as block_timestamp, address_hex as contract_address
         from zksync_dune.{{ chain }}.traces
         where type in ('create', 'create2')
             and address is not null --if the deploy fails the to address will be null
             {% if is_incremental() %}
                 and block_time
-                >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
-            {% endif %}
-        group by contract_address
-        union all
-        select min(block_timestamp) as block_timestamp, attribute_value as contract_address
-        from {{ref("fact_sei_message_events")}}
-        where substr(event_type, 1, 4) = 'wasm'
-        and substr(attribute_value, 1, 4) = 'sei1'
-            {% if is_incremental() %}
-                and block_timestamp
                 >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
             {% endif %}
         group by contract_address

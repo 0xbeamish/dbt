@@ -205,6 +205,7 @@ models:
           datepart: day
           interval: 2
           field: date
+          ignore_time_component: true
           description: "Ensures that the date column contains at least one record from the last 2 days"
           severity: error
       - dbt_utils.expression_is_true:
@@ -229,6 +230,7 @@ models:
           datepart: day
           interval: 2
           field: date
+          ignore_time_component: true
           description: "Ensures that the date column contains at least one record from the last 2 days"
           severity: error
       - dbt_utils.expression_is_true:
@@ -278,6 +280,7 @@ models:
           datepart: day
           interval: 2
           field: date
+          ignore_time_component: true
           description: "Ensures that the date column contains at least one record from the last 2 days"
           severity: error
       - dbt_utils.expression_is_true:
@@ -305,6 +308,7 @@ models:
           datepart: day
           interval: 2
           field: date
+          ignore_time_component: true
           description: "Ensures that the date column contains at least one record from the last 2 days"
           severity: error
       - dbt_utils.expression_is_true:
@@ -329,6 +333,7 @@ models:
           datepart: day
           interval: 2
           field: date
+          ignore_time_component: true
           description: "Ensures that the date column contains at least one record from the last 2 days"
           severity: error
       - dbt_utils.expression_is_true:
@@ -345,6 +350,7 @@ models:
           datepart: day
           interval: 2
           field: date
+          ignore_time_component: true
           description: "Ensures that the date column contains at least one record from the last 2 days"
           severity: error
       - dbt_utils.expression_is_true:

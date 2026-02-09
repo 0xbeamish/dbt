@@ -1,0 +1,186 @@
+version: 2
+
+models:
+  - name: fact_sei_evm_transactions_v2
+    description: "Core EVM transaction data for Sei chain"
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 1
+          max_value: 500000000
+    columns:
+      - name: tx_hash
+        tests:
+          - not_null
+          - unique
+      - name: block_timestamp
+        tests:
+          - not_null
+      - name: raw_date
+        tests:
+          - not_null
+      - name: from_address
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['sei']
+
+  - name: fact_sei_transactions_v2
+    description: "Combined Sei transaction data (wrapper around EVM transactions)"
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 1
+          max_value: 500000000
+    columns:
+      - name: tx_hash
+        tests:
+          - not_null
+          - unique
+      - name: block_timestamp
+        tests:
+          - not_null
+      - name: raw_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['sei']
+
+  - name: fact_sei_fundamental_data
+    description: "Daily aggregated metrics for Sei chain"
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 1
+          max_value: 10000
+    columns:
+      - name: date
+        tests:
+          - not_null
+          - unique
+      - name: chain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['sei']
+      - name: txns
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: dau
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+
+  - name: fact_sei_evm_fundamental_metrics_silver
+    description: "EVM-specific daily metrics for Sei"
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 1
+          max_value: 10000
+    columns:
+      - name: date
+        tests:
+          - not_null
+          - unique
+      - name: evm_txns
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: evm_daa
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+
+  - name: fact_sei_daily_users
+    description: "Daily user activity by contract"
+    columns:
+      - name: date
+        tests:
+          - not_null
+      - name: user_address
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+
+  - name: fact_sei_real_users
+    description: "Users with significant activity (>=2 txns, >0.0001 gas_usd)"
+    columns:
+      - name: user_address
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: txn_count
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 1
+      - name: is_real_user
+        tests:
+          - not_null
+
+  - name: fact_sei_evm_native_transfers
+    description: "Native SEI token transfers on EVM"
+    columns:
+      - name: tx_hash
+        tests:
+          - not_null
+      - name: block_timestamp
+        tests:
+          - not_null
+      - name: from_address
+        tests:
+          - not_null
+      - name: to_address
+        tests:
+          - not_null
+      - name: amount
+        tests:
+          - not_null
+
+  - name: fact_sei_evm_avg_block_time_silver
+    description: "Daily average EVM block time"
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 1
+          max_value: 10000
+    columns:
+      - name: date
+        tests:
+          - not_null
+          - unique
+      - name: evm_avg_block_time
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+
+  - name: fact_sei_token_transfers
+    description: "EVM token transfers on Sei (simplified from previous EVM+Cosmos union)"
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null
+      - name: block_timestamp
+        tests:
+          - not_null
+      - name: from_address
+        tests:
+          - not_null
+      - name: to_address
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
