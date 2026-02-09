@@ -2,10 +2,9 @@
     config(
         materialized="table",
         snowflake_warehouse="ZCASH",
-        database="zcash",
-        schema="core",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
-        alias="ez_metrics_by_chain"
     )
 }}
 
@@ -27,7 +26,7 @@ with
         where date >= (select min(date) from fundamental_data)
         and date < to_date(sysdate())
     )
-select 
+select
     ds.date
     , 'zcash' as chain
     , 'zcash' as artemis_id
