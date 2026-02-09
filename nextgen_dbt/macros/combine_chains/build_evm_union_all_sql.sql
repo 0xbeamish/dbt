@@ -23,6 +23,7 @@
         ✅ Gracefully handles cold start
         ✅ No seed file dependency
         ✅ Supports forced chain reprocessing
+        ✅ Supports per-chain enabled/disabled toggle
 
         Args:
             fact_type: Type of fact table ('blocks', 'events', 'traces', 'transactions')
@@ -43,6 +44,20 @@
 
     {% if evm_chains|length == 0 %}
         {{ exceptions.raise_compiler_error("No EVM chains configured in vars.evm_chains") }}
+    {% endif %}
+
+    {#- Filter out disabled chains (enabled defaults to true if not specified) -#}
+    {%- set enabled_chains = [] -%}
+    {%- set disabled_chain_names = [] -%}
+    {% for chain in evm_chains %}
+        {%- if chain.get('enabled', true) -%}
+            {%- do enabled_chains.append(chain) -%}
+        {%- else -%}
+            {%- do disabled_chain_names.append(chain.name) -%}
+        {%- endif -%}
+    {% endfor %}
+    {% if disabled_chain_names|length > 0 %}
+        {{ log("INFO: Disabled chains (skipped): " ~ disabled_chain_names|join(", "), info=true) }}
     {% endif %}
 
     {#- Query TARGET TABLE directly to detect new vs existing chains -#}
@@ -87,7 +102,7 @@
     {% endif %}
 
     {%- set chains_with_fact_type = [] -%}
-    {% for chain in evm_chains %}
+    {% for chain in enabled_chains %}
         {#- Check if this chain supports the requested fact type -#}
         {%- set supported_fact_types = chain.get('fact_types', ['blocks', 'events', 'traces', 'transactions']) -%}
         {%- if fact_type in supported_fact_types -%}

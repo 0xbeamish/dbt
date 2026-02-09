@@ -322,30 +322,43 @@ vars:
   # EVM chains configuration: Defines which chains to include in unified EVM fact tables
   # Add new chains here instead of editing SQL files
   # fact_types: List of fact types available for this chain (blocks, events, traces, transactions)
+  # enabled: Set to false to exclude a chain from combined models without removing its config
   evm_chains:
     - name: "ethereum"
       model_ref: "gold_ethereum"
+      enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "kaia"
       model_ref: "gold_kaia"
+      enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "abstract"
       model_ref: "gold_abstract"
+      enabled: true
       fact_types: ["blocks", "events", "transactions"]  # No traces for Abstract
     - name: "plasma"
       model_ref: "gold_plasma"
+      enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "hyperevm"
       model_ref: "gold_hyperevm"
+      enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "bsc"
       model_ref: "gold_bsc"
+      enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "worldchain"
       model_ref: "gold_worldchain"
+      enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "avalanche"
       model_ref: "gold_avalanche"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "optimism"
+      model_ref: "gold_optimism"
+      enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "optimism"
       model_ref: "gold_optimism"
@@ -353,9 +366,11 @@ vars:
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"
+    #   enabled: true
     #   fact_types: ["blocks", "events", "traces", "transactions"]
     # - name: "arbitrum"
     #   model_ref: "gold_arbitrum"
+    #   enabled: true
     #   fact_types: ["blocks", "events", "traces", "transactions"]
   # Test mode: Set to true to enable date filtering for testing with limited data
   test_mode: false

@@ -658,6 +658,7 @@ SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet
 -- Repeat for: raw_<chain>_transactions_parquet, raw_<chain>_logs_parquet, raw_<chain>_traces_parquet
 ```
 
+
 **NULL padding belongs in BRONZE, not RAW:**
 ```sql
 -- WRONG (in RAW):

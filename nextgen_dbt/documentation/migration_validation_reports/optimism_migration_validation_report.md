@@ -66,6 +66,7 @@ object_construct(
 
 **Note:** This flat structure matches the output of `decode_evm_event_log_v5` for Transfer events, enabling seamless downstream processing.
 
+
 ### Modified - Silver Layer
 - `silver_optimism_events.sql` - UNION ALL of 5 sources:
   - `bronze_optimism_events`
@@ -180,6 +181,7 @@ The schema files have been updated to use the standardized 3-column override pat
 1. **Flat JSON structure:** `override_decoded_log` now uses flat keys (`from`, `to`, `value`) matching UDF output, not nested `decoded_flat`
 2. **FALSE not NULL:** Non-override events use `FALSE as has_override` (not `NULL`) for consistency across all chains
 3. **Documentation:** New `OVERRIDE_DECODED_LOG_STANDARD.md` created in `documentation/overview/`
+
 
 This pattern is now documented in all 4 schema.yml files (raw, bronze, silver, gold).
 
