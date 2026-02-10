@@ -6,10 +6,7 @@
         incremental_predicates = [
             "
                 DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -3, sysdate())
-                OR DBT_INTERNAL_DEST.contract_address IN (
-                    SELECT address FROM PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_SILVER
-                    WHERE chain = 'sei' AND last_updated >= dateadd(day, -3, sysdate())
-                )
+                OR DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -3, sysdate())
             "
         ]
     )
@@ -70,7 +67,7 @@ with
             , coalesce(nc_direct.app, nc_aa.app) as app
             , coalesce(nc_direct.friendly_name, nc_aa.friendly_name) as friendly_name
             , coalesce(nc_direct.sub_category, nc_aa.sub_category) as sub_category
-            , block_time as contract_last_updated_timestamp
+            , coalesce(nc_direct.last_updated, nc_aa.last_updated) as contract_last_updated_timestamp
             -- Priority: Use labeled category first, then fallback to EOA detection.
             -- This ensures apps with proper labels (e.g., gaming) don't get overridden
             -- by the EOA heuristic when transactions have empty data and value > 0.

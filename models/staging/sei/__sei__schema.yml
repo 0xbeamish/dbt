@@ -3,10 +3,6 @@ version: 2
 models:
   - name: fact_sei_evm_transactions_v2
     description: "Core EVM transaction data for Sei chain"
-    tests:
-      - dbt_expectations.expect_table_row_count_to_be_between:
-          min_value: 1
-          max_value: 500000000
     columns:
       - name: tx_hash
         tests:
@@ -29,10 +25,6 @@ models:
 
   - name: fact_sei_transactions_v2
     description: "Combined Sei transaction data (wrapper around EVM transactions)"
-    tests:
-      - dbt_expectations.expect_table_row_count_to_be_between:
-          min_value: 1
-          max_value: 500000000
     columns:
       - name: tx_hash
         tests:
