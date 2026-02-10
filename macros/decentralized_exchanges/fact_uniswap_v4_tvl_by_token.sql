@@ -1,16 +1,6 @@
 {% macro uniswap_v4_tvl_by_token(contract_address, chain, wrapped_token) %}
-WITH hooks AS (
-    SELECT DISTINCT LOWER(decoded_log:hooks::string) AS address
-    FROM {{ ref('fact_uniswap_v4_' ~ chain ~ '_pools_created') }}
-    WHERE decoded_log:hooks::string IS NOT NULL
-      AND LOWER(decoded_log:hooks::string) <> '0x0000000000000000000000000000000000000000'
-),
-addr AS (
-    SELECT address FROM hooks
-    UNION
-    SELECT LOWER('{{ contract_address }}') AS address
-),
-balance AS (
+-- Note: In Uniswap V4, only the PoolManager holds liquidity. Hooks do not hold TVL.
+WITH balance AS (
     SELECT
         b.block_timestamp::date AS date,
         CASE
@@ -24,9 +14,8 @@ balance AS (
             ELSE b.balance_token
         END) AS balance_raw
     FROM {{ ref('fact_' ~ chain ~ '_address_balances_by_token') }} b
-        JOIN addr a
-        ON LOWER(b.address) = a.address
-    WHERE b.balance_token IS NOT NULL
+    WHERE LOWER(b.address) = LOWER('{{ contract_address }}')
+        AND b.balance_token IS NOT NULL
         AND b.balance_token > 0
         {% if is_incremental() %}
             and block_timestamp >= dateadd(day, -3, to_date(sysdate()))
@@ -99,11 +88,11 @@ SELECT
     bff.date,
     bff.chain,
     bff.token,
-    (bff.balance_raw / COALESCE(POWER(10, px.decimals), 18)) * px.price AS tvl
+    (bff.balance_raw / POWER(10, COALESCE(px.decimals, 18))) * px.price AS tvl
 FROM balance_forward_filled bff
 LEFT JOIN price px
     ON LOWER(bff.token) = px.token
     AND bff.date = px.date
-WHERE (bff.balance_raw / COALESCE(POWER(10, px.decimals), 18)) * px.price IS NOT NULL
-  AND (bff.balance_raw / COALESCE(POWER(10, px.decimals), 18)) * px.price < 1000000000
+WHERE (bff.balance_raw / POWER(10, COALESCE(px.decimals, 18))) * px.price IS NOT NULL
+  AND (bff.balance_raw / POWER(10, COALESCE(px.decimals, 18))) * px.price < 1000000000
 {% endmacro %}

@@ -35,7 +35,7 @@ select
     sum(swaps.trading_fees) as trading_fees,
     count(distinct
         case
-            when swaps.sender not in (select pool from pool_addresses) then swaps.sender
+            when pa.pool is null then swaps.sender
             else null
         end
     ) as unique_traders,
@@ -43,6 +43,7 @@ select
     sum(coalesce(swaps.gas_cost_native * prices.price, 0)) as gas_cost_usd
 from {{ ref("fact_quickswap_polygon_dex_swaps") }} swaps
 left join prices on swaps.block_timestamp::date = prices.date
+left join pool_addresses pa on swaps.sender = pa.pool
 where swaps.block_timestamp::date is not null
 {% if is_incremental() %}
     and swaps.block_timestamp::date >= (select max(date) - interval '{{ lookback_days }} days' from {{ this }})
