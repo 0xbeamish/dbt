@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  # ============================================================================
+  # SILVER LAYER - Data flow validation (events/traces only - enriched with tx data)
+  # Note: Blocks and transactions skip silver layer (direct bronze -> gold)
+  # ============================================================================
+
+  - name: silver_linea_blocks
+    description: "SILVER layer for Linea blocks - DEPRECATED (disabled)"
+    config:
+      enabled: false
+
+  - name: silver_linea_transactions
+    description: "SILVER layer for Linea transactions - DEPRECATED (disabled)"
+    config:
+      enabled: false
+
+  - name: silver_linea_events
+    description: "SILVER layer for Linea events - enriched with tx_from/tx_to from transactions"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: LINEA
+    tests:
+      # Silver events join to transactions for enrichment - validate the join worked
+      - timestamp_range_match:
+          upstream_model: ref('bronze_linea_events')
+          name: silver_events_timestamp_range_matches_bronze
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
+        tests:
+          - relationships:
+              to: ref('bronze_linea_transactions')
+              field: transaction_hash
+              name: silver_events_tx_exists_in_bronze_transactions
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (passed through from Bronze)"
+      - name: override_event_type
+        description: "Type identifier for the override (passed through from Bronze)"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (passed through from Bronze)"
+
+  - name: silver_linea_traces
+    description: "SILVER layer for Linea traces - enriched with tx_from/tx_to from transactions"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: LINEA
+    tests:
+      - timestamp_range_match:
+          upstream_model: ref('bronze_linea_traces')
+          name: silver_traces_timestamp_range_matches_bronze
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
+        tests:
+          - relationships:
+              to: ref('bronze_linea_transactions')
+              field: transaction_hash
+              name: silver_traces_tx_exists_in_bronze_transactions

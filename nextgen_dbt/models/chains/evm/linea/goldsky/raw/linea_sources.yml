@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_linea_transactions_parquet
+        description: "Raw parquet source for Linea transactions (Goldsky)"
+      - name: raw_linea_logs_parquet
+        description: "Raw parquet source for Linea event logs (Goldsky)"
+      - name: raw_linea_blocks_parquet
+        description: "Raw parquet source for Linea blocks (Goldsky)"
+      - name: raw_linea_traces_parquet
+        description: "Raw parquet source for Linea traces (Goldsky)"

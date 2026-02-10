@@ -195,6 +195,44 @@ models:
               +database: GOLD
               +schema: HYPEREVM
               +materialized: incremental
+        # Linea via Goldsky
+        linea:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: LINEA
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: LINEA
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: LINEA
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: LINEA
+              +materialized: incremental
+        # Soneium via Goldsky
+        soneium:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: SONEIUM
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: SONEIUM
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: SONEIUM
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: SONEIUM
+              +materialized: incremental
         # Optimism via Flipside
         optimism:
           flipside:
@@ -371,6 +409,14 @@ vars:
       model_ref: "gold_polygon"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "linea"
+      model_ref: "gold_linea"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "soneium"
+      model_ref: "gold_soneium"
+      enabled: true
+      fact_types: ["events", "transactions"]  # No blocks or traces available for Soneium
     - name: "worldchain"
       model_ref: "gold_worldchain"
       enabled: true

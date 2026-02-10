@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_soneium_transactions_parquet
+        description: "Raw parquet source for Soneium transactions (Goldsky)"
+      - name: raw_soneium_logs_parquet
+        description: "Raw parquet source for Soneium event logs (Goldsky)"
