@@ -20,7 +20,10 @@ with prices_daily as (
         m.collateral_token
     from {{ref('dim_date_spine')}} d
     cross join {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_events_agg') }} m
-    WHERE d.date between (select min(block_timestamp) from {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_events_agg') }}) and to_date(sysdate())
+    -- Exclude current day (incomplete data) to prevent metrics drift across ALL Morpho chains.
+    -- Flipside data has variable lag, so same-day metrics are unreliable until day closes.
+    -- This is intentional cross-chain behavior, not Optimism-specific.
+    WHERE d.date between (select min(block_timestamp) from {{ ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_events_agg') }}) and to_date(sysdate()) - 1
 )
 , sparse as (
     SELECT

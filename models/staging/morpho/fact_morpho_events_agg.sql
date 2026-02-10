@@ -14,6 +14,7 @@ with agg as (
                 ref("fact_morpho_base_events_agg"),
                 ref("fact_morpho_ethereum_events_agg"),
                 ref("fact_morpho_katana_events_agg"),
+                ref("fact_morpho_optimism_events_agg"),
                 ref("fact_morpho_unichain_events_agg"),
                 ref("fact_morpho_hyperevm_events_agg"),
                 ref("fact_morpho_polygon_events_agg"),

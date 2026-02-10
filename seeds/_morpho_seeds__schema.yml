@@ -1,0 +1,60 @@
+version: 2
+
+seeds:
+  - name: morpho_optimism_markets_seed
+    description: >
+      Manually decoded Morpho Blue market parameters for Optimism.
+      Required because Flipside didn't properly decode CreateMarket events for this contract.
+
+      Verification: All 6 markets verified manually via Optimism Etherscan:
+      - Transaction hashes confirmed to be CreateMarket events for contract 0xce95AfbB...
+      - Market parameters (tokens, oracle, IRM, LLTV) decoded from event logs
+      - Timestamps are actual on-chain block times (Jan 2025 - Nov 2025)
+      - Completeness verified by checking all CreateMarket events for the contract
+
+      Contract: https://optimistic.etherscan.io/address/0xce95AfbB8EA029495c66020883F87aaE8864AF92
+    config:
+      column_types:
+        market_id: varchar
+        loan_token: varchar
+        collateral_token: varchar
+        oracle_address: varchar
+        irm_address: varchar
+        lltv_raw: varchar
+        block_timestamp: timestamp
+        transaction_hash: varchar
+    columns:
+      - name: market_id
+        description: Unique market identifier (bytes32 hash)
+        tests:
+          - unique
+          - not_null
+      - name: loan_token
+        description: Address of the loan token (e.g., USDC)
+        tests:
+          - not_null
+      - name: collateral_token
+        description: Address of the collateral token (zero address for vault markets)
+        tests:
+          - not_null
+      - name: transaction_hash
+        description: Transaction hash of the CreateMarket event
+        tests:
+          - unique
+          - not_null
+      - name: lltv_raw
+        description: Liquidation LTV in raw format (18 decimals, 0-1e18 range)
+        tests:
+          - not_null
+      - name: block_timestamp
+        description: Block timestamp when the CreateMarket event was emitted
+        tests:
+          - not_null
+      - name: oracle_address
+        description: Address of the price oracle for this market
+        tests:
+          - not_null
+      - name: irm_address
+        description: Address of the interest rate model for this market
+        tests:
+          - not_null
