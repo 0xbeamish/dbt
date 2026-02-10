@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: SEI_DUNE
+    database: zksync_dune
+    schema: sei
+    description: "Dune Analytics Sei blockchain tables"
+    tables:
+      - name: blocks
+        description: "Raw block data from Sei blockchain"
+      - name: transactions
+        description: "Raw transaction data from Sei blockchain"
+      - name: logs
+        description: "Raw event logs from Sei blockchain (equivalent to events)"
+      - name: traces
+        description: "Raw internal transaction traces from Sei blockchain"

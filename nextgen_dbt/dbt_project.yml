@@ -214,6 +214,25 @@ models:
               +database: GOLD
               +schema: OPTIMISM
               +materialized: incremental
+        # Sei via Dune
+        sei:
+          dune:
+            raw:
+              +database: RAW
+              +schema: SEI
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: SEI
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: SEI
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: SEI
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         all:
           +database: GOLD
@@ -362,6 +381,10 @@ vars:
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "optimism"
       model_ref: "gold_optimism"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "sei"
+      model_ref: "gold_sei"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     # Future chains: Uncomment to enable
