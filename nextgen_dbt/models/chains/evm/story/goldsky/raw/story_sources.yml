@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_story_blocks_parquet
+        description: "Raw parquet source for Story blocks (Goldsky)"
+      - name: raw_story_transactions_parquet
+        description: "Raw parquet source for Story transactions (Goldsky)"
+      - name: raw_story_logs_parquet
+        description: "Raw parquet source for Story event logs (Goldsky)"

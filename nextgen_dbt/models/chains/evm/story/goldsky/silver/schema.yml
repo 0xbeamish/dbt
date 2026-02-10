@@ -1,0 +1,104 @@
+version: 2
+
+models:
+  # ============================================================================
+  # SILVER LAYER - Data flow validation (events enriched with tx data)
+  # Note: Blocks and transactions skip silver layer (direct bronze -> gold)
+  # ============================================================================
+
+  - name: silver_story_blocks
+    description: "SILVER layer for Story blocks - pass-through from bronze (deprecated for optimization)"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: STORY
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_story_blocks')
+          name: silver_blocks_rowcount_matches_bronze
+
+  - name: silver_story_transactions
+    description: "SILVER layer for Story transactions - pass-through from bronze (deprecated for optimization)"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: STORY
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_story_transactions')
+          name: silver_transactions_rowcount_matches_bronze
+
+  - name: silver_story_events
+    description: "SILVER layer for Story events - enriched with tx_from/tx_to from transactions via inner join"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: STORY
+    tests:
+      - timestamp_range_match:
+          upstream_model: ref('bronze_story_events')
+          name: silver_events_timestamp_range_matches_bronze
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
+        tests:
+          - relationships:
+              to: ref('bronze_story_transactions')
+              field: transaction_hash
+              name: silver_events_tx_exists_in_bronze_transactions
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+      - name: topics
+        description: "Array of indexed event parameters (carried forward from Bronze)"
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization (always FALSE for Goldsky)"
+      - name: origin_function_signature
+        description: "Function signature of the called method (NULL - Goldsky does not provide)"
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success (NULL - Goldsky does not provide in logs)"
+      - name: topic_data
+        description: "Computed column - concatenation of topic_1, topic_2, topic_3 with 0x prefixes removed"
+      - name: tx_from_address
+        description: "Transaction sender address (enriched from bronze_transactions via join, normalized to lowercase)"
+      - name: tx_to_address
+        description: "Transaction recipient address (enriched from bronze_transactions via join, normalized to lowercase)"
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (passed through from Bronze)"
+      - name: override_event_type
+        description: "Type identifier for the override (passed through from Bronze)"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (passed through from Bronze)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: chain
+        description: "Chain name for filtering - always 'story'"
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+      - name: source_system
+        description: "Source system identifier - always 'goldsky'"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (carried forward from Bronze)"
+      - name: source_row_hash
+        description: "Recomputed MD5 hash including Bronze hash + enriched tx_from/tx_to addresses"
+      - name: updated_at
+        description: "Timestamp when the record was last updated in Silver layer"

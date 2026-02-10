@@ -271,6 +271,25 @@ models:
               +database: GOLD
               +schema: SEI
               +materialized: incremental
+        # Story via Goldsky
+        story:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: STORY
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: STORY
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: STORY
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: STORY
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         all:
           +database: GOLD
@@ -433,6 +452,10 @@ vars:
       model_ref: "gold_sei"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "story"
+      model_ref: "gold_story"
+      enabled: true
+      fact_types: ["blocks", "events", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"

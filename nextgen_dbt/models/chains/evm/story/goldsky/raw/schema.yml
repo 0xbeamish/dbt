@@ -1,0 +1,214 @@
+version: 2
+
+models:
+  # ============================================================================
+  # RAW LAYER - Data quality tests on source extraction
+  # Story RAW layer extracts from Goldsky parquet with type casting only.
+  # No renames, no transformations, no NULL padding.
+  # ============================================================================
+
+  - name: raw_story_blocks
+    description: "RAW layer for Story blocks - extracted from Goldsky parquet source with type casting only"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: STORY
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number]
+          name: raw_blocks_unique_pk
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        tests:
+          - not_null:
+              name: raw_blocks_block_number_not_null
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+        tests:
+          - not_null:
+              name: raw_blocks_block_timestamp_not_null
+      - name: id
+        description: "Goldsky internal record identifier"
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+      - name: nonce
+        description: "Block nonce value as string (raw from parquet)"
+      - name: miner
+        description: "Address that produced the block (raw case from source)"
+      - name: difficulty
+        description: "Mining difficulty at block production time (raw string from parquet)"
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+      - name: size
+        description: "Block size in bytes (raw string from parquet)"
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block (raw string from parquet)"
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block (raw string from parquet)"
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in Wei (EIP-1559, raw string from parquet)"
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts in the block"
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to and including this block (raw string from parquet)"
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+      - name: transaction_count
+        description: "Number of transactions included in the block"
+      - name: filename_snowpipe
+        description: "Snowpipe source filename for data lineage tracking"
+      - name: load_timestamp_utc_snowpipe
+        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last processed"
+
+  - name: raw_story_transactions
+    description: "RAW layer for Story transactions - extracted from Goldsky parquet source with type casting only"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: STORY
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: raw_transactions_unique_pk
+    columns:
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        tests:
+          - not_null:
+              name: raw_transactions_tx_hash_not_null
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+        tests:
+          - not_null:
+              name: raw_transactions_block_timestamp_not_null
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+      - name: id
+        description: "Goldsky internal record identifier"
+      - name: nonce
+        description: "Sequential counter of transactions sent by the from_address (raw string from parquet)"
+      - name: from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction (raw case from source)"
+      - name: to_address
+        description: "The destination address for the transaction (raw case from source)"
+      - name: value
+        description: "Amount of native tokens transferred in Wei (raw string from parquet)"
+      - name: input
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+      - name: transaction_type
+        description: "Transaction envelope type per EIP-2718 (raw string from parquet)"
+      - name: gas
+        description: "Gas limit set by the sender (raw string from parquet)"
+      - name: gas_price
+        description: "Price per gas unit in Wei (raw string from parquet)"
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay, EIP-1559 (raw string, may be empty)"
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator, EIP-1559 (raw string, may be empty)"
+      - name: max_fee_per_blob_gas
+        description: "Maximum price sender will pay per blob gas unit, EIP-4844 (raw string, may be empty)"
+      - name: receipt_status
+        description: "Transaction execution status from receipt ('1' = success, '0' = failure)"
+      - name: receipt_gas_used
+        description: "Actual gas units consumed by transaction execution (raw string from parquet)"
+      - name: receipt_cumulative_gas_used
+        description: "Running total of gas consumed by all transactions up to this one in the block (raw string)"
+      - name: receipt_effective_gas_price
+        description: "Actual price paid per gas unit (raw string from parquet)"
+      - name: receipt_l1_fee
+        description: "L1 settlement fee for L2 transactions (empty for Story - L1 chain)"
+      - name: receipt_l1_gas_used
+        description: "L1 gas used for L2 settlement (empty for Story - L1 chain)"
+      - name: receipt_l1_gas_price
+        description: "L1 gas price for L2 settlement (empty for Story - L1 chain)"
+      - name: receipt_l1_fee_scalar
+        description: "L1 fee scalar for L2 settlement (empty for Story - L1 chain)"
+      - name: receipt_l1_blob_base_fee
+        description: "L1 blob base fee for L2 settlement (empty for Story - L1 chain)"
+      - name: receipt_l1_blob_base_fee_scalar
+        description: "OP-stack L1 blob base fee scalar (empty for Story - L1 chain)"
+      - name: receipt_l1_block_number
+        description: "OP-stack L1 block number (empty for Story - L1 chain)"
+      - name: receipt_l1_base_fee_scalar
+        description: "OP-stack L1 base fee scalar (empty for Story - L1 chain)"
+      - name: receipt_contract_address
+        description: "Contract address created by this transaction (null if not a contract creation)"
+      - name: receipt_root_hash
+        description: "Pre-Byzantium state root from receipt (deprecated post-Byzantium)"
+      - name: blob_versioned_hashes
+        description: "Array of blob commitment hashes for EIP-4844 transactions"
+      - name: gateway_fee
+        description: "Celo-specific gateway fee (empty for Story)"
+      - name: fee_currency
+        description: "Celo-specific fee currency address (empty for Story)"
+      - name: gateway_fee_recipient
+        description: "Celo-specific gateway fee recipient (empty for Story)"
+      - name: filename_snowpipe
+        description: "Snowpipe source filename for data lineage tracking"
+      - name: load_timestamp_utc_snowpipe
+        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last processed"
+
+  - name: raw_story_events
+    description: "RAW layer for Story events - extracted from Goldsky parquet source (logs) with type casting only"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: STORY
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, log_index]
+          name: raw_events_unique_pk
+    columns:
+      - name: block_hash
+        description: "Hash of the block containing this event"
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+        tests:
+          - not_null:
+              name: raw_events_block_timestamp_not_null
+      - name: contract_address
+        description: "Smart contract address that emitted this event (raw case from source)"
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+      - name: id
+        description: "Goldsky internal record identifier"
+      - name: log_index
+        description: "Zero-based sequential position of the event within the block"
+      - name: topics
+        description: "Comma-separated list of indexed event parameters (Goldsky format - parsed to array in Bronze)"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+      - name: filename_snowpipe
+        description: "Snowpipe source filename for data lineage tracking"
+      - name: load_timestamp_utc_snowpipe
+        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last processed"

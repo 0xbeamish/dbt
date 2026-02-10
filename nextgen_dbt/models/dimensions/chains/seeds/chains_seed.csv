@@ -13,3 +13,4 @@ polygon,evm,eip155,137,eip155:137,POL,18,layer-1,smart-contracts,polygon-ecosyst
 worldchain,evm,eip155,480,eip155:480,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,World Chain,https://worldscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,onchainlu
 avalanche,evm,eip155,43114,eip155:43114,AVAX,18,layer-1,smart-contracts,avalanche-2,6,AVAX,18,avalanche-2,,,,Avalanche,https://snowtrace.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 optimism,evm,eip155,10,eip155:10,ETH,18,layer-2,smart-contracts,ethereum,24,ETH,18,ethereum,1,op-stack,ethereum,Optimism,https://optimistic.etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
+story,evm,eip155,1514,eip155:1514,IP,18,layer-1,smart-contracts,story,,IP,18,story,,,,Story,https://www.storyscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers

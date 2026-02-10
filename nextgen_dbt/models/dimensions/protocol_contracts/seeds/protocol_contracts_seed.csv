@@ -304,3 +304,4 @@ ava_labs,avalanche,evm,0x50ff3b278fcc70ec7a9465063d68029ab460ea04,bridge,bridge_
 ava_labs,avalanche,evm,0xf5163f69f97b221d50347dd79382f11c6401f1a1,bridge,bridge_hot_wallet,,,,,,,,,Avalanche Bitcoin Bridge - Handles BTC.b bridging from Bitcoin to Avalanche,,,bitcoin,,bidirectional,,,True,,,legacy_migration,avalanche_bitcoin_bridge,
 degis,avalanche,evm,0x9f285507ea5b4f33822ca7abb5ec8953ce37a645,token,erc20,governance,DEG,DegisToken,18,,,,,DEG token - Degis insurance protocol governance token on Avalanche,,,,,,,,True,,,legacy_migration,avalanche_degis,
 mu_inu,avalanche,evm,0x73e7e73447d1bafcb7e6e03416046654ae8b7c20,token,erc20,meme,MU,Mu Inu,18,,,,,Mu Inu meme token on Avalanche,,,,,,,,True,,,legacy_migration,avalanche_mu_inu,
+story,story,evm,0xcccccc0000000000000000000000000000000001,treasury,burn_address,,,,,,,,,Story staking burn precompile - receives IP tokens burned via staking slashing and penalties,,,,,,,,True,,,story_migration,story_staking_burn,

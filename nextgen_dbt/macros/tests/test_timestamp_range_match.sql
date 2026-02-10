@@ -36,6 +36,33 @@
 {# Default upstream_timestamp_column to timestamp_column if not provided #}
 {% set upstream_ts_col = upstream_timestamp_column if upstream_timestamp_column else timestamp_column %}
 
+{# Check if both relations exist before querying - handles new chains pre-first-build #}
+{% set downstream_relation = adapter.get_relation(
+    database=model.database,
+    schema=model.schema,
+    identifier=model.identifier
+) %}
+{% set upstream_relation = adapter.get_relation(
+    database=upstream_model.database,
+    schema=upstream_model.schema,
+    identifier=upstream_model.identifier
+) %}
+
+{% if not downstream_relation or not upstream_relation %}
+    {# One or both tables don't exist yet - skip gracefully #}
+    {% if execute %}
+        {{ log("", info=true) }}
+        {{ log("⏭️  TIMESTAMP RANGE MATCH TEST - SKIPPED (tables not yet materialized)", info=true) }}
+        {{ log("   Downstream: " ~ model.identifier ~ " — " ~ ("exists" if downstream_relation else "NOT FOUND"), info=true) }}
+        {{ log("   Upstream:   " ~ upstream_model.identifier ~ " — " ~ ("exists" if upstream_relation else "NOT FOUND"), info=true) }}
+        {{ log("", info=true) }}
+    {% endif %}
+
+    -- Tables don't exist yet (new chain pre-first-build) - return empty result (test passes)
+    SELECT NULL AS check_result WHERE 1=0
+
+{% else %}
+
 {% if execute %}
     {{ log("", info=true) }}
     {{ log("╔════════════════════════════════════════════════════════════════════════════════╗", info=true) }}
@@ -153,5 +180,7 @@ SELECT
     upstream_max
 FROM range_comparison
 WHERE check_result LIKE 'FAIL%'
+
+{% endif %}
 
 {% endtest %}
