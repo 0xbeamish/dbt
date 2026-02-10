@@ -8,6 +8,7 @@ with source_data as (
         non_convertible_debt,
         warrants as eq_warrants,
         warrant_shares as eq_warrant_shares,
+        eq_equity_awards,
         num_of_shares,
         num_of_tokens,
         latest_cash
@@ -25,13 +26,14 @@ with source_data as (
     and dayofweek(ds.date) not in (0, 6) 
 ),
 data_with_date_spine as (
-    select 
+    select
         ds.date,
         convertible_debt,
         convertible_debt_shares,
         non_convertible_debt,
         eq_warrants,
         eq_warrant_shares,
+        eq_equity_awards,
         num_of_shares,
         num_of_tokens,
         latest_cash
@@ -66,11 +68,15 @@ data_with_date_spine as (
             when eq_warrants = 0 then 0
             else coalesce(eq_warrants, lag(eq_warrants) ignore nulls over (order by date)) 
         end as eq_warrants,
-        case 
+        case
             when eq_warrant_shares = 0 then 0
-            else coalesce(eq_warrant_shares, lag(eq_warrant_shares) ignore nulls over (order by date)) 
+            else coalesce(eq_warrant_shares, lag(eq_warrant_shares) ignore nulls over (order by date))
         end as eq_warrant_shares,
-        case 
+        case
+            when eq_equity_awards = 0 then 0
+            else coalesce(eq_equity_awards, lag(eq_equity_awards) ignore nulls over (order by date))
+        end as eq_equity_awards,
+        case
             when latest_cash = 0 then 0
             else coalesce(latest_cash, lag(latest_cash) ignore nulls over (order by date)) 
         end as latest_cash,
@@ -92,6 +98,7 @@ data_with_date_spine as (
         non_convertible_debt,
         eq_warrants,
         eq_warrant_shares,
+        eq_equity_awards,
         latest_cash,
         share_price,
         share_volume,
@@ -106,13 +113,14 @@ select
     date
     , coalesce(num_of_shares, 0) * coalesce(share_price, 0) as market_cap
     , coalesce(num_of_tokens, 0) * coalesce(token_price, 0) as nav
-    , coalesce(num_of_shares, 0) + coalesce(convertible_debt_shares, 0) + coalesce(eq_warrant_shares, 0) as fully_diluted_shares
+    , coalesce(num_of_shares, 0) + coalesce(convertible_debt_shares, 0) + coalesce(eq_warrant_shares, 0) + coalesce(eq_equity_awards, 0) as fully_diluted_shares
     , coalesce(fully_diluted_shares, 0) * coalesce(share_price, 0) as fully_diluted_market_cap
     , coalesce(convertible_debt, 0) as convertible_debt
     , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
     , coalesce(non_convertible_debt, 0) as non_convertible_debt
     , coalesce(eq_warrants, 0) as eq_warrants
     , coalesce(eq_warrant_shares, 0) as eq_warrant_shares
+    , coalesce(eq_equity_awards, 0) as eq_equity_awards
     , coalesce(num_of_tokens, 0) as num_of_tokens
     , coalesce(num_of_shares, 0) as num_of_shares
     , coalesce(share_price, 0) as share_price
@@ -130,7 +138,7 @@ select
     -- Equity Valuation Metrics
     , coalesce((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0), 0) as eq_ev
     , coalesce(((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0)) / nullif(nav, 0), 0) as eq_ev_mNav
-    , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(eq_warrant_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as eq_fd_ev_mNav
+    , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(eq_warrant_shares, 0) + coalesce(convertible_debt_shares, 0) + coalesce(eq_equity_awards, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as eq_fd_ev_mNav
     , coalesce(nav / nullif(fully_diluted_shares, 0), 0) as nav_per_share
     , coalesce(market_cap / nullif(nav, 0), 0) as m_nav
     , coalesce(fully_diluted_market_cap / nullif(nav, 0), 0) as fdm_nav

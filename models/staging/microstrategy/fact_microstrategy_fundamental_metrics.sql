@@ -97,6 +97,7 @@ realtime_bitcoin_kpi as (
         , non_convertible_debt
         , eq_warrants
         , eq_warrant_shares
+        , eq_equity_awards
         , num_of_tokens
         , num_of_shares
         , share_price
@@ -137,6 +138,7 @@ SELECT
     , non_convertible_debt
     , eq_warrants
     , eq_warrant_shares
+    , eq_equity_awards
     , num_of_shares
     , fdm_nav
     , latest_cash
