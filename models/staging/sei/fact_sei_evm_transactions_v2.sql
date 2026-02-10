@@ -5,8 +5,11 @@
         snowflake_warehouse="BAM_TRANSACTION_XLG",
         incremental_predicates = [
             "
-                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
-                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
+                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -3, sysdate())
+                OR DBT_INTERNAL_DEST.contract_address IN (
+                    SELECT address FROM PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_SILVER
+                    WHERE chain = 'sei' AND last_updated >= dateadd(day, -3, sysdate())
+                )
             "
         ]
     )
