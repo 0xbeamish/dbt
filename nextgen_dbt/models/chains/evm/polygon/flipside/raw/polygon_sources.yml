@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: POLYGON_FLIPSIDE
+    database: polygon_flipside
+    schema: core
+    description: "Flipside Polygon core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from Polygon"
+      - name: fact_transactions
+        description: "Raw transaction data from Polygon"
+      - name: fact_traces
+        description: "Raw internal transaction traces from Polygon"
+      - name: fact_blocks
+        description: "Raw block data from Polygon"

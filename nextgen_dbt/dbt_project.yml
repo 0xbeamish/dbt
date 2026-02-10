@@ -348,6 +348,10 @@ vars:
       model_ref: "gold_bsc"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "polygon"
+      model_ref: "gold_polygon"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "worldchain"
       model_ref: "gold_worldchain"
       enabled: true
@@ -359,9 +363,6 @@ vars:
     - name: "optimism"
       model_ref: "gold_optimism"
       enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "optimism"
-      model_ref: "gold_optimism"
       fact_types: ["blocks", "events", "traces", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
