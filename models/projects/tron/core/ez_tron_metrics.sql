@@ -24,6 +24,7 @@ with fundamental_data as (
 , market_metrics as ({{ get_coingecko_metrics("tron") }})
 , stablecoin_data as ({{ get_stablecoin_metrics_by_chain("tron", backfill_date) }})
 , github_data as ({{ get_github_metrics("tron") }})
+, defillama_data as ({{ get_defillama_metrics("tron") }})
 , p2p_metrics as ({{ get_p2p_metrics("tron") }})
 , rolling_metrics as ({{ get_rolling_active_address_metrics("tron") }})
 , token_incentives as (
@@ -76,6 +77,7 @@ with fundamental_data as (
             'market_metrics',
             'stablecoin_data',
             'github_data',
+            'defillama_data',
             'p2p_metrics',
             'rolling_metrics',
             'token_incentives',
@@ -188,6 +190,7 @@ left join fundamental_data using (date)
 left join market_metrics using (date)
 left join stablecoin_data using (date)
 left join github_data using (date)
+left join defillama_data using (date)
 left join p2p_metrics using (date)
 left join rolling_metrics using (date)
 left join token_incentives using (date)
