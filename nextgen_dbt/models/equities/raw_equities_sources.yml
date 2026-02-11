@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw equities landing tables"
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    tables:
+      - name: raw_equities_financial_models
+        description: "Raw financial models data"
+      - name: raw_equities_investment_primers
+        description: "Raw investment primers data"
+      - name: raw_equities_comps_key_metrics
+        description: "Raw comps key metrics data"
