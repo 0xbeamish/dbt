@@ -290,6 +290,25 @@ models:
               +database: GOLD
               +schema: STORY
               +materialized: incremental
+        # Unichain via Goldsky
+        unichain:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: UNICHAIN
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: UNICHAIN
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: UNICHAIN
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: UNICHAIN
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         all:
           +database: GOLD
@@ -456,6 +475,10 @@ vars:
       model_ref: "gold_story"
       enabled: true
       fact_types: ["blocks", "events", "transactions"]
+    - name: "unichain"
+      model_ref: "gold_unichain"
+      enabled: true
+      fact_types: ["events", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"

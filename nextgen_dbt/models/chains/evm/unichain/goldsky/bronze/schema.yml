@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # Note: Unichain only has transactions and events (no blocks or traces available)
+  # ============================================================================
+
+  - name: bronze_unichain_transactions
+    description: "BRONZE layer for Unichain transactions - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: UNICHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_unichain_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_unichain_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_unichain_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+
+  - name: bronze_unichain_events
+    description: "BRONZE layer for Unichain events - normalized with topics parsed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: UNICHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_unichain_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_unichain_events')
+          name: bronze_events_timestamp_range_matches_raw
+    columns:
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available (FALSE placeholder in Bronze)"
+      - name: override_event_type
+        description: "Type identifier for the override (NULL placeholder in Bronze)"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"

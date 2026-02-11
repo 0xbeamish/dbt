@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  # ============================================================================
+  # GOLD LAYER - Final production data with legacy comparison tests
+  # Note: Unichain only has transactions and events (no blocks or traces available)
+  # ============================================================================
+
+  - name: gold_unichain_transactions
+    description: "GOLD layer for Unichain transactions - production-grade transactions ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: UNICHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_unichain_transactions')
+          name: gold_transactions_rowcount_matches_bronze
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_unichain_transactions
+          unique_key: [transaction_hash]
+          include_columns: [gas_used, input_data, from_address, to_address, block_timestamp]
+          column_mappings:
+            gas_used: receipt_gas_used
+            input_data: input
+          aggregate_columns: [gas_used]
+          numeric_columns: [gas_used]
+          timestamp_columns: [block_timestamp]
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('bronze_unichain_transactions')
+              field: transaction_hash
+              name: gold_transactions_fk_to_bronze
+
+  - name: gold_unichain_events
+    description: "GOLD layer for Unichain events - production-grade events ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: UNICHAIN
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_unichain_events')
+          name: gold_events_rowcount_matches_silver
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_unichain_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topic_0, data]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          numeric_columns: []
+          timestamp_columns: []
+    columns:
+      - name: has_override
+        description: "Boolean indicating if decoded/enriched data is available"
+      - name: override_event_type
+        description: "Type identifier for the override"
+      - name: override_decoded_log
+        description: "JSON containing the decoded/enriched data"

@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  # ============================================================================
+  # RAW LAYER - Data quality tests on source extraction
+  # Note: Unichain only has transactions and events (no blocks or traces available)
+  # ============================================================================
+
+  - name: raw_unichain_transactions
+    description: "RAW layer for Unichain transactions - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: UNICHAIN
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: raw_transactions_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_transactions_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_transactions_block_timestamp_not_null
+
+  - name: raw_unichain_events
+    description: "RAW layer for Unichain events - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: UNICHAIN
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, log_index]
+          name: raw_events_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_events_block_timestamp_not_null
