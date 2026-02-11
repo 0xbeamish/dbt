@@ -9,7 +9,7 @@
         schema="core",
         alias="ez_metrics_by_category_v2",
         incremental_predicates = [
-            "DATE(DBT_INTERNAL_DEST.date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate())"
+            "DATE(DBT_INTERNAL_DEST.date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -14, -3), sysdate())"
         ]
     )
 }}
@@ -40,7 +40,7 @@ with
             user_type = 'LOW_SLEEP'
         {% if is_incremental() %}
             -- this filter will only be applied on an incremental run
-            and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), max(date)) from {{ this }})
+            and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -14, -3), max(date)) from {{ this }})
         {% endif %}
         group by user_type, raw_date, category
     ),
@@ -55,7 +55,7 @@ with
             engagement_type = 'sybil'
         {% if is_incremental() %}
             -- this filter will only be applied on an incremental run
-            and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), max(date)) from {{ this }})
+            and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -14, -3), max(date)) from {{ this }})
         {% endif %}
 
         group by engagement_type, raw_date, category
@@ -78,7 +78,7 @@ with
             1=1
         {% if is_incremental() %}
             -- this filter will only be applied on an incremental run
-            and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), max(date)) from {{ this }})
+            and raw_date >= (select dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -14, -3), max(date)) from {{ this }})
         {% endif %}
 
         group by raw_date, updated_category
