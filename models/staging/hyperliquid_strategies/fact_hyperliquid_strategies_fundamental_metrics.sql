@@ -14,7 +14,8 @@ with source_data as (
         warrant_shares as eq_warrant_shares,
         num_of_shares,
         num_of_tokens,
-        latest_cash
+        latest_cash,
+        eq_token_acquisition_price
     from {{ ref('purr_datadump') }}
 )
 , sonn_equity as (
@@ -62,7 +63,7 @@ with source_data as (
     and dayofweek(ds.date) not in (0, 6)
 )
 , data_with_date_spine as (
-    select 
+    select
         ds.date,
         convertible_debt,
         convertible_debt_shares,
@@ -71,7 +72,8 @@ with source_data as (
         eq_warrant_shares,
         num_of_shares,
         num_of_tokens,
-        latest_cash
+        latest_cash,
+        eq_token_acquisition_price
     from data_spine ds
     left join source_data sd on ds.date = sd.report_date
 )
@@ -114,7 +116,11 @@ with source_data as (
         coalesce(share_price_volume.price, lag(share_price_volume.price) ignore nulls over (order by data_with_date_spine.date)) as share_price,
         coalesce(share_price_volume.volume, lag(share_price_volume.volume) ignore nulls over (order by data_with_date_spine.date)) as share_volume,
         coalesce(share_price_volume.historical_volatility, lag(share_price_volume.historical_volatility) ignore nulls over (order by data_with_date_spine.date)) as historical_volatility,
-        token_price.price as token_price
+        token_price.price as token_price,
+        case
+            when eq_token_acquisition_price = 0 then 0
+            else coalesce(eq_token_acquisition_price, lag(eq_token_acquisition_price) ignore nulls over (order by date))
+        end as eq_token_acquisition_price
     from data_with_date_spine
     left join share_price_volume using (date)
     left join token_price using (date)
@@ -134,6 +140,7 @@ with source_data as (
         share_volume,
         historical_volatility,
         token_price,
+        eq_token_acquisition_price,
         lag(num_of_tokens) over (order by date) as prev_num_of_tokens,
         num_of_tokens - coalesce(lag(num_of_tokens) over (order by date), 0) as tokens_purchased
     from forward_fill_data
@@ -160,7 +167,7 @@ select
     -- Token activity metrics
     , coalesce(tokens_purchased, 0) as eq_tokens_purchased
     -- Cost basis and PNL metrics
-    , sum(coalesce(tokens_purchased * token_price, 0)) over (order by date rows between unbounded preceding and current row) as eq_total_cost_basis
+    , sum(coalesce(tokens_purchased * eq_token_acquisition_price, 0)) over (order by date rows between unbounded preceding and current row) as eq_total_cost_basis
     , coalesce(eq_total_cost_basis / nullif(num_of_tokens, 0), 0) as eq_avg_cost_basis
     , coalesce(nav - eq_total_cost_basis, 0) as eq_unrealized_pnl
     , coalesce((nav - eq_total_cost_basis) / nullif(eq_total_cost_basis, 0) * 100, 0) as eq_unrealized_pnl_pct
