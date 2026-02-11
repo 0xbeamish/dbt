@@ -195,6 +195,25 @@ models:
               +database: GOLD
               +schema: HYPEREVM
               +materialized: incremental
+        # Berachain via Goldsky
+        berachain:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: BERACHAIN
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: BERACHAIN
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: BERACHAIN
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: BERACHAIN
+              +materialized: incremental
         # Linea via Goldsky
         linea:
           goldsky:
@@ -471,6 +490,10 @@ vars:
       model_ref: "gold_sei"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "berachain"
+      model_ref: "gold_berachain"
+      enabled: true
+      fact_types: ["blocks", "events", "transactions"]  # No traces for Berachain (Goldsky)
     - name: "story"
       model_ref: "gold_story"
       enabled: true
