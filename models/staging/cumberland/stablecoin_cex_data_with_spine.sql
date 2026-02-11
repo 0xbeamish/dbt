@@ -14,109 +14,117 @@
 -- to run independently without waiting for upstream models.
 
 WITH calendar AS (
-    SELECT DATE
-    FROM PC_DBT_DB.PROD.DIM_DATE_SPINE
+    SELECT date
+    FROM pc_dbt_db.prod.dim_date_spine
     {% if is_incremental() %}
-        WHERE DATE >= (SELECT DATEADD('day', -3, MAX(DATE)) FROM {{ this }})
-          AND DATE <= CURRENT_DATE()
+        WHERE
+            date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+            AND date <= CURRENT_DATE()
     {% else %}
         WHERE DATE >= DATEADD('day', -395, CURRENT_DATE())  -- 365 days + 30 days buffer for anchor dates up to 30 days in past
           AND DATE <= CURRENT_DATE()
     {% endif %}
-),
+)
 
-stablecoins AS (
-    SELECT COLUMN1 AS SYMBOL
+, stablecoins AS (
+    SELECT column1 AS symbol
     FROM VALUES ('usdc'), ('usdt'), ('pyusd'), ('ausd'), ('rlusd'), ('usd1')
-),
+)
 
-chains AS (
-    SELECT COLUMN1 AS CHAIN
-    FROM VALUES ('ethereum'), ('solana'), ('sui'), ('avalanche'), ('polygon'), ('aptos')
-),
+, chains AS (
+    SELECT column1 AS chain
+    FROM
+        VALUES ('ethereum')
+        , ('solana')
+        , ('sui')
+        , ('avalanche')
+        , ('polygon')
+        , ('aptos')
+        , ('arbitrum')
+        , ('optimism')
+)
 
 -- Pull application ids + friendly_name from the dimension and filter explicitly
-apps AS (
+, apps AS (
     SELECT
-        LOWER(ARTEMIS_APPLICATION_ID)  AS ARTEMIS_APPLICATION_ID,
-        LOWER(APP_NAME)   AS FRIENDLY_NAME
-    FROM PC_DBT_DB.PROD.DIM_ALL_APPS_GOLD
-    WHERE LOWER(ARTEMIS_APPLICATION_ID) IN (
-        'binance','okx','bybit','gate_io','kraken',
-        'coinbase','bitstamp','bitmex','bullish',
-        'lmax','upbit',
-        'bitfinex','cryptocom','gemini','deribit'
+        LOWER(artemis_application_id) AS artemis_application_id
+        , LOWER(app_name) AS friendly_name
+    FROM pc_dbt_db.prod.dim_all_apps_gold
+    WHERE LOWER(artemis_application_id) IN (
+        'binance', 'okx', 'bybit', 'gate_io', 'kraken'
+        , 'coinbase', 'bitstamp', 'bitmex', 'bullish'
+        , 'lmax', 'upbit'
+        , 'bitfinex', 'cryptocom', 'gemini', 'deribit'
     )
-),
+)
 
 -- Base aggregates with date filter pushed down to source
-base AS (
+, base AS (
     SELECT
-        DATE,
-        LOWER(CHAIN) AS CHAIN,
-        LOWER(SYMBOL) AS SYMBOL,
-        LOWER(ARTEMIS_APPLICATION_ID) AS ARTEMIS_APPLICATION_ID,
-        COUNT(*) AS ROWS_AGGREGATED,
-        COUNT(DISTINCT ADDRESS) AS ADDRESSES,
-        SUM(STABLECOIN_DAILY_TXNS) AS STABLECOIN_DAILY_TXNS,
-        SUM(STABLECOIN_SUPPLY)     AS STABLECOIN_SUPPLY
-    FROM PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS
+        date
+        , LOWER(chain) AS chain
+        , LOWER(symbol) AS symbol
+        , LOWER(artemis_application_id) AS artemis_application_id
+        , COUNT(*) AS rows_aggregated
+        , COUNT(DISTINCT address) AS addresses
+        , SUM(stablecoin_daily_txns) AS stablecoin_daily_txns
+        , SUM(stablecoin_supply) AS stablecoin_supply
+    FROM pc_dbt_db.prod.agg_daily_stablecoin_breakdown_with_labels
     WHERE
-      {% if is_incremental() %}
-        DATE >= (SELECT DATEADD('day', -3, MAX(DATE)) FROM {{ this }})
-      {% else %}
+        {% if is_incremental() %}
+            date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+        {% else %}
         DATE >= DATEADD('day', -395, CURRENT_DATE())  -- 365 days + 30 days buffer for anchor dates up to 30 days in past
       {% endif %}
-      AND DATE <= CURRENT_DATE()
-      AND STABLECOIN_SUPPLY > 0 -- remove negative days with missing data
-      AND LOWER(ARTEMIS_CATEGORY_ID) = 'cex'
-      AND LOWER(SYMBOL) IN ('usdc','usdt','pyusd','ausd','rlusd','usd1')
-      AND LOWER(CHAIN) IN ('ethereum','solana','sui','avalanche','polygon','aptos')
-      AND LOWER(ARTEMIS_APPLICATION_ID) IN (
-          'binance','okx','bybit','gate_io','kraken','coinbase','bitstamp',
-          'bitmex','bullish','lmax','upbit',
-          'bitfinex','cryptocom','gemini','deribit'
-      )
+        AND date <= CURRENT_DATE()
+        AND stablecoin_supply > 0 -- remove negative days with missing data
+        AND LOWER(artemis_category_id) = 'cex'
+        AND LOWER(symbol) IN (SELECT symbol FROM stablecoins)
+        AND LOWER(chain) IN (SELECT chain FROM chains)
+        AND LOWER(artemis_application_id) IN (
+            SELECT artemis_application_id FROM apps
+        )
     GROUP BY 1, 2, 3, 4
-),
+)
 
 -- Cross product of all combinations with their friendly names
-all_combinations AS (
+, all_combinations AS (
     SELECT
-        ch.CHAIN,
-        s.SYMBOL,
-        a.ARTEMIS_APPLICATION_ID,
-        a.FRIENDLY_NAME
-    FROM chains ch
-    CROSS JOIN stablecoins s
-    CROSS JOIN apps a
-),
+        ch.chain
+        , s.symbol
+        , a.artemis_application_id
+        , a.friendly_name
+    FROM chains AS ch
+    CROSS JOIN stablecoins AS s
+    CROSS JOIN apps AS a
+)
 
 -- Create spine: all date/combination pairs
-stablecoin_spine AS (
+, stablecoin_spine AS (
     SELECT
-        c.DATE,
-        ac.CHAIN,
-        ac.SYMBOL,
-        ac.ARTEMIS_APPLICATION_ID,
-        ac.FRIENDLY_NAME
-    FROM all_combinations ac
-    CROSS JOIN calendar c
+        c.date
+        , ac.chain
+        , ac.symbol
+        , ac.artemis_application_id
+        , ac.friendly_name
+    FROM all_combinations AS ac
+    CROSS JOIN calendar AS c
 )
 
 SELECT
-    s.DATE,
-    s.CHAIN,
-    s.SYMBOL,
-    s.ARTEMIS_APPLICATION_ID,
-    s.FRIENDLY_NAME,
-    COALESCE(b.ROWS_AGGREGATED, 0)        AS ROWS_AGGREGATED,
-    COALESCE(b.ADDRESSES, 0)              AS ADDRESSES,
-    COALESCE(b.STABLECOIN_DAILY_TXNS, 0)  AS STABLECOIN_DAILY_TXNS,
-    COALESCE(b.STABLECOIN_SUPPLY, 0)      AS STABLECOIN_SUPPLY
-FROM stablecoin_spine s
-LEFT JOIN base b
-    ON s.DATE = b.DATE
-   AND s.CHAIN = b.CHAIN
-   AND s.SYMBOL = b.SYMBOL
-   AND s.ARTEMIS_APPLICATION_ID = b.ARTEMIS_APPLICATION_ID
+    s.date
+    , s.chain
+    , s.symbol
+    , s.artemis_application_id
+    , s.friendly_name
+    , COALESCE(b.rows_aggregated, 0) AS rows_aggregated
+    , COALESCE(b.addresses, 0) AS addresses
+    , COALESCE(b.stablecoin_daily_txns, 0) AS stablecoin_daily_txns
+    , COALESCE(b.stablecoin_supply, 0) AS stablecoin_supply
+FROM stablecoin_spine AS s
+LEFT JOIN base AS b
+    ON
+        s.date = b.date
+        AND s.chain = b.chain
+        AND s.symbol = b.symbol
+        AND s.artemis_application_id = b.artemis_application_id
