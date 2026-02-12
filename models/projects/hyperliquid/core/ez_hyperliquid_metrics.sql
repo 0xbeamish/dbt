@@ -280,3 +280,4 @@ left join hip3_data using(date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
+qualify row_number() over (partition by date_spine.date order by date_spine.date) = 1

@@ -1,7 +1,7 @@
 {{
     config(
         materialized='incremental',
-        unique_key=['block_timestamp', 'owner'],
+        unique_key=['block_timestamp', 'owner', 'balance'],
         snowflake_warehouse='JUPITER'
     )
 }}

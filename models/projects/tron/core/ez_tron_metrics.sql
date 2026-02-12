@@ -125,9 +125,9 @@ select
         then .999
         else artemis_stablecoin_transfer_volume / token_transfer_volume 
     end as stablecoin_token_transfer_volume_percentage --percentage of total token transfer volume (not including TRX) that are stablecoins
-    , dex_volumes AS chain_spot_volume
+    , defillama_data.dex_volumes AS chain_spot_volume
     , coalesce(artemis_stablecoin_transfer_volume, 0) - coalesce(stablecoin_data.p2p_stablecoin_transfer_volume, 0) as non_p2p_stablecoin_transfer_volume
-    , coalesce(dex_volumes, 0) + coalesce(p2p_transfer_volume, 0) as settlement_volume
+    , coalesce(defillama_data.dex_volumes, 0) + coalesce(p2p_transfer_volume, 0) as settlement_volume
     , coalesce(fees, 0) + coalesce(settlement_volume, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
 
     --Fee Data

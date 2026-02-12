@@ -5,4 +5,5 @@ select
     count(*) as txns,
     'axelar' as chain
 from {{ source('AXELAR_FLIPSIDE_OSS', 'fact_transactions') }}
+where block_timestamp is not null
 group by date

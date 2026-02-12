@@ -18,6 +18,8 @@
 -- Pangolin protocol-level metrics
 -- Aggregates TVL, trading volume, fees, and DAU across all pools
 
+{% set backfill_date = var("backfill_date", None) %}
+
 with
     dex_swaps as (
         select
@@ -90,5 +92,6 @@ from date_spine
 left join dex_swaps using (date)
 left join tvl using (date)
 left join market_data using (date)
+where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 and date_spine.date < to_date(sysdate())
