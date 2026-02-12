@@ -1,17 +1,18 @@
--- NOTE: This model previously included WASM transactions via UNION ALL with fact_sei_wasm_transactions_v2,
--- but WASM was removed in PR #2858 because Sei no longer uses WASM.
--- As of Jan 2026, Sei metrics only track EVM transactions.
+{#
+  NOTE: This model previously included WASM transactions via UNION ALL with fact_sei_wasm_transactions_v2,
+  but WASM was removed in PR #2858 because Sei no longer uses WASM.
+  As of Jan 2026, Sei metrics only track EVM transactions.
+
+  No incremental_predicates: predicates filter destination rows BEFORE matching,
+  which excludes old rows that need updating when contracts get relabeled.
+  See PR #3031 for detailed explanation.
+#}
 {{
     config(
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="SEI_LG",
-        incremental_predicates = [
-            "
-                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate()) OR
-                DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -5, sysdate())
-            "
-        ]
+        incremental_strategy="merge"
     )
 }}
 WITH transaction_data as (
