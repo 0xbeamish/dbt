@@ -1,0 +1,9 @@
+address,chain,type,label
+0xfd78ee919681417d192449715b2594ab58f5d002,base,seller,Circle CCTP Token Minter
+0xfd78ee919681417d192449715b2594ab58f5d002,polygon,seller,Circle CCTP Token Minter
+0xfd78ee919681417d192449715b2594ab58f5d002,base,buyer,Circle CCTP Token Minter
+0xfd78ee919681417d192449715b2594ab58f5d002,polygon,buyer,Circle CCTP Token Minter
+0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4,base,buyer,Unknown Bot
+0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4,polygon,buyer,Unknown Bot
+0xe45b133ddc64be80252b0e9c75a8e74ef280eed6,base,buyer,Unknown Bot
+0xe45b133ddc64be80252b0e9c75a8e74ef280eed6,polygon,buyer,Unknown Bot

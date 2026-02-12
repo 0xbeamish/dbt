@@ -1,0 +1,17 @@
+version: 2
+
+seeds:
+  - name: dim_x402_excluded_addresses
+    description: >
+      Addresses to exclude from x402 transactions. These are typically
+      infrastructure contracts (e.g., Circle CCTP minter) or bots that
+      should not be counted as real x402 participants.
+    columns:
+      - name: address
+        description: The wallet address to exclude (lowercase)
+      - name: chain
+        description: The chain this exclusion applies to (base, polygon, solana)
+      - name: type
+        description: Whether to exclude as 'seller' or 'buyer'
+      - name: label
+        description: Human-readable description of why this address is excluded
