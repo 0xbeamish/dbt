@@ -52,41 +52,43 @@ WITH categories AS (
 , excluded_sellers AS (
     SELECT LOWER(address) AS address, chain
     FROM {{ ref('dim_x402_excluded_addresses') }}
-    WHERE type = 'seller'
+    WHERE type = 'seller' AND address IS NOT NULL
 )
 
 , excluded_buyers AS (
     SELECT LOWER(address) AS address, chain
     FROM {{ ref('dim_x402_excluded_addresses') }}
-    WHERE type = 'buyer'
+    WHERE type = 'buyer' AND address IS NOT NULL
 )
 
 , base_txns_deduped AS (
     SELECT
-        t.date
-        , t.chain
-        , t.facilitator_name
-        , t.tx_hash
-        , t.token_address
-        , t.token_symbol
-        , t.seller_address AS original_seller_address
-        , t.amount_usd
-        , t.buyer_address
-    FROM {{ ref('fact_x402_base_txns') }} t
-    LEFT JOIN excluded_sellers es
-        ON LOWER(t.seller_address) = es.address AND es.chain = 'base'
-    LEFT JOIN excluded_buyers eb
-        ON LOWER(t.buyer_address) = eb.address AND eb.chain = 'base'
-    WHERE t.amount_usd > 0
-        AND es.address IS NULL
-        AND eb.address IS NULL
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , seller_address AS original_seller_address
+        , amount_usd
+        , buyer_address
+    FROM {{ ref('fact_x402_base_txns') }}
+    WHERE amount_usd > 0
+        AND NOT EXISTS (
+            SELECT 1 FROM excluded_sellers
+            WHERE chain = 'base' AND address = LOWER(seller_address)
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM excluded_buyers
+            WHERE chain = 'base' AND address = LOWER(buyer_address)
+        )
         {% if is_incremental() %}
             -- Reprocess previous 5 days to catch late-arriving data
-            AND t.date >= DATEADD('day', -5, CURRENT_DATE())
+            AND date >= DATEADD('day', -5, CURRENT_DATE())
         {% endif %}
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY t.tx_hash
-        ORDER BY t.amount_usd DESC
+        PARTITION BY tx_hash
+        ORDER BY amount_usd DESC
     ) = 1
 )
 , base_txns_raw AS (
@@ -190,30 +192,32 @@ SELECT
 )
 , polygon_txns_deduped AS (
     SELECT
-        t.date
-        , t.chain
-        , t.facilitator_name
-        , t.tx_hash
-        , t.token_address
-        , t.token_symbol
-        , t.seller_address AS original_seller_address
-        , t.amount_usd
-        , t.buyer_address
-    FROM {{ ref('fact_x402_polygon_txns') }} t
-    LEFT JOIN excluded_sellers es
-        ON LOWER(t.seller_address) = es.address AND es.chain = 'polygon'
-    LEFT JOIN excluded_buyers eb
-        ON LOWER(t.buyer_address) = eb.address AND eb.chain = 'polygon'
-    WHERE t.amount_usd > 0
-        AND es.address IS NULL
-        AND eb.address IS NULL
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , seller_address AS original_seller_address
+        , amount_usd
+        , buyer_address
+    FROM {{ ref('fact_x402_polygon_txns') }}
+    WHERE amount_usd > 0
+        AND NOT EXISTS (
+            SELECT 1 FROM excluded_sellers
+            WHERE chain = 'polygon' AND address = LOWER(seller_address)
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM excluded_buyers
+            WHERE chain = 'polygon' AND address = LOWER(buyer_address)
+        )
         {% if is_incremental() %}
             -- Reprocess previous 5 days to catch late-arriving data
-            AND t.date >= DATEADD('day', -5, CURRENT_DATE())
+            AND date >= DATEADD('day', -5, CURRENT_DATE())
         {% endif %}
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY t.tx_hash
-        ORDER BY t.amount_usd DESC
+        PARTITION BY tx_hash
+        ORDER BY amount_usd DESC
     ) = 1
 )
 , polygon_txns_raw AS (
@@ -317,30 +321,32 @@ SELECT
 )
 , solana_txns_deduped AS (
     SELECT
-        t.date
-        , t.chain
-        , t.facilitator_name
-        , t.tx_hash
-        , t.token_address
-        , t.token_symbol
-        , t.seller_address AS original_seller_address
-        , t.amount_usd
-        , t.buyer_address
-    FROM {{ ref('fact_x402_solana_txns') }} t
-    LEFT JOIN excluded_sellers es
-        ON LOWER(t.seller_address) = es.address AND es.chain = 'solana'
-    LEFT JOIN excluded_buyers eb
-        ON LOWER(t.buyer_address) = eb.address AND eb.chain = 'solana'
-    WHERE t.amount_usd > 0
-        AND es.address IS NULL
-        AND eb.address IS NULL
+        date
+        , chain
+        , facilitator_name
+        , tx_hash
+        , token_address
+        , token_symbol
+        , seller_address AS original_seller_address
+        , amount_usd
+        , buyer_address
+    FROM {{ ref('fact_x402_solana_txns') }}
+    WHERE amount_usd > 0
+        AND NOT EXISTS (
+            SELECT 1 FROM excluded_sellers
+            WHERE chain = 'solana' AND address = LOWER(seller_address)
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM excluded_buyers
+            WHERE chain = 'solana' AND address = LOWER(buyer_address)
+        )
         {% if is_incremental() %}
             -- Reprocess previous 5 days to catch late-arriving data
-            AND t.date >= DATEADD('day', -5, CURRENT_DATE())
+            AND date >= DATEADD('day', -5, CURRENT_DATE())
         {% endif %}
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY t.tx_hash
-        ORDER BY t.amount_usd DESC
+        PARTITION BY tx_hash
+        ORDER BY amount_usd DESC
     ) = 1
 )
 , solana_txns_raw AS (
@@ -437,8 +443,8 @@ SELECT
           END AS fraud_flag
     FROM solana_txns_aggregated t
     LEFT JOIN {{ ref('int_x402_funded_pairs') }} fp
-        ON t.buyer_address = fp.buyer_address
-        AND t.original_seller_address = fp.seller_address
+        ON LOWER(t.buyer_address) = fp.buyer_address
+        AND LOWER(t.original_seller_address) = fp.seller_address
         AND fp.chain = 'solana'
         AND t.date = fp.date
 )
