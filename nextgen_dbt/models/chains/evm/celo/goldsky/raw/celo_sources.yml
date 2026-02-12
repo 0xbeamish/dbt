@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Goldsky Celo parquet tables in landing database"
+    tables:
+      - name: raw_celo_blocks_parquet
+        description: "Raw Celo blocks from Goldsky (parquet format)"
+      - name: raw_celo_transactions_parquet
+        description: "Raw Celo transactions from Goldsky (parquet format)"
+      - name: raw_celo_logs_parquet
+        description: "Raw Celo event logs from Goldsky (parquet format)"
+      - name: raw_celo_traces_parquet
+        description: "Raw Celo traces from Goldsky (parquet format)"
+      - name: raw_celo_l1_transactions_31056500_parquet
+        description: "Historical Celo transactions before block 31056500 (data quality fix)"
+      - name: raw_celo_epoch_rewards
+        description: "Celo epoch validator rewards (synthetic events)"

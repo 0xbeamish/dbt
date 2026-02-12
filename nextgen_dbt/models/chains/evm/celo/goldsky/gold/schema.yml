@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  # ============================================================================
+  # GOLD LAYER - Final production data with data flow validation tests
+  # ============================================================================
+
+  - name: gold_celo_blocks
+    description: "GOLD layer for Celo blocks - production-grade blocks ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: CELO
+    tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_celo_blocks')
+          name: gold_blocks_rowcount_matches_bronze
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('bronze_celo_blocks')
+              field: block_number
+              name: gold_blocks_fk_to_bronze
+
+  - name: gold_celo_transactions
+    description: "GOLD layer for Celo transactions - production-grade transactions ready for EVM unified layer stacking (from Silver: main Goldsky + L1 backup)"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: CELO
+    tests:
+      # Data flow validation - gold reads from silver (unions main + L1 historical)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_celo_transactions')
+          name: gold_transactions_rowcount_matches_silver
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('silver_celo_transactions')
+              field: transaction_hash
+              name: gold_transactions_fk_to_silver
+
+  - name: gold_celo_events
+    description: "GOLD layer for Celo events - production-grade events ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: CELO
+    tests:
+      # Data flow validation - gold reads from silver (enrichment required)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('silver_celo_events')
+          name: gold_events_rowcount_matches_silver
+
+  - name: gold_celo_traces
+    description: "GOLD layer for Celo traces - production-grade traces ready for EVM unified layer stacking"
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: CELO
+    tests:
+      # Data flow validation - gold reads from bronze (skips silver)
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_celo_traces')
+          name: gold_traces_rowcount_matches_bronze

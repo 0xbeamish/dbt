@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  # ============================================================================
+  # SILVER LAYER - Data flow validation
+  # Transactions: ACTIVE (unions main Goldsky + L1 backup for corrected historical data)
+  # Events: ACTIVE (enriches with tx_from/tx_to + unions epoch reward events)
+  # Blocks, traces: Skip silver layer (direct bronze -> gold)
+  # ============================================================================
+
+  - name: silver_celo_blocks
+    description: "SILVER layer for Celo blocks - DEPRECATED (disabled)"
+    config:
+      enabled: false
+
+  - name: silver_celo_transactions
+    description: "SILVER layer for Celo transactions - unions bronze_celo_transactions (blocks >= 31M) with bronze_celo_l1_transactions (corrected historical data)"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: silver_transactions_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: silver_transactions_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: silver_transactions_block_timestamp_not_null
+
+  - name: silver_celo_events
+    description: "SILVER layer for Celo events - enriched with tx_from/tx_to from transactions + epoch reward events"
+    config:
+      materialized: incremental
+      database: SILVER
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, event_index]
+          name: silver_events_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: silver_events_tx_hash_not_null
+      - name: event_index
+        tests:
+          - not_null:
+              name: silver_events_event_index_not_null
+
+  - name: silver_celo_traces
+    description: "SILVER layer for Celo traces - DEPRECATED (disabled)"
+    config:
+      enabled: false

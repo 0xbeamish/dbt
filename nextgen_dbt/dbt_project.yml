@@ -328,6 +328,44 @@ models:
               +database: GOLD
               +schema: UNICHAIN
               +materialized: incremental
+        # Celo via Goldsky
+        celo:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: CELO
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: CELO
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: CELO
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: CELO
+              +materialized: incremental
+        # Gnosis via Flipside
+        gnosis:
+          flipside:
+            raw:
+              +database: RAW
+              +schema: GNOSIS
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: GNOSIS
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: GNOSIS
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: GNOSIS
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         all:
           +database: GOLD
@@ -502,6 +540,14 @@ vars:
       model_ref: "gold_unichain"
       enabled: true
       fact_types: ["events", "transactions"]
+    - name: "gnosis"
+      model_ref: "gold_gnosis"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "celo"
+      model_ref: "gold_celo"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"

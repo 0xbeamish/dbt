@@ -1,0 +1,126 @@
+version: 2
+
+models:
+  # ============================================================================
+  # RAW LAYER - Data quality tests on source extraction
+  # ============================================================================
+
+  - name: raw_celo_blocks
+    description: "RAW layer for Celo blocks - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number]
+          name: raw_blocks_unique_pk
+    columns:
+      - name: block_number
+        tests:
+          - not_null:
+              name: raw_blocks_block_number_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_blocks_block_timestamp_not_null
+
+  - name: raw_celo_transactions
+    description: "RAW layer for Celo transactions - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: raw_transactions_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_transactions_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_transactions_block_timestamp_not_null
+
+  - name: raw_celo_events
+    description: "RAW layer for Celo events - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, log_index]
+          name: raw_events_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_events_block_timestamp_not_null
+
+  - name: raw_celo_traces
+    description: "RAW layer for Celo traces - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [trace_id]
+          name: raw_traces_unique_pk
+    columns:
+      - name: trace_id
+        tests:
+          - not_null:
+              name: raw_traces_trace_id_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_traces_block_timestamp_not_null
+
+  - name: raw_celo_l1_transactions
+    description: "RAW layer for historical Celo L1 transactions (blocks < 31,056,500) - corrected gas_price/fee_currency"
+    config:
+      materialized: view
+      database: RAW
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: raw_l1_transactions_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_l1_transactions_tx_hash_not_null
+      - name: block_timestamp
+        tests:
+          - not_null:
+              name: raw_l1_transactions_block_timestamp_not_null
+
+  - name: raw_celo_epoch_reward_events
+    description: "RAW layer for Celo epoch validator reward events (synthetic events, stopped at block 31,056,500)"
+    config:
+      materialized: table
+      database: RAW
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, log_index]
+          name: raw_epoch_reward_events_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_epoch_reward_events_tx_hash_not_null
+      - name: block_number
+        tests:
+          - not_null:
+              name: raw_epoch_reward_events_block_number_not_null

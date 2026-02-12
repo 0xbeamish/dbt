@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: GNOSIS_FLIPSIDE_OSS
+    database: gnosis_flipside_oss
+    schema: core
+    description: "Flipside Gnosis core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from Gnosis Chain"
+      - name: fact_transactions
+        description: "Raw transaction data from Gnosis Chain"
+      - name: fact_traces
+        description: "Raw internal transaction traces from Gnosis Chain"
+      - name: fact_blocks
+        description: "Raw block data from Gnosis Chain"

@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # ============================================================================
+
+  - name: bronze_celo_blocks
+    description: "BRONZE layer for Celo blocks - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CELO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_celo_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_celo_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        tests:
+          - relationships:
+              to: ref('raw_celo_blocks')
+              field: block_number
+              name: bronze_blocks_fk_to_raw
+
+  - name: bronze_celo_transactions
+    description: "BRONZE layer for Celo transactions - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CELO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_celo_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_celo_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_celo_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+
+  - name: bronze_celo_events
+    description: "BRONZE layer for Celo events - normalized with topics parsed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CELO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_celo_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_celo_events')
+          name: bronze_events_timestamp_range_matches_raw
+
+  - name: bronze_celo_traces
+    description: "BRONZE layer for Celo traces - normalized and typed"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CELO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_celo_traces')
+          name: bronze_traces_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_celo_traces')
+          name: bronze_traces_timestamp_range_matches_raw
+
+  - name: bronze_celo_l1_transactions
+    description: "BRONZE layer for historical Celo L1 transactions (blocks < 31,056,500) - schema-aligned with bronze_celo_transactions"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CELO
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_celo_l1_transactions')
+          name: bronze_l1_transactions_rowcount_matches_raw
+    columns:
+      - name: transaction_hash
+        tests:
+          - relationships:
+              to: ref('raw_celo_l1_transactions')
+              field: transaction_hash
+              name: bronze_l1_transactions_fk_to_raw
+
+  - name: bronze_celo_epoch_reward_events
+    description: "BRONZE layer for Celo epoch reward events - schema-aligned with bronze_celo_events"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CELO
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: bronze_epoch_reward_events_tx_hash_not_null
+      - name: event_index
+        tests:
+          - not_null:
+              name: bronze_epoch_reward_events_event_index_not_null
