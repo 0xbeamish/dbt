@@ -16,5 +16,6 @@ berachain,evm,eip155,80094,eip155:80094,BERA,18,layer-1,smart-contracts,berachai
 optimism,evm,eip155,10,eip155:10,ETH,18,layer-2,smart-contracts,ethereum,24,ETH,18,ethereum,1,op-stack,ethereum,Optimism,https://optimistic.etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 story,evm,eip155,1514,eip155:1514,IP,18,layer-1,smart-contracts,story,,IP,18,story,,,,Story,https://www.storyscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers
 unichain,evm,eip155,130,eip155:130,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Unichain,https://uniscan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
+ink,evm,eip155,57073,eip155:57073,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Ink,https://explorer.inkonchain.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 gnosis,evm,eip155,100,eip155:100,XDAI,18,layer-1,smart-contracts,xdai,25,XDAI,18,xdai,,,,Gnosis Chain,https://gnosisscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
 celo,evm,eip155,42220,eip155:42220,CELO,18,layer-2,smart-contracts,celo,14,CELO,18,celo,1,op-stack,ethereum,Celo,https://celoscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration

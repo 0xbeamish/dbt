@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Landing zone for parquet and JSON sources"
+    tables:
+      - name: raw_ink_transactions_parquet
+        description: "Raw parquet source for Ink transactions (Goldsky)"
+      - name: raw_ink_logs_parquet
+        description: "Raw parquet source for Ink event logs (Goldsky)"
+      - name: raw_ink_blocks_parquet
+        description: "Raw parquet source for Ink blocks (Goldsky)"
+      - name: raw_ink_traces_parquet
+        description: "Raw parquet source for Ink traces (Goldsky)"

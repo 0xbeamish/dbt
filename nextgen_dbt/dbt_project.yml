@@ -328,6 +328,25 @@ models:
               +database: GOLD
               +schema: UNICHAIN
               +materialized: incremental
+        # Ink via Goldsky
+        ink:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: INK
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: INK
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: INK
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: INK
+              +materialized: incremental
         # Celo via Goldsky
         celo:
           goldsky:
@@ -540,6 +559,10 @@ vars:
       model_ref: "gold_unichain"
       enabled: true
       fact_types: ["events", "transactions"]
+    - name: "ink"
+      model_ref: "gold_ink"
+      enabled: true
+      fact_types: ["blocks", "events", "transactions", "traces"]
     - name: "gnosis"
       model_ref: "gold_gnosis"
       enabled: true
