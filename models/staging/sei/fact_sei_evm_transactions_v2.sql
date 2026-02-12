@@ -1,14 +1,14 @@
+{#
+  No incremental_predicates: predicates filter destination rows BEFORE matching,
+  which excludes old rows that need updating when contracts get relabeled.
+  Clustering won't help because tx_hash is uniformly distributed (cryptographic).
+#}
 {{
     config(
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="BAM_TRANSACTION_XLG",
-        incremental_predicates = [
-            "
-                DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -3, sysdate())
-                OR DBT_INTERNAL_DEST.contract_last_updated_timestamp >= dateadd(day, -3, sysdate())
-            "
-        ]
+        incremental_strategy="merge"
     )
 }}
 
