@@ -49,18 +49,6 @@ WITH categories AS (
     GROUP BY c.category, c.server_url
 )
 
-, excluded_sellers AS (
-    SELECT LOWER(address) AS address, chain
-    FROM {{ ref('dim_x402_excluded_addresses') }}
-    WHERE type = 'seller' AND address IS NOT NULL
-)
-
-, excluded_buyers AS (
-    SELECT LOWER(address) AS address, chain
-    FROM {{ ref('dim_x402_excluded_addresses') }}
-    WHERE type = 'buyer' AND address IS NOT NULL
-)
-
 , base_txns_deduped AS (
     SELECT
         date
@@ -74,14 +62,7 @@ WITH categories AS (
         , buyer_address
     FROM {{ ref('fact_x402_base_txns') }}
     WHERE amount_usd > 0
-        AND NOT EXISTS (
-            SELECT 1 FROM excluded_sellers
-            WHERE chain = 'base' AND address = LOWER(seller_address)
-        )
-        AND NOT EXISTS (
-            SELECT 1 FROM excluded_buyers
-            WHERE chain = 'base' AND address = LOWER(buyer_address)
-        )
+        AND buyer_address NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6')
         {% if is_incremental() %}
             -- Reprocess previous 5 days to catch late-arriving data
             AND date >= DATEADD('day', -5, CURRENT_DATE())
@@ -203,14 +184,7 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_polygon_txns') }}
     WHERE amount_usd > 0
-        AND NOT EXISTS (
-            SELECT 1 FROM excluded_sellers
-            WHERE chain = 'polygon' AND address = LOWER(seller_address)
-        )
-        AND NOT EXISTS (
-            SELECT 1 FROM excluded_buyers
-            WHERE chain = 'polygon' AND address = LOWER(buyer_address)
-        )
+        AND buyer_address NOT IN ('0xfd78ee919681417d192449715b2594ab58f5d002', '0xe9acf99d58ce1ef9655f953cdcd186e2d1b184a4', '0xe45b133ddc64be80252b0e9c75a8e74ef280eed6')
         {% if is_incremental() %}
             -- Reprocess previous 5 days to catch late-arriving data
             AND date >= DATEADD('day', -5, CURRENT_DATE())
@@ -332,14 +306,6 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_solana_txns') }}
     WHERE amount_usd > 0
-        AND NOT EXISTS (
-            SELECT 1 FROM excluded_sellers
-            WHERE chain = 'solana' AND address = LOWER(seller_address)
-        )
-        AND NOT EXISTS (
-            SELECT 1 FROM excluded_buyers
-            WHERE chain = 'solana' AND address = LOWER(buyer_address)
-        )
         {% if is_incremental() %}
             -- Reprocess previous 5 days to catch late-arriving data
             AND date >= DATEADD('day', -5, CURRENT_DATE())
@@ -443,8 +409,8 @@ SELECT
           END AS fraud_flag
     FROM solana_txns_aggregated t
     LEFT JOIN {{ ref('int_x402_funded_pairs') }} fp
-        ON LOWER(t.buyer_address) = fp.buyer_address
-        AND LOWER(t.original_seller_address) = fp.seller_address
+        ON t.buyer_address = fp.buyer_address
+        AND t.original_seller_address = fp.seller_address
         AND fp.chain = 'solana'
         AND t.date = fp.date
 )
