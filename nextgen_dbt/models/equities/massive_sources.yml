@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: MASSIVE_PIPELINE
+    description: "Massive stock price snapshot data"
+    database: DLT_LANDING
+    schema: RAW_MASSIVE_PIPELINE
+
+    tables:
+      - name: RAW_MASSIVE_STOCK_SNAPSHOTS
+        description: "Raw stock price snapshots from Massive pipeline"
+      - name: RAW_MASSIVE_STOCK_HISTORICAL_DAILY_PRICE
+        description: "Historical daily stock price data from Massive pipeline"
+      - name: RAW_MASSIVE_TICKER_EVENTS
+        description: "Ticker change events from Massive pipeline, tracking IPOs and ticker renames"

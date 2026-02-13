@@ -477,6 +477,16 @@ models:
           +database: GOLD
           +schema: EQUITIES
           +materialized: incremental
+      price_data:
+        all:
+          +database: GOLD
+          +schema: EQUITIES
+          +materialized: table
+          massive:
+            gold:
+              +database: GOLD
+              +schema: EQUITIES
+              +materialized: table
 
 vars:
   dbt_date:time_zone: "Etc/UTC"

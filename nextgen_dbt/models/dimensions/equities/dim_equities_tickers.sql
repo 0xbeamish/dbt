@@ -1,0 +1,34 @@
+{{
+    config(
+        materialized="table",
+        database="GOLD",
+        snowflake_warehouse="EQUITIES_XS",
+        schema="EQUITIES",
+        tags=["nextgen_equities"]
+    )
+}}
+
+with ticker_changes as (
+    select
+        current_ticker,
+        composite_figi,
+        cik,
+        name,
+        event_ticker as ticker,
+        event_date as valid_from,
+        dateadd('day', -1, lead(event_date) over (
+            partition by composite_figi order by event_date
+        )) as valid_to
+    from {{ source('MASSIVE_PIPELINE', 'RAW_MASSIVE_TICKER_EVENTS') }}
+    where event_type = 'ticker_change'
+)
+
+select
+    composite_figi,
+    cik,
+    name,
+    current_ticker,
+    ticker,
+    valid_from,
+    valid_to
+from ticker_changes

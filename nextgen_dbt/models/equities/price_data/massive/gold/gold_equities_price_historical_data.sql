@@ -1,0 +1,23 @@
+{{
+    config(
+        materialized="table",
+        database="GOLD",
+        snowflake_warehouse="EQUITIES_XS",
+        schema="EQUITIES",
+        tags=["nextgen_equities"]
+    )
+}}
+
+select
+    s.date,
+    d.current_ticker as ticker,
+    s.close,
+    s.low,
+    s.high,
+    s.volume,
+    s.transactions
+from {{ ref('silver_equities_price_historical_data') }} s
+inner join {{ ref('dim_equities_tickers') }} d
+    on s.ticker = d.ticker
+    and s.date >= d.valid_from
+    and (s.date <= d.valid_to or d.valid_to is null)
