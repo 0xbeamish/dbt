@@ -28,12 +28,8 @@ WITH facilitators AS (
     WHERE e.topic_zero = '0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5' -- represents AuthorizationUsed event
         AND DATE(e.block_timestamp) >= '2025-05-01' -- when x402 was launched
         {% if is_incremental() %}
-            -- Use backfill_date if provided, otherwise 3-day lookback
-            {% if var('backfill_date', none) %}
-                AND e.block_timestamp >= '{{ var("backfill_date") }}'::timestamp
-            {% else %}
-                AND e.block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
-            {% endif %}
+            -- OPTIMIZATION: Use 3-day lookback for late-arriving data
+            AND e.block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
         {% endif %}
 )
 -- OPTIMIZATION: Pre-compute transactions with normalized facilitator addresses
@@ -43,11 +39,7 @@ WITH facilitators AS (
         , LOWER(from_address) AS facilitator_address
     FROM {{ ref('fact_base_transactions_v2') }}
     {% if is_incremental() %}
-        {% if var('backfill_date', none) %}
-            WHERE block_timestamp >= '{{ var("backfill_date") }}'::timestamp
-        {% else %}
-            WHERE block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
-        {% endif %}
+        WHERE block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
     {% endif %}
 )
 -- OPTIMIZATION: Join events to transactions early to filter by facilitator before joining transfers
@@ -95,11 +87,7 @@ WITH facilitators AS (
         price
     FROM {{ ref('int_x402_token_prices_base') }}
     {% if is_incremental() %}
-        {% if var('backfill_date', none) %}
-            WHERE date >= '{{ var("backfill_date") }}'::date
-        {% else %}
-            WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
-        {% endif %}
+        WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
     {% endif %}
 )
 -- OPTIMIZATION: Pre-compute token metadata with normalized address
