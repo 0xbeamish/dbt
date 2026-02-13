@@ -4,11 +4,12 @@
         database="GOLD",
         snowflake_warehouse="EQUITIES_XS",
         schema="EQUITIES",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities_pricing"]
     )
 }}
 
 select
+    ticker || '_' || snapshot_timestamp as snapshot_id,
     snapshot_timestamp,
     date(convert_timezone('America/New_York', snapshot_timestamp)) as date,
     ticker,

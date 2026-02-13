@@ -4,12 +4,13 @@
         database="GOLD",
         snowflake_warehouse="EQUITIES_XS",
         schema="EQUITIES",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities_pricing"]
     )
 }}
 
 with historical as (
     select
+        ticker || '_' || date as daily_price_id,
         date,
         ticker,
         close,
@@ -21,6 +22,7 @@ with historical as (
 
 snapshot as (
     select
+        ticker || '_' || date as daily_price_id,
         date,
         ticker,
         day_close as close,

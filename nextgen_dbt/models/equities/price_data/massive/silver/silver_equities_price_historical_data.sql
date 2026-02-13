@@ -4,7 +4,7 @@
         database="SILVER",
         snowflake_warehouse="EQUITIES_XS",
         schema="EQUITIES",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities_pricing"]
     )
 }}
 
