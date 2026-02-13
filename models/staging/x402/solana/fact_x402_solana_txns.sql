@@ -53,8 +53,12 @@ WITH facilitators AS (
         AND tt.amount > 0
         AND ARRAY_SIZE(tt.signers) <= 2
         {% if is_incremental() %}
-            -- OPTIMIZATION: Use 3-day lookback for late-arriving data on Solana
-            AND tt.block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
+            -- Use backfill_date if provided, otherwise 3-day lookback
+            {% if var('backfill_date', none) %}
+                AND tt.block_timestamp >= '{{ var("backfill_date") }}'::timestamp
+            {% else %}
+                AND tt.block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
+            {% endif %}
         {% endif %}
 )
 , filtered_transfers AS (
@@ -74,7 +78,11 @@ WITH facilitators AS (
         price
     FROM {{ ref('int_x402_token_prices_solana') }}
     {% if is_incremental() %}
-        WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+        {% if var('backfill_date', none) %}
+            WHERE date >= '{{ var("backfill_date") }}'::date
+        {% else %}
+            WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+        {% endif %}
     {% endif %}
 )
 -- OPTIMIZATION: Pre-compute token metadata with normalized address
