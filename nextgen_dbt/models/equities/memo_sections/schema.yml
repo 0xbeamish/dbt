@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: fact_equities_investment_memos
+    description: |
+      GOLD layer: Investment Memo Sections
+
+      View over DLT_LANDING.RAW_MEMO_SECTIONS.CORE_MEMO_SECTIONS that cleans up content:
+      1. Unwraps JSON-wrapped content ({"text": "..."}) to plain text
+      2. Converts escaped newlines (\\n) to actual newlines
+      3. Strips surrounding double-quotes from content
+
+      data-svc writes to DLT_LANDING, reads from this GOLD view.
+      Materialized as VIEW so reads immediately reflect writes.
+    columns:
+      - name: ID
+        description: "Unique row identifier (aliased from _DLT_ID)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - unique:
+              config:
+                severity: error
+      - name: CIK
+        description: "SEC Central Index Key"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: TICKER
+        description: "Stock ticker symbol (uppercase)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: COMPANY_NAME
+        description: "Company display name"
+      - name: SECTION
+        description: "Memo section identifier (e.g., executive_summary, thesis, team, business_model)"
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: INSTRUCTIONS
+        description: "Prompt instructions used to generate this section"
+      - name: HEADER
+        description: "Optional display header for the section"
+      - name: LABEL
+        description: "Human-readable section label"
+      - name: CONTENT
+        description: "Cleaned section content (JSON unwrapped, newlines fixed, quotes stripped)"
+      - name: SOURCES
+        description: "VARIANT column with source references as JSON array"
+      - name: PROMPT_TYPE
+        description: "Type of prompt used (generic or company_specific)"
+        tests:
+          - accepted_values:
+              values: ["generic", "company_specific"]
+              config:
+                severity: warn
+      - name: CREATED_AT
+        description: "Timestamp when the record was created"
