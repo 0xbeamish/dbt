@@ -10,3 +10,7 @@ sources:
         description: "Raw parquet source for Unichain transactions (Goldsky)"
       - name: raw_unichain_logs_parquet
         description: "Raw parquet source for Unichain event logs (Goldsky)"
+      - name: raw_unichain_blocks_parquet
+        description: "Raw parquet source for Unichain blocks (Goldsky)"
+      - name: raw_unichain_traces_parquet
+        description: "Raw parquet source for Unichain traces (Goldsky)"
