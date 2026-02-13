@@ -37,11 +37,12 @@ WITH x402_pairs AS (
 
 , excluded_intermediaries AS (
     {% if excluded_intermediaries_exists %}
-    SELECT LOWER(address) AS address_lower
+    -- Solana addresses are case-sensitive (base58), no LOWER()
+    SELECT address
     FROM {{ ref('dim_x402_excluded_intermediaries') }}
     WHERE chain = 'solana' OR chain IS NULL
     {% else %}
-    SELECT NULL AS address_lower WHERE FALSE
+    SELECT NULL AS address WHERE FALSE
     {% endif %}
 )
 
@@ -106,7 +107,7 @@ WITH x402_pairs AS (
           AND bi.to_address = p.buyer_address
           AND so.max_ts >= DATEADD('day', -7, p.date)
           AND bi.min_ts < p.date
-          AND so.to_address NOT IN (SELECT address_lower FROM excluded_intermediaries WHERE address_lower IS NOT NULL)
+          AND so.to_address NOT IN (SELECT address FROM excluded_intermediaries WHERE address IS NOT NULL)
     )
     -- Exclude pairs already found in depth-1
     AND NOT EXISTS (
