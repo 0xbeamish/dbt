@@ -9,6 +9,7 @@
 }}
 
 select
+    s.date || '_' || d.current_ticker as daily_price_id,
     s.date,
     d.current_ticker as ticker,
     s.close,
