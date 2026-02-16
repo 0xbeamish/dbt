@@ -32,8 +32,40 @@ WITH solana_addresses AS (
     SELECT DISTINCT LOWER(seller_address) AS address, 'polygon' AS chain FROM {{ ref('fact_x402_polygon_txns') }}
 )
 
+, arbitrum_addresses AS (
+    SELECT DISTINCT LOWER(buyer_address) AS address, 'arbitrum' AS chain FROM {{ ref('fact_x402_arbitrum_txns') }}
+    UNION
+    SELECT DISTINCT LOWER(seller_address) AS address, 'arbitrum' AS chain FROM {{ ref('fact_x402_arbitrum_txns') }}
+)
+
+, avalanche_addresses AS (
+    SELECT DISTINCT LOWER(buyer_address) AS address, 'avalanche' AS chain FROM {{ ref('fact_x402_avalanche_txns') }}
+    UNION
+    SELECT DISTINCT LOWER(seller_address) AS address, 'avalanche' AS chain FROM {{ ref('fact_x402_avalanche_txns') }}
+)
+
+, bsc_addresses AS (
+    SELECT DISTINCT LOWER(buyer_address) AS address, 'bsc' AS chain FROM {{ ref('fact_x402_bsc_txns') }}
+    UNION
+    SELECT DISTINCT LOWER(seller_address) AS address, 'bsc' AS chain FROM {{ ref('fact_x402_bsc_txns') }}
+)
+
+, sei_addresses AS (
+    SELECT DISTINCT LOWER(buyer_address) AS address, 'sei' AS chain FROM {{ ref('fact_x402_sei_txns') }}
+    UNION
+    SELECT DISTINCT LOWER(seller_address) AS address, 'sei' AS chain FROM {{ ref('fact_x402_sei_txns') }}
+)
+
 SELECT address, chain FROM solana_addresses
 UNION ALL
 SELECT address, chain FROM base_addresses
 UNION ALL
 SELECT address, chain FROM polygon_addresses
+UNION ALL
+SELECT address, chain FROM arbitrum_addresses
+UNION ALL
+SELECT address, chain FROM avalanche_addresses
+UNION ALL
+SELECT address, chain FROM bsc_addresses
+UNION ALL
+SELECT address, chain FROM sei_addresses

@@ -24,3 +24,23 @@ UNION ALL
 
 SELECT buyer_address, seller_address, chain, date, funding_depth
 FROM {{ ref('int_x402_funded_pairs_polygon') }}
+
+UNION ALL
+
+SELECT buyer_address, seller_address, chain, date, funding_depth
+FROM {{ ref('int_x402_funded_pairs_arbitrum') }}
+
+UNION ALL
+
+SELECT buyer_address, seller_address, chain, date, funding_depth
+FROM {{ ref('int_x402_funded_pairs_avalanche') }}
+
+UNION ALL
+
+SELECT buyer_address, seller_address, chain, date, funding_depth
+FROM {{ ref('int_x402_funded_pairs_bsc') }}
+
+UNION ALL
+
+SELECT buyer_address, seller_address, chain, date, funding_depth
+FROM {{ ref('int_x402_funded_pairs_sei') }}
