@@ -44,4 +44,14 @@ sources:
         description: "Legacy HyperEVM events table"
       - name: fact_hyperevm_traces
         description: "Legacy HyperEVM traces table"
+      # Protocol Datahub
+      - name: fact_protocol_datahub_gold
+        description: "Legacy protocol datahub gold table with daily protocol metrics"
+      # Equities
+      - name: fact_equities_price
+        description: "Legacy equity price table"
+      - name: fact_equities_realtime_price
+        description: "Legacy equity realtime price table"
+      - name: fact_yfinance_prices
+        description: "Legacy Yahoo Finance price table (fallback source)"
       # Add more legacy tables as needed for validation tests
