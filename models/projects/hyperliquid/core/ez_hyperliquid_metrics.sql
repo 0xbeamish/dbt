@@ -15,8 +15,9 @@
     )
 }}
 
--- Making an exception here to incremental lookback window since open interest data arrives from the stats endpoint up to 3 days late
-{% set backfill_date = var("backfill_date", modules.datetime.date.today() - modules.datetime.timedelta(days=3)) %}
+-- backfill_date can be set via --vars for manual overrides; otherwise defaults to 7-day healing window
+-- to account for late-arriving data from the Hyperliquid stats API (txn counts, open interest, etc.)
+{% set backfill_date = var("backfill_date", None) %}
 
 with perp_volume_data as (
     select date, sum(trading_volume) as perp_volume, chain
@@ -278,6 +279,7 @@ left join chain_spot_volume_data using(date)
 left join protocol_datahub_data using(date)
 left join hip3_data using(date)
 where true
-{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+-- 7-day healing window: Hyperliquid's daily_trades_by_coin API can be delayed, causing NULL perp_txns
+{{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=7) }}
 and date_spine.date < to_date(sysdate())
 qualify row_number() over (partition by date_spine.date order by date_spine.date) = 1
