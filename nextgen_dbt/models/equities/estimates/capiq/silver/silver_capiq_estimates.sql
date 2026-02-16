@@ -1,11 +1,10 @@
 {{
     config(
-        materialized="incremental",
-        unique_key=["unique_id"],
-        incremental_strategy="merge",
+        materialized="table",
         cluster_by=["cik", "estimate_date"],
         database="SILVER",
         schema="CAPIQ",
+        snowflake_warehouse="EQUITIES_XL",
         tags=["nextgen_equities"]
     )
 }}
@@ -69,9 +68,6 @@ with source_data as (
     where ti.primaryflag = 1  -- Primary trading item only
       and ec.primaryparentconsolflag = 1  -- Primary parent consolidated
       and ep.periodtypeid in (1, 2)  -- Annual and Quarterly only (skip NTM, LTM, etc.)
-    {% if is_incremental() %}
-      and en.effectivedate >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
-    {% endif %}
 ),
 
 -- Company info with CIK
@@ -163,8 +159,8 @@ enriched as (
             when di.dataitemname like '% Consensus Median' then 'MEDIAN'
             when di.dataitemname like '% Consensus High' then 'HIGH'
             when di.dataitemname like '% Consensus Low' then 'LOW'
-            when di.dataitemname like '% - # of Estimates' then 'NUM_ESTIMATES'
-            when di.dataitemname like '% - Standard Deviation' then 'STD_DEV'
+            when di.dataitemname like '% - # of Estimates%' then 'NUM_ESTIMATES'
+            when di.dataitemname like '% - Standard Deviation%' then 'STD_DEV'
             else 'OTHER'
         end as statistic_type,
 
@@ -187,6 +183,9 @@ enriched as (
 ),
 
 -- Pivot to wide format
+-- NOTE: currency and scale use conditional aggregation from the MEAN row because
+-- # of Estimates rows have NULL currency and different scale (Absolute),
+-- which would create separate groups and leave num_analysts always NULL.
 pivoted as (
     select
         -- Group by keys
@@ -204,8 +203,10 @@ pivoted as (
         date(effective_date) as estimate_date,
         date(to_date) as estimate_end_date,
         case when to_date > current_timestamp() then true else false end as is_current,
-        currency,
-        scale,
+
+        -- Currency/scale from MEAN row (# of Estimates has NULL currency and Absolute scale)
+        max(case when statistic_type = 'MEAN' then currency end) as currency,
+        max(case when statistic_type = 'MEAN' then scale end) as scale,
 
         -- Pivoted values
         max(case when statistic_type = 'MEAN' then data_item_value end) as value_mean,
@@ -232,9 +233,7 @@ pivoted as (
         date(advance_date),
         date(effective_date),
         date(to_date),
-        case when to_date > current_timestamp() then true else false end,
-        currency,
-        scale
+        case when to_date > current_timestamp() then true else false end
 ),
 
 -- Add computed fields and identify final estimates
@@ -333,9 +332,3 @@ select
     current_timestamp() as updated_at
 
 from with_computed
-
-{% if is_incremental() %}
-where unique_id not in (
-    select unique_id from {{ this }}
-)
-{% endif %}

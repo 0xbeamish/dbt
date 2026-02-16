@@ -5,7 +5,7 @@
         incremental_strategy="merge",
         cluster_by=["cik", "period_end_date"],
         database="SILVER",
-        snowflake_warehouse="SOLANA_2XLG",
+        snowflake_warehouse="EQUITIES_XL",
         schema="CAPIQ",
         tags=["nextgen_equities"]
     )
@@ -35,9 +35,9 @@ with source_data as (
         fi.accessionnumber as accession_number,
         fi.formtype as form_type,
         fi.restatementtypeid as restatement_type_id
-    from {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINANCIALDATA') }} fd
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINPERIOD') }} fp on fd.financialperiodid = fp.financialperiodid
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQFININSTANCE') }} fi on fp.financialperiodid = fi.financialperiodid
+    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINANCIALDATA') }} fd
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINPERIOD') }} fp on fd.financialperiodid = fp.financialperiodid
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQFININSTANCE') }} fi on fp.financialperiodid = fi.financialperiodid
     where fi.latestforfinancialperiodflag = 1
       and fi.formtype in ('10-K', '10-K/A', '10-K405', '10KSB', '10KSB/A', '20-F', '20-F/A', 'K', 'Annual',
                           '10-Q', '10-Q/A', '10QSB', '10QSB/A', '6-K', 'Q', 'Quarterly',
@@ -61,12 +61,12 @@ data_items as (
 
 period_types as (
     select periodtypeid, periodtypename, periodtypeabbreviation
-    from {{ source('SPG_CLONE_XPRESSFEED', 'CIQPERIODTYPE') }}
+    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQPERIODTYPE') }}
 ),
 
 unit_types as (
     select unittypeid, unittypename, unittypevalue
-    from {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINUNITTYPE') }}
+    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINUNITTYPE') }}
 ),
 
 currencies as (
@@ -76,7 +76,7 @@ currencies as (
 
 restatement_types as (
     select restatementtypeid, restatementtypename
-    from {{ source('SPG_CLONE_XPRESSFEED', 'CIQRESTATEMENTTYPE') }}
+    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQRESTATEMENTTYPE') }}
 ),
 
 display_info as (
@@ -96,9 +96,9 @@ display_info as (
             when dt.descriptivedisplaytypename like '%Capitalization%' then 'CAP'
             else 'OTHER'
         end as statement_type
-    from {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINDATAITEMDISPLAY') }} did
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINDISPLAYTYPE') }} dt on did.displaytypeid = dt.displaytypeid
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINDISPLAYSECTION') }} ds on did.displaysectionid = ds.displaysectionid
+    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINDATAITEMDISPLAY') }} did
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINDISPLAYTYPE') }} dt on did.displaytypeid = dt.displaytypeid
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINDISPLAYSECTION') }} ds on did.displaysectionid = ds.displaysectionid
     where dt.displaytypeid in (35, 37, 39, 41, 42, 43)
     qualify row_number() over (partition by did.dataitemid order by dt.displaytypeid) = 1
 ),
@@ -163,7 +163,7 @@ va_parameters as (
 va_companies as (
     select vc.vacompanyid, vc.companyid, vc.fiscalyearendmonth, vc.basecurrency, sym.symbolvalue as cik
     from {{ source('SPGLOBAL_XPRESSFEED', 'VACOMPANY') }} vc
-    left join {{ source('SPG_CLONE_XPRESSFEED', 'CIQSYMBOL') }} sym
+    left join {{ source('SPGLOBAL_XPRESSFEED', 'CIQSYMBOL') }} sym
         on vc.companyid = sym.relatedcompanyid and sym.symboltypeid = 21
 ),
 
@@ -262,11 +262,11 @@ segment_source_data as (
         fc.financialinstanceid, fc.currencyid,
         fi.periodenddate, fi.filingdate, fi.accessionnumber, fi.formtype, fi.restatementtypeid,
         fp.periodtypeid, fp.fiscalyear, fp.fiscalquarter
-    from {{ source('SPG_CLONE_XPRESSFEED', 'CIQSEGCOLLECTIONASRPTDDATA') }} d
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQSEGMENT') }} s on d.segmentid = s.segmentid
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINCOLLECTION') }} fc on d.financialcollectionid = fc.financialcollectionid
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQFININSTANCE') }} fi on fc.financialinstanceid = fi.financialinstanceid
-    inner join {{ source('SPG_CLONE_XPRESSFEED', 'CIQFINPERIOD') }} fp on fi.financialperiodid = fp.financialperiodid
+    from {{ source('SPGLOBAL_XPRESSFEED', 'CIQSEGCOLLECTIONASRPTDDATA') }} d
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQSEGMENT') }} s on d.segmentid = s.segmentid
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINCOLLECTION') }} fc on d.financialcollectionid = fc.financialcollectionid
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQFININSTANCE') }} fi on fc.financialinstanceid = fi.financialinstanceid
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQFINPERIOD') }} fp on fi.financialperiodid = fp.financialperiodid
     where fi.latestforfinancialperiodflag = 1 and s.segmenttypeid = 1
     {% if is_incremental() %}
       and fi.filingdate >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
