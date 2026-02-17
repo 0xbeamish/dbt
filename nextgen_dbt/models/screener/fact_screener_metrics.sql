@@ -40,6 +40,13 @@ select
     ltm_net_income_growth_yoy_pct,
     ltm_gross_profit_growth_yoy_pct,
 
+    -- Annualized revenue growth
+    annualized_revenue_growth,
+
+    -- Latest quarter margin metrics
+    ebitda_pct,
+    net_income_pct,
+
     -- Balance sheet data (for API to calculate market cap, EV, ratios)
     shares_outstanding,
     total_debt,
@@ -76,6 +83,13 @@ select
     ltm_ebitda_growth_yoy_pct,
     ltm_net_income_growth_yoy_pct,
     ltm_gross_profit_growth_yoy_pct,
+
+    -- Annualized revenue growth (not applicable for tokens)
+    annualized_revenue_growth,
+
+    -- Latest quarter margin metrics (not applicable for tokens)
+    ebitda_pct,
+    net_income_pct,
 
     -- Balance sheet data (not applicable for tokens)
     shares_outstanding,

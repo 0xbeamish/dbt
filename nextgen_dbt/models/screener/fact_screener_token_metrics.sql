@@ -93,6 +93,13 @@ select
     null::float as ltm_net_income_growth_yoy_pct,
     null::float as ltm_gross_profit_growth_yoy_pct,
 
+    -- Annualized revenue growth (not applicable for tokens)
+    null::float as annualized_revenue_growth,
+
+    -- Latest quarter margin metrics (not applicable for tokens)
+    null::float as ebitda_pct,
+    null::float as net_income_pct,
+
     -- Balance sheet data (not applicable for tokens)
     null::float as shares_outstanding,
     null::float as total_debt,

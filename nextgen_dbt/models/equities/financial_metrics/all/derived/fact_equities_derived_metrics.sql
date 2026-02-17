@@ -124,7 +124,11 @@ with companies as (
         lag(ltm_gross_profit, 4) over (
             partition by ticker
             order by fiscal_year, fiscal_period_order
-        ) as prior_ltm_gross_profit
+        ) as prior_ltm_gross_profit,
+        lag(quarterly_revenue, 4) over (
+            partition by ticker
+            order by fiscal_year, fiscal_period_order
+        ) as prior_quarterly_revenue
     from ltm_calculations
     where quarters_count = 4
 )
@@ -168,7 +172,27 @@ with companies as (
             when prior_ltm_gross_profit is not null and prior_ltm_gross_profit != 0
             then (ltm_gross_profit - prior_ltm_gross_profit) / abs(prior_ltm_gross_profit)
             else null
-        end as ltm_gross_profit_growth_yoy_pct
+        end as ltm_gross_profit_growth_yoy_pct,
+
+        -- Annualized revenue growth (current quarter vs same quarter last year)
+        case
+            when prior_quarterly_revenue is not null and prior_quarterly_revenue != 0
+            then (quarterly_revenue - prior_quarterly_revenue) / abs(prior_quarterly_revenue)
+            else null
+        end as annualized_revenue_growth,
+
+        -- Latest quarter margins
+        case
+            when quarterly_revenue is not null and quarterly_revenue != 0
+            then quarterly_ebitda / quarterly_revenue
+            else null
+        end as latest_quarter_ebitda_pct,
+
+        case
+            when quarterly_revenue is not null and quarterly_revenue != 0
+            then quarterly_net_income / quarterly_revenue
+            else null
+        end as latest_quarter_net_income_pct
 
     from ltm_with_prior
     qualify row_number() over (
@@ -219,6 +243,21 @@ with companies as (
     union all
     select 'ltm_gross_profit_growth_yoy_pct', 'LTM Gross Profit Growth YoY %', ticker, ltm_gross_profit_growth_yoy_pct, metric_date, 'percentage'
     from latest_metrics where ltm_gross_profit_growth_yoy_pct is not null
+
+    union all
+
+    -- Annualized revenue growth
+    select 'annualized_revenue_growth', 'Annualized Revenue Growth %', ticker, annualized_revenue_growth, metric_date, 'percentage'
+    from latest_metrics where annualized_revenue_growth is not null
+
+    union all
+
+    -- Latest quarter margin metrics
+    select 'ebitda_pct', 'EBITDA Margin %', ticker, latest_quarter_ebitda_pct, metric_date, 'percentage'
+    from latest_metrics where latest_quarter_ebitda_pct is not null
+    union all
+    select 'net_income_pct', 'Net Income Margin %', ticker, latest_quarter_net_income_pct, metric_date, 'percentage'
+    from latest_metrics where latest_quarter_net_income_pct is not null
 )
 
 select

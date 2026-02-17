@@ -28,7 +28,9 @@ with companies as (
     where metric_key in (
         'ltm_revenue', 'ltm_ebitda', 'ltm_net_income', 'ltm_gross_profit',
         'annualized_revenue', 'annualized_ebitda', 'annualized_net_income', 'annualized_gross_profit',
-        'ltm_revenue_growth_yoy_pct', 'ltm_ebitda_growth_yoy_pct', 'ltm_net_income_growth_yoy_pct', 'ltm_gross_profit_growth_yoy_pct'
+        'ltm_revenue_growth_yoy_pct', 'ltm_ebitda_growth_yoy_pct', 'ltm_net_income_growth_yoy_pct', 'ltm_gross_profit_growth_yoy_pct',
+        'annualized_revenue_growth',
+        'ebitda_pct', 'net_income_pct'
     )
 )
 , financial_metrics as (
@@ -84,6 +86,11 @@ with companies as (
         max(case when metric_key = 'ltm_ebitda_growth_yoy_pct' then value end) as ltm_ebitda_growth_yoy_pct,
         max(case when metric_key = 'ltm_net_income_growth_yoy_pct' then value end) as ltm_net_income_growth_yoy_pct,
         max(case when metric_key = 'ltm_gross_profit_growth_yoy_pct' then value end) as ltm_gross_profit_growth_yoy_pct,
+        -- Annualized revenue growth
+        max(case when metric_key = 'annualized_revenue_growth' then value end) as annualized_revenue_growth,
+        -- Latest quarter margin metrics
+        max(case when metric_key = 'ebitda_pct' then value end) as ebitda_pct,
+        max(case when metric_key = 'net_income_pct' then value end) as net_income_pct,
         max(metric_date) as metric_date
     from all_metrics
     group by ticker
@@ -106,6 +113,11 @@ with companies as (
         p.ltm_ebitda_growth_yoy_pct,
         p.ltm_net_income_growth_yoy_pct,
         p.ltm_gross_profit_growth_yoy_pct,
+        -- Annualized revenue growth
+        p.annualized_revenue_growth,
+        -- Latest quarter margin metrics
+        p.ebitda_pct,
+        p.net_income_pct,
         p.metric_date,
         -- Balance sheet data
         fm.shares_outstanding,
@@ -116,7 +128,7 @@ with companies as (
 )
 , final as (
 select
-    'equity-' || lower(p.ticker) as asset_id,
+    'eq-' || lower(p.ticker) as asset_id,
     null as artemis_id,
     p.ticker,
     null as coingecko_id,
@@ -140,6 +152,13 @@ select
     p.ltm_ebitda_growth_yoy_pct,
     p.ltm_net_income_growth_yoy_pct,
     p.ltm_gross_profit_growth_yoy_pct,
+
+    -- Annualized revenue growth
+    p.annualized_revenue_growth,
+
+    -- Latest quarter margin metrics
+    p.ebitda_pct,
+    p.net_income_pct,
 
     -- Balance sheet data (for API to calculate EV)
     p.shares_outstanding,
