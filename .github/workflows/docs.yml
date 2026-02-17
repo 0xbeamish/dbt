@@ -56,6 +56,25 @@ jobs:
           mkdir -p generated_dbt_docs
           mv "target/index.html" "target/manifest.json" "target/catalog.json" "target/partial_parse.msgpack" generated_dbt_docs
 
+      - name: Resolve Slack user ID
+        id: resolveSlackUser
+        if: failure() && steps.generateDocs.outcome == 'failure'
+        env:
+          ACTOR: ${{ github.actor }}
+        run: |
+          pip install "artemis-python-tools @ git+https://github.com/Artemis-xyz/artemis-python-tools.git@main"
+          SLACK_ID=$(python -c "
+          from artemis_python_tools.constants import github_username_to_slack_mapping
+          import os
+          actor = os.environ['ACTOR']
+          print(github_username_to_slack_mapping.get(actor, ''))
+          ")
+          if [ -n "$SLACK_ID" ]; then
+            echo "mention=<@${SLACK_ID}>" >> "$GITHUB_OUTPUT"
+          else
+            echo "mention=\`${ACTOR}\`" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Send Slack Alert
         if: failure() && steps.generateDocs.outcome == 'failure'
         uses: slackapi/slack-github-action@v2.1.0
@@ -73,7 +92,7 @@ jobs:
               - type: "section"
                 text:
                   type: "mrkdwn"
-                  text: "- <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Failed Run>\n - <${{ github.event.pull_request.html_url || github.event.head_commit.url }}|PR>\n - This PR was opened by `${{ github.actor }}`"
+                  text: "- <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Failed Run>\n - <${{ github.event.pull_request.html_url || github.event.head_commit.url }}|PR>\n - This PR was opened by ${{ steps.resolveSlackUser.outputs.mention }}"
 
       - name: Push to Github Pages repo
         uses: cpina/github-action-push-to-another-repository@v1.7.2
