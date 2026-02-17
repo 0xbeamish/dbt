@@ -1,13 +1,5 @@
 sources:
 
-# ALEO
-  - name: ALEO_FLIPSIDE
-    schema: core
-    database: aleo_flipside
-    tables:
-      - name: fact_transactions
-      - name: fact_blocks
-
 # APTOS
 
   - name: APTOS_FLIPSIDE
