@@ -16,4 +16,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from bitcoin.core.ez_metrics_by_etf
+from bitcoin.prod_core.ez_metrics_by_etf

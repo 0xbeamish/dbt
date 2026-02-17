@@ -16,4 +16,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from ripple.core.ez_metrics_by_etf
+from ripple.prod_core.ez_metrics_by_etf
