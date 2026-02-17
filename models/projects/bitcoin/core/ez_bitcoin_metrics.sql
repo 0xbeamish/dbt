@@ -48,16 +48,28 @@ with
     artemis_tvl AS ({{ get_artemis_tvl_for_chain("bitcoin") }}),
     github_data as ({{ get_github_metrics("bitcoin") }}),
     rolling_metrics as ({{ get_rolling_active_address_metrics("bitcoin") }}),
-    etf_metrics as (
+    onchain_etf_metrics as (
         SELECT
             date,
-            sum(net_etf_flow_native) as net_etf_flow_native,
-            sum(net_etf_flow) as net_etf_flow,
-            sum(cumulative_etf_flow_native) as cumulative_etf_flow_native,
-            sum(cumulative_etf_flow) as cumulative_etf_flow
+            sum(net_etf_flow_native) as onchain_etf_flow_native,
+            sum(net_etf_flow) as onchain_etf_flow,
+            sum(cumulative_etf_flow_native) as onchain_cumulative_etf_flow_native,
+            sum(cumulative_etf_flow) as onchain_cumulative_etf_flow
         FROM {{ ref("ez_bitcoin_etf_metrics") }}
         GROUP BY 1
-    ), 
+    ),
+    coinglass_etf_metrics as (
+        SELECT
+            date,
+            SUM(etf_flows) as etf_flows,
+            SUM(etf_flows_native) as etf_flows_native,
+            SUM(etf_aum) as etf_aum,
+            SUM(etf_aum_native) as etf_aum_native,
+            SUM(etf_spot_volume) as etf_spot_volume
+        FROM {{ ref("agg_coinglass_etf_metrics_by_ticker") }}
+        WHERE asset = 'bitcoin'
+        GROUP BY date
+    ),
     bitcoin_dex_volumes as (
         SELECT
             date,
@@ -93,7 +105,7 @@ with
     , date_spine as (
         {{ custom_date_spine(ctes_list=[
                 'fundamental_data', 'price_data', 'artemis_tvl', 'github_data',
-                'rolling_metrics', 'etf_metrics', 'bitcoin_dex_volumes',
+                'rolling_metrics', 'onchain_etf_metrics', 'coinglass_etf_metrics', 'bitcoin_dex_volumes',
                 'net_emissions_holder_revenue', 'hashrate_data'
             ]
         ) }}
@@ -144,11 +156,19 @@ select
     , weekly_developers_core_ecosystem
     , weekly_developers_sub_ecosystem
     
-    --ETF Data
-    , net_etf_flow_native
-    , net_etf_flow
-    , cumulative_etf_flow_native
-    , cumulative_etf_flow
+    --ETF Data (Onchain tracking)
+    , onchain_etf_flow_native
+    , onchain_etf_flow
+    , onchain_cumulative_etf_flow_native
+    , onchain_cumulative_etf_flow
+
+    --ETF Data (Coinglass API - issuer reported)
+    , etf_flows
+    , etf_flows_native
+    , etf_aum
+    , etf_aum_native
+    , etf_aum / nullif(market_cap, 0) as etf_aum_to_mcap
+    , etf_spot_volume
 
     -- Bespoke Metrics
     , nmt.token_holder_value_accrual
@@ -167,7 +187,8 @@ left join price_data using (date)
 left join artemis_tvl using (date)
 left join github_data using (date)
 left join rolling_metrics using (date)
-left join etf_metrics using (date)
+left join onchain_etf_metrics using (date)
+left join coinglass_etf_metrics using (date)
 left join bitcoin_dex_volumes using (date)
 left join net_emissions_holder_revenue nmt using (date)
 left join hashrate_data using (date)

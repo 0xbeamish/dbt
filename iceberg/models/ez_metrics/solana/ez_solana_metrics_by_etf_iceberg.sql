@@ -1,0 +1,19 @@
+{{
+  config(
+    materialized="table",
+    table_format="iceberg",
+    database="ARTEMIS_ICEBERG",
+    schema="SOLANA",
+    external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+    alias="EZ_METRICS_BY_ETF",
+    post_hook = "{{ merge_tags_dict({
+      'duckdb': 'true',
+      'order_by': 'date, etf'
+    }) }}"
+  )
+}}
+
+select
+  * exclude(date),
+  date::timestamp_ntz(6) as date
+from solana.core.ez_metrics_by_etf

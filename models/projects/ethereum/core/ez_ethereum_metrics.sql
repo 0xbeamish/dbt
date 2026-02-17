@@ -66,15 +66,26 @@ WITH
             , submitters
         FROM {{ ref("fact_ethereum_da_metrics") }}
     )
-    , etf_metrics AS (
+    , onchain_etf_metrics AS (
         SELECT
             date
-            , SUM(net_etf_flow_native) AS net_etf_flow_native
-            , SUM(net_etf_flow) AS net_etf_flow
-            , SUM(cumulative_etf_flow_native) AS cumulative_etf_flow_native
-            , SUM(cumulative_etf_flow) AS cumulative_etf_flow
+            , SUM(net_etf_flow_native) AS onchain_etf_flow_native
+            , SUM(net_etf_flow) AS onchain_etf_flow
+            , SUM(cumulative_etf_flow_native) AS onchain_cumulative_etf_flow_native
+            , SUM(cumulative_etf_flow) AS onchain_cumulative_etf_flow
         FROM {{ ref("ez_ethereum_etf_metrics") }}
         GROUP BY 1
+    )
+    , coinglass_etf_metrics AS (
+        SELECT
+            date,
+            SUM(etf_flows) as etf_flows,
+            SUM(etf_flows_native) as etf_flows_native,
+            SUM(etf_aum) as etf_aum,
+            SUM(etf_aum_native) as etf_aum_native
+        FROM {{ ref("agg_coinglass_etf_metrics_by_ticker") }}
+        WHERE asset = 'ethereum'
+        GROUP BY date
     )
     , ethereum_dex_volumes AS (
         SELECT 
@@ -277,11 +288,18 @@ select
     , stablecoin_data.p2p_stablecoin_dau
     , stablecoin_data.p2p_stablecoin_transfer_volume
 
-    -- ETF Data
-    , etf_metrics.net_etf_flow_native
-    , etf_metrics.net_etf_flow
-    , etf_metrics.cumulative_etf_flow_native
-    , etf_metrics.cumulative_etf_flow
+    -- ETF Data (Onchain tracking)
+    , onchain_etf_metrics.onchain_etf_flow_native
+    , onchain_etf_metrics.onchain_etf_flow
+    , onchain_etf_metrics.onchain_cumulative_etf_flow_native
+    , onchain_etf_metrics.onchain_cumulative_etf_flow
+
+    -- ETF Data (Coinglass API - issuer reported)
+    , coinglass_etf_metrics.etf_flows
+    , coinglass_etf_metrics.etf_flows_native
+    , coinglass_etf_metrics.etf_aum
+    , coinglass_etf_metrics.etf_aum_native
+    , coinglass_etf_metrics.etf_aum / nullif(market_data.market_cap, 0) as etf_aum_to_mcap
 
     -- Supply Data
     , block_rewards_data.block_rewards_native AS gross_emissions_native
@@ -328,7 +346,8 @@ LEFT JOIN nft_metrics USING (date)
 LEFT JOIN p2p_metrics USING (date)
 LEFT JOIN rolling_metrics USING (date)
 LEFT JOIN da_metrics USING (date)
-LEFT JOIN etf_metrics USING (date)
+LEFT JOIN onchain_etf_metrics USING (date)
+LEFT JOIN coinglass_etf_metrics USING (date)
 LEFT JOIN ethereum_dex_volumes USING (date)
 LEFT JOIN block_rewards_data USING (date)
 LEFT JOIN eth_supply USING (date)

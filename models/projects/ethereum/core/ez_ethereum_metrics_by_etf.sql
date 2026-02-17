@@ -1,0 +1,21 @@
+{{
+    config(
+        materialized="view",
+        snowflake_warehouse="ETHEREUM",
+        database="ethereum",
+        schema="core",
+        alias="ez_metrics_by_etf",
+        tags=["ez_metrics"],
+    )
+}}
+
+select
+    date
+    , ticker as etf
+    , etf_flows_native
+    , etf_flows
+    , etf_cumulative_flow
+    , etf_aum_native
+    , etf_aum
+from {{ ref('agg_coinglass_etf_metrics_by_ticker') }}
+where asset = 'ethereum'

@@ -39,6 +39,17 @@ WITH
     , nft_metrics AS ({{ get_nft_metrics("solana") }})
     , p2p_metrics AS ({{ get_p2p_metrics("solana") }})
     , rolling_metrics AS ({{ get_rolling_active_address_metrics("solana") }})
+    , coinglass_etf_metrics AS (
+        SELECT
+            date,
+            SUM(etf_flows) as etf_flows,
+            SUM(etf_flows_native) as etf_flows_native,
+            SUM(etf_aum) as etf_aum,
+            SUM(etf_aum_native) as etf_aum_native
+        FROM {{ ref("agg_coinglass_etf_metrics_by_ticker") }}
+        WHERE asset = 'solana'
+        GROUP BY date
+    )
     , fundamental_usage AS (
         SELECT
             date,
@@ -250,6 +261,13 @@ SELECT
     , stablecoin_data.p2p_stablecoin_transfer_volume
     , rpv_data.real_payment_volume as real_payment_volume
 
+    -- ETF Data (Coinglass API - issuer reported)
+    , coinglass_etf_metrics.etf_flows
+    , coinglass_etf_metrics.etf_flows_native
+    , coinglass_etf_metrics.etf_aum
+    , coinglass_etf_metrics.etf_aum_native
+    , coinglass_etf_metrics.etf_aum / nullif(market_data.market_cap, 0) as etf_aum_to_mcap
+
     -- Supply Data
     , issuance_data.issuance AS gross_emissions_native
     , issuance_data.issuance * market_data.price AS gross_emissions
@@ -292,6 +310,7 @@ LEFT JOIN issuance_data USING (date)
 LEFT JOIN nft_metrics USING (date)
 LEFT JOIN p2p_metrics USING (date)
 LEFT JOIN rolling_metrics USING (date)
+LEFT JOIN coinglass_etf_metrics USING (date)
 LEFT JOIN solana_dex_volumes USING (date)
 LEFT JOIN jito_tips USING (date)
 LEFT JOIN supply_data USING (date)

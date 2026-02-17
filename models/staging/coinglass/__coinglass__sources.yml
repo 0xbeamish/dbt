@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    description: "Coinglass ETF data landing tables"
+    tables:
+      - name: raw_coinglass_bitcoin_etf_history_by_issuer
+        description: "Per-issuer Bitcoin ETF historical data (6,655+ records across 19 ETFs with holdings, flows, premium/discount)"
+
+      - name: raw_coinglass_ethereum_etf_history_by_issuer
+        description: "Per-issuer Ethereum ETF historical data with eth_holdings, net_assets, premium/discount"
+
+      - name: raw_coinglass_bitcoin_etf_price_history
+        description: "Per-issuer Bitcoin ETF daily OHLCV price history (open, high, low, close, volume)"
+
+      - name: raw_coinglass_ethereum_etf_price_history
+        description: "Per-issuer Ethereum ETF daily OHLCV price history (open, high, low, close, volume)"
+
+      - name: raw_coinglass_bitcoin_etf_flow_history
+        description: "Bitcoin ETF daily flow history (533 days) with per-issuer flows"
+
+      - name: raw_coinglass_ethereum_etf_flow_history
+        description: "Ethereum ETF daily flow history (395 days) with per-issuer flows"
+
+      - name: raw_coinglass_xrp_etf_flow_history
+        description: "XRP ETF daily flow history (54+ days) with per-issuer flows"
+
+      - name: raw_coinglass_solana_etf_flow_history
+        description: "Solana ETF daily flow history (12+ days) with per-issuer flows"

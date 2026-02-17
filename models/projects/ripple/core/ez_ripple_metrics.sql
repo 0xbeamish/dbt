@@ -36,12 +36,24 @@ with
             circulating_supply
         from {{ ref("fact_ripple_supply_data") }}
     )
+    , coinglass_etf_metrics as (
+        select
+            date,
+            sum(etf_flows) as etf_flows,
+            sum(etf_flows_native) as etf_flows_native,
+            sum(etf_aum) as etf_aum,
+            sum(etf_aum_native) as etf_aum_native
+        from {{ ref("agg_coinglass_etf_metrics_by_ticker") }}
+        where asset = 'xrp'
+        group by date
+    )
     , date_spine as (
         {{ custom_date_spine(
             ctes_list=[
                 'fundamental_data',
                 'price_data',
-                'supply_data'
+                'supply_data',
+                'coinglass_etf_metrics'
             ]
         ) }}
     )
@@ -79,6 +91,13 @@ select
     , price_data.token_turnover_circulating
     , price_data.token_turnover_fdv
 
+    -- ETF Data (Coinglass API - issuer reported)
+    , coinglass_etf_metrics.etf_flows
+    , coinglass_etf_metrics.etf_flows_native
+    , coinglass_etf_metrics.etf_aum
+    , coinglass_etf_metrics.etf_aum_native
+    , coinglass_etf_metrics.etf_aum / nullif(price_data.market_cap, 0) as etf_aum_to_mcap
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -86,6 +105,7 @@ from date_spine
 left join fundamental_data using (date)
 left join price_data using (date)
 left join supply_data using (date)
+left join coinglass_etf_metrics using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

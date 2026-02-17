@@ -1,3 +1,6 @@
+-- LEGACY MODEL: This model uses onchain address-tracked ETF data.
+-- The new Coinglass-sourced ETF metrics are in ez_bitcoin_metrics_by_etf
+-- (database: bitcoin, schema: core, alias: ez_metrics_by_etf).
 {{
     config(
         materialized="view",
