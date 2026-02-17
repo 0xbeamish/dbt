@@ -6,7 +6,7 @@
         schema="LABELS",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
         alias="all_chains_gas_dau_txns_by_contract_v2",
-        partition_by=["chain", "date", "namespace"],
+        partition_by=["chain", "date"],
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
             'order_by': 'date, namespace, LEFT(contract_address, 3)',
