@@ -108,14 +108,6 @@ sources:
       - name: ez_asset_metadata
       - name: ez_prices_hourly
 
-# AXELAR
-
-  - name: AXELAR_FLIPSIDE_OSS
-    schema: core
-    database: axelar_flipside
-    tables:
-      - name: fact_transactions
-
 # BASE
 
   - name: BASE_FLIPSIDE
@@ -154,9 +146,9 @@ sources:
 
 # BITCOIN
 
-  - name: BITCOIN_FLIPSIDE_OSS
+  - name: BITCOIN_FLIPSIDE
     schema: core
-    database: BITCOIN_FLIPSIDE_OSS
+    database: BITCOIN_FLIPSIDE
     tables:
       - name: fact_blocks
       - name: fact_inputs
@@ -288,29 +280,6 @@ sources:
       - name: ez_prices_hourly
       - name: fact_hourly_token_prices
 
-# FLOW
-
-  - name: FLOW_FLIPSIDE_OSS
-    schema: core
-    database: flow_flipside
-    tables:
-      - name: fact_events
-      - name: fact_transactions
-
-# GNOSIS
-  - name: GNOSIS_FLIPSIDE_OSS
-    schema: core
-    database: gnosis_flipside
-    tables:
-      - name: dim_contracts
-      - name: ez_decoded_event_logs
-      - name: ez_native_transfers
-      - name: ez_token_transfers
-      - name: fact_blocks
-      - name: fact_event_logs
-      - name: fact_traces
-      - name: fact_transactions
-
 # KAIA
   - name: KAIA_DUNE
     schema: KAIA
@@ -319,13 +288,6 @@ sources:
       - name: transactions
       - name: blocks
       - name: traces
-
-# Movement
-  - name: MOVEMENT_FLIPSIDE_OSS
-    schema: CORE
-    database: MOVEMENT_FLIPSIDE_OSS
-    tables:
-    - name: fact_transactions
 
 # NEAR
   - name: NEAR_FLIPSIDE

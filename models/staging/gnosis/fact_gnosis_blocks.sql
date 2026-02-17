@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="block_number") }}
+{{ config(materialized="incremental", unique_key="block_number", enabled=false) }}
 select
     block_number,
     block_timestamp,

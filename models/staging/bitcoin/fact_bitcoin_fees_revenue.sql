@@ -6,7 +6,7 @@ with
             sum(fee) as gas,
             0 as revenue,
             'bitcoin' as chain
-        from {{ source('BITCOIN_FLIPSIDE_OSS', 'fact_transactions') }}
+        from {{ source('BITCOIN_FLIPSIDE', 'fact_transactions') }}
         where date < to_date(sysdate())
         group by date
     )

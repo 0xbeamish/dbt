@@ -5,6 +5,7 @@
         database="chainlink",
         schema="raw",
         alias="fact_gnosis_ocr_reward_transmission_logs",
+        enabled=false,
     )
 }}
 

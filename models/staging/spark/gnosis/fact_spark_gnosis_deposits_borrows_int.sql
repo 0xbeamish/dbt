@@ -3,6 +3,7 @@
         materialized="incremental",
         unique_key = ["date", "reserve"],
         snowflake_warehouse="SPARK",
+        enabled=false,
     )
 }}
 

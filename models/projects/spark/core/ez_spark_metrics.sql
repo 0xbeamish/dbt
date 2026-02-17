@@ -23,7 +23,6 @@ with
             dbt_utils.union_relations(
                 relations=[
                     ref("fact_spark_ethereum_deposits_borrows_lender_revenue"),
-                    ref("fact_spark_gnosis_deposits_borrows_lender_revenue"),
                 ],
             )
         }}

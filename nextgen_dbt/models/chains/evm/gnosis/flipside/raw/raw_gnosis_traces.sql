@@ -12,7 +12,8 @@
     ],
     merge_exclude_columns=["tx_hash", "trace_index", "ingested_at"],
     database="RAW",
-    schema="GNOSIS"
+    schema="GNOSIS",
+    enabled=false,
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

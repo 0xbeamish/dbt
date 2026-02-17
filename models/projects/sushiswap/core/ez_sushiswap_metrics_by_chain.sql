@@ -17,7 +17,6 @@ with trading_volume_by_pool as (
                 ref("fact_sushiswap_v2_avalanche_trading_vol_fees_traders_by_pool"),
                 ref("fact_sushiswap_v2_bsc_trading_vol_fees_traders_by_pool"),
                 ref("fact_sushiswap_v2_ethereum_trading_vol_fees_traders_by_pool"),
-                ref("fact_sushiswap_v2_gnosis_trading_vol_fees_traders_by_pool"),
                 ref("fact_sushiswap_v2_polygon_trading_vol_fees_traders_by_pool"),
             ],
         )
@@ -39,7 +38,6 @@ with trading_volume_by_pool as (
     {{
         dbt_utils.union_relations(
             relations=[
-                ref("fact_sushiswap_v2_gnosis_tvl_by_pool"),
                 ref("fact_sushiswap_v2_ethereum_tvl_by_pool"),
                 ref("fact_sushiswap_v2_bsc_tvl_by_pool"),
                 ref("fact_sushiswap_v2_avalanche_tvl_by_pool"),
@@ -117,7 +115,7 @@ select
     --Fee Allocation
     , cashflow_metrics.service_fee_allocation as lp_fee_allocation
     , cashflow_metrics.staking_fee_allocation as staking_fee_allocation
-    
+
     --Financial Statement
     , 0 as revenue_native
     , 0 as revenue

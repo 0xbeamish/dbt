@@ -3,6 +3,7 @@
         materialized="incremental",
         unique_key=["date"],
         snowflake_warehouse="GNOSIS",
+        enabled=false,
     )
 }}
 

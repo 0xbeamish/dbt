@@ -4,7 +4,8 @@
         snowflake_warehouse='BALANCER',
         database='BALANCER',
         schema='raw',
-        alias='fact_balancer_v2_gnosis_PoolBalanceChanged_evt'
+        alias='fact_balancer_v2_gnosis_PoolBalanceChanged_evt',
+        enabled=false,
     )
 }}
 

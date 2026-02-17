@@ -23,7 +23,8 @@ with base as (
         UNION ALL
         SELECT * FROM {{ref("fact_aave_v3_ethereum_deposits_borrows_lender_revenue")}}
         UNION ALL
-        SELECT * FROM {{ref("fact_aave_v3_gnosis_deposits_borrows_lender_revenue")}}
+        -- Preserving history after deprecating Gnosis on 2/17/26
+        SELECT * FROM AAVE.PROD_RAW.fact_v3_gnosis_deposits_borrows_lender_revenue
         UNION ALL
         SELECT * FROM {{ref("fact_aave_v3_optimism_deposits_borrows_lender_revenue")}}
         UNION ALL

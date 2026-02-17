@@ -17,7 +17,6 @@ with
                     ref("fact_sushiswap_v2_avalanche_dex_swaps"),
                     ref("fact_sushiswap_v2_bsc_dex_swaps"),
                     ref("fact_sushiswap_v2_ethereum_dex_swaps"),
-                    ref("fact_sushiswap_v2_gnosis_dex_swaps"),
                     ref("fact_sushiswap_v2_polygon_dex_swaps"),
                 ],
             )

@@ -1,4 +1,4 @@
-{{ config(  
+{{ config(
     materialized= "table",
     snowflake_warehouse="LAYERZERO"
 ) }}
@@ -21,8 +21,6 @@ with agg as (
                 ref('fact_layerzero_optimism_dvn_fees'),
                 ref('fact_layerzero_polygon_executor_fees'),
                 ref('fact_layerzero_polygon_dvn_fees'),
-                ref('fact_layerzero_gnosis_executor_fees'),
-                ref('fact_layerzero_gnosis_dvn_fees'),
             ]
         )
     }}

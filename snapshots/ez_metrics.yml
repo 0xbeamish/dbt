@@ -168,12 +168,6 @@ snapshots:
       <<: *common_config
       database: avantis
 
-  - name: ez_axelar_metrics_snapshot
-    relation: ref('ez_axelar_metrics')
-    config:
-      <<: *common_config
-      database: axelar
-
   - name: ez_babylon_metrics_snapshot
     relation: ref('ez_babylon_metrics')
     config:
@@ -619,12 +613,6 @@ snapshots:
       <<: *common_config
       database: flexusd
 
-  - name: ez_flow_metrics_snapshot
-    relation: ref('ez_flow_metrics')
-    config:
-      <<: *common_config
-      database: flow
-
   - name: ez_franklin_templeton_metrics_snapshot
     relation: ref('ez_franklin_templeton_metrics')
     config:
@@ -696,18 +684,6 @@ snapshots:
     config:
       <<: *common_config
       database: gmx
-
-  - name: ez_gnosis_metrics_snapshot
-    relation: ref('ez_gnosis_metrics')
-    config:
-      <<: *common_config
-      database: gnosis
-
-  - name: ez_gnosispay_metrics_snapshot
-    relation: ref('ez_gnosispay_metrics')
-    config:
-      <<: *common_config
-      database: gnosispay
 
   - name: ez_goldfinch_metrics_snapshot
     relation: ref('ez_goldfinch_metrics')
@@ -1032,12 +1008,6 @@ snapshots:
     config:
       <<: *common_config
       database: morpho
-
-  - name: ez_movement_metrics_snapshot
-    relation: ref('ez_movement_metrics')
-    config:
-      <<: *common_config
-      database: movement
 
   - name: ez_multiversx_metrics_snapshot
     relation: ref('ez_multiversx_metrics')
@@ -1686,7 +1656,7 @@ snapshots:
     config:
       <<: *common_config
       database: zora
-    
+
   - name: ez_zksync_metrics_snapshot
     relation: ref('ez_zksync_metrics')
     config:

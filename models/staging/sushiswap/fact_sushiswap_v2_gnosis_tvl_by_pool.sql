@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", enabled=false) }}
 
 {{
     fact_daily_uniswap_v2_fork_tvl_by_pool(

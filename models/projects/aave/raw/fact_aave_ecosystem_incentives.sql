@@ -23,8 +23,6 @@ with base as (
     UNION ALL
     SELECT * FROM {{ref("fact_aave_v3_ethereum_ecosystem_incentives")}}
     UNION ALL
-    SELECT * FROM {{ref("fact_aave_v3_gnosis_ecosystem_incentives")}}
-    UNION ALL
     SELECT * FROM {{ref("fact_aave_v3_optimism_ecosystem_incentives")}}
     UNION ALL
     SELECT * FROM {{ref("fact_aave_v2_polygon_ecosystem_incentives")}}

@@ -5,6 +5,7 @@
         database="chainlink",
         schema="raw",
         alias="dim_gnosis_price_feeds_oracle_addresses",
+        enabled=false,
     )
 }}
 

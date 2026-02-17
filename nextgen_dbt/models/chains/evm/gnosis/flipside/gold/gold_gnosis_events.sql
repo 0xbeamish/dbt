@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_GNOSIS_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_GNOSIS_SMALL', 'NEXTGEN_GNOSIS_XL')],
     database="GOLD",
-    schema="GNOSIS"
+    schema="GNOSIS",
+    enabled=false,
 ) }}
 
 -- Gold layer: Production-grade EVM events (incremental, direct from Bronze)

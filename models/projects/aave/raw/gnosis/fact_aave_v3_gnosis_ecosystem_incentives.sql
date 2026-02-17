@@ -5,6 +5,7 @@
         database="aave",
         schema="raw",
         alias="fact_v3_gnosis_ecosystem_incentives",
+        enabled=false,
     )
 }}
 

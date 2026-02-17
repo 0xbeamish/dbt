@@ -5,6 +5,7 @@
         database="aave",
         schema="raw",
         alias="fact_v3_gnosis_deposits_borrows_lender_revenue",
+        enabled=false,
     )
 }}
 

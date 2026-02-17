@@ -15,7 +15,6 @@ with unioned_swaps as (
             ref('fact_balancer_v2_arbitrum_swaps'),
             ref('fact_balancer_v2_polygon_swaps'),
             ref('fact_balancer_v2_ethereum_swaps'),
-            ref('fact_balancer_v2_gnosis_swaps')
         ]
     )
 }}

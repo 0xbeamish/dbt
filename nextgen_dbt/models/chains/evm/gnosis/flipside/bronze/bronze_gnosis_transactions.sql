@@ -12,7 +12,8 @@
     ],
     merge_exclude_columns=["transaction_hash", "ingested_at"],
     database="BRONZE",
-    schema="GNOSIS"
+    schema="GNOSIS",
+    enabled=false,
 ) }}
 
 -- Bronze layer: Normalize raw transactions + address normalization + row hashing

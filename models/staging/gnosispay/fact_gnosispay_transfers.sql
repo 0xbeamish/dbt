@@ -1,11 +1,12 @@
 {{
     config(
         materialized="table",
-        snowflake_warehouse="GNOSISPAY"
+        snowflake_warehouse="GNOSISPAY",
+        enabled=false,
     )
 }}
 
-select 
+select
     date_trunc('day', block_timestamp) as date,
     from_address,
     'EURe' as token,

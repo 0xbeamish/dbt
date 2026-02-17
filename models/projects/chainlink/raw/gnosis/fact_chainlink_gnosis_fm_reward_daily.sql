@@ -4,7 +4,8 @@
         snowflake_warehouse="CHAINLINK",
         database="chainlink",
         schema="raw",
-        alias="fact_gnosis_fm_reward_daily"
+        alias="fact_gnosis_fm_reward_daily",
+        enabled=false,
     )
 }}
 

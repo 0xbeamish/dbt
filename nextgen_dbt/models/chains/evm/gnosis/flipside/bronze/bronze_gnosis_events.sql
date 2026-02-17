@@ -12,7 +12,8 @@
     ],
     merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     database="BRONZE",
-    schema="GNOSIS"
+    schema="GNOSIS",
+    enabled=false,
 ) }}
 
 -- Bronze layer: Flipside-specific normalization for Gnosis events

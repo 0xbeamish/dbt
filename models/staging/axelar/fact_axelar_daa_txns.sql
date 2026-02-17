@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", enabled=false) }}
 select
     block_timestamp::date as date,
     count(distinct tx_from) as daa,

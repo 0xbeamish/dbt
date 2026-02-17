@@ -4,7 +4,8 @@
         snowflake_warehouse="CHAINLINK",
         database="chainlink",
         schema="raw",
-        alias="dim_gnosis_ocr_operator_admin_meta"
+        alias="dim_gnosis_ocr_operator_admin_meta",
+        enabled=false,
     )
 }}
 

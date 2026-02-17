@@ -26,7 +26,6 @@ with
                     , ref("fact_chainlink_arbitrum_ocr_reward_daily")
                     , ref("fact_chainlink_avalanche_ocr_reward_daily")
                     , ref("fact_chainlink_bsc_ocr_reward_daily")
-                    , ref("fact_chainlink_gnosis_ocr_reward_daily")
                     , ref("fact_chainlink_optimism_ocr_reward_daily")
                     , ref("fact_chainlink_polygon_ocr_reward_daily")
                 ]
@@ -49,7 +48,6 @@ with
                     , ref("fact_chainlink_arbitrum_fm_reward_daily")
                     , ref("fact_chainlink_avalanche_fm_reward_daily")
                     , ref("fact_chainlink_bsc_fm_reward_daily")
-                    , ref("fact_chainlink_gnosis_fm_reward_daily")
                     , ref("fact_chainlink_optimism_fm_reward_daily")
                     , ref("fact_chainlink_polygon_fm_reward_daily")
                 ]
@@ -136,7 +134,6 @@ with
                     , ref("fact_chainlink_arbitrum_direct_rewards_daily")
                     , ref("fact_chainlink_avalanche_direct_rewards_daily")
                     , ref("fact_chainlink_bsc_direct_rewards_daily")
-                    , ref("fact_chainlink_gnosis_direct_rewards_daily")
                     , ref("fact_chainlink_optimism_direct_rewards_daily")
                     , ref("fact_chainlink_polygon_direct_rewards_daily")
                 ]
@@ -183,7 +180,7 @@ with
     )
 
     ,issued_supply_metrics as (
-        select 
+        select
             date,
             max_supply_to_date as max_supply_native,
             total_supply as total_supply_native,
@@ -192,7 +189,7 @@ with
         from {{ ref('fact_link_issued_supply_and_float') }}
     )
 
-    
+
     , price_data as ({{ get_coingecko_metrics("chainlink") }})
     , token_holder_data as (
         select
@@ -211,10 +208,10 @@ with
             date
             , dau
         from {{ ref("fact_chainlink_dau")}}
-    ), 
-    
+    ),
+
     revenue as (
-        select 
+        select
             *
         from  {{ ref("fact_link_revenue")}}
     ),

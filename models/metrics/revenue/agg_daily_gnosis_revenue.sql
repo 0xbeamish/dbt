@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", enabled=false) }}
 with
     prices as (
         select date_trunc('day', hour) as price_date, avg(price) as price

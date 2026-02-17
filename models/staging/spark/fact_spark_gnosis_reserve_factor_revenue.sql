@@ -1,7 +1,8 @@
-{{ 
+{{
     config(
     materialized = 'table',
-    snowflake_warehouse = 'SPARK'
+    snowflake_warehouse = 'SPARK',
+    enabled=false,
     )
 }}
 

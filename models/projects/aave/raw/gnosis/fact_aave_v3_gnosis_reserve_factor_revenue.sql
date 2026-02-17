@@ -5,6 +5,7 @@
         database="aave",
         schema="raw",
         alias="fact_v3_gnosis_reserve_factor_revenue",
+        enabled=false,
     )
 }}
 

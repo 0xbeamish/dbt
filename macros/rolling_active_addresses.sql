@@ -111,7 +111,7 @@
         distinct_dates as (
             select distinct
                 block_timestamp::date as raw_date
-            from {{ source('BITCOIN_FLIPSIDE_OSS', 'fact_transactions') }}
+            from {{ source('BITCOIN_FLIPSIDE', 'fact_transactions') }}
             {% if is_incremental() %}
                 where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
             {% endif %}
@@ -120,7 +120,7 @@
             select distinct
                 block_timestamp::date as raw_date
                 , value:scriptPubKey:address::string as from_address
-            from {{ source('BITCOIN_FLIPSIDE_OSS', 'fact_transactions') }},
+            from {{ source('BITCOIN_FLIPSIDE', 'fact_transactions') }},
             lateral flatten(input => outputs)
             where from_address is not null
         ),

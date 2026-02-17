@@ -12,7 +12,8 @@
     ],
     merge_exclude_columns=["block_number", "ingested_at"],
     database="RAW",
-    schema="GNOSIS"
+    schema="GNOSIS",
+    enabled=false,
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

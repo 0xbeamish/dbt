@@ -25,7 +25,6 @@ with trading_volume_by_pool as (
                 ref("fact_sushiswap_v2_avalanche_trading_vol_fees_traders_by_pool"),
                 ref("fact_sushiswap_v2_bsc_trading_vol_fees_traders_by_pool"),
                 ref("fact_sushiswap_v2_ethereum_trading_vol_fees_traders_by_pool"),
-                ref("fact_sushiswap_v2_gnosis_trading_vol_fees_traders_by_pool"),
             ],
         )
     }}
@@ -45,7 +44,6 @@ tvl_by_pool as (
     {{
         dbt_utils.union_relations(
             relations=[
-                ref("fact_sushiswap_v2_gnosis_tvl_by_pool"),
                 ref("fact_sushiswap_v2_ethereum_tvl_by_pool"),
                 ref("fact_sushiswap_v2_bsc_tvl_by_pool"),
                 ref("fact_sushiswap_v2_avalanche_tvl_by_pool"),
@@ -97,7 +95,7 @@ tvl_data as (
 , market_metrics AS (
     {{ get_coingecko_metrics('sushi') }}
 )
-    
+
 select
     date_spine.date
     , 'sushiswap' as artemis_id

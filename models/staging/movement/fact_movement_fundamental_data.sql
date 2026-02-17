@@ -2,6 +2,7 @@
     config(
         materialized="incremental",
         snowflake_warehouse="MOVEMENT",
+        enabled=False,
     )
 }}
 

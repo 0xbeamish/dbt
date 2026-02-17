@@ -12,7 +12,8 @@
     ],
     merge_exclude_columns=["block_number", "ingested_at"],
     database="BRONZE",
-    schema="GNOSIS"
+    schema="GNOSIS",
+    enabled=false,
 ) }}
 
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing

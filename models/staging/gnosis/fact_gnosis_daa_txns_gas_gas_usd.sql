@@ -1,4 +1,4 @@
-{{ config(materialized="view") }}
+{{ config(materialized="view", enabled=false) }}
 with
     min_date as (
         select dateadd(day, -3, min(to_timestamp(block_timestamp))::date) date

@@ -23,8 +23,6 @@ with base as (
     union all
     select * from {{ref("fact_aave_v3_ethereum_liquidation_revenue")}}
     union all
-    select * from {{ref("fact_aave_v3_gnosis_liquidation_revenue")}}
-    union all
     select * from {{ref("fact_aave_v3_optimism_liquidation_revenue")}}
     union all
     select * from {{ref("fact_aave_v2_polygon_liquidation_revenue")}}
@@ -52,23 +50,22 @@ select
     , debt_to_cover_native as debt_to_cover_raw
     , debt_to_cover_nominal as debt_to_cover_native
     , debt_to_cover_usd as debt_to_cover
-    
+
     -- Configuration parameters
     , protocol_fee_decimal
     , liquidation_bonus_decimal
-    
+
     -- Liquidation bonus calculations using the math: b = (e - e / (1 + x))
     , liquidation_bonus_nominal as liquidation_bonus_native
     , liquidation_bonus_usd as liquidation_bonus
-    
+
     -- Protocol fee calculations: b2 = b * y
     , protocol_fee_nominal as protocol_fee_native
     , protocol_fee_usd as protocol_fee
-    
+
     -- Additional vital metrics
     , gross_liquidation_profit
     , liquidator_net_bonus_usd as liquidator_net_bonus
     , actual_collateral_liquidated_nominal as actual_collateral_liquidated_native
     , actual_collateral_liquidated_usd as actual_collateral_liquidated
 FROM base
-    

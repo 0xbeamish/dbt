@@ -18,7 +18,6 @@ with
                     , ref("fact_chainlink_arbitrum_ocr_reward_daily")
                     , ref("fact_chainlink_avalanche_ocr_reward_daily")
                     , ref("fact_chainlink_bsc_ocr_reward_daily")
-                    , ref("fact_chainlink_gnosis_ocr_reward_daily")
                     , ref("fact_chainlink_optimism_ocr_reward_daily")
                     , ref("fact_chainlink_polygon_ocr_reward_daily")
                 ]
@@ -41,7 +40,6 @@ with
                     , ref("fact_chainlink_arbitrum_fm_reward_daily")
                     , ref("fact_chainlink_avalanche_fm_reward_daily")
                     , ref("fact_chainlink_bsc_fm_reward_daily")
-                    , ref("fact_chainlink_gnosis_fm_reward_daily")
                     , ref("fact_chainlink_optimism_fm_reward_daily")
                     , ref("fact_chainlink_polygon_fm_reward_daily")
                 ]
@@ -131,7 +129,6 @@ with
                     , ref("fact_chainlink_arbitrum_direct_rewards_daily")
                     , ref("fact_chainlink_avalanche_direct_rewards_daily")
                     , ref("fact_chainlink_bsc_direct_rewards_daily")
-                    , ref("fact_chainlink_gnosis_direct_rewards_daily")
                     , ref("fact_chainlink_optimism_direct_rewards_daily")
                     , ref("fact_chainlink_polygon_direct_rewards_daily")
                 ]

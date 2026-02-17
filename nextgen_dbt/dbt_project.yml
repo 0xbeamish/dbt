@@ -366,25 +366,25 @@ models:
               +database: GOLD
               +schema: CELO
               +materialized: incremental
-        # Gnosis via Flipside
-        gnosis:
-          flipside:
-            raw:
-              +database: RAW
-              +schema: GNOSIS
-              +materialized: incremental
-            bronze:
-              +database: BRONZE
-              +schema: GNOSIS
-              +materialized: incremental
-            silver:
-              +database: SILVER
-              +schema: GNOSIS
-              +materialized: incremental
-            gold:
-              +database: GOLD
-              +schema: GNOSIS
-              +materialized: incremental
+        # # Gnosis via Flipside
+        # gnosis:
+        #   flipside:
+        #     raw:
+        #       +database: RAW
+        #       +schema: GNOSIS
+        #       +materialized: incremental
+        #     bronze:
+        #       +database: BRONZE
+        #       +schema: GNOSIS
+        #       +materialized: incremental
+        #     silver:
+        #       +database: SILVER
+        #       +schema: GNOSIS
+        #       +materialized: incremental
+        #     gold:
+        #       +database: GOLD
+        #       +schema: GNOSIS
+        #       +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         all:
           +database: GOLD
@@ -495,11 +495,11 @@ vars:
   # Full refresh (all data): --full-refresh (macro returns none, filters become 1=1)
   # Force full chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
   force_full_chains: []
-  
+
   # Legacy comparison tests - disabled by default
   # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'
   run_legacy_comparison: false
-  
+
   # EVM chains configuration: Defines which chains to include in unified EVM fact tables
   # Add new chains here instead of editing SQL files
   # fact_types: List of fact types available for this chain (blocks, events, traces, transactions)
@@ -573,10 +573,10 @@ vars:
       model_ref: "gold_ink"
       enabled: true
       fact_types: ["blocks", "events", "transactions", "traces"]
-    - name: "gnosis"
-      model_ref: "gold_gnosis"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
+    # - name: "gnosis"
+    #   model_ref: "gold_gnosis"
+    #   enabled: true
+    #   fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "celo"
       model_ref: "gold_celo"
       enabled: true
@@ -644,5 +644,3 @@ seeds:
     metric_override_seed:
       +database: RAW
       +schema: SEEDS
-
-

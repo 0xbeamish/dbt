@@ -12,6 +12,7 @@
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
         full_refresh=false,
         tags=["ez_metrics"],
+        enabled=false,
     )
 }}
 
