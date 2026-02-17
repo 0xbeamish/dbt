@@ -91,37 +91,6 @@ models:
           - dbt_expectations.expect_column_values_to_be_between:
               min_value: 0
 
-  - name: fact_sei_daily_users
-    description: "Daily user activity by contract"
-    columns:
-      - name: date
-        tests:
-          - not_null
-      - name: user_address
-        tests:
-          - not_null
-      - name: contract_address
-        tests:
-          - not_null
-
-  - name: fact_sei_real_users
-    description: "Users with significant activity (>=2 txns, >0.0001 gas_usd)"
-    columns:
-      - name: user_address
-        tests:
-          - not_null
-      - name: contract_address
-        tests:
-          - not_null
-      - name: txn_count
-        tests:
-          - not_null
-          - dbt_expectations.expect_column_values_to_be_between:
-              min_value: 1
-      - name: is_real_user
-        tests:
-          - not_null
-
   - name: fact_sei_evm_native_transfers
     description: "Native SEI token transfers on EVM"
     columns:

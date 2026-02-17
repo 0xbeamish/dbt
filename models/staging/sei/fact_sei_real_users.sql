@@ -4,6 +4,7 @@
         unique_key=["contract_address", "user_address"],
         snowflake_warehouse="SEI_LG",
         incremental_strategy="merge",
+        enabled=false,
     )
 }}
 

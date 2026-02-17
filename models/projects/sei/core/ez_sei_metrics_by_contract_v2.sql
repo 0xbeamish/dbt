@@ -1,5 +1,4 @@
 -- depends_on {{ ref("fact_sei_transactions_v2") }}
--- depends_on {{ ref("fact_sei_real_user_counts") }}
 {{
     config(
         materialized="incremental",
@@ -53,9 +52,5 @@ select
     tm.gas,
     tm.gas_usd,
     tm.txns,
-    tm.dau,
-    coalesce(rc.real_users, 0) as real_users
+    tm.dau
 from txn_metrics tm
-left join {{ ref("fact_sei_real_user_counts") }} rc
-    on tm.contract_address = rc.contract_address
-    and tm.date = rc.date
