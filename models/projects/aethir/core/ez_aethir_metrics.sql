@@ -2,9 +2,8 @@
     config(
         materialized='incremental',
         snowflake_warehouse='AETHIR',
-        database='AETHIR',
-        schema='core',
-        alias='ez_metrics',
+        database='RESULTS',
+        schema='EZ_METRICS',
         incremental_strategy='merge',
         unique_key='date',
         on_schema_change='append_new_columns',
@@ -17,7 +16,7 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 with aethir_supply_data as (
-    SELECT 
+    SELECT
         date,
         total_supply_native,
         outstanding_supply_native,

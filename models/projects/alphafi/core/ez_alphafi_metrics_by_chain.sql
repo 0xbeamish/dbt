@@ -9,10 +9,10 @@
     )
 }}
 
-WITH 
+WITH
     defillama_tvl AS (
         SELECT
-            date, 
+            date,
             SUM(tvl) AS tvl
         FROM {{ ref("fact_defillama_protocol_tvls") }}
         WHERE try_cast(defillama_protocol_id as int) = 5511 OR try_cast(defillama_protocol_id as int) = 4848
@@ -36,10 +36,10 @@ WITH
             ) AS tvl
         FROM date_spine d
         LEFT JOIN defillama_tvl t ON d.date = t.date
-    )   
+    )
 
 SELECT
-    d.date, 
+    d.date,
     'sui' AS chain,
     'alphafi' AS app,
     'DeFi' AS category,

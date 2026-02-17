@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="ANCHORAGE",
-        database="anchorage",
-        schema="core",
-        alias="ez_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
@@ -18,4 +17,3 @@
 {% set backfill_date = var("backfill_date", None) %}
 
 {{ get_stablecoin_metrics_by_issuer(('USDtb', ), 'anchorage', backfill_date) }}
-

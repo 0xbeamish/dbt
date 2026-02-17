@@ -2,16 +2,15 @@
     config(
         materialized = 'table',
         snowflake_warehouse = 'BACKED_FINANCE',
-        database = 'BACKED_FINANCE',
-        schema = 'core',
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
-        alias = 'ez_metrics_by_token'
     )
 }}
 
-WITH 
+WITH
     tokenized_market_cap AS (
-        SELECT 
+        SELECT
             date
             , LOWER(token) AS token
             , SUM(balance) AS tokenized_market_cap
@@ -31,7 +30,7 @@ WITH
             date
             , LOWER(token) AS token
             , AVG(dex_volumes_native) / NULLIF(AVG(equity_volumes_native), 0) AS dex_to_equity_volume_ratio
-            , SUM(dex_volumes) AS dex_volumes 
+            , SUM(dex_volumes) AS dex_volumes
         FROM {{ ref("fact_xstocks_agg_volumes") }}
         GROUP BY 1, 2
     )

@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='ASTER',
-        database='ASTER',
-        schema='core',
-        alias='ez_metrics_by_symbol',
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
     )
  }}

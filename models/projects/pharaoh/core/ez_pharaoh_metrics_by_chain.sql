@@ -2,10 +2,9 @@
     config(
         materialized='table',
         snowflake_warehouse='PHARAOH',
-        database='PHARAOH',
-        schema='core',
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
-        alias='ez_metrics_by_chain'
     )
 }}
 

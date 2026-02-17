@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="BINANCE",
-        database="binance",
-        schema="core",
-        alias="ez_metrics_by_token",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
     )
 }}

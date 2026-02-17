@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM synapse.prod_core.ez_metrics_by_chain
+FROM {{ ref('ez_synapse_metrics_by_chain') }}

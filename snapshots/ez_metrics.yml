@@ -973,12 +973,6 @@ snapshots:
       <<: *common_config
       database: meteora
 
-  - name: ez_metis_metrics_snapshot
-    relation: ref('ez_metis_metrics')
-    config:
-      <<: *common_config
-      database: metis
-
   - name: ez_mim_metrics_snapshot
     relation: ref('ez_mim_metrics')
     config:
@@ -1116,12 +1110,6 @@ snapshots:
     config:
       <<: *common_config
       database: perpetual_protocol
-
-  - name: ez_pharaoh_metrics_snapshot
-    relation: ref('ez_pharaoh_metrics')
-    config:
-      <<: *common_config
-      database: pharaoh
 
   - name: ez_plume_metrics_snapshot
     relation: ref('ez_plume_metrics')
@@ -1398,12 +1386,6 @@ snapshots:
     config:
       <<: *common_config
       database: swell
-
-  - name: ez_synapse_metrics_snapshot
-    relation: ref('ez_synapse_metrics')
-    config:
-      <<: *common_config
-      database: synapse
 
   - name: ez_synthetix_metrics_snapshot
     relation: ref('ez_synthetix_metrics')

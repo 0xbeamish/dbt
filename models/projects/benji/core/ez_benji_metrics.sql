@@ -1,10 +1,9 @@
 {{
     config(
         materialized = 'incremental',
-        database = 'benji',
-        schema = 'core',
+        database="RESULTS",
+        schema="EZ_METRICS",
         snowflake_warehouse = 'BENJI',
-        alias = 'ez_metrics',
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
@@ -17,7 +16,7 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-WITH 
+WITH
     stablecoin_data AS (
         {{ get_stablecoin_metrics("BENJI", breakdown='symbol', backfill_date=backfill_date) }}
     )
@@ -32,7 +31,7 @@ SELECT
     , 'benji' AS artemis_id
 
     -- Stablecoin Metrics
-    , sd.stablecoin_transfer_volume 
+    , sd.stablecoin_transfer_volume
     , sd.stablecoin_txns
     , sd.stablecoin_dau
     , sd.stablecoin_mau

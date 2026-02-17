@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="BACKED_FINANCE",
-        database="BACKED_FINANCE",
-        schema="core",
-        alias="ez_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
@@ -17,9 +16,9 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-WITH 
+WITH
     tokenized_market_cap AS (
-        SELECT 
+        SELECT
             date
             , SUM(balance) AS tokenized_market_cap
         FROM {{ ref("fact_xstocks_balances") }}

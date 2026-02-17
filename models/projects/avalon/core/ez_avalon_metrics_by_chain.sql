@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="BSC_TVL_WH",
-        database='avalon',
-        schema='core',
-        alias='ez_metrics_by_chain',
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
     )
 }}

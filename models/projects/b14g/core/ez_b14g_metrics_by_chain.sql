@@ -2,10 +2,9 @@
     config(
         materialized='table',
         snowflake_warehouse='BTC_TVL_WH',
-        database='B14G',
-        schema='core',
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ez_metrics"],
-        alias='ez_metrics_by_chain'
     )
 }}
 

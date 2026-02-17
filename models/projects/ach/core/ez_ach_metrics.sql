@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="ACH",
-        database="ach",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
@@ -20,21 +19,21 @@ with ach as (
     date,
     type,
     transfer_volume,
-    transfer_volume * 1e6 / 
-    case 
-      when extract(month from date) in (1, 4, 7, 10) then 
-        case 
+    transfer_volume * 1e6 /
+    case
+      when extract(month from date) in (1, 4, 7, 10) then
+        case
           when extract(month from date) = 1 and
-               extract(year from date) % 4 = 0 and 
+               extract(year from date) % 4 = 0 and
                (extract(year from date) % 100 != 0 or extract(year from date) % 400 = 0)
           then 91
           else 90
         end
       when extract(month from date) in (2, 5, 8, 11) then 91
-      when extract(month from date) in (3, 6, 9, 12) then 
-        case 
+      when extract(month from date) in (3, 6, 9, 12) then
+        case
           when extract(month from date) = 3 and
-               extract(year from date) % 4 = 0 and 
+               extract(year from date) % 4 = 0 and
                (extract(year from date) % 100 != 0 or extract(year from date) % 400 = 0)
           then 92
           else 91
@@ -44,7 +43,7 @@ with ach as (
     where type = 'ACH'
 ),
 date_boundaries as (
-    select 
+    select
         min(date_trunc('quarter', date)) as min_date,
         max(last_day(dateadd('month', 2, date_trunc('quarter', date)))) as max_date
     from ach
@@ -79,12 +78,12 @@ final_result as (
             -- First quarter: flat daily average
             when qi.quarter_num = 1 then
                 qi.daily_avg_volume
-                
+
             -- Other quarters: smooth increase from prev quarter avg to current quarter avg
             else
-                qi.prev_quarter_avg + 
-                (datediff(day, qi.quarter_start, ds.date) * 
-                 (qi.daily_avg_volume - qi.prev_quarter_avg) / 
+                qi.prev_quarter_avg +
+                (datediff(day, qi.quarter_start, ds.date) *
+                 (qi.daily_avg_volume - qi.prev_quarter_avg) /
                  datediff(day, qi.quarter_start, qi.quarter_end))
         end as transfer_volume
     from date_spine ds
@@ -102,7 +101,7 @@ last_value as (
 ),
 -- Extended date boundaries to include today
 extended_date_boundaries as (
-    select 
+    select
         (select max(date) + 1 from final_result) as min_date,
         to_date(sysdate()) as max_date
 ),
@@ -133,9 +132,9 @@ combined_result as (
     select date, transfer_volume from extrapolated_result
 )
 -- Final output
-select 
-    date, 
-    transfer_volume 
+select
+    date,
+    transfer_volume
 
     -- Timetamp Columns
     , sysdate() as created_on
