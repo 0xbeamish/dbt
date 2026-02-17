@@ -74,6 +74,8 @@ WITH categories AS (
         , buyer_address
     FROM {{ ref('fact_x402_base_txns') }}
     WHERE amount_usd > 0
+        -- Exclude self-dealing: facilitator acting as buyer
+        AND LOWER(facilitator_address) != LOWER(buyer_address)
         AND NOT EXISTS (
             SELECT 1 FROM excluded_sellers
             WHERE chain = 'base' AND address = LOWER(seller_address)
@@ -212,6 +214,8 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_polygon_txns') }}
     WHERE amount_usd > 0
+        -- Exclude self-dealing: facilitator acting as buyer
+        AND LOWER(facilitator_address) != LOWER(buyer_address)
         AND NOT EXISTS (
             SELECT 1 FROM excluded_sellers
             WHERE chain = 'polygon' AND address = LOWER(seller_address)
@@ -351,6 +355,8 @@ SELECT
     FROM {{ ref('fact_x402_solana_txns') }}
     WHERE amount_usd > 0
         -- Note: Solana addresses are case-sensitive (base58), no LOWER()
+        -- Exclude self-dealing: facilitator acting as buyer
+        AND facilitator_address != buyer_address
         AND NOT EXISTS (
             SELECT 1 FROM excluded_sellers
             WHERE chain = 'solana' AND address = seller_address
@@ -494,6 +500,8 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_arbitrum_txns') }}
     WHERE amount_usd > 0
+        -- Exclude self-dealing: facilitator acting as buyer
+        AND LOWER(facilitator_address) != LOWER(buyer_address)
         AND NOT EXISTS (
             SELECT 1 FROM excluded_sellers
             WHERE chain = 'arbitrum' AND address = LOWER(seller_address)
@@ -631,6 +639,8 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_avalanche_txns') }}
     WHERE amount_usd > 0
+        -- Exclude self-dealing: facilitator acting as buyer
+        AND LOWER(facilitator_address) != LOWER(buyer_address)
         AND NOT EXISTS (
             SELECT 1 FROM excluded_sellers
             WHERE chain = 'avalanche' AND address = LOWER(seller_address)
@@ -768,6 +778,8 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_bsc_txns') }}
     WHERE amount_usd > 0
+        -- Exclude self-dealing: facilitator acting as buyer
+        AND LOWER(facilitator_address) != LOWER(buyer_address)
         AND NOT EXISTS (
             SELECT 1 FROM excluded_sellers
             WHERE chain = 'bsc' AND address = LOWER(seller_address)
@@ -905,6 +917,8 @@ SELECT
         , buyer_address
     FROM {{ ref('fact_x402_sei_txns') }}
     WHERE amount_usd > 0
+        -- Exclude self-dealing: facilitator acting as buyer
+        AND LOWER(facilitator_address) != LOWER(buyer_address)
         AND NOT EXISTS (
             SELECT 1 FROM excluded_sellers
             WHERE chain = 'sei' AND address = LOWER(seller_address)

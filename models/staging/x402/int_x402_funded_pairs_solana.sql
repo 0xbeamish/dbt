@@ -42,7 +42,7 @@ WITH x402_pairs AS (
     FROM {{ ref('dim_x402_excluded_intermediaries') }}
     WHERE chain = 'solana' OR chain IS NULL
     {% else %}
-    SELECT NULL AS address WHERE FALSE
+    SELECT NULL::VARCHAR AS address WHERE FALSE
     {% endif %}
 )
 

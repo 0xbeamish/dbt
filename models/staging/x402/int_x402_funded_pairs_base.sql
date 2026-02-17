@@ -39,7 +39,7 @@ WITH x402_pairs AS (
     FROM {{ ref('dim_x402_excluded_intermediaries') }}
     WHERE chain = 'base' OR chain IS NULL
     {% else %}
-    SELECT NULL AS address_lower WHERE FALSE
+    SELECT NULL::VARCHAR AS address_lower WHERE FALSE
     {% endif %}
 )
 
