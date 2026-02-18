@@ -27,7 +27,7 @@ with companies as (
         metric_key,
         value
     from {{ ref('fact_equities_financial_metrics') }}
-    where metric_key in ('total_revenue', 'ebitda', 'net_income', 'gross_profit')
+    where metric_key in ('total_revenues', 'ebitda', 'net_income', 'gross_profit')
         and fiscal_period in ('Q1', 'Q2', 'Q3', 'Q4')
         and value is not null
         and include_exclude = 'include'
@@ -48,7 +48,7 @@ with companies as (
             when 'Q4' then 4
         end as fiscal_period_order,
         max(period_end_date) as period_end_date,
-        max(case when metric_key = 'total_revenue' then value end) as quarterly_revenue,
+        max(case when metric_key = 'total_revenues' then value end) as quarterly_revenue,
         max(case when metric_key = 'ebitda' then value end) as quarterly_ebitda,
         max(case when metric_key = 'net_income' then value end) as quarterly_net_income,
         max(case when metric_key = 'gross_profit' then value end) as quarterly_gross_profit
