@@ -16,4 +16,4 @@
 select
   * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-from aster.prod_core.ez_metrics_by_category
+from results.ez_metrics_by_dimension.ez_aster_metrics_by_category
