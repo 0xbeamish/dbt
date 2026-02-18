@@ -10,6 +10,11 @@
 
     -- This is used to backfill a new stablecoin, make sure the run is incremental
 
+    -- FIDD and USAT balances are sourced from fact_ethereum_address_balances (credits/debits pipeline)
+    -- instead of the default fact_ethereum_address_balances_by_token (Flipside).
+    -- Flipside does not track FIDD/USAT balances correctly, so we use our own balance data for these tokens.
+    -- TODO: This hardcoded address handling is temporary and will be refactored in the nextgen dbt migration.
+
 with
     stablecoin_balances as (
         select
@@ -31,6 +36,12 @@ with
         inner join {{ ref("fact_" ~ chain ~ "_stablecoin_contracts")}} t2
             on lower(t1.contract_address) = lower(t2.contract_address)
         where block_timestamp < to_date(sysdate())
+            {% if chain == 'ethereum' %}
+                and lower(t1.contract_address) not in (
+                    lower('0x7c135549504245b5eae64fc0e99fa5ebabb8e35d'), -- FIDD
+                    lower('0x07041776f5007aca2a54844f50503a18a72a8b68')  -- USAT
+                )
+            {% endif %}
             {% if chain == 'tron' %}
                 and lower(address) != lower('t9yd14nj9j7xab4dbgeix9h8unkkhxuwwb') --Tron Burn Address
             {% elif chain == 'ton' %}
@@ -46,6 +57,33 @@ with
                     and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }})
             {% endif %}
     )
+    {% if chain == 'ethereum' %}
+        , own_source_stablecoin_balances as (
+            select
+                block_timestamp
+                , t1.contract_address
+                , symbol
+                , address
+                , balance_raw / pow(10, num_decimals) as stablecoin_supply_native
+            from {{ ref("fact_ethereum_address_balances")}} t1
+            inner join {{ ref("fact_ethereum_stablecoin_contracts")}} t2
+                on lower(t1.contract_address) = lower(t2.contract_address)
+            where block_timestamp < to_date(sysdate())
+                and lower(t1.contract_address) in (
+                    lower('0x7c135549504245b5eae64fc0e99fa5ebabb8e35d'), -- FIDD
+                    lower('0x07041776f5007aca2a54844f50503a18a72a8b68')  -- USAT
+                )
+                {% if backfill_date != '' %}
+                    and block_timestamp < '{{ backfill_date }}'
+                {% endif %}
+                {% if new_stablecoin_address != '' %}
+                    and lower(t1.contract_address) = lower('{{ new_stablecoin_address }}')
+                {% endif %}
+                {% if is_incremental() and new_stablecoin_address == '' %}
+                    and block_timestamp > (select dateadd('day', -3, max(date)) from {{ this }})
+                {% endif %}
+        )
+    {% endif %}
     {% if is_incremental() and new_stablecoin_address == '' %}
         --Get the most recent data in the existing table
         , stale_stablecoin_balances as (
@@ -70,6 +108,16 @@ with
             , address
             , stablecoin_supply_native
         from stablecoin_balances
+        {% if chain == 'ethereum' %}
+            union all
+            select
+                block_timestamp
+                , contract_address
+                , symbol
+                , address
+                , stablecoin_supply_native
+            from own_source_stablecoin_balances
+        {% endif %}
         {% if is_incremental() and new_stablecoin_address == '' %}
             union
             select

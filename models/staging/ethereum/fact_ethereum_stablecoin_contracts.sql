@@ -87,5 +87,7 @@ from
             ('USDCV', '0x5422374b27757da72d5265cc745ea906e0446634', 18, 'usd-coinvertible', 0),
             ('EURQ', '0x8df723295214ea6f21026eeeb4382d475f146f9f', 6, 'quantoz-eurq', 0),
             ('SBC', '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16', 18, 'stable-coin-2', 0),
-            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0)
+            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0),
+            ('FIDD', '0x7c135549504245b5eae64fc0e99fa5ebabb8e35d', 18, 'fidelity-digital-dollar', 0),
+            ('USAT', '0x07041776f5007aca2a54844f50503a18a72a8b68', 6, 'usa', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
