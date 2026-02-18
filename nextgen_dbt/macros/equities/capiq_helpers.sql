@@ -44,15 +44,16 @@ try_cast(regexp_substr({{ period_col }}, '\\d{4}') as integer)
 
 {% macro calc_va_period_start(period_col, fy_end_month) %}
 {%- set year_expr = "try_cast(regexp_substr(" ~ period_col ~ ", '\\\\d{4}') as integer)" -%}
+{%- set fy_end = "date_from_parts(" ~ year_expr ~ ", coalesce(" ~ fy_end_month ~ ", 12), 1)" -%}
 date(case
-    when {{ period_col }} like 'FY-%' or {{ period_col }} like '%Q1%' then
-        date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1) - interval '1 year' + interval '1 day'
-    when {{ period_col }} like '%Q2%' then
-        date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1) - interval '9 months' + interval '1 day'
-    when {{ period_col }} like '%Q3%' then
-        date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1) - interval '6 months' + interval '1 day'
-    when {{ period_col }} like '%Q4%' then
-        date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1) - interval '3 months' + interval '1 day'
+    when {{ period_col }} like 'FY-%' or {{ period_col }} like '1Q%' then
+        last_day({{ fy_end }} - interval '12 months') + interval '1 day'
+    when {{ period_col }} like '2Q%' then
+        last_day({{ fy_end }} - interval '9 months') + interval '1 day'
+    when {{ period_col }} like '3Q%' then
+        last_day({{ fy_end }} - interval '6 months') + interval '1 day'
+    when {{ period_col }} like '4Q%' then
+        last_day({{ fy_end }} - interval '3 months') + interval '1 day'
     else date_from_parts({{ year_expr }}, 1, 1)
 end)
 {% endmacro %}
@@ -61,13 +62,13 @@ end)
 {% macro calc_va_period_end(period_col, fy_end_month) %}
 {%- set year_expr = "try_cast(regexp_substr(" ~ period_col ~ ", '\\\\d{4}') as integer)" -%}
 date(case
-    when {{ period_col }} like 'FY-%' or {{ period_col }} like '%Q4%' then
+    when {{ period_col }} like 'FY-%' or {{ period_col }} like '4Q%' then
         last_day(date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1))
-    when {{ period_col }} like '%Q1%' then
+    when {{ period_col }} like '1Q%' then
         last_day(date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1) - interval '9 months')
-    when {{ period_col }} like '%Q2%' then
+    when {{ period_col }} like '2Q%' then
         last_day(date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1) - interval '6 months')
-    when {{ period_col }} like '%Q3%' then
+    when {{ period_col }} like '3Q%' then
         last_day(date_from_parts({{ year_expr }}, coalesce({{ fy_end_month }}, 12), 1) - interval '3 months')
     else last_day(date_from_parts({{ year_expr }}, 12, 1))
 end)
