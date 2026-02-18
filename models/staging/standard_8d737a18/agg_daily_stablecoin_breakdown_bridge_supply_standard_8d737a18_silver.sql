@@ -7,6 +7,8 @@
 
 {% set premint_chains = ['aptos', 'avalanche', 'celo', 'ethereum', 'kaia', 'polygon', 'solana', 'sui', 'ton', 'tron', 'katana', 'near'] %}
 {% set bridge_chains = ['ethereum', 'tron', 'arbitrum'] %}
+{% set zeroed_bridge_chains = ['ethereum', 'tron'] %}
+{% set premint_only_chains = ['aptos', 'avalanche', 'celo', 'kaia', 'polygon', 'solana', 'sui', 'ton', 'katana', 'near'] %}
 
 with
     bridge_addresses as (
@@ -30,6 +32,84 @@ with
             from {{ ref("fact_" ~ chain ~ "_stablecoin_premint_addresses") }}
             {% if not loop.last %} union all {% endif %}
         {% endfor %}
+    )
+    -- Addresses whose stablecoin_supply is zeroed (or row removed) by the labels macro.
+    -- The labels macro zeroes bridge+premint on ETH/TRN, premint-only on 10 other chains.
+    -- When supply=0 AND no transfers, the row is removed entirely from the labels table.
+    , zeroed_address_list as (
+        {% for chain in zeroed_bridge_chains %}
+            select '{{ chain }}' as chain, lower(premint_address) as address
+            from {{ ref("fact_" ~ chain ~ "_stablecoin_bridge_addresses") }}
+            union all
+            select '{{ chain }}' as chain, lower(premint_address) as address
+            from {{ ref("fact_" ~ chain ~ "_stablecoin_premint_addresses") }}
+            union all
+        {% endfor %}
+        {% for chain in premint_only_chains %}
+            select '{{ chain }}' as chain, lower(premint_address) as address
+            from {{ ref("fact_" ~ chain ~ "_stablecoin_premint_addresses") }}
+            {% if not loop.last %} union all {% endif %}
+        {% endfor %}
+    )
+    -- Raw balances for the ~58 zeroed addresses, sourced directly from per-chain fact tables.
+    -- PR #2972 repointed this model to a source that zeroes/removes bridge+premint supply.
+    -- This CTE restores the true balances for those addresses.
+    , raw_special_balances as (
+        {% for chain in zeroed_bridge_chains %}
+            select
+                date
+                , '{{ chain }}' as chain
+                , lower(address) as address
+                , contract_address
+                , symbol
+                , stablecoin_supply
+            from {{ ref("fact_" ~ chain ~ "_stablecoin_balances") }}
+            where lower(address) in (
+                select lower(premint_address) from {{ ref("fact_" ~ chain ~ "_stablecoin_bridge_addresses") }}
+                union all
+                select lower(premint_address) from {{ ref("fact_" ~ chain ~ "_stablecoin_premint_addresses") }}
+            )
+            {% if is_incremental() %}
+                and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+            {% endif %}
+            union all
+        {% endfor %}
+        {% for chain in premint_only_chains %}
+            select
+                date
+                , '{{ chain }}' as chain
+                , lower(address) as address
+                , contract_address
+                , symbol
+                , stablecoin_supply
+            from {{ ref("fact_" ~ chain ~ "_stablecoin_balances") }}
+            where lower(address) in (
+                select lower(premint_address) from {{ ref("fact_" ~ chain ~ "_stablecoin_premint_addresses") }}
+            )
+            {% if is_incremental() %}
+                and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+            {% endif %}
+            {% if not loop.last %} union all {% endif %}
+        {% endfor %}
+    )
+    -- Combined source: labels for normal addresses, raw for special addresses.
+    -- This avoids both the zeroing issue AND the row-removal issue in the labels pipeline.
+    , combined_source as (
+        select lbl.date, lbl.chain, lbl.address, lbl.contract_address, lbl.symbol, lbl.stablecoin_supply
+        from {{ ref("agg_daily_stablecoin_breakdown_with_labels") }} lbl
+        where not exists (
+            select 1 from zeroed_address_list z
+            where z.chain = lbl.chain
+                and z.address = lower(lbl.address)
+        )
+        {% if is_incremental() %}
+            and lbl.date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+        {% endif %}
+
+        union all
+
+        select date, chain, address, contract_address, symbol, stablecoin_supply
+        from raw_special_balances
     )
 
 select
@@ -67,9 +147,9 @@ select
         end
     ) as bridged_usd
     , native_usd - not_issued_usd + bridged_usd as net_circulation_usd
-from {{ ref("agg_daily_stablecoin_breakdown_with_labels") }} t1
--- Used to maintain the bridge metadata for each stablecoin. It is important to update 
--- this table when adding new stablecoins. 
+from combined_source t1
+-- Used to maintain the bridge metadata for each stablecoin. It is important to update
+-- this table when adding new stablecoins.
 left join {{ ref("stablecoin_contract_bridged_metadata") }} t2
     on lower(t1.contract_address) = lower(t2.contract_address)
     and t1.chain = t2.chain
@@ -82,9 +162,6 @@ left join premint_addresses pa
     on t1.chain = pa.chain
     and lower(t1.address) = lower(pa.premint_address)
     and lower(t1.contract_address) = lower(pa.contract_address)
-{% if is_incremental() %}
-    where date >= (select DATEADD('day', -3, max(date)) from {{ this }})
-{% endif %}
 group by 1, 2, 3, 4, 5, 6
 union all
 --hypercore bridge
