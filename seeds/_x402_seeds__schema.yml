@@ -1,6 +1,24 @@
 version: 2
 
 seeds:
+  - name: dim_x402_excluded_intermediaries
+    description: >
+      Intermediary addresses to exclude from wash trading detection.
+      These are exchanges, bridges, or other high-volume addresses that
+      should not be flagged as intermediaries in seller→buyer flows.
+    config:
+      column_types:
+        address: varchar
+        chain: varchar
+        label: varchar
+    columns:
+      - name: address
+        description: The intermediary wallet address to exclude
+      - name: chain
+        description: The chain this exclusion applies to (or NULL for all chains)
+      - name: label
+        description: Human-readable description of the address
+
   - name: dim_x402_excluded_addresses
     description: >
       Addresses to exclude from x402 transactions. These are typically

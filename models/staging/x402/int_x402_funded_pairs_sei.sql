@@ -35,7 +35,8 @@ WITH x402_pairs AS (
 
 , excluded_intermediaries AS (
     {% if excluded_intermediaries_exists %}
-    SELECT LOWER(address) AS address_lower
+    -- Cast to VARCHAR to avoid type inference issues with empty seeds
+    SELECT LOWER(address::VARCHAR) AS address_lower
     FROM {{ ref('dim_x402_excluded_intermediaries') }}
     WHERE chain = 'sei' OR chain IS NULL
     {% else %}

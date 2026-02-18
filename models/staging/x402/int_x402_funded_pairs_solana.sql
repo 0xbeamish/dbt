@@ -38,7 +38,8 @@ WITH x402_pairs AS (
 , excluded_intermediaries AS (
     {% if excluded_intermediaries_exists %}
     -- Solana addresses are case-sensitive (base58), no LOWER()
-    SELECT address
+    -- Cast to VARCHAR to avoid type inference issues with empty seeds
+    SELECT address::VARCHAR AS address
     FROM {{ ref('dim_x402_excluded_intermediaries') }}
     WHERE chain = 'solana' OR chain IS NULL
     {% else %}
