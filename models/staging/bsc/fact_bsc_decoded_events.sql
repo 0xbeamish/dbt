@@ -1,7 +1,10 @@
 {{ config(
     snowflake_warehouse="BSC",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"]
+    unique_key=["transaction_hash", "event_index"],
+    incremental_predicates = [
+        "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+    ]
 ) }}
 
 {{ decode_artemis_events('bsc') }}

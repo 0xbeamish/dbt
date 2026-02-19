@@ -1,7 +1,10 @@
 {{config(
     materialized="incremental",
     snowflake_warehouse="SOLANA_XLG",
-    unique_key=["address", "transaction_hash", "contract_address", "index"]
+    unique_key=["address", "transaction_hash", "contract_address", "index"],
+    incremental_predicates = [
+        "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
+    ]
 )}}
 
 select
