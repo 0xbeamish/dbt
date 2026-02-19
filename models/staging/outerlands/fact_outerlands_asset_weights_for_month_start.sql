@@ -7,7 +7,7 @@
 }}
 
 {%- set sigma_assets = dbt_utils.get_query_results_as_dict(
-    "SELECT 
+    "SELECT
         artemis_id,
         coingecko_id,
         DATE(CONVERT_TIMEZONE('UTC', added_date)) as added_date,
@@ -20,7 +20,7 @@
 
 WITH
     eligible_months_per_asset AS (
-        SELECT 
+        SELECT
             date,
             coingecko_id,
             shifted_token_market_cap,
@@ -38,16 +38,31 @@ WITH
     {%- set deleted_date = sigma_assets['DELETED_DATE'][i] %}
     {%- set sector = sigma_assets['SECTOR'][i] %}
 
-    SELECT 
-        m.date, 
+    {%- set migrated_query %}
+        SELECT LOWER(SUBSTR(table_name, 4, LENGTH(table_name) - 11)) AS artemis_id
+        FROM RESULTS.INFORMATION_SCHEMA.TABLES
+        WHERE table_schema = 'EZ_METRICS'
+          AND table_name ILIKE 'EZ\_%\_METRICS' ESCAPE '\\'
+          AND table_name NOT ILIKE 'EZ\_%\_METRICS\_%' ESCAPE '\\'
+    {%- endset %}
+
+    {%- set migrated_results = run_query(migrated_query) %}
+    {%- set migrated_assets = migrated_results.columns[0].values() | list %}
+
+    SELECT
+        m.date,
         '{{ artemis_id }}' AS artemis_id,
         '{{ coingecko_id }}' AS coingecko_id,
-        
+
         txns,
         dau,
         fees
 
+        {%- if artemis_id in migrated_assets %}
+        FROM RESULTS.EZ_METRICS.ez_{{ artemis_id }}_metrics m
+        {%- else %}
         FROM {{ artemis_id }}.prod_core.ez_metrics m
+        {%- endif %}
 
     WHERE m.date >= '{{ added_date }}'
     {%- if deleted_date %}
@@ -59,7 +74,7 @@ WITH
     {%- endfor %}
 ),
 trailing_30d_sums_by_protocol AS (
-    SELECT 
+    SELECT
         date,
         artemis_id,
         coingecko_id,
@@ -71,8 +86,8 @@ trailing_30d_sums_by_protocol AS (
 eligible_assets AS (
     SELECT t.*
     FROM trailing_30d_sums_by_protocol t
-    JOIN eligible_months_per_asset e 
-        ON e.coingecko_id = t.coingecko_id 
+    JOIN eligible_months_per_asset e
+        ON e.coingecko_id = t.coingecko_id
         AND DATE_TRUNC('month', DATEADD('day', 1, t.date)) = e.month_start
     WHERE date(t.date) = DATEADD('day', -1, DATEADD('month', 1, DATE_TRUNC('month', t.date))) -- Ensures we only keep the max date, and not an entry for each date
     AND t.trailing_30d_sum_txns is not null
@@ -83,7 +98,7 @@ eligible_assets AS (
     AND t.trailing_30d_sum_fees >= 0
 ),
 total_sums AS (
-    SELECT 
+    SELECT
         date,
         SUM(trailing_30d_sum_txns) AS total_trailing_30d_sum_txns,
         SUM(trailing_30d_sum_dau) AS total_trailing_30d_sum_dau,
@@ -92,7 +107,7 @@ total_sums AS (
     GROUP BY date
 ),
 trailing_and_totals AS (
-    SELECT 
+    SELECT
         DATEADD('day', 1, t.date) as date,
         t.artemis_id,
         t.coingecko_id,
