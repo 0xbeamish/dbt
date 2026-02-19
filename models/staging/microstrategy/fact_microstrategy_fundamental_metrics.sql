@@ -116,6 +116,7 @@ realtime_bitcoin_kpi as (
         , eq_avg_cost_basis
         , eq_unrealized_pnl
         , eq_unrealized_pnl_pct
+        , strk_shares_converted
     from {{ref('fact_mstr_fundamental_metrics')}}
 )
 SELECT
@@ -151,6 +152,7 @@ SELECT
     , eq_avg_cost_basis
     , eq_unrealized_pnl
     , eq_unrealized_pnl_pct
+    , strk_shares_converted
 FROM date_spine as ds
 LEFT JOIN mstr_data using (date)
 LEFT JOIN mstr_source_data using (date)

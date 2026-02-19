@@ -55,6 +55,7 @@ select
     , coalesce(eq_warrants, 0) as eq_warrants
     , coalesce(eq_warrant_shares, 0) as eq_warrant_shares
     , coalesce(eq_equity_awards, 0) as eq_equity_awards
+    , coalesce(strk_shares_converted, 0) as strk_shares_converted
     , num_of_shares
     , fdm_nav
     , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
