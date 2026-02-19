@@ -12,7 +12,7 @@
         , merge_update_columns=var("backfill_columns", [])
         , merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none
         , full_refresh=var("full_refresh", false)
-        , tags=["chain_ez_metrics"]
+        , tags=["ez_metrics"]
     )
 }}
 

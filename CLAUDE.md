@@ -184,15 +184,6 @@ python dbt_scripts/clone_object_into_dev_schema.py fact_ethereum_transfers fact_
 | `dim_` | Dimension tables (reference data) | `dim_contracts` |
 | `agg_` | Aggregations | `agg_daily_stablecoin_breakdown` |
 
-### ez_metrics Tag Assignment
-
-**CRITICAL:** When creating a new `ez_<name>_metrics` model, you **must** determine whether it is a **chain** (L1/L2 blockchain) or an **app** (protocol/application) and assign the correct tag:
-
-- **Chains** (e.g., ethereum, solana, arbitrum, base): `tags=["chain_ez_metrics"]`
-- **Apps** (e.g., aave, uniswap, lido, compound): `tags=["ez_metrics"]`
-
-This distinction controls Dagster pipeline ordering. Chain TVL is the sum of protocol TVLs on that chain, so chain models must run **after** protocol models. Using the wrong tag will cause stale data or missing metrics.
-
 ## Data Sources
 
 | Source | Prefix Pattern | Example |
