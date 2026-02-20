@@ -19,7 +19,7 @@
 -- Gold layer: Production-grade EVM events (incremental, from Silver)
 -- Silver layer ACTIVE for Optimism - unions genesis token transfers with regular events
 -- Genesis token transfers represent pre-existing stablecoin balances at mainnet launch (2021-11-11)
--- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
+-- Column schema: gold_columns('evm', 'events') — see macros/config/gold_schema.sql
 -- Notes: origin_function_signature and tx_succeeded populated (Flipside provides)
 -- Notes: additional_chain_metadata contains decoded_event_data for genesis transfers; NULL for regular events
 -- Reference: flipside/silver/silver_optimism_events.sql (unions bronze events + genesis token transfers)

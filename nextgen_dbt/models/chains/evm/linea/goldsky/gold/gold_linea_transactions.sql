@@ -20,7 +20,7 @@
 -- Reads from Silver (which JOINs bronze_linea_transactions + bronze_linea_receipts)
 -- Passes through additional_chain_metadata VARIANT for downstream analytics
 -- Drops pipeline metadata, precision variants, signature fields, and niche gas fields
--- Column schema: {{ gold_columns('evm', 'transactions') }} — 24 columns
+-- Column schema: gold_columns('evm', 'transactions') — see macros/config/gold_schema.sql
 -- Core (15): block_number through artemis_chain_id
 -- Extended (5): tx_type through value_precise_raw
 -- Chain metadata (1): additional_chain_metadata VARIANT

@@ -18,7 +18,7 @@
 
 -- Gold layer: Production-grade traces (incremental, from Silver)
 -- Silver layer active - enriches with tx_from/tx_to addresses via join to transactions
--- Column schema: {{ gold_columns('evm', 'traces') }} -- 34 columns
+-- Column schema: gold_columns('evm', 'traces') — see macros/config/gold_schema.sql
 
 
 with silver_traces as (

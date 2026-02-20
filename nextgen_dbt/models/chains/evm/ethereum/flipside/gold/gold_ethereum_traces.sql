@@ -12,13 +12,14 @@
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="ETHEREUM"
 ) }}
 
 -- Gold layer: Production-grade traces (incremental, direct from Bronze)
 -- Silver layer deprecated - incremental logic moved here for efficiency
--- Column schema: {{ gold_columns('evm', 'traces') }} -- 34 columns
+-- Column schema: gold_columns('evm', 'traces') — see macros/config/gold_schema.sql
 --
 -- Column notes (Flipside):
 --   block_date: Carried forward from Bronze for clustering and optimized joins

@@ -19,7 +19,7 @@
 
 -- Gold layer: Production-grade traces (incremental, direct from Bronze)
 -- Silver layer deprecated - incremental logic moved here for efficiency
--- Column schema: {{ gold_columns('evm', 'traces') }} -- 34 columns
+-- Column schema: gold_columns('evm', 'traces') — see macros/config/gold_schema.sql
 --
 -- Column notes (Flipside):
 --   block_date: Carried forward from Bronze for clustering and optimized joins

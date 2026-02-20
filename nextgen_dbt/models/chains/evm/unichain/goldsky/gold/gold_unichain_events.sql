@@ -18,7 +18,7 @@
 
 -- Gold layer: Production-grade EVM events (incremental, from Silver)
 -- Silver layer active - enriches with tx_from/tx_to addresses via join to transactions
--- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
+-- Column schema: gold_columns('evm', 'events') — see macros/config/gold_schema.sql
 
 
 with silver_events as (

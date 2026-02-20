@@ -18,7 +18,7 @@
 
 -- Gold layer: Production-grade events (incremental, from Silver)
 -- Silver layer enriches events with tx_from_address/tx_to_address (Goldsky-specific)
--- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
+-- Column schema: gold_columns('evm', 'events') — see macros/config/gold_schema.sql
 -- Notes: tx_from_address and tx_to_address enriched in Silver via transactions join
 -- Notes: additional_chain_metadata NULL for World Chain (no chain-specific event data)
 

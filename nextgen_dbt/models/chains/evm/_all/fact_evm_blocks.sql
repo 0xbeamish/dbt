@@ -15,6 +15,7 @@
     cluster_by=["artemis_chain_id", "block_date"],
     snowflake_warehouse='NEXTGEN_EVM_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_MEDIUM', 'NEXTGEN_EVM_2XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="EVM",
     tags=["evm_facts"],

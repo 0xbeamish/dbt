@@ -19,7 +19,7 @@
 -- Gold layer: Production-grade EVM events (incremental, direct from Bronze)
 -- Silver layer deprecated - incremental logic moved here for efficiency
 -- Dune provides tx addresses in RAW logs (already in Bronze) - no enrichment needed
--- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
+-- Column schema: gold_columns('evm', 'events') — see macros/config/gold_schema.sql
 -- Notes: origin_function_signature and tx_succeeded always NULL (Dune doesn't provide) - schema alignment only
 -- Notes: additional_chain_metadata NULL for Monad (no chain-specific event data)
 -- Reference: dune/bronze/bronze_monad_events.sql

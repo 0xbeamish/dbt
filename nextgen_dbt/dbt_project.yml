@@ -445,10 +445,8 @@ models:
               +schema: TEMPO
               +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
-        # DISABLED: Override columns (has_override, override_event_type, override_decoded_log)
-        # need migration to additional_chain_metadata before enabling. See TECHDEBT_TODO.md P0.
-        all:
-          +enabled: false
+        _all:
+          +enabled: true
           +database: GOLD
           +schema: EVM
           +materialized: incremental
@@ -504,11 +502,11 @@ models:
           +database: GOLD
           +schema: EQUITIES
           +materialized: table
-          financial_statements:
-            +database: SILVER
-            +schema: EQUITIES
-            +materialized: incremental
-            +snowflake_warehouse: EQUITIES_S
+      financial_statements:
+        +database: SILVER
+        +schema: EQUITIES
+        +materialized: incremental
+        +snowflake_warehouse: EQUITIES_S
       estimates:
         capiq:
           silver:
@@ -543,15 +541,14 @@ models:
           +schema: EQUITIES
           +materialized: incremental
       price_data:
-        all:
+        massive:
           +database: GOLD
           +schema: EQUITIES
           +materialized: table
-          massive:
-            gold:
-              +database: GOLD
-              +schema: EQUITIES
-              +materialized: table
+          gold:
+            +database: GOLD
+            +schema: EQUITIES
+            +materialized: table
 
 vars:
   dbt_date:time_zone: "Etc/UTC"
@@ -565,104 +562,6 @@ vars:
   # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'
   run_legacy_comparison: false
 
-  # EVM chains configuration: Defines which chains to include in unified EVM fact tables
-  # Add new chains here instead of editing SQL files
-  # fact_types: List of fact types available for this chain (blocks, events, traces, transactions)
-  # enabled: Set to false to exclude a chain from combined models without removing its config
-  evm_chains:
-    - name: "ethereum"
-      model_ref: "gold_ethereum"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "kaia"
-      model_ref: "gold_kaia"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "abstract"
-      model_ref: "gold_abstract"
-      enabled: true
-      fact_types: ["blocks", "events", "transactions"]  # No traces for Abstract
-    - name: "plasma"
-      model_ref: "gold_plasma"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "hyperevm"
-      model_ref: "gold_hyperevm"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "bsc"
-      model_ref: "gold_bsc"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "polygon"
-      model_ref: "gold_polygon"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "linea"
-      model_ref: "gold_linea"
-      enabled: false  # Legacy receipt pipeline — Goldsky now provides receipt data directly. Revisit.
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "soneium"
-      model_ref: "gold_soneium"
-      enabled: true
-      fact_types: ["events", "transactions"]  # No blocks or traces available for Soneium
-    - name: "worldchain"
-      model_ref: "gold_worldchain"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "avalanche"
-      model_ref: "gold_avalanche"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "optimism"
-      model_ref: "gold_optimism"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "arbitrum"
-      model_ref: "gold_arbitrum"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "sei"
-      model_ref: "gold_sei"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "berachain"
-      model_ref: "gold_berachain"
-      enabled: false  # Models not yet deployed to production
-      fact_types: ["blocks", "events", "transactions"]  # No traces for Berachain (Goldsky)
-    - name: "story"
-      model_ref: "gold_story"
-      enabled: true
-      fact_types: ["blocks", "events", "transactions"]
-    - name: "unichain"
-      model_ref: "gold_unichain"
-      enabled: true
-      fact_types: ["blocks", "events", "transactions", "traces"]
-    - name: "ink"
-      model_ref: "gold_ink"
-      enabled: true
-      fact_types: ["blocks", "events", "transactions", "traces"]
-    - name: "gnosis"
-      model_ref: "gold_gnosis"
-      enabled: false  # Flipside dropped Gnosis data source — must find alternative provider
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "celo"
-      model_ref: "gold_celo"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "monad"
-      model_ref: "gold_monad"
-      enabled: true
-      fact_types: ["blocks", "events", "traces", "transactions"]
-    - name: "tempo"
-      model_ref: "gold_tempo"
-      enabled: true
-      fact_types: ["blocks", "events", "transactions"]
-    # Future chains: Uncomment to enable
-    # - name: "base"
-    #   model_ref: "gold_base"
-    #   enabled: true
-    #   fact_types: ["blocks", "events", "traces", "transactions"]
   # Test mode: Set to true to enable date filtering for testing with limited data
   test_mode: false
   # Test date range: Only used when test_mode is true (for most RAW models)
@@ -697,15 +596,6 @@ seeds:
 
     # Other seeds
     ethereum_builder_tags:
-      +database: RAW
-      +schema: SEEDS
-
-    # Equity companies metadata
-    equity_companies_seed:
-      +database: RAW
-      +schema: SEEDS
-
-    unified:
       +database: RAW
       +schema: SEEDS
 

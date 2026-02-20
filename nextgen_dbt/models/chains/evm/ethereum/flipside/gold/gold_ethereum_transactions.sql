@@ -12,6 +12,7 @@
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="ETHEREUM"
 ) }}
@@ -20,7 +21,7 @@
 -- Reads from Silver (which UNIONs bronze_ethereum_transactions + bronze_ethereum_genesis_transactions)
 -- Passes through additional_chain_metadata VARIANT for downstream analytics
 -- Drops pipeline metadata, precision variants, signature fields, and niche gas fields
--- Column schema: {{ gold_columns('evm', 'transactions') }} — 24 columns
+-- Column schema: gold_columns('evm', 'transactions') — see macros/config/gold_schema.sql
 -- Core (15): block_number through artemis_chain_id
 -- Extended (5): tx_type through value_precise_raw
 -- Chain metadata (1): additional_chain_metadata VARIANT

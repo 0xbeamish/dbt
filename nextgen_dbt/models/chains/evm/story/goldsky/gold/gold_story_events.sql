@@ -19,7 +19,7 @@
 -- Gold layer: Production-grade EVM events (incremental, from Silver)
 -- Silver layer active - enriches with tx_from/tx_to addresses via join to transactions
 -- Goldsky does NOT provide tx addresses in logs (unlike Dune), so Silver join is required
--- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
+-- Column schema: gold_columns('evm', 'events') — see macros/config/gold_schema.sql
 -- Notes: tx_from_address and tx_to_address enriched in Silver via transactions join
 -- Notes: additional_chain_metadata NULL for Story (no chain-specific event data)
 

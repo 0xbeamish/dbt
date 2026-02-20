@@ -15,6 +15,7 @@
     cluster_by=["artemis_chain_id", "block_date"],
     snowflake_warehouse='NEXTGEN_EVM_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_MEDIUM', 'NEXTGEN_EVM_2XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="EVM",
     tags=["evm_facts"],
@@ -57,50 +58,8 @@ with unified_traces as (
 )
 
 select
-    -- Columns from gold tables (schemas aligned across all EVM chains, matching gold_ethereum_traces.sql order)
-    block_number,
-    block_timestamp,
-    block_date,  -- OPTIMIZATION: Carried forward from Bronze (computed at bronze level for early clustering)
-    transaction_hash,
-    transaction_index,
-    trace_index,
-    from_address,
-    to_address,
-    input,
-    output,
-    type,
-    identifier,
-    sub_traces,
-    value,
-    value_precise_raw,
-    value_precise,
-    value_hex,
-    gas,
-    gas_used,
-    tx_from_address,
-    tx_to_address,
-    origin_function_signature,
-    trace_succeeded,
-    error_reason,
-    revert_reason,
-    tx_succeeded,
-    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
-    chain,  -- Chain name for filtering
-    vm_type,  -- Chain-defined VM type from dimension table (carried through from Bronze)
-    source_system,
-    ingested_at,
-    updated_at,
-    source_row_hash,
-    -- Computed columns: Added at unified level
-    -- Transfer flags: EVM-agnostic logic for native transfers from traces
-    -- Automatically applied to all rows from unified_traces CTE
-    -- Use IFF to ensure explicit boolean type and handle NULLs
-    -- value_precise_raw is already cast to numeric in Bronze layer
-    --
-    -- NOTE: This logic is currently EVM-agnostic (works for all EVM chains)
-    -- If chain-specific logic is ever needed (e.g., different rules for Polygon vs Ethereum),
-    -- consider moving this flag creation to chain-specific layers (e.g., silver_ethereum_traces.sql)
-    -- or add conditional logic based on chain column here
+    {{ gold_columns('evm', 'traces') }},
+    -- Computed: native transfer flag from traces
     iff(
         tx_succeeded = true
         and trace_succeeded = true
@@ -109,7 +68,6 @@ select
         true,
         false
     ) as is_native_transfer_from_trace,
-    -- Observability: Track how each row was loaded (NEW_CHAIN, INCREMENTAL, FORCED_FULL, FULL_REFRESH)
     _dbt_load_type
 from unified_traces
 -- HASH-BASED FILTER: Skip rows that already exist with same hash (unchanged data)

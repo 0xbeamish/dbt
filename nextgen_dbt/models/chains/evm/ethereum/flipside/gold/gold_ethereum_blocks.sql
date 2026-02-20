@@ -12,6 +12,7 @@
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="ETHEREUM"
 ) }}

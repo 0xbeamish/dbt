@@ -6,7 +6,7 @@
     {#-
         CONFIG-DRIVEN UNION ALL GENERATOR - With Direct Target Table Inspection
 
-        Generates UNION ALL queries for unified EVM fact tables from dbt_project.yml config.
+        Generates UNION ALL queries for unified EVM fact tables from evm_chains_config() macro.
 
         Queries target table ({{ this }}) directly to detect new vs existing chains:
         - New chains (not in target table): Full load (where 1=1)
@@ -38,7 +38,7 @@
                 {{ build_evm_union_all_sql('blocks') }}
             )
     -#}
-    {% set evm_chains = var('evm_chains', []) %}
+    {% set evm_chains = evm_chains_config() %}
     {% set actual_lookback_days = lookback_days if lookback_days is not none else get_lookback_days() %}
     {% set actual_force_chains = force_full_chains if force_full_chains|length > 0 else var('force_full_chains', []) %}
 
@@ -56,8 +56,12 @@
             {%- do disabled_chain_names.append(chain.name) -%}
         {%- endif -%}
     {% endfor %}
+    {%- set enabled_chain_names = enabled_chains | map(attribute='name') | list -%}
+    {% if enabled_chain_names|length > 0 %}
+        {{ log("INFO [" ~ fact_type ~ "]: Enabled chains: " ~ enabled_chain_names|join(", "), info=true) }}
+    {% endif %}
     {% if disabled_chain_names|length > 0 %}
-        {{ log("INFO: Disabled chains (skipped): " ~ disabled_chain_names|join(", "), info=true) }}
+        {{ log("INFO [" ~ fact_type ~ "]: Disabled chains (skipped): " ~ disabled_chain_names|join(", "), info=true) }}
     {% endif %}
 
     {#- Query TARGET TABLE directly to detect new vs existing chains -#}

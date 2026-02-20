@@ -12,6 +12,7 @@
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="ETHEREUM"
 ) }}
@@ -19,7 +20,7 @@
 -- Gold layer: Production-grade EVM events (incremental, direct from Bronze)
 -- Silver layer deprecated - incremental logic moved here for efficiency
 -- Flipside provides tx addresses in RAW (already in Bronze) - no enrichment needed
--- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
+-- Column schema: gold_columns('evm', 'events') — see macros/config/gold_schema.sql
 -- Notes: origin_function_signature and tx_succeeded populated (Flipside provides)
 -- Notes: additional_chain_metadata NULL for Ethereum (no chain-specific event data)
 -- Reference: flipside/bronze/bronze_ethereum_events.sql

@@ -19,7 +19,7 @@
 -- Gold layer: Production-grade EVM events (incremental, direct from Bronze)
 -- Silver layer deprecated - incremental logic moved here for efficiency
 -- Flipside provides tx addresses in RAW (already in Bronze) - no enrichment needed
--- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
+-- Column schema: gold_columns('evm', 'events') — see macros/config/gold_schema.sql
 -- Notes: origin_function_signature and tx_succeeded populated (Flipside provides)
 -- Notes: additional_chain_metadata NULL for Avalanche (no chain-specific event data)
 -- Reference: flipside/bronze/bronze_avalanche_events.sql

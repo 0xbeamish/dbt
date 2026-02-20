@@ -19,7 +19,7 @@
 -- Gold layer: Production-grade traces (incremental, from Silver)
 -- Silver layer active - enriches with tx_from/tx_to addresses via join to transactions
 -- Goldsky does NOT provide tx addresses in traces (unlike Dune), so Silver join is required
--- Column schema: {{ gold_columns('evm', 'traces') }} -- 34 columns
+-- Column schema: gold_columns('evm', 'traces') — see macros/config/gold_schema.sql
 --
 -- Column notes (Goldsky via Silver):
 --   block_date: Carried forward from Bronze for clustering and optimized joins
