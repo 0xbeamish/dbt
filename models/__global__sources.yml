@@ -457,6 +457,7 @@ sources:
       - name: fact_rewards_voting
       - name: fact_stake_accounts
       - name: fact_votes_agg_block
+      - name: ez_validator_epoch_metrics
 
   - name: SOLANA_FLIPSIDE_MARINADE
     schema: MARINADE
