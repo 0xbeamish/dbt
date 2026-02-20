@@ -40,19 +40,17 @@ chain_assignment as (
 )
 
 select
-    -- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields
+    -- Core block fields (26-column Gold schema alignment)
     rb.NUMBER::number(38,0) as block_number,
     lower(rb.HASH_HEX)::varchar(16777216) as block_hash,
     CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', rb.TIME)::timestamp_ntz(9) as block_timestamp,
     rb.DATE::date as block_date,
+    null::number(38,0) as transaction_count,
     rb.SIZE::number(38,0) as size,
     lower(rb.MINER_HEX)::varchar(16777216) as miner,
+    null::varchar(16777216) as extra_data,
     lower(rb.PARENT_HASH_HEX)::varchar(16777216) as parent_hash,
-    rb.GAS_USED::number(38,0) as gas_used,
-    rb.GAS_LIMIT::number(38,0) as gas_limit,
-    rb.BASE_FEE_PER_GAS::number(38,0) as base_fee_per_gas,
-    rb.DIFFICULTY::number(38,0) as difficulty,
-    rb.TOTAL_DIFFICULTY::number(38,0) as total_difficulty,
+    null::varchar(16777216) as logs_bloom,
     -- BUG FIX: Original used try_to_number(rb.NONCE, 16) where 16 is PRECISION not base-16.
     -- This silently returned NULL for all rows. Dune NONCE_HEX is '0x'-prefixed hex string.
     -- Strip '0x', ltrim leading zeros, then use repeat('X', length) hex format pattern
@@ -63,14 +61,22 @@ select
         ),
         0
     )::number(38,0) as nonce,
+    rb.GAS_USED::number(38,0) as gas_used,
+    rb.GAS_LIMIT::number(38,0) as gas_limit,
+    rb.BASE_FEE_PER_GAS::number(38,0) as base_fee_per_gas,
     lower(rb.RECEIPTS_ROOT_HEX)::varchar(16777216) as receipts_root,
     lower(rb.STATE_ROOT_HEX)::varchar(16777216) as state_root,
     lower(rb.TRANSACTIONS_ROOT_HEX)::varchar(16777216) as transactions_root,
-    lower(rb.HASH_HEX)::varchar(16777216) as source_unique_id,
-    -- Sei L1 blocks have no chain-specific metadata beyond universal block header fields.
-    null::variant as additional_chain_metadata,
     -- Computed metrics
     rb.GAS_USED * rb.BASE_FEE_PER_GAS as block_burn,
+    -- Chain-specific fields packed into VARIANT
+    object_construct_keep_null(
+        'consensus', object_construct_keep_null(
+            'difficulty', rb.DIFFICULTY,
+            'total_difficulty', rb.TOTAL_DIFFICULTY
+        )
+    )::variant as additional_chain_metadata,
+    lower(rb.HASH_HEX)::varchar(16777216) as source_unique_id,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,
     c.chain,

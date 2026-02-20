@@ -1,8 +1,12 @@
 # Phase 01: Define Slim Gold Blocks Schema
 
+## Status: ✅ COMPLETE
+**Started:** 2026-02-20
+**Completed:** 2026-02-20
+
 ## Summary
 
-Update `macros/config/gold_schema.sql` to define the slim blocks schema — only columns that are universally meaningful across all EVM chains. Non-universal columns (blob fields, PoW artifacts, post-merge extensions, builder enrichment) are removed from the Gold schema and will be packed into `additional_chain_metadata` at Bronze (Phase 02).
+Update `macros/config/gold_schema.sql` to define the slim blocks schema — only columns that are universally meaningful across all EVM chains. Non-universal columns (blob fields, consensus mechanism fields, builder enrichment) are removed from the Gold schema and will be packed into `additional_chain_metadata` at Bronze (Phase 02).
 
 ## Current State
 
@@ -55,54 +59,68 @@ source_system, ingested_at, current_timestamp::timestamp_ntz as updated_at, sour
 
 ### Columns that MOVE to `additional_chain_metadata` (packed at Bronze)
 
-| Column | Why it moves | Proposed VARIANT domain |
-|--------|-------------|------------------------|
+| Column | Why it moves | VARIANT domain |
+|--------|-------------|----------------|
 | `blob_gas_used` | NULL for 17/21 chains (EIP-4844) | `blobs` |
 | `excess_blob_gas` | NULL for 17/21 chains (EIP-4844) | `blobs` |
-| `parent_beacon_block_root` | NULL for 17/21 chains (post-Dencun) | `consensus` |
-| `withdrawals` | NULL for ~17/21 chains (PoS only) | `consensus` |
-| `withdrawals_root` | NULL for ~17/21 chains (PoS only) | `consensus` |
-| `requests_hash` | NULL for 21/21 chains (EIP-7685, not deployed) | `consensus` |
-| `mix_hash` | Zeroed post-merge, NULL for many chains | `pow_legacy` |
-| `difficulty` | 0 post-merge for most chains | `pow_legacy` |
-| `total_difficulty` | NULL for several chains, deprecated concept | `pow_legacy` |
-| `sha3_uncles` | Constant hash post-merge, NULL for some | `pow_legacy` |
-| `uncle_blocks` | NULL/0 for 13/21 chains | `pow_legacy` |
-| `builder_name` | Hardcoded 'Unknown' for 20/21 chains | `builder_enrichment` |
-| `builder_censors` | Hardcoded 'Non-Censoring' for 20/21 chains | `builder_enrichment` |
-| `builder_entity` | Hardcoded 'Unknown' for 20/21 chains | `builder_enrichment` |
-| `builder_category` | Hardcoded 'Block Proposer' for 20/21 chains | `builder_enrichment` |
+| `difficulty` | 0 post-merge for most chains, PoW consensus parameter | `consensus` |
+| `total_difficulty` | NULL for several chains, deprecated PoW fork-choice metric | `consensus` |
+| `mix_hash` | PoW proof / PoS prevRandao, zeroed post-merge on many chains | `consensus` |
+| `sha3_uncles` | Constant hash post-merge, NULL for some chains | `consensus` |
+| `uncle_blocks` | NULL/0 for 13/21 chains, PoW-era concept | `consensus` |
+| `parent_beacon_block_root` | NULL for 17/21 chains (PoS beacon chain reference) | `consensus` |
+| `withdrawals` | NULL for ~17/21 chains (PoS validator withdrawals, VARIANT array) | `consensus` |
+| `withdrawals_root` | NULL for ~17/21 chains (Merkle root of withdrawals) | `consensus` |
+| `requests_hash` | Not deployed on any chain (EIP-7685, Prague upgrade) | `consensus` |
+| `builder_name` | Real only for Ethereum (MEV builder enrichment) | `builder_enrichment` |
+| `builder_censors` | Real only for Ethereum | `builder_enrichment` |
+| `builder_entity` | Real only for Ethereum | `builder_enrichment` |
+| `builder_category` | Real only for Ethereum | `builder_enrichment` |
 
-### Proposed `additional_chain_metadata` domain structure for blocks
+### `additional_chain_metadata` domain structure for blocks
+
+Three EVM-standard domains group fields by purpose. Chain-specific domains sit as peers alongside.
+
+**Domain design principles (from challenge round 2026-02-19):**
+- **Semantic grouping over structural convenience.** `withdrawals` (VARIANT array) stays under `consensus` because it IS a consensus mechanism feature (PoS validator withdrawals). Domains group by meaning, not data type.
+- **No synthetic defaults.** `builder_enrichment` domain only exists for Ethereum (real MEV builder data). Other chains omit the domain entirely — no fake `'Unknown'` values.
+- **Only pack what exists.** `requests_hash` only included where the provider naturally sends it (ETH, BSC, Gnosis). Other chains omit the key. When Prague activates, real data flows in with zero schema changes.
+- **`consensus` unifies PoW and PoS fields.** Both eras relate to the consensus mechanism. `difficulty` (PoW), `withdrawals` (PoS), and `mix_hash`/`prevRandao` (spans both) all belong under one domain.
 
 ```json
 {
   "blobs": {
-    "blob_gas_used": <number>,
-    "excess_blob_gas": <number>
+    "blob_gas_used": "<number>",
+    "excess_blob_gas": "<number>"
   },
   "consensus": {
+    "difficulty": "<number>",
+    "total_difficulty": "<number>",
+    "mix_hash": "<hash>",
+    "sha3_uncles": "<hash>",
+    "uncle_blocks": "<number>",
     "parent_beacon_block_root": "<hash>",
-    "withdrawals": <variant>,
+    "withdrawals": "<variant array>",
     "withdrawals_root": "<hash>",
     "requests_hash": "<hash>"
-  },
-  "pow_legacy": {
-    "mix_hash": "<hash>",
-    "difficulty": <number>,
-    "total_difficulty": <number>,
-    "sha3_uncles": "<hash>",
-    "uncle_blocks": <number>
   },
   "builder_enrichment": {
     "builder_name": "<string>",
     "builder_censors": "<string>",
     "builder_entity": "<string>",
     "builder_category": "<string>"
-  },
-  ... (existing chain-specific domains like Arbitrum's sequencer_data, Avalanche's c_chain_data)
+  }
 }
 ```
+
+**Chain-specific domains** (peers at the same VARIANT level, NOT nested under EVM-standard domains):
+
+| Domain | Chain | Fields | Why it's separate |
+|--------|-------|--------|-------------------|
+| `sequencer_data` | Arbitrum | `send_count`, `send_root` | Nitro sequencer extensions, not part of EVM spec |
+| `c_chain_data` | Avalanche | `block_gas_cost`, `block_extra_data`, `ext_data_hash`, `ext_data_gas_used` | Coreth cross-chain extensions, not part of EVM spec |
+
+The boundary: EVM-standard domains contain fields any EVM chain could have. Chain-specific domains contain proprietary extensions from that chain's client implementation.
 
 ## Changes Required
 

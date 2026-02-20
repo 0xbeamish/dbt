@@ -61,6 +61,18 @@ These decisions were made during the 2026-02-19 session and are documented in:
 
 4. **Config-driven schema.** `macros/config/gold_schema.sql` is the single source of truth for Gold column lists. Per-chain Gold models reference the macro.
 
+### Challenge Round Decisions (2026-02-19)
+
+5. **Unified `consensus` domain.** PoW fields (difficulty, mix_hash, sha3_uncles, uncle_blocks, total_difficulty) and PoS fields (withdrawals, withdrawals_root, parent_beacon_block_root, requests_hash) are grouped under a single `consensus` domain. Both eras relate to the consensus mechanism — semantic grouping by meaning, not by data type or era.
+
+6. **No synthetic builder defaults.** `builder_enrichment` domain only exists for Ethereum (real MEV builder data from `ethereum_builder_tags` seed). All other 20 chains omit the domain entirely — no fake `'Unknown'` / `'Non-Censoring'` / `'Block Proposer'` values.
+
+7. **`requests_hash` only where provider sends it.** Only ETH, BSC, Gnosis have this field from providers. Other 18 chains omit the key. When Prague (EIP-7685) activates, real data flows in automatically.
+
+8. **Monad confirmed.** Monad Bronze + Gold blocks models exist (22 total, not 21).
+
+9. **Domain hierarchy.** EVM-standard domains (`blobs`, `consensus`, `builder_enrichment`) contain fields any EVM chain could have. Chain-specific domains (`sequencer_data`, `c_chain_data`) contain proprietary client extensions. All domains are peers at the top level of the VARIANT.
+
 ## Risk Assessment
 
 | Risk | Likelihood | Impact | Mitigation |

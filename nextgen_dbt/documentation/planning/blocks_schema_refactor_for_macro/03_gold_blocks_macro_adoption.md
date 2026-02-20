@@ -1,5 +1,9 @@
 # Phase 03: Update Gold Blocks to Use `gold_columns('evm', 'blocks')` Macro
 
+## Status: ✅ COMPLETE
+**Started:** 2026-02-20
+**Completed:** 2026-02-20
+
 ## Summary
 
 With Bronze outputting the slim column set + VARIANT (Phase 02), Gold blocks becomes a pure passthrough — identical to what was done for transactions, events, and traces. Replace the hardcoded SELECT in all 21 Gold blocks models with `{{ gold_columns('evm', 'blocks') }}`.

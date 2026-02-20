@@ -17,75 +17,17 @@
 ) }}
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)
--- Silver layer deprecated - incremental logic moved here for efficiency
--- Blocks Gold passes through Bronze columns minus pipeline internals (source_unique_id)
-
+-- Column schema: gold_columns('evm', 'blocks') — 26 columns
 
 with bronze_blocks as (
-    -- Reference: flipside/bronze/bronze_bsc_blocks.sql
     select * from {{ ref("bronze_bsc_blocks") }}
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
     ) }}
-    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 )
 
 select
-    -- Block Identity (4)
-    block_number,
-    block_hash,
-    block_timestamp,
-    block_date,
-    -- Block Metrics (2)
-    transaction_count,
-    size,
-    -- Block Producer (1)
-    miner,
-    -- Block Header Fields (3)
-    mix_hash,
-    extra_data,
-    parent_hash,
-    -- Gas Economics (5)
-    gas_used,
-    gas_limit,
-    base_fee_per_gas,
-    blob_gas_used,
-    excess_blob_gas,
-    -- PoW/Consensus (5)
-    difficulty,
-    total_difficulty,
-    sha3_uncles,
-    uncle_blocks,
-    nonce,
-    -- State Proofs (4)
-    receipts_root,
-    state_root,
-    transactions_root,
-    logs_bloom,
-    -- Post-Merge / Modern EIPs (4)
-    parent_beacon_block_root,
-    withdrawals,
-    withdrawals_root,
-    requests_hash,
-    -- Chain-Specific Metadata (1)
-    additional_chain_metadata,
-    -- Builder Enrichment (4)
-    'Unknown' as builder_name,
-    'Non-Censoring' as builder_censors,
-    'Unknown' as builder_entity,
-    'Block Proposer' as builder_category,
-    -- Computed Metrics (1)
-    block_burn,
-    -- Chain Metadata (4)
-    artemis_chain_id,
-    chain,
-    vm_type,
-    source_system,
-    -- Pipeline Metadata (3)
-    ingested_at,
-    current_timestamp::timestamp_ntz as updated_at,
-    source_row_hash
+    {{ gold_columns('evm', 'blocks') }}
 from bronze_blocks
 where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

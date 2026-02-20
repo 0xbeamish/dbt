@@ -57,48 +57,7 @@ with unified_blocks as (
 )
 
 select
-    -- Columns from gold tables (schemas aligned across all EVM chains)
-    block_number,
-    block_hash,
-    block_timestamp,
-    block_date,  -- OPTIMIZATION: Carried forward from Bronze (computed at bronze level for early clustering)
-    network,
-    tx_count,
-    size,
-    miner,
-    mix_hash,
-    extra_data,
-    parent_hash,
-    gas_used,
-    gas_limit,
-    base_fee_per_gas,
-    blob_gas_used,
-    excess_blob_gas,
-    difficulty,
-    sha3_uncles,
-    uncle_blocks,
-    nonce,
-    receipts_root,
-    state_root,
-    transactions_root,
-    logs_bloom,
-    parent_beacon_block_root,
-    withdrawals,
-    withdrawals_root,
-    requests_hash,
-    -- Builder enrichment (Ethereum-specific, NULL for other chains until they add their own enrichment)
-    builder_name,
-    builder_censors,
-    builder_entity,
-    builder_category,
-    block_burn,
-    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
-    chain,  -- Chain name for filtering
-    vm_type,  -- Chain-defined VM type from dimension table (carried through from Bronze)
-    source_system,
-    ingested_at,
-    updated_at,
-    source_row_hash,
+    {{ gold_columns('evm', 'blocks') }},
     -- Observability: Track how each row was loaded (NEW_CHAIN, INCREMENTAL, FORCED_FULL, FULL_REFRESH)
     _dbt_load_type
 from unified_blocks

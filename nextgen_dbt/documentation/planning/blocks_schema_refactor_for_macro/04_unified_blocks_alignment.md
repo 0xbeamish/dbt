@@ -1,5 +1,9 @@
 # Phase 04: Update Unified `fact_evm_blocks` and Downstream Consumers
 
+## Status: ✅ COMPLETE
+**Started:** 2026-02-20
+**Completed:** 2026-02-20
+
 ## Summary
 
 Align the unified `fact_evm_blocks` model (`models/chains/evm/_all/fact_evm_blocks.sql`) with the new slim Gold blocks schema. The unified model currently expects the old 42-column schema from Gold. After Phase 03, Gold outputs 26 columns + VARIANT.

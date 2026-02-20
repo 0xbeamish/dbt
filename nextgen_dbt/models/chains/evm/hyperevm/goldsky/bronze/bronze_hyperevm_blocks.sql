@@ -67,7 +67,7 @@ converted_blocks as (
 )
 
 select
-    -- Core block fields (no NULL-padding, only real data from RAW)
+    -- Core block fields (26-column Gold schema alignment)
     cb.block_number::number(38,0) as block_number,
     cb.block_hash::varchar(16777216) as block_hash,
     cb.block_timestamp::timestamp_ntz as block_timestamp,
@@ -77,23 +77,26 @@ select
     lower(cb.miner)::varchar(16777216) as miner,  -- Address normalization: lowercase
     cb.extra_data::varchar(16777216) as extra_data,
     cb.parent_hash::varchar(16777216) as parent_hash,
+    cb.logs_bloom::varchar(16777216) as logs_bloom,
+    cb.nonce_converted as nonce,
     cb.gas_used_converted as gas_used,
     cb.gas_limit_converted as gas_limit,
     cb.base_fee_per_gas_converted as base_fee_per_gas,
-    cb.difficulty_converted as difficulty,
-    cb.sha3_uncles::varchar(16777216) as sha3_uncles,
-    cb.nonce_converted as nonce,
     cb.receipts_root::varchar(16777216) as receipts_root,
     cb.state_root::varchar(16777216) as state_root,
     cb.transactions_root::varchar(16777216) as transactions_root,
-    cb.logs_bloom::varchar(16777216) as logs_bloom,
-    cb.withdrawals_root::varchar(16777216) as withdrawals_root,
-    -- Source tracking
-    cb.id::varchar(16777216) as source_unique_id,  -- Goldsky internal ID
-    -- HyperEVM has no chain-specific block fields beyond universal block header fields
-    null::variant as additional_chain_metadata,
     -- Computed metrics: uses pre-converted values (single source of truth)
     cb.gas_used_converted * cb.base_fee_per_gas_converted as block_burn,
+    -- Non-universal fields packed into VARIANT
+    object_construct_keep_null(
+        'consensus', object_construct_keep_null(
+            'difficulty', cb.difficulty_converted,
+            'sha3_uncles', cb.sha3_uncles::varchar(16777216),
+            'withdrawals_root', cb.withdrawals_root::varchar(16777216)
+        )
+    )::variant as additional_chain_metadata,
+    -- Source tracking
+    cb.id::varchar(16777216) as source_unique_id,  -- Goldsky internal ID
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering

@@ -17,9 +17,7 @@
 ) }}
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)
--- Passes through Bronze columns minus pipeline internals (source_unique_id)
--- Monad has real blob fields and parent_beacon_block_root from Dune (not NULL-padded)
-
+-- Column schema: gold_columns('evm', 'blocks') — 26 columns
 
 with bronze_blocks as (
     select * from {{ ref("bronze_monad_blocks") }}
@@ -30,59 +28,6 @@ with bronze_blocks as (
 )
 
 select
-    -- Block Identity (4)
-    block_number,
-    block_hash,
-    block_timestamp,
-    block_date,
-    -- Block Metrics (2)
-    null::number(38,0) as transaction_count,  -- NULL-padded: Dune blocks table doesn't provide transaction count
-    size,
-    -- Block Producer (1)
-    miner,
-    -- Block Header Fields (3)
-    null::varchar as mix_hash,  -- NULL-padded: not available in Dune
-    null::varchar as extra_data,  -- NULL-padded: not available in Dune
-    parent_hash,
-    -- Gas Economics (5)
-    gas_used,
-    gas_limit,
-    base_fee_per_gas,
-    blob_gas_used,  -- Real data from Dune (not NULL-padded)
-    excess_blob_gas,  -- Real data from Dune (not NULL-padded)
-    -- PoW/Consensus (5)
-    difficulty,
-    total_difficulty,
-    null::varchar as sha3_uncles,  -- NULL-padded: not available in Dune
-    null::variant as uncle_blocks,  -- NULL-padded: not available in Dune
-    nonce,
-    -- State Proofs (4)
-    receipts_root,
-    state_root,
-    transactions_root,
-    null::varchar as logs_bloom,  -- NULL-padded: not available in Dune
-    -- Post-Merge / Modern EIPs (4)
-    parent_beacon_block_root,  -- Real data from Dune (not NULL-padded)
-    null::variant as withdrawals,  -- NULL-padded: not available in Dune
-    null::varchar as withdrawals_root,  -- NULL-padded: not available in Dune
-    null::varchar as requests_hash,  -- NULL-padded: not available in Dune
-    -- Chain-Specific Metadata (1)
-    additional_chain_metadata,
-    -- Builder Enrichment (4)
-    'Unknown' as builder_name,
-    'Non-Censoring' as builder_censors,
-    'Unknown' as builder_entity,
-    'Block Proposer' as builder_category,
-    -- Computed Metrics (1)
-    block_burn,
-    -- Chain Metadata (4)
-    artemis_chain_id,
-    chain,
-    vm_type,
-    source_system,
-    -- Pipeline Metadata (3)
-    ingested_at,
-    current_timestamp::timestamp_ntz as updated_at,
-    source_row_hash
+    {{ gold_columns('evm', 'blocks') }}
 from bronze_blocks
 where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}

@@ -10,6 +10,13 @@
     Related: macros/sql_operations/gold_columns.sql (the lookup macro)
     See: documentation/migration_validation_reports/l1_fee_gold_schema_analysis.md
     See: documentation/migration_validation_reports/unified_evm_architecture_evaluation.md
+
+    Blocks: 26 columns (slim schema). Non-universal columns moved to additional_chain_metadata at Bronze:
+    - consensus: difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks,
+                 parent_beacon_block_root, withdrawals, withdrawals_root, requests_hash
+    - blobs: blob_gas_used, excess_blob_gas
+    - builder_enrichment: builder_name, builder_censors, builder_entity, builder_category (Ethereum only)
+    See: documentation/planning/blocks_schema_refactor_for_macro/01_define_slim_blocks_schema.md
 #}
 
 {% macro gold_schema() %}
@@ -49,33 +56,18 @@
         'transaction_count',
         'size',
         'miner',
-        'mix_hash',
         'extra_data',
         'parent_hash',
+        'logs_bloom',
+        'nonce',
         'gas_used',
         'gas_limit',
         'base_fee_per_gas',
-        'blob_gas_used',
-        'excess_blob_gas',
-        'difficulty',
-        'total_difficulty',
-        'sha3_uncles',
-        'uncle_blocks',
-        'nonce',
         'receipts_root',
         'state_root',
         'transactions_root',
-        'logs_bloom',
-        'parent_beacon_block_root',
-        'withdrawals',
-        'withdrawals_root',
-        'requests_hash',
-        'additional_chain_metadata',
-        'builder_name',
-        'builder_censors',
-        'builder_entity',
-        'builder_category',
         'block_burn',
+        'additional_chain_metadata',
         'artemis_chain_id',
         'chain',
         'vm_type',

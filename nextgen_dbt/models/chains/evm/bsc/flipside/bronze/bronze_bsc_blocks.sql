@@ -37,51 +37,55 @@ chain_assignment as (
 )
 
 select
-        -- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields
+        -- Core block fields (26-column Gold schema alignment)
         rb.block_number,
         rb.block_hash,
         rb.block_timestamp,
-        rb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
+        rb.block_timestamp::date as block_date,
         rb.tx_count as transaction_count,
-        rb.network,
         rb.size,
-        -- Address normalization: lowercase miner/builder address
         lower(rb.miner) as miner,
-        rb.mix_hash,
         rb.extra_data,
         rb.parent_hash,
+        rb.logs_bloom,
+        rb.nonce,
         rb.gas_used,
         rb.gas_limit,
         rb.base_fee_per_gas,
-        rb.blob_gas_used,
-        rb.excess_blob_gas,
-        rb.difficulty,
-        rb.total_difficulty,
-        rb.sha3_uncles,
-        rb.uncle_blocks,
-        rb.nonce,
         rb.receipts_root,
         rb.state_root,
         rb.transactions_root,
-        rb.logs_bloom,
-        rb.parent_beacon_block_root,
-        rb.withdrawals,
-        rb.withdrawals_root,
-        rb.requests_hash,
-        rb.fact_blocks_id as source_unique_id,
-        -- BSC has no chain-specific block fields beyond universal block header.
-        null::variant as additional_chain_metadata,
-        -- Chain metadata from dimension table (source of truth)
-        c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
-        c.chain,  -- Chain name for filtering
-        c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-        -- Computed metrics
         rb.gas_used * rb.base_fee_per_gas as block_burn,
+        -- Non-universal columns packed into additional_chain_metadata
+        -- Domains: blobs (EIP-4844), consensus (full set — BSC has all fields from Flipside)
+        -- No builder_enrichment domain (Ethereum only)
+        object_construct_keep_null(
+            'blobs', object_construct_keep_null(
+                'blob_gas_used', rb.blob_gas_used,
+                'excess_blob_gas', rb.excess_blob_gas
+            ),
+            'consensus', object_construct_keep_null(
+                'difficulty', rb.difficulty,
+                'total_difficulty', rb.total_difficulty,
+                'mix_hash', rb.mix_hash,
+                'sha3_uncles', rb.sha3_uncles,
+                'uncle_blocks', rb.uncle_blocks,
+                'parent_beacon_block_root', rb.parent_beacon_block_root,
+                'withdrawals', rb.withdrawals,
+                'withdrawals_root', rb.withdrawals_root,
+                'requests_hash', rb.requests_hash
+            )
+        )::variant as additional_chain_metadata,
+        rb.fact_blocks_id as source_unique_id,
+        -- Chain metadata from dimension table (source of truth)
+        c.artemis_chain_id,
+        c.chain,
+        c.vm_type,
         -- Metadata
         'flipside' as source_system,
         current_timestamp::timestamp_ntz as ingested_at,
         current_timestamp::timestamp_ntz as updated_at,
-        -- Row hash for incremental efficiency (exclude metadata columns and unique key)
+        -- Row hash: mutable/correctable fields only (unchanged from before VARIANT packing)
         md5(concat_ws('|',
             coalesce(rb.tx_count::varchar, ''),
             coalesce(rb.gas_used::varchar, ''),

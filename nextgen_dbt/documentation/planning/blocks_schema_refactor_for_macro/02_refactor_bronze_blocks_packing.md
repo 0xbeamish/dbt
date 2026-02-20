@@ -1,8 +1,12 @@
 # Phase 02: Refactor Bronze Blocks — Pack Non-Universal Columns into `additional_chain_metadata`
 
+## Status: ✅ COMPLETE
+**Started:** 2026-02-20
+**Completed:** 2026-02-20
+
 ## Summary
 
-Update all 21 Bronze blocks models to pack non-universal columns (blob fields, PoW artifacts, post-merge extensions, builder enrichment) into `additional_chain_metadata` VARIANT domains. After this phase, Bronze blocks output the slim column set + a richer `additional_chain_metadata`, enabling Gold to adopt the `gold_columns()` macro.
+Update all 22 Bronze blocks models to pack non-universal columns (blob fields, consensus mechanism fields, builder enrichment) into `additional_chain_metadata` VARIANT domains. After this phase, Bronze blocks output the slim column set + a richer `additional_chain_metadata`, enabling Gold to adopt the `gold_columns()` macro.
 
 ## Current State
 
@@ -109,17 +113,15 @@ select
             'excess_blob_gas', excess_blob_gas
         ),
         'consensus', object_construct_keep_null(
+            'difficulty', difficulty,
+            'total_difficulty', total_difficulty,
+            'mix_hash', mix_hash,
+            'sha3_uncles', sha3_uncles,
+            'uncle_blocks', uncle_blocks,
             'parent_beacon_block_root', parent_beacon_block_root,
             'withdrawals', withdrawals,
             'withdrawals_root', withdrawals_root,
             'requests_hash', requests_hash
-        ),
-        'pow_legacy', object_construct_keep_null(
-            'mix_hash', mix_hash,
-            'difficulty', difficulty,
-            'total_difficulty', total_difficulty,
-            'sha3_uncles', sha3_uncles,
-            'uncle_blocks', uncle_blocks
         ),
         'builder_enrichment', object_construct_keep_null(
             'builder_name', builder_name,
@@ -134,18 +136,18 @@ select
 
 ### Special cases
 
-**Ethereum:** Builder enrichment is real (from `dim_builder_tags` lookup at Bronze). Pack the enriched values into `builder_enrichment` domain — same structure, just real data instead of defaults.
+**Ethereum:** Builder enrichment is real (from `ethereum_builder_tags` seed lookup at Bronze). Pack the enriched values into `builder_enrichment` domain. This is the ONLY chain with real builder data.
+
+**All other 20 chains:** Do NOT include `builder_enrichment` domain at all. No fake `'Unknown'` defaults. If a chain adds builder enrichment later, they add the domain at Bronze then.
 
 **Chains with existing `additional_chain_metadata` domains:**
-- **Arbitrum:** Already has `sequencer_data` domain (send_count, send_root). ADD the new domains alongside.
-- **Avalanche:** Already has `c_chain_data` domain (block_gas_cost, block_extra_data, ext_data_hash, ext_data_gas_used). ADD the new domains alongside.
+- **Arbitrum:** Already has `sequencer_data` domain (send_count, send_root). ADD the new EVM-standard domains alongside as peers.
+- **Avalanche:** Already has `c_chain_data` domain (block_gas_cost, block_extra_data, ext_data_hash, ext_data_gas_used). ADD the new EVM-standard domains alongside as peers.
 - **Other chains with `null::variant`:** Replace `null::variant` with the packed object.
 
 **Columns that don't exist in Bronze:** If a Bronze model doesn't have `blob_gas_used` (because the provider doesn't include it), do NOT NULL-pad it — simply omit it from the VARIANT domain. `object_construct_keep_null` will include keys with NULL values for columns that exist but are NULL; missing columns just won't have a key. This matches the transaction/events pattern.
 
-**Builder fields:** Currently hardcoded at Gold. Move the hardcoding to Bronze:
-- Ethereum: Real enriched values from builder_tags lookup (already at Bronze)
-- All other chains: Hardcode `'Unknown'`/`'Non-Censoring'`/`'Block Proposer'` at Bronze inside the `builder_enrichment` domain
+**`requests_hash`:** Only include in the `consensus` domain where the provider naturally sends it (ETH, BSC, Gnosis have it flowing through RAW→Bronze). For the other 18 chains where providers don't send this field, omit the key entirely. When Prague (EIP-7685) activates and providers start sending real data, it flows in automatically with zero schema changes.
 
 ## source_row_hash Impact
 
@@ -162,7 +164,7 @@ This is a schema change to Bronze. Existing incremental Bronze data has the old 
 - **Option A (recommended):** `--full-refresh` on Bronze blocks for all chains. Since blocks are relatively small tables (millions of rows, not billions), this is fast. The VARIANT repacking takes effect on all rows.
 - **Option B:** Let incremental catches handle it. New rows get the new schema; old rows retain the old schema. This creates schema inconsistency in the table until all rows are refreshed. Not recommended.
 
-## Files to Modify (21 Bronze blocks models)
+## Files to Modify (22 Bronze blocks models)
 
 | # | Chain | Provider | File |
 |---|-------|----------|------|
@@ -187,17 +189,16 @@ This is a schema change to Bronze. Existing incremental Bronze data has the old 
 | 19 | Worldchain | Goldsky | `worldchain/goldsky/bronze/bronze_worldchain_blocks.sql` |
 | 20 | Kaia | Dune | `kaia/dune/bronze/bronze_kaia_blocks.sql` |
 | 21 | Sei | Dune | `sei/dune/bronze/bronze_sei_blocks.sql` |
-| 22* | Monad | Dune | `monad/dune/bronze/bronze_monad_blocks.sql` |
-
-*Monad may not have a blocks model — verify during implementation.
+| 22 | Monad | Dune | `monad/dune/bronze/bronze_monad_blocks.sql` |
 
 ## Acceptance Criteria
 
 - [ ] All 21 Bronze blocks models output the slim column set + `additional_chain_metadata` VARIANT
-- [ ] Non-universal columns packed into appropriate domains (blobs, consensus, pow_legacy, builder_enrichment)
-- [ ] Existing chain-specific domains preserved (Arbitrum sequencer_data, Avalanche c_chain_data)
+- [ ] Non-universal columns packed into appropriate domains (blobs, consensus, builder_enrichment)
+- [ ] Existing chain-specific domains preserved as peers (Arbitrum sequencer_data, Avalanche c_chain_data)
 - [ ] `source_row_hash` computation unchanged (hashes raw values, not VARIANT)
-- [ ] Builder enrichment: Ethereum has real values; all others have defaults — all inside `builder_enrichment` domain
+- [ ] Builder enrichment: Ethereum has real values inside `builder_enrichment` domain; all other 20 chains have NO builder_enrichment domain (no fake defaults)
+- [ ] `requests_hash` only included where provider sends it (ETH, BSC, Gnosis); omitted for other 18 chains
 - [ ] No NULL-padding at Bronze — omit keys that don't exist in source, include keys with NULL values for columns that exist but are NULL
 - [ ] Bronze schema.yml updated for all modified models
 
@@ -208,8 +209,10 @@ This is a schema change to Bronze. Existing incremental Bronze data has the old 
 - [ ] `dbt compile -s bronze_avalanche_blocks` — verify c_chain_data domain preserved alongside new domains
 - [ ] `dbt compile -s bronze_kaia_blocks` — verify Dune chain handles missing columns (no keys for missing fields)
 - [ ] After `--full-refresh`: query `additional_chain_metadata:blobs:blob_gas_used` on Ethereum — should return real values
-- [ ] After `--full-refresh`: query `additional_chain_metadata:pow_legacy:difficulty` on Arbitrum — should return real values
+- [ ] After `--full-refresh`: query `additional_chain_metadata:consensus:difficulty` on Arbitrum — should return real values
+- [ ] After `--full-refresh`: query `additional_chain_metadata:consensus:withdrawals` on Ethereum — should return VARIANT array
 - [ ] After `--full-refresh`: query `additional_chain_metadata:builder_enrichment:builder_name` on Ethereum — should return real builder names (not 'Unknown')
+- [ ] After `--full-refresh`: verify Arbitrum has NO `builder_enrichment` key in additional_chain_metadata
 
 ## Documentation Updates
 
