@@ -33,6 +33,7 @@ with aggregated as (
             , category
             , ARRAY_TO_STRING(seller_address, ',') AS seller_key
         from {{ ref('fact_x402_all_txns') }}
+        WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
         group by 1, 2, 3
         having COUNT(DISTINCT buyer_address) >= 2
     )

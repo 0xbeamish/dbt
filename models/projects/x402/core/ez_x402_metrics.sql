@@ -45,6 +45,7 @@ WITH
                 date
                 , ARRAY_TO_STRING(seller_address, ',') AS seller_key
             FROM {{ ref('fact_x402_all_txns') }}
+            WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
             GROUP BY 1, 2
             HAVING COUNT(DISTINCT buyer_address) >= 2
         )
