@@ -52,10 +52,10 @@ WHERE chain = '{chain_name}' AND is_current = true;
 **Based on Provider**:
 - **Dune** → Follow: `nextgen_dbt/documentation/agents/DUNE_CHAIN_MIGRATION_GUIDE.md`
 - **Goldsky** → Follow: `nextgen_dbt/documentation/agents/GOLDSKY_CHAIN_MIGRATION_GUIDE.md`
-- **Flipside** → Follow: `nextgen_dbt/documentation/agents/FLIPSIDE_CHAIN_MIGRATION_GUIDE.md` (to be created - use Ethereum as reference)
+- **Flipside** → Follow: `nextgen_dbt/documentation/agents/FLIPSIDE_CHAIN_MIGRATION_GUIDE.md`
 
 **Also Reference**:
-- **Schema Alignment**: `SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md` - CRITICAL for UNION ALL compatibility
+- **Schema Alignment**: `documentation/overview/SCHEMA_REFERENCE.md` - CRITICAL for UNION ALL compatibility
 - **Evaluation Findings**: Chain-specific nuances documented in evaluation
 
 ---
@@ -79,7 +79,7 @@ WHERE chain = '{chain_name}' AND is_current = true;
 - ❌ **FORBIDDEN**: Heavy transformations (those go in Bronze)
 - **Rule**: Enrich data via joins. Finalize VM-agnostic schemas. Must match Ethereum schema EXACTLY.
 
-### GOLD Layer: Production Views
+### GOLD Layer: Production Incremental (Merge Strategy)
 - ✅ **ALLOWED**: Thin SELECT from Silver, business logic flags, test mode filtering
 - ❌ **FORBIDDEN**: Heavy transformations, joins, calculations (those go in Bronze/Silver)
 - **Rule**: Clean production layer. Business flags only. Ready for UNION ALL.
@@ -343,7 +343,7 @@ dbt run --select chains.evm.{chain}.silver.* --vars '{"test_mode": true}'
 
 ## Layer 4: GOLD Layer
 
-**Objective**: Production-ready views with business logic flags and test mode filtering.
+**Objective**: Production-ready incremental tables (merge strategy) with business logic flags and test mode filtering.
 
 **Reference Files to Mirror**:
 - Blocks: `{reference_chain}/{provider}/gold/gold_{reference_chain}_blocks.sql`
@@ -369,9 +369,9 @@ dbt run --select chains.evm.{chain}.silver.* --vars '{"test_mode": true}'
    - Use `test_mode_filter(timestamp_column='block_date', lookback_days=30)`
    - This limits data in development/testing
 
-4. **Use delete+insert strategy**:
-   - Config: `incremental_strategy="delete+insert"`
-   - Simpler than merge for thin views
+4. **Use merge strategy**:
+   - Config: `incremental_strategy="merge"`
+   - Efficient upserts for production tables
 
 5. **Create schema.yml**:
    - Copy reference schema structure
@@ -471,7 +471,7 @@ dbt run --select +core.evm.* --vars '{"test_mode": true}'
 
 # Verify CORE layer auto-processes chain
 dbt run --select fact_evm_native_transfers --vars '{"test_mode": true}'
-dbt run --select fact_evm_address_balances --vars '{"test_mode": true}'
+dbt run --select agg_evm_address_balances --vars '{"test_mode": true}'
 ```
 
 ### Row Count Validation
@@ -514,7 +514,7 @@ WHERE chain = '{chain}'
 
 -- Address balances computed
 SELECT COUNT(DISTINCT address) as unique_addresses
-FROM chains.evm.all.fact_evm_address_balances
+FROM chains.evm.all.agg_evm_address_balances
 WHERE chain = '{chain}';
 ```
 

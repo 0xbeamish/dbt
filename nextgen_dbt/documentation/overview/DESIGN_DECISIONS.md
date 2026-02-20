@@ -226,10 +226,10 @@ events_with_hash as (
 
 | Layer | Materialization | Hash Computation | Filtering Strategy | Rationale |
 |-------|----------------|------------------|-------------------|-----------|
-| **RAW** | Incremental | ❌ None | Timestamp (5-day lookback) | Direct from source, no transformations |
+| **RAW** | Incremental | ❌ None | Timestamp (3-day lookback) | Direct from source, no transformations |
 | **BRONZE** | Incremental | ✅ Compute | `(unique_key, hash) NOT IN` | First transformation layer, establish hash |
 | **SILVER** | Incremental | ❌ Carry forward* | `hash NOT IN` | Hash-based change detection, enrichments |
-| **GOLD** | **VIEW** | ❌ Carry forward | **No filtering** (views Silver) | Thin abstraction layer, Silver handles logic |
+| **GOLD** | Incremental | ❌ Carry forward | Date + Hash (`build_hash_based_filter`) | Incremental merge with hash-based change detection |
 | **UNIFIED** | Incremental | ❌ Carry forward | Chain-aware + hash | Multi-chain aggregation, efficient filtering |
 | **CORE** | Incremental | ❌ Carry forward | Chain-aware + hash | Complex joins, pricing enrichments |
 
@@ -238,16 +238,9 @@ events_with_hash as (
 **Why Different Strategies:**
 - **Bronze:** Full hash filtering because this is where data quality matters most
 - **Silver:** Hash filtering because we're enriching/transforming
-- **Gold:** **Views only** - all incremental logic and clustering handled in Silver (avoids double-processing)
+- **Gold:** Incremental merge with hash-based change detection, column definitions via `gold_columns()` / `gold_schema()` macros
 - **Unified:** Chain-aware hash filtering for multi-chain aggregation
 - **CORE:** Chain-aware hash filtering because complex enrichments (pricing) can change
-
-**Critical Gold Layer Change** (as of Goldsky/Abstract migration):
-- Gold is now materialized as `view` (NOT incremental)
-- Silver handles all incremental logic, clustering, and filtering
-- Gold provides clean abstraction layer for cross-chain consumption
-- Pattern is consistent across all 3 providers: Flipside (Ethereum), Dune (Kaia), Goldsky (Abstract)
-- **Why**: Avoids double-processing, maintains single source of truth in Silver, simplifies Gold layer
 
 ---
 
@@ -286,12 +279,12 @@ events_with_hash as (
 - **No Code Changes:** Adding new chains requires no filter updates (just UNION ALL)
 - **Chain Independence:** Each chain's filtering is evaluated independently
 
-**Production Validation** (3-chain, 3-provider pattern):
-- **Ethereum** (Flipside, L1): First implementation, established the standard
-- **Kaia** (Dune, L1): Second implementation, validated provider-agnostic design
-- **Abstract** (Goldsky, L2): Third implementation, confirmed L2 support and 3-provider pattern
-- All 3 chains use identical Gold schemas despite different providers
-- All 3 chains achieve 1% typical change rate (90-95% efficiency)
+**Production Validation** (22-chain, 3-provider pattern):
+- **Goldsky** (12 chains): abstract, berachain, celo, hyperevm, ink, linea, plasma, soneium, story, tempo, unichain, worldchain
+- **Flipside** (7 chains): ethereum, arbitrum, avalanche, bsc, gnosis, optimism, polygon
+- **Dune** (3 chains): kaia, monad, sei
+- All 22 chains use identical Gold schemas despite different providers
+- All chains achieve 1% typical change rate (90-95% efficiency)
 
 ---
 
@@ -559,15 +552,15 @@ SELECT
 
 ### Production Validation
 
-**3 Providers, 3 Chains, Identical Schemas:**
+**3 Providers, 22 Chains, Identical Schemas:**
 
-| Chain | Provider | L1/L2 | Gas Unit (Source) | Gas Unit (Bronze) | Gold Schema |
+| Chain (example) | Provider | L1/L2 | Gas Unit (Source) | Gas Unit (Bronze) | Gold Schema |
 |-------|----------|-------|-------------------|-------------------|-------------|
 | **Ethereum** | Flipside | L1 | Gwei | Wei (×1e9) | Standard |
 | **Kaia** | Dune | L1 | Wei (hex) | Wei (decimal) | Standard |
 | **Abstract** | Goldsky | L2 | Wei (string) | Wei (string) | Standard + l1_fee |
 
-**Key Finding**: Despite 3 different providers with 3 different formats, all produce bit-identical Gold schemas (except L2 fields which are NULL for L1 chains).
+**Key Finding**: Despite 3 different providers with different formats, all 22 chains produce bit-identical Gold schemas (except L2 fields which are NULL for L1 chains).
 
 ---
 
@@ -577,10 +570,12 @@ SELECT
 
 **Problem:** How should we model transfers given that token transfers and native transfers come from different sources with different pricing logic?
 
-**Solution:** Maintain separate models:
-- `fact_evm_token_transfers` - Extracts from decoded events (Transfer events)
+**Solution:** Maintain separate models in a 3-tier pipeline:
+- `fact_evm_standardized_token_transfers` - Extracts and normalizes Transfer events
+- `fact_evm_classified_token_transfers` - Adds address classification (treasury/bridge/reserve)
+- `fact_evm_enriched_token_transfers` - Adds pricing enrichment (daily token prices)
 - `fact_evm_native_transfers` - Extracts from traces + transactions (3 sources)
-- `fact_evm_transfers` - UNION ALL of both
+- `fact_evm_transfers` - UNION ALL of enriched token + native transfers
 
 **Alternative Considered:**
 Single unified model with CASE statements to handle both transfer types in one query.

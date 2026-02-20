@@ -26,7 +26,7 @@ The NextGen DBT project provides a **scalable, maintainable, and extensible** mu
 ```sql
 -- Core layer: Processes ALL EVM chains automatically
 select *
-from GOLD.EVM.fact_evm_transactions  -- Includes Ethereum, Base, Arbitrum, etc.
+from GOLD.EVM.fact_evm_transactions  -- Includes all 22 EVM chains
 where amount_usd > 10000
 ```
 
@@ -40,15 +40,15 @@ where amount_usd > 10000
 ```sql
 -- Anti-pattern: Chain-specific models
 fact_ethereum_transfers
-fact_base_transfers
 fact_arbitrum_transfers
+fact_optimism_transfers
 
 -- Downstream: Must query each chain separately
 select * from fact_ethereum_transfers where ...
 union all
-select * from fact_base_transfers where ...
-union all
 select * from fact_arbitrum_transfers where ...
+union all
+select * from fact_optimism_transfers where ...
 -- Every new chain requires downstream code changes!
 ```
 
@@ -85,7 +85,7 @@ or (
 - ✅ **Automatic propagation**: Core layer inherits chain-aware logic from Unified layer
 - ✅ **Cost optimization**: Only reprocess what's necessary
 
-**Example**: When Base is added, Ethereum continues 3-day incremental while Base gets full historical load. Next run, both use 3-day incremental.
+**Example**: When a new chain is added, existing chains continue 3-day incremental while the new chain gets full historical load. Next run, all chains use 3-day incremental.
 
 ---
 
@@ -111,8 +111,8 @@ or (
 **Philosophy**: Standardize at Silver layer to enable cross-VM unification.
 
 **Current State (Phase 1)**:
-- EVM chains: Ethereum, Base, Arbitrum, Optimism, etc.
-- Unified layer: `GOLD.EVM.*` (EVM-specific)
+- 22 EVM chains across 3 providers (Goldsky, Flipside, Dune)
+- Unified layer: `GOLD.EVM.*` (EVM-specific) -- currently `+enabled: false` pending override column migration to `additional_chain_metadata`
 - Core layer: `CORE.EVM.*` (EVM-specific)
 
 **Future State (Phase 2+)**:
@@ -151,10 +151,10 @@ CORE/{VM}       → VM-specific business logic
 
 **Philosophy**: Adding a new chain should take 2-4 hours, not 2-4 weeks.
 
-**Proven at Scale**: Three production chains from three different providers:
-- **Ethereum** (Flipside): L1 implementation, established the standard
-- **Kaia** (Dune): Validated provider-agnostic design
-- **Abstract** (Goldsky): Confirmed L2 support and 3-provider pattern
+**Proven at Scale**: 22 EVM chains across 3 providers:
+- **Goldsky** (12 chains): abstract, berachain, celo, hyperevm, ink, linea, plasma, soneium, story, tempo, unichain, worldchain
+- **Flipside** (7 chains): ethereum, arbitrum, avalanche, bsc, gnosis, optimism, polygon
+- **Dune** (3 chains): kaia, monad, sei
 
 **Process**: Add to chains seed → Deploy dimension → Copy chain folder → Add 4 UNION ALL statements (blocks, events, transactions, traces) → Run build. Total time: 2-4 hours (mostly build time). **Core layer: Zero code changes needed** - automatically includes new chain via chain-aware incremental logic.
 
@@ -202,7 +202,7 @@ where artemis_chain_id = 'f38cb808e213b4972ff42b8af9a04bf6'  -- Never changes
 
 #### B. Slowly Changing Dimensions (SCD Type 2)
 
-**Implementation**: `chains`, `protocols`, `protcol_contracts`
+**Implementation**: `chains`, `protocols`, `protocol_contracts`
 
 **Pattern**:
 ```sql
@@ -239,24 +239,15 @@ source_row_hash      -- Hash for change detection
 
 **Philosophy**: Enable rapid development without full data loads.
 
-**Implementation**:
-```sql
--- RAW and GOLD layers support test mode
-where {{ test_mode_filter(
-    date_column='block_date',
-    test_start_date=var('test_start_date', none),
-    test_end_date=var('test_end_date', none)
-) }}
-```
+**Implementation**: Test mode is integrated into `get_lookback_days()`. The separate `test_mode_filter` macro has been removed from the codebase. All filter macros (`build_date_cte_filter`, `build_date_pred_filter`, etc.) respect test mode automatically.
 
 **Usage**:
 ```bash
-# Default: Last 14 days
+# Test mode: 1-day lookback for quick dev runs
 dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 
-# Custom range
-dbt build --select chains.evm.ethereum.* \
-  --vars '{"test_mode": true, "test_start_date": "2024-12-01", "test_end_date": "2024-12-08"}'
+# Custom lookback (explicit always wins)
+dbt build --select chains.evm.ethereum.* --vars '{"lookback_days": 7}'
 ```
 
 **Benefits**:
@@ -269,10 +260,10 @@ dbt build --select chains.evm.ethereum.* \
 ## Key Metrics and Capabilities
 
 ### Scale
-- **Chains**: 3 production chains across 3 providers (extensible to dozens)
-  - **Ethereum** (Flipside): L1, 1M+ txns/day, 2015-present
-  - **Kaia** (Dune): L1, 100K+ txns/day, 2019-present
-  - **Abstract** (Goldsky): L2, 10K+ txns/day, 2024-present
+- **Chains**: 22 EVM chains across 3 providers (Goldsky, Flipside, Dune)
+  - **Goldsky** (12): abstract, berachain, celo, hyperevm, ink, linea, plasma, soneium, story, tempo, unichain, worldchain
+  - **Flipside** (7): ethereum, arbitrum, avalanche, bsc, gnosis, optimism, polygon
+  - **Dune** (3): kaia, monad, sei
 - **Providers**: Flipside, Dune, Goldsky (normalized to identical schemas at Gold layer)
 - **Daily volume**: 1M+ transactions per day (Ethereum alone)
 - **Historical depth**: 2015-present (Ethereum genesis)
@@ -297,10 +288,12 @@ dbt build --select chains.evm.ethereum.* \
 **Planned enhancements leveraging current architecture**:
 
 - **Phase 1 - External Dependency Migration** (2-3 weeks): Migrate `dim_events_silver` and pricing tables into dbt lineage for full end-to-end lineage.
-- **Phase 2 - Horizontal Expansion**: Onboard additional EVM chains (Base, Optimism, Polygon, etc.) using proven 2-4 hour chain addition process.
+- **Phase 2 - Horizontal Expansion** *(largely complete)*: Expanded from 3 to 22 EVM chains across 3 providers (Goldsky, Flipside, Dune) using proven 2-4 hour chain addition process.
 - **Phase 3 - Vertical Expansion** (parallel with Phase 2): Continue downstream flow for stablecoins, application-centric metrics, and aggregate metric calculations in Core layer.
 - **Phase 4 - MoveVM Support**: Implement RAW → GOLD layers for Sui/Aptos using same patterns as EVM. Proven extensibility applied to new VM type.
 - **Phase 5 - Cross-VM Unification** (if needed and feasible): UNION ALL `GOLD.EVM.*` + `GOLD.MOVEVM.*` → `GOLD.UNIFIED.*` for cross-VM queries.
+
+**Note**: Gold layer column definitions are centralized via `gold_columns()` and `gold_schema()` macros, ensuring schema consistency across all 22 chains.
 
 *See EXTERNAL_DEPENDENCIES.md for detailed migration roadmap.*
 
@@ -347,5 +340,5 @@ dbt build --select chains.evm.ethereum.* \
 - [SPECIAL_CASES.md](./SPECIAL_CASES.md) - Edge cases and special handling patterns
 
 ### Future Work
-- [EXTERNAL_DEPENDENCIES.md](../future_work/EXTERNAL_DEPENDENCIES.md) - External dependency migration roadmap
-- [COLUMN_NAMING_CLARITY.md](../future_work/COLUMN_NAMING_CLARITY.md) - Planned gas price and value field renaming
+- [EXTERNAL_DEPENDENCIES.md](../planning/EXTERNAL_DEPENDENCIES.md) - External dependency migration roadmap
+- [COLUMN_NAMING_CLARITY.md](../planning/COLUMN_NAMING_CLARITY.md) - Planned gas price and value field renaming

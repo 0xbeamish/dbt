@@ -18,20 +18,34 @@ WHERE is_current = true
 ORDER BY chain;
 ```
 
-### Common Chain Names (as of 2026-01-12)
+### Current Chain Names (as of 2026-02-20)
 
-| Chain Name | Artemis Chain ID | Chain ID | VM Type |
-|------------|------------------|----------|---------|
-| `ethereum` | `eip155:1` | 1 | evm |
-| `kaia` | `eip155:8217` | 8217 | evm |
-| `abstract` | `eip155:?` | ? | evm |
-| `arbitrum` | `eip155:42161` | 42161 | evm |
-| `optimism` | `eip155:10` | 10 | evm |
-| `polygon` | `eip155:137` | 137 | evm |
-| `base` | `eip155:8453` | 8453 | evm |
-| `avalanche` | `eip155:43114` | 43114 | evm |
+| Chain Name | Artemis Chain ID | VM Type | Provider |
+|------------|------------------|---------|----------|
+| `abstract` | `eip155:2741` | evm | Goldsky |
+| `arbitrum` | `eip155:42161` | evm | Flipside |
+| `avalanche` | `eip155:43114` | evm | Flipside |
+| `berachain` | `eip155:80094` | evm | Goldsky |
+| `bsc` | `eip155:56` | evm | Flipside |
+| `celo` | `eip155:42220` | evm | Goldsky |
+| `ethereum` | `eip155:1` | evm | Flipside |
+| `gnosis` | `eip155:100` | evm | Goldsky |
+| `hyperevm` | `eip155:999` | evm | Goldsky |
+| `ink` | `eip155:57073` | evm | Goldsky |
+| `kaia` | `eip155:8217` | evm | Dune |
+| `linea` | `eip155:59144` | evm | Goldsky |
+| `monad` | `eip155:143` | evm | Goldsky |
+| `optimism` | `eip155:10` | evm | Flipside |
+| `plasma` | `eip155:10849` | evm | Goldsky |
+| `polygon` | `eip155:137` | evm | Goldsky |
+| `sei` | `eip155:1329` | evm | Goldsky |
+| `soneium` | `eip155:1868` | evm | Goldsky |
+| `story` | `eip155:1516` | evm | Goldsky |
+| `tempo` | `eip155:698` | evm | Goldsky |
+| `unichain` | `eip155:130` | evm | Goldsky |
+| `worldchain` | `eip155:480` | evm | Goldsky |
 
-*Note: This list may not be complete. Run the query above to get the current list.*
+*Note: 22 chains total. "base" does not exist in nextgen. Run the query above to verify the current list.*
 
 ## Usage Examples
 

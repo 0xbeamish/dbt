@@ -25,23 +25,29 @@ nextgen_dbt/
 │   │   │   ├── abstract/          # Abstract chain (L2)
 │   │   │   │   └── goldsky/       # Source provider (Goldsky)
 │   │   │   │       ├── raw/       # RAW, BRONZE, SILVER, GOLD layers
-│   │   │   ├── base/              # Base chain (future - L2)
-│   │   │   ├── arbitrum/          # Arbitrum chain (future - L2)
-│   │   │   └── all/               # EVM unified tables (3 providers)
+│   │   │   ├── arbitrum/          # Arbitrum chain (L2, Flipside)
+│   │   │   ├── avalanche/         # Avalanche chain (L1, Flipside)
+│   │   │   ├── bsc/               # BSC chain (L1, Flipside)
+│   │   │   ├── berachain/         # Berachain (L1, Goldsky)
+│   │   │   ├── celo/              # Celo chain (L1, Goldsky)
+│   │   │   ├── gnosis/            # Gnosis chain (L1, Flipside)
+│   │   │   ├── optimism/          # Optimism chain (L2, Flipside)
+│   │   │   ├── polygon/           # Polygon chain (L2, Flipside)
+│   │   │   ├── ...                # + 10 more chains (22 total)
+│   │   │   └── _all/              # EVM unified tables (currently +enabled: false)
 │   │   │       ├── fact_evm_blocks.sql
 │   │   │       ├── fact_evm_events.sql
 │   │   │       ├── fact_evm_transactions.sql
 │   │   │       └── fact_evm_traces.sql
-│   │   ├── movevm/                # MoveVM chains (future)
-│   │   │   ├── sui/
-│   │   │   ├── aptos/
-│   │   │   └── all/
-│   │   └── unified/               # Cross-VM unified tables (future)
+│   │   ├── movevm/                # MoveVM chains (future, placeholder only)
+│   │   │   └── PLACEHOLDER.md
 │   │
 │   ├── core/                      # Core processed tables
 │   │   └── evm/                   # EVM-specific core tables
 │   │       ├── fact_evm_decoded_events.sql
-│   │       ├── fact_evm_token_transfers.sql
+│   │       ├── fact_evm_standardized_token_transfers.sql
+│   │       ├── fact_evm_classified_token_transfers.sql
+│   │       ├── fact_evm_enriched_token_transfers.sql
 │   │       ├── fact_evm_native_transfers.sql
 │   │       ├── fact_evm_transfers.sql
 │   │       ├── fact_evm_address_credits.sql
@@ -63,9 +69,10 @@ nextgen_dbt/
 │   │   ├── build_chain_event_date_pred_filter.sql
 │   │   ├── build_date_cte_filter.sql
 │   │   ├── build_date_pred_filter.sql
-│   │   ├── build_hash_based_filter.sql
-│   │   └── test_mode_filter.sql
-│   ├── combine_chains/            # Chain union macros
+│   │   └── build_hash_based_filter.sql
+│   ├── helpers/                     # Helper utilities
+│   │   └── get_lookback_days.sql
+│   ├── sql_operations/             # Chain union macros
 │   │   └── build_evm_union_all_sql.sql
 │   └── warehouse/                 # Warehouse selection
 │       └── dynamic_warehouse_prehook.sql
@@ -84,12 +91,11 @@ nextgen_dbt/
 **Purpose:** Expose source systems with minimal transformation
 
 **Characteristics:**
-- Incremental tables (not views)
+- Materialization varies by chain (some incremental, some view)
 - Explicit column selection (prevents schema drift)
 - Type enforcement (explicit casting)
 - Source-specific (one folder per provider: flipside, dune, etc.)
-- Variable-controlled lookback for incremental filtering
-- Test mode support via `test_mode_filter` macro
+- Variable-controlled lookback for incremental filtering via `get_lookback_days()` combined with `build_date_cte_filter()` / `build_date_pred_filter()`
 
 **Key Features:**
 - Pass-through from source with type safety
@@ -154,30 +160,26 @@ nextgen_dbt/
 **Purpose:** Production-grade tables with final schema validation
 
 **Characteristics:**
-- **Materialization:** `materialized="view"` (NOT incremental)
-- Thin selects from Silver (minimal transformation)
+- **Materialization:** `materialized="incremental"` with `incremental_strategy="merge"`
+- Hash-based change detection via `build_hash_based_filter()`
+- Column definitions centralized via `gold_columns()` / `gold_schema()` macros
 - 100% schema consistency (enables cross-chain union)
-- Clustering and incremental logic handled in Silver layer
 - Final validation tests
 - Ready for cross-chain union in unified layer
-
-**Why Views?**
-- Silver layer already handles incremental logic and clustering
-- Gold layer provides clean abstraction for cross-chain consumption
-- Avoids double-processing and maintains single source of truth in Silver
-- Consistent pattern across all 3 providers (Flipside, Dune, Goldsky)
 
 **Schema Files:** Each Gold layer MUST have `schema.yml` defining:
 - Column names, data types, descriptions
 - Tests (unique, not_null, relationships)
 - Data contract documentation for downstream consumers
 
-**Clustering:** Inherited from Silver (`block_date`)
+**Clustering:** `cluster_by=["block_date"]`
 
 ---
 
-### Unified Layer (chains/{vm}/all/)
-**Location:** `models/chains/{vm}/all/`
+### Unified Layer (chains/{vm}/_all/)
+**Location:** `models/chains/{vm}/_all/`
+
+> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is currently `+enabled: false` in `dbt_project.yml` pending override column migration to `additional_chain_metadata`.
 **Database/Schema:** `GOLD.{VM}` (e.g., `GOLD.EVM`)
 **Purpose:** Cross-chain union within a VM type
 
@@ -267,10 +269,10 @@ The `build_evm_union_all_sql` macro handles:
 ### Schemas
 
 **Chain-specific schemas:**
-- `RAW.ETHEREUM`, `RAW.BASE`, etc.
-- `BRONZE.ETHEREUM`, `BRONZE.BASE`, etc.
-- `SILVER.ETHEREUM`, `SILVER.BASE`, etc.
-- `GOLD.ETHEREUM`, `GOLD.BASE`, etc.
+- `RAW.ETHEREUM`, `RAW.KAIA`, `RAW.ABSTRACT`, etc.
+- `BRONZE.ETHEREUM`, `BRONZE.KAIA`, `BRONZE.ABSTRACT`, etc.
+- `SILVER.ETHEREUM`, `SILVER.KAIA`, `SILVER.ABSTRACT`, etc.
+- `GOLD.ETHEREUM`, `GOLD.KAIA`, `GOLD.ABSTRACT`, etc.
 
 **VM-specific schemas:**
 - `GOLD.EVM` - Unified EVM tables (all EVM chains)
@@ -281,7 +283,7 @@ The `build_evm_union_all_sql` macro handles:
 **Shared schemas:**
 - `GOLD.CHAINS_METADATA` - Chain dimension tables
 - `GOLD.PROTOCOLS_METADATA` - Protocol dimension tables
-- `GOLD.PROTOCOL_CONTRACTS` - Protocol contract addresses
+- `GOLD.PROTOCOLS_METADATA.protocol_contracts` - Protocol contract addresses
 - `GOLD.COINGECKO_TOKEN_PRICES` - Pricing data
 - `GOLD.COINGECKO_TOKEN_CONTRACTS` - Token metadata
 
@@ -335,14 +337,14 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 
 ## Extensibility
 
-### Adding a New EVM Chain (e.g., Base)
+### Adding a New EVM Chain
 
 **Time estimate:** 2-4 hours
 
-**Proven Pattern:** Successfully implemented for 3 chains across 3 different providers:
-- **Ethereum** (Flipside): L1 chain, established the standard (2015-present)
-- **Kaia** (Dune): L1 chain, validated provider-agnostic design (2019-present)
-- **Abstract** (Goldsky): L2 chain, confirmed L2 support with `l1_fee` fields (2024-present)
+**Proven Pattern:** Successfully implemented for 22 EVM chains across 3 providers:
+- **Goldsky** (12 chains): abstract, berachain, celo, hyperevm, ink, linea, plasma, soneium, story, tempo, unichain, worldchain
+- **Flipside** (7 chains): ethereum, arbitrum, avalanche, bsc, gnosis, optimism, polygon
+- **Dune** (3 chains): kaia, monad, sei
 
 **Steps:**
 1. Add chain to `seeds/chains_seed.csv`
@@ -354,11 +356,11 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
    ```yaml
    vars:
      evm_chains:
-       - name: base
-         model_ref: gold_base
+       - name: newchain
+         model_ref: gold_newchain
          fact_types: ['blocks', 'transactions', 'events', 'traces']
    ```
-7. Run `dbt build --select +chains.evm.all.* --full-refresh`
+7. Run `dbt build --select +chains.evm._all.* --full-refresh`
 
 **Core layer automatically includes new chain** - zero code changes needed!
 
@@ -391,7 +393,7 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 - Skips 90-95% of rows (unchanged records, 1% typical change rate)
 - Reduces merge key comparison overhead
 - Faster merges via smaller working sets
-- **Proven across 3 providers:** Flipside (Ethereum), Dune (Kaia), Goldsky (Abstract)
+- **Proven across 3 providers:** Flipside, Dune, Goldsky (22 EVM chains)
 
 ### 3. Address Normalization
 - 3-5x faster joins (lowercase at Bronze)
@@ -413,21 +415,19 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 ## Testing Support
 
 ### Test Mode
-All RAW and GOLD layer models support test mode:
+All incremental models support test mode via `get_lookback_days()`:
 ```bash
-# Default: Last 14 days
+# Test mode: 1-day lookback for quick dev runs
 dbt build --select chains.evm.ethereum.* --vars '{"test_mode": true}'
 
-# Custom range
-dbt build --select chains.evm.ethereum.* \
-  --vars '{"test_mode": true, "test_start_date": "2024-12-01", "test_end_date": "2024-12-08"}'
+# Custom lookback (explicit always wins)
+dbt build --select chains.evm.ethereum.* --vars '{"lookback_days": 7}'
 ```
 
 **How it works:**
-- `test_mode_filter` macro adds date range filter
-- Relative dates (14 days ago → today) by default
-- Overridable with custom dates
-- Genesis transactions use LIMIT instead of dates
+- `get_lookback_days()` returns 1-day lookback in test mode
+- All filter macros (`build_date_cte_filter`, `build_date_pred_filter`, etc.) respect this automatically
+- No separate `test_mode_filter` needed (removed from codebase)
 
 ---
 
@@ -478,8 +478,7 @@ Pattern across all models:
 | `build_date_pred_filter` | Simple date predicate | `macros/incremental/` |
 | `build_date_cte_filter` | Simple date CTE filter | `macros/incremental/` |
 | `build_hash_based_filter` | Hash-based change detection | `macros/incremental/` |
-| `build_evm_union_all_sql` | Chain UNION ALL with new chain detection | `macros/combine_chains/` |
-| `test_mode_filter` | Development/testing date limit | `macros/incremental/` |
+| `build_evm_union_all_sql` | Chain UNION ALL with new chain detection | `macros/sql_operations/` |
 | `dynamic_warehouse_prehook` | Dynamic warehouse selection | `macros/warehouse/` |
 
 For macro details, see docstrings in the macro files themselves.

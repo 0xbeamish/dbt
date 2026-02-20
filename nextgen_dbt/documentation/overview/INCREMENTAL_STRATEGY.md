@@ -11,14 +11,13 @@ This document provides practical guidance for implementing and maintaining incre
 | **RAW** | Date-based | `build_date_pred_filter` | `build_date_cte_filter` | 3 days |
 | **BRONZE** | Date + Hash | `build_date_pred_filter` | `build_date_cte_filter` + `build_hash_based_filter` | 3 days |
 | **SILVER** | Date + Hash | `build_date_pred_filter` | `build_date_cte_filter` + `build_hash_based_filter` | 3 days |
-| **GOLD** | **VIEW** | N/A | N/A | N/A |
+| **GOLD** | Incremental (merge) | `build_date_pred_filter` | `build_date_cte_filter` + `build_hash_based_filter` | 3 days |
 | **UNIFIED** | Chain-Aware | `build_chain_date_pred_filter` | `build_evm_union_all_sql` | 3 days |
 | **CORE** | Chain-Event | `build_chain_event_date_pred_filter` | `build_chain_event_date_cte_filter` | 3 days |
 
 **Key Design:**
 - Use `get_lookback_days()` to get the effective lookback (handles test_mode and full-refresh)
-- Gold layer is materialized as **views** (not incremental tables)
-- Silver handles all incremental logic and clustering
+- Gold layer is materialized as **incremental (merge)** with hash-based change detection via `build_hash_based_filter()`
 - All filters use `sysdate()` for predictable, prescriptive behavior
 - **No `is_incremental()` wrappers needed** - macros handle this internally
 
@@ -221,7 +220,7 @@ where {{ build_hash_based_filter(
 ### Implementation
 
 ```sql
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 {% set force_full_chains = var('force_full_chains', []) %}
 
 {{ config(
@@ -282,7 +281,7 @@ vars:
 ### Implementation
 
 ```sql
-{% set lookback_days = var('lookback_days', 3) %}
+{% set lookback_days = get_lookback_days() %}
 {% set force_full_chains = var('force_full_chains', []) %}
 {% set force_full_events = var('force_full_events', []) %}
 
@@ -316,25 +315,34 @@ dbt run --select fact_evm_decoded_events \
 
 ---
 
-## Gold Layer: Views
+## Gold Layer: Incremental (Merge)
 
-Gold layer uses `materialized="view"`:
+Gold layer uses `materialized="incremental"` with `incremental_strategy="merge"` and hash-based change detection:
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
-    materialized="view",
+    materialized="incremental",
+    incremental_strategy="merge",
+    unique_key=["block_date", "transaction_hash"],
+    incremental_predicates=[
+        build_date_pred_filter(lookback_days, 'block_date')
+    ],
     database="GOLD",
     schema="ETHEREUM"
 ) }}
 
 select * from {{ ref("silver_ethereum_transactions") }}
+where {{ build_date_cte_filter('block_date', lookback_days=lookback_days) }}
+  and {{ build_hash_based_filter('transaction_hash', lookback_days=lookback_days) }}
 ```
 
-**Why Views?**
-- Silver handles all incremental logic and clustering
-- Gold provides clean API for unified layer
-- No double-processing
-- Zero maintenance overhead
+**Key characteristics:**
+- Hash-based change detection via `build_hash_based_filter()`
+- Column definitions centralized via `gold_columns()` / `gold_schema()` macros
+- Schema consistency enforced across all chains
+- Clustering by `block_date`
 
 ---
 
@@ -436,7 +444,7 @@ vars:
 - [ ] Verify dev runs with `--vars '{"test_mode": true}'` (1-day window)
 - [ ] Verify full-refresh loads all data: `--full-refresh`
 - [ ] Verify limited full-refresh: `--full-refresh --vars '{"lookback_days": 30}'`
-- [ ] Run `test_filter_parity` operation
+- [ ] Run `test_incremental_pred_cte_buffer_parity` operation
 
 ---
 

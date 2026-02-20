@@ -12,6 +12,8 @@ We've completed the analysis and design phase for migrating the legacy stablecoi
 
 **No separate stablecoin tables needed.** Just add flags and filters.
 
+> **Update (2026-02):** `fact_evm_token_transfers` has been refactored into a 3-tier architecture: `fact_evm_standardized_token_transfers` -> `fact_evm_classified_token_transfers` -> `fact_evm_enriched_token_transfers`. The classification columns planned in this document (transfer_classification, address type flags, supply impact booleans) now live in `fact_evm_classified_token_transfers.sql`.
+
 ---
 
 ## Session 2: 2026-01-11 - Core Table Implementation ✅

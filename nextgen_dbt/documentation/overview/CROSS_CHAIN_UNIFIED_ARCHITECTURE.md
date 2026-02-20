@@ -18,7 +18,7 @@ Each chain processes **independently** through its medallion pipeline, then comb
 
 ```mermaid
 graph TD
-    subgraph GOLD_LAYERS["GOLD LAYER: Per-Chain Views (Example: 3 chains)"]
+    subgraph GOLD_LAYERS["GOLD LAYER: Per-Chain Incremental Tables (Example: 3 chains)"]
         G_ETH_EVT[gold_ethereum_events]
         G_ETH_TXN[gold_ethereum_transactions]
         G_ETH_TRC[gold_ethereum_traces]
@@ -95,7 +95,7 @@ graph TD
 
 | Layer | Purpose | Materialization | Key Pattern |
 |-------|---------|----------------|-------------|
-| **Gold (Per-Chain)** | Chain-specific views | Views | Schema contract enforcement |
+| **Gold (Per-Chain)** | Chain-specific tables | Incremental (merge) | Schema contract enforcement via `gold_columns()` / `gold_schema()` |
 | **Unified EVM** | Cross-chain combination | Incremental tables | `UNION ALL` with chain-aware filtering |
 | **Decoded** | Event log interpretation | Incremental table | UDF + dimension join |
 | **Transfer Pipeline** | Progressive enrichment | Incremental tables | Standardize → Classify → Enrich |
@@ -219,9 +219,10 @@ fact_evm_transfers → balances reprocessed
 5. No changes to existing ethereum/kaia/abstract processing
 ```
 
-**Current chains:** Ethereum, Kaia, Abstract
-**Future expansion:** Base, Arbitrum, Optimism, Polygon, etc.
+**Current chains:** 22 EVM chains across 3 providers (Goldsky, Flipside, Dune)
 **Cost per new chain:** Medallion pipeline + 1 UNION ALL line per unified model
+
+> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is currently `+enabled: false` in `dbt_project.yml` pending override column migration to `additional_chain_metadata`.
 
 ---
 

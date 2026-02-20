@@ -47,13 +47,13 @@ graph TD
         S_MORE[... additional chains]
     end
 
-    subgraph GOLD["GOLD LAYER: Schema Contract Views"]
-        G_ETH_TXN[gold_ethereum_transactions<br/>VIEW]
-        G_ETH_EVT[gold_ethereum_events<br/>VIEW]
-        G_KAIA_TXN[gold_kaia_transactions<br/>VIEW]
-        G_KAIA_EVT[gold_kaia_events<br/>VIEW]
-        G_ABS_TXN[gold_abstract_transactions<br/>VIEW]
-        G_ABS_EVT[gold_abstract_events<br/>VIEW]
+    subgraph GOLD["GOLD LAYER: Schema Contract (Incremental Merge)"]
+        G_ETH_TXN[gold_ethereum_transactions<br/>INCREMENTAL]
+        G_ETH_EVT[gold_ethereum_events<br/>INCREMENTAL]
+        G_KAIA_TXN[gold_kaia_transactions<br/>INCREMENTAL]
+        G_KAIA_EVT[gold_kaia_events<br/>INCREMENTAL]
+        G_ABS_TXN[gold_abstract_transactions<br/>INCREMENTAL]
+        G_ABS_EVT[gold_abstract_events<br/>INCREMENTAL]
         G_MORE[... additional chains]
     end
 
@@ -102,7 +102,7 @@ graph TD
 | **RAW** | Schema drift prevention | Incremental tables | Explicit type casting, column listing |
 | **BRONZE** | Provider normalization | Incremental tables | Type conversion, address lowercasing, hash computation |
 | **SILVER** | Chain standardization | Incremental tables | Chain logic, clustering, provider unification |
-| **GOLD** | Schema contract | Views | None (pure passthrough) |
+| **GOLD** | Schema contract | Incremental (merge) | Hash-based change detection via `build_hash_based_filter()`, column definitions via `gold_columns()` / `gold_schema()` |
 
 ---
 
@@ -111,7 +111,7 @@ graph TD
 1. **Schema enforcement:** RAW layer explicitly lists all columns to catch upstream schema drift
 2. **Provider isolation:** All provider-specific logic stops at Bronze
 3. **Incremental processing:** RAW, Bronze and Silver handle incremental loads (RAW: date-based, Bronze/Silver: hash-based)
-4. **Gold as views:** No materialization at Gold, just schema enforcement (**likely rethinking this**)
+4. **Gold as incremental:** Gold uses `materialized="incremental"` with `incremental_strategy="merge"` and hash-based change detection
 5. **Hash propagation:** Bronze computes hash, Silver recomputes including upstream
 6. **Address lowercasing:** Done once at Bronze for fast downstream joins
 7. **Horizontal scalability:** Adding new chains requires only new medallion pipeline (no changes to existing chains)
@@ -127,8 +127,7 @@ graph TD
 **ALLOWED:**
 - Explicit type casting (e.g., `column::number(38,0)`)
 - Column listing (every source column must be listed)
-- Incremental filtering (`build_date_cte_filter`)
-- Test mode filtering (`test_mode_filter`)
+- Incremental filtering (`build_date_cte_filter` / `build_date_pred_filter`)
 - Adding audit timestamps (`ingested_at`, `updated_at`)
 
 **FORBIDDEN:**
@@ -203,17 +202,16 @@ null::variant as blob_versioned_hashes,
 
 ### Gold Layer Rules
 
-**Purpose:** Production-ready views with business logic flags.
+**Purpose:** Production-ready incremental tables with schema enforcement.
 
 **ALLOWED:**
-- Thin SELECT from Silver
+- Thin SELECT from Silver with hash-based change detection
 - Business logic flags (e.g., `is_gas_fee`, `is_native_transfer_from_tx`)
-- Test mode filtering for development
+- Column definitions via `gold_columns()` / `gold_schema()` macros
 
 **FORBIDDEN:**
 - Heavy transformations
-- Joins to other tables
-- Materialization (Gold should be views)
+- Joins to other tables (except dimension lookups if needed)
 
 ---
 

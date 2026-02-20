@@ -77,7 +77,7 @@ These rules are mandatory. Violations will cause build failures and UNION ALL er
 - **FORBIDDEN**: Heavy transformations (those go in Bronze)
 - **Rule**: Enrich data via joins. Finalize VM-agnostic schemas. Must match Ethereum schema EXACTLY.
 
-### GOLD Layer: Production Views
+### GOLD Layer: Production Incremental (Merge Strategy)
 
 - **ALLOWED**: Thin SELECT from Silver, business logic flags, test mode filtering
 - **FORBIDDEN**: Heavy transformations, joins, calculations (those go in Bronze/Silver)
@@ -247,8 +247,8 @@ Create directory structure: `nextgen_dbt/models/chains/evm/<chain>/goldsky/raw/`
 
 - Extract columns AS-IS from parquet using `parquet_raw:column_name::type`
 - Type cast for schema enforcement only
-- Use `incremental_processing` macro with 5-day lookback
-- Use `test_mode_filter` for test mode (14-day default)
+- Use `get_lookback_days()` combined with `build_date_cte_filter()` for incremental processing with 5-day lookback
+- Use `build_date_pred_filter()` for test mode filtering (14-day default)
 - Include deduplication with `qualify row_number()` if reference uses it
 - **NO data transformations** (no LOWER(), no value conversions, no renames)
 - Keep all source column names AS-IS
@@ -462,19 +462,19 @@ select
         coalesce(lower(t.to_address), '')
     )) as source_row_hash  -- Recomputed
 from bronze_{chain}_events e
-inner join bronze_{chain}_transactions t  -- Can join to Bronze if Silver is pass-through
+inner join bronze_{chain}_transactions t  -- Join to Bronze transactions for tx_from_address/tx_to_address enrichment
     on e.transaction_hash = t.transaction_hash
     and e.block_number = t.block_number
 ```
 
-**Note on Join Source**: If Silver transactions is a pass-through model (no enrichment), you can join directly to `bronze_{chain}_transactions` for performance. The key requirement is accessing `from_address` and `to_address` which are available in Bronze after LOWER() normalization. Use Silver transactions if it adds enrichment beyond Bronze.
+**Note on Join Source**: Silver events join to `bronze_{chain}_transactions` (not Silver transactions) for tx_from_address/tx_to_address enrichment. The key requirement is accessing `from_address` and `to_address` which are available in Bronze after LOWER() normalization.
 
 **3. Schema Alignment (CRITICAL):**
 
 - Column order MUST match Ethereum Silver schema exactly
 - Data types MUST match exactly
 - Column names MUST match exactly (case-sensitive)
-- Use [`SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md`](nextgen_dbt/documentation/analyses/SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md) as reference
+- Use [`SCHEMA_REFERENCE.md`](nextgen_dbt/documentation/overview/SCHEMA_REFERENCE.md) as reference
 
 **4. Computed Metrics:**
 
@@ -564,13 +564,13 @@ Create directory: `nextgen_dbt/models/chains/evm/<chain>/goldsky/gold/`
 
 **3. Test Mode Filtering:**
 
-- Use `test_mode_filter(timestamp_column='block_date', lookback_days=30)`
+- Use `get_lookback_days()` combined with `build_date_pred_filter()` for test mode (30-day window)
 - This limits data in development/testing
 
 **4. Materialization:**
 
-- Materialized as views (or incremental with delete+insert strategy)
-- Reference implementation uses views
+- Materialized as incremental (merge strategy)
+- Uses merge for efficient upserts
 
 **Reference:** [`nextgen_dbt/models/chains/evm/abstract/goldsky/gold/`](nextgen_dbt/models/chains/evm/abstract/goldsky/gold/) for examples.
 
@@ -606,7 +606,7 @@ vars:
 
 **How the macro works:**
 
-The `build_evm_union_all_sql` macro (in `macros/combine_chains/build_evm_union_all_sql.sql`):
+The `build_evm_union_all_sql` macro (in `macros/sql_operations/build_evm_union_all_sql.sql`):
 1. Reads all chains from `var('evm_chains', [])`
 2. Queries the target table to detect new vs existing chains
 3. Generates UNION ALL statements with appropriate filtering:
@@ -722,7 +722,7 @@ dbt run --select +chains.evm.all.* --vars '{"test_mode": true}'
 
 # Verify CORE layer auto-processes chain
 dbt run --select +core.evm.fact_evm_native_transfers --vars '{"test_mode": true}'
-dbt run --select +core.evm.fact_evm_address_balances --vars '{"test_mode": true}'
+dbt run --select +core.evm.agg_evm_address_balances --vars '{"test_mode": true}'
 ```
 
 **Row Count Validation (if legacy exists):**
@@ -763,7 +763,7 @@ WHERE artemis_chain_id = (SELECT artemis_chain_id FROM GOLD.CHAINS_METADATA.chai
 
 -- Address balances computed
 SELECT COUNT(DISTINCT address) as unique_addresses
-FROM GOLD.OUTPUTS_EVM.fact_evm_address_balances
+FROM GOLD.OUTPUTS_EVM.agg_evm_address_balances
 WHERE artemis_chain_id = (SELECT artemis_chain_id FROM GOLD.CHAINS_METADATA.chains WHERE chain = '{chain}' AND is_current = true);
 ```
 
@@ -819,7 +819,7 @@ WHERE artemis_chain_id = (SELECT artemis_chain_id FROM GOLD.CHAINS_METADATA.chai
 
 - ❌ **Don't skip schema validation** - UNION ALL requires exact schema match
 - ❌ **Don't forget Goldsky-specific patterns** - Topics splitting, event enrichment, hex conversions
-- ❌ **Don't skip test mode** - Add test_mode_filter to RAW and GOLD layers
+- ❌ **Don't skip test mode** - Add `get_lookback_days()` with `build_date_pred_filter()` to RAW and GOLD layers
 - ❌ **Don't forget incremental filtering** - Use date_based + hash_based filters
 - ❌ **Don't skip validation** - Compare row counts, test UNION, verify CORE processing
 
@@ -850,7 +850,7 @@ WHERE artemis_chain_id = (SELECT artemis_chain_id FROM GOLD.CHAINS_METADATA.chai
 **Row counts much lower than expected:**
 
 - Cause: Test mode too restrictive or deduplication too aggressive
-- Fix: Check test_mode_filter lookback_days, verify deduplication logic
+- Fix: Check `get_lookback_days()` / `build_date_pred_filter()` lookback_days, verify deduplication logic
 
 **Hash-based incremental not working:**
 
@@ -908,7 +908,7 @@ nextgen_dbt/models/chains/evm/<chain>/goldsky/
 - **Migration Guide:** [`nextgen_dbt/documentation/agents/GOLDSKY_CHAIN_MIGRATION_GUIDE.md`](nextgen_dbt/documentation/agents/GOLDSKY_CHAIN_MIGRATION_GUIDE.md)
 - **Implementation Prompt:** [`nextgen_dbt/documentation/agents/CHAIN_IMPLEMENTATION_PROMPT.md`](nextgen_dbt/documentation/agents/CHAIN_IMPLEMENTATION_PROMPT.md)
 - **Dimension Setup:** [`nextgen_dbt/documentation/agents/DIM_CHAINS_SETUP.md`](nextgen_dbt/documentation/agents/DIM_CHAINS_SETUP.md)
-- **Schema Alignment:** [`nextgen_dbt/documentation/analyses/SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md`](nextgen_dbt/documentation/analyses/SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md) (if exists)
+- **Schema Alignment:** [`nextgen_dbt/documentation/overview/SCHEMA_REFERENCE.md`](nextgen_dbt/documentation/overview/SCHEMA_REFERENCE.md)
 - **Example Implementation:** [`nextgen_dbt/models/chains/evm/abstract/goldsky/`](nextgen_dbt/models/chains/evm/abstract/goldsky/)
 - **Reference Chain (Ethereum):** [`nextgen_dbt/models/chains/evm/ethereum/flipside/`](nextgen_dbt/models/chains/evm/ethereum/flipside/)
 - **Schema Validation Queries:** [`nextgen_dbt/documentation/validation/SCHEMA_VALIDATION.sql`](nextgen_dbt/documentation/validation/SCHEMA_VALIDATION.sql)
@@ -945,7 +945,7 @@ dbt run --select +core.evm.* --vars '{"test_mode": true}'
 - **RAW Layer**: Date-based incremental with 5-day lookback, test mode filtering (14-day default)
 - **BRONZE Layer**: Hash-based incremental with date-based pre-filtering (3-day lookback)
 - **SILVER Layer**: Hash-based incremental with date-based pre-filtering (3-day lookback)
-- **GOLD Layer**: Views (no incremental needed)
+- **GOLD Layer**: Incremental (merge strategy)
 - **Unified EVM Layer**: Chain-aware hash-based incremental (3-day lookback)
 
 ## Next Steps (Post-Migration)

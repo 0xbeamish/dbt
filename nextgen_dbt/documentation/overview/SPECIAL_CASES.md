@@ -788,6 +788,8 @@ order by artemis_chain_id;
 
 ---
 
+> **Note:** Case 7 is missing from this document (cases jump from 6 to 8). This numbering gap was present in the original document.
+
 ## Case 8: origin_function_signature Provider Differences
 
 ### The Problem
@@ -853,6 +855,6 @@ from raw_abstract_events re
 **Related Documentation:**
 - [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) - Core architectural decisions
 - [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture
-- [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Layer-by-layer data flow through layers
+- PROCESS_FLOW.md - Layer-by-layer data flow (archived to `../archive/overview/PROCESS_FLOW.md`)
 - [DIMENSIONS.md](./DIMENSIONS.md) - Dimension tables and SCD Type 2 implementation
 - [OVERVIEW.md](./OVERVIEW.md) - High-level system overview

@@ -90,7 +90,7 @@ abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ET
 - `coingecko_id` = Identity token CoinGecko ID (for ecosystem tokens)
 - `gas_token_coingecko_id` = Gas token CoinGecko ID (for gas fee pricing)
 
-**Reference:** See `evm_architecture_migration_l2_guide.md` for detailed guidance on L2 architecture fields.
+**Reference:** See `documentation/archive/evm_architecture_migration_l2_guide.md` for detailed guidance on L2 architecture fields.
 
 ## Verification Steps
 
@@ -200,7 +200,7 @@ chain_assignment as (
 - Full documentation: `nextgen_dbt/models/dimensions/chains/README.md`
 - Seed file: `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv`
 - Gold model: `nextgen_dbt/models/dimensions/chains/gold/gold_chains_metadata.sql`
-- L2 Architecture Guide: `nextgen_dbt/documentation/agents/evm_architecture_migration_l2_guide.md`
+- L2 Architecture Guide: `nextgen_dbt/documentation/archive/evm_architecture_migration_l2_guide.md`
 
 ---
 

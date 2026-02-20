@@ -73,7 +73,9 @@ inner join PC_DBT_DB.PROD.dim_events_silver ed
 
 ### 2. dim_daily_token_prices_by_id
 
-**Current Usage:**
+**Status:** ✅ RESOLVED — `fact_evm_native_transfers.sql` now uses `{{ ref("daily_token_prices_by_chain") }}` instead of the hardcoded `GOLD.DIMENSIONS.dim_daily_token_prices_by_id` reference.
+
+**Previous Usage (now replaced):**
 ```sql
 -- File: models/core/evm/fact_evm_native_transfers.sql:226
 from GOLD.DIMENSIONS.dim_daily_token_prices_by_id p
@@ -87,52 +89,7 @@ inner join chain_metadata c
 - Used for native token USD calculations (ETH, AVAX, BNB, etc.)
 - Critical for transfer valuation
 
-**Migration Options:**
-
-#### Option A: Migrate to NextGen dbt (Recommended)
-**Steps:**
-1. Create `models/dimensions/prices/dim_daily_token_prices_by_id.sql` in nextgen_dbt
-2. Copy logic from legacy `GOLD.DIMENSIONS.dim_daily_token_prices_by_id`
-3. Update `fact_evm_native_transfers.sql` to use `{{ ref("dim_daily_token_prices_by_id") }}`
-4. Run `dbt run --select +dim_daily_token_prices_by_id` to materialize
-
-**Benefits:**
-- ✅ Proper dbt lineage tracking
-- ✅ Dependency management
-- ✅ Version control
-- ✅ Can use dbt tests on pricing data
-- ✅ No external table dependency
-
-**Time Estimate:** 2-3 hours
-
-#### Option B: Document as External Source (Temporary)
-**Steps:**
-1. Add to `models/core/evm/sources.yml`:
-   ```yaml
-   sources:
-     - name: GOLD_DIMENSIONS
-       database: GOLD
-       schema: DIMENSIONS
-       tables:
-         - name: dim_daily_token_prices_by_id
-           description: Daily token prices by coingecko_id (externally managed)
-   ```
-2. Update reference to `{{ source("GOLD_DIMENSIONS", "dim_daily_token_prices_by_id") }}`
-
-**Benefits:**
-- ✅ Quick fix (30 minutes)
-- ✅ Documents dependency
-
-**Drawbacks:**
-- ❌ No true lineage
-- ❌ Price updates outside dbt not tracked
-- ❌ Can break without warning
-
-**Time Estimate:** 30 minutes
-
-**Status:** 🔴 Blocking production readiness
-
-**Priority:** HIGH
+**Resolution:** The hardcoded reference was replaced with `{{ ref("daily_token_prices_by_chain") }}`, which is an existing dbt model in the project. This provides proper dbt lineage tracking and dependency management without needing a separate migration.
 
 ---
 

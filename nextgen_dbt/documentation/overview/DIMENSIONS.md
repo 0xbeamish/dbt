@@ -114,13 +114,17 @@ where effective_start_ts <= '2024-01-01'
 - **Pricing**: Joins via `coingecko_id` for native token prices
 - **Filtering**: Uses `is_active` to exclude inactive chains
 
-**Production Examples** (3 chains, 3 providers):
+**Production Examples** (22 EVM chains across 3 providers -- Goldsky, Flipside, Dune):
 
 | Chain | Provider | artemis_chain_id | native_token_symbol | coingecko_id | L1/L2 |
 |-------|----------|------------------|---------------------|--------------|-------|
 | **Ethereum** | Flipside | `eip155:1` | ETH | ethereum | L1 |
 | **Kaia** | Dune | `eip155:8217` | KAIA | kaia | L1 |
 | **Abstract** | Goldsky | `eip155:2741` | ETH | ethereum | L2 |
+| **Arbitrum** | Flipside | `eip155:42161` | ETH | ethereum | L2 |
+| **Optimism** | Flipside | `eip155:10` | ETH | ethereum | L2 |
+| **BSC** | Flipside | `eip155:56` | BNB | binancecoin | L1 |
+| ...   | ...      | ...              | ...                 | ...          | ...   |
 
 **Note**: Abstract (L2) shares the same `coingecko_id` as Ethereum because both use ETH as native token. The `artemis_chain_id` uniquely identifies each chain.
 
@@ -614,10 +618,10 @@ The following dimension tables are **external references** (not in dbt lineage):
    - Purpose: Event signature decoding
    - Migration: Phase 2+
 
-2. **GOLD.DIMENSIONS.dim_daily_token_prices_by_id**
+2. ~~**GOLD.DIMENSIONS.dim_daily_token_prices_by_id**~~ **RESOLVED**
    - Used by: `fact_evm_native_transfers`
    - Purpose: Native token pricing
-   - Status: Currently external, **will be migrated to GOLD.COINGECKO_TOKEN_PRICES**
+   - Status: Now uses `{{ ref('daily_token_prices_by_id') }}` within dbt lineage
 
 3. **chains_seed** (source table)
    - Used by: `gold_chains_metadata` pipeline
@@ -730,6 +734,6 @@ having missing_days > 0
 ## Related Documentation
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture
-- [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Data flow through layers
-- [EXTERNAL_DEPENDENCIES.md](../models/core/evm/agents/roadmaps/EXTERNAL_DEPENDENCIES.md) - External dimension migration plan
+- PROCESS_FLOW.md - Data flow through layers (archived to `../archive/overview/PROCESS_FLOW.md`)
+- [EXTERNAL_DEPENDENCIES.md](../planning/EXTERNAL_DEPENDENCIES.md) - External dimension migration plan
 - [UNIQUE_KEY_FIXES_COMPLETED.md](../models/core/evm/agents/roadmaps/UNIQUE_KEY_FIXES_COMPLETED.md) - Unique key optimization details

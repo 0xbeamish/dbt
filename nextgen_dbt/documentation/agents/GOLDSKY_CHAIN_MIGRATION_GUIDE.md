@@ -55,12 +55,12 @@ The migration follows a strict layered architecture with clear responsibilities:
 - **Output**: Production-ready standardized data
 
 #### **GOLD Layer**
-- **Purpose**: Clean views over Silver for consumption
+- **Purpose**: Clean incremental tables (merge strategy) over Silver for consumption
 - **Responsibilities**:
   - Simple SELECT * from Silver (or explicit column selection)
   - No transformations
   - Clean abstraction for unified/OUTPUTS layers
-- **Output**: Views ready for UNION ALL in unified EVM layer
+- **Output**: Incremental tables ready for UNION ALL in unified EVM layer
 
 ---
 
@@ -586,27 +586,32 @@ Goldsky does NOT provide some fields that other providers have:
 
 ### GOLD Layer Implementation
 
-- [ ] **View Creation**
-  - Create views over Silver tables
+- [ ] **Incremental Table Creation**
+  - Create incremental tables (merge strategy) over Silver tables
   - Simple `SELECT *` or explicit column selection
   - No transformations
-  - **Note**: Gold layer should use `materialized="view"` for consistency with other chains
+  - **Note**: Gold layer should use `materialized="incremental"` with `incremental_strategy="merge"` for consistency with other chains
 
-### Unified EVM Layer Integration
+### Unified EVM Layer Integration (Config-Driven)
 
-- [ ] **UNION ALL Addition**
-  - Add chain to `fact_evm_blocks.sql`
-  - Add chain to `fact_evm_events.sql`
-  - Add chain to `fact_evm_transactions.sql`
-  - Add chain to `fact_evm_traces.sql` (if traces available)
-  - Use `build_chain_date_cte_filter` macro for each UNION
+**The unified EVM layer is config-driven via `dbt_project.yml` — no SQL file edits required.**
+
+The `build_evm_union_all_sql` macro (in `macros/sql_operations/build_evm_union_all_sql.sql`) automatically generates UNION ALL statements for all chains configured in `vars.evm_chains`.
+
+- [ ] **Update `dbt_project.yml`**
+  - Add chain to `evm_chains` variable with name, provider, enabled, and fact_types
+  - Add materialization config under `models.nextgen_dbt.chains.evm.<chain>.<provider>`
+
+- [ ] **Schema Verification**
+  - Verify Gold column order matches other chains exactly
+  - Run UNION ALL compatibility test
 
 - [ ] **Schema Verification**
   - Ensure all columns match between chains (column order, names, types)
   - Verify data types are identical (especially FLOAT vs VARCHAR for numeric fields)
   - **CRITICAL**: Check numeric fields (nonce, gas_used, gas_limit, base_fee_per_gas, etc.) are properly converted from hex/decimal strings to numbers in Bronze layer
   - Test UNION ALL with small dataset first using direct SQL query
-  - **Reference**: Use schema validation query template from `nextgen_dbt/documentation/validation/SCHEMA_VALIDATION.sql` for comprehensive type checking
+  - **Reference**: Use schema validation query template from `nextgen_dbt/documentation/migration_validation_reports/SCHEMA_VALIDATION.sql` for comprehensive type checking
 
 ### Testing
 
@@ -1095,7 +1100,7 @@ Use the reference chain's Silver schema as the source of truth. For each table (
 - **Change Detection**: `build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash')`
 
 ### GOLD Layer
-- **Strategy**: Views (no incremental needed)
+- **Strategy**: Incremental (merge strategy)
 
 ### Unified EVM Layer
 - **Strategy**: Chain-aware hash-based incremental
@@ -1176,7 +1181,7 @@ SELECT * FROM GOLD.<YOUR_CHAIN>.fact_transactions
 LIMIT 100;
 ```
 
-**Reference**: See `nextgen_dbt/documentation/validation/SCHEMA_VALIDATION.sql` for a comprehensive schema validation query template.
+**Reference**: See `nextgen_dbt/documentation/migration_validation_reports/SCHEMA_VALIDATION.sql` for a comprehensive schema validation query template.
 
 ---
 
@@ -1245,7 +1250,7 @@ After completing the migration:
 - **Goldsky Schema Reference**: See "Goldsky Schema Reference" section in this guide - Complete Goldsky table schemas
 - **Goldsky Characteristics**: See "Goldsky Characteristics" section in this guide - Goldsky-specific advantages and challenges
 - **Macro Reference**: See `overview/MACROS.md` for incremental filter macros
-- **Silver Schema Alignment**: `documentation/analyses/SILVER_SCHEMA_ALIGNMENT_CHECKLIST.md` - Schema alignment checklist
+- **Silver Schema Alignment**: `documentation/overview/SCHEMA_REFERENCE.md` - Schema alignment checklist
 - **gold_chains_metadata Setup**: `documentation/agents/DIM_CHAINS_SETUP.md` - Adding chains to dimension table (aliased as `chains`)
 - **Architecture Overview**: See `overview/ARCHITECTURE.md` for provider standardization patterns
 

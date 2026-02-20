@@ -120,7 +120,7 @@ source_row_hash           VARCHAR
 
 ---
 
-### 2. Token Transfer Pipeline (enriched → standardized → classified)
+### 2. Token Transfer Pipeline (standardized → classified → enriched)
 
 **Unique Key:** `["transaction_hash", "event_index", "artemis_chain_id"]`
 
@@ -529,6 +529,6 @@ When adding new chains or VM types:
 - [SPECIAL_CASES.md](./SPECIAL_CASES.md) - Edge cases (provider differences, USDT, genesis transactions, L2 chains, etc.)
 - [INCREMENTAL_STRATEGY.md](./INCREMENTAL_STRATEGY.md) - How incremental loading works per layer
 - [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture
-- [PROCESS_FLOW.md](./PROCESS_FLOW.md) - Data flow through layers with examples
+- PROCESS_FLOW.md - Data flow through layers (archived to `../archive/overview/PROCESS_FLOW.md`)
 - [DIMENSIONS.md](./DIMENSIONS.md) - Dimension tables and SCD Type 2 implementation
 - [OVERVIEW.md](./OVERVIEW.md) - High-level system overview

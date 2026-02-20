@@ -17,7 +17,7 @@
 
 ## Changes
 
-### Change 1: Remove duplicate Optimism entry (dbt_project.yml)
+### Change 1: Remove duplicate Optimism entry (dbt_project.yml) — ✅ COMPLETED
 
 The `evm_chains` var contains two entries for `optimism`. The second entry (lines 363-365) is missing `enabled: true`, which means it shadows the first valid entry and could cause unpredictable behavior in the `build_evm_union_all_sql` macro that iterates over this list.
 
@@ -44,7 +44,7 @@ Delete lines 363-365 entirely (the second `- name: "optimism"` block).
 
 ---
 
-### Change 2: Add Tempo chain to evm_chains (dbt_project.yml)
+### Change 2: Add Tempo chain to evm_chains (dbt_project.yml) — ✅ COMPLETED
 
 Tempo has a full set of Goldsky models under `models/chains/evm/tempo/goldsky/` with raw, bronze, silver, and gold layers. The gold layer contains three models:
 - `gold_tempo_blocks.sql`

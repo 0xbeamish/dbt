@@ -7,7 +7,13 @@
 
 ## Items Addressed
 - TD-11: 18 Goldsky silver models have zero tests
-- TD-12: Only Ethereum gold has compare_to_legacy tests
+- TD-12: compare_to_legacy test coverage (see update below)
+
+### TD-12 Status Update (2026-02)
+
+`compare_to_legacy` tests now exist for **13+ chains**: Ethereum, Kaia, Abstract, Berachain, HyperEVM, Gnosis, Ink, Story, Unichain, Plasma, Worldchain, Sei, Polygon.
+
+**Remaining chains without `compare_to_legacy`:** BSC, Optimism, Avalanche, Celo, Monad, Tempo, Linea, Soneium.
 
 ## Dependencies
 - **Depends on:** Nothing (parallel-safe)

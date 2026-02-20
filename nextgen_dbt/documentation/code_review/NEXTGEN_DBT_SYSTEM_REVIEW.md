@@ -1,5 +1,7 @@
 # NextGen DBT System Review
 
+> **Historical snapshot from 2026-01-17.** Some findings have been addressed -- see inline status updates. The project has since expanded from 3 to 22 EVM chains across 3 providers.
+
 **Date:** 2026-01-17
 **Reviewer:** Claude (Staff Analytics Engineer)
 **Scope:** `/nextgen_dbt/` - Full dbt + Data Engineering Review
@@ -24,13 +26,11 @@ The system is production-ready with solid foundations. Key areas for improvement
 sources → raw_ → bronze_ → [silver_] → gold_ → fact_evm_* (unified) → core/evm/* (transformations)
 ```
 
-**Note:** Silver layer is now conditional:
-- **Disabled (stub):** Flipside, Dune - tx addresses provided in RAW
-- **Active:** Goldsky - requires join to transactions for tx addresses
+**Note:** Silver layer is now active for all chains. While Flipside and Dune provide tx addresses in RAW (so Silver does minimal enrichment), Silver models exist and run for all 22 chains to maintain pipeline consistency.
 
 ### Key Stats
 - **107 SQL models**, **17 macros**
-- **3 EVM chains:** Ethereum/Flipside, Kaia/Dune, Abstract/Goldsky
+- **22 EVM chains** across 3 providers (Goldsky 12, Flipside 7, Dune 3) -- expanded from 3 at time of review
 - **3-tier token transfer pipeline:** standardized → classified → enriched
 - **Config-driven chain unification:** `dbt_project.yml` vars.evm_chains
 
@@ -81,7 +81,6 @@ sources:
 - `models/chains/{hypercore,movevm,svm}/`
 - `models/core/{hypercore,movevm,svm}/`
 - `models/outputs/evm/`
-- `models/customers/`
 
 **Recommendation:** Remove empty directories or add README.md explaining future use.
 
@@ -98,11 +97,11 @@ The silver stub pattern is well-implemented. Key insight:
 
 | Vendor | Silver Status | Reason |
 |--------|---------------|--------|
-| Flipside | `enabled=false` | tx addresses in RAW logs |
-| Dune | `enabled=false` | tx addresses in RAW logs |
-| Goldsky | **Active** | Must join transactions for tx addresses |
+| Flipside | Active (minimal enrichment) | tx addresses available in RAW; Silver active for pipeline consistency |
+| Dune | Active (minimal enrichment) | tx addresses available in RAW; Silver active for pipeline consistency |
+| Goldsky | **Active** (tx address join) | Must join transactions for tx addresses |
 
-This is documented in stub files with clear rationale - excellent practice.
+Silver is now active for all 22 chains to maintain pipeline consistency.
 
 ---
 
@@ -628,7 +627,7 @@ dbt test --select newchain
 | Category | File | Purpose |
 |----------|------|---------|
 | **Config** | `dbt_project.yml` | Chain definitions, materializations |
-| **Unification Macro** | `macros/combine_chains/build_evm_union_all_sql.sql` | Config-driven UNION ALL |
+| **Unification Macro** | `macros/sql_operations/build_evm_union_all_sql.sql` | Config-driven UNION ALL |
 | **Incremental Macros** | `macros/incremental/build_*.sql` | Date/hash filtering |
 | **Goldsky Macro** | `macros/goldsky/goldsky_hex_to_number.sql` | Hex conversion |
 | **Chain Dimension** | `models/dimensions/chains/gold/gold_chains_metadata.sql` | Chain attributes |

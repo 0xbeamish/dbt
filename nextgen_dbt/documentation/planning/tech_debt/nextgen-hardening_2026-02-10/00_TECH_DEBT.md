@@ -23,8 +23,8 @@ The remediation is split into **8 PRs**, ordered by dependency and risk. Phases 
 
 | ID | Issue | Blast Radius | Complexity | Risk | Priority |
 |----|-------|-------------|-----------|------|----------|
-| TD-01 | Duplicate Optimism in evm_chains config | High (union tables) | Low | Low | **P0** |
-| TD-02 | Missing Tempo in evm_chains config | High (chain excluded) | Low | Low | **P0** |
+| TD-01 | ✅ COMPLETED — Duplicate Optimism in evm_chains config | High (union tables) | Low | Low | **P0** |
+| TD-02 | ✅ COMPLETED — Missing Tempo in evm_chains config | High (chain excluded) | Low | Low | **P0** |
 | TD-03 | Optimism raw layer materialized as incremental | Medium | Low | Low | **P0** |
 | TD-04 | 2 unused macros (set_query_tag, set_warehouse_for_run) | Low | Low | Low | **P1** |
 | TD-05 | Chain assignment CTE duplicated 50+ times | Low (maintenance) | Medium | Low | **P1** |
@@ -34,7 +34,7 @@ The remediation is split into **8 PRs**, ordered by dependency and risk. Phases 
 | TD-09 | 10 core EVM models have no schema/tests | High (data quality) | Medium | Low | **P2** |
 | TD-10 | 20+ models have unique_key but no unique test | High (silent dupes) | Low | Low | **P2** |
 | TD-11 | 18 Goldsky silver models have zero tests | Medium | Low | Low | **P2** |
-| TD-12 | Only Ethereum gold has compare_to_legacy test | Medium | Low | Low | **P2** |
+| TD-12 | compare_to_legacy tests exist for 13+ chains; remaining: BSC, Optimism, Avalanche, Celo, Monad, Tempo, Linea, Soneium | Medium | Low | Low | **P2** |
 | TD-13 | 0 source freshness checks across 71 YAML files | High (stale data) | Low | Low | **P2** |
 | TD-14 | 0 foreign key relationship tests | Medium | Medium | Low | **P3** |
 | TD-15 | Pricing logic duplicated in native/token transfers | Medium (drift) | High | High | **P3** |
@@ -87,17 +87,19 @@ Phase 8 (pricing consolidation) ──── requires Phase 1 complete (Tempo ch
 
 ### A. Configuration Issues
 
-#### TD-01: Duplicate Optimism Entry in evm_chains
+#### TD-01: Duplicate Optimism Entry in evm_chains — ✅ COMPLETED
 - **File:** `dbt_project.yml:359-365`
 - **Problem:** Two entries for `optimism` in `evm_chains` var. Second lacks `enabled: true`.
 - **Impact:** Depending on YAML parsing, may cause duplicate UNION ALL or unpredictable behavior.
 - **Fix:** Delete lines 363-365.
+- **Resolution:** Only one entry exists in current `dbt_project.yml`.
 
-#### TD-02: Missing Tempo Chain in evm_chains
+#### TD-02: Missing Tempo Chain in evm_chains — ✅ COMPLETED
 - **File:** `dbt_project.yml` (absent from lines 326-365)
 - **Problem:** `models/chains/evm/tempo/goldsky/` has 14 SQL models but Tempo is not in the `evm_chains` config.
 - **Impact:** Tempo data is NOT included in unified EVM fact tables (`fact_evm_blocks`, etc.)
 - **Fix:** Add Tempo entry to `evm_chains`.
+- **Resolution:** Tempo now exists in `evm_chains` with `enabled: true` and materialization config.
 
 #### TD-03: Optimism Raw Layer as Incremental
 - **File:** `dbt_project.yml:204`
@@ -152,9 +154,9 @@ Phase 8 (pricing consolidation) ──── requires Phase 1 complete (Tempo ch
 - **Chains affected:** Abstract, Plasma, Tempo, Worldchain, HyperEVM (18 models total)
 - **Impact:** No quality gates between bronze and gold layers.
 
-#### TD-12: Missing Legacy Comparison Tests
-- **Only Ethereum** has `compare_to_legacy` tests in gold schema.
-- **Missing:** BSC, Optimism, Avalanche, all Goldsky chains.
+#### TD-12: Missing Legacy Comparison Tests — Partially Resolved
+- `compare_to_legacy` tests now exist for **13+ chains**: Ethereum, Kaia, Abstract, Berachain, HyperEVM, Gnosis, Ink, Story, Unichain, Plasma, Worldchain, Sei, Polygon.
+- **Remaining chains without `compare_to_legacy`:** BSC, Optimism, Avalanche, Celo, Monad, Tempo, Linea, Soneium.
 
 #### TD-13: Zero Source Freshness Checks
 - **Scope:** All source YAML files (71 files)

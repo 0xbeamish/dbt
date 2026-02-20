@@ -186,7 +186,7 @@ where 1=1
 Verify predicates and CTE filters are aligned:
 
 ```bash
-dbt run-operation test_filter_parity --args '{"lookback_days": 3}'
+dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3}'
 ```
 
 ---

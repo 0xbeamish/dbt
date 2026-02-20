@@ -11,9 +11,11 @@ This guide outlines the implementation plan for standardizing ingestion timestam
 
 ## Current State
 
+**Status:** Partially implemented (2026-02). Goldsky RAW models now include `filename_snowpipe`, `load_timestamp_utc_snowpipe`, and `ingested_at` columns. Non-Goldsky sources (Dune, Flipside) remain without RAW-level timestamps.
+
 | Source | Chain(s) | RAW Timestamp | Bronze Timestamp |
 |--------|----------|---------------|------------------|
-| Goldsky (Snowpipe) | Plasma, Abstract | None (but `_load_timestamp_utc` available) | `ingested_at` |
+| Goldsky (Snowpipe) | Plasma, Abstract, + all Goldsky chains | `filename_snowpipe`, `load_timestamp_utc_snowpipe`, `ingested_at` | `ingested_at` |
 | Dune | Kaia | None | `ingested_at` |
 | Flipside | Ethereum | None | `ingested_at` |
 
