@@ -22,7 +22,7 @@
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
 --
 -- Goldsky traces parquet provides block_timestamp as Unix epoch integer (not timestamp_ntz).
--- Fields like output, error, reward_type may be absent on some rows (VARIANT returns NULL).
+-- Unichain parquet does NOT contain: reward_type, error (verified via LATERAL FLATTEN full-scan).
 
 
 with source_data as (
@@ -39,12 +39,10 @@ with source_data as (
         parquet_raw:output::varchar(16777216) as output,
         parquet_raw:trace_type::varchar(16777216) as trace_type,
         parquet_raw:call_type::varchar(16777216) as call_type,
-        parquet_raw:reward_type::varchar(16777216) as reward_type,
         parquet_raw:gas::varchar(16777216) as gas,
         parquet_raw:gas_used::varchar(16777216) as gas_used,
         parquet_raw:subtraces::varchar(16777216) as subtraces,
         parquet_raw:trace_address::varchar(16777216) as trace_address,
-        parquet_raw:error::varchar(16777216) as error,
         parquet_raw:status::number(38,0) as status,
         parquet_raw:trace_id::varchar(16777216) as trace_id,
         parquet_raw:id::varchar(16777216) as id,

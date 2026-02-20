@@ -29,12 +29,7 @@
 select
     BLOCK_TIME::timestamp_ntz as BLOCK_TIME,
     BLOCK_NUMBER::number(38,0) as BLOCK_NUMBER,
-    -- Match Kaia: Use NUMBER(38,0) for precision. NULL out overflow values (max uint256 from failed traces)
-    -- Overflow case: 1 row has VALUE=1.16e77 (max uint256) from a failed trace (SUCCESS=false, ERROR="insufficient balance")
-    CASE
-        WHEN VALUE > 1e38 THEN NULL  -- Overflow: attempted transfer in failed trace, not actual value
-        ELSE VALUE::number(38,0)
-    END as VALUE,
+    VALUE::float as VALUE,  -- Keep as Dune source type (FLOAT); overflow handling in Bronze
     VALUE_BINARY::varchar(16777216) as VALUE_BINARY,
     GAS::number(38,0) as GAS,
     GAS_USED::number(38,0) as GAS_USED,
@@ -46,7 +41,8 @@ select
     TX_FROM_HEX::varchar(16777216) as TX_FROM_HEX,
     TX_TO::varchar(16777216) as TX_TO,
     TX_TO_HEX::varchar(16777216) as TX_TO_HEX,
-    SUB_TRACES::number(18,0) as SUB_TRACES,
+    -- FIX P3-4: Upstream is NUMBER(19,0) — match precision to avoid narrowing
+    SUB_TRACES::number(19,0) as SUB_TRACES,
     ERROR::varchar(16777216) as ERROR,
     TX_SUCCESS::boolean as TX_SUCCESS,
     TX_HASH::varchar(16777216) as TX_HASH,

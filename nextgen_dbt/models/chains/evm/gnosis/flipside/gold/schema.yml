@@ -2,12 +2,15 @@ version: 2
 
 models:
   - name: gold_gnosis_blocks
-    description: "Gold layer for Gnosis blocks - production-grade blocks ready for EVM unified layer stacking (view from Bronze)"
+    description: "Gold layer for Gnosis blocks - canonical 41-column schema for cross-chain UNION ALL stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
       database: GOLD
       schema: GNOSIS
     tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_gnosis_blocks')
+          name: gold_blocks_rowcount_matches_upstream
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -20,6 +23,7 @@ models:
           numeric_columns: [block_burn]
           timestamp_columns: [block_timestamp]
     columns:
+      # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
@@ -32,18 +36,18 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
-        data_type: varchar(7)
-      - name: tx_count
+      # Block Metrics (2)
+      - name: transaction_count
         description: "Number of transactions included in the block"
         data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
+      # Block Producer (1)
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
+      # Block Header Fields (3)
       - name: mix_hash
         description: "256-bit hash used in PoW mining process. Post-merge, contains prevRandao for randomness"
         data_type: varchar(16777216)
@@ -53,6 +57,7 @@ models:
       - name: parent_hash
         description: "Hash of the previous block (block_number - 1)"
         data_type: varchar(16777216)
+      # Gas Economics (5)
       - name: gas_used
         description: "Total gas consumed by all transactions in the block"
         data_type: number(38,0)
@@ -63,13 +68,17 @@ models:
         description: "Base fee per gas unit in wei (EIP-1559 chains only)"
         data_type: number(38,0)
       - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
+        description: "Gas consumed by blob transactions (EIP-4844)"
         data_type: number(38,0)
       - name: excess_blob_gas
-        description: "Excess blob gas above target, affects next block's blob base fee"
+        description: "Excess blob gas above target (EIP-4844)"
         data_type: number(38,0)
+      # PoW/Consensus (5)
       - name: difficulty
         description: "Mining difficulty at block production time"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to this block"
         data_type: number(38,0)
       - name: sha3_uncles
         description: "Keccak-256 hash of uncle blocks list"
@@ -80,6 +89,7 @@ models:
       - name: nonce
         description: "Proof-of-Work nonce value. For PoW chains, this demonstrates computational work. Post-merge Ethereum and PoS chains typically show 0x0000000000000000"
         data_type: number(38,0)
+      # State Proofs (4)
       - name: receipts_root
         description: "Merkle root of all transaction receipts in the block"
         data_type: varchar(16777216)
@@ -92,8 +102,9 @@ models:
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
         data_type: varchar(16777216)
+      # Post-Merge / Modern EIPs (4)
       - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block (post-merge Ethereum)"
+        description: "Root hash of the parent beacon chain block"
         data_type: varchar(16777216)
       - name: withdrawals
         description: "Array of validator withdrawals from beacon chain"
@@ -102,11 +113,30 @@ models:
         description: "Merkle root of all withdrawals in the block"
         data_type: varchar(16777216)
       - name: requests_hash
-        description: "Hash of requests in the block"
+        description: "Hash of requests in the block (EIP-7685)"
         data_type: varchar(16777216)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata. Gnosis: consensus domain with author field (xDai consensus validator who authored the block, separate from MINER)"
+        data_type: variant
+      # Builder Enrichment (4)
+      - name: builder_name
+        description: "Builder name - 'Unknown' (default for non-Ethereum chains)"
+        data_type: varchar(16777216)
+      - name: builder_censors
+        description: "Builder censorship status - 'Non-Censoring' (default for non-Ethereum chains)"
+        data_type: varchar(16777216)
+      - name: builder_entity
+        description: "Builder entity - 'Unknown' (default for non-Ethereum chains)"
+        data_type: varchar(16777216)
+      - name: builder_category
+        description: "Builder category - 'Block Proposer' (default for non-Ethereum chains)"
+        data_type: varchar(16777216)
+      # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (xDAI burned in block)"
         data_type: number(38,0)
+      # Chain Metadata (4)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -119,6 +149,7 @@ models:
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
+      # Pipeline Metadata (3)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz(9)
@@ -130,11 +161,15 @@ models:
         data_type: varchar(32)
 
   - name: gold_gnosis_transactions
-    description: "Gold layer for Gnosis transactions - production-grade transactions ready for EVM unified layer stacking (view from Bronze)"
+    description: "Gold layer for Gnosis transactions - 24-column slim schema for EVM unified layer stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
       database: GOLD
       schema: GNOSIS
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_gnosis_transactions')
+          name: gold_transactions_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -152,129 +187,73 @@ models:
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
       - name: to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+        description: "The destination address for the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
       - name: origin_function_signature
         description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
         data_type: varchar(16777216)
       - name: value
-        description: "Amount of xDAI transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        description: "Amount of xDAI transferred, in token units (divided by 1e18)"
         data_type: float
-      - name: value_precise_raw
-        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values (usually in smallest unit)"
-        data_type: varchar(16777216)
-      - name: value_precise
-        description: "String representation of numeric values adjusted for human readability while maintaining precision"
-        data_type: varchar(16777216)
       - name: tx_fee
         description: "Total fee paid for transaction execution in xDAI"
         data_type: float
-      - name: tx_fee_precise
-        description: "Exact transaction fee as string to prevent floating-point precision loss"
-        data_type: varchar(16777216)
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: tx_type
-        description: "Transaction envelope type (EIP-2718)"
-        data_type: number(38,0)
-      - name: nonce
-        description: "Sequential counter of transactions sent by the from_address"
-        data_type: number(38,0)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: input_data
-        description: "Encoded data sent with the transaction, containing function calls and parameters"
-        data_type: varchar(16777216)
-      - name: gas_price
-        description: "Price per gas unit in Wei (standardized from Gwei in Bronze layer)"
-        data_type: float
-      - name: effective_gas_price
-        description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei (standardized from Gwei in Bronze layer)"
-        data_type: float
       - name: gas_used
         description: "Actual gas units consumed by transaction execution"
         data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas units the sender is willing to consume for this transaction"
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit in Wei"
+        data_type: float
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
-      - name: cumulative_gas_used
-        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
+      - name: chain
+        description: "Chain name for filtering - always 'gnosis'"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718)"
         data_type: number(38,0)
+      - name: gas_price
+        description: "Price per gas unit in Wei"
+        data_type: float
       - name: max_fee_per_gas
         description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
         data_type: float
       - name: max_priority_fee_per_gas
         description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
         data_type: float
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes for EIP-4844 transactions"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit, in Wei"
-        data_type: float
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
+      - name: value_precise_raw
+        description: "String representation of numeric values preserving exact precision"
         data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit, in Wei"
-        data_type: float
-      - name: y_parity
-        description: "Y coordinate parity for signature recovery (EIP-2098)"
-        data_type: number(38,0)
-      - name: access_list
-        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: authorization_list
-        description: "EIP-7702 authorization entries for EOA delegation"
-        data_type: variant
-      - name: r
-        description: "R component of ECDSA signature (32 bytes)"
-        data_type: varchar(16777216)
-      - name: s
-        description: "S component of ECDSA signature (32 bytes)"
-        data_type: varchar(16777216)
-      - name: v
-        description: "Recovery identifier for ECDSA signature"
-        data_type: number(38,0)
-      - name: fallback_price
-        description: "Fallback price for genesis transactions, null for regular transactions"
-        data_type: float
       - name: l1_fee
         description: "NULL for L1 chains like Gnosis - used by L2 chains to track L1 settlement fees"
         data_type: float
-      - name: l1_transaction_metadata
-        description: "NULL for L1 chains like Gnosis - used by L2 chains to store L1 transaction metadata"
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'gnosis'"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table - always 'evm' for Gnosis"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'flipside' for this table"
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
       - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
         data_type: varchar(32)
 
   - name: gold_gnosis_events
-    description: "Gold layer for Gnosis events - production-grade events ready for EVM unified layer stacking (view from Bronze)"
+    description: "Gold layer for Gnosis events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
       database: GOLD
       schema: GNOSIS
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_gnosis_events')
+          name: gold_events_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -333,14 +312,8 @@ models:
       - name: tx_to_address
         description: "Transaction recipient address (normalized to lowercase)"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available via override columns. FALSE for all Gnosis events (no manual overrides)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (e.g., 'Transfer', 'Approval'). NULL for Gnosis - no overrides"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data that bypasses UDF decoding. NULL for Gnosis - no overrides"
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Gnosis events."
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
@@ -365,11 +338,15 @@ models:
         data_type: varchar(32)
 
   - name: gold_gnosis_traces
-    description: "Gold layer for Gnosis traces - production-grade traces ready for EVM unified layer stacking (view from Bronze)"
+    description: "Gold layer for Gnosis traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
       database: GOLD
       schema: GNOSIS
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_gnosis_traces')
+          name: gold_traces_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -449,6 +426,9 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Gnosis traces."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)

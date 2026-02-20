@@ -68,14 +68,14 @@ events_with_hash as (
     -- Schema alignment: Null columns for fields Goldsky doesn't provide
     null::varchar(16777216) as origin_function_signature,  -- Goldsky doesn't provide
     null::boolean as tx_succeeded,  -- Goldsky doesn't provide
-    -- Override pattern: Placeholder columns for decoded/enriched data (populated in Silver for TIP-20)
-    FALSE as has_override,
-    NULL::varchar as override_event_type,
-    NULL::variant as override_decoded_log,
     -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering
     c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
+    re.id::varchar(16777216) as source_unique_id,  -- Goldsky internal ID (source system unique identifier)
+    -- Tempo events have no chain-specific fields at Bronze level; TIP-20 decoded data
+    -- is added in Silver via JOIN to bronze_tempo_tip20_transfers
+    null::variant as additional_chain_metadata,
     -- Metadata
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,

@@ -38,8 +38,9 @@ models:
         description: "Block nonce value as string (raw from parquet)"
       - name: miner
         description: "Address that produced the block (raw case from source)"
-      - name: difficulty
-        description: "Mining difficulty at block production time (raw string from parquet)"
+      - name: sha3_uncles
+        description: "Keccak-256 hash of the uncle blocks list"
+      # REMOVED: difficulty — not extracted in Story blocks RAW SQL
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
       - name: size
@@ -50,22 +51,26 @@ models:
         description: "Total gas consumed by all transactions in the block (raw string from parquet)"
       - name: base_fee_per_gas
         description: "Base fee per gas unit in Wei (EIP-1559, raw string from parquet)"
+      - name: blob_gas_used
+        description: "EIP-4844 total blob gas used in this block (raw string from parquet)"
+      - name: excess_blob_gas
+        description: "EIP-4844 excess blob gas (raw string from parquet)"
       - name: state_root
         description: "Merkle root of the entire blockchain state after executing this block"
       - name: transactions_root
         description: "Merkle root of all transactions in the block"
       - name: receipts_root
         description: "Merkle root of all transaction receipts in the block"
-      - name: total_difficulty
-        description: "Cumulative difficulty of the chain up to and including this block (raw string from parquet)"
+      # REMOVED: total_difficulty — not extracted in Story blocks RAW SQL
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
       - name: transaction_count
         description: "Number of transactions included in the block"
-      - name: filename_snowpipe
-        description: "Snowpipe source filename for data lineage tracking"
-      - name: load_timestamp_utc_snowpipe
-        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      - name: withdrawals
+        description: "Array of withdrawal objects (post-Shanghai)"
+      - name: withdrawals_root
+        description: "Root hash of the withdrawals trie (post-Shanghai)"
+      # REMOVED: filename_snowpipe, load_timestamp_utc_snowpipe — not extracted in Story blocks RAW SQL
       - name: ingested_at
         description: "Timestamp when the record was first ingested into RAW layer"
       - name: updated_at
@@ -140,28 +145,11 @@ models:
         description: "L1 fee scalar for L2 settlement (empty for Story - L1 chain)"
       - name: receipt_l1_blob_base_fee
         description: "L1 blob base fee for L2 settlement (empty for Story - L1 chain)"
-      - name: receipt_l1_blob_base_fee_scalar
-        description: "OP-stack L1 blob base fee scalar (empty for Story - L1 chain)"
-      - name: receipt_l1_block_number
-        description: "OP-stack L1 block number (empty for Story - L1 chain)"
-      - name: receipt_l1_base_fee_scalar
-        description: "OP-stack L1 base fee scalar (empty for Story - L1 chain)"
       - name: receipt_contract_address
         description: "Contract address created by this transaction (null if not a contract creation)"
-      - name: receipt_root_hash
-        description: "Pre-Byzantium state root from receipt (deprecated post-Byzantium)"
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes for EIP-4844 transactions"
-      - name: gateway_fee
-        description: "Celo-specific gateway fee (empty for Story)"
-      - name: fee_currency
-        description: "Celo-specific fee currency address (empty for Story)"
-      - name: gateway_fee_recipient
-        description: "Celo-specific gateway fee recipient (empty for Story)"
-      - name: filename_snowpipe
-        description: "Snowpipe source filename for data lineage tracking"
-      - name: load_timestamp_utc_snowpipe
-        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      # REMOVED: receipt_l1_blob_base_fee_scalar, receipt_l1_block_number, receipt_l1_base_fee_scalar,
+      # receipt_root_hash, blob_versioned_hashes, gateway_fee, fee_currency, gateway_fee_recipient,
+      # filename_snowpipe, load_timestamp_utc_snowpipe — not extracted in RAW SQL model
       - name: ingested_at
         description: "Timestamp when the record was first ingested into RAW layer"
       - name: updated_at
@@ -204,10 +192,7 @@ models:
               name: raw_events_tx_hash_not_null
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
-      - name: filename_snowpipe
-        description: "Snowpipe source filename for data lineage tracking"
-      - name: load_timestamp_utc_snowpipe
-        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      # REMOVED: filename_snowpipe, load_timestamp_utc_snowpipe — not extracted in Story events RAW SQL
       - name: ingested_at
         description: "Timestamp when the record was first ingested into RAW layer"
       - name: updated_at

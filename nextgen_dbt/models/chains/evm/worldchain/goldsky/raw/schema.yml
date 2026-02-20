@@ -17,13 +17,73 @@ models:
           name: raw_transactions_unique_pk
     columns:
       - name: transaction_hash
+        description: "Unique transaction hash from blockchain"
         tests:
           - not_null:
               name: raw_transactions_tx_hash_not_null
+      - name: nonce
+        description: "Transaction nonce (sender's transaction count)"
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+      - name: block_number
+        description: "Block number containing this transaction"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: from_address
+        description: "Address that sent the transaction"
+      - name: to_address
+        description: "Destination address of the transaction"
+      - name: value
+        description: "Amount of native token transferred (in Wei, as hex string)"
+      - name: gas
+        description: "Gas limit set by the transaction sender"
+      - name: gas_price
+        description: "Gas price in Wei (as hex string)"
+      - name: input
+        description: "Transaction input data (hex encoded)"
+      - name: max_fee_per_gas
+        description: "Maximum fee per gas unit (EIP-1559)"
+      - name: max_priority_fee_per_gas
+        description: "Maximum priority fee per gas unit (EIP-1559)"
+      - name: transaction_type
+        description: "Transaction type (0=legacy, 1=access list, 2=dynamic fee)"
       - name: block_timestamp
+        description: "Timestamp of the block containing this transaction"
         tests:
           - not_null:
               name: raw_transactions_block_timestamp_not_null
+      - name: receipt_cumulative_gas_used
+        description: "Cumulative gas used up to this transaction in the block"
+      - name: receipt_gas_used
+        description: "Gas consumed by this transaction"
+      - name: receipt_contract_address
+        description: "Contract address created if this is a contract creation transaction"
+      - name: receipt_status
+        description: "Transaction execution status (1=success, 0=failure)"
+      - name: receipt_effective_gas_price
+        description: "Actual gas price paid for the transaction"
+      - name: receipt_l1_fee
+        description: "L1 data posting fee (L2 chains only)"
+      - name: receipt_l1_gas_used
+        description: "L1 gas used for data posting (L2 chains only)"
+      - name: receipt_l1_gas_price
+        description: "L1 gas price (L2 chains only)"
+      - name: receipt_l1_fee_scalar
+        description: "L1 fee scalar multiplier (L2 chains only)"
+      - name: receipt_l1_blob_base_fee
+        description: "L1 blob base fee (L2 chains only)"
+      - name: receipt_l1_blob_base_fee_scalar
+        description: "L1 blob base fee scalar (L2 chains only)"
+      - name: receipt_l1_base_fee_scalar
+        description: "L1 base fee scalar (L2 chains only)"
+      - name: max_fee_per_blob_gas
+        description: "Maximum fee per blob gas (EIP-4844)"
+      - name: id
+        description: "Unique record identifier from Goldsky"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
 
   - name: raw_worldchain_events
     description: "RAW layer for World Chain events - extracted from Goldsky parquet source"
@@ -36,14 +96,36 @@ models:
           combination_of_columns: [transaction_hash, log_index]
           name: raw_events_unique_pk
     columns:
-      - name: transaction_hash
-        tests:
-          - not_null:
-              name: raw_events_tx_hash_not_null
+      - name: block_hash
+        description: "Hash of the block containing this event"
+      - name: block_number
+        description: "Block number containing this event"
       - name: block_timestamp
+        description: "Timestamp of the block containing this event"
         tests:
           - not_null:
               name: raw_events_block_timestamp_not_null
+      - name: contract_address
+        description: "Address of the contract that emitted the event"
+      - name: data
+        description: "Event data (hex encoded)"
+      - name: id
+        description: "Unique record identifier from Goldsky"
+      - name: log_index
+        description: "Position of the event within the block"
+      - name: topics
+        description: "Comma-separated list of event topic hashes"
+      - name: transaction_hash
+        description: "Hash of the transaction that emitted this event"
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
 
   - name: raw_worldchain_traces
     description: "RAW layer for World Chain traces - extracted from Goldsky parquet source"
@@ -56,14 +138,60 @@ models:
           combination_of_columns: [trace_id]
           name: raw_traces_unique_pk
     columns:
-      - name: transaction_hash
-        tests:
-          - not_null:
-              name: raw_traces_tx_hash_not_null
+      - name: block_number
+        description: "Block number containing this trace"
       - name: block_timestamp
+        description: "Timestamp of the block containing this trace"
         tests:
           - not_null:
               name: raw_traces_block_timestamp_not_null
+      - name: block_hash
+        description: "Hash of the block containing this trace"
+      - name: transaction_hash
+        description: "Hash of the transaction that generated this trace"
+        tests:
+          - not_null:
+              name: raw_traces_tx_hash_not_null
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: from_address
+        description: "Address initiating the trace call"
+      - name: to_address
+        description: "Destination address of the trace call"
+      - name: value
+        description: "Amount of native token transferred (as string)"
+      - name: input
+        description: "Input data for the trace call (hex encoded)"
+      - name: output
+        description: "Output data from the trace call (hex encoded)"
+      - name: trace_type
+        description: "Type of trace (call, create, etc.)"
+      - name: call_type
+        description: "Call type (call, delegatecall, staticcall, etc.)"
+      - name: gas
+        description: "Gas allocated for the trace call (as string)"
+      - name: gas_used
+        description: "Gas consumed by the trace call (as string)"
+      - name: subtraces
+        description: "Number of sub-traces"
+      - name: trace_address
+        description: "Address path in the trace tree"
+      - name: error
+        description: "Error message if trace failed"
+      - name: status
+        description: "Trace execution status (1=success, 0=failure)"
+      - name: trace_id
+        description: "Unique trace identifier (PK)"
+      - name: id
+        description: "Goldsky internal record identifier"
+      - name: filename_snowpipe
+        description: "Snowpipe source filename for data lineage tracking"
+      - name: load_timestamp_utc_snowpipe
+        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
 
   - name: raw_worldchain_blocks
     description: "RAW layer for World Chain blocks - extracted from Goldsky parquet source"
@@ -77,10 +205,56 @@ models:
           name: raw_blocks_unique_pk
     columns:
       - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis"
         tests:
           - not_null:
               name: raw_blocks_block_number_not_null
+      - name: block_hash
+        description: "Unique 32-byte Keccak-256 hash of the block header"
       - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
         tests:
           - not_null:
               name: raw_blocks_block_timestamp_not_null
+      - name: id
+        description: "Goldsky internal record identifier"
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+      - name: nonce
+        description: "Block nonce value (as string)"
+      - name: miner
+        description: "Address that produced the block"
+      - name: difficulty
+        description: "Mining difficulty at block production time (as string)"
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+      - name: size
+        description: "Block size in bytes (as string)"
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block (as string)"
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block (as string)"
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in Wei (EIP-1559, as string)"
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to and including this block (as string)"
+      - name: sha3_uncles
+        description: "Keccak-256 hash of the uncle blocks list"
+      - name: withdrawals_root
+        description: "Merkle root of withdrawals (post-Shapella upgrade)"
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from block's transactions"
+      - name: transaction_count
+        description: "Number of transactions included in the block"
+      - name: filename_snowpipe
+        description: "Snowpipe source filename for data lineage tracking"
+      - name: load_timestamp_utc_snowpipe
+        description: "UTC timestamp when Snowpipe loaded the parquet file"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"

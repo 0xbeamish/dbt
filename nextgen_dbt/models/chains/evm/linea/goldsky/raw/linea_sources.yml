@@ -14,3 +14,5 @@ sources:
         description: "Raw parquet source for Linea blocks (Goldsky)"
       - name: raw_linea_traces_parquet
         description: "Raw parquet source for Linea traces (Goldsky)"
+      - name: raw_linea_receipts_parquet
+        description: "Raw parquet source for Linea receipts (Goldsky)"

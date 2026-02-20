@@ -2,47 +2,55 @@ version: 2
 
 models:
   - name: gold_sei_blocks
-    description: "Gold layer for Sei blocks - production-grade blocks ready for EVM unified layer stacking (view over Silver)"
+    description: "Gold layer for Sei blocks - production-grade blocks from Bronze minus pipeline internals (incremental)"
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: block_number
+      incremental_strategy: merge
+      merge_exclude_columns: [block_number, ingested_at]
+      cluster_by: [block_date]
       database: GOLD
       schema: SEI
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_sei_blocks')
+          name: gold_blocks_rowcount_matches_bronze
     columns:
+      # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
       - name: block_hash
-        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+        description: "The unique 32-byte Keccak-256 hash of the block header (lowercase hex from Dune HASH_HEX)"
         data_type: varchar(16777216)
       - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
+        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
         data_type: timestamp_ntz(9)
       - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        description: "Date provided directly by Dune for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
-        data_type: varchar(7)
-      - name: tx_count
-        description: "Number of transactions included in the block"
-        data_type: number(18,0)
+      # Block Metrics (2)
+      - name: transaction_count
+        description: "Number of transactions in the block (NULL-padded - not available for Sei)"
+        data_type: number(38,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
+      # Block Producer (1)
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
+      # Block Header Fields (3)
       - name: mix_hash
-        description: "256-bit hash used in PoW mining process. Post-merge, contains prevRandao for randomness"
+        description: "256-bit hash used in PoW mining process (NULL-padded - not available for Sei)"
         data_type: varchar(16777216)
       - name: extra_data
-        description: "Arbitrary data included by block producer (max 32 bytes)"
+        description: "Arbitrary data included by block producer (NULL-padded - not available for Sei)"
         data_type: varchar(16777216)
       - name: parent_hash
         description: "Hash of the previous block (block_number - 1)"
         data_type: varchar(16777216)
+      # Gas Economics (5)
       - name: gas_used
         description: "Total gas consumed by all transactions in the block"
         data_type: number(38,0)
@@ -50,26 +58,31 @@ models:
         description: "Maximum gas allowed for all transactions in this block"
         data_type: number(38,0)
       - name: base_fee_per_gas
-        description: "Base fee per gas unit in wei (EIP-1559 chains only)"
+        description: "Base fee per gas unit in wei (EIP-1559)"
         data_type: number(38,0)
       - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun) - not applicable to Sei"
+        description: "Gas consumed by blob transactions (NULL-padded - not applicable to Sei)"
         data_type: number(38,0)
       - name: excess_blob_gas
-        description: "Excess blob gas above target, affects next block's blob base fee - not applicable to Sei"
+        description: "Excess blob gas above target (NULL-padded - not applicable to Sei)"
         data_type: number(38,0)
+      # PoW/Consensus (5)
       - name: difficulty
         description: "Mining difficulty at block production time"
         data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to and including this block (passed through from Bronze)"
+        data_type: number(38,0)
       - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list"
+        description: "Keccak-256 hash of uncle blocks list (NULL-padded - not available for Sei)"
         data_type: varchar(16777216)
       - name: uncle_blocks
-        description: "Array of uncle block headers (PoW only)"
+        description: "Array of uncle block headers (NULL-padded - not available for Sei)"
         data_type: variant
       - name: nonce
-        description: "Proof-of-Work nonce value. For PoW chains, this demonstrates computational work. Post-merge Ethereum and PoS chains typically show 0x0000000000000000"
+        description: "Block nonce converted from hex to number in Bronze"
         data_type: number(38,0)
+      # State Proofs (4)
       - name: receipts_root
         description: "Merkle root of all transaction receipts in the block"
         data_type: varchar(16777216)
@@ -80,53 +93,56 @@ models:
         description: "Merkle root of all transactions in the block"
         data_type: varchar(16777216)
       - name: logs_bloom
-        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+        description: "2048-bit bloom filter for light clients (NULL-padded - not available for Sei)"
         data_type: varchar(16777216)
+      # Post-Merge / Modern EIPs (4)
       - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block - not applicable to Sei"
+        description: "Root hash of the parent beacon chain block (NULL-padded - not available for Sei)"
         data_type: varchar(16777216)
       - name: withdrawals
-        description: "Array of validator withdrawals from beacon chain"
+        description: "Array of validator withdrawals (NULL-padded - not available for Sei)"
         data_type: variant
       - name: withdrawals_root
-        description: "Merkle root of all withdrawals in the block"
+        description: "Merkle root of all withdrawals in the block (NULL-padded - not available for Sei)"
         data_type: varchar(16777216)
       - name: requests_hash
-        description: "Hash of requests in the block"
+        description: "Hash of execution layer requests (NULL-padded - not available for Sei)"
         data_type: varchar(16777216)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "Chain-specific metadata as VARIANT (NULL for Sei - no chain-specific block fields)"
+        data_type: variant
+      # Builder Enrichment (4)
       - name: builder_name
-        description: "MEV builder name - not applicable to Sei (carried forward from Bronze, null)"
+        description: "Block builder name (default 'Unknown' - no builder lookup for Sei)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: builder_censors
-        description: "MEV builder censorship status - not applicable to Sei (carried forward from Bronze, null)"
+        description: "Block builder censorship status (default 'Non-Censoring' - no builder lookup for Sei)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: builder_entity
-        description: "MEV builder entity type - not applicable to Sei (carried forward from Bronze, null)"
+        description: "Block builder entity (default 'Unknown' - no builder lookup for Sei)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: builder_category
-        description: "MEV builder category - not applicable to Sei (carried forward from Bronze, null)"
+        description: "Block builder category (default 'Block Proposer' - no builder lookup for Sei)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
+      # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (SEI burned in block)"
         data_type: number(38,0)
+      # Chain Metadata (4)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: chain
-        description: "Chain name for filtering (e.g., 'sei')"
+        description: "Chain name from gold_chains_metadata dimension table"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: source_system
         description: "Source system identifier - always 'dune' for this table"
         data_type: varchar(16777216)
+      # Pipeline Metadata (3)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz(9)
@@ -138,27 +154,35 @@ models:
         data_type: varchar(32)
 
   - name: gold_sei_transactions
-    description: "Gold layer for Sei transactions - production-grade transactions ready for EVM unified layer stacking (view over Silver)"
+    description: "Gold layer for Sei transactions - consumer-facing 24-column slim schema. Reads from Bronze directly (no Silver needed). Selectively unpacks l1_fee from additional_chain_metadata (NULL for Sei as L1 chain)."
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: transaction_hash
+      incremental_strategy: merge
+      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      cluster_by: ["block_date"]
       database: GOLD
       schema: SEI
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_sei_transactions')
+          name: gold_transactions_rowcount_matches_bronze
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
       - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
+        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
         data_type: timestamp_ntz(9)
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
       - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
+        tests:
+          - unique
+          - not_null
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -166,123 +190,74 @@ models:
         description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
         data_type: varchar(16777216)
       - name: origin_function_signature
-        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        description: "Function signature (first 4 bytes / 10 hex chars) of the called method, extracted from input data"
         data_type: varchar(16777216)
       - name: value
-        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        description: "Amount of native tokens (SEI) transferred, in token units (not Wei). Converted from hex VALUE_BINARY via Wei (divided by 1e18)"
         data_type: float
-      - name: value_precise_raw
-        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values (usually in smallest unit)"
-        data_type: varchar(16777216)
-      - name: value_precise
-        description: "String representation of numeric values adjusted for human readability while maintaining precision"
-        data_type: varchar(16777216)
       - name: tx_fee
-        description: "Total fee paid for transaction execution in native token units"
+        description: "Total fee paid for transaction execution in native token units (gas_used * effective_gas_price / 1e18)"
         data_type: float
-      - name: tx_fee_precise
-        description: "Exact transaction fee as string to prevent floating-point precision loss"
-        data_type: varchar(16777216)
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: tx_type
-        description: "Transaction envelope type (EIP-2718)"
-        data_type: number(38,0)
-      - name: nonce
-        description: "Sequential counter of transactions sent by the from_address"
-        data_type: number(38,0)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: input_data
-        description: "Encoded data sent with the transaction, containing function calls and parameters"
-        data_type: varchar(16777216)
-      - name: gas_price
-        description: "Price per gas unit in Wei (1e18). Dune provides in Wei, so no conversion needed (unlike Flipside which provides in Gwei)"
-        data_type: float
-      - name: effective_gas_price
-        description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei (1e18). Dune provides in Wei, so no conversion needed."
-        data_type: float
       - name: gas_used
         description: "Actual gas units consumed by transaction execution"
         data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas units the sender is willing to consume for this transaction"
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit in Wei. In Dune, gas_price already IS the effective gas price (actual price paid per gas unit)"
+        data_type: float
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
-      - name: cumulative_gas_used
-        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
-        data_type: number(38,0)
-      - name: max_fee_per_gas
-        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei (1e18). Dune provides in Wei, so no conversion needed."
-        data_type: float
-      - name: max_priority_fee_per_gas
-        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18). Dune provides in Wei, so no conversion needed."
-        data_type: float
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes for EIP-4844 transactions - not applicable to Sei"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit - not applicable to Sei"
-        data_type: float
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun) - not applicable to Sei"
+      - name: chain
+        description: "Chain name from dimension table (always 'sei' for this model)"
         data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit - not applicable to Sei"
-        data_type: float
-      - name: y_parity
-        description: "Y coordinate parity for signature recovery (EIP-2098) - not provided by Dune"
-        data_type: number(38,0)
-      - name: access_list
-        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: authorization_list
-        description: "EIP-7702 authorization entries for EOA delegation - not provided by Dune"
-        data_type: variant
-      - name: r
-        description: "R component of ECDSA signature (32 bytes) - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: s
-        description: "S component of ECDSA signature (32 bytes) - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: v
-        description: "Recovery identifier for ECDSA signature - not provided by Dune"
-        data_type: number(38,0)
-      - name: fallback_price
-        description: "Fallback price for genesis transactions - null for Sei (no genesis transactions)"
-        data_type: float
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-      - name: chain
-        description: "Chain name for filtering (e.g., 'sei')"
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718) - converted from Dune string format to numeric (0=Legacy, 1=AccessList, 2=DynamicFee, 3=Blob)"
+        data_type: number(38,0)
+      - name: gas_price
+        description: "Price per gas unit in Wei. Dune provides in Wei, so no conversion needed"
+        data_type: float
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of transaction value in Wei preserving exact precision (converted from hex VALUE_BINARY to numeric string)"
         data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-      - name: source_system
-        description: "Source system identifier - always 'dune' for this table"
+      - name: l1_fee
+        description: "L1 data posting fee selectively unpacked from additional_chain_metadata - NULL for Sei (L1 chain)"
+        data_type: float
+      - name: input_data
+        description: "Hex-encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
       - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
         data_type: varchar(32)
 
   - name: gold_sei_events
-    description: "Gold layer for Sei events - production-grade events ready for EVM unified layer stacking (view over Silver)"
+    description: "Gold layer for Sei events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: [transaction_hash, event_index]
+      incremental_strategy: merge
+      merge_exclude_columns: [transaction_hash, event_index, ingested_at]
+      cluster_by: [block_date]
       database: GOLD
       schema: SEI
     tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_sei_events')
+          name: gold_events_rowcount_matches_bronze
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -294,8 +269,6 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -309,14 +282,12 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
       - name: event_index
         description: "Zero-based sequential position of the event within a transaction's execution"
         data_type: number(38,0)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: contract_address
         description: "Smart contract address that emitted this event or received the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -350,35 +321,24 @@ models:
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
         data_type: varchar(16777216)
+      - name: tx_from_address
+        description: "Transaction sender address (from Bronze, Dune provides in RAW logs)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (from Bronze, Dune provides in RAW logs)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific event metadata. NULL for Sei - no chain-specific event fields exist."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: chain
-        description: "Chain name for filtering (e.g., 'sei')"
+        description: "Chain name for filtering - always 'sei'"
         data_type: varchar(16777216)
       - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        description: "Chain-defined VM type from dimension table - always 'evm' for Sei"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-      - name: tx_to_address
-        description: "Transaction recipient address (for future investigations, already in Bronze from Dune logs)"
-        data_type: varchar(16777216)
-      - name: tx_from_address
-        description: "Transaction sender address (for USDT Issue/Redeem standardization, already in Bronze from Dune logs)"
-        data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available via override columns (FALSE placeholder - Sei has no override sources)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder - Sei has no override sources)"
-        data_type: varchar
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder - Sei has no override sources)"
-        data_type: variant
-      - name: bronze_source_row_hash
-        description: "Preserved Bronze hash for data lineage and debugging"
-        data_type: varchar(32)
       - name: source_system
         description: "Source system identifier - always 'dune' for this table"
         data_type: varchar(16777216)
@@ -393,13 +353,16 @@ models:
         data_type: varchar(32)
 
   - name: gold_sei_traces
-    description: "Gold layer for Sei traces - production-grade traces ready for EVM unified layer stacking (view over Silver)"
+    # FIX P3-1: Updated from stale "view over Silver" — Gold is incremental direct from Bronze (Silver deprecated)
+    description: "Gold layer for Sei traces - production-grade incremental traces ready for EVM unified layer stacking (direct from Bronze)"
     config:
-      materialized: view
+      materialized: incremental
       database: GOLD
       schema: SEI
-    # NOTE: Tests are defined on Silver layer (the underlying materialized table)
-    # Gold is a view, so tests here would cause full table scans of Silver
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_sei_traces')
+          name: gold_traces_rowcount_matches_bronze
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -458,11 +421,11 @@ models:
       - name: gas_used
         description: "Actual gas consumed by this trace execution"
         data_type: number(38,0)
-      - name: origin_from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase)"
         data_type: varchar(16777216)
-      - name: origin_to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase)"
         data_type: varchar(16777216)
       - name: origin_function_signature
         description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
@@ -479,12 +442,15 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Sei traces."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
         # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: chain
-        description: "Chain name for filtering (e.g., 'sei')"
+        description: "Chain name for filtering - always 'sei'"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"

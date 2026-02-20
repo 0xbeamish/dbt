@@ -1,5 +1,8 @@
 {% set lookback_days = get_lookback_days() %}
 
+{# Goldsky populates trace_id across all chains (format: call_{tx_hash}_{trace_path}).
+   Originally phantom for Ink (0 non-null rows), but Goldsky backfilled it (verified 2026-02-19: 528M/528M non-null).
+   Linea is the only Goldsky chain where trace_id remains phantom. #}
 {{ config(
     alias="fact_traces",
     materialized="incremental",
@@ -36,13 +39,15 @@ with source_data as (
         parquet_raw:output::varchar(16777216) as output,
         parquet_raw:trace_type::varchar(16777216) as trace_type,
         parquet_raw:call_type::varchar(16777216) as call_type,
-        parquet_raw:reward_type::varchar(16777216) as reward_type,
+        -- REMOVED: reward_type is a phantom column (not in Ink parquet, confirmed via LATERAL FLATTEN)
+        -- parquet_raw:reward_type silently returns NULL from VARIANT extraction
         parquet_raw:gas::varchar(16777216) as gas,
         parquet_raw:gas_used::varchar(16777216) as gas_used,
         parquet_raw:subtraces::varchar(16777216) as subtraces,
         parquet_raw:trace_address::varchar(16777216) as trace_address,
         parquet_raw:error::varchar(16777216) as error,
         parquet_raw:status::number(38,0) as status,
+        -- trace_id was originally phantom for Ink but Goldsky backfilled it (verified 2026-02-19).
         parquet_raw:trace_id::varchar(16777216) as trace_id,
         parquet_raw:id::varchar(16777216) as id,
         -- Audit timestamps

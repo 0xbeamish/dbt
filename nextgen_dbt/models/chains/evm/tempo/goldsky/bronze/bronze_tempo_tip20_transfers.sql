@@ -52,13 +52,19 @@ select
     -- Amount: raw string and converted number
     ct.amount::varchar(16777216) as amount_raw,  -- Keep original string for precision
     ct.amount_converted as amount,  -- Converted to number
-    -- override_decoded_log: Flat JSON matching UDF output for Transfer event
-    -- Keys: from, to, value (matches decode_evm_event_log_v5 output for Transfer signature)
-    object_construct(
-        'from', lower(ct.sender),
-        'to', lower(ct.recipient),
-        'value', ct.amount_converted
-    )::variant as override_decoded_log,
+    -- Pre-decoded transfer data packed into additional_chain_metadata (matches Optimism genesis pattern)
+    -- decoded_log keys: from, to, value (matches decode_evm_event_log_v5 output for Transfer signature)
+    -- Silver consumes via COALESCE(tip20.additional_chain_metadata, e.additional_chain_metadata)
+    object_construct_keep_null(
+        'decoded_event_data', object_construct_keep_null(
+            'event_type', 'tip20_transfer',
+            'decoded_log', object_construct(
+                'from', lower(ct.sender),
+                'to', lower(ct.recipient),
+                'value', ct.amount_converted
+            )
+        )
+    ) as additional_chain_metadata,
     -- Metadata
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,

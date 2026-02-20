@@ -66,21 +66,8 @@ with source_data as (
         parquet_raw:receipt_l1_gas_price::varchar(16777216) as receipt_l1_gas_price,
         parquet_raw:receipt_l1_fee_scalar::varchar(16777216) as receipt_l1_fee_scalar,
         parquet_raw:receipt_l1_blob_base_fee::varchar(16777216) as receipt_l1_blob_base_fee,
-        parquet_raw:receipt_l1_blob_base_fee_scalar::varchar(16777216) as receipt_l1_blob_base_fee_scalar,  -- OP-stack specific
-        parquet_raw:receipt_l1_block_number::varchar(16777216) as receipt_l1_block_number,  -- OP-stack specific
-        parquet_raw:receipt_l1_base_fee_scalar::varchar(16777216) as receipt_l1_base_fee_scalar,  -- OP-stack specific
-        -- Receipt fields (Goldsky superset)
+        -- Receipt fields
         parquet_raw:receipt_contract_address::varchar(16777216) as receipt_contract_address,  -- Contract creation address
-        parquet_raw:receipt_root_hash::varchar(16777216) as receipt_root_hash,  -- Pre-Byzantium state root
-        -- EIP-4844 blob fields (Goldsky superset)
-        parquet_raw:blob_versioned_hashes::variant as blob_versioned_hashes,  -- Array of blob hashes
-        -- Celo-specific fields (Goldsky superset, empty for non-Celo chains)
-        parquet_raw:gateway_fee::varchar(16777216) as gateway_fee,
-        parquet_raw:fee_currency::varchar(16777216) as fee_currency,
-        parquet_raw:gateway_fee_recipient::varchar(16777216) as gateway_fee_recipient,
-        -- Snowpipe metadata (Story landing tables do not have these columns)
-        null::varchar as filename_snowpipe,
-        null::timestamp_ntz as load_timestamp_utc_snowpipe,
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)
         current_timestamp::timestamp_ntz as ingested_at,
         current_timestamp::timestamp_ntz as updated_at

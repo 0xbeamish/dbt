@@ -11,6 +11,8 @@ sources:
       - name: transactions
         description: "Raw transaction data from Sei blockchain"
       - name: logs
-        description: "Raw event logs from Sei blockchain (equivalent to events)"
+        description: "Raw event logs from Sei blockchain"
+      - name: logs_decoded
+        description: "Decoded event logs from Sei blockchain"
       - name: traces
         description: "Raw internal transaction traces from Sei blockchain"

@@ -1,177 +1,274 @@
-# Chain Migration Validation Report: Gnosis
+# Gnosis NextGen Migration Validation Report (God PR Re-validation)
 
-## Summary
-- **Migration Date:** 2026-02-11
-- **Validator:** Claude Code (automated)
-- **Provider:** Flipside
-- **Status:** NEEDS REVIEW - 2 critical issues, 1 moderate issue
+**PR:** #3079 (`akhil/nextgen-god-branch`)
+**Date:** 2026-02-18
+**Validator:** Claude Code (automated)
+**Reference chain:** Ethereum (Flipside L1)
+**Previous report:** 2026-02-11 (pre-refactor) — superseded by this report
 
-## Phase Results
+---
 
-| Phase | Status | Notes |
-|-------|--------|-------|
-| 1. Legacy Completeness | ✅ | All core models identified; no tack-ins needed |
-| 2. Source Schema | ✅ | Flipside OSS source properly configured |
-| **2.5. Medallion Architecture** | ❌ | RAW has NULL-padding (blocks: 6 cols, txns: 5 cols) - must move to Bronze |
-| 3. Bronze Layer | ❌ | Events missing override columns (has_override, override_event_type, override_decoded_log) |
-| 4. Silver Layer | ✅ | Properly disabled (enabled=false) |
-| 5. Gold Layer | ❌ | Events missing override columns (cascading from Bronze) |
-| 6. Schema.yml | ❌ | Gold events schema.yml missing override column documentation |
-| 7. Project Config | ✅ | dbt_project.yml correct with all 4 fact_types |
-| 8. Chain Seed | ✅ | chain_id=100, XDAI, 18 decimals - verified via web |
-| 9. Protocol Contracts | ❌ | 0/5 documented contracts added to seed; gnosispay protocol missing |
-| 10. Functional | ⚠️ | Not run (blocked by issues above) |
+## Chain Context
 
-## Critical Issues
+| Attribute | Value |
+|-----------|-------|
+| Provider | Flipside (Flipside OSS) |
+| Chain type | L1 (layer-1, smart-contracts) |
+| Chain ID | 100 (eip155:100) |
+| Native token | XDAI (18 decimals) |
+| Silver status | All 4 deprecated (enabled=false) |
+| Special patterns | AUTHOR field packed into `additional_chain_metadata:consensus` (xDai block author) |
+| **Operational status** | **DISABLED — Flipside dropped Gnosis data source** |
 
-### Issue 1: RAW Layer NULL-Padding (CRITICAL)
+---
 
-**Location:** `raw_gnosis_blocks.sql` lines 42-43, 53-55, 57; `raw_gnosis_transactions.sql` lines 52-55, 59
+## Phase Results Summary
 
-RAW layer has NULL-padding for columns that don't exist in Gnosis's Flipside source. Per medallion architecture rules, NULL-padding is FORBIDDEN in RAW and must be in Bronze.
+| Phase | Area | Status | Notes |
+|-------|------|--------|-------|
+| 1 | Legacy completeness | **PASS** | ~28 legacy models traced; no true data gaps in core pipeline |
+| 2 | RAW layer | **PASS** | Clean — no forbidden patterns (previous NULL-padding issue fixed) |
+| 3 | Bronze layer | **PASS** | All transforms correct; `additional_chain_metadata` properly implemented |
+| 4 | Silver layer | **PASS** | All 4 deprecated; correct for Flipside L1 with no genesis |
+| 5 | Gold layer | **PASS** | 24-col transactions, l1_fee extraction, cluster_by, warehouse config |
+| 6 | Schema.yml | **PASS** | All layers have schema.yml; tests present |
+| 7 | Project config + seeds | **PASS** | Disabled (Flipside dropped source); protocol contracts validated |
+| 8 | Cross-chain consistency | **PASS** | Matches Ethereum reference with justified differences |
 
-**RAW Blocks - 6 NULL-padded columns:**
-- `blob_gas_used` (EIP-4844)
-- `excess_blob_gas` (EIP-4844)
-- `parent_beacon_block_root` (Beacon Chain)
-- `withdrawals` (Beacon Chain)
-- `withdrawals_root` (Beacon Chain)
-- `requests_hash` (EIP-7685/Prague)
+**Overall: PASS (validation) · DISABLED (models `enabled: false` — Flipside dropped data source)**
 
-**RAW Transactions - 5 NULL-padded columns:**
-- `blob_versioned_hashes` (EIP-4844)
-- `max_fee_per_blob_gas` (EIP-4844)
-- `blob_gas_used` (EIP-4844)
-- `blob_gas_price` (EIP-4844)
-- `authorization_list` (EIP-7702)
+---
 
-**Fix:** Remove these columns from RAW. Add NULL-padding in Bronze layer with explanatory comments.
+## Phase 1: Legacy Completeness & Data Gap Assessment
 
-**Reference:** Ethereum RAW (`raw_ethereum_blocks.sql`) reads all columns directly from source without NULL-padding because Ethereum's source has them. Gnosis's source doesn't, so they should be omitted from RAW and NULL-padded in Bronze.
+### Inventory
 
-### Issue 2: Missing Override Columns on Events (CRITICAL)
+- **Staging (gnosis):** 5 models in `models/staging/gnosis/`
+- **Staging (gnosispay):** 1 model in `models/staging/gnosispay/`
+- **Staging (spark/gnosis):** 3 models in `models/staging/spark/gnosis/`
+- **Projects (gnosis):** 1 model in `models/projects/gnosis/core/`
+- **Projects (gnosispay):** 4 models in `models/projects/gnosispay/core/`
+- **Projects (balancer/gnosis):** 5 models in `models/projects/balancer/raw/v2/gnosis/`
+- **Projects (aave/gnosis):** 6 models in `models/projects/aave/raw/gnosis/`
+- **Projects (chainlink/gnosis):** 6 models in `models/projects/chainlink/raw/gnosis/`
+- **Metrics:** 1 model in `models/metrics/revenue/`
+- **Nextgen:** 4 core fact types (blocks, transactions, events, traces) — all present
 
-**Location:** `bronze_gnosis_events.sql`, `gold_gnosis_events.sql`
+### Source Tracing Results
 
-The following columns are REQUIRED on ALL events models but are completely missing:
-- `has_override` (should be `FALSE`)
-- `override_event_type` (should be `NULL::varchar`)
-- `override_decoded_log` (should be `NULL::variant`)
+Every legacy model was traced to its ultimate source. **No true data gaps exist in the core pipeline.**
 
-**Verified against:**
-- Ethereum Bronze events (lines 74-76): Has all three columns ✅
-- Celo Bronze events (lines 78-80): Has all three columns ✅
-- Gnosis Bronze events: MISSING ❌
+#### Decoded Events Layer (post-Gold)
 
-**Impact:** UNION ALL with other chains' events will fail due to schema mismatch. Downstream `fact_evm_events` unified layer will break.
+| Legacy Model | Ultimate Source | Classification |
+|-------------|----------------|----------------|
+| `fact_balancer_v2_gnosis_swaps` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
+| `fact_balancer_v2_gnosis_pool_metadata` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
+| `fact_balancer_v2_gnosis_PoolBalanceChanged_evt` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
+| `fact_balancer_v2_gnosis_swap_fee_changes` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
+| `fact_aave_v3_gnosis_deposits_borrows_int` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
+| `fact_aave_v3_gnosis_reserve_factor_revenue` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
+| `fact_aave_v3_gnosis_ecosystem_incentives` | `aave_v3_ecosystem_incentives()` macro | **Derivation** — decoded events layer |
+| `fact_aave_v3_gnosis_liquidation_revenue` | `aave_liquidation_revenue()` macro | **Derivation** — decoded events layer |
+| `fact_chainlink_gnosis_direct_rewards_daily` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
+| `fact_chainlink_gnosis_ocr_reward_transmission_logs` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
 
-**Fix:**
-1. Add to `bronze_gnosis_events.sql` after line 66 (after topic_data):
-   ```sql
-   FALSE as has_override,
-   NULL::varchar as override_event_type,
-   NULL::variant as override_decoded_log,
-   ```
-2. Add to `gold_gnosis_events.sql` after line 43 (after tx_to_address):
-   ```sql
-   has_override,
-   override_event_type,
-   override_decoded_log,
-   ```
-3. Add column documentation to bronze and gold `schema.yml` files.
+#### Token Transfer Layer (post-Gold)
 
-## Moderate Issues
+| Legacy Model | Ultimate Source | Classification |
+|-------------|----------------|----------------|
+| `fact_gnosispay_transfers` | `GNOSIS_FLIPSIDE_OSS.ez_token_transfers` | **Derivation** — token transfers layer |
+| `fact_chainlink_gnosis_fm_reward_daily` | `GNOSIS_FLIPSIDE_OSS.ez_token_transfers` | **Derivation** — token transfers layer |
+| `fact_chainlink_gnosis_ocr_reward_daily` | `GNOSIS_FLIPSIDE_OSS.ez_token_transfers` | **Derivation** — token transfers layer |
 
-### Issue 3: Protocol Contracts Not Added to Seeds
+#### Analytics/Metrics Layer
 
-**Location:** `protocol_contracts_seed.csv`, `protocols_seed.csv`
+| Legacy Model | Ultimate Source | Classification |
+|-------------|----------------|----------------|
+| `fact_gnosis_blocks` | `GNOSIS_FLIPSIDE_OSS.fact_blocks` | **Derivation** — data in Gold blocks |
+| `fact_gnosis_daa_txns_gas_gas_usd` | `GNOSIS_FLIPSIDE_OSS.fact_transactions` + prices | **Derivation** — analytics layer |
+| `agg_daily_gnosis_revenue` | `fact_gnosis_blocks` + prices | **Derivation** — metric aggregation |
+| `fact_balancer_v2_gnosis_tvl_by_pool_and_token` | Pool balance events + prices | **Derivation** — TVL analytics |
+| `ez_gnosis_metrics` | 6+ upstream refs (DAA, revenue, DeFiLlama, CoinGecko, GitHub) | **Derivation** — dashboard aggregation |
+| `ez_gnosispay_metrics` (4 variants) | `fact_gnosispay_transfers` | **Derivation** — protocol metrics |
 
-The `GNOSIS_CONTRACT_ADDRESSES.md` documents 5 contracts that need to be added, but none have been committed to the seed files:
+#### External Data Sources
 
-| Contract | Address | Type |
-|----------|---------|------|
-| EURe (New) | `0x420ca0f9b9b604ce0fd9c18ef134c705e5fa3430` | stablecoin |
-| EURe (Old) | `0xcb444e90d8198415266c6a2724b7900fb12fc56e` | stablecoin |
-| GBPe | `0x5cb9073902f2035222b9749f8fb0c9bfe5527108` | stablecoin |
-| Gnosis Pay Aggregator | `0x4822521e6135cd2599199c83ea35179229a172ee` | router |
-| Gnosis Pay Sales | `0x3d4fd6a1a7a1382ae1d62c3dd7247254a0236847` | treasury |
+| Legacy Model | Source System | Classification |
+|-------------|--------------|----------------|
+| `fact_gnosis_hourly_prices` | `DUNE_PRICES.hour` | **External** — Dune price feed |
+| `fact_gnosis_daily_dex_volumes` | `dune_dex_volumes()` macro | **External** — Dune DEX volumes |
+| `fact_gnosis_rolling_active_addresses` | `rolling_active_addresses()` macro | **External** — rolling metrics |
+| `raw_aave_v3_gnosis_rpc_data` | `PROD_LANDING.raw_aave_v3_gnosis_borrows_deposits_revenue` | **External** — RPC extraction |
+| `raw_spark_gnosis_rpc_data` | `PROD_LANDING.raw_spark_gnosis_borrows_deposits` | **External** — RPC extraction |
+| `fact_aave_v3_gnosis_flashloan_fees` | `GNOSIS_FLIPSIDE_DEFI.ez_lending_flashloans` (DISABLED) | **External** — provider gap |
 
-Additionally, `gnosispay` protocol is missing from `protocols_seed.csv`.
+#### Seed/Hardcoded Data
 
-**Note:** These are Gnosis Pay contracts from legacy `models/staging/gnosispay/`. Research needed on issuer (likely Monerium for EURe/GBPe). This may be deferred as a separate task.
+| Legacy Model | Source | Classification |
+|-------------|--------|----------------|
+| `dim_chainlink_gnosis_ocr_operator_admin_meta` | Hardcoded `VALUES` (14 nodes) | **Seed CSV** candidate |
+| `dim_chainlink_gnosis_price_feeds_oracle_addresses` | Hardcoded `VALUES` (52+ price pairs) | **Seed CSV** candidate |
 
-## Correct Implementations
+### Dependency Chain for Metrics Parity
 
-### RAW Layer (Events + Traces)
-- ✅ `raw_gnosis_events.sql` - No NULL-padding, pure type casting
-- ✅ `raw_gnosis_traces.sql` - No NULL-padding, pure type casting
+```
+Gold events/traces ──▶ decoded events (BOTTLENECK) ──▶ token transfers / Balancer / Aave / Chainlink ──▶ ez_metrics
+```
 
-### Bronze Layer
-- ✅ LOWER() on all address columns (blocks: miner; events: contract_address, tx addresses; traces: from/to; transactions: from/to)
-- ✅ `block_date` computed from `block_timestamp::date` in all models
-- ✅ Chain metadata cross join to `gold_chains_metadata` in all models
-- ✅ MD5 hash (`source_row_hash`) computed in all models
-- ✅ Gas price conversion (Gwei → Wei, `* 1e9`) in transactions
-- ✅ `block_burn` computed in blocks (`gas_used * base_fee_per_gas`)
-- ✅ `topic_data` computed in events (concat of topic_1/2/3)
-- ✅ `value_precise_raw` VARCHAR→NUMERIC conversion in traces
+---
 
-### Silver Layer
-- ✅ All 4 models properly disabled (`enabled=false`)
-- ✅ Clear deprecation comments explaining Bronze→Gold direct path
-- ✅ Schema.yml documents disabled state
+## Phase 2: RAW Layer
 
-### Gold Layer
-- ✅ All models: `materialized="incremental"`, `incremental_strategy="merge"`
-- ✅ All models: `cluster_by=["block_date"]`
-- ✅ All models: `NEXTGEN_GNOSIS_SMALL` warehouse with dynamic scaling to `NEXTGEN_GNOSIS_XL`
-- ✅ All models: `database="GOLD"`, `schema="GNOSIS"`
-- ✅ Unique keys correct: blocks=`block_number`, txns=`transaction_hash`, events=`["transaction_hash","event_index"]`, traces=`["transaction_hash","trace_index"]`
-- ✅ Business logic flags (is_gas_fee, is_native_transfer_from_tx) correctly deferred to unified layer
-- ✅ Legacy comparison test on blocks model
+### Forbidden Pattern Scan: CLEAN
 
-### Configuration
-- ✅ `dbt_project.yml`: Gnosis enabled with `fact_types: ["blocks", "events", "traces", "transactions"]`
-- ✅ Sources: `GNOSIS_FLIPSIDE_OSS` → `gnosis_flipside_oss.core`
-- ✅ Database/schema paths: RAW.GNOSIS, BRONZE.GNOSIS, SILVER.GNOSIS, GOLD.GNOSIS
+| Pattern | Result |
+|---------|--------|
+| `null::` (NULL padding) | None found |
+| `lower()` | None found |
+| `::date as` / `md5(` / `concat_ws` (computed columns) | None found |
 
-### Chain Seed
-- ✅ chain_id: 100 (verified: [ChainList](https://github.com/ethereum-lists/chains/blob/master/_data/chains/eip155-100.json))
-- ✅ native_token: XDAI, 18 decimals (verified: [Gnosis Docs](https://docs.gnosischain.com/about/tokens/xdai))
-- ✅ coingecko_id: xdai
-- ✅ block_explorer: https://gnosisscan.io
-- ✅ Layer: layer-1
+### Previous Report Issue: RESOLVED
 
-### Schema Documentation
-- ✅ All 4 layers have schema.yml files
-- ✅ Standard columns documented with consistent descriptions
-- ✅ Chain-specific notes (xDAI in value descriptions, L1 NULL fields)
+The 2026-02-11 report flagged NULL-padding in RAW blocks (6 cols) and RAW transactions (5 cols). **This has been fixed:**
+- RAW blocks now reads `blob_gas_used`, `excess_blob_gas`, `parent_beacon_block_root`, `withdrawals`, `withdrawals_root`, `requests_hash` directly from the Flipside source (real columns, may contain NULLs naturally)
+- RAW transactions correctly omits blob/EIP-7702 columns entirely (with explanatory comments)
 
-## Legacy Model Inventory
+---
 
-### Migrated (Core → NextGen):
-- ✅ `fact_gnosis_blocks.sql` → RAW/Bronze/Gold blocks pipeline
+## Phase 3: Bronze Layer
 
-### Not Migrated (Specialty - Separate Workflow):
-- `fact_gnosis_daa_txns_gas_gas_usd.sql` - Daily metrics view (will be replaced by unified layer)
-- `fact_gnosis_rolling_active_addresses.sql` - Rolling metrics (will be replaced by unified layer)
-- `fact_gnosis_daily_dex_volumes.sql` - DEX volumes via Dune macro
-- `fact_gnosis_hourly_prices.sql` - Hourly prices via Dune
+### Standard Transformation Checklist
 
-### No Tack-In Files:
-- No genesis/backfill/historical patterns found in legacy Gnosis models
+| Transformation | blocks | transactions | events | traces |
+|----------------|--------|-------------|--------|--------|
+| LOWER() on addresses | miner | from/to | contract, tx_from, tx_to | from, to, tx_from, tx_to |
+| block_date | Yes | Yes | Yes | Yes |
+| Chain metadata cross join | Yes | Yes | Yes | Yes |
+| source_row_hash (md5) | 8 fields | 14 fields | 8 fields | 8 fields |
+| source_unique_id | Yes | Yes | Yes | Yes |
+| Gas Gwei to Wei | N/A | Yes (*1e9) | N/A | N/A |
 
-## Recommendations
+### `additional_chain_metadata` Assessment
 
-1. **Fix RAW NULL-padding** (Critical): Remove NULL-padded columns from `raw_gnosis_blocks.sql` and `raw_gnosis_transactions.sql`. Add them as NULL-padded columns in the corresponding Bronze models with explanatory comments.
+| Fact Type | Expression | Domain | Correct? |
+|-----------|-----------|--------|----------|
+| **blocks** | `object_construct_keep_null('consensus', object_construct_keep_null('author', rb.author))` | `consensus` (1 field) | YES — xDai consensus block author |
+| **transactions** | `null::variant` | None | YES — L1, no L2 fees or blobs in Bronze |
+| **events** | `null::variant` | None | YES — no chain-specific event fields |
+| **traces** | `null::variant` | None | YES — no chain-specific trace fields |
 
-2. **Add override columns** (Critical): Add `has_override`, `override_event_type`, `override_decoded_log` to `bronze_gnosis_events.sql` and `gold_gnosis_events.sql`. Update both bronze and gold `schema.yml` files.
+**Verification:** `additional_chain_metadata` is NOT in any source_row_hash computation. No stale override columns found.
 
-3. **Add protocol contracts** (Moderate): Research EURe/GBPe issuer, add `gnosispay` to protocols_seed, add all 5 contracts to protocol_contracts_seed. Can be deferred to separate PR.
+### Unique Keys: All Correct
 
-4. **Run functional tests** after fixing issues 1-2:
-   ```bash
-   cd ~/Projects/dbt/nextgen_dbt && source syncenv
-   dbt run --select chains.evm.gnosis.flipside.* --vars '{"test_mode": true}'
-   dbt test --select chains.evm.gnosis.flipside.*
-   ```
+blocks=`"block_number"`, transactions=`"transaction_hash"`, events=`["transaction_hash", "event_index"]`, traces=`["transaction_hash", "trace_index"]`
+
+---
+
+## Phase 4: Silver Layer
+
+All 4 Silver models `enabled=false`. Correct for Flipside L1 with no genesis tack-ins. Gold reads directly from Bronze.
+
+---
+
+## Phase 5: Gold Layer
+
+### Configuration: All Correct
+
+All 4 Gold models have: `materialized="incremental"`, `incremental_strategy="merge"`, `cluster_by=["block_date"]`, `snowflake_warehouse='NEXTGEN_GNOSIS_SMALL'`, `pre_hook=[dynamic_warehouse_prehook(...)]`.
+
+### Gold Transactions: 24-Column Schema Verified
+
+```
+block_number, block_timestamp, block_date, transaction_hash,
+from_address, to_address, origin_function_signature, value,
+tx_fee, tx_succeeded, gas_used, effective_gas_price,
+transaction_index, chain, artemis_chain_id,
+tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
+l1_fee,
+input_data,
+ingested_at, source_row_hash
+```
+
+`l1_fee` extracted via `additional_chain_metadata:l1_settlement_data:l1_fee::float` — returns NULL (correct for L1).
+
+### Gold Blocks
+
+- Passes through `blob_gas_used`, `excess_blob_gas`, `parent_beacon_block_root`, `withdrawals`, `withdrawals_root`, `requests_hash` from Bronze (real source data, may be NULL naturally)
+- Builder defaults: `'Unknown'`, `'Non-Censoring'`, `'Unknown'`, `'Block Proposer'` (no MEV builder infrastructure)
+- `additional_chain_metadata` passthrough with `consensus` domain from Bronze
+- `block_burn` carried from Bronze (gas_used * base_fee_per_gas)
+
+### No Stale Columns
+
+No `has_override`, `override_event_type`, `override_decoded_log` anywhere in the chain.
+
+---
+
+## Phase 6: Schema.yml
+
+All 4 layers have schema.yml. `additional_chain_metadata` documented in all Bronze and Gold schema.yml with chain-specific context.
+
+### Tests
+
+| Test | Present? |
+|------|----------|
+| Gold `equal_rowcount` vs Bronze (all 4) | Yes |
+| Bronze `equal_rowcount` vs RAW (all 4) | Yes |
+| Bronze `timestamp_range_match` vs RAW (all 4) | Yes |
+| Gold blocks `compare_to_legacy` (disabled by default) | Yes |
+
+---
+
+## Phase 7: Project Config + Seeds
+
+- **dbt_project.yml (directory):** `+enabled: false` — Flipside dropped Gnosis data source
+- **dbt_project.yml (CTE):** `enabled: false` — matches directory config
+- **Chain seed:** layer-1, smart-contracts, chain_id 100, XDAI/18
+- **Protocol contracts:** 7 entries (monerium x3: EURe V1/V2, GBPe; gnosis_pay x2: aggregator, sales; spark_fi x2: pool, oracle). All `protocol_code`s exist in `protocols_seed.csv`.
+
+---
+
+## Phase 8: Cross-Chain Consistency (vs Ethereum Reference)
+
+| Area | Ethereum | Gnosis | Justified? |
+|------|----------|---------|-----------:|
+| Bronze blocks `additional_chain_metadata` | `null::variant` | `object_construct_keep_null('consensus', ...)` with `author` | YES — xDai consensus layer |
+| Bronze TX `additional_chain_metadata` | `blobs` + `eip7702_delegation_data` domains | `null::variant` | YES — Gnosis has no EIP-4844/7702 |
+| Bronze TX signature fields | `r`, `s`, `v`, `y_parity`, `access_list` | `y_parity`, `access_list` only | YES — Flipside doesn't provide R/S/V for Gnosis |
+| Bronze blocks source_row_hash | Includes builder fields (12 fields) | 8 fields (no builders) | YES — no MEV on Gnosis |
+| Gold blocks builder columns | Real from builder_tags lookup | Hardcoded defaults | YES — no MEV |
+| Gold blocks `total_difficulty` | NULL-padded | Real (from Bronze) | YES — Flipside provides for Gnosis |
+| Gold TX source | Silver (genesis UNION) | Bronze (direct) | YES — no genesis tack-in |
+| Gold TX 24-col schema | Matches | Matches | YES |
+| Gold events schema | Matches | Matches | YES |
+
+No unjustified differences.
+
+---
+
+## Issues
+
+| Sev | Issue | Detail |
+|-----|-------|--------|
+| P1 | **All models disabled.** Flipside dropped Gnosis data source ("rugpulled"). Pipeline code validated but cannot execute without upstream data. Must find alternative provider (Goldsky, Dune) to re-enable. | Operational — need provider migration |
+| P2 (Info) | **Heavy specialty model set.** ~28 legacy models across 6 project areas (Balancer V2, Aave V3, Spark, Chainlink, Gnosis Pay, core metrics). All derivations of Gold data. No early stitching needed. | Informational |
+| P2 (Info) | **No true data gaps.** All legacy models traced to Flipside sources already captured in Gold. Bottleneck for metrics parity is decoded events layer, not core pipeline. | Informational |
+
+---
+
+## Changes from Previous Report (2026-02-11)
+
+| Item | Previous | Current |
+|------|----------|---------|
+| RAW NULL-padding | 6+5 cols flagged | FIXED — reads from source directly or omitted |
+| Override columns | Flagged as missing | N/A — replaced by `additional_chain_metadata` pattern |
+| Protocol contracts | 0/5 documented | All 7 validated (3 stablecoins + 2 Gnosis Pay + 2 Spark) |
+| Protocol seeds | `gnosispay` missing | Present in `protocols_seed.csv` |
+| `additional_chain_metadata` | Not assessed | Fully validated (blocks: `consensus.author`, others: NULL) |
+| Enabled status | Enabled | **DISABLED** — Flipside dropped source |
+
+---
+
+*Generated by `/validate-final-chain-migration Gnosis`*

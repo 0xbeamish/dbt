@@ -136,24 +136,8 @@ models:
         description: "L1 fee scalar for L2 chains (Goldsky superset field)"
       - name: receipt_l1_blob_base_fee
         description: "L1 blob base fee for OP-stack chains"
-      - name: receipt_l1_blob_base_fee_scalar
-        description: "L1 blob base fee scalar for OP-stack chains"
-      - name: receipt_l1_block_number
-        description: "L1 block number for OP-stack chains"
-      - name: receipt_l1_base_fee_scalar
-        description: "L1 base fee scalar for OP-stack chains"
       - name: receipt_contract_address
         description: "Contract address created by this transaction (if contract creation)"
-      - name: receipt_root_hash
-        description: "Pre-Byzantium state root"
-      - name: blob_versioned_hashes
-        description: "EIP-4844 blob versioned hashes (VARIANT)"
-      - name: gateway_fee
-        description: "Celo-specific gateway fee"
-      - name: fee_currency
-        description: "Celo-specific fee currency"
-      - name: gateway_fee_recipient
-        description: "Celo-specific gateway fee recipient"
       - name: ingested_at
         description: "Timestamp when the record was ingested"
       - name: updated_at
@@ -242,8 +226,7 @@ models:
         description: "Type of trace (call, create, suicide, etc.)"
       - name: call_type
         description: "Type of call (call, delegatecall, staticcall, etc.)"
-      - name: reward_type
-        description: "Type of reward (block, uncle)"
+      # REMOVED: reward_type is a phantom column (not in any Goldsky traces parquet, silently returns NULL)
       - name: gas
         description: "Gas provided for the internal call (string in RAW)"
       - name: gas_used

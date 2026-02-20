@@ -195,8 +195,28 @@ models:
               +database: GOLD
               +schema: HYPEREVM
               +materialized: incremental
-        # Berachain via Goldsky
+        # Arbitrum via Flipside
+        arbitrum:
+          flipside:
+            raw:
+              +database: RAW
+              +schema: ARBITRUM
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: ARBITRUM
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: ARBITRUM
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: ARBITRUM
+              +materialized: incremental
+        # Berachain via Goldsky — DISABLED: Models not yet deployed to production.
         berachain:
+          +enabled: false
           goldsky:
             raw:
               +database: RAW
@@ -214,8 +234,11 @@ models:
               +database: GOLD
               +schema: BERACHAIN
               +materialized: incremental
-        # Linea via Goldsky
+        # Linea via Goldsky — DISABLED: Legacy receipt pipeline uses separate receipts parquet + Silver JOIN.
+        # Goldsky now provides receipt data directly. Revisit to simplify pipeline (remove receipts models,
+        # deprecate Silver, read receipts from standard transactions parquet).
         linea:
+          +enabled: false
           goldsky:
             raw:
               +database: RAW
@@ -366,27 +389,66 @@ models:
               +database: GOLD
               +schema: CELO
               +materialized: incremental
-        # # Gnosis via Flipside
-        # gnosis:
-        #   flipside:
-        #     raw:
-        #       +database: RAW
-        #       +schema: GNOSIS
-        #       +materialized: incremental
-        #     bronze:
-        #       +database: BRONZE
-        #       +schema: GNOSIS
-        #       +materialized: incremental
-        #     silver:
-        #       +database: SILVER
-        #       +schema: GNOSIS
-        #       +materialized: incremental
-        #     gold:
-        #       +database: GOLD
-        #       +schema: GNOSIS
-        #       +materialized: incremental
+        # Gnosis via Flipside — DISABLED: Flipside dropped Gnosis data source (rugpulled).
+        # Pipeline validated but cannot run without upstream data. Must find alternative provider.
+        gnosis:
+          +enabled: false
+          flipside:
+            raw:
+              +database: RAW
+              +schema: GNOSIS
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: GNOSIS
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: GNOSIS
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: GNOSIS
+              +materialized: incremental
+        # Monad via Dune
+        monad:
+          dune:
+            raw:
+              +database: RAW
+              +schema: MONAD
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: MONAD
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: MONAD
+              +materialized: incremental
+        # Tempo via Goldsky
+        tempo:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: TEMPO
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: TEMPO
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: TEMPO
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: TEMPO
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
+        # DISABLED: Override columns (has_override, override_event_type, override_decoded_log)
+        # need migration to additional_chain_metadata before enabling. See TECHDEBT_TODO.md P0.
         all:
+          +enabled: false
           +database: GOLD
           +schema: EVM
           +materialized: incremental
@@ -396,6 +458,7 @@ models:
     # =============================================================================
     core:
       evm:
+        +enabled: false
         +database: GOLD
         +schema: OUTPUTS_EVM
         +materialized: incremental
@@ -411,7 +474,9 @@ models:
     # =============================================================================
     # OBSERVABILITY - Monitoring and audit trail tables
     # =============================================================================
+    # DISABLED: Depends on unified EVM models (disabled until P0 override column migration)
     observability:
+      +enabled: false
       tables:
         +database: CORE
         +schema: OBSERVABILITY
@@ -535,7 +600,7 @@ vars:
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "linea"
       model_ref: "gold_linea"
-      enabled: true
+      enabled: false  # Legacy receipt pipeline — Goldsky now provides receipt data directly. Revisit.
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "soneium"
       model_ref: "gold_soneium"
@@ -553,13 +618,17 @@ vars:
       model_ref: "gold_optimism"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "arbitrum"
+      model_ref: "gold_arbitrum"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "sei"
       model_ref: "gold_sei"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "berachain"
       model_ref: "gold_berachain"
-      enabled: true
+      enabled: false  # Models not yet deployed to production
       fact_types: ["blocks", "events", "transactions"]  # No traces for Berachain (Goldsky)
     - name: "story"
       model_ref: "gold_story"
@@ -573,21 +642,25 @@ vars:
       model_ref: "gold_ink"
       enabled: true
       fact_types: ["blocks", "events", "transactions", "traces"]
-    # - name: "gnosis"
-    #   model_ref: "gold_gnosis"
-    #   enabled: true
-    #   fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "gnosis"
+      model_ref: "gold_gnosis"
+      enabled: false  # Flipside dropped Gnosis data source — must find alternative provider
+      fact_types: ["blocks", "events", "traces", "transactions"]
     - name: "celo"
       model_ref: "gold_celo"
       enabled: true
       fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "monad"
+      model_ref: "gold_monad"
+      enabled: true
+      fact_types: ["blocks", "events", "traces", "transactions"]
+    - name: "tempo"
+      model_ref: "gold_tempo"
+      enabled: true
+      fact_types: ["blocks", "events", "transactions"]
     # Future chains: Uncomment to enable
     # - name: "base"
     #   model_ref: "gold_base"
-    #   enabled: true
-    #   fact_types: ["blocks", "events", "traces", "transactions"]
-    # - name: "arbitrum"
-    #   model_ref: "gold_arbitrum"
     #   enabled: true
     #   fact_types: ["blocks", "events", "traces", "transactions"]
   # Test mode: Set to true to enable date filtering for testing with limited data

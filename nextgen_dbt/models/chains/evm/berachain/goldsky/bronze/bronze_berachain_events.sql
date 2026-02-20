@@ -72,12 +72,9 @@ events_with_hash as (
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering
     c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-    -- Override pattern: Placeholder columns for decoded/enriched data
-    -- Populated by tack-in files (genesis transfers) or silver joins (Goldsky tx enrichment)
-    -- Used downstream in fact_evm_decoded_events to bypass UDF when override is present
-    FALSE as has_override,
-    NULL::varchar as override_event_type,
-    NULL::variant as override_decoded_log,
+    re.id::varchar(16777216) as source_unique_id,  -- Goldsky internal ID (source system unique identifier)
+    -- Berachain L1 has no chain-specific event fields at Bronze level
+    null::variant as additional_chain_metadata,
     -- Metadata
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,

@@ -23,9 +23,9 @@
 -- ~178,916 synthetic Transfer events for DAI, USDC.e, USDT, sUSD
 -- Only included on full refresh - skip on incremental runs for efficiency
 --
--- KEY FEATURE: override_decoded_log
--- Genesis events have pre-computed decoded Transfer structures.
--- Downstream decoded_events uses IFF to bypass UDF when override_decoded_log is present.
+-- KEY FEATURE: additional_chain_metadata
+-- Genesis events have pre-computed decoded Transfer structures packed into
+-- additional_chain_metadata:decoded_event_data (replacing old override columns).
 
 
 with bronze_events as (
@@ -88,14 +88,12 @@ select
     tx_to_address,
     origin_function_signature,
     tx_succeeded,
-    fact_event_logs_id,
+    source_unique_id,
     topic_data,
+    additional_chain_metadata,
     artemis_chain_id,
     chain,
     vm_type,
-    has_override,
-    override_event_type,
-    override_decoded_log,
     source_system,
     ingested_at,
     current_timestamp::timestamp_ntz as updated_at,

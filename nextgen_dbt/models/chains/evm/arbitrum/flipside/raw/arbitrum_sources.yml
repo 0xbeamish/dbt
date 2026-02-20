@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: ARBITRUM_FLIPSIDE
+    database: arbitrum_flipside
+    schema: core
+    description: "Flipside Arbitrum One core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from Arbitrum One"
+      - name: fact_transactions
+        description: "Raw transaction data from Arbitrum One"
+      - name: fact_traces
+        description: "Raw internal transaction traces from Arbitrum One"
+      - name: fact_blocks
+        description: "Raw block data from Arbitrum One"

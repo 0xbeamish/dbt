@@ -2,10 +2,10 @@ version: 2
 
 models:
   - name: bronze_sei_blocks
-    description: "Bronze layer for Sei blocks - normalized addresses, computed block_date, and row hashing for incremental efficiency"
+    description: "Bronze layer for Sei blocks - provider normalization (Dune), address normalization, hex-to-number nonce conversion, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: ["block_number"]
+      unique_key: block_number
       incremental_strategy: merge
       merge_exclude_columns: ["block_number", "ingested_at"]
       database: BRONZE
@@ -16,38 +16,27 @@ models:
           name: bronze_blocks_rowcount_matches_raw
       - timestamp_range_match:
           upstream_model: ref('raw_sei_blocks')
-          upstream_timestamp_column: TIME
-          name: bronze_blocks_timestamp_range_matches_raw
+          timestamp_column: block_date
+          upstream_timestamp_column: DATE
+          name: bronze_blocks_date_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
       - name: block_hash
-        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+        description: "The unique 32-byte Keccak-256 hash of the block header (lowercase hex from Dune HASH_HEX)"
         data_type: varchar(16777216)
       - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
+        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
         data_type: timestamp_ntz(9)
       - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)"
+        description: "Date provided directly by Dune for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet') - not provided by Dune"
-        data_type: varchar(7)
-      - name: tx_count
-        description: "Number of transactions included in the block - must compute from transactions in downstream layers"
-        data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: mix_hash
-        description: "256-bit hash used in PoW mining process - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: extra_data
-        description: "Arbitrary data included by block producer (max 32 bytes) - not provided by Dune"
         data_type: varchar(16777216)
       - name: parent_hash
         description: "Hash of the previous block (block_number - 1)"
@@ -59,25 +48,16 @@ models:
         description: "Maximum gas allowed for all transactions in this block"
         data_type: number(38,0)
       - name: base_fee_per_gas
-        description: "Base fee per gas unit in wei (EIP-1559 chains only)"
-        data_type: number(38,0)
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun) - not applicable to Sei"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas above target, affects next block's blob base fee - not applicable to Sei"
+        description: "Base fee per gas unit in wei (EIP-1559)"
         data_type: number(38,0)
       - name: difficulty
         description: "Mining difficulty at block production time"
         data_type: number(38,0)
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Array of uncle block headers (PoW only) - not provided by Dune"
-        data_type: variant
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to and including this block"
+        data_type: number(38,0)
       - name: nonce
-        description: "Proof-of-Work nonce value (converted from hex string in RAW layer)"
+        description: "Block nonce converted from hex (NONCE_HEX) to number using hex format pattern"
         data_type: number(38,0)
       - name: receipts_root
         description: "Merkle root of all transaction receipts in the block"
@@ -88,35 +68,20 @@ models:
       - name: transactions_root
         description: "Merkle root of all transactions in the block"
         data_type: varchar(16777216)
-      - name: logs_bloom
-        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions - not provided by Dune"
+      - name: source_unique_id
+        description: "Block hash (lowercase HASH_HEX) as natural unique identifier for Dune blocks"
         data_type: varchar(16777216)
-      - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block - not applicable to Sei"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Array of validator withdrawals from beacon chain - not provided by Dune"
+      - name: additional_chain_metadata
+        description: "VARIANT for chain-specific metadata - NULL for Sei L1 (no chain-specific block fields)"
         data_type: variant
-      - name: withdrawals_root
-        description: "Merkle root of all withdrawals in the block - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: requests_hash
-        description: "Hash of requests in the block - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: builder_name
-        description: "MEV builder name - not applicable to Sei (set to null)"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "MEV builder censorship status - not applicable to Sei (set to null)"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "MEV builder entity type - not applicable to Sei (set to null)"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "MEV builder category - not applicable to Sei (set to null)"
-        data_type: varchar(16777216)
+      - name: block_burn
+        description: "Computed metric - gas_used * base_fee_per_gas (SEI burned in block)"
+        data_type: number(38,0)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name from gold_chains_metadata dimension table"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
@@ -138,7 +103,7 @@ models:
     description: "Bronze layer for Sei transactions - normalized addresses, computed block_date, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: ["transaction_hash"]
+      unique_key: transaction_hash
       incremental_strategy: merge
       merge_exclude_columns: ["transaction_hash", "ingested_at"]
       database: BRONZE
@@ -224,41 +189,20 @@ models:
       - name: max_priority_fee_per_gas
         description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18). Dune provides in Wei, so no conversion needed."
         data_type: float
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes for EIP-4844 transactions - not applicable to Sei"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit - not applicable to Sei"
-        data_type: float
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun) - not applicable to Sei"
-        data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit - not applicable to Sei"
-        data_type: float
-      - name: y_parity
-        description: "Y coordinate parity for signature recovery (EIP-2098) - not provided by Dune"
-        data_type: number(38,0)
       - name: access_list
         description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
         data_type: variant
-      - name: authorization_list
-        description: "EIP-7702 authorization entries for EOA delegation - not provided by Dune"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Dune transaction hash_hex)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema (Sei: chain_specific_fees.priority_fee_per_gas)"
         data_type: variant
-      - name: r
-        description: "R component of ECDSA signature (32 bytes) - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: s
-        description: "S component of ECDSA signature (32 bytes) - not provided by Dune"
-        data_type: varchar(16777216)
-      - name: v
-        description: "Recovery identifier for ECDSA signature - not provided by Dune"
-        data_type: number(38,0)
-      - name: fallback_price
-        description: "Fallback price for genesis transactions - null for Sei (no genesis transactions)"
-        data_type: float
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name from gold_chains_metadata dimension table"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
@@ -336,12 +280,6 @@ models:
       - name: event_removed
         description: "Boolean flag indicating if the event was removed due to chain reorganization (always false for Dune)"
         data_type: boolean
-      - name: origin_from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: origin_to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
-        data_type: varchar(16777216)
       - name: tx_from_address
         description: "Transaction sender address (Dune simplification: already in logs, no join needed in Silver)"
         data_type: varchar(16777216)
@@ -357,17 +295,17 @@ models:
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available via override columns (FALSE placeholder - Sei has no override sources)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder - Sei has no override sources)"
-        data_type: varchar
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder - Sei has no override sources)"
+      - name: source_unique_id
+        description: "MD5 hash of natural composite key (transaction_hash, event_index) - Dune doesn't provide a dedicated event ID"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT for chain-specific metadata - NULL for Sei (no chain-specific event fields)"
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name from gold_chains_metadata dimension table"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
@@ -460,11 +398,11 @@ models:
       - name: gas_used
         description: "Actual gas consumed by this trace execution"
         data_type: number(38,0)
-      - name: origin_from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase, from Dune TX_FROM_HEX)"
         data_type: varchar(16777216)
-      - name: origin_to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase, from Dune TX_TO_HEX)"
         data_type: varchar(16777216)
       - name: origin_function_signature
         description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
@@ -481,8 +419,17 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
+      - name: source_unique_id
+        description: "Unique identifier from source system (MD5 composite of tx_hash + trace_address)"
+        data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Sei traces."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'sei'"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"

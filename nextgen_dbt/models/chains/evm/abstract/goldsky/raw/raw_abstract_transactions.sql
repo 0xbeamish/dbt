@@ -55,20 +55,13 @@ with source_data as (
         parquet_raw:receipt_contract_address::varchar(16777216) as receipt_contract_address,
         parquet_raw:receipt_status::varchar(16777216) as receipt_status,
         parquet_raw:receipt_effective_gas_price::varchar(16777216) as receipt_effective_gas_price,  -- Keep as string in RAW
-        parquet_raw:receipt_root_hash::varchar(16777216) as receipt_root_hash,
+        -- receipt_root_hash: NOT in Abstract parquet (Snowflake LATERAL FLATTEN verified 2026-02) — omitted
         parquet_raw:receipt_l1_fee::varchar(16777216) as receipt_l1_fee,  -- Keep as string in RAW, may be empty
         parquet_raw:receipt_l1_gas_used::varchar(16777216) as receipt_l1_gas_used,  -- Keep as string in RAW, may be empty
         parquet_raw:receipt_l1_gas_price::varchar(16777216) as receipt_l1_gas_price,  -- Keep as string in RAW, may be empty
         parquet_raw:receipt_l1_fee_scalar::varchar(16777216) as receipt_l1_fee_scalar,  -- Keep as string in RAW, may be empty
         parquet_raw:receipt_l1_blob_base_fee::varchar(16777216) as receipt_l1_blob_base_fee,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_blob_base_fee_scalar::number(38,0) as receipt_l1_blob_base_fee_scalar,
-        parquet_raw:blob_versioned_hashes::varchar(16777216) as blob_versioned_hashes,
         parquet_raw:max_fee_per_blob_gas::varchar(16777216) as max_fee_per_blob_gas,  -- Keep as string in RAW, may be empty
-        parquet_raw:receipt_l1_block_number::number(38,0) as receipt_l1_block_number,
-        parquet_raw:receipt_l1_base_fee_scalar::number(38,0) as receipt_l1_base_fee_scalar,
-        parquet_raw:gateway_fee::number(38,0) as gateway_fee,
-        parquet_raw:fee_currency::varchar(16777216) as fee_currency,
-        parquet_raw:gateway_fee_recipient::varchar(16777216) as gateway_fee_recipient,
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)
         current_timestamp::timestamp_ntz as ingested_at,

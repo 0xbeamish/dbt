@@ -52,28 +52,28 @@ events_enriched as (
         e.topic_3,
         e.data,
         e.event_removed,
-        e.origin_function_signature,
-        e.tx_succeeded,
+        t.origin_function_signature,
+        t.tx_succeeded,
         e.topic_data,
         lower(t.from_address) as tx_from_address,
         lower(t.to_address) as tx_to_address,
+        e.source_unique_id,
+        e.additional_chain_metadata,
         e.artemis_chain_id,
         e.chain,
         e.vm_type,
-        -- Override columns passed through from Bronze
-        e.has_override,
-        e.override_event_type,
-        e.override_decoded_log,
         e.source_system,
         e.ingested_at,
         md5(concat_ws('|',
             e.source_row_hash,
             coalesce(lower(t.to_address), ''),
-            coalesce(lower(t.from_address), '')
+            coalesce(lower(t.from_address), ''),
+            coalesce(t.origin_function_signature, ''),
+            coalesce(t.tx_succeeded::varchar, '')
         )) as source_row_hash,
         current_timestamp::timestamp_ntz as updated_at
     from bronze_events e
-    inner join bronze_transactions t
+    left join bronze_transactions t
         on e.transaction_hash = t.transaction_hash
         and e.block_number = t.block_number
 )

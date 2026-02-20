@@ -6,7 +6,7 @@ models:
   # ============================================================================
 
   - name: gold_ink_blocks
-    description: "GOLD layer for Ink blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "GOLD layer for Ink blocks - canonical 41-column schema for cross-chain UNION ALL stacking (incremental from Bronze)"
     config:
       materialized: incremental
       database: GOLD
@@ -16,6 +16,7 @@ models:
           compare_model: ref('bronze_ink_blocks')
           name: gold_blocks_rowcount_matches_bronze
     columns:
+      # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
@@ -33,20 +34,20 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier - NULL (not provided by Goldsky)"
-        data_type: varchar(16777216)
-      - name: tx_count
+      # Block Metrics (2)
+      - name: transaction_count
         description: "Number of transactions in this block"
         data_type: number(38,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
+      # Block Producer (1)
       - name: miner
         description: "Address of the block producer (normalized to lowercase)"
         data_type: varchar(16777216)
+      # Block Header Fields (3)
       - name: mix_hash
-        description: "Mix hash - NULL (not provided by Goldsky)"
+        description: "Mix hash - NULL-padded (not available for Ink)"
         data_type: varchar(16777216)
       - name: extra_data
         description: "Extra data field included by the block producer"
@@ -54,6 +55,7 @@ models:
       - name: parent_hash
         description: "Hash of the parent block"
         data_type: varchar(16777216)
+      # Gas Economics (5)
       - name: gas_used
         description: "Total gas used by all transactions in this block"
         data_type: number(38,0)
@@ -64,25 +66,30 @@ models:
         description: "EIP-1559 base fee per gas unit in Wei"
         data_type: number(38,0)
       - name: blob_gas_used
-        description: "Gas consumed by blob transactions - NULL for Ink (not provided by Goldsky)"
+        description: "Gas consumed by blob transactions - NULL-padded (not available for Ink)"
         data_type: number(38,0)
       - name: excess_blob_gas
-        description: "Excess blob gas above target - NULL for Ink (not provided by Goldsky)"
+        description: "Excess blob gas above target - NULL-padded (not available for Ink)"
         data_type: number(38,0)
+      # PoW/Consensus (5)
       - name: difficulty
         description: "Block difficulty"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to this block"
         data_type: number(38,0)
       - name: sha3_uncles
         description: "SHA3 hash of the uncle blocks list"
         data_type: varchar(16777216)
       - name: uncle_blocks
-        description: "Array of uncle block data - NULL (not provided by Goldsky)"
+        description: "Array of uncle block data - NULL-padded (not available for Ink)"
         data_type: variant
       - name: nonce
         description: "Block nonce"
         data_type: number(38,0)
+      # State Proofs (4)
       - name: receipts_root
-        description: "Root hash of the receipts trie for this block"
+        description: "Root hash of the receipts trie - NULL-padded (not available for Ink)"
         data_type: varchar(16777216)
       - name: state_root
         description: "Root hash of the state trie after this block"
@@ -93,33 +100,41 @@ models:
       - name: logs_bloom
         description: "Bloom filter for logs in this block"
         data_type: varchar(16777216)
+      # Post-Merge / Modern EIPs (4)
       - name: parent_beacon_block_root
-        description: "Parent beacon block root - NULL (Ethereum-specific)"
+        description: "Parent beacon block root - NULL-padded (not available for Ink)"
         data_type: varchar(16777216)
       - name: withdrawals
-        description: "Beacon chain withdrawals - NULL (not provided by Goldsky)"
+        description: "Beacon chain withdrawals - NULL-padded (not available for Ink)"
         data_type: variant
       - name: withdrawals_root
-        description: "Root hash of the withdrawals trie"
+        description: "Root hash of the withdrawals trie (post-Shanghai)"
         data_type: varchar(16777216)
       - name: requests_hash
-        description: "Requests hash - NULL (not provided by Goldsky)"
+        description: "Requests hash - NULL-padded (not available for Ink)"
         data_type: varchar(16777216)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Ink - no chain-specific block fields)"
+        data_type: variant
+      # Builder Enrichment (4)
       - name: builder_name
-        description: "Builder name - NULL (Ethereum-specific)"
+        description: "Builder name - 'Unknown' (default for non-Ethereum chains)"
         data_type: varchar(16777216)
       - name: builder_censors
-        description: "Builder censorship status - NULL (Ethereum-specific)"
+        description: "Builder censorship status - 'Non-Censoring' (default for non-Ethereum chains)"
         data_type: varchar(16777216)
       - name: builder_entity
-        description: "Builder entity - NULL (Ethereum-specific)"
+        description: "Builder entity - 'Unknown' (default for non-Ethereum chains)"
         data_type: varchar(16777216)
       - name: builder_category
-        description: "Builder category - NULL (Ethereum-specific)"
+        description: "Builder category - 'Block Proposer' (default for non-Ethereum chains)"
         data_type: varchar(16777216)
+      # Computed Metrics (1)
       - name: block_burn
         description: "ETH burned in this block (gas_used * base_fee_per_gas)"
         data_type: number(38,0)
+      # Chain Metadata (4)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -132,6 +147,7 @@ models:
       - name: source_system
         description: "Source system identifier - always 'goldsky' for this table"
         data_type: varchar(16777216)
+      # Pipeline Metadata (3)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz
@@ -189,7 +205,7 @@ models:
         description: "Output data returned from this trace call as hex string"
         data_type: varchar(16777216)
       - name: type
-        description: "Trace type (coalesce of trace_type, call_type, reward_type)"
+        description: "Trace type (coalesce of trace_type, call_type). Note: reward_type removed as phantom column."
         data_type: varchar(16777216)
       - name: identifier
         description: "Position in the call tree as bracketed string (e.g., '[0,1,0]')"
@@ -236,6 +252,9 @@ models:
       - name: tx_succeeded
         description: "Transaction success status - enriched in Silver via join to transactions"
         data_type: boolean
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Ink traces."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -259,7 +278,7 @@ models:
         data_type: varchar(32)
 
   - name: gold_ink_transactions
-    description: "GOLD layer for Ink transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "GOLD layer for Ink transactions - consumer-facing slim schema (24 columns)"
     config:
       materialized: incremental
       database: GOLD
@@ -282,17 +301,18 @@ models:
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
     columns:
+      # Core (15 cols)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz
+        data_type: timestamp_ntz(9)
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
       - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
         tests:
           - relationships:
@@ -309,113 +329,57 @@ models:
         description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
         data_type: varchar(16777216)
       - name: value
-        description: "Amount of ETH transferred, in token units (not Wei). Converted from Wei (divided by 1e18)"
+        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
         data_type: float
-      - name: value_precise_raw
-        description: "String representation of value in Wei preserving exact precision without any adjustments"
-        data_type: varchar(16777216)
-      - name: value_precise
-        description: "String representation of value in ETH adjusted for human readability while maintaining precision"
-        data_type: varchar(16777216)
       - name: tx_fee
-        description: "Total fee paid for transaction execution in ETH"
+        description: "Total fee paid for transaction execution in native token units"
         data_type: float
-      - name: tx_fee_precise
-        description: "Exact transaction fee in Wei as string to prevent floating-point precision loss"
-        data_type: varchar(16777216)
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: tx_type
-        description: "Transaction envelope type (EIP-2718): 0=legacy, 1=EIP-2930, 2=EIP-1559, 3=EIP-4844"
-        data_type: number(38,0)
-      - name: nonce
-        description: "Sequential counter of transactions sent by the from_address"
-        data_type: number(38,0)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: input_data
-        description: "Encoded data sent with the transaction, containing function calls and parameters"
-        data_type: varchar(16777216)
-      - name: gas_price
-        description: "Price per gas unit in Wei. Goldsky provides Wei natively (no Gwei conversion needed)"
-        data_type: float
-      - name: effective_gas_price
-        description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei"
-        data_type: float
       - name: gas_used
         description: "Actual gas units consumed by transaction execution"
         data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas units the sender is willing to consume for this transaction"
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit in Wei (from receipt_effective_gas_price)"
+        data_type: float
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
-      - name: cumulative_gas_used
-        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
+      - name: chain
+        description: "Chain name from gold_chains_metadata dimension table"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      # Extended (5 cols)
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718) - converted from Goldsky hex/decimal string format"
         data_type: number(38,0)
+      - name: gas_price
+        description: "Price per gas unit in Wei (converted from hex via goldsky_hex_to_number)"
+        data_type: float
       - name: max_fee_per_gas
         description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
         data_type: float
       - name: max_priority_fee_per_gas
         description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
         data_type: float
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes for EIP-4844 transactions - typically NULL for OP Stack L2"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit, in Wei - typically NULL for OP Stack L2"
-        data_type: float
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions - NULL for Ink (EIP-4844 blobs not applicable on L2)"
+      - name: value_precise_raw
+        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values in Wei (numeric string format, converted from hex via goldsky_hex_to_number)"
         data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit - NULL for Ink (EIP-4844 blobs not applicable on L2)"
-        data_type: float
-      - name: y_parity
-        description: "Y coordinate parity for signature recovery - NULL (not provided by Goldsky)"
-        data_type: number(38,0)
-      - name: access_list
-        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930) - NULL (not provided by Goldsky)"
-        data_type: variant
-      - name: authorization_list
-        description: "EIP-7702 authorization entries for EOA delegation - NULL (not provided by Goldsky)"
-        data_type: variant
-      - name: r
-        description: "R component of ECDSA signature (32 bytes) - NULL (not provided by Goldsky)"
-        data_type: varchar(16777216)
-      - name: s
-        description: "S component of ECDSA signature (32 bytes) - NULL (not provided by Goldsky)"
-        data_type: varchar(16777216)
-      - name: v
-        description: "Recovery identifier for ECDSA signature - NULL (not provided by Goldsky)"
-        data_type: number(38,0)
-      - name: fallback_price
-        description: "Fallback price for genesis transactions - NULL for Ink (no genesis period pricing)"
-        data_type: float
+      # Selectively unpacked from additional_chain_metadata (1 col)
       - name: l1_fee
-        description: "L1 data availability fee in Wei for this L2 transaction (Ink is an OP Stack L2)"
+        description: "L1 data availability fee in Wei for this L2 transaction (unpacked from additional_chain_metadata:l1_settlement_data:l1_fee; NULL for L1 chains)"
         data_type: float
-      - name: l1_transaction_metadata
-        description: "VARIANT object containing OP Stack L1 fee details: l1_gas_used, l1_gas_price, l1_fee_scalar, l1_blob_base_fee, and related fields"
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      # Transaction calldata (1 col)
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'ink'"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table - always 'evm' for Ink"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'goldsky' for this table"
-        data_type: varchar(16777216)
+      # Operational (2 cols)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz
+        data_type: timestamp_ntz(9)
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
         data_type: varchar(32)
@@ -509,14 +473,8 @@ models:
       - name: vm_type
         description: "Chain-defined VM type from dimension table - always 'evm' for Ink"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override"
-        data_type: varchar
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Ink - no chain-specific event fields)"
         data_type: variant
       - name: source_system
         description: "Source system identifier - always 'goldsky' for this table"

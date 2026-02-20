@@ -344,7 +344,7 @@ models:
       schema: OPTIMISM
     columns:
       - name: balance_raw
-        description: "Raw numeric balance from genesis state (no hex encoding) - used for override_decoded_log in Bronze"
+        description: "Raw numeric balance from genesis state (no hex encoding) - used for decoded_event_data in Bronze additional_chain_metadata"
         data_type: number(38,0)
       - name: to_address
         description: "Recipient address from genesis state (original case from source)"

@@ -16,7 +16,9 @@
 ) }}
 
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing
--- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
+-- Goldsky provides values as hex strings in RAW, convert to proper types here
+-- No NULL-padding: Only columns that exist in RAW are output
+-- No builder enrichment: Celo is not an Ethereum L1 (no MEV builder data)
 
 with raw_blocks as (
     select * from {{ ref("raw_celo_blocks") }}
@@ -38,7 +40,7 @@ chain_assignment as (
 -- Apply hex conversions once for reuse in output columns, computed metrics, and hash
 converted_blocks as (
     select
-        -- Pass through raw columns
+        -- Pass through raw columns (use exact parquet field names from RAW layer)
         rb.block_number,
         rb.block_hash,
         rb.block_timestamp,
@@ -46,16 +48,18 @@ converted_blocks as (
         rb.miner,
         rb.extra_data,
         rb.parent_hash,
-        rb.receipts_root,
+        rb.sha3_uncles,
         rb.state_root,
         rb.transactions_root,
         rb.logs_bloom,
+        rb.id,  -- Goldsky internal ID (used as source_unique_id)
         -- Convert hex strings to numbers (computed once, reused below)
         {{ goldsky_hex_to_number('rb.size') }}::number(38,0) as size_converted,
         {{ goldsky_hex_to_number('rb.gas_used') }}::number(38,0) as gas_used_converted,
         {{ goldsky_hex_to_number('rb.gas_limit') }}::number(38,0) as gas_limit_converted,
         {{ goldsky_hex_to_number('rb.base_fee_per_gas') }}::number(38,0) as base_fee_per_gas_converted,
         {{ goldsky_hex_to_number('rb.difficulty') }}::number(38,0) as difficulty_converted,
+        {{ goldsky_hex_to_number('rb.total_difficulty') }}::number(38,0) as total_difficulty_converted,
         {{ goldsky_hex_to_number('rb.nonce') }}::number(38,0) as nonce_converted
     from raw_blocks rb
 )
@@ -66,36 +70,26 @@ select
     cb.block_hash::varchar(16777216) as block_hash,
     cb.block_timestamp::timestamp_ntz as block_timestamp,
     cb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-    cb.transaction_count::number(38,0) as tx_count,  -- Standardized naming
+    cb.transaction_count::number(38,0) as transaction_count,
     cb.size_converted as size,
     lower(cb.miner)::varchar(16777216) as miner,  -- Address normalization: lowercase
     cb.extra_data::varchar(16777216) as extra_data,
     cb.parent_hash::varchar(16777216) as parent_hash,
     cb.gas_used_converted as gas_used,
     cb.gas_limit_converted as gas_limit,
-    cb.base_fee_per_gas_converted as base_fee_per_gas,
-    null::number(38,0) as blob_gas_used,  -- Not provided by Goldsky
-    null::number(38,0) as excess_blob_gas,  -- Not provided by Goldsky
+    cb.base_fee_per_gas_converted as base_fee_per_gas,  -- EIP-1559 (available in Celo parquet)
     cb.difficulty_converted as difficulty,
-    null::varchar(16777216) as sha3_uncles,  -- Not provided by Goldsky for Celo
-    null::variant as uncle_blocks,  -- Not provided by Goldsky
+    cb.total_difficulty_converted as total_difficulty,  -- Available in Celo parquet
+    cb.sha3_uncles::varchar(16777216) as sha3_uncles,
     cb.nonce_converted as nonce,
-    cb.receipts_root::varchar(16777216) as receipts_root,
     cb.state_root::varchar(16777216) as state_root,
     cb.transactions_root::varchar(16777216) as transactions_root,
     cb.logs_bloom::varchar(16777216) as logs_bloom,
-    null::varchar(16777216) as parent_beacon_block_root,  -- Not provided by Goldsky (Ethereum-specific)
-    null::variant as withdrawals,  -- Not provided by Goldsky
-    null::varchar(16777216) as withdrawals_root,  -- Not provided by Goldsky
-    null::varchar(16777216) as requests_hash,  -- Not provided by Goldsky
-    -- Schema alignment: Add null columns for Ethereum-specific fields (matches Silver/Gold schema)
-    null::varchar(16777216) as network,  -- Not provided by Goldsky (defaults to 'mainnet' conceptually)
-    null::varchar(16777216) as mix_hash,  -- Not provided by Goldsky
-    -- Builder enrichment (Ethereum-specific, NULL for Celo)
-    null::varchar(16777216) as builder_name,
-    null::varchar(16777216) as builder_censors,
-    null::varchar(16777216) as builder_entity,
-    null::varchar(16777216) as builder_category,
+    -- withdrawals_root: Not in Celo parquet (Snowflake-verified). Omitted per convention; NULL-padded at Gold.
+    -- Source identifier
+    cb.id as source_unique_id,
+    -- Celo L1 has no chain-specific block fields beyond universal block header fields
+    null::variant as additional_chain_metadata,
     -- Computed metrics: uses pre-converted values (single source of truth)
     cb.gas_used_converted * cb.base_fee_per_gas_converted as block_burn,
     -- Chain metadata from dimension table (source of truth)
@@ -109,7 +103,7 @@ select
     -- Row hash: Hash only mutable/correctable fields for change detection
     -- Uses pre-converted values to guarantee consistency with output columns
     -- Excluded: Immutable blockchain data (block_number, block_hash, timestamps, merkle roots, header fields), metadata (ingested_at, updated_at, computed fields)
-    -- Included: Mutable content (tx_count, gas_used/limit, size, miner, base_fee_per_gas, blob gas fields)
+    -- Included: Mutable content (tx_count, gas_used/limit, size, miner, base_fee_per_gas)
     md5(concat_ws('|',
         coalesce(cb.transaction_count::varchar, ''),
         coalesce(cb.gas_used_converted::varchar, ''),

@@ -6,4 +6,4 @@
 -- All schema alignment done in Bronze; Gold reads directly from Bronze
 -- No enrichment needed for blocks (self-contained data)
 
-select 1
+select null as deprecated

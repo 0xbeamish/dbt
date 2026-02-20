@@ -42,7 +42,8 @@ with source_data as (
         parquet_raw:receipt_gas_used::varchar(16777216) as receipt_gas_used,
         parquet_raw:receipt_effective_gas_price::varchar(16777216) as receipt_effective_gas_price,
         parquet_raw:receipt_status::varchar(16777216) as receipt_status,
-        parquet_raw:fee_currency::varchar(16777216) as fee_currency,
+        -- REMOVED: fee_currency is a phantom column (not in L1 parquet, silently returns NULL)
+        -- fee_currency exists in the main Celo transactions parquet but not this L1 backup parquet
         parquet_raw:id::varchar(16777216) as id,
         current_timestamp::timestamp_ntz as ingested_at,
         current_timestamp::timestamp_ntz as updated_at

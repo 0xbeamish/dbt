@@ -6,7 +6,7 @@ models:
   # ============================================================================
 
   - name: raw_celo_blocks
-    description: "RAW layer for Celo blocks - extracted from Goldsky parquet source"
+    description: "RAW layer for Celo blocks - extracted from Goldsky parquet source with type casting only, no transforms"
     config:
       materialized: incremental
       database: RAW
@@ -17,13 +17,74 @@ models:
           name: raw_blocks_unique_pk
     columns:
       - name: block_number
+        description: "Block number"
+        data_type: number(38,0)
         tests:
           - not_null:
               name: raw_blocks_block_number_not_null
       - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
+        data_type: timestamp_ntz
         tests:
           - not_null:
               name: raw_blocks_block_timestamp_not_null
+      - name: block_hash
+        description: "Hash of this block"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the parent block"
+        data_type: varchar(16777216)
+      - name: nonce
+        description: "Block nonce as string (hex)"
+        data_type: varchar(16777216)
+      - name: sha3_uncles
+        description: "SHA3 hash of uncle blocks list"
+        data_type: varchar(16777216)
+      - name: miner
+        description: "Address of the block producer (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: difficulty
+        description: "Block difficulty as string (hex)"
+        data_type: varchar(16777216)
+      - name: total_difficulty
+        description: "Cumulative difficulty as string from Goldsky parquet (hex)"
+        data_type: varchar(16777216)
+      - name: size
+        description: "Block size in bytes as string (hex)"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Extra data included by block producer"
+        data_type: varchar(16777216)
+      - name: gas_limit
+        description: "Maximum gas allowed as string (hex)"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas used as string (hex)"
+        data_type: varchar(16777216)
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas as string (hex)"
+        data_type: varchar(16777216)
+      - name: transaction_count
+        description: "Number of transactions in this block"
+        data_type: number(38,0)
+      - name: state_root
+        description: "Root hash of the state trie"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Root hash of the transactions trie"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "Bloom filter for logs in this block"
+        data_type: varchar(16777216)
+      - name: id
+        description: "Goldsky-assigned unique identifier"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
 
   - name: raw_celo_transactions
     description: "RAW layer for Celo transactions - extracted from Goldsky parquet source"
@@ -73,13 +134,13 @@ models:
       schema: CELO
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [trace_id]
+          combination_of_columns: [transaction_hash, id]
           name: raw_traces_unique_pk
     columns:
-      - name: trace_id
+      - name: transaction_hash
         tests:
           - not_null:
-              name: raw_traces_trace_id_not_null
+              name: raw_traces_tx_hash_not_null
       - name: block_timestamp
         tests:
           - not_null:

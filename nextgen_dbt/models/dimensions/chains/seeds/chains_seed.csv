@@ -12,10 +12,12 @@ sei,evm,eip155,1329,eip155:1329,SEI,18,layer-1,smart-contracts,sei-network,32,SE
 polygon,evm,eip155,137,eip155:137,POL,18,layer-1,smart-contracts,polygon-ecosystem-token,5,POL,18,polygon-ecosystem-token,,,,Polygon,https://polygonscan.com,TRUE,TRUE,FALSE,FALSE,TRUE,lucaslu
 worldchain,evm,eip155,480,eip155:480,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,World Chain,https://worldscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,onchainlu
 avalanche,evm,eip155,43114,eip155:43114,AVAX,18,layer-1,smart-contracts,avalanche-2,6,AVAX,18,avalanche-2,,,,Avalanche,https://snowtrace.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
+arbitrum,evm,eip155,42161,eip155:42161,ETH,18,layer-2,smart-contracts,ethereum,23,ETH,18,ethereum,1,arbitrum-nitro,ethereum,Arbitrum One,https://arbiscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala
 berachain,evm,eip155,80094,eip155:80094,BERA,18,layer-1,smart-contracts,berachain-bera,,BERA,18,berachain-bera,,,,Berachain,https://berascan.com,TRUE,TRUE,FALSE,FALSE,TRUE,zhengjie
 optimism,evm,eip155,10,eip155:10,ETH,18,layer-2,smart-contracts,ethereum,24,ETH,18,ethereum,1,op-stack,ethereum,Optimism,https://optimistic.etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 story,evm,eip155,1514,eip155:1514,IP,18,layer-1,smart-contracts,story,,IP,18,story,,,,Story,https://www.storyscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers
 unichain,evm,eip155,130,eip155:130,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Unichain,https://uniscan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 ink,evm,eip155,57073,eip155:57073,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Ink,https://explorer.inkonchain.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers
 gnosis,evm,eip155,100,eip155:100,XDAI,18,layer-1,smart-contracts,xdai,25,XDAI,18,xdai,,,,Gnosis Chain,https://gnosisscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
-celo,evm,eip155,42220,eip155:42220,CELO,18,layer-2,smart-contracts,celo,14,CELO,18,celo,1,op-stack,ethereum,Celo,https://celoscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
+celo,evm,eip155,42220,eip155:42220,CELO,18,layer-2,smart-contracts,celo,14,CELO,18,celo,1,op-stack,eigenda,Celo,https://celoscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
+monad,evm,eip155,143,eip155:143,MON,18,layer-1,smart-contracts,monad,,MON,18,monad,,,,Monad,https://monadvision.com,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala

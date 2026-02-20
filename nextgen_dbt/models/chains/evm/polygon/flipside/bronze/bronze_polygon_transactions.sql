@@ -15,7 +15,9 @@
     schema="POLYGON"
 ) }}
 
--- Bronze layer: Normalize raw transactions + address normalization + row hashing
+-- Bronze layer: Provider normalization (Flipside) + address normalization + row hashing
+-- No NULL-padding: Only columns that exist in RAW are output
+-- Polygon RAW does NOT have: blob fields, authorization_list, L1 fields
 
 
 with raw_transactions as (
@@ -36,7 +38,7 @@ chain_assignment as (
 )
 
 select
-    -- Keep same schema as RAW, only perform renames (maintain column order from CSV)
+    -- Core transaction fields
         block_number,
         block_timestamp,
         block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
@@ -65,22 +67,16 @@ select
         cumulative_gas_used,
         max_fee_per_gas * 1e9 as max_fee_per_gas,  -- Convert Gwei to Wei
         max_priority_fee_per_gas * 1e9 as max_priority_fee_per_gas,  -- Convert Gwei to Wei
-        -- EIP-4844 blob columns - NULL for Polygon (not supported)
-        null::variant as blob_versioned_hashes,
-        null::float as max_fee_per_blob_gas,
-        null::varchar(16777216) as blob_gas_used,
-        null::float as blob_gas_price,
+        -- Signature fields (real for Flipside)
         y_parity,
         access_list,
-        -- EIP-7702 authorization - NULL for Polygon (not supported)
-        null::variant as authorization_list,
         r,
         s,
         v,
-        fact_transactions_id,
-        null as fallback_price,  -- Regular transactions don't have fallback price (genesis only)
-        null::float as l1_fee,  -- L1 chains don't have L1 fees (NULL for L1)
-        null::variant as l1_transaction_metadata,  -- L1 chains don't have L1 metadata (NULL for L1)
+        -- Source unique ID
+        fact_transactions_id as source_unique_id,
+        -- Chain-specific metadata (NULL for Polygon — no chain-unique fields)
+        null::variant as additional_chain_metadata,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.chain,  -- Chain name for filtering
@@ -103,11 +99,7 @@ select
             {{ normalize_numeric_for_hash('effective_gas_price', precision=9) }},
             {{ normalize_numeric_for_hash('max_fee_per_gas', precision=9) }},
             {{ normalize_numeric_for_hash('max_priority_fee_per_gas', precision=9) }},
-            coalesce(blob_gas_used::varchar, ''),
-            {{ normalize_numeric_for_hash('blob_gas_price', precision=9) }},
-            {{ normalize_numeric_for_hash('max_fee_per_blob_gas', precision=9) }},
             coalesce(access_list::varchar, ''),
-            coalesce(authorization_list::varchar, ''),
             coalesce(y_parity::varchar, '')
         )) as source_row_hash
 -- Reference: flipside/raw/raw_polygon_transactions.sql

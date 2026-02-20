@@ -46,12 +46,10 @@ models:
               to: ref('bronze_plasma_transactions')
               field: transaction_hash
               name: silver_events_tx_exists_in_bronze_transactions
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (passed through from Bronze)"
-      - name: override_event_type
-        description: "Type identifier for the override (passed through from Bronze)"
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (passed through from Bronze)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky internal id, passed through from Bronze)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Plasma L2, passed through from Bronze)"
 
   - name: silver_plasma_traces
     description: "SILVER layer for Plasma traces - enriched with tx_from/tx_to from transactions"
@@ -71,3 +69,9 @@ models:
               to: ref('bronze_plasma_transactions')
               field: transaction_hash
               name: silver_traces_tx_exists_in_bronze_transactions
+      - name: source_unique_id
+        description: "Unique identifier from source system (Goldsky internal id, passed through from Bronze)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Plasma traces (passed through from Bronze)."
+        data_type: variant

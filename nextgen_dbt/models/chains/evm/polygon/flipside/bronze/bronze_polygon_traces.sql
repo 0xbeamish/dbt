@@ -65,7 +65,8 @@ select
         r.error_reason,
         r.revert_reason,
         r.tx_succeeded,
-        r.fact_traces_id,
+        r.fact_traces_id as source_unique_id,
+        null::variant as additional_chain_metadata,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.chain,  -- Chain name for filtering

@@ -52,7 +52,8 @@ with source_data as (
         parquet_raw:size::varchar(16777216) as size,  -- Keep as string in RAW
         parquet_raw:state_root::varchar(16777216) as state_root,
         parquet_raw:total_difficulty::varchar(16777216) as total_difficulty,  -- Keep as string in RAW
-        parquet_raw:transactions_root::varchar(16777216) as transactions_root,  -- Was missing, present in parquet
+        parquet_raw:transactions_root::varchar(16777216) as transactions_root,
+        parquet_raw:withdrawals_root::varchar(16777216) as withdrawals_root,
         parquet_raw:transaction_count::number(38,0) as transaction_count,
         -- Snowpipe metadata (not in parquet_raw, top-level landing table columns)
         filename as filename_snowpipe,

@@ -17,7 +17,9 @@
 ) }}
 
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing
-
+-- No NULL-padding: Only columns that exist in RAW are output
+-- No builder enrichment: Gnosis is not Ethereum L1 (builder enrichment only at Gold with defaults)
+-- Gnosis-specific: AUTHOR field packed into additional_chain_metadata for xDai consensus tracking
 
 with raw_blocks as (
     select * from {{ ref("raw_gnosis_blocks") }}
@@ -28,7 +30,7 @@ with raw_blocks as (
 chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
-        artemis_chain_id,
+        artemis_chain_id, -- surrogate key of chain and vm_type
         chain,
         vm_type  -- Chain-defined attribute from dimension table
     from {{ ref("gold_chains_metadata") }}
@@ -37,87 +39,70 @@ chain_assignment as (
 )
 
 select
-        -- Keep same schema as RAW, only perform renames (maintain column order from CSV)
-        rb.block_number,
-        rb.block_hash,
-        rb.block_timestamp,
-        rb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-        rb.network,
-        rb.tx_count,
-        rb.size,
-        -- Address normalization: lowercase miner/builder address
-        lower(rb.miner) as miner,
-        rb.mix_hash,
-        rb.extra_data,
-        rb.parent_hash,
-        rb.gas_used,
-        rb.gas_limit,
-        rb.base_fee_per_gas,
-        -- EIP-4844 blob columns - NULL for Gnosis (not supported)
-        null::number(38,0) as blob_gas_used,
-        null::number(38,0) as excess_blob_gas,
-        rb.difficulty,
-        rb.sha3_uncles,
-        rb.uncle_blocks,
-        rb.nonce,
-        rb.receipts_root,
-        rb.state_root,
-        rb.transactions_root,
-        rb.logs_bloom,
-        -- Beacon Chain columns - NULL for Gnosis (no Beacon Chain)
-        null::varchar(16777216) as parent_beacon_block_root,
-        null::variant as withdrawals,
-        null::varchar(16777216) as withdrawals_root,
-        -- Prague upgrade - NULL for Gnosis (no EIP-7685)
-        null::varchar(16777216) as requests_hash,
-        rb.fact_blocks_id,
-        -- Chain metadata from dimension table (source of truth)
-        c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
-        c.chain,  -- Chain name for filtering
-        c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-        -- Computed metrics
-        rb.gas_used * rb.base_fee_per_gas as block_burn,
-        -- Metadata
-        'flipside' as source_system,
-        current_timestamp::timestamp_ntz as ingested_at,
-        current_timestamp::timestamp_ntz as updated_at,
-        -- Row hash for incremental efficiency (exclude metadata columns and unique key)
-        --
-        -- EXCLUDED (immutable blockchain data - never changes once block is finalized):
-        --   - block_number (unique key)
-        --   - block_hash (redundant - cryptographically derived from all block content)
-        --   - block_timestamp (immutable - block time never changes)
-        --   - network (immutable - always 'mainnet' for this table)
-        --   - mix_hash, extra_data, parent_hash (immutable block header fields)
-        --   - difficulty, sha3_uncles, uncle_blocks, nonce (immutable PoW fields, post-merge always 0)
-        --   - receipts_root, state_root, transactions_root, logs_bloom (immutable Merkle roots)
-        --   - parent_beacon_block_root, withdrawals_root, requests_hash (immutable block header fields)
-        --   - withdrawals (immutable - part of block header)
-        --
-        -- EXCLUDED (metadata/tracking columns):
-        --   - ingested_at, updated_at, source_system, source_row_hash
-        --   - fact_blocks_id (source system internal ID)
-        --   - inserted_timestamp, modified_timestamp (source system tracking, not block content)
-        --   - block_date (computed from block_timestamp)
-        --
-        -- INCLUDED (mutable/correctable content fields):
-        --   - tx_count, gas_used, gas_limit, size (can be corrected by upstream providers)
-        --   - miner (who mined it - can be corrected if misidentified)
-        --   - base_fee_per_gas (fee calculations - can be corrected)
-        --   - blob_gas_used, excess_blob_gas: NULL-padded (Gnosis has no EIP-4844), excluded from hash
-        --
-        -- Best Practice: Hash only fields that CAN change and represent actual content/state.
-        -- Immutable fields add noise without value since they never change for a given block_number.
-        md5(concat_ws('|',
-            coalesce(rb.tx_count::varchar, ''),
-            coalesce(rb.gas_used::varchar, ''),
-            coalesce(rb.gas_limit::varchar, ''),
-            coalesce(rb.size::varchar, ''),
-            coalesce(lower(rb.miner), ''),
-            coalesce(rb.base_fee_per_gas::varchar, '')
-        )) as source_row_hash
+    -- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields
+    rb.block_number,
+    rb.block_hash,
+    rb.block_timestamp,
+    rb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
+    rb.tx_count as transaction_count,
+    rb.size,
+    -- Address normalization: lowercase miner address
+    lower(rb.miner) as miner,
+    rb.mix_hash,
+    rb.extra_data,
+    rb.parent_hash,
+    rb.gas_used,
+    rb.gas_limit,
+    rb.base_fee_per_gas,
+    rb.blob_gas_used,
+    rb.excess_blob_gas,
+    rb.difficulty,
+    rb.total_difficulty,
+    rb.sha3_uncles,
+    rb.uncle_blocks,
+    rb.nonce,
+    rb.receipts_root,
+    rb.state_root,
+    rb.transactions_root,
+    rb.logs_bloom,
+    rb.parent_beacon_block_root,
+    rb.withdrawals,
+    rb.withdrawals_root,
+    rb.requests_hash,
+    rb.fact_blocks_id as source_unique_id,
+    -- Gnosis-specific: AUTHOR field (xDai consensus layer block author, separate from MINER)
+    -- Pack into additional_chain_metadata for chain-specific consensus tracking
+    object_construct_keep_null(
+        'consensus', object_construct_keep_null(
+            'author', rb.author  -- xDai consensus validator who authored the block
+        )
+    ) as additional_chain_metadata,
+    -- Computed metrics
+    rb.gas_used * rb.base_fee_per_gas as block_burn,
+    -- Chain metadata from dimension table (source of truth)
+    c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    c.chain,  -- Chain name for filtering
+    c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
+    -- Metadata
+    'flipside' as source_system,
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at,
+    -- Row hash: Hash only mutable/correctable fields for change detection
+    -- Excluded: Immutable blockchain data (block_number, block_hash, timestamps, merkle roots, header fields), metadata (ingested_at, updated_at, computed fields)
+    -- Included: Mutable content (transaction_count, gas_used/limit, size, miner, base_fee_per_gas)
+    md5(concat_ws('|',
+        coalesce(rb.tx_count::varchar, ''),
+        coalesce(rb.gas_used::varchar, ''),
+        coalesce(rb.gas_limit::varchar, ''),
+        coalesce(rb.size::varchar, ''),
+        coalesce(lower(rb.miner), ''),
+        coalesce(rb.base_fee_per_gas::varchar, ''),
+        coalesce(rb.blob_gas_used::varchar, ''),
+        coalesce(rb.excess_blob_gas::varchar, '')
+    )) as source_row_hash
 -- Reference: flipside/raw/raw_gnosis_blocks.sql
--- No incremental filter here - hash-based filter below handles incremental logic
+-- Date-based incremental filter applied on source (raw_blocks CTE) for performance
+-- Hash-based filter below handles change detection
 from raw_blocks rb
 cross join chain_assignment c
 where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}

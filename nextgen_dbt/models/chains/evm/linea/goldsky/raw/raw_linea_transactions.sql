@@ -53,6 +53,14 @@ with source_data as (
         parquet_raw:transaction_type::varchar(16777216) as transaction_type,
         -- Linea uses Unix timestamp, convert to timestamp_ntz
         to_timestamp(parquet_raw:block_timestamp::number)::timestamp_ntz as block_timestamp,
+        -- L1 fee fields (present in Goldsky parquet for all chains; always empty for Linea ZK rollup)
+        parquet_raw:receipt_l1_fee::varchar(16777216) as receipt_l1_fee,
+        parquet_raw:receipt_l1_gas_used::varchar(16777216) as receipt_l1_gas_used,
+        parquet_raw:receipt_l1_gas_price::varchar(16777216) as receipt_l1_gas_price,
+        parquet_raw:receipt_l1_fee_scalar::varchar(16777216) as receipt_l1_fee_scalar,
+        parquet_raw:receipt_l1_blob_base_fee::varchar(16777216) as receipt_l1_blob_base_fee,
+        -- EIP-4844 blob field (present in parquet; always empty for Linea)
+        parquet_raw:max_fee_per_blob_gas::varchar(16777216) as max_fee_per_blob_gas,
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)
         current_timestamp::timestamp_ntz as ingested_at,

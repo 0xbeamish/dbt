@@ -18,12 +18,59 @@ models:
           compare_model: ref('bronze_soneium_transactions')
           name: gold_transactions_rowcount_matches_bronze
     columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
       - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
         tests:
           - relationships:
               to: ref('bronze_soneium_transactions')
               field: transaction_hash
               name: gold_transactions_fk_to_bronze
+      - name: from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+      - name: to_address
+        description: "The destination address for the transaction (normalized to lowercase)"
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes of input data, 0x + 8 hex characters)"
+      - name: value
+        description: "Amount of native token transferred in token units (converted from Wei, divided by 1e18)"
+      - name: tx_fee
+        description: "Total fee paid for transaction execution in native token units"
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit in Wei"
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+      - name: chain
+        description: "Chain name for filtering - always 'soneium'"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718)"
+      - name: gas_price
+        description: "Price per gas unit in Wei"
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559) in Wei"
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559) in Wei"
+      - name: value_precise_raw
+        description: "String representation of value in Wei preserving exact precision"
+      - name: l1_fee
+        description: "L1 settlement fee unpacked from additional_chain_metadata (NULL for L1 chains)"
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (carried forward from Bronze)"
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields (carried forward from Bronze)"
 
   - name: gold_soneium_events
     description: "GOLD layer for Soneium events - production-grade events ready for EVM unified layer stacking"
@@ -37,9 +84,57 @@ models:
           compare_model: ref('silver_soneium_events')
           name: gold_events_rowcount_matches_silver
     columns:
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available"
-      - name: override_event_type
-        description: "Type identifier for the override"
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data"
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+      - name: topics
+        description: "Array of indexed event parameters"
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization"
+      - name: origin_function_signature
+        description: "Function signature of the called method (NULL - Goldsky does not provide)"
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success (NULL - Goldsky does not provide in logs)"
+      - name: topic_data
+        description: "Computed column - concatenation of topic_1, topic_2, topic_3 with 0x prefixes removed"
+      - name: tx_from_address
+        description: "Transaction sender address (enriched in Silver via join to bronze_transactions)"
+      - name: tx_to_address
+        description: "Transaction recipient address (enriched in Silver via join to bronze_transactions)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Soneium - no chain-specific event data)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: chain
+        description: "Chain name for filtering - always 'soneium'"
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Soneium"
+      - name: source_system
+        description: "Source system identifier - always 'goldsky'"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (carried forward from Bronze)"
+      - name: updated_at
+        description: "Timestamp when the record was last updated in Gold layer"
+      - name: source_row_hash
+        description: "Recomputed MD5 hash including Bronze hash + enriched tx_from/tx_to addresses"

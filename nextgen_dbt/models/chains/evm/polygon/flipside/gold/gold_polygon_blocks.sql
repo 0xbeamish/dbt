@@ -18,6 +18,7 @@
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)
 -- Silver layer deprecated - incremental logic moved here for efficiency
+-- Blocks Gold passes through Bronze columns minus pipeline internals (source_unique_id)
 
 
 with bronze_blocks as (
@@ -31,48 +32,57 @@ with bronze_blocks as (
 )
 
 select
-    -- Maintain similar column order to Bronze (trim fact_blocks_id)
+    -- Block Identity (4)
     block_number,
     block_hash,
     block_timestamp,
-    block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
-    network,
-    tx_count,
+    block_date,
+    -- Block Metrics (2)
+    transaction_count,
     size,
-    miner,  -- Normalized to lowercase in Bronze
+    -- Block Producer (1)
+    miner,
+    -- Block Header Fields (3)
     mix_hash,
     extra_data,
     parent_hash,
+    -- Gas Economics (5)
     gas_used,
     gas_limit,
     base_fee_per_gas,
-    blob_gas_used,
-    excess_blob_gas,
+    null::number(38,0) as blob_gas_used,  -- NULL-padded: not available for Polygon
+    null::number(38,0) as excess_blob_gas,  -- NULL-padded: not available for Polygon
+    -- PoW/Consensus (5)
     difficulty,
+    null::number(38,0) as total_difficulty,  -- NULL-padded: not available for Polygon
     sha3_uncles,
     uncle_blocks,
     nonce,
+    -- State Proofs (4)
     receipts_root,
     state_root,
     transactions_root,
     logs_bloom,
-    parent_beacon_block_root,
-    withdrawals,
-    withdrawals_root,
-    requests_hash,
-    -- Builder enrichment (carried forward from Bronze)
-    builder_name,
-    builder_censors,
-    builder_entity,
-    builder_category,
-    -- Computed metrics (from Bronze)
+    -- Post-Merge / Modern EIPs (4)
+    null::varchar as parent_beacon_block_root,  -- NULL-padded: not available for Polygon
+    null::variant as withdrawals,  -- NULL-padded: not available for Polygon
+    null::varchar as withdrawals_root,  -- NULL-padded: not available for Polygon
+    null::varchar as requests_hash,  -- NULL-padded: not available for Polygon
+    -- Chain-Specific Metadata (1)
+    additional_chain_metadata,
+    -- Builder Enrichment (4)
+    'Unknown' as builder_name,
+    'Non-Censoring' as builder_censors,
+    'Unknown' as builder_entity,
+    'Block Proposer' as builder_category,
+    -- Computed Metrics (1)
     block_burn,
-    -- Chain metadata (carried forward from Bronze)
-    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
-    chain,  -- Chain name for filtering
-    vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
-    -- Carry forward metadata
+    -- Chain Metadata (4)
+    artemis_chain_id,
+    chain,
+    vm_type,
     source_system,
+    -- Pipeline Metadata (3)
     ingested_at,
     current_timestamp::timestamp_ntz as updated_at,
     source_row_hash

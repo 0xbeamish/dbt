@@ -1,6 +1,20 @@
 version: 2
 
 models:
+  - name: silver_optimism_blocks
+    description: >
+      DEPRECATED: Silver layer for Optimism blocks.
+      This model is disabled - Gold layer reads directly from Bronze.
+    config:
+      enabled: false
+
+  - name: silver_optimism_transactions
+    description: >
+      DEPRECATED: Silver layer for Optimism transactions.
+      This model is disabled - Gold layer reads directly from Bronze.
+    config:
+      enabled: false
+
   - name: silver_optimism_events
     description: "Silver layer: ACTIVE for Optimism events - unions bronze_optimism_events with bronze_optimism_genesis_token_transfers. Genesis token transfers represent pre-existing stablecoin balances at mainnet launch (2021-11-11) for DAI, USDC.e, USDT, and sUSD (~178,916 synthetic Transfer events). Genesis transfers only included on full refresh."
     config:
@@ -65,8 +79,8 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "Primary key from source system (NULL for genesis events)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_event_logs_id, NULL for genesis events)"
         data_type: varchar(32)
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3"
@@ -80,14 +94,8 @@ models:
       - name: vm_type
         description: "Chain-defined VM type - always 'evm' for Optimism"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean flag indicating if override_decoded_log is populated - TRUE for genesis transfers, NULL for regular events"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type of override ('genesis_transfer' for genesis stablecoin transfers, NULL for regular events)"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "Pre-computed decoded event structure - enables UDF bypass in downstream decoding for genesis transfers"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific event metadata. For genesis transfers, contains decoded_event_data with pre-computed decoded Transfer structures enabling UDF bypass in downstream decoding. NULL for regular events."
         data_type: variant
       - name: source_system
         description: "Source system identifier ('flipside' for regular events, 'genesis_landing' for genesis)"
@@ -101,3 +109,10 @@ models:
       - name: source_row_hash
         description: "MD5 hash for incremental change detection"
         data_type: varchar(32)
+
+  - name: silver_optimism_traces
+    description: >
+      DEPRECATED: Silver layer for Optimism traces.
+      This model is disabled - Gold layer reads directly from Bronze.
+    config:
+      enabled: false

@@ -15,8 +15,10 @@
     schema="PLASMA"
 ) }}
 
--- Bronze layer: Normalize raw blocks + address normalization + row hashing
--- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
+-- Bronze layer: Provider normalization (Goldsky) + address normalization + row hashing
+-- No NULL-padding: Only columns that exist in RAW are output
+-- Goldsky provides numeric values as hex strings in RAW, convert to proper types here
+-- Uses goldsky_hex_to_number macro for consistent hex string conversion
 
 with raw_blocks as (
     select * from {{ ref("raw_plasma_blocks") }}
@@ -52,6 +54,7 @@ converted_blocks as (
         rb.receipts_root,
         rb.withdrawals_root,
         rb.logs_bloom,
+        rb.id,  -- Goldsky internal ID (used as source_unique_id)
         -- Convert hex strings to numbers (computed once, reused below)
         {{ goldsky_hex_to_number('rb.size') }}::number(38,0) as size_converted,
         {{ goldsky_hex_to_number('rb.gas_used') }}::number(38,0) as gas_used_converted,
@@ -63,12 +66,12 @@ converted_blocks as (
 )
 
 select
-    -- Schema alignment: Map Goldsky columns to standardized schema
+    -- Core block fields (no NULL-padding, only real data from RAW)
     cb.block_number::number(38,0) as block_number,
     cb.block_hash::varchar(16777216) as block_hash,
     cb.block_timestamp::timestamp_ntz as block_timestamp,
     cb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-    cb.transaction_count::number(38,0) as tx_count,  -- Standardized naming
+    cb.transaction_count::number(38,0) as transaction_count,
     cb.size_converted as size,
     lower(cb.miner)::varchar(16777216) as miner,  -- Address normalization: lowercase
     cb.extra_data::varchar(16777216) as extra_data,
@@ -76,28 +79,18 @@ select
     cb.gas_used_converted as gas_used,
     cb.gas_limit_converted as gas_limit,
     cb.base_fee_per_gas_converted as base_fee_per_gas,  -- EIP-1559 (available in Plasma parquet)
-    null::number(38,0) as blob_gas_used,  -- Not provided by Goldsky
-    null::number(38,0) as excess_blob_gas,  -- Not provided by Goldsky
     cb.difficulty_converted as difficulty,
     cb.sha3_uncles::varchar(16777216) as sha3_uncles,
-    null::variant as uncle_blocks,  -- Not provided by Goldsky
     cb.nonce_converted as nonce,
     cb.receipts_root::varchar(16777216) as receipts_root,  -- Available in Plasma parquet
     cb.state_root::varchar(16777216) as state_root,
     cb.transactions_root::varchar(16777216) as transactions_root,  -- Available in Plasma parquet
     cb.logs_bloom::varchar(16777216) as logs_bloom,
-    null::varchar(16777216) as parent_beacon_block_root,  -- Not provided by Goldsky (Ethereum-specific)
-    null::variant as withdrawals,  -- Not provided by Goldsky
     cb.withdrawals_root::varchar(16777216) as withdrawals_root,  -- Available in Plasma parquet
-    null::varchar(16777216) as requests_hash,  -- Not provided by Goldsky
-    -- Schema alignment: Add null columns for Ethereum-specific fields (matches Silver/Gold schema)
-    null::varchar(16777216) as network,  -- Not provided by Goldsky (defaults to 'mainnet' conceptually)
-    null::varchar(16777216) as mix_hash,  -- Not provided by Goldsky
-    -- Builder enrichment (Ethereum-specific, NULL for Plasma)
-    null::varchar(16777216) as builder_name,
-    null::varchar(16777216) as builder_censors,
-    null::varchar(16777216) as builder_entity,
-    null::varchar(16777216) as builder_category,
+    -- Source tracking
+    cb.id as source_unique_id,  -- Goldsky internal ID
+    -- Plasma has no chain-specific block fields beyond universal block header fields
+    null::variant as additional_chain_metadata,
     -- Computed metrics: uses pre-converted values (single source of truth)
     cb.gas_used_converted * cb.base_fee_per_gas_converted as block_burn,
     -- Chain metadata from dimension table (source of truth)

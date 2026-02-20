@@ -46,8 +46,8 @@ events_with_hash as (
     lower(re.transaction_hash)::varchar(16777216) as transaction_hash,  -- Standardized naming + address normalization
     re.transaction_index::number(38,0) as transaction_index,  -- Standardized naming
     re.log_index::number(38,0) as event_index,  -- Standardized naming: event_index (matches transactions model)
-    -- Address normalization: lowercase contract address
-    lower(re.contract_address)::varchar(16777216) as contract_address,
+    -- Address normalization: lowercase contract address (Celo RAW uses 'address' field, Bronze renames)
+    lower(re.address)::varchar(16777216) as contract_address,
     -- Construct topics array from comma-separated string (Goldsky provides topics as comma-separated list)
     -- Split by comma, filter out empty strings, construct array
     SPLIT(re.topics, ',')::variant as topics,
@@ -72,12 +72,9 @@ events_with_hash as (
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering
     c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-    -- Override pattern: Placeholder columns for decoded/enriched data
-    -- Populated by tack-in files (genesis transfers) or silver joins (Goldsky tx enrichment)
-    -- Used downstream in fact_evm_decoded_events to bypass UDF when override is present
-    FALSE as has_override,
-    NULL::varchar as override_event_type,
-    NULL::variant as override_decoded_log,
+    re.id::varchar(16777216) as source_unique_id,  -- Goldsky internal ID (source system unique identifier)
+    -- Celo L1 has no chain-specific event fields at Bronze level
+    null::variant as additional_chain_metadata,
     -- Metadata
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,
@@ -86,7 +83,7 @@ events_with_hash as (
     -- Excluded: Immutable blockchain data (block/tx/event identifiers, timestamps, event_removed), metadata (ingested_at, updated_at, computed fields)
     -- Included: Mutable content (contract_address, individual topics 0-3, data). Hash individual topic fields instead of VARIANT array for consistency.
     md5(concat_ws('|',
-        coalesce(lower(re.contract_address), ''),
+        coalesce(lower(re.address), ''),  -- Celo RAW uses 'address' field
         coalesce(nullif(split_part(re.topics, ',', 1), ''), ''),
         coalesce(nullif(split_part(re.topics, ',', 2), ''), ''),
         coalesce(nullif(split_part(re.topics, ',', 3), ''), ''),

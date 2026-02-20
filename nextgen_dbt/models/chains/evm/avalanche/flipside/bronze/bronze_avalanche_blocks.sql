@@ -16,7 +16,9 @@
 ) }}
 
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing
--- Note: Avalanche does not have builder tags like Ethereum (no MEV builder enrichment)
+-- Avalanche C-Chain specific: Recovers block_gas_cost, block_extra_data, ext_data_hash,
+-- ext_data_gas_used into additional_chain_metadata (dropped by previous Bronze version)
+-- No builder enrichment (Avalanche does not have MEV builder tags like Ethereum)
 
 
 with raw_blocks as (
@@ -37,13 +39,12 @@ chain_assignment as (
 )
 
 select
-        -- Keep same schema as RAW, only perform renames (maintain column order from CSV)
+        -- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields
         rb.block_number,
         rb.block_hash,
         rb.block_timestamp,
         rb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-        rb.network,
-        rb.tx_count,
+        rb.tx_count as transaction_count,
         rb.size,
         -- Address normalization: lowercase miner/builder address
         lower(rb.miner) as miner,
@@ -56,6 +57,7 @@ select
         rb.blob_gas_used,
         rb.excess_blob_gas,
         rb.difficulty,
+        rb.total_difficulty,
         rb.sha3_uncles,
         rb.uncle_blocks,
         rb.nonce,
@@ -64,19 +66,22 @@ select
         rb.transactions_root,
         rb.logs_bloom,
         rb.parent_beacon_block_root,
-        rb.withdrawals,
-        rb.withdrawals_root,
-        rb.requests_hash,
-        rb.fact_blocks_id,
+        rb.fact_blocks_id as source_unique_id,
+        -- Avalanche C-Chain specific fields packed into additional_chain_metadata
+        -- These 4 columns exist in RAW but are not standard EVM block header fields.
+        -- Packing them preserves chain-specific data without polluting the universal schema.
+        object_construct_keep_null(
+            'c_chain_data', object_construct_keep_null(
+                'block_gas_cost', rb.block_gas_cost,
+                'block_extra_data', rb.block_extra_data,
+                'ext_data_hash', rb.ext_data_hash,
+                'ext_data_gas_used', rb.ext_data_gas_used
+            )
+        )::variant as additional_chain_metadata,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.chain,  -- Chain name for filtering
         c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-        -- Builder enrichment (Avalanche does not have MEV builder tags like Ethereum)
-        'Unknown' as builder_name,
-        'Non-Censoring' as builder_censors,
-        'Unknown' as builder_entity,
-        'Block Proposer' as builder_category,
         -- Computed metrics
         rb.gas_used * rb.base_fee_per_gas as block_burn,
         -- Metadata
@@ -84,6 +89,29 @@ select
         current_timestamp::timestamp_ntz as ingested_at,
         current_timestamp::timestamp_ntz as updated_at,
         -- Row hash for incremental efficiency (exclude metadata columns and unique key)
+        --
+        -- EXCLUDED (immutable blockchain data - never changes once block is finalized):
+        --   - block_number (unique key)
+        --   - block_hash (redundant - cryptographically derived from all block content)
+        --   - block_timestamp (immutable - block time never changes)
+        --   - mix_hash, extra_data, parent_hash (immutable block header fields)
+        --   - difficulty, total_difficulty, sha3_uncles, uncle_blocks, nonce (immutable PoW fields)
+        --   - receipts_root, state_root, transactions_root, logs_bloom (immutable Merkle roots)
+        --   - parent_beacon_block_root (immutable block header field)
+        --   - block_gas_cost, block_extra_data, ext_data_hash, ext_data_gas_used (immutable C-Chain fields)
+        --
+        -- EXCLUDED (metadata/tracking columns):
+        --   - ingested_at, updated_at, source_system, source_row_hash
+        --   - fact_blocks_id (source system internal ID)
+        --   - block_date (computed from block_timestamp)
+        --
+        -- INCLUDED (mutable/correctable content fields):
+        --   - tx_count, gas_used, gas_limit, size (can be corrected by upstream providers)
+        --   - miner (who mined it - can be corrected if misidentified)
+        --   - base_fee_per_gas, blob_gas_used, excess_blob_gas (fee calculations - can be corrected)
+        --
+        -- Best Practice: Hash only fields that CAN change and represent actual content/state.
+        -- Immutable fields add noise without value since they never change for a given block_number.
         md5(concat_ws('|',
             coalesce(rb.tx_count::varchar, ''),
             coalesce(rb.gas_used::varchar, ''),

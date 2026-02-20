@@ -11,6 +11,7 @@
 -- Rationale:
 -- - Silver provided minimal transformation value (pass-through from Bronze)
 -- - Gold now references Bronze directly, reducing pipeline complexity
+-- - See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
 --
 -- Migration: Gold layer now handles all incremental logic and schema standardization
 -- ============================================================================

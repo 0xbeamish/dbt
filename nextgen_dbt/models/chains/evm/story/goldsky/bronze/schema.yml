@@ -4,11 +4,11 @@ models:
   # ============================================================================
   # BRONZE LAYER - Data flow validation from RAW
   # Bronze applies: LOWER() on addresses, block_date computation, hex-to-number
-  # conversions, NULL padding for missing columns, chain metadata, row hashing.
+  # conversions, chain metadata, row hashing. No NULL-padding.
   # ============================================================================
 
   - name: bronze_story_blocks
-    description: "BRONZE layer for Story blocks - normalized, typed, and schema-aligned"
+    description: "BRONZE layer for Story blocks - normalized, typed, no NULL-padding"
     config:
       materialized: incremental
       database: BRONZE
@@ -34,12 +34,14 @@ models:
         description: "UTC timestamp when the block was produced by validators"
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
-      - name: tx_count
-        description: "Number of transactions included in the block (renamed from transaction_count)"
+      - name: transaction_count
+        description: "Number of transactions included in the block"
       - name: size
         description: "Block size in bytes (converted from hex string via goldsky_hex_to_number)"
       - name: miner
         description: "Address that produced the block (normalized to lowercase)"
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
       - name: parent_hash
@@ -51,15 +53,9 @@ models:
       - name: base_fee_per_gas
         description: "Base fee per gas unit in Wei (EIP-1559, converted from hex string)"
       - name: blob_gas_used
-        description: "Gas consumed by blob transactions (NULL - not provided by Goldsky)"
+        description: "Gas consumed by blob transactions (EIP-4844, converted from hex string)"
       - name: excess_blob_gas
-        description: "Excess blob gas above target (NULL - not provided by Goldsky)"
-      - name: difficulty
-        description: "Mining difficulty at block production time (converted from hex string)"
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list (NULL - not available in Story parquet)"
-      - name: uncle_blocks
-        description: "Array of uncle block headers (NULL - not provided by Goldsky)"
+        description: "Excess blob gas above target (EIP-4844, converted from hex string)"
       - name: nonce
         description: "Block nonce value (converted from hex string)"
       - name: receipts_root
@@ -70,26 +66,14 @@ models:
         description: "Merkle root of all transactions in the block"
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
-      - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block (NULL - Ethereum-specific)"
       - name: withdrawals
-        description: "Array of validator withdrawals (NULL - not provided by Goldsky)"
+        description: "Array of validator withdrawals (from Goldsky parquet)"
       - name: withdrawals_root
-        description: "Merkle root of all withdrawals (NULL - not available in Story parquet)"
-      - name: requests_hash
-        description: "Hash of requests in the block (NULL - Ethereum Prague upgrade specific)"
-      - name: network
-        description: "Network identifier (NULL - not provided by Goldsky)"
-      - name: mix_hash
-        description: "256-bit hash used in PoW mining process (NULL - not provided by Goldsky)"
-      - name: builder_name
-        description: "MEV builder name (NULL - Ethereum-specific enrichment)"
-      - name: builder_censors
-        description: "MEV builder censorship status (NULL - Ethereum-specific enrichment)"
-      - name: builder_entity
-        description: "MEV builder entity type (NULL - Ethereum-specific enrichment)"
-      - name: builder_category
-        description: "MEV builder category (NULL - Ethereum-specific enrichment)"
+        description: "Merkle root of all withdrawals"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky block id)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Story L1 - no chain-specific block fields)"
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (IP burned in block)"
       - name: artemis_chain_id
@@ -108,7 +92,7 @@ models:
         description: "MD5 hash of mutable/correctable content fields for incremental change detection"
 
   - name: bronze_story_transactions
-    description: "BRONZE layer for Story transactions - normalized, typed, and schema-aligned"
+    description: "BRONZE layer for Story transactions - normalized, typed, no NULL-padding (34 columns)"
     config:
       materialized: incremental
       database: BRONZE
@@ -123,12 +107,16 @@ models:
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
+        data_type: timestamp_ntz(9)
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
       - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
         tests:
           - relationships:
               to: ref('raw_story_transactions')
@@ -136,100 +124,94 @@ models:
               name: bronze_transactions_fk_to_raw
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+        data_type: varchar(16777216)
       - name: to_address
-        description: "The destination address for the transaction (normalized to lowercase)"
+        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+        data_type: varchar(16777216)
       - name: origin_function_signature
-        description: "Function signature (first 4 bytes of input data, 0x + 8 hex characters)"
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
       - name: value
-        description: "Amount of IP transferred in token units (converted from Wei, divided by 1e18)"
+        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        data_type: float
       - name: value_precise_raw
-        description: "String representation of value in Wei preserving exact precision"
+        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values in Wei (numeric string format, converted from hex via goldsky_hex_to_number)"
+        data_type: varchar(16777216)
       - name: value_precise
-        description: "String representation of value in IP token units preserving precision"
+        description: "String representation of numeric values adjusted for human readability while maintaining precision (in native token units)"
+        data_type: varchar(16777216)
       - name: tx_fee
-        description: "Total fee paid for transaction execution in IP token units"
+        description: "Total fee paid for transaction execution in native token units"
+        data_type: float
       - name: tx_fee_precise
-        description: "Exact transaction fee in Wei as string to prevent floating-point precision loss"
+        description: "Exact transaction fee as string to prevent floating-point precision loss"
+        data_type: varchar(16777216)
       - name: tx_succeeded
-        description: "Boolean indicator of transaction success (derived from receipt_status)"
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
       - name: tx_type
-        description: "Transaction envelope type (EIP-2718, converted from hex string)"
+        description: "Transaction envelope type (EIP-2718) - converted from Goldsky hex/decimal string format"
+        data_type: number(38,0)
       - name: nonce
-        description: "Sequential counter of transactions sent by the from_address (converted from hex string)"
+        description: "Sequential counter of transactions sent by the from_address"
+        data_type: number(38,0)
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
       - name: input_data
-        description: "Encoded data sent with the transaction (renamed from input)"
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+        data_type: varchar(16777216)
       - name: gas_price
-        description: "Price per gas unit in Wei (converted from hex string via goldsky_hex_to_number)"
+        description: "Price per gas unit in Wei (converted from hex via goldsky_hex_to_number)"
+        data_type: float
       - name: effective_gas_price
-        description: "Actual price paid per gas unit in Wei (receipt_effective_gas_price, fallback to gas_price)"
+        description: "Actual price paid per gas unit in Wei (from receipt_effective_gas_price)"
+        data_type: float
       - name: gas_used
-        description: "Actual gas units consumed by transaction execution (converted from hex string)"
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
       - name: gas_limit
-        description: "Maximum gas units the sender is willing to consume (converted from hex string)"
+        description: "Maximum gas units the sender is willing to consume for this transaction"
+        data_type: number(38,0)
       - name: cumulative_gas_used
-        description: "Running total of gas consumed by all transactions up to and including this one in the block (computed via window function)"
+        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
+        data_type: number(38,0)
       - name: max_fee_per_gas
-        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559) in Wei"
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
+        data_type: float
       - name: max_priority_fee_per_gas
-        description: "Maximum tip per gas unit for validator (EIP-1559) in Wei"
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit (EIP-4844) in Wei"
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes for EIP-4844 transactions (may be empty)"
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (NULL - not provided by Goldsky)"
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit (NULL - not provided by Goldsky)"
-      - name: y_parity
-        description: "Y coordinate parity for signature recovery (NULL - not provided by Goldsky)"
-      - name: access_list
-        description: "Array of addresses and storage keys for EIP-2930 (NULL - not provided by Goldsky)"
-      - name: authorization_list
-        description: "EIP-7702 authorization entries (NULL - not provided by Goldsky)"
-      - name: r
-        description: "R component of ECDSA signature (NULL - not provided by Goldsky)"
-      - name: s
-        description: "S component of ECDSA signature (NULL - not provided by Goldsky)"
-      - name: v
-        description: "Recovery identifier for ECDSA signature (NULL - not provided by Goldsky)"
-      - name: fallback_price
-        description: "Fallback price for genesis transactions (NULL - Story has no genesis transactions)"
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
+        data_type: float
       - name: receipt_contract_address
-        description: "Contract address created by this transaction (normalized to lowercase, null if not creation)"
-      - name: receipt_root_hash
-        description: "Pre-Byzantium state root from receipt"
-      - name: receipt_l1_blob_base_fee_scalar
-        description: "OP-stack L1 blob base fee scalar (empty for Story - L1 chain)"
-      - name: receipt_l1_block_number
-        description: "OP-stack L1 block number (empty for Story - L1 chain)"
-      - name: receipt_l1_base_fee_scalar
-        description: "OP-stack L1 base fee scalar (empty for Story - L1 chain)"
-      - name: gateway_fee
-        description: "Celo-specific gateway fee (empty for Story)"
-      - name: fee_currency
-        description: "Celo-specific fee currency address (normalized to lowercase, empty for Story)"
-      - name: gateway_fee_recipient
-        description: "Celo-specific gateway fee recipient (normalized to lowercase, empty for Story)"
-      - name: l1_fee
-        description: "NULL for L1 chains like Story - used by L2 chains to track L1 settlement fees"
-      - name: l1_transaction_metadata
-        description: "NULL for L1 chains like Story - used by L2 chains to store L1 transaction metadata"
+        description: "Contract address created by this transaction (if contract creation), normalized to lowercase"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky transaction id)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (Story L1: blobs.max_fee_per_blob_gas only, no l1_settlement_data)"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
       - name: chain
-        description: "Chain name for filtering - always 'story'"
+        description: "Chain name from gold_chains_metadata dimension table"
+        data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
       - name: source_system
         description: "Source system identifier - always 'goldsky' for this table"
+        data_type: varchar(16777216)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
       - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        data_type: varchar(32)
 
   - name: bronze_story_events
     description: "BRONZE layer for Story events - normalized with topics parsed from comma-separated string to array"
@@ -275,6 +257,10 @@ models:
         description: "Boolean flag indicating if the event was removed due to chain reorganization (always FALSE for Goldsky)"
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 with 0x prefixes removed (standard EVM pattern)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky internal id field)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Story L1 - no chain-specific event fields)"
       - name: origin_function_signature
         description: "Function signature of the called method (NULL - Goldsky does not provide)"
       - name: tx_succeeded
@@ -285,12 +271,6 @@ models:
         description: "Chain name for filtering - always 'story'"
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (FALSE placeholder in Bronze)"
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder in Bronze)"
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
       - name: source_system
         description: "Source system identifier - always 'goldsky' for this table"
       - name: ingested_at

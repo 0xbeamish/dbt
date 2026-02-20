@@ -18,6 +18,13 @@
 
 -- Gold layer: Production-grade traces (incremental, direct from Bronze)
 -- Silver layer deprecated - incremental logic moved here for efficiency
+-- Column schema: {{ gold_columns('evm', 'traces') }} -- 34 columns
+--
+-- Column notes (Flipside):
+--   block_date: Carried forward from Bronze for clustering and optimized joins
+--   transaction_hash, transaction_index: Standardized naming (from Bronze)
+--   identifier: Mapped from trace_address in Bronze
+--   origin_function_signature: Flipside provides (has data)
 
 
 with bronze_traces as (
@@ -31,42 +38,7 @@ with bronze_traces as (
 )
 
 select
-    -- Maintain similar column order to Bronze (trim fact_traces_id)
-    block_number,
-    block_timestamp,
-    block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
-    transaction_hash,  -- Standardized naming (from Bronze)
-    transaction_index,  -- Standardized naming (from Bronze)
-    trace_index,
-    from_address,
-    to_address,
-    input,
-    output,
-    type,
-    identifier,  -- Mapped from trace_address in Bronze
-    sub_traces,
-    value,
-    value_precise_raw,
-    value_precise,
-    value_hex,
-    gas,
-    gas_used,
-    tx_from_address,
-    tx_to_address,
-    origin_function_signature,  -- Flipside provides (has data)
-    trace_succeeded,
-    error_reason,
-    revert_reason,
-    tx_succeeded,
-    -- Chain metadata (carried forward from Bronze)
-    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
-    chain,  -- Chain name for filtering
-    vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
-    -- Carry forward metadata
-    source_system,
-    ingested_at,
-    current_timestamp::timestamp_ntz as updated_at,
-    source_row_hash
+    {{ gold_columns('evm', 'traces') }}
 from bronze_traces
 where {{ build_hash_based_filter(['transaction_hash', 'trace_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
 -- Returns hash check on incremental, 1=1 on --full-refresh

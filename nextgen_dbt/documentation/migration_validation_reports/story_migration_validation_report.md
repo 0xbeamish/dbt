@@ -1,209 +1,226 @@
-# Chain Migration Validation Report: Story
+# Story — NextGen Migration Validation Report
 
-## Summary
-- **Migration Date:** 2026-02-10
-- **Validation Date:** 2026-02-10
-- **Validator:** @chrisrogers (automated via Claude Code)
-- **Status:** PASS (with fixes applied)
+**Chain:** Story (L1, chain_id 1514, native token IP — intellectual property tokenization)
+**Provider:** Goldsky
+**PR:** #3079 (`akhil/nextgen-god-branch`)
+**Validated:** 2026-02-18
+**Status:** PASS
+
+---
 
 ## Phase Results
 
-| Phase | Status | Notes |
-|-------|--------|-------|
-| 1. Legacy Completeness | PASS | 3 core models migrated (blocks, txs, events); no traces source exists; specialty models inventoried |
-| 2. Source Schema | PASS | Goldsky parquet sources verified (blocks, transactions, logs); no traces in PROD_LANDING |
-| **2.5. Medallion Architecture** | PASS | RAW has no NULL padding, no LOWER(), no renames; Bronze has all required transforms |
-| 3. Bronze Layer | PASS | Address normalization, block_date, chain metadata, row hashing all present |
-| 4. Silver Layer | PASS | Blocks/txs disabled; events active with tx enrichment join |
-| 5. Gold Layer | PASS | Correct configs, warehouse naming, dynamic_warehouse_prehook |
-| 6. Schema.yml | PASS | All 4 schema.yml files present with tests and descriptions |
-| 7. Project Config | PASS | dbt_project.yml has chain config + evm_chains entry |
-| 8. Chain Seed | PASS (fixed) | CoinGecko ID corrected from `story-2` to `story` |
-| 9. Protocol Contracts | PASS (fixed) | CoinGecko ID corrected in protocols_seed.csv |
-| 10. Functional | PARTIAL | Models compile successfully; cannot run build (Snowflake browser SSO) |
+| Phase | Area | Status | Notes |
+|-------|------|--------|-------|
+| 0 | Orientation | PASS | Goldsky L1, 4 layers (RAW/Bronze/Silver/Gold), 3 fact types (blocks, events, transactions — NO traces) |
+| 1 | Legacy Completeness & Data Gaps | PASS | 3 core models migrated; 5 staging + 1 projects legacy model traced — all derivations, no true data gaps |
+| 2 | RAW Layer | PASS | No forbidden patterns (no `null::`, `lower()`, `::date as`, `md5`, `concat_ws`) |
+| 3 | Bronze Layer | PASS | `additional_chain_metadata` packs `blobs` domain on transactions (max_fee_per_blob_gas only); `null` on blocks/events |
+| 4 | Silver Layer | PASS | Blocks/txns deprecated; events ACTIVE for tx address enrichment (Goldsky limitation) |
+| 5 | Gold Layer | PASS | 24-column transactions, correct `l1_fee` extraction (NULL for L1), 41-column blocks with default builder values |
+| 6 | Schema.yml | PASS (P2 docs) | RAW events schema.yml has 2 phantom columns (`filename_snowpipe`, `load_timestamp_utc_snowpipe`) |
+| 7 | Project Config | PASS | Enabled, 3 fact types (no traces), seeds correct (`story` protocol present) |
+| 8 | Cross-Chain | PASS | Compared to Plasma (Goldsky L1 reference) — leaner `additional_chain_metadata` (no `l1_settlement_data`, no `ingestion_metadata`) |
 
-## Issues Found and Fixed
+---
 
-### 1. [CRITICAL] CoinGecko ID was `story-2` (wrong project)
-- **Impact:** `story-2` is a completely different token (charitable platform on BSC, stopped trading). The correct ID for Story Protocol's IP token is `story`.
-- **Files fixed:**
-  - `chains_seed.csv`: `coingecko_id` and `gas_token_coingecko_id` changed from `story-2` to `story`
-  - `protocols_seed.csv`: `coingecko_id` and `external_ids.coingecko` changed from `story-2` to `story`
-  - `story_migration_report.md`: Updated references
-- **Verified via:** CoinGecko web pages for both `story` and `story-2`
+## `additional_chain_metadata` Assessment
 
-### 2. [HIGH] Duplicate override columns in Silver and Gold events
-- **Impact:** SQL compilation would fail with duplicate column names (`has_override`, `override_event_type`, `override_decoded_log` listed twice)
-- **Files fixed:**
-  - `silver_story_events.sql`: Removed duplicate override columns (lines 76-78)
-  - `gold_story_events.sql`: Removed duplicate override columns (lines 62-64)
-- **Root cause:** Copied from Plasma reference which had the same bug. Bug was systemic across all chains.
+### Bronze Transactions — `blobs` only
 
-### 3. [HIGH] Duplicate override columns across ALL chains (systemic fix)
-- **Impact:** Same duplicate column bug existed across 9 files in 6 other chains (plasma, abstract, hyperevm, avalanche, bsc, kaia)
-- **Files fixed (Silver):**
-  - `plasma/goldsky/silver/silver_plasma_events.sql`
-  - `abstract/goldsky/silver/silver_abstract_events.sql`
-  - `hyperevm/goldsky/silver/silver_hyperevm_events.sql`
-- **Files fixed (Gold):**
-  - `plasma/goldsky/gold/gold_plasma_events.sql`
-  - `abstract/goldsky/gold/gold_abstract_events.sql`
-  - `hyperevm/goldsky/gold/gold_hyperevm_events.sql`
-  - `avalanche/flipside/gold/gold_avalanche_events.sql`
-  - `bsc/flipside/gold/gold_bsc_events.sql`
-  - `kaia/dune/gold/gold_kaia_events.sql`
-- **Not affected:** Tempo (override columns are computed from TIP-20 join, not duplicated), Ethereum (silver uses enrichment pattern), Sei/Polygon (different structure)
+Story packs one domain on transactions — the leanest of any Goldsky L1 chain:
 
-### 4. [INFO] Migration report was outdated
-- **Impact:** Documentation only. Report still referenced traces models and old warehouse names.
-- **File fixed:** `story_migration_report.md`: Removed traces references, updated warehouse names to `NEXTGEN_STORY_SMALL`/`NEXTGEN_STORY_XL`, corrected model count to 10
+```sql
+object_construct_keep_null(
+    'blobs', object_construct_keep_null(
+        'max_fee_per_blob_gas', ct.max_fee_per_blob_gas_converted  -- EIP-4844
+    )
+) as additional_chain_metadata,
+```
 
-## Detailed Validation
+**Cross-chain note:** Plasma (Goldsky L1 reference) packs THREE domains: `l1_settlement_data` (defensive NULLs), `blobs`, and `ingestion_metadata` (Snowpipe tracking). Berachain (other Goldsky L1) packs TWO: `l1_settlement_data` + `blobs`. Story omits `l1_settlement_data` entirely (no defensive NULL packing) and omits `ingestion_metadata` (no Snowpipe metadata tracking). Both approaches are valid for L1 — Gold's `l1_fee` extraction (`additional_chain_metadata:l1_settlement_data:l1_fee::float`) correctly returns NULL either way.
 
-### Phase 1: Legacy Completeness
+### Bronze Blocks / Events — `null::variant`
 
-**Legacy models at `models/staging/story/`:**
-| File | Category | Migrated? |
-|------|----------|-----------|
-| `fact_story_blocks.sql` | Core | Yes |
-| `fact_story_transactions.sql` | Core | Yes |
-| (no events model in legacy) | Core | Yes (new - events from `raw_story_logs_parquet`) |
-| `fact_story_fundamental_metrics.sql` | Specialty | No (future work) |
-| `fact_story_issued_supply_and_float.sql` | Specialty | No (future work) |
+Correct. No chain-specific metadata for these fact types.
 
-**Tack-in files:** None needed. The `fact_story_issued_supply_and_float.sql` has "initial" pattern but is a specialty model, not a tack-in.
+### Hash Validation
 
-### Phase 2: Source Schema
+`additional_chain_metadata` is NOT in `source_row_hash`. Hash uses underlying source fields directly: `max_fee_per_blob_gas_converted` (line 160 of Bronze transactions). Correct — avoids serializing VARIANT.
 
-**Goldsky parquet sources verified in `story_sources.yml`:**
-- `LANDING_DATABASE.PROD_LANDING.raw_story_blocks_parquet`
-- `LANDING_DATABASE.PROD_LANDING.raw_story_transactions_parquet`
-- `LANDING_DATABASE.PROD_LANDING.raw_story_logs_parquet`
+---
 
-**No traces source exists** - `raw_story_traces_parquet` not in PROD_LANDING (confirmed during migration).
+## Goldsky-Specific Patterns
 
-### Phase 2.5: Medallion Architecture
+### 1. Timestamp Format
 
-**RAW Layer - Forbidden Pattern Check:**
-| Pattern | Found? | Status |
-|---------|--------|--------|
-| `null::` (NULL padding) | No | PASS |
-| `LOWER()` | No (only in comments) | PASS |
-| `::date as` (computed columns) | No | PASS |
-| `md5(` (row hashing) | No | PASS |
-| Column renames | No (parquet field names preserved) | PASS |
+Story's Goldsky parquet provides `block_timestamp` as `timestamp_ntz` directly — RAW casts via `::timestamp_ntz` without Unix epoch conversion. Consistent with Plasma (the canonical Goldsky reference).
 
-**Bronze Layer - Required Transformation Check:**
-| Transformation | Present? | Status |
-|----------------|----------|--------|
-| `LOWER()` on addresses | Yes (all 3 files) | PASS |
-| `block_timestamp::date as block_date` | Yes (all 3 files) | PASS |
-| `gold_chains_metadata` cross join | Yes (all 3 files) | PASS |
-| `md5(concat_ws` row hashing | Yes (all 3 files) | PASS |
-| Override columns on events | Yes (`FALSE`/`NULL`/`NULL`) | PASS |
-| `has_override` uses `FALSE` not `NULL` | Yes | PASS |
+### 2. Gas Prices in Wei
 
-### Phase 3: Bronze Layer
+Goldsky provides gas prices already in Wei. No Gwei→Wei conversion needed (unlike Flipside chains which require × 1e9 at Bronze).
 
-**Unique Key Consistency:**
-| Table | unique_key | Format | Status |
-|-------|-----------|--------|--------|
-| blocks | `"block_number"` | string | PASS |
-| transactions | `"transaction_hash"` | string | PASS |
-| events | `["transaction_hash", "event_index"]` | array | PASS |
+### 3. Hex/Decimal String Conversion
 
-**Cross-chain Bronze schema comparison (vs Plasma reference):**
-- Transactions: Identical structure
-- Events: Identical structure
-- Blocks: Story NULL-pads `sha3_uncles` and `withdrawals_root` (correct - not in Story parquet); Plasma has these from source
+Goldsky provides numeric values as hex or decimal strings. Bronze uses `goldsky_hex_to_number` macro consistently for all value conversions (gas, value, nonce, tx_type, max_fee_per_blob_gas).
 
-### Phase 4: Silver Layer
+### 4. No Traces
 
-| Model | Status | Notes |
-|-------|--------|-------|
-| silver_story_blocks | `enabled=false` | Correctly deprecated |
-| silver_story_transactions | `enabled=false` | Correctly deprecated |
-| silver_story_events | Active | Joins bronze_events to bronze_transactions for tx_from/tx_to enrichment |
+Story has only 3 fact types — blocks, events, transactions. **No traces model exists.** This is reflected in `dbt_project.yml` (`fact_types: ["blocks", "events", "transactions"]`) and the Goldsky source definition (no traces parquet table). The legacy pipeline also has no traces model.
 
-**Silver events enrichment:**
-- Inner join on `transaction_hash` + `block_number`
-- Hash recomputation chains Bronze `source_row_hash` with enriched addresses
-- Override columns passed through from Bronze
+### 5. Receipt Contract Address
 
-### Phase 5: Gold Layer
+Goldsky provides `receipt_contract_address` (contract created by tx). This is a Goldsky-only field — Flipside/Dune don't provide it. Story carries it through Bronze as a named column.
 
-**Configuration check:**
-| Property | blocks | transactions | events | Status |
-|----------|--------|-------------|--------|--------|
-| materialized | incremental | incremental | incremental | PASS |
-| incremental_strategy | merge | merge | merge | PASS |
-| cluster_by | ["block_date"] | ["block_date"] | ["block_date"] | PASS |
-| warehouse | NEXTGEN_STORY_SMALL | NEXTGEN_STORY_SMALL | NEXTGEN_STORY_SMALL | PASS |
-| dynamic_warehouse_prehook | Yes | Yes | Yes | PASS |
-| Source | Bronze (direct) | Bronze (direct) | Silver (enrichment) | PASS |
+---
 
-**UNION ALL compatibility (vs Plasma Gold):**
-- Blocks: Column order identical
-- Transactions: Column order identical
-- Events: Column order identical (after duplicate fix)
+## Silver Layer Status
 
-### Phase 6: Schema.yml
+| Model | Status | Justification |
+|-------|--------|---------------|
+| Blocks | Deprecated (`enabled=false`) | No enrichment needed; Gold reads from Bronze |
+| Transactions | Deprecated (`enabled=false`) | No enrichment needed; Gold reads from Bronze |
+| **Events** | **ACTIVE** | Goldsky does NOT provide `tx_from_address`/`tx_to_address` in logs — LEFT JOIN to bronze_transactions required |
 
-| File | Exists | Tests Defined | Override Docs |
-|------|--------|---------------|---------------|
-| raw/schema.yml | Yes | PK uniqueness, not_null | N/A |
-| bronze/schema.yml | Yes | equal_rowcount, timestamp_range, FK | Yes |
-| silver/schema.yml | Yes | timestamp_range, FK to bronze_txs | Yes |
-| gold/schema.yml | Yes | equal_rowcount, legacy_comparison, FK | Yes |
+Silver events correctly:
+- Passes through `additional_chain_metadata` (line 70: `e.additional_chain_metadata`)
+- Chains hash from Bronze: `md5(concat_ws('|', e.source_row_hash, ...enriched fields...))`
+- Joins on `transaction_hash` + `block_number` for correctness
 
-### Phase 7: Project Config
+---
 
-**dbt_project.yml:**
-- Chain config: `chains.evm.story.goldsky` with RAW/BRONZE/SILVER/GOLD database/schema settings
-- evm_chains variable: `name: "story", model_ref: "gold_story", enabled: true, fact_types: ["blocks", "events", "transactions"]`
+## Gold Layer — 24-Column Transaction Schema
 
-### Phase 8: Chain Seed
+Verified column set matches expected standard:
 
-| Field | Value | Verified? | Source |
-|-------|-------|-----------|--------|
-| chain_id_number | 1514 | Yes | ChainList.org |
-| native_token_symbol | IP | Yes | CoinGecko, block explorer |
-| native_token_decimals | 18 | Yes | Standard EVM, testnet docs |
-| coingecko_id | `story` (fixed) | Yes | CoinGecko API |
-| block_explorer_url | https://www.storyscan.io | Yes | Direct verification |
-| chain_type | layer-1 | Yes | Official docs |
-| vm_type | evm | Yes | "100% EVM-compatible" per docs |
-| chain_id_format | eip155 | Yes | Standard EVM chain |
+```
+block_number, block_timestamp, block_date, transaction_hash,
+from_address, to_address, origin_function_signature, value,
+tx_fee, tx_succeeded, gas_used, effective_gas_price,
+transaction_index, chain, artemis_chain_id,
+tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
+l1_fee,           -- additional_chain_metadata:l1_settlement_data:l1_fee::float (NULL for L1)
+input_data,
+ingested_at, source_row_hash
+```
 
-### Phase 9: Protocol Contracts
+Gold reads from Bronze directly (no Silver intermediate).
 
-| Address | Protocol | Type | Verified |
-|---------|----------|------|----------|
-| `0xcccccc0000000000000000000000000000000001` | story | treasury/burn_address | Yes (from legacy code) |
+Gold configuration correct:
+- `cluster_by=["block_date"]`
+- `snowflake_warehouse='NEXTGEN_STORY_SMALL'`
+- `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STORY_SMALL', 'NEXTGEN_STORY_XL')]`
 
-Protocol `story` exists in protocols_seed.csv with CoinGecko ID corrected to `story`.
+---
 
-### Phase 10: Functional
+## Gold Layer — 41-Column Blocks Schema
 
-- All 10 models compile successfully
-- Runtime test errors expected (schemas don't exist until first build)
-- Cannot execute build (Snowflake uses browser SSO authentication)
+Gold blocks NULL-pads fields not available from Goldsky for Story:
+- `mix_hash` — NULL
+- `difficulty`, `total_difficulty` — NULL
+- `uncle_blocks` — NULL
+- `parent_beacon_block_root`, `requests_hash` — NULL
 
-## Recommendations
+Columns available from Goldsky:
+- `blob_gas_used`, `excess_blob_gas` — carried through from parquet (EIP-4844)
+- `sha3_uncles` — carried through from parquet
+- `withdrawals`, `withdrawals_root` — carried through from parquet
+- `nonce` — hex-converted from parquet
 
-1. **Build and test Story pipeline** after Snowflake access is available:
-   ```bash
-   cd ~/dbt/nextgen_dbt && source syncenv
-   dbt seed --select chains_seed protocol_contracts_seed protocols_seed
-   dbt run --select +gold_chains_metadata +gold_protocol_contracts +gold_protocols_metadata
-   dbt build -s models/chains/evm/story/ --full-refresh
-   ```
-3. **Run legacy comparison** after initial build:
-   ```bash
-   dbt test -s models/chains/evm/story/ --vars '{"run_legacy_comparison": true}'
-   ```
+Builder enrichment uses defaults (no builder seed for Story):
+- `builder_name` = 'Unknown'
+- `builder_censors` = 'Non-Censoring'
+- `builder_entity` = 'Unknown'
+- `builder_category` = 'Block Proposer'
 
-## Unmigrated Models (for tracking)
-- `fact_story_fundamental_metrics.sql` - DAU, txns, fees aggregation
-- `fact_story_issued_supply_and_float.sql` - Supply tracking with gas/staking burns
-- `ez_story_metrics.sql` - EZ metrics dashboard
+`block_burn` = `gas_used * base_fee_per_gas` carried through from Bronze.
+
+---
+
+## Legacy Models: Data Gap vs. Derivation Assessment
+
+### Conclusion: No true data gaps. All legacy models are derivations.
+
+Every legacy model for Story traces to Goldsky parquet sources already captured in Gold (or external seeds/APIs). No genesis, backfill, or pre-launch tack-in data exists.
+
+**Source tracing evidence:**
+
+| Legacy Model | Ultimate Source | Nextgen Equivalent |
+|--------------|---------------|-------------------|
+| `fact_story_blocks` | `clean_goldsky_blocks("story")` macro → Goldsky parquet | `GOLD.STORY.FACT_BLOCKS` |
+| `fact_story_transactions` | Goldsky `raw_story_transactions_parquet` | `GOLD.STORY.FACT_TRANSACTIONS` |
+| `fact_story_fundamental_metrics` | `get_goldsky_chain_fundamental_metrics("story")` + CoinGecko | Gold txns + Gold blocks + pricing |
+| `fact_story_issued_supply_and_float` | `fact_story_blocks` + transactions parquet + `story_daily_supply_data` seed + CoinGecko | Gold blocks + Gold txns + seed config |
+| `ez_story_metrics` | `fact_story_fundamental_metrics` + `fact_story_issued_supply_and_float` + CoinGecko | Analytics wrapper over above |
+
+### Placement by category
+
+| Category | Models | Where in Nextgen |
+|----------|--------|-----------------|
+| **Core pipeline** | 2 models (blocks, transactions) | **COMPLETE** — Gold blocks/txns |
+| **Fundamental metrics** | 1 model | **Analytics/metrics layer** |
+| **Supply/issuance** | 1 model | **Analytics/metrics layer** + **Seed** (`story_daily_supply_data`) |
+| **EZ metrics** | 1 model | **Analytics/metrics layer** (wrapper) |
+
+### Dependency chain for metrics parity
+
+```
+Gold events/transactions/blocks (COMPLETE)
+  +-- Decoded events layer (PLANNED -- blocked on unified layer fix)
+       +-- Token transfers (ERC-20 Transfer filter + CoinGecko prices)
+       +-- Stablecoin transfers (token_transfers + seed contracts)
+  +-- Analytics/metrics layer
+       +-- Fundamental metrics (fee aggregation + CoinGecko prices)
+            +-- Supply data (emission schedule seed + gas burn + staking burn)
+                 +-- ez_story_metrics (all combined)
+```
+
+The bottleneck is the **decoded events layer**, not the core pipeline.
+
+### Staking burn precompile
+
+The legacy `fact_story_issued_supply_and_float` queries transactions to `0xcccccc0000000000000000000000000000000001` (staking burn precompile) with specific function signatures. This address is already in `protocol_contracts_seed.csv` as the `story` protocol's burn address. The staking burn calculation is a derivation from Gold transactions.
+
+---
+
+## Issues Found
+
+| Sev | Issue | Details |
+|-----|-------|---------|
+| P2 (Doc) | **RAW events schema.yml phantom columns** | Schema.yml lists `filename_snowpipe` and `load_timestamp_utc_snowpipe` as columns but RAW events SQL does not extract them from parquet. Cosmetic — does not affect pipeline execution. |
+| P2 (Info) | **No traces** | Story has only 3 fact types (blocks, events, transactions). No traces parquet available from Goldsky. Legacy pipeline also has no traces model. `fact_types` correctly reflects this. |
+| P2 (Info) | **Lean `blobs`-only domain** | Story packs only `max_fee_per_blob_gas` into `additional_chain_metadata:blobs` on transactions. No `l1_settlement_data` (omitted entirely, unlike Plasma/Berachain which pack defensive NULLs). No `ingestion_metadata` (Plasma-unique). Simplest Goldsky L1 packing. |
+| P2 (Info) | **No true data gaps** | All 5 staging + 1 projects legacy models are derivations of data already in Gold. Supply model depends on `story_daily_supply_data` seed (external emission schedule, not on-chain data). Bottleneck for metrics parity is decoded events layer. |
+
+---
+
+## Seeds Validation
+
+| Seed | Status |
+|------|--------|
+| `chains_seed.csv` | PASS — `story,evm,eip155,1514,...,layer-1,...,story` |
+| `protocol_contracts_seed.csv` | PASS — 1 contract (staking burn precompile `0xcccccc...0001`, protocol_code `story`) |
+| `protocols_seed.csv` | PASS — `story` verified present |
+| `dbt_project.yml` | PASS — `enabled: true`, `fact_types: [blocks, events, transactions]` |
+
+---
+
+## Tests Validation
+
+| Level | Test | Present |
+|-------|------|---------|
+| RAW | `unique_combination_of_columns` (PK) | All 3 models |
+| RAW | `not_null` on block_timestamp, tx_hash | All 3 models |
+| Bronze | `equal_rowcount` (vs RAW) | All 3 models |
+| Bronze | `timestamp_range_match` (vs RAW) | All 3 models |
+| Bronze | `relationships` FK to RAW | Blocks (block_number), Transactions (transaction_hash) |
+| Silver | `timestamp_range_match` (vs Bronze) | Events |
+| Silver | `relationships` FK to Bronze txns | Events (transaction_hash) |
+| Gold | `equal_rowcount` (vs upstream) | Blocks/Txns (vs Bronze), Events (vs Silver) |
+| Gold | `compare_to_legacy` | Blocks, Transactions (disabled by default) |
+
+---
+
+## Verdict
+
+**PASS.** Story is a clean Goldsky L1 implementation with the leanest `additional_chain_metadata` of any Goldsky chain — only `blobs` domain with `max_fee_per_blob_gas` on transactions (no defensive `l1_settlement_data` NULLs, no `ingestion_metadata`). Three fact types only (no traces — Goldsky doesn't provide traces parquet for Story). Silver events correctly enriches with tx addresses via LEFT JOIN (Goldsky limitation). All 5 staging + 1 projects legacy models are derivations with no true data gaps. Only P2 informational items remain.

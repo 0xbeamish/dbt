@@ -61,6 +61,61 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+      - name: topics
+        description: "Array of indexed event parameters"
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization"
+      - name: origin_function_signature
+        description: "Function signature of the called method (NULL - Goldsky does not provide)"
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success (NULL - Goldsky does not provide in logs)"
+      - name: topic_data
+        description: "Computed column - concatenation of topic_1, topic_2, topic_3 with 0x prefixes removed"
+      - name: tx_from_address
+        description: "Transaction sender address (enriched in Silver via join to bronze_transactions)"
+      - name: tx_to_address
+        description: "Transaction recipient address (enriched in Silver via join to bronze_transactions)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for World Chain L2 - no chain-specific event fields)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: chain
+        description: "Chain name for filtering - always 'worldchain'"
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for World Chain"
+      - name: source_system
+        description: "Source system identifier - always 'goldsky'"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (carried forward from Bronze)"
+      - name: updated_at
+        description: "Timestamp when the record was last updated in Gold layer"
+      - name: source_row_hash
+        description: "Recomputed MD5 hash including Bronze hash + enriched tx_from/tx_to addresses"
 
   - name: gold_worldchain_traces
     description: "GOLD layer for World Chain traces - production-grade traces ready for EVM unified layer stacking"
@@ -74,6 +129,76 @@ models:
           compare_model: ref('silver_worldchain_traces')
           name: gold_traces_rowcount_matches_silver
       # No legacy comparison - worldchain traces are new (no legacy fact_worldchain_traces exists)
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+      - name: trace_index
+        description: "Zero-based sequential position of the trace within a transaction's execution"
+      - name: from_address
+        description: "Address initiating this specific trace call (normalized to lowercase)"
+      - name: to_address
+        description: "Address receiving this specific trace call (normalized to lowercase)"
+      - name: input
+        description: "Input data for the trace call"
+      - name: output
+        description: "Output data from the trace call"
+      - name: type
+        description: "Type of trace call (CALL, DELEGATECALL, STATICCALL, CREATE, etc.)"
+      - name: identifier
+        description: "Trace identifier for debugging"
+      - name: sub_traces
+        description: "Number of child traces spawned by this trace"
+      - name: value
+        description: "Amount of native token transferred in this trace (in token units)"
+      - name: value_precise_raw
+        description: "String representation of value in Wei preserving exact precision"
+      - name: value_precise
+        description: "Precise numeric representation of value in Wei"
+      - name: value_hex
+        description: "Hexadecimal representation of value"
+      - name: gas
+        description: "Gas allocated for this trace"
+      - name: gas_used
+        description: "Gas consumed by this trace"
+      - name: tx_from_address
+        description: "Transaction sender address (enriched in Silver via join to bronze_transactions)"
+      - name: tx_to_address
+        description: "Transaction recipient address (enriched in Silver via join to bronze_transactions)"
+      - name: origin_function_signature
+        description: "Function signature of the called method (NULL - Goldsky does not provide)"
+      - name: trace_succeeded
+        description: "Boolean indicator of trace success"
+      - name: error_reason
+        description: "Error reason if trace failed"
+      - name: revert_reason
+        description: "Revert reason if trace reverted"
+      - name: tx_succeeded
+        description: "Transaction success status (enriched in Silver via join to bronze_transactions)"
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Worldchain traces."
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: chain
+        description: "Chain name for filtering - always 'worldchain'"
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for World Chain"
+      - name: source_system
+        description: "Source system identifier - always 'goldsky'"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (carried forward from Bronze)"
+      - name: updated_at
+        description: "Timestamp when the record was last updated in Gold layer"
+      - name: source_row_hash
+        description: "Recomputed MD5 hash including Bronze hash + enriched tx_from/tx_to addresses + tx_succeeded"
 
   - name: gold_worldchain_blocks
     description: "GOLD layer for World Chain blocks - production-grade blocks ready for EVM unified layer stacking"
@@ -88,9 +213,144 @@ models:
           name: gold_blocks_rowcount_matches_bronze
       # No legacy comparison - worldchain blocks are new (no legacy fact_worldchain_blocks exists)
     columns:
+      # Block Identity (4)
       - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
         tests:
           - relationships:
               to: ref('bronze_worldchain_blocks')
               field: block_number
               name: gold_blocks_fk_to_bronze
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      # Block Metrics (2)
+      - name: transaction_count
+        description: "Number of transactions included in the block"
+        data_type: number(38,0)
+      - name: size
+        description: "Block size in bytes"
+        data_type: number(38,0)
+      # Block Producer (1)
+      - name: miner
+        description: "Address that received block rewards (normalized to lowercase)"
+        data_type: varchar(16777216)
+      # Block Header Fields (3)
+      - name: mix_hash
+        description: "Mix hash used in PoW mining (NULL-padded: not available for Worldchain)"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      # Gas Economics (5)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in wei (EIP-1559)"
+        data_type: number(38,0)
+      - name: blob_gas_used
+        description: "Gas consumed by blob transactions (NULL-padded: not available for Worldchain)"
+        data_type: number(38,0)
+      - name: excess_blob_gas
+        description: "Excess blob gas above target (NULL-padded: not available for Worldchain)"
+        data_type: number(38,0)
+      # PoW/Consensus (5)
+      - name: difficulty
+        description: "Mining difficulty at block production time"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to this block"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
+        data_type: varchar(16777216)
+      - name: uncle_blocks
+        description: "Array of uncle/ommer blocks (NULL-padded: not available for Worldchain)"
+        data_type: variant
+      - name: nonce
+        description: "Proof-of-Work nonce value. Post-merge and PoS chains typically show 0"
+        data_type: number(38,0)
+      # State Proofs (4)
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts (NULL-padded: not available for Worldchain)"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+        data_type: varchar(16777216)
+      # Post-Merge / Modern EIPs (4)
+      - name: parent_beacon_block_root
+        description: "Root hash of the parent beacon chain block (NULL-padded: not available for Worldchain)"
+        data_type: varchar(16777216)
+      - name: withdrawals
+        description: "Array of validator withdrawals (NULL-padded: not available for Worldchain)"
+        data_type: variant
+      - name: withdrawals_root
+        description: "Merkle root of all withdrawals in the block"
+        data_type: varchar(16777216)
+      - name: requests_hash
+        description: "Hash of execution layer requests (NULL-padded: not available for Worldchain)"
+        data_type: varchar(16777216)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "Chain-specific metadata as VARIANT (NULL for Worldchain - no chain-specific block fields)"
+        data_type: variant
+      # Builder Enrichment (4)
+      - name: builder_name
+        description: "Block builder name (default 'Unknown' - no builder lookup for Worldchain)"
+        data_type: varchar(16777216)
+      - name: builder_censors
+        description: "Block builder censorship status (default 'Non-Censoring' - no builder lookup for Worldchain)"
+        data_type: varchar(16777216)
+      - name: builder_entity
+        description: "Block builder entity (default 'Unknown' - no builder lookup for Worldchain)"
+        data_type: varchar(16777216)
+      - name: builder_category
+        description: "Block builder category (default 'Block Proposer' - no builder lookup for Worldchain)"
+        data_type: varchar(16777216)
+      # Computed Metrics (1)
+      - name: block_burn
+        description: "Computed metric - gas_used * base_fee_per_gas (native token burned in block)"
+        data_type: number(38,0)
+      # Chain Metadata (4)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'worldchain'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Worldchain"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'goldsky'"
+        data_type: varchar(16777216)
+      # Pipeline Metadata (3)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)

@@ -22,8 +22,9 @@
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 
 
--- Column order matches Flipside fact_transactions schema
+-- Column order matches Flipside BSC_FLIPSIDE.CORE.FACT_TRANSACTIONS schema exactly
 -- Explicit type casting to enforce schema contract from Flipside
+-- RAW layer: 1:1 copy of source - no NULL padding or column additions
 select
     block_number::number(38,0) as block_number,
     block_timestamp::timestamp_ntz(9) as block_timestamp,
@@ -54,7 +55,6 @@ select
     blob_gas_price::float as blob_gas_price,
     y_parity::number(38,0) as y_parity,
     access_list::variant as access_list,
-    null::variant as authorization_list,  -- BSC does not have EIP-7702
     r::varchar(16777216) as r,
     s::varchar(16777216) as s,
     v::number(38,0) as v,

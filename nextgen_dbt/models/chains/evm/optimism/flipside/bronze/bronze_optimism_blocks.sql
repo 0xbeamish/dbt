@@ -15,7 +15,7 @@
     schema="OPTIMISM"
 ) }}
 
--- Bronze layer: Normalize raw blocks + address normalization + row hashing
+-- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields
 -- Note: Optimism does not have builder enrichment (unlike Ethereum)
 
 
@@ -37,13 +37,13 @@ chain_assignment as (
 )
 
 select
-        -- Keep same schema as RAW, only perform renames (maintain column order from CSV)
+        -- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields
         rb.block_number,
         rb.block_hash,
         rb.block_timestamp,
         rb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
         rb.network,
-        rb.tx_count,
+        rb.tx_count as transaction_count,
         rb.size,
         -- Address normalization: lowercase miner/builder address
         lower(rb.miner) as miner,
@@ -67,18 +67,12 @@ select
         rb.withdrawals,
         rb.withdrawals_root,
         rb.total_difficulty,
-        -- Prague upgrade columns - NULL for Optimism (not supported)
-        null::varchar(16777216) as requests_hash,
-        rb.fact_blocks_id,
+        rb.fact_blocks_id as source_unique_id,
+        null::variant as additional_chain_metadata,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.chain,  -- Chain name for filtering
         c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-        -- Optimism does not have builder enrichment - use defaults
-        'Unknown' as builder_name,
-        'Non-Censoring' as builder_censors,
-        'Unknown' as builder_entity,
-        'Block Proposer' as builder_category,
         -- Computed metrics
         rb.gas_used * rb.base_fee_per_gas as block_burn,
         -- Metadata

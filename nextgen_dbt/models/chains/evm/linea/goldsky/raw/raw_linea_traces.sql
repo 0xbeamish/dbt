@@ -1,9 +1,11 @@
 {% set lookback_days = get_lookback_days() %}
 
+{# Linea is the only Goldsky chain where trace_id is phantom (verified 2026-02-19: 0/50M non-null).
+   All other Goldsky chains (Ink, Worldchain, Celo, Unichain, Plasma, HyperEVM) have it populated. #}
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["trace_id"],
+    unique_key=["id"],
     incremental_strategy="merge",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_timestamp')
@@ -47,14 +49,17 @@ with source_data as (
         parquet_raw:output::varchar(16777216) as output,
         parquet_raw:trace_type::varchar(16777216) as trace_type,
         parquet_raw:call_type::varchar(16777216) as call_type,
-        parquet_raw:reward_type::varchar(16777216) as reward_type,
+        -- REMOVED: reward_type is a phantom column (not in Linea parquet, confirmed via LATERAL FLATTEN)
+        -- parquet_raw:reward_type silently returns NULL from VARIANT extraction
         parquet_raw:gas::varchar(16777216) as gas,  -- Keep as string in RAW
         parquet_raw:gas_used::varchar(16777216) as gas_used,  -- Keep as string in RAW
         parquet_raw:subtraces::varchar(16777216) as subtraces,
         parquet_raw:trace_address::varchar(16777216) as trace_address,
-        parquet_raw:error::varchar(16777216) as error,
+        -- REMOVED: error is a phantom column (not in Linea parquet, confirmed via LATERAL FLATTEN)
+        -- parquet_raw:error silently returns NULL from VARIANT extraction
         parquet_raw:status::number(38,0) as status,
-        parquet_raw:trace_id::varchar(16777216) as trace_id,
+        -- trace_id is phantom for Linea (verified 2026-02-19: 0/50M non-null). All other Goldsky chains have it.
+        -- Using Goldsky's `id` field as unique key instead.
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)
         current_timestamp::timestamp_ntz as ingested_at,
@@ -68,4 +73,5 @@ where {{ build_date_cte_filter(
     lookback_days=lookback_days
 ) }}
 -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
-qualify row_number() over (partition by trace_id order by block_timestamp desc) = 1
+-- trace_id is phantom for Linea (still NULL as of 2026-02-19). Using `id` for dedup.
+qualify row_number() over (partition by id order by block_timestamp desc) = 1

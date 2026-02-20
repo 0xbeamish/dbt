@@ -36,8 +36,8 @@
 with source_data as (
     select
         -- Core identifiers (use parquet field names exactly)
-        parquet_raw:block_number::number(38,0) as block_number,
-        parquet_raw:block_hash::varchar(16777216) as block_hash,
+        parquet_raw:number::number(38,0) as block_number,
+        parquet_raw:hash::varchar(16777216) as block_hash,
         parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         -- Block metadata
@@ -54,7 +54,7 @@ with source_data as (
         -- State roots
         parquet_raw:state_root::varchar(16777216) as state_root,
         parquet_raw:transactions_root::varchar(16777216) as transactions_root,
-        parquet_raw:receipts_root::varchar(16777216) as receipts_root,
+        parquet_raw:total_difficulty::varchar(16777216) as total_difficulty,  -- Keep as string in RAW
         parquet_raw:sha3_uncles::varchar(16777216) as sha3_uncles,
         parquet_raw:withdrawals_root::varchar(16777216) as withdrawals_root,
         -- Other

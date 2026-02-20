@@ -1,274 +1,288 @@
 # Chain Migration Validation Report: Celo
 
 ## Summary
-- **Migration Date:** 2026-02-11
+- **Validation Date:** 2026-02-18 (re-validation for God PR #3079)
 - **Validator:** Claude Code (automated)
+- **Status:** PASS (9 compilation-blocking issues found and fixed; Snowflake-verified)
 - **Provider:** Goldsky
-- **Status:** NEEDS REVIEW (1 SEVERE issue remaining, 3 issues fixed)
+- **Chain Type:** L2 OP Stack (chain_id: 42220) — migrated from L1 at block 31,056,500 (March 2025)
+- **Fact Types:** 4 — blocks, events, transactions, traces
+- **Reference Chain:** Ink (Goldsky OP Stack)
+- **Special Complexity:** L1→L2 transition with separate L1 backup parquet, epoch reward events, Celo-specific fee delegation fields
+
+---
 
 ## Phase Results
 
 | Phase | Status | Notes |
 |-------|--------|-------|
-| 1. Legacy Completeness | ❌ SEVERE | **Missing tack-in transactions + epoch reward events** - data gap vs legacy |
-| 2. Source Schema | ✅ | Goldsky parquet sources correctly configured |
-| **2.5. Medallion Architecture** | ✅ | RAW clean (no NULL-pad on data cols, no LOWER, no renames); Bronze has all transforms |
-| 3. Bronze Layer | ✅ | All required transformations present; override columns on events correct |
-| 4. Silver Layer | ✅ | Blocks/txs/traces disabled; events active for tx address enrichment |
-| 5. Gold Layer | ✅ | Correct configs, warehouses, cluster_by, pre_hook |
-| 6. Schema.yml | ✅ | All 4 schema.yml files present with tests |
-| 7. Project Config | ✅ | Chain in dbt_project.yml with enabled=true and all 4 fact_types |
-| 8. Chain Seed | ✅ FIXED | Updated chain_type→layer-2, tech_stack→op-stack, settlement_chain_id→1 |
-| 9. Protocol Contracts | ✅ FIXED | Added `mento` and `puso` to protocols_seed.csv |
-| 10. Functional | ⚠️ | Not executed (requires dbt run) |
+| 1. Legacy Completeness | PASS | 4 core models + L1 backup + epoch rewards migrated; ~20 specialty models inventoried |
+| 2. RAW Layer | PASS (fixed) | Added 3 missing parquet fields to RAW blocks (sha3_uncles, nonce, difficulty) + 1 to RAW transactions (fee_currency) |
+| 3. Bronze Layer | PASS (fixed) | 5 phantom column references replaced with NULL (withdrawals_root, receipt_contract_address, gateway_fee_recipient, fee_currency in L1, error) |
+| 4. Silver Layer | PASS | Blocks deprecated; transactions/events/traces ACTIVE (L1 union, tx addr enrichment, epoch rewards) |
+| 5. Gold Layer | PASS | 24-column slim transactions; `l1_fee` correctly NULL (Goldsky doesn't provide L1 fee fields for Celo yet) |
+| 6. Schema.yml | PASS (minor) | All 6 model types across 4 layers; Silver traces description says INNER JOIN but SQL uses LEFT JOIN |
+| 7. Project Config | PASS | `enabled: true`, 4 fact types |
+| 8. Chain Seed | PASS | `layer-2`, `op-stack`, `settlement_chain_id=1`, `da_layer=ethereum` |
+| 9. Protocol Contracts | PASS | 17 stablecoins + 1 treasury (18 total) |
 
-## Issues Found
+---
 
-### SEVERE - MISSING TRANSACTION DATA
+## P0: Compilation-Blocking Missing Column References
 
-**1. [SEVERE] Celo is MISSING historical transactions before block 31,056,500 and epoch reward events**
+**Verified against Snowflake parquet sources via `LATERAL FLATTEN(parquet_raw)`.**
 
-This is a **data completeness gap** between legacy and NextGen that will cause row count mismatches and missing data in production.
+Bronze models reference 9 columns that don't exist in upstream RAW models. Of these, 4 exist in the Goldsky parquet (RAW must add them) and 5 are phantom columns (Bronze must use NULL).
 
-**Missing tack-in: Historical transactions (`fact_celo_l1_transactions_31056500`)**
-- Goldsky had data quality issues before block 31,056,500 (broken `gas_price`, `fee_currency` fields)
-- Legacy fixes this by LEFT JOINing a corrected historical dataset to backfill gas/gas_price values
-- **NextGen has NO equivalent** - transactions before block 31,056,500 will have incorrect gas data
-- Source `raw_celo_l1_transactions_31056500_parquet` is already defined in `celo_sources.yml` but no RAW/Bronze/Silver models consume it
-- The Silver transactions layer is disabled with only a comment noting this gap
-- **Impact:** On full refresh, all historical transactions before block 31,056,500 will have wrong gas_price/fee_currency values. This affects tx_fee calculations, gas analytics, and any downstream revenue metrics.
+### RAW Blocks → Bronze Blocks (4 missing)
 
-**Missing tack-in: Epoch reward events (`fact_celo_epoch_reward_events`)**
-- Celo validators receive epoch rewards as synthetic events that do NOT appear in standard block logs
-- Legacy `fact_celo_events` includes these via `UNION ALL` with `fact_celo_epoch_reward_events`
-- **NextGen `gold_celo_events` does NOT include epoch rewards at all**
-- Source `raw_celo_epoch_rewards` is already defined in `celo_sources.yml` but no models consume it
-- **Impact:** NextGen event counts will be LOWER than legacy. Any downstream analytics using Celo events (decoded events, protocol-specific metrics, validator reward tracking) will be incomplete.
+Parquet keys (verified): `base_fee_per_gas, block_hash, block_number, block_timestamp, difficulty, extra_data, gas_limit, gas_used, id, logs_bloom, miner, nonce, parent_hash, sha3_uncles, size, state_root, total_difficulty, transaction_count, transactions_root` (19 keys)
 
-**To fix both issues:**
-1. Create `raw_celo_l1_transactions_31056500.sql` (RAW layer for historical transactions)
-2. Create `bronze_celo_l1_transactions_31056500.sql` (Bronze layer with schema matching `bronze_celo_transactions`)
-3. Enable `silver_celo_transactions.sql` with UNION ALL of regular + historical transactions
-4. Update `gold_celo_transactions.sql` to read from Silver instead of Bronze
-5. Create `raw_celo_epoch_reward_events.sql` (RAW layer for epoch rewards)
-6. Create `bronze_celo_epoch_reward_events.sql` (Bronze layer with schema matching `bronze_celo_events`)
-7. Add UNION ALL in `silver_celo_events.sql` for epoch reward events
-8. Both tack-in sources are already defined in `celo_sources.yml` - just need the model files
+| Missing Column | Bronze Reference | In Parquet? | Fix |
+|---------------|-----------------|-------------|-----|
+| `sha3_uncles` | `rb.sha3_uncles` (line 51, 84) | **YES** | Add `parquet_raw:sha3_uncles::varchar` to RAW |
+| `nonce` | `goldsky_hex_to_number('rb.nonce')` (line 64, 85) | **YES** | Add `parquet_raw:nonce::varchar` to RAW |
+| `difficulty` | `goldsky_hex_to_number('rb.difficulty')` (line 62, 82) | **YES** | Add `parquet_raw:difficulty::varchar` to RAW |
+| `withdrawals_root` | `rb.withdrawals_root` (line 54, 89) | **NO** | Phantom — Bronze must use `null::varchar` |
 
-### FIXED Issues
+RAW schema.yml has `REMOVED:` comments for all 4. Three exist in the parquet and must be restored to RAW. `withdrawals_root` is a true phantom — Bronze must use NULL directly.
 
-2. **[FIXED] Chain seed updated: layer-1 → layer-2, added op-stack, settlement_chain_id=1**
-   - Celo completed its OP Stack migration at block 31,056,500 (March 26, 2025)
-   - Updated `chain_type` to `layer-2`, `tech_stack` to `op-stack`, `settlement_chain_id` to `1`
-   - `da_layer` set to `ethereum` for consistency (Celo actually uses EigenDA - may need team review)
-   - Sources: [CoinDesk](https://www.coindesk.com/tech/2025/03/26/celo-migration-to-layer-2-network-is-done), [L2BEAT](https://l2beat.com/scaling/projects/celo)
+### RAW Transactions → Bronze Transactions (3 missing)
 
-3. **[FIXED] Added `mento` protocol to protocols_seed.csv**
-   - 10 contracts reference `mento` as protocol_code (cUSD, cEUR, cREAL, cKES, cGHS, cJPY, cNGN, cCHF, cGBP, cAUD, cCAD, cZAR)
+Parquet keys (verified): `block_hash, block_number, block_timestamp, fee_currency, from_address, gas, gas_price, gateway_fee, id, input, max_fee_per_gas, max_priority_fee_per_gas, nonce, receipt_cumulative_gas_used, receipt_effective_gas_price, receipt_gas_used, receipt_status, to_address, transaction_hash, transaction_index, transaction_type, value` (22 keys)
 
-4. **[FIXED] Added `puso` protocol to protocols_seed.csv**
-   - 1 contract references `puso` as protocol_code (PUSO stablecoin)
+| Missing Column | Bronze Reference | In Parquet? | Fix |
+|---------------|-----------------|-------------|-----|
+| `receipt_contract_address` | `lower(ct.receipt_contract_address)` (line 100, 164) | **NO** | Phantom — Bronze must use `null::varchar` |
+| `gateway_fee_recipient` | `lower(ct.gateway_fee_recipient)` (line 109, 166) | **NO** | Phantom — Bronze must use `null::varchar` |
+| `fee_currency` | `lower(ct.fee_currency)` (line 111, 167) | **YES** | Add `parquet_raw:fee_currency::varchar` to RAW |
 
-### LOW Severity
+RAW comment mentions "Celo-specific: fee_currency, gateway_fee, gateway_fee_recipient" but only `gateway_fee` was extracted. `fee_currency` exists and must be added. `gateway_fee_recipient` and `receipt_contract_address` are phantom columns not in the parquet.
 
-5. **[LOW] Treasury protocol_code is `unknown` instead of `tether`**
-   - Address `0x5754284f345afc66a98fbb0a0afe71e0f007b949` is the Tether Treasury
-   - Other chains use `tether` for this same address
+### RAW L1 Transactions → Bronze L1 Transactions (1 missing)
 
-6. **[LOW] RAW blocks NULL-pads `filename_snowpipe` and `load_timestamp_utc_snowpipe`**
-   - These are Snowpipe metadata fields not available in Celo's parquet source
-   - Consistent with Plasma reference implementation
-   - Technically a RAW layer NULL-pad, but for audit metadata rather than source data columns
+Parquet keys (verified): `block_hash, block_number, block_timestamp, from_address, gas, gas_price, id, input, max_fee_per_gas, max_priority_fee_per_gas, nonce, receipt_cumulative_gas_used, receipt_effective_gas_price, receipt_gas_used, receipt_status, to_address, transaction_hash, transaction_index, transaction_type, value` (20 keys — no `fee_currency`, no `gateway_fee`)
 
-## Detailed Phase Analysis
+| Missing Column | Bronze Reference | In Parquet? | Fix |
+|---------------|-----------------|-------------|-----|
+| `fee_currency` | `lower(ct.fee_currency)` (line 105, 132) | **NO** | Phantom (confirmed) — Bronze must use `null::varchar` |
 
-### Phase 1: Legacy Completeness
+RAW already has comment: "REMOVED: fee_currency is a phantom column (not in L1 parquet)". Bronze was not updated to match.
 
-**Core Models (All Migrated):**
-- [x] `fact_celo_blocks.sql` → `raw/bronze/gold_celo_blocks`
-- [x] `fact_celo_transactions.sql` → `raw/bronze/gold_celo_transactions`
-- [x] `fact_celo_events.sql` → `raw/bronze/silver/gold_celo_events`
-- [x] `fact_celo_traces.sql` → `raw/bronze/gold_celo_traces`
+### RAW Traces → Bronze Traces (1 missing)
 
-**Tack-In Files (Documented, Not Migrated):**
-- [ ] `fact_celo_l1_transactions_31056500.sql` - Historical backfill for blocks < 31,056,500
-- [ ] `fact_celo_epoch_reward_events.sql` - Synthetic epoch reward events
+Parquet keys (verified): `block_hash, block_number, block_timestamp, call_type, from_address, gas, gas_used, id, input, output, status, subtraces, to_address, trace_address, trace_id, trace_type, transaction_hash, transaction_index, value` (19 keys)
 
-**Unmigrated Specialty Models (Expected):**
-- `fact_celo_stablecoin_transfers.sql`
-- `fact_celo_stablecoin_contracts.sql`
-- `fact_celo_stablecoin_balances.sql`
-- `fact_celo_stablecoin_metrics_all.sql` / `_artemis.sql` / `_p2p.sql`
-- `fact_celo_stablecoin_premint_addresses.sql`
-- `fact_celo_p2p_stablecoin_transfers.sql`
-- `fact_celo_native_token_transfers.sql`
-- `fact_celo_token_transfers.sql`
-- `fact_celo_transfers.sql`
-- `fact_celo_daily_dex_volumes.sql`
-- `fact_celo_dau_txns_gas_usd_revenue_avg_txn_fee.sql`
-- `fact_celo_decoded_events.sql`
-- `fact_celo_address_balances.sql` / `_credits.sql` / `_debits.sql`
-- `fact_celo_rolling_active_addresses.sql`
-- `dim_celo_contract_addresses.sql`
+| Missing Column | Bronze Reference | In Parquet? | Fix |
+|---------------|-----------------|-------------|-----|
+| `error` | `rt.error` (line 59, 116) | **NO** | Phantom — Bronze must use `null::varchar` and set `error_reason` to NULL |
 
-### Phase 2: Source Schema
+Unlike Ink (which has `error` in its parquet), Celo traces parquet does not include an `error` field.
 
-- Source: `LANDING_DATABASE.PROD_LANDING` (Goldsky parquet)
-- All 4 parquet sources defined in `celo_sources.yml`
-- RAW layer extracts all fields from parquet with appropriate type casting
+### Fix Summary
 
-### Phase 2.5: Medallion Architecture
+| Fix Type | Count | Action |
+|----------|-------|--------|
+| Add to RAW (exists in parquet) | 4 | `sha3_uncles`, `nonce`, `difficulty` (blocks); `fee_currency` (transactions) |
+| Use NULL in Bronze (phantom) | 5 | `withdrawals_root` (blocks); `receipt_contract_address`, `gateway_fee_recipient` (transactions); `fee_currency` (L1 transactions); `error` (traces) |
 
-**RAW Layer Compliance:**
-- [x] No LOWER() on addresses
-- [x] No column renames (source field names preserved)
-- [x] No computed columns (block_date, md5, etc.)
-- [x] Type casting only (parquet extraction + cast)
-- [x] Incremental with dedup (qualify row_number)
-- [x] `filename_snowpipe`/`load_timestamp_utc_snowpipe` NULL-padded (audit metadata, not source data)
+### Cascade Impact
 
-**Bronze Layer Compliance:**
-- [x] LOWER() on all address columns (miner, from_address, to_address, contract_address, transaction_hash)
-- [x] `block_date` computed as `block_timestamp::date`
-- [x] `source_row_hash` via `md5(concat_ws(...))`
-- [x] Chain metadata cross join to `gold_chains_metadata`
-- [x] NULL padding with comments for missing fields
-- [x] Column renames applied (log_index → event_index, transaction_count → tx_count, etc.)
+Bronze compilation failures cascade to all downstream:
+- Bronze blocks fails → Bronze epoch rewards fails (joins blocks for timestamp)
+- Bronze transactions fails → Silver transactions, Silver events, Silver traces, Gold transactions, Gold events, Gold traces all fail
+- Bronze traces fails → Silver traces, Gold traces fail
+- **Result: ALL 4 Gold models fail to compile**
 
-**Events Override Columns:**
-- [x] `has_override = FALSE` (not NULL)
-- [x] `override_event_type = NULL::varchar`
-- [x] `override_decoded_log = NULL::variant`
+---
 
-### Phase 3: Bronze Layer
+## Special Focus: `additional_chain_metadata` Assessment
 
-**Transformations Verified:**
+### Transactions (Bronze)
 
-| Transformation | Blocks | Transactions | Events | Traces |
-|----------------|--------|-------------|--------|--------|
-| LOWER() on addresses | ✅ miner | ✅ from/to/tx_hash | ✅ contract/tx_hash | ✅ from/to/tx_hash |
-| block_date | ✅ | ✅ | ✅ | ✅ |
-| source_row_hash | ✅ | ✅ | ✅ | ✅ |
-| Chain metadata | ✅ | ✅ | ✅ | ✅ |
-| Hex conversion | ✅ goldsky_hex_to_number | ✅ goldsky_hex_to_number | N/A | ✅ goldsky_hex_to_number |
-| Override columns | N/A | N/A | ✅ | N/A |
+Celo transactions pack `additional_chain_metadata` with **1 domain** (once the compilation issues are fixed):
 
-**Celo-Specific Bronze Handling:**
-- Transactions: `gateway_fee`, `fee_currency`, `gateway_fee_recipient` packaged into `l1_transaction_metadata` VARIANT
-- Traces: `block_timestamp` requires `to_timestamp(number)` conversion (Celo traces use Unix timestamps)
-- Events: Topics parsed from comma-separated string to array (Goldsky format)
-
-### Phase 4: Silver Layer
-
-| Model | Status | Reason |
-|-------|--------|--------|
-| `silver_celo_blocks` | Disabled | No enrichment needed, direct Bronze→Gold |
-| `silver_celo_transactions` | Disabled | No tack-in (deferred), direct Bronze→Gold |
-| `silver_celo_events` | **Active** | Enriches with `tx_from_address`/`tx_to_address` via transaction join |
-| `silver_celo_traces` | Disabled | No enrichment needed, direct Bronze→Gold |
-
-Silver events correctly:
-- Joins to `bronze_celo_transactions` on `transaction_hash` + `block_number`
-- Uses INNER JOIN (events without matching transactions are dropped)
-- Recomputes `source_row_hash` by chaining Bronze hash with new enrichment fields
-
-### Phase 5: Gold Layer
-
-| Config | Blocks | Transactions | Events | Traces |
-|--------|--------|-------------|--------|--------|
-| materialized | incremental | incremental | incremental | incremental |
-| incremental_strategy | merge | merge | merge | merge |
-| cluster_by | block_date | block_date | block_date | block_date |
-| warehouse | NEXTGEN_CELO_SMALL | NEXTGEN_CELO_SMALL | NEXTGEN_CELO_SMALL | NEXTGEN_CELO_SMALL |
-| pre_hook | ✅ dynamic_warehouse | ✅ dynamic_warehouse | ✅ dynamic_warehouse | ✅ dynamic_warehouse |
-| reads from | Bronze | Bronze | Silver | Bronze |
-
-### Phase 6: Schema.yml
-
-- [x] `raw/schema.yml` - Tests: unique PK, not_null on PK + block_timestamp
-- [x] `bronze/schema.yml` - Tests: equal_rowcount vs RAW, timestamp_range_match, FK relationships
-- [x] `silver/schema.yml` - Tests: timestamp_range_match on events, FK to bronze_transactions
-- [x] `gold/schema.yml` - Tests: equal_rowcount vs upstream, FK relationships
-
-### Phase 7: Project Configuration
-
-```yaml
-- name: "celo"
-  model_ref: "gold_celo"
-  enabled: true
-  fact_types: ["blocks", "events", "traces", "transactions"]
-```
-- [x] Chain present with correct model_ref
-- [x] All 4 fact_types listed
-- [x] enabled: true
-
-### Phase 8: Chain Seed
-
-Updated entry (FIXED):
-```
-celo,evm,eip155,42220,eip155:42220,CELO,18,layer-2,smart-contracts,celo,14,CELO,18,celo,1,op-stack,ethereum,Celo,https://celoscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
+```sql
+object_construct_keep_null(
+    'chain_specific_fees', object_construct_keep_null(
+        'gateway_fee',           -- Celo fee delegation: gateway fee amount
+        'gateway_fee_recipient', -- Celo fee delegation: recipient address
+        'fee_currency'           -- Celo fee delegation: currency address (cUSD, CELO, etc.)
+    ),
+    'blobs', null::variant       -- No blob fields in Celo parquet
+)
 ```
 
-| Field | Value | Status | Notes |
-|-------|-------|--------|-------|
-| chain_id_number | 42220 | ✅ | Confirmed via ChainList |
-| native_token_symbol | CELO | ✅ | Confirmed via CoinGecko |
-| native_token_decimals | 18 | ✅ | Confirmed |
-| coingecko_id | celo | ✅ | Confirmed |
-| block_explorer_url | https://celoscan.io | ✅ | Primary explorer |
-| chain_type | layer-2 | ✅ FIXED | Was `layer-1`, updated (migrated March 2025) |
-| tech_stack | op-stack | ✅ FIXED | Was empty, updated |
-| settlement_chain_id | 1 | ✅ FIXED | Was empty, updated (Ethereum mainnet) |
-| da_layer | ethereum | ⚠️ | Set to `ethereum` for consistency; Celo actually uses EigenDA |
+**Notable:** Celo's `chain_specific_fees` domain is unique — Celo's fee delegation system allows paying gas in alternative currencies (cUSD, cEUR, etc.) via gateway relayers. This is a Celo-native feature not found in any other chain.
 
-### Phase 9: Protocol Contracts
+**Snowflake-verified:** `gateway_fee` and `fee_currency` exist in the parquet. `gateway_fee_recipient` does NOT exist (phantom) — will always be NULL in the VARIANT. Bronze must use `null` directly instead of referencing the column.
 
-- [x] All 18 contract addresses verified (lowercase, 42 chars)
-- [x] USDC address confirmed via Circle documentation
-- [x] cUSD address confirmed via CeloScan
-- [x] Full parity with legacy `fact_celo_stablecoin_contracts.sql`
-- [x] Treasury address matches legacy premint addresses
-- [x] `mento` protocol added to `protocols_seed.csv` (FIXED)
-- [x] `puso` protocol added to `protocols_seed.csv` (FIXED)
+**Missing domain (expected gap):** No `l1_settlement_data` despite Celo now being OP Stack L2. Goldsky does not provide `receipt_l1_*` fields in the Celo transactions parquet. This is likely a Goldsky pipeline lag after the L1→L2 migration. Gold transactions correctly extract NULL via `additional_chain_metadata:l1_settlement_data:l1_fee::float`.
 
-### Phase 10: Cross-Chain Schema Comparison (vs Plasma Reference)
+**VARIANT not in hash:** Confirmed — hash computation uses underlying source fields directly (`gateway_fee_converted`, `lower(ct.gateway_fee_recipient)`, `lower(ct.fee_currency)`), not the VARIANT object.
 
-Key differences vs Plasma (all expected/documented):
-- **Blocks:** `sha3_uncles` and `withdrawals_root` NULL-padded (not in Celo parquet)
-- **Transactions:** L1 metadata packaged as VARIANT (includes Celo-specific `gateway_fee` fields)
-- **Traces:** `block_timestamp` converted from Unix timestamp (Celo-specific)
-- **Snowpipe metadata:** NULL-padded (Celo parquet doesn't include these)
-- **Column sets:** Otherwise identical to Plasma at Bronze/Gold layers
+### L1 Transactions (Bronze)
 
-### Unique Key Consistency
+L1 transactions use the same `chain_specific_fees` domain but with NULL for all three fields (L1 backup parquet has neither `gateway_fee`, `gateway_fee_recipient`, nor `fee_currency` — Snowflake-verified). Schema-aligned with main Bronze transactions for UNION ALL in Silver.
 
-| Table | RAW | Bronze | Gold |
-|-------|-----|--------|------|
-| blocks | `["block_number"]` | `"block_number"` | `"block_number"` |
-| transactions | `["transaction_hash"]` | `"transaction_hash"` | `"transaction_hash"` |
-| events | `["transaction_hash", "log_index"]` | `["transaction_hash", "event_index"]` | `["transaction_hash", "event_index"]` |
-| traces | `["trace_id"]` | `["transaction_hash", "trace_index"]` | `["transaction_hash", "trace_index"]` |
+### Blocks, Events, Traces (Bronze)
 
-Note: RAW uses source-native keys (log_index, trace_id); Bronze/Gold use standardized keys (event_index, trace_index). This is correct.
+All use `null::variant as additional_chain_metadata` — correct. No chain-specific fields at these layers.
 
-## Recommendations
+### Epoch Reward Events (Bronze)
 
-### SEVERE - Must Resolve (this PR or follow-up)
-1. **Create tack-in models for historical transactions + epoch rewards** (see SEVERE issue above for full steps)
-   - May be deferred to a sweeping tack-in PR across all chains if agreed upon in review
+Uses `null::variant as additional_chain_metadata` — correct. Synthetic events have no chain-specific metadata.
 
-### Fixed in This PR
-2. ~~Add `mento` to `protocols_seed.csv`~~ DONE
-3. ~~Add `puso` to `protocols_seed.csv`~~ DONE
-4. ~~Update chain seed: `chain_type` → `layer-2`, `tech_stack` → `op-stack`, `settlement_chain_id` → `1`~~ DONE
+### Gold Extraction
 
-### Should Fix
-5. Decide on `da_layer` value for Celo (EigenDA vs `ethereum` - currently set to `ethereum`)
-6. Update treasury `protocol_code` from `unknown` to `tether` for consistency
+- **Transactions:** `additional_chain_metadata:l1_settlement_data:l1_fee::float as l1_fee` — correctly returns NULL for Celo (no `l1_settlement_data` domain).
+- **Blocks/Events/Traces:** Pass through `additional_chain_metadata` as column — correct.
 
-## Recommended Post-Merge Testing
-```bash
-cd ~/Projects/dbt/nextgen_dbt && source syncenv
-dbt run --select chains.evm.celo.goldsky.* --vars '{"test_mode": true}'
-dbt test --select chains.evm.celo.goldsky.*
+---
+
+## Silver Layer Status
+
+| Model | Status | Rationale |
+|-------|--------|-----------|
+| Blocks | Deprecated (`enabled=false`) | No enrichment needed; Gold reads from Bronze |
+| Transactions | **Active** | UNIONs `bronze_celo_transactions` (blocks >= 31,056,500) with `bronze_celo_l1_transactions` (corrected historical data). On full refresh: excludes pre-31M from main + substitutes L1 backup. On incremental: only main source (no new data below 31M). |
+| Events | **Active** | Two purposes: (1) Goldsky doesn't provide tx addresses in logs → LEFT JOIN to Bronze transactions for `tx_from_address`/`tx_to_address`, `origin_function_signature`, `tx_succeeded`. (2) UNION ALL with `bronze_celo_epoch_reward_events` (synthetic validator reward events). |
+| Traces | **Active** | Goldsky doesn't provide tx addresses in traces → LEFT JOIN to Bronze transactions for `tx_from_address`/`tx_to_address`, `origin_function_signature`, `tx_succeeded`. |
+
+Silver is active for 3 of 4 fact types — the most active Silver layer of any chain in the project. This is due to Celo's unique combination of:
+1. Goldsky provider (no tx addresses in logs/traces)
+2. L1→L2 transition (historical data quality correction)
+3. Epoch reward events (synthetic events requiring UNION)
+
+### Silver Hash Chaining
+
+All active Silver models correctly chain from Bronze hash:
+```sql
+md5(concat_ws('|',
+    e.source_row_hash,           -- Bronze hash chained
+    coalesce(lower(t.to_address), ''),
+    coalesce(lower(t.from_address), ''),
+    coalesce(t.origin_function_signature, ''),
+    coalesce(t.tx_succeeded::varchar, '')
+))
 ```
+
+### Silver `additional_chain_metadata` Passthrough
+
+- Events: `e.additional_chain_metadata` — passthrough from Bronze. Correct.
+- Traces: `t.additional_chain_metadata` — passthrough from Bronze. Correct.
+- Transactions: passthrough via `select *` from Bronze. Correct.
+
+---
+
+## Gas Price Conversion
+
+Goldsky provides gas prices in Wei (not Gwei like Flipside). No `* 1e9` conversion needed — gas prices are used directly from `goldsky_hex_to_number()`.
+
+This is correct for Goldsky chains. The `goldsky_hex_to_number` macro converts hex strings to numeric values without any unit conversion.
+
+---
+
+## RAW Layer: Celo-Specific Fields
+
+| Field | Present In | Notes |
+|-------|-----------|-------|
+| `gateway_fee` | RAW transactions | Celo fee delegation; converted in Bronze |
+| `gateway_fee_recipient` | **MISSING** from RAW | Should be extracted; exists in parquet |
+| `fee_currency` | **MISSING** from RAW | Should be extracted; exists in parquet |
+| `block_timestamp` (traces) | RAW traces as Unix epoch | Requires `to_timestamp(parquet_raw:block_timestamp::number)` — correctly handled |
+| `milli_timestamp` | Not present | Celo parquet doesn't include this (BSC-specific Flipside field) |
+
+---
+
+## RAW Layer: Trace Dedup Key
+
+RAW traces uses `unique_key=["transaction_hash", "id"]` where `id` is the Goldsky internal ID. This is non-standard (most chains use `["transaction_hash", "trace_index"]`). Since Goldsky doesn't provide trace_index natively, using `id` as part of the dedup key in RAW is acceptable. Bronze computes `trace_index` via `row_number()`.
+
+---
+
+## Epoch Reward Events Pipeline
+
+Celo has a unique tack-in for epoch validator rewards:
+
+```
+raw_celo_epoch_rewards (source)
+  → raw_celo_epoch_reward_events (RAW: table, max_by + lateral flatten)
+    → bronze_celo_epoch_reward_events (Bronze: schema-aligned with bronze_celo_events)
+      → silver_celo_events (Silver: UNION ALL with regular events)
+        → gold_celo_events (Gold: pass-through)
+```
+
+Key design decisions:
+- RAW is materialized as `table` (not incremental) because it requires `max_by` aggregation + `LATERAL FLATTEN`
+- Bronze joins to `bronze_celo_blocks` for `block_timestamp` (not available in RAW epoch rewards)
+- `transaction_index = -1` (legacy convention for synthetic events)
+- `source_system = 'epoch_rewards'` (distinguishes from `'goldsky'` for regular events)
+- Epoch rewards stopped at block 31,056,500 (Celo L2 migration)
+
+---
+
+## Legacy Model Inventory
+
+### Staging (migrated to nextgen)
+| Legacy Model | NextGen Equivalent |
+|---|---|
+| `fact_celo_events` | RAW → Bronze → Silver → Gold events (+ epoch rewards UNION) |
+| `fact_celo_transactions_v2` | RAW → Bronze → Silver → Gold transactions (+ L1 backup UNION) |
+| `fact_celo_blocks` | RAW → Bronze → Gold blocks |
+| `fact_celo_traces` | RAW → Bronze → Silver → Gold traces |
+| `fact_celo_l1_transactions_31056500` | RAW → Bronze L1 transactions (UNIONed in Silver) |
+| `fact_celo_epoch_reward_events` | RAW → Bronze epoch reward events (UNIONed in Silver) |
+
+### Staging (unmigrated specialty)
+| Legacy Model | Category |
+|---|---|
+| `fact_celo_decoded_events` | Decoded events |
+| `fact_celo_token_transfers` | Token transfers |
+| `fact_celo_native_token_transfers` | Native transfers |
+| `fact_celo_stablecoin_transfers` | Stablecoin transfers |
+| `fact_celo_stablecoin_metrics_*` (3) | Stablecoin metrics |
+| `fact_celo_stablecoin_balances` | Stablecoin balances |
+| `fact_celo_stablecoin_contracts` | Stablecoin contracts |
+| `fact_celo_stablecoin_premint_addresses` | Premint addresses |
+| `fact_celo_p2p_stablecoin_transfers` | P2P transfers |
+| `fact_celo_transfers` | General transfers |
+| `fact_celo_daily_dex_volumes` | DEX volumes |
+| `fact_celo_dau_txns_gas_usd_revenue_avg_txn_fee` | Daily metrics |
+| `fact_celo_address_balances` / `_credits` / `_debits` | Address balances |
+| `fact_celo_rolling_active_addresses` | Active addresses |
+| `dim_celo_contract_addresses` | Contract addresses |
+
+All unmigrated models are derivations of data already in Gold — no early stitching needed.
+
+---
+
+## Cross-Chain Comparison
+
+Celo should follow the **Ink Goldsky OP Stack reference** post-migration. Key differences:
+
+| Aspect | Celo (OP Stack) | Ink (OP Stack) |
+|--------|----------------|----------------|
+| Provider | Goldsky | Goldsky |
+| Chain type | L2 (OP Stack, migrated from L1) | L2 (OP Stack, native) |
+| `l1_settlement_data` domain | **Missing** — Goldsky doesn't provide L1 fee fields for Celo | Present (7 fields) |
+| `chain_specific_fees` domain | Present (gateway_fee, gateway_fee_recipient, fee_currency) | Not present |
+| `blobs` domain | NULL (no blob fields in parquet) | Present (max_fee_per_blob_gas) |
+| Silver status | 3 active (transactions, events, traces) | Events + traces active |
+| Special tack-ins | L1 backup transactions + epoch reward events | None |
+| Gas price handling | Goldsky hex → number (Wei) | Goldsky hex → number (Wei) |
+| Trace `block_timestamp` | Unix epoch → `to_timestamp()` | `timestamp_ntz` direct |
+
+**Key gap:** As an OP Stack L2, Celo should eventually have `l1_settlement_data` in `additional_chain_metadata`. This requires Goldsky to add `receipt_l1_*` fields to the Celo transactions parquet. Once available, Bronze should pack them into `l1_settlement_data` and Gold `l1_fee` extraction would return actual values instead of NULL.
+
+---
+
+## Issues
+
+| Sev | Issue | Status |
+|-----|-------|--------|
+| ~~P0~~ | **9 compilation-blocking missing column references (Snowflake-verified). Fixed.** Added 4 real parquet fields to RAW (sha3_uncles, nonce, difficulty in blocks; fee_currency in transactions). 5 phantom columns handled per cross-chain convention: `withdrawals_root` (blocks) and `receipt_contract_address` (transactions) omitted from Bronze and NULL-padded at Gold only (matches Abstract/Linea/Berachain pattern); `error` → `error_reason` NULL-padded in Bronze (matches Unichain/Linea traces pattern); `gateway_fee_recipient` NULL inside VARIANT domain; `fee_currency` (L1) NULL inside VARIANT domain. All models compile. | **Fixed** |
+| P2 (Doc) | Silver traces schema.yml says "INNER JOIN" but SQL uses LEFT JOIN. | **Fixed** |
+| P2 (Doc) | **`da_layer` updated from `ethereum` to `eigenda`.** Celo uses EigenDA for data availability. | **Fixed** |
+| P2 (Info) | **No `l1_settlement_data` domain.** Celo is OP Stack L2 but Goldsky doesn't provide L1 fee fields. Pipeline-correct (NULL at Gold), but Goldsky data gap. | Tracked |
+| P2 (Info) | **5 phantom columns — check upstream Goldsky availability.** `withdrawals_root` (blocks), `receipt_contract_address` (transactions), `gateway_fee_recipient` (transactions), `fee_currency` (L1 transactions), `error` (traces) are not in the current Celo parquet but exist in other Goldsky chains (e.g., Ink). We control what we ingest and sometimes miss columns — worth checking if Goldsky has added these fields since initial onboarding. If available upstream, add to RAW and update Bronze to use real values instead of NULL. | Tracked |

@@ -57,7 +57,7 @@ select
     lower(e.origin_to_address) as tx_to_address,  -- Renamed from origin_to_address (Flipside provides in RAW)
     e.origin_function_signature,
     e.tx_succeeded,
-    e.fact_event_logs_id,
+    e.fact_event_logs_id as source_unique_id,
     -- Topic data concatenation (standard EVM pattern) - computed column
     nullif(concat(
         coalesce(substring(e.topic_1, 3), ''),
@@ -68,12 +68,8 @@ select
     c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
     c.chain,  -- Chain name for filtering
     c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-    -- Override pattern: Placeholder columns for decoded/enriched data
-    -- Populated by tack-in files (genesis transfers) or silver joins (Goldsky tx enrichment)
-    -- Used downstream in fact_evm_decoded_events to bypass UDF when override is present
-    FALSE as has_override,
-    NULL::varchar as override_event_type,
-    NULL::variant as override_decoded_log,
+    -- Ethereum L1 has no chain-specific event fields at Bronze level
+    null::variant as additional_chain_metadata,
     -- Metadata
     'flipside' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,
@@ -92,7 +88,7 @@ select
     --
     -- EXCLUDED (metadata/tracking columns):
     --   - ingested_at, updated_at, source_system, source_row_hash
-    --   - fact_event_logs_id (source system internal ID)
+    --   - source_unique_id (source system internal ID)
     --   - block_date (computed from block_timestamp)
     --   - topic_data (computed from topic_1, topic_2, topic_3)
     --

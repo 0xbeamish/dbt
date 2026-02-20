@@ -197,9 +197,6 @@ models:
       - name: access_list
         description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
         data_type: variant
-      - name: authorization_list
-        description: "NULL-padded - BSC does not support EIP-7702 authorization entries"
-        data_type: variant
       - name: r
         description: "R component of ECDSA signature (32 bytes)"
         data_type: varchar(16777216)

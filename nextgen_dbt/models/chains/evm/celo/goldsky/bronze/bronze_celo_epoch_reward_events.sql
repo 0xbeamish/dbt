@@ -76,9 +76,8 @@ select
     c.artemis_chain_id,
     c.chain,
     c.vm_type,
-    false as has_override,
-    null::varchar as override_event_type,
-    null::variant as override_decoded_log,
+    md5(concat(re.block_number::varchar, '|', re.log_index::varchar)) as source_unique_id,  -- Synthetic ID for epoch rewards
+    null::variant as additional_chain_metadata,  -- No chain-specific event fields for epoch rewards
     'epoch_rewards' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,
     current_timestamp::timestamp_ntz as updated_at,

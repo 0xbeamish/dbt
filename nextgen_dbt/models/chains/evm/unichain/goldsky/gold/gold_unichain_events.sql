@@ -18,6 +18,7 @@
 
 -- Gold layer: Production-grade EVM events (incremental, from Silver)
 -- Silver layer active - enriches with tx_from/tx_to addresses via join to transactions
+-- Column schema: {{ gold_columns('evm', 'events') }} -- 27 columns
 
 
 with silver_events as (
@@ -29,34 +30,6 @@ with silver_events as (
 )
 
 select
-    block_number,
-    block_timestamp,
-    block_date,
-    transaction_hash,
-    transaction_index,
-    event_index,
-    contract_address,
-    topics,
-    topic_0,
-    topic_1,
-    topic_2,
-    topic_3,
-    data,
-    event_removed,
-    origin_function_signature,
-    tx_succeeded,
-    topic_data,
-    tx_from_address,
-    tx_to_address,
-    artemis_chain_id,
-    chain,
-    vm_type,
-    has_override,
-    override_event_type,
-    override_decoded_log,
-    source_system,
-    ingested_at,
-    current_timestamp::timestamp_ntz as updated_at,
-    source_row_hash
+    {{ gold_columns('evm', 'events') }}
 from silver_events
 where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}

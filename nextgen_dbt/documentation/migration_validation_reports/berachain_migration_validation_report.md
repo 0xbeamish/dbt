@@ -1,356 +1,178 @@
-# Chain Migration Validation Report: Berachain
+# Berachain — NextGen Migration Validation Report
 
-## Summary
-- **Migration Date:** 2026-02-03
-- **Initial Validation:** 2026-02-03 (Claude Code)
-- **Re-validation Date:** 2026-02-10
-- **Final Validation Date:** 2026-02-11
-- **Final Validator:** Claude Code
-- **Status:** PASS (all issues resolved)
+**Chain:** Berachain (L1, PoL consensus)
+**Provider:** Goldsky
+**PR:** #3079 (`akhil/nextgen-god-branch`)
+**Validated:** 2026-02-18 (re-validated for `additional_chain_metadata` refactor)
+**Prior validation:** 2026-02-03 (initial), 2026-02-10 (re-validation), 2026-02-11 (override columns)
+**Status:** PASS (validation) · DISABLED (models `enabled: false` — not yet deployed to production)
+
+---
 
 ## Phase Results
 
-| Phase | Status | Notes |
-|-------|--------|-------|
-| 1. Legacy Completeness | ✅ | Core models migrated (txns, events), blocks added new. No tack-in files |
-| 2. Source Schema | ✅ | Goldsky parquet sources configured correctly |
-| **2.5. Medallion Architecture** | ✅ | RAW has no NULL padding, Bronze has all transforms. Override columns added (2026-02-11) |
-| 3. Bronze Layer | ✅ | All transformations correct, schema matches Story/Plasma reference |
-| 4. Silver Layer | ✅ | Blocks/txns deprecated, events active for tx address enrichment |
-| 5. Gold Layer | ✅ | Correct config, warehouse naming fixed in prior validation |
-| 6. Schema.yml | ✅ | All 4 files present with comprehensive tests, override columns documented |
-| 7. Project Config | ✅ | Chain in dbt_project.yml with correct fact_types, `enabled: true` |
-| 8. Chain Seed | ✅ | CoinGecko ID fixed to `berachain-bera` |
-| 9. Protocol Contracts | ✅ | USDC.e fixed: protocol_code → stargate, symbol → USDC.e. WBTC fixed: protocol_code → wbtc |
-| 10. Functional | ⚠️ | Cannot run dbt build (no Snowflake credentials) |
-| 11. Cross-Chain Compat | ✅ | UNION ALL compatible with Story/Plasma/Abstract (all 3 fact types) |
+| Phase | Area | Status | Notes |
+|-------|------|--------|-------|
+| 0 | Orientation | PASS | Goldsky L1, 4 layers (RAW/Bronze/Silver/Gold), 3 fact types (no traces) |
+| 1 | Legacy Completeness & Data Gaps | PASS | 3 core models migrated (blocks new); 5 specialty models traced — all derivations, no true data gaps |
+| 2 | RAW Layer | PASS | No forbidden patterns (no `null::`, `lower()`, `::date as`, `md5`) |
+| 3 | Bronze Layer | PASS | `additional_chain_metadata` correctly packs `l1_settlement_data` + `blobs` on transactions; `null` on blocks/events |
+| 4 | Silver Layer | PASS | Blocks/txns deprecated; events ACTIVE for tx address enrichment (Goldsky limitation) |
+| 5 | Gold Layer | PASS | 24-column transactions, correct `l1_fee` extraction, all configs correct |
+| 6 | Schema.yml | PASS | Bronze transactions `additional_chain_metadata` column docs added |
+| 7 | Project Config | PASS | Enabled, 3 fact types (no traces), seeds correct |
+| 8 | Cross-Chain | PASS (P2 info) | Story Goldsky L1 omits `l1_settlement_data` domain — Berachain includes it (more explicit) |
 
 ---
 
-## Issues Found and Fixed
+## `additional_chain_metadata` Assessment
 
-### 1. [FIXED] CoinGecko ID Incorrect (2026-02-10)
+### Bronze Transactions — `l1_settlement_data` + `blobs`
 
-**Location:** `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv`
+Berachain packs two domains even though it's an L1 (all L1 fee values are NULL). This is for schema consistency across Goldsky chains:
 
-**Original:** `coingecko_id=berachain`, `gas_token_coingecko_id=berachain`
-**Fixed to:** `coingecko_id=berachain-bera`, `gas_token_coingecko_id=berachain-bera`
+```sql
+object_construct_keep_null(
+    'l1_settlement_data', object_construct_keep_null(
+        'l1_fee', ct.l1_fee_converted,              -- Always NULL (L1)
+        'l1_gas_used', ct.l1_gas_used_converted,     -- Always NULL (L1)
+        'l1_gas_price', ct.l1_gas_price_converted,   -- Always NULL (L1)
+        'l1_fee_scalar', ct.l1_fee_scalar_converted, -- Always NULL (L1)
+        'l1_blob_base_fee', ct.l1_blob_base_fee_converted  -- Always NULL (L1)
+    ),
+    'blobs', object_construct_keep_null(
+        'max_fee_per_blob_gas', ct.max_fee_per_blob_gas_converted
+    )
+)
+```
 
-**Evidence:** Legacy code at `models/staging/berachain/fact_berachain_fundamental_metrics.sql` uses `get_coingecko_price_with_latest('berachain-bera')`. CoinGecko API endpoint `/api/v3/coins/berachain` returns 404; `/api/v3/coins/berachain-bera` works correctly.
+Note: Story (the other Goldsky L1 reference) omits `l1_settlement_data` and only packs `blobs`. Both approaches produce correct NULL at Gold extraction. Berachain's is more explicit/defensive.
 
-### 2. [FIXED] USDC.e Mislabeled as Circle USDC (2026-02-10)
+### Bronze Blocks / Events — `null::variant`
 
-**Location:** `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`
+Correct. No chain-specific metadata for these fact types.
 
-**Original:** `circle,berachain,...,USDC,,6,...,USDC stablecoin on Berachain`
-**Fixed to:** `stargate,berachain,...,USDC.e,Bridged USDC (Stargate),6,...,Bridged USDC via Stargate (LayerZero) on Berachain - not native Circle USDC`
+### Hash Validation
 
-**Evidence:** [BeraScan](https://berascan.com/address/0x549943e04f40284185054145c6e4e9568c1d3241) identifies the contract as "Stargate Finance: USDC.e Token". Circle does NOT list native USDC on Berachain in their [official deployment list](https://developers.circle.com/stablecoins/usdc-contract-addresses).
+`additional_chain_metadata` is NOT in `source_row_hash`. Hash uses underlying L1 fee converted values directly (lines 156-160). Correct — avoids serializing VARIANT.
 
-### 3. [FIXED] Missing Override Columns on Events Models (2026-02-11)
+### Phantom Column Documentation
 
-**Location:** `bronze/bronze_berachain_events.sql`, `silver/silver_berachain_events.sql`, `gold/gold_berachain_events.sql`, `gold/schema.yml`
-
-**Issue:** Override columns (`has_override`, `override_event_type`, `override_decoded_log`) were missing from all three events model layers. These are REQUIRED on ALL events models per medallion architecture rules. All other Goldsky chains (Plasma, Abstract, Story) include them.
-
-**Fix:**
-- Added `FALSE as has_override`, `NULL::varchar as override_event_type`, `NULL::variant as override_decoded_log` to Bronze events
-- Added passthrough (`e.has_override`, etc.) to Silver events
-- Added column references to Gold events SELECT list
-- Added column documentation to `gold/schema.yml`
-
-**Impact:** Without this fix, UNION ALL with other chains' events would fail due to column mismatch.
-
-### 4. [FIXED] WBTC Protocol Code FK Mismatch (2026-02-11)
-
-**Location:** `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`
-
-**Original:** `wbtc_network,berachain,...`
-**Fixed to:** `wbtc,berachain,...`
-
-**Reason:** `protocols_seed.csv` uses `wbtc` as the protocol_code, not `wbtc_network`. The FK must match.
-
-### 5. [FIXED] Merge Conflicts with Main (2026-02-11)
-
-**Files affected:** `dbt_project.yml`, `protocol_contracts_seed.csv`, `protocols_seed.csv`
-
-**Issue:** Story and Unichain migrations were merged to main after the berachain branch was created. All three conflicting files resolved to include berachain + story + unichain entries.
-
-### 6. [FIXED] Warehouse Naming Convention Mismatch (2026-02-03)
-
-**Fixed from** `BERACHAIN` **to** `NEXTGEN_BERACHAIN_SMALL`/`NEXTGEN_BERACHAIN_XL` across all 10 model files. Confirmed fixed in re-validation.
+Bronze transactions comment documents 9 phantom columns removed from RAW: `receipt_contract_address`, `receipt_root_hash`, `blob_versioned_hashes`, `receipt_l1_blob_base_fee_scalar`, `receipt_l1_block_number`, `receipt_l1_base_fee_scalar`, `gateway_fee`, `fee_currency`, `gateway_fee_recipient`.
 
 ---
 
-## Detailed Validation Results
+## Silver Layer Status
 
-### Phase 1: Legacy Completeness Audit
+| Model | Status | Justification |
+|-------|--------|---------------|
+| Blocks | Deprecated (`enabled=false`) | No enrichment needed; Gold reads from Bronze |
+| Transactions | Deprecated (`enabled=false`) | No enrichment needed; Gold reads from Bronze |
+| **Events** | **ACTIVE** | Goldsky does NOT provide `tx_from_address`/`tx_to_address` in logs — LEFT JOIN to bronze_transactions required |
 
-**Legacy models in `models/staging/berachain/`:**
-
-| File | Type | Migrated? |
-|------|------|-----------|
-| `fact_berachain_transactions.sql` | Core | ✅ Yes |
-| `fact_berachain_events.sql` | Core | ✅ Yes |
-| `fact_berachain_decoded_events.sql` | Specialty | ❌ Out of scope |
-| `fact_berachain_token_transfers.sql` | Specialty | ❌ Out of scope |
-| `fact_berachain_daily_dex_volumes.sql` | Specialty | ❌ Out of scope |
-| `fact_berachain_fundamental_metrics.sql` | Specialty | ❌ Out of scope |
-| `fact_berachain_supply_data.sql` | Specialty | ❌ Out of scope |
-| `__berachain__sources.yml` | Config | ✅ Yes |
-
-**Tack-in files:** None found (no genesis/backfill/historical patterns)
-
-**Core model status:**
-- Blocks: ✅ New for NextGen (not in legacy)
-- Transactions: ✅ Migrated
-- Events: ✅ Migrated
-- Traces: N/A (Goldsky doesn't provide traces for Berachain)
-
-### Phase 2: Source Schema Validation
-
-**Sources file:** `raw/berachain_sources.yml`
-- ✅ Database: `LANDING_DATABASE`
-- ✅ Schema: `PROD_LANDING`
-- ✅ Tables: `raw_berachain_transactions_parquet`, `raw_berachain_logs_parquet`, `raw_berachain_blocks_parquet`
-
-**RAW layer rules compliance:**
-- ✅ No renames (original Goldsky field names preserved)
-- ✅ Type casting only (parquet_raw JSON extraction + cast)
-- ✅ No NULL-padding in RAW
-- ✅ No transforms (no LOWER(), no value conversions)
-- ✅ Deduplication via `qualify row_number() over (partition by PK order by block_timestamp desc) = 1`
-
-### Phase 3: Bronze Layer Validation
-
-**Transformations checklist:**
-
-| Transformation | Status | Details |
-|----------------|--------|---------|
-| Address normalization | ✅ | `LOWER()` on miner, from_address, to_address, contract_address, transaction_hash |
-| Block date computation | ✅ | `block_timestamp::date as block_date` on all tables |
-| Hex-to-number conversion | ✅ | `goldsky_hex_to_number` macro used consistently |
-| Row hashing | ✅ | `md5(concat_ws('|', ...))` on mutable fields only |
-| Chain metadata | ✅ | Cross join to `gold_chains_metadata` where chain='berachain' |
-| Column renaming | ✅ | `log_index` → `event_index`, standardized naming |
-| NULL-padding | ✅ | Correct placement in Bronze for missing Goldsky fields |
-| Float hash normalization | ✅ | `normalize_numeric_for_hash` used for tx_fee (FLOAT division) |
-
-**Unique key format:**
-
-| Table | Unique Key | Format | Correct? |
-|-------|-----------|--------|----------|
-| blocks | `block_number` | String | ✅ |
-| transactions | `transaction_hash` | String | ✅ |
-| events | `["transaction_hash", "event_index"]` | Array | ✅ |
-
-### Phase 4: Silver Layer Validation
-
-| Model | Status | Rationale |
-|-------|--------|-----------|
-| `silver_berachain_blocks.sql` | Disabled (`enabled=false`) | No enrichment needed |
-| `silver_berachain_transactions.sql` | Disabled (`enabled=false`) | No enrichment needed |
-| `silver_berachain_events.sql` | **Active** | Joins to transactions for `tx_from_address`/`tx_to_address` enrichment (Goldsky limitation) |
-
-**Silver events validation:**
-- ✅ Inner join to `bronze_berachain_transactions` on `transaction_hash` + `block_number`
-- ✅ Hash recomputed to include Silver enrichment fields
-- ✅ Incremental predicates match Bronze pattern
-
-### Phase 5: Gold Layer Validation
-
-**Configuration check:**
-
-| Config | blocks | transactions | events |
-|--------|--------|--------------|--------|
-| materialized | incremental ✅ | incremental ✅ | incremental ✅ |
-| incremental_strategy | merge ✅ | merge ✅ | merge ✅ |
-| cluster_by | ["block_date"] ✅ | ["block_date"] ✅ | ["block_date"] ✅ |
-| warehouse | NEXTGEN_BERACHAIN_SMALL ✅ | NEXTGEN_BERACHAIN_SMALL ✅ | NEXTGEN_BERACHAIN_SMALL ✅ |
-| pre_hook | dynamic_warehouse_prehook ✅ | dynamic_warehouse_prehook ✅ | dynamic_warehouse_prehook ✅ |
-| reads from | Bronze ✅ | Bronze ✅ | Silver ✅ |
-
-**Business logic flags:** `is_gas_fee` and `is_native_transfer_from_tx` are added in the unified layer (not Gold), consistent with other chains.
-
-### Phase 6: Schema.yml Validation
-
-**Files present:** ✅ All 4 layers have schema.yml
-
-**Test coverage:**
-
-| Layer | Tests |
-|-------|-------|
-| RAW | `unique_combination_of_columns` on PKs, `not_null` on PKs and block_timestamp |
-| Bronze | `equal_rowcount` vs RAW, `timestamp_range_match` vs RAW, FK `relationships` to RAW |
-| Silver | `timestamp_range_match` vs Bronze, FK `relationships` to Bronze transactions |
-| Gold | `equal_rowcount` vs upstream, FK `relationships`, `compare_to_legacy` (disabled) |
-
-### Phase 7: Project Configuration
-
-**dbt_project.yml entries:**
-- ✅ Chain directory config: database/schema for RAW/BRONZE/SILVER/GOLD layers
-- ✅ RAW materialized as `view` at project level (overridden to `incremental` at model level - consistent with other Goldsky chains)
-- ✅ `evm_chains` variable entry:
-  ```yaml
-  - name: "berachain"
-    model_ref: "gold_berachain"
-    fact_types: ["blocks", "events", "transactions"]
-  ```
-- ✅ Correctly excludes `traces` (not provided by Goldsky)
-
-### Phase 8: Chain Seed Validation
-
-**Entry in `chains_seed.csv`:**
-
-| Field | Value | Verified | Source |
-|-------|-------|----------|--------|
-| chain | berachain | ✅ | - |
-| vm_type | evm | ✅ | EVM-compatible L1 |
-| chain_id_format | eip155 | ✅ | EIP-155 standard |
-| chain_id_number | 80094 | ✅ | [ChainList](https://chainlist.org/chain/80094) |
-| native_token_symbol | BERA | ✅ | [CoinGecko](https://www.coingecko.com/en/coins/berachain) |
-| native_token_decimals | 18 | ✅ | [WBERA contract](https://docs.berachain.com/developers/contracts/wbera-token) |
-| chain_type | layer-1 | ✅ | [Berachain docs](https://docs.berachain.com/developers) |
-| coingecko_id | berachain-bera | ✅ | Confirmed via legacy code + CoinGecko API |
-| gas_token_symbol | BERA | ✅ | Native gas token |
-| gas_token_decimals | 18 | ✅ | Standard EVM 18 decimals |
-| gas_token_coingecko_id | berachain-bera | ✅ | Confirmed via legacy code + CoinGecko API |
-| block_explorer_url | https://berascan.com | ✅ | [BeraScan](https://berascan.com) |
-| is_stablecoin_supported | TRUE | ✅ | HONEY + USDC.e available |
-| is_bam_supported | TRUE | ✅ | - |
-
-### Phase 9: Protocol Contracts Validation
-
-**6 contracts added, all verified:**
-
-| Protocol | Address | Symbol | Decimals | Verified |
-|----------|---------|--------|----------|----------|
-| berachain | `0x656b95e550c07a9ffe548bd4085c72418ceb1dba` | BGT | 18 | ✅ [BeraScan](https://berascan.com/address/0x656b95e550c07a9ffe548bd4085c72418ceb1dba), [Docs](https://docs.berachain.com/developers/contracts/bgt-token) |
-| berachain | `0x6969696969696969696969696969696969696969` | WBERA | 18 | ✅ [BeraScan](https://berascan.com/address/0x6969696969696969696969696969696969696969), [Docs](https://docs.berachain.com/developers/contracts/wbera-token) |
-| berachain | `0xfcbd14dc51f0a4d49d5e53c2e0950e0bc26d0dce` | HONEY | 18 | ✅ [BeraScan](https://berascan.com/address/0xfcbd14dc51f0a4d49d5e53c2e0950e0bc26d0dce), [Docs](https://docs.berachain.com/developers/contracts/honey-token) |
-| stargate | `0x549943e04f40284185054145c6e4e9568c1d3241` | USDC.e | 6 | ✅ [BeraScan](https://berascan.com/address/0x549943e04f40284185054145c6e4e9568c1d3241) - Bridged USDC via Stargate (LayerZero) |
-| wrapped_eth | `0x2f6f07cdcf3588944bf4c42ac74ff24bf56e7590` | WETH | 18 | ✅ [BeraScan](https://berascan.com/address/0x2F6F07CDcf3588944Bf4C42aC74ff24bF56e7590) |
-| wbtc | `0x0555e30da8f98308edb960aa94c0db47230d2b9c` | WBTC | 8 | ✅ [BeraScan](https://berascan.com/token/0x0555e30da8f98308edb960aa94c0db47230d2b9c) |
-
-**Address format check:** ✅ All lowercase, 42 characters (0x + 40 hex)
-
-**Protocol code validation:** ✅ All 4 protocol_codes exist in `protocols_seed.csv`:
-- `berachain` ✅
-- `stargate` ✅
-- `wrapped_eth` ✅
-- `wbtc` ✅ (fixed from `wbtc_network` on 2026-02-11)
-
-### Phase 10: Functional Validation
-
-**Build test:** Unable to run (`dbt run --select chains.evm.berachain.*`) - no Snowflake credentials in environment.
-
-**Static analysis:**
-- ✅ All SQL files have valid Jinja syntax
-- ✅ All `{{ ref() }}` and `{{ source() }}` references are valid
-- ✅ Macro usage consistent with other Goldsky chains (Plasma reference)
-
-### Phase 11: Cross-Chain UNION ALL Compatibility
-
-**Compared Gold layer schemas: Berachain vs Story/Plasma/Abstract (all Goldsky)**
-
-| Fact Type | Berachain Cols | Reference Cols | Match? |
-|-----------|---------------|----------------|--------|
-| Blocks | 40 | 40 | ✅ Identical order and names |
-| Transactions | 44 | 44 | ✅ Identical order and names |
-| Events | 29 | 29 | ✅ Identical (after override column fix on 2026-02-11) |
-
-All three fact types are fully UNION ALL compatible with all Goldsky reference implementations (Story, Plasma, Abstract).
-
-**Override columns verified against:**
-- Story (newest reference) ✅
-- Plasma ✅
-- Abstract ✅
+Silver events correctly:
+- Passes through `additional_chain_metadata` (line 70: `e.additional_chain_metadata`)
+- Chains hash from Bronze (line 77: `e.source_row_hash` + enriched fields)
+- Joins on `transaction_hash` + `block_number` for correctness
 
 ---
 
-## Recommendations
+## Gold Layer — 24-Column Transaction Schema
 
-### Required (Before Production)
+Verified column set matches expected standard:
 
-1. **Create Snowflake warehouses** (if not already created):
-   - `NEXTGEN_BERACHAIN_SMALL`
-   - `NEXTGEN_BERACHAIN_XL`
+```
+block_number, block_timestamp, block_date, transaction_hash,
+from_address, to_address, origin_function_signature, value,
+tx_fee, tx_succeeded, gas_used, effective_gas_price,
+transaction_index, chain, artemis_chain_id,
+tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
+l1_fee,           -- additional_chain_metadata:l1_settlement_data:l1_fee::float (NULL for L1)
+input_data,
+ingested_at, source_row_hash
+```
 
-2. **Run test build** once warehouses exist:
-   ```bash
-   cd ~/dbt/nextgen_dbt && source syncenv
-   dbt run --select chains.evm.berachain.goldsky.raw.* --vars '{"test_mode": true}'
-   dbt run --select chains.evm.berachain.goldsky.bronze.* --vars '{"test_mode": true}'
-   dbt run --select chains.evm.berachain.goldsky.silver.* --vars '{"test_mode": true}'
-   dbt run --select chains.evm.berachain.goldsky.gold.* --vars '{"test_mode": true}'
-   ```
+Gold configuration correct:
+- `cluster_by=["block_date"]`
+- `snowflake_warehouse='NEXTGEN_BERACHAIN_SMALL'`
+- `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BERACHAIN_SMALL', 'NEXTGEN_BERACHAIN_XL')]`
 
-### Post-Deployment
-
-3. **Run legacy comparison** after Gold tables are populated:
-   ```bash
-   dbt test --select gold_berachain_transactions gold_berachain_events --vars '{"run_legacy_comparison": true}'
-   ```
+Gold blocks passes through `additional_chain_metadata` (line 72). Gold events passes through (line 55).
 
 ---
 
-## Legacy Idiosyncrasies Analysis (2026-02-11)
+## Legacy Models: Data Gap vs. Derivation Assessment
 
-Deep analysis of legacy Berachain models for unusual patterns that could affect the nextgen migration.
+### Conclusion: No true data gaps. All legacy models are derivations.
 
-### Core Finding: No Tack-In Datasets
+Every legacy staging model for Berachain traces to sources already captured in Gold. No genesis, backfill, or pre-launch tack-in data exists — Berachain launched recently enough that Goldsky covers the full history.
 
-No genesis, backfill, historical, or pre-launch tack-in files exist for Berachain. The chain launched recently enough that all data is available from Goldsky's standard pipeline.
+**Source tracing evidence:**
 
-### Specialty Models Inventory
+| Legacy Model | Ultimate Source | Nextgen Equivalent |
+|--------------|---------------|-------------------|
+| `fact_berachain_transactions` | Goldsky `raw_berachain_transactions_parquet` | `GOLD.BERACHAIN.FACT_TRANSACTIONS` |
+| `fact_berachain_events` | Goldsky `raw_berachain_logs_parquet` | `GOLD.BERACHAIN.FACT_EVENTS` |
+| `fact_berachain_decoded_events` | `fact_berachain_events` + `dim_events_silver` UDF | Gold events + ABI decode |
+| `fact_berachain_token_transfers` | Decoded Transfer events + CoinGecko prices | Gold events + Transfer decode |
+| `fact_berachain_fundamental_metrics` | Transactions + CoinGecko prices | Gold transactions + pricing layer |
+| `fact_berachain_daily_dex_volumes` | Dune DEX volumes tables | External source, separate workflow |
+| `fact_berachain_supply_data` | Raw blocks parquet + manual seed (`berachain_daily_supply_data`) | Gold blocks (`block_burn`) + seed CSV |
 
-| Model | Dependencies | Key Pattern | Migration Impact |
-|-------|-------------|-------------|------------------|
-| `fact_berachain_decoded_events` | `dim_events_silver`, UDF `decode_evm_event_log_v5` | Joins events to event signature dimension for decoding | **None** - handled by unified EVM decoder in nextgen |
-| `fact_berachain_token_transfers` | `dim_coingecko_token_map`, price enrichment | Filters Transfer events (topic_zero = `0xddf252ad...`), joins to CoinGecko prices | **None** - separate workflow |
-| `fact_berachain_supply_data` | `raw_berachain_blocks_parquet` (direct), `berachain_daily_supply_data` (manual seed) | Direct parquet join for base_fee burn calculation; manual premine unlock schedule | **Tracking** - uses hardcoded BGT address `0x656b95e550c07a9ffe548bd4085c72418ceb1dba` |
-| `fact_berachain_fundamental_metrics` | `get_coingecko_price_with_latest('berachain-bera')` | L1 fee calculation: `(receipt_effective_gas_price * receipt_gas_used + receipt_l1_fee) / 1e18` | **None** - standard fee formula |
-| `fact_berachain_daily_dex_volumes` | Dune DEX volumes tables | MEV detection filtering (tx_count < 100, price ratio 0.5-2.5) | **None** - separate workflow |
+### Placement by category
 
-### Hardcoded Addresses Found
+| Category | Models | Where in Nextgen |
+|----------|--------|-----------------|
+| **Decoded events** | `fact_berachain_decoded_events` | **Unified decoded events model** (currently disabled) |
+| **Token transfers** | `fact_berachain_token_transfers` | **Decoded events layer** — filter Transfer events from Gold |
+| **Metrics** | `fact_berachain_fundamental_metrics` | **Analytics/metrics layer** — Gold txns + pricing |
+| **DEX volumes** | `fact_berachain_daily_dex_volumes` | **Separate workflow** (Dune external source) |
+| **Supply data** | `fact_berachain_supply_data` | **Seed CSV + Gold blocks** (burn calculation available as `block_burn`) |
 
-| Address | Context | File |
-|---------|---------|------|
-| `0x656b95e550c07a9ffe548bd4085c72418ceb1dba` | BGT token (supply tracking) | `fact_berachain_supply_data.sql` |
-| `0x0000000000000000000000000000000000000000` | Null address (mint/burn) | `fact_berachain_supply_data.sql` |
-| `0x549943e04f40284185054145c6E4e9568C1D3241` | USDC.e (Stargate) | `dim_stargate_v2_berachain_assets.sql` |
-| `0x7DCC39B4d1C53CB31e1aBc0e358b43987FEF80f7` | ETH (Stargate) | `dim_stargate_v2_berachain_assets.sql` |
+### Dependency chain for metrics parity
 
-All hardcoded addresses are protocol-specific and properly captured in `protocol_contracts_seed.csv`.
+```
+Gold events/transactions/blocks (COMPLETE)
+  └→ Decoded events layer (PLANNED — blocked on unified layer fix)
+       ├→ Token transfers (ERC-20 Transfer filter + CoinGecko prices)
+       └→ Fundamental metrics (fee aggregation + CoinGecko prices)
+            └→ Analytics/metrics layer
+```
 
-### Key Conclusion
-
-**No legacy idiosyncrasies require changes to the nextgen core migration.** All specialty logic (supply data, DEX volumes, decoded events, token transfers) operates on top of the core fact tables and will continue to function independently. The nextgen migration correctly covers the core data layer (blocks, transactions, events).
-
----
-
-## Unmigrated Models (for tracking)
-
-### Specialty Models (separate workflow)
-- [ ] `fact_berachain_decoded_events.sql`
-- [ ] `fact_berachain_token_transfers.sql`
-- [ ] `fact_berachain_daily_dex_volumes.sql`
-- [ ] `fact_berachain_fundamental_metrics.sql`
-- [ ] `fact_berachain_supply_data.sql`
-
-### Core Models Not Available
-- [ ] Traces - Goldsky doesn't provide traces for Berachain
+The bottleneck is the **decoded events layer**, not the core pipeline.
 
 ---
 
-## Sources Consulted
+## Issues Found
 
-- [Berachain ChainList](https://chainlist.org/chain/80094) - Chain ID verification (80094)
-- [BeraScan](https://berascan.com) - Block explorer, contract verification
-- [Berachain Docs - Deployed Contracts](https://docs.berachain.com/developers/deployed-contracts) - Official contract addresses
-- [Berachain Docs - BGT Token](https://docs.berachain.com/developers/contracts/bgt-token) - BGT contract reference
-- [Berachain Docs - WBERA Token](https://docs.berachain.com/developers/contracts/wbera-token) - WBERA contract reference
-- [Berachain Docs - HONEY Token](https://docs.berachain.com/developers/contracts/honey-token) - HONEY contract reference
-- [CoinGecko - Berachain](https://www.coingecko.com/en/coins/berachain) - Token pricing/ID
-- [CoinGecko API - berachain-bera](https://api.coingecko.com/api/v3/coins/berachain-bera) - API ID verification
-- [Circle USDC Deployments](https://developers.circle.com/stablecoins/usdc-contract-addresses) - No native USDC on Berachain
+| Sev | Issue | Details |
+|-----|-------|---------|
+| P2 (Doc) | Bronze transactions schema.yml missing `additional_chain_metadata` column docs | Events schema.yml documents it (line 106-107), but transactions — the model that actually packs `l1_settlement_data` + `blobs` domains — had no column-level documentation for this field. **Fixed.** |
+| P2 (Info) | Goldsky L1 `l1_settlement_data` packing inconsistency | Berachain packs all 5 L1 fee fields (as NULLs) into `l1_settlement_data`. Story omits the domain entirely. Both produce correct NULL at Gold. Berachain's approach is more defensive. |
+| P2 (Info) | No true data gaps | All 5 legacy specialty models are derivations of data already in Gold. No tack-in files, no genesis data. |
+
+---
+
+## Seeds Validation
+
+| Seed | Status |
+|------|--------|
+| `chains_seed.csv` | PASS — `berachain,evm,eip155,80094,...,layer-1,...,berachain-bera` |
+| `protocol_contracts_seed.csv` | PASS — 6 contracts (BGT, WBERA, HONEY, USDC.e, WETH, WBTC) |
+| `protocols_seed.csv` | PASS — All 4 protocol codes verified present (`berachain`, `stargate`, `wrapped_eth`, `wbtc`) |
+| `dbt_project.yml` | PASS — `enabled: true`, `fact_types: [blocks, events, transactions]` (no traces) |
+
+---
+
+## Prior Validation History
+
+This report supersedes the 2026-02-03/02-10/02-11 validation. Key changes since:
+- Override columns (`has_override`, `override_event_type`, `override_decoded_log`) replaced by `additional_chain_metadata` pattern
+- Individual L1 fee columns in Bronze replaced by domain-packed VARIANT
+- No stale override column references found in current code
+
+---
+
+## Verdict
+
+**PASS.** Clean Goldsky L1 implementation with proper `additional_chain_metadata` domain packing. Berachain goes further than Story (the other Goldsky L1) by explicitly packing `l1_settlement_data` with NULL values for schema consistency — a defensive choice. Silver events correctly enriches with tx addresses via LEFT JOIN (Goldsky limitation). All legacy models are derivations with no true data gaps. Only P2 documentation items flagged.

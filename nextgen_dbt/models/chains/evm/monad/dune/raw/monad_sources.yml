@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: MONAD_DUNE
+    database: zksync_dune
+    schema: monad
+    description: "Dune Analytics Monad blockchain tables"
+    tables:
+      - name: transactions
+        description: "Raw transaction data from Monad blockchain"
+      - name: blocks
+        description: "Raw block data from Monad blockchain"
+      - name: logs
+        description: "Raw event logs from Monad blockchain (equivalent to events)"
+      - name: traces
+        description: "Raw trace data from Monad blockchain (internal transactions)"

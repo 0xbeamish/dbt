@@ -16,14 +16,14 @@
 ) }}
 
 -- Bronze layer: Genesis transactions for Ethereum (July 29, 2015)
--- Schema-aligned with bronze_ethereum_transactions for seamless union in Silver
--- Initial ETH allocations on launch day - flows into silver_ethereum_transactions
+-- Initial ETH allocations on launch day (8,893 rows from block 0)
+-- Normalizes RAW genesis source without NULL-padding — only outputs columns that exist in RAW
+-- Silver layer (silver_ethereum_transactions) handles UNION with bronze_ethereum_transactions
+-- and NULL-pads missing columns for schema alignment
 --
--- PRICING STRATEGY: Inject fallback price directly ($0.31 for pre-market data period)
---   - No market data exists for genesis period (block_timestamp <= '2015-07-29')
---   - Fallback price: $0.31 (approximate initial ETH price at launch)
---   - When applying CoinGecko pricing later, use: COALESCE(coingecko_price, fallback_price)
---   - This ensures genesis transactions preserve the fallback price
+-- RAW source columns (11): block_number, block_timestamp, from_address, to_address,
+--   value, gas_limit, gas_price, gas_used, nonce, transaction_index, tx_hash
+
 
 with raw_genesis as (
     select * from {{ ref("raw_ethereum_genesis_transactions") }}
@@ -35,109 +35,68 @@ with raw_genesis as (
 ),
 
 chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
     select
         artemis_chain_id,
         chain,
-        vm_type  -- Chain-defined attribute from dimension table
+        vm_type
     from {{ ref("gold_chains_metadata") }}
     where chain = 'ethereum'
         and is_current = true
 )
 
 select
-    -- Keep same schema as regular transactions, only perform renames (maintain column order from CSV) 
-        block_number,
-        '2015-07-29'::timestamp_ntz as block_timestamp,  -- Genesis date (matches legacy)
-        '2015-07-29'::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-        tx_hash as transaction_hash,  -- Standardized naming: transaction_hash (matches events model)
-        -- Address normalization (matches legacy: lower())
-        lower(from_address) as from_address,
-        lower(to_address) as to_address,
-        null as origin_function_signature,  -- Genesis has no function signatures
-        -- Schema alignment: match regular transactions structure (100% aligned for UNION ALL)
-        value_raw::float as value,  -- Rename value_raw to value for schema consistency
-        value_raw::float as value_precise_raw,  -- Genesis uses same value for precise fields
-        value_raw::float as value_precise,  -- Genesis uses same value for precise fields
-        null as tx_fee,  -- Genesis transactions had no fees
-        null as tx_fee_precise,  -- Genesis transactions had no fees
-        true as tx_succeeded,  -- Genesis transactions all succeeded (historical fix)
-        null as tx_type,  -- Legacy transactions only
-        nonce,
-        row_number() over (order by to_address) as transaction_index,  -- Standardized naming: transaction_index (matches events model)
-        null as input_data,  -- Genesis has no input data
-        gas_price,
-        null as effective_gas_price,  -- EIP-1559 not active
-        gas_used,
-        gas_limit,
-        null as cumulative_gas_used,  -- Not available for genesis
-        null as max_fee_per_gas,  -- EIP-1559 not active
-        null as max_priority_fee_per_gas,  -- EIP-1559 not active
-        null::variant as blob_versioned_hashes,  -- EIP-4844 not active (cast to VARIANT to match regular transactions)
-        null as max_fee_per_blob_gas,  -- EIP-4844 not active
-        null as blob_gas_used,  -- EIP-4844 not active
-        null as blob_gas_price,  -- EIP-4844 not active
-        null as y_parity,  -- Legacy transactions only
-        null::variant as access_list,  -- EIP-2930 not active (cast to VARIANT to match regular transactions)
-        null::variant as authorization_list,  -- EIP-7702 not active (cast to VARIANT to match regular transactions)
-        null as r,  -- Signature components not in genesis (aligned position with regular transactions)
-        null as s,
-        null as v,
-        null as fact_transactions_id,  -- Genesis doesn't have fact_transactions_id
-        -- Fallback price injection (for genesis period where no market data exists)
-        0.31 as fallback_price,  -- Injected fallback price - preserved via COALESCE when CoinGecko pricing applied
-        null::float as l1_fee,  -- L1 chains don't have L1 fees (NULL for L1)
-        null::variant as l1_transaction_metadata,  -- L1 chains don't have L1 metadata (NULL for L1)
-        -- Chain metadata from dimension table (source of truth)
-        c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
-        c.chain,  -- Chain name for filtering
-        c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-        -- Metadata (for consistency with other Bronze models)
-        'genesis_parquet' as source_system,
-        current_timestamp::timestamp_ntz as ingested_at,
-        current_timestamp::timestamp_ntz as updated_at,
-        -- Row hash for incremental efficiency (exclude metadata columns and unique key)
-        --
-        -- EXCLUDED (immutable blockchain data - never changes once transaction is confirmed):
-        --   - block_number (immutable - part of unique key context)
-        --   - block_timestamp (immutable - genesis date fixed at '2015-07-29')
-        --   - transaction_hash (unique key)
-        --   - transaction_index (immutable - position in genesis block)
-        --   - tx_succeeded (immutable - genesis transactions all succeeded)
-        --   - nonce (immutable - once transaction is confirmed, nonce is fixed)
-        --   - tx_type (immutable - genesis transactions are legacy type)
-        --
-        -- EXCLUDED (metadata/tracking columns):
-        --   - ingested_at, updated_at, source_system, source_row_hash
-        --   - fact_transactions_id (source system internal ID)
-        --   - block_date (computed from block_timestamp)
-        --   - value, value_precise (computed/derived from value_raw)
-        --   - fallback_price (injected pricing, not part of transaction content)
-        --
-        -- INCLUDED (mutable/correctable content fields):
-        --   - from_address, to_address (transaction addresses - could be corrected if misidentified)
-        --   - value_raw (source of truth for value - could be corrected)
-        --   - gas_used, gas_limit (gas calculations - could be corrected if gas calculations were wrong)
-        --   - gas_price (gas pricing - could be corrected)
-        --
-        -- Note: Genesis transactions have fewer fields than regular transactions (no EIP-1559, EIP-2930, etc.)
-        -- Best Practice: Hash only fields that CAN change and represent actual transaction content.
-        -- Immutable fields add noise without value since they never change for a given transaction_hash.
-        -- NOTE: Uses normalize_numeric_for_hash for FLOAT columns to prevent spurious hash changes
-        -- from floating-point precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
-        md5(concat_ws('|',
-            coalesce(lower(from_address), ''),
-            coalesce(lower(to_address), ''),
-            coalesce(value_raw::varchar, ''),  -- Wei value (integer, can exceed 20 digits)
-            coalesce(gas_used::varchar, ''),  -- INTEGER - gas units
-            coalesce(gas_limit::varchar, ''),  -- INTEGER - gas units
-            coalesce(gas_price::varchar, '')  -- Wei (integer units)
-        )) as source_row_hash
--- Reference: flipside/raw/raw_ethereum_genesis_transactions.sql
--- Genesis transactions are static, so incremental filter is in raw_genesis CTE
--- Hash-based filter below handles change detection
-from raw_genesis
+    -- Core transaction fields (from RAW source)
+    rt.block_number::number(38,0) as block_number,
+    rt.block_timestamp::timestamp_ntz as block_timestamp,
+    rt.block_timestamp::date as block_date,
+    lower(rt.tx_hash)::varchar(16777216) as transaction_hash,
+    lower(rt.from_address)::varchar(16777216) as from_address,
+    lower(rt.to_address)::varchar(16777216) as to_address,
+    -- Value conversions: RAW value is in Wei (integer), convert to ETH
+    -- Genesis allocations range from small (1 ETH) to large (12M ETH for the crowdsale)
+    (rt.value::float / 1e18)::float as value,
+    coalesce(rt.value::varchar, '0') as value_precise_raw,
+    coalesce((rt.value::float / 1e18)::varchar, '0') as value_precise,
+    -- Transaction fee: gas_used * gas_price (genesis gas_price = 0, so tx_fee = 0)
+    (rt.gas_used * rt.gas_price / 1e18)::float as tx_fee,
+    (rt.gas_used * rt.gas_price)::varchar(16777216) as tx_fee_precise,
+    true as tx_succeeded,  -- All genesis allocations succeeded
+    rt.nonce::number(38,0) as nonce,
+    rt.transaction_index::number(38,0) as transaction_index,
+    -- Gas fields (already in Wei, no conversion needed)
+    rt.gas_price::float as gas_price,
+    rt.gas_used::number(38,0) as gas_used,
+    rt.gas_limit::number(38,0) as gas_limit,
+    -- Source unique ID (genesis has no fact_transactions_id, use tx_hash)
+    rt.tx_hash::varchar(16777216) as source_unique_id,
+    -- No chain-specific metadata for genesis transactions
+    null::variant as additional_chain_metadata,
+    -- Chain metadata from dimension table (source of truth)
+    c.artemis_chain_id,
+    c.chain,
+    c.vm_type,
+    'genesis_parquet' as source_system,
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at,
+    -- Row hash for incremental efficiency
+    --
+    -- EXCLUDED (immutable): block_number, block_timestamp, transaction_hash,
+    --   transaction_index, tx_succeeded, nonce
+    -- EXCLUDED (metadata): ingested_at, updated_at, source_system, source_row_hash,
+    --   block_date, value/value_precise (derived from value_precise_raw)
+    --
+    -- INCLUDED (mutable/correctable):
+    --   - from_address, to_address (addresses)
+    --   - value (source of truth for value — Wei integer)
+    --   - gas_used, gas_limit, gas_price (gas fields)
+    md5(concat_ws('|',
+        coalesce(lower(rt.from_address), ''),
+        coalesce(lower(rt.to_address), ''),
+        coalesce(rt.value::varchar, ''),
+        coalesce(rt.gas_used::varchar, ''),
+        coalesce(rt.gas_limit::varchar, ''),
+        coalesce(rt.gas_price::varchar, '')
+    )) as source_row_hash
+from raw_genesis rt
 cross join chain_assignment c
 where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh
-

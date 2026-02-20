@@ -30,11 +30,8 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
-        data_type: varchar(7)
-      - name: tx_count
-        description: "Number of transactions included in the block"
+      - name: transaction_count
+        description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
@@ -102,9 +99,12 @@ models:
       - name: requests_hash
         description: "Hash of requests in the block"
         data_type: varchar(16777216)
-      - name: fact_blocks_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_blocks_id)"
         data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific block metadata. NULL for Ethereum L1 — blob fields (blob_gas_used, excess_blob_gas) are kept top-level as standard EIP-4844 block header fields."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -231,26 +231,11 @@ models:
       - name: max_priority_fee_per_gas
         description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18), standardized from provider format."
         data_type: float
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes for EIP-4844 transactions"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit, in Wei (1e18), standardized from provider format."
-        data_type: float
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
-        data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit, in Wei (1e18), standardized from provider format."
-        data_type: float
       - name: y_parity
         description: "Y coordinate parity for signature recovery (EIP-2098)"
         data_type: number(38,0)
       - name: access_list
         description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: authorization_list
-        description: "EIP-7702 authorization entries for EOA delegation"
         data_type: variant
       - name: r
         description: "R component of ECDSA signature (32 bytes)"
@@ -261,17 +246,11 @@ models:
       - name: v
         description: "Recovery identifier for ECDSA signature"
         data_type: number(38,0)
-      - name: fact_transactions_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_transactions_id)"
         data_type: varchar(32)
-      - name: fallback_price
-        description: "Fallback price for genesis transactions ($0.31), null for regular transactions"
-        data_type: float
-      - name: l1_fee
-        description: "NULL for L1 chains like Ethereum - used by L2 chains to track L1 settlement fees"
-        data_type: float
-      - name: l1_transaction_metadata
-        description: "NULL for L1 chains like Ethereum - used by L2 chains to store L1 transaction metadata"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (Ethereum: blobs.blob_versioned_hashes, blobs.max_fee_per_blob_gas, blobs.blob_gas_used, blobs.blob_gas_price; eip7702.authorization_list)"
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
@@ -296,7 +275,11 @@ models:
         data_type: varchar(32)
 
   - name: bronze_ethereum_genesis_transactions
-    description: "Bronze layer for Ethereum genesis transactions (July 29, 2015) - schema-aligned with regular transactions for seamless union in Silver"
+    description: >
+      Bronze layer for Ethereum genesis transactions (July 29, 2015).
+      Slim schema (26 columns) — only outputs columns that exist in RAW genesis source.
+      Silver layer handles UNION alignment with regular transactions by NULL-padding
+      the 12 missing columns (tx_type, input_data, EIP-1559/4844/7702 fields, signature fields).
     config:
       materialized: incremental
       unique_key: [transaction_hash]
@@ -315,109 +298,52 @@ models:
         description: "Date - fixed at '2015-07-29' for genesis transactions"
         data_type: date
       - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
       - name: from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+        description: "Sender address (empty string for genesis allocations, normalized to lowercase)"
         data_type: varchar(16777216)
       - name: to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature - null for genesis transactions"
+        description: "Recipient address of the genesis ETH allocation (normalized to lowercase)"
         data_type: varchar(16777216)
       - name: value
-        description: "Amount of native tokens transferred, converted from value_raw"
+        description: "Amount of ETH allocated, converted from Wei (divided by 1e18)"
         data_type: float
       - name: value_precise_raw
-        description: "Source of truth for value - same as value_raw for genesis"
-        data_type: float
+        description: "Original Wei value as string, preserving exact precision"
+        data_type: varchar(16777216)
       - name: value_precise
-        description: "Human-readable value - same as value_raw for genesis"
-        data_type: float
+        description: "ETH value as string for human readability (value / 1e18)"
+        data_type: varchar(16777216)
       - name: tx_fee
-        description: "Transaction fee - null for genesis transactions (no fees)"
+        description: "Transaction fee - always 0 for genesis (gas_price = 0)"
         data_type: float
       - name: tx_fee_precise
-        description: "Exact transaction fee - null for genesis transactions"
+        description: "Exact transaction fee as string - always '0' for genesis"
         data_type: varchar(16777216)
       - name: tx_succeeded
         description: "Boolean indicator - always true for genesis transactions"
         data_type: boolean
-      - name: tx_type
-        description: "Transaction type - null for genesis (legacy transactions only)"
-        data_type: number(38,0)
       - name: nonce
-        description: "Sequential counter of transactions sent by the from_address"
+        description: "Transaction nonce from genesis parquet"
         data_type: number(38,0)
       - name: transaction_index
         description: "Zero-indexed position of transaction within genesis block"
         data_type: number(38,0)
-      - name: input_data
-        description: "Encoded data - null for genesis transactions"
-        data_type: varchar(16777216)
       - name: gas_price
-        description: "Price per gas unit"
-        data_type: float
-      - name: effective_gas_price
-        description: "Effective gas price - null for genesis (EIP-1559 not active)"
+        description: "Price per gas unit - always 0 for genesis"
         data_type: float
       - name: gas_used
-        description: "Actual gas units consumed by transaction execution"
+        description: "Gas consumed - always 0 for genesis allocations"
         data_type: number(38,0)
       - name: gas_limit
-        description: "Maximum gas units the sender is willing to consume for this transaction"
+        description: "Gas limit - always 0 for genesis"
         data_type: number(38,0)
-      - name: cumulative_gas_used
-        description: "Cumulative gas used - null for genesis (not available)"
-        data_type: number(38,0)
-      - name: max_fee_per_gas
-        description: "Maximum fee per gas - null for genesis (EIP-1559 not active)"
-        data_type: float
-      - name: max_priority_fee_per_gas
-        description: "Maximum priority fee per gas - null for genesis (EIP-1559 not active)"
-        data_type: float
-      - name: blob_versioned_hashes
-        description: "Blob versioned hashes - null for genesis (EIP-4844 not active)"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum fee per blob gas - null for genesis (EIP-4844 not active)"
-        data_type: float
-      - name: blob_gas_used
-        description: "Blob gas used - null for genesis (EIP-4844 not active)"
+      - name: source_unique_id
+        description: "Unique identifier (tx_hash from genesis parquet, no Flipside fact_transactions_id)"
         data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Blob gas price - null for genesis (EIP-4844 not active)"
-        data_type: float
-      - name: y_parity
-        description: "Y coordinate parity - null for genesis (legacy transactions only)"
-        data_type: number(38,0)
-      - name: access_list
-        description: "Access list - null for genesis (EIP-2930 not active)"
-        data_type: variant
-      - name: authorization_list
-        description: "Authorization list - null for genesis (EIP-7702 not active)"
-        data_type: variant
-      - name: r
-        description: "R component of ECDSA signature - null for genesis"
-        data_type: varchar(16777216)
-      - name: s
-        description: "S component of ECDSA signature - null for genesis"
-        data_type: varchar(16777216)
-      - name: v
-        description: "Recovery identifier for ECDSA signature - null for genesis"
-        data_type: number(38,0)
-      - name: fact_transactions_id
-        description: "Primary key - null for genesis transactions"
-        data_type: varchar(32)
-      - name: fallback_price
-        description: "Injected fallback price for genesis period ($0.31) where no market data exists"
-        data_type: float
-      - name: l1_fee
-        description: "NULL for L1 chains like Ethereum - used by L2 chains to track L1 settlement fees"
-        data_type: float
-      - name: l1_transaction_metadata
-        description: "NULL for L1 chains like Ethereum - used by L2 chains to store L1 transaction metadata"
+      - name: additional_chain_metadata
+        description: "VARIANT - NULL for genesis transactions (no chain-specific metadata)"
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
@@ -438,7 +364,7 @@ models:
         description: "Timestamp when the record was last updated (updates on every write)"
         data_type: timestamp_ntz(9)
       - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
         data_type: varchar(32)
 
   - name: bronze_ethereum_events
@@ -512,8 +438,8 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_event_logs_id)"
         data_type: varchar(32)
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
@@ -539,15 +465,6 @@ models:
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
         data_type: varchar(32)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder in Bronze)"
-        data_type: varchar
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
-        data_type: variant
 
   - name: bronze_ethereum_traces
     description: "Bronze layer for Ethereum traces - normalized addresses, computed block_date, and row hashing for incremental efficiency"
@@ -644,9 +561,12 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: fact_traces_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from source system (Flipside fact_traces_id)"
         data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Ethereum L1 traces (no chain-specific trace data)."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)

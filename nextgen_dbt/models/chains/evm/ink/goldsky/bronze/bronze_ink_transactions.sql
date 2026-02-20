@@ -15,10 +15,11 @@
     schema="INK"
 ) }}
 
--- Bronze layer: Normalize raw transactions + address normalization + L1 fee handling + row hashing
--- Ink is an L2 (OP Stack), so we extract L1 fees and metadata
--- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
+-- Bronze layer: Provider normalization (Goldsky) + address normalization + row hashing
+-- No NULL-padding: Only columns that exist in RAW are output
+-- Goldsky provides values as hex/decimal strings in RAW, convert to proper types here
 -- Uses goldsky_hex_to_number macro for consistent hex/decimal string conversion
+-- L1 fields and blobs → additional_chain_metadata VARIANT
 
 
 with raw_transactions as (
@@ -36,25 +37,28 @@ chain_assignment as (
         and is_current = true
 ),
 
+-- Apply conversions once for reuse in output columns, computed metrics, and hash
+-- Uses goldsky_hex_to_number macro for consistent hex/decimal string conversion
 converted_transactions as (
     select
         rt.*,
-        -- Value fields
+        -- Value
         {{ goldsky_hex_to_number('rt.value', default_value=0) }} as value_converted,
         -- Gas fields
         {{ goldsky_hex_to_number('rt.receipt_gas_used', default_value=0) }} as gas_used_converted,
         {{ goldsky_hex_to_number('rt.gas', default_value=0) }} as gas_limit_converted,
         {{ goldsky_hex_to_number('rt.gas_price', default_value=none) }} as gas_price_converted,
         {{ goldsky_hex_to_number('rt.receipt_effective_gas_price', default_value=none) }} as effective_gas_price_converted,
+        {{ goldsky_hex_to_number('rt.receipt_cumulative_gas_used', default_value=0) }} as cumulative_gas_used_converted,
         -- EIP-1559 fields
         {{ goldsky_hex_to_number('rt.max_fee_per_gas', default_value=none) }} as max_fee_per_gas_converted,
         {{ goldsky_hex_to_number('rt.max_priority_fee_per_gas', default_value=none) }} as max_priority_fee_per_gas_converted,
-        -- EIP-4844 blob fields
+        -- EIP-4844 blob field
         {{ goldsky_hex_to_number('rt.max_fee_per_blob_gas', default_value=none) }} as max_fee_per_blob_gas_converted,
         -- Transaction metadata
         {{ goldsky_hex_to_number('rt.transaction_type', default_value=none) }} as tx_type_converted,
         {{ goldsky_hex_to_number('rt.nonce', default_value=none) }} as nonce_converted,
-        -- L1 fee fields (L2 specific)
+        -- L1 fee fields (exist in all Goldsky RAW, empty for L1 chains)
         {{ goldsky_hex_to_number('rt.receipt_l1_fee', default_value=none) }} as l1_fee_converted,
         {{ goldsky_hex_to_number('rt.receipt_l1_gas_used', default_value=none) }} as l1_gas_used_converted,
         {{ goldsky_hex_to_number('rt.receipt_l1_gas_price', default_value=none) }} as l1_gas_price_converted,
@@ -64,6 +68,7 @@ converted_transactions as (
 )
 
 select
+    -- Core transaction fields
     ct.block_number::number(38,0) as block_number,
     ct.block_timestamp::timestamp_ntz as block_timestamp,
     ct.block_timestamp::date as block_date,
@@ -74,63 +79,87 @@ select
         when length(ct.input) >= 10 then substring(ct.input, 1, 10)
         else null
     end::varchar(16777216) as origin_function_signature,
+    -- Value conversions
     (ct.value_converted::float / 1e18)::float as value,
-    coalesce(ct.value_converted::varchar, '0') as value_precise_raw,
-    coalesce((ct.value_converted::float / 1e18)::varchar, '0') as value_precise,
-    (ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted) / 1e18)::float as tx_fee,
-    (ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted))::varchar(16777216) as tx_fee_precise,
+    coalesce(ct.value_converted::varchar, '0') as value_precise_raw,  -- Coalesce justified: value is required, default to 0 for NULL
+    coalesce((ct.value_converted::float / 1e18)::varchar, '0') as value_precise,  -- Coalesce justified: derived from value_precise_raw
+    -- Transaction fee: gas_used * effective_gas_price (in Wei) / 1e18
+    (ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted) / 1e18)::float as tx_fee,  -- Coalesce justified: effective_gas_price fallback to gas_price per EIP-1559
+    (ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted))::varchar(16777216) as tx_fee_precise,  -- Coalesce justified: same as tx_fee
     {{ get_tx_success_status('ct.receipt_status') }} as tx_succeeded,
     ct.tx_type_converted::number(38,0) as tx_type,
     ct.nonce_converted::number(38,0) as nonce,
     ct.transaction_index::number(38,0) as transaction_index,
     ct.input::varchar(16777216) as input_data,
+    -- Gas fields
     ct.gas_price_converted::float as gas_price,
-    coalesce(ct.effective_gas_price_converted, ct.gas_price_converted)::float as effective_gas_price,
+    coalesce(ct.effective_gas_price_converted, ct.gas_price_converted)::float as effective_gas_price,  -- Coalesce justified: effective_gas_price fallback to gas_price per EIP-1559
     ct.gas_used_converted::number(38,0) as gas_used,
     ct.gas_limit_converted::number(38,0) as gas_limit,
-    sum(ct.gas_used_converted) over (
-        partition by ct.block_number
-        order by ct.transaction_index
-        rows between unbounded preceding and current row
-    )::number(38,0) as cumulative_gas_used,
+    ct.cumulative_gas_used_converted::number(38,0) as cumulative_gas_used,
     ct.max_fee_per_gas_converted::float as max_fee_per_gas,
     ct.max_priority_fee_per_gas_converted::float as max_priority_fee_per_gas,
-    -- EIP-4844 blob fields
-    ct.blob_versioned_hashes::variant as blob_versioned_hashes,
-    ct.max_fee_per_blob_gas_converted::float as max_fee_per_blob_gas,
-    null::varchar(16777216) as blob_gas_used,
-    null::float as blob_gas_price,
-    -- Signature fields: Not provided by Goldsky
-    null::number(38,0) as y_parity,
-    null::variant as access_list,
-    null::variant as authorization_list,
-    null::varchar(16777216) as r,
-    null::varchar(16777216) as s,
-    null::number(38,0) as v,
-    null::float as fallback_price,
-    -- L2 ARCHITECTURE: Extract L1 fee for Ink (L2 chain - OP Stack)
-    ct.l1_fee_converted::float as l1_fee,
-    object_construct(
-        'l1_gas_used', ct.l1_gas_used_converted,
-        'l1_gas_price', ct.l1_gas_price_converted,
-        'l1_fee_scalar', ct.l1_fee_scalar_converted,
-        'l1_blob_base_fee', ct.l1_blob_base_fee_converted,
-        'l1_blob_base_fee_scalar', ct.receipt_l1_blob_base_fee_scalar,
-        'l1_block_number', ct.receipt_l1_block_number,
-        'l1_base_fee_scalar', ct.receipt_l1_base_fee_scalar,
-        'gateway_fee', ct.gateway_fee,
-        'fee_currency', ct.fee_currency,
-        'gateway_fee_recipient', ct.gateway_fee_recipient
-    )::variant as l1_transaction_metadata,
-    -- Chain metadata
+    -- Contract address created by this tx (from receipt, not input). Goldsky-only field;
+    -- Flipside/Dune don't provide this. Named "receipt_" to distinguish from events'
+    -- contract_address (which is the emitting contract, not the created one).
+    lower(ct.receipt_contract_address)::varchar(16777216) as receipt_contract_address,
+    -- Source unique ID
+    ct.id::varchar(16777216) as source_unique_id,
+    -- Chain-specific metadata organized by domain:
+    -- l1_settlement_data: L1 settlement cost breakdown (gas, prices, scalars for L1 data posting fee)
+    -- blobs: EIP-4844 blob transaction fields (pricing)
+    object_construct_keep_null(
+        'l1_settlement_data', object_construct_keep_null(
+            'l1_fee', ct.l1_fee_converted,  -- Total L1 data posting fee in wei
+            'l1_gas_used', ct.l1_gas_used_converted,  -- Estimated L1 gas for this tx's data
+            'l1_gas_price', ct.l1_gas_price_converted,  -- L1 base fee when L2 tx was processed
+            'l1_fee_scalar', ct.l1_fee_scalar_converted,  -- L1 fee multiplier (nil after Ecotone)
+            'l1_blob_base_fee', ct.l1_blob_base_fee_converted,  -- L1 blob gas price (post-Ecotone)
+            'l1_blob_base_fee_scalar', ct.receipt_l1_blob_base_fee_scalar,  -- Blob base fee scalar (OP Stack Ecotone upgrade)
+            'l1_base_fee_scalar', ct.receipt_l1_base_fee_scalar  -- Base fee scalar (OP Stack Ecotone upgrade)
+        ),
+        'blobs', object_construct_keep_null(
+            'max_fee_per_blob_gas', ct.max_fee_per_blob_gas_converted  -- Max fee per blob gas unit (EIP-4844)
+        )
+    ) as additional_chain_metadata,
+    -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,
     c.chain,
     c.vm_type,
-    -- Metadata
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,
     current_timestamp::timestamp_ntz as updated_at,
-    -- Row hash: Mutable/correctable fields only
+    -- Row hash for incremental efficiency (exclude metadata columns and unique key)
+    --
+    -- EXCLUDED (immutable blockchain data - never changes once transaction is confirmed):
+    --   - block_number, block_timestamp, block_date (immutable)
+    --   - transaction_hash (unique key)
+    --   - transaction_index (immutable - position in block)
+    --   - tx_succeeded (immutable - transaction success status)
+    --   - nonce (immutable - once transaction is confirmed, nonce is fixed)
+    --   - tx_type (immutable - transaction type doesn't change once confirmed)
+    --   - origin_function_signature (immutable - derived from input data)
+    --
+    -- EXCLUDED (metadata/tracking/computed columns):
+    --   - ingested_at, updated_at, source_system, source_row_hash
+    --   - value, value_precise (computed/derived from value_precise_raw)
+    --   - cumulative_gas_used (from receipt_cumulative_gas_used)
+    --
+    -- INCLUDED (mutable/correctable content fields):
+    --   - from_address, to_address (addresses - could be corrected)
+    --   - value_converted (source of truth for value - could be corrected)
+    --   - input (transaction input data - could be corrected)
+    --   - gas_used, gas_limit (gas calculations - could be corrected)
+    --   - tx_fee, tx_fee_precise (fee calculations - could be corrected)
+    --   - gas_price, effective_gas_price (gas pricing - could be corrected)
+    --   - max_fee_per_gas, max_priority_fee_per_gas (EIP-1559 - could be corrected)
+    --   - max_fee_per_blob_gas (EIP-4844 - could be corrected)
+    --   - receipt_contract_address (contract creation address - could be corrected)
+    --   - L1 fee fields (Goldsky superset - could be corrected)
+    --
+    -- Best Practice: Hash only fields that CAN change and represent actual transaction content.
+    -- NOTE: Uses normalize_numeric_for_hash for FLOAT columns to prevent spurious hash changes
+    -- from floating-point precision issues. See: RAW_LAYER_HASHING_AND_AUDIT_ANALYSIS.md
     md5(concat_ws('|',
         coalesce(lower(ct.from_address), ''),
         coalesce(lower(ct.to_address), ''),
@@ -145,18 +174,14 @@ select
         coalesce(ct.max_fee_per_gas_converted::varchar, ''),
         coalesce(ct.max_priority_fee_per_gas_converted::varchar, ''),
         coalesce(ct.max_fee_per_blob_gas_converted::varchar, ''),
-        coalesce(ct.blob_versioned_hashes::varchar, ''),
+        coalesce(lower(ct.receipt_contract_address), ''),
         coalesce(ct.l1_fee_converted::varchar, ''),
         coalesce(ct.l1_gas_used_converted::varchar, ''),
         coalesce(ct.l1_gas_price_converted::varchar, ''),
         coalesce(ct.l1_fee_scalar_converted::varchar, ''),
         coalesce(ct.l1_blob_base_fee_converted::varchar, ''),
         coalesce(ct.receipt_l1_blob_base_fee_scalar::varchar, ''),
-        coalesce(ct.receipt_l1_block_number::varchar, ''),
-        coalesce(ct.receipt_l1_base_fee_scalar::varchar, ''),
-        coalesce(ct.gateway_fee::varchar, ''),
-        coalesce(ct.fee_currency, ''),
-        coalesce(ct.gateway_fee_recipient, '')
+        coalesce(ct.receipt_l1_base_fee_scalar::varchar, '')
     )) as source_row_hash
 from converted_transactions ct
 cross join chain_assignment c

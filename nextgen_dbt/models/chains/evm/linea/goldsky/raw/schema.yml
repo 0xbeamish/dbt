@@ -37,13 +37,47 @@ models:
           name: raw_transactions_unique_pk
     columns:
       - name: transaction_hash
+        description: "Unique transaction hash from blockchain"
         tests:
           - not_null:
               name: raw_transactions_tx_hash_not_null
+      - name: nonce
+        description: "Transaction nonce (sender's transaction count)"
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+      - name: block_number
+        description: "Block number containing this transaction"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: from_address
+        description: "Address that sent the transaction"
+      - name: to_address
+        description: "Destination address of the transaction"
+      - name: value
+        description: "Amount of native token transferred (in Wei, as hex string)"
+      - name: gas
+        description: "Gas limit set by the transaction sender"
+      - name: gas_price
+        description: "Gas price in Wei (as hex string)"
+      - name: input
+        description: "Transaction input data (hex encoded)"
+      - name: max_fee_per_gas
+        description: "Maximum fee per gas unit (EIP-1559)"
+      - name: max_priority_fee_per_gas
+        description: "Maximum priority fee per gas unit (EIP-1559)"
+      - name: transaction_type
+        description: "Transaction type (0=legacy, 1=access list, 2=dynamic fee)"
       - name: block_timestamp
+        description: "Timestamp of the block containing this transaction"
         tests:
           - not_null:
               name: raw_transactions_block_timestamp_not_null
+      - name: id
+        description: "Unique record identifier from Goldsky"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
 
   - name: raw_linea_events
     description: "RAW layer for Linea events - extracted from Goldsky parquet source"
@@ -65,6 +99,22 @@ models:
           - not_null:
               name: raw_events_block_timestamp_not_null
 
+  - name: raw_linea_receipts
+    description: "RAW layer for Linea receipts - extracted from Goldsky parquet source (separate from transactions)"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: LINEA
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: raw_receipts_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: raw_receipts_tx_hash_not_null
+
   - name: raw_linea_traces
     description: "RAW layer for Linea traces - extracted from Goldsky parquet source"
     config:
@@ -72,14 +122,16 @@ models:
       database: RAW
       schema: LINEA
     tests:
+      # FIX P1-2: trace_id was a phantom column (always NULL). Use Goldsky's `id` field which is confirmed present in parquet.
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [trace_id]
+          combination_of_columns: [id]
           name: raw_traces_unique_pk
     columns:
-      - name: trace_id
+      - name: id
+        description: "Goldsky internal ID - unique identifier (replaces phantom trace_id)"
         tests:
           - not_null:
-              name: raw_traces_trace_id_not_null
+              name: raw_traces_id_not_null
       - name: block_timestamp
         tests:
           - not_null:

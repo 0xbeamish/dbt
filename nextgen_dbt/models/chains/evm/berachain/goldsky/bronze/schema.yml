@@ -46,9 +46,15 @@ models:
               to: ref('raw_berachain_transactions')
               field: transaction_hash
               name: bronze_transactions_fk_to_raw
+      - name: additional_chain_metadata
+        description: >
+          VARIANT containing chain-specific metadata organized by domain.
+          Berachain (L1) packs two domains for schema consistency across Goldsky chains:
+          l1_settlement_data (l1_fee, l1_gas_used, l1_gas_price, l1_fee_scalar, l1_blob_base_fee — all NULL for L1),
+          blobs (max_fee_per_blob_gas).
 
   - name: bronze_berachain_events
-    description: "BRONZE layer for Berachain events - normalized with topics parsed"
+    description: "BRONZE layer for Berachain events - normalized with topics parsed from comma-separated string to array"
     config:
       materialized: incremental
       database: BRONZE
@@ -60,3 +66,56 @@ models:
       - timestamp_range_match:
           upstream_model: ref('raw_berachain_events')
           name: bronze_events_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution (renamed from log_index)"
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+      - name: topics
+        description: "Array of indexed event parameters (parsed from Goldsky comma-separated format)"
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization (always FALSE for Goldsky)"
+      - name: topic_data
+        description: "Computed column - concatenation of topic_1, topic_2, topic_3 with 0x prefixes removed (standard EVM pattern)"
+      - name: origin_function_signature
+        description: "Function signature of the called method (NULL - Goldsky does not provide)"
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success (NULL - Goldsky does not provide in logs)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: chain
+        description: "Chain name for filtering - always 'berachain'"
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky internal id field)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Berachain L1 - no chain-specific event fields)"
+      - name: source_system
+        description: "Source system identifier - always 'goldsky' for this table"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"

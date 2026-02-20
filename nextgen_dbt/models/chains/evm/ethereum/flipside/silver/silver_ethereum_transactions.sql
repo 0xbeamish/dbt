@@ -16,28 +16,99 @@
     schema="ETHEREUM"
 ) }}
 
--- Silver layer: ACTIVE for Ethereum transactions (exception to optimization pattern)
+-- Silver layer: ACTIVE for Ethereum transactions
 -- Reason: Unions bronze_ethereum_transactions with bronze_ethereum_genesis_transactions
 -- Genesis transactions are from 2015-07-29 (8,893 rows) and only included on full refresh
--- See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
+-- Genesis has 26 columns vs regular Bronze's 38 — missing columns are NULL-padded here
 
 
 with bronze_transactions as (
-    -- Reference: flipside/bronze/bronze_ethereum_transactions.sql
-    select * from {{ ref("bronze_ethereum_transactions") }}
-    where {{ build_date_cte_filter(
-        date_column='block_date',
-        lookback_days=lookback_days
-    ) }}
-    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
+    select
+        block_number,
+        block_timestamp,
+        block_date,
+        transaction_hash,
+        from_address,
+        to_address,
+        origin_function_signature,
+        value,
+        value_precise_raw,
+        value_precise,
+        tx_fee,
+        tx_fee_precise,
+        tx_succeeded,
+        tx_type,
+        nonce,
+        transaction_index,
+        input_data,
+        gas_price,
+        effective_gas_price,
+        gas_used,
+        gas_limit,
+        cumulative_gas_used,
+        max_fee_per_gas,
+        max_priority_fee_per_gas,
+        y_parity,
+        access_list,
+        r,
+        s,
+        v,
+        source_unique_id,
+        additional_chain_metadata,
+        artemis_chain_id,
+        chain,
+        vm_type,
+        source_system,
+        ingested_at,
+        updated_at,
+        source_row_hash
+    from {{ ref("bronze_ethereum_transactions") }}
+    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
 ),
 
 {% if not is_incremental() %}
 bronze_genesis as (
-    -- Reference: flipside/bronze/bronze_ethereum_genesis_transactions.sql
-    -- Genesis transactions are from 2015-07-29 (8,893 rows)
-    -- Only included on full refresh - skip on incremental runs for efficiency
-    select * from {{ ref("bronze_ethereum_genesis_transactions") }}
+    -- Genesis has 26 columns — NULL-pad the 12 missing fields for UNION alignment
+    select
+        block_number,
+        block_timestamp,
+        block_date,
+        transaction_hash,
+        from_address,
+        to_address,
+        null::varchar as origin_function_signature,
+        value,
+        value_precise_raw,
+        value_precise,
+        tx_fee,
+        tx_fee_precise,
+        tx_succeeded,
+        null::number(38,0) as tx_type,
+        nonce,
+        transaction_index,
+        null::varchar as input_data,
+        gas_price,
+        gas_price as effective_gas_price,  -- genesis: effective = gas_price (no EIP-1559)
+        gas_used,
+        gas_limit,
+        null::number(38,0) as cumulative_gas_used,
+        null::float as max_fee_per_gas,
+        null::float as max_priority_fee_per_gas,
+        null as y_parity,
+        null::variant as access_list,
+        null as r,
+        null as s,
+        null as v,
+        source_unique_id,
+        additional_chain_metadata,
+        artemis_chain_id,
+        chain,
+        vm_type,
+        source_system,
+        ingested_at,
+        updated_at,
+        source_row_hash
+    from {{ ref("bronze_ethereum_genesis_transactions") }}
 ),
 {% endif %}
 
@@ -49,56 +120,7 @@ unified_txns as (
     {% endif %}
 )
 
-select
-    -- Explicit schema selection for clarity and to add computed columns
-    -- Column order matches Bronze (excluding fact_transactions_id)
-    block_number,
-    block_timestamp,
-    block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
-    transaction_hash,
-    from_address,
-    to_address,
-    origin_function_signature,
-    value,
-    value_precise_raw,
-    value_precise,
-    tx_fee,
-    tx_fee_precise,
-    tx_succeeded,
-    tx_type,
-    nonce,
-    transaction_index,
-    input_data,
-    gas_price,
-    effective_gas_price,
-    gas_used,
-    gas_limit,
-    cumulative_gas_used,
-    max_fee_per_gas,
-    max_priority_fee_per_gas,
-    blob_versioned_hashes,
-    max_fee_per_blob_gas,
-    blob_gas_used,
-    blob_gas_price,
-    y_parity,
-    access_list,
-    authorization_list,
-    r,
-    s,
-    v,
-    fallback_price,
-    l1_fee,  -- NULL for L1 chains
-    l1_transaction_metadata,  -- NULL for L1 chains
-    -- Chain metadata (carried forward from Bronze)
-    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
-    chain,  -- Chain name for filtering
-    vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
-    -- Carry forward metadata
-    source_system,
-    ingested_at,
-    current_timestamp::timestamp_ntz as updated_at,
-    source_row_hash
+select *
 from unified_txns
 where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
 -- Returns hash check on incremental, 1=1 on --full-refresh
-

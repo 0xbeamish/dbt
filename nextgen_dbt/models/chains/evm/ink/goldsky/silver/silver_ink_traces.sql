@@ -16,31 +16,39 @@
     schema="INK"
 ) }}
 
--- Silver layer: ACTIVE for Ink traces
--- Goldsky does NOT provide tx_from/tx_to in traces, so we join to transactions
+-- Silver layer: ACTIVE for Ink traces (exception to optimization pattern)
+-- Goldsky does NOT provide tx_from/tx_to in traces (unlike Dune), so we join to transactions
+-- See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
 
 
 with bronze_traces as (
+    -- Reference: goldsky/bronze/bronze_ink_traces.sql
     select * from {{ ref("bronze_ink_traces") }}
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
     ) }}
+    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
 bronze_transactions as (
+    -- Reference: goldsky/bronze/bronze_ink_transactions.sql
+    -- Filter transactions to same date range as traces for efficient join
     select * from {{ ref("bronze_ink_transactions") }}
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
     ) }}
+    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
 traces_enriched as (
+    -- Join to transactions to get tx_to_address and tx_from_address, then recompute hash
+    -- Goldsky limitation: tx addresses not in traces, must join to transactions
     select
         t.block_number,
         t.block_timestamp,
-        t.block_date,
+        t.block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
         t.transaction_hash,
         t.transaction_index,
         t.trace_index,
@@ -57,30 +65,34 @@ traces_enriched as (
         t.value_hex,
         t.gas,
         t.gas_used,
-        lower(tx.from_address) as tx_from_address,
-        lower(tx.to_address) as tx_to_address,
-        t.origin_function_signature,
+        lower(tx.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
+        lower(tx.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
+        tx.origin_function_signature,  -- Enriched from transactions (left(input, 10))
         t.trace_succeeded,
         t.error_reason,
         t.revert_reason,
-        tx.tx_succeeded,
-        t.artemis_chain_id,
-        t.chain,
-        t.vm_type,
+        tx.tx_succeeded,  -- Transaction success status (enriched from transactions)
+        t.source_unique_id,
+        t.additional_chain_metadata,
+        t.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
+        t.chain,  -- Chain name for filtering
+        t.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
         t.source_system,
         t.ingested_at,
         md5(concat_ws('|',
-            t.source_row_hash,
+            t.source_row_hash,  -- Existing Bronze hash
             coalesce(lower(tx.to_address), ''),
             coalesce(lower(tx.from_address), ''),
+            coalesce(tx.origin_function_signature, ''),
             coalesce(tx.tx_succeeded::varchar, '')
-        )) as source_row_hash,
+        )) as source_row_hash,  -- Recomputed Silver hash including all enriched fields
         current_timestamp::timestamp_ntz as updated_at
     from bronze_traces t
-    inner join bronze_transactions tx
+    left join bronze_transactions tx
         on t.transaction_hash = tx.transaction_hash
         and t.block_number = tx.block_number
 )
 
 select * from traces_enriched
 where {{ build_hash_based_filter(['transaction_hash', 'trace_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
+-- Returns hash check on incremental, 1=1 on --full-refresh

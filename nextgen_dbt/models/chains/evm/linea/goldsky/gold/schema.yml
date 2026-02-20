@@ -3,6 +3,8 @@ version: 2
 models:
   # ============================================================================
   # GOLD LAYER - Final production data with legacy comparison tests
+  # Blocks read from Bronze (silver deprecated).
+  # Events and traces read from Silver (enrichment required).
   # ============================================================================
 
   - name: gold_linea_blocks
@@ -17,31 +19,140 @@ models:
           compare_model: ref('bronze_linea_blocks')
           name: gold_blocks_rowcount_matches_bronze
     columns:
+      # Block Identity (4)
       - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         tests:
           - relationships:
               to: ref('bronze_linea_blocks')
               field: block_number
               name: gold_blocks_fk_to_bronze
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      # Block Metrics (2)
+      - name: transaction_count
+        description: "Number of transactions included in the block"
+      - name: size
+        description: "Block size in bytes"
+      # Block Producer (1)
+      - name: miner
+        description: "Address that produced the block (normalized to lowercase)"
+      # Block Header Fields (3)
+      - name: mix_hash
+        description: "PoW mix hash (NULL-padded - not available for Linea)"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+      # Gas Economics (5)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block"
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block"
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in Wei (EIP-1559)"
+      - name: blob_gas_used
+        description: "Gas consumed by blob transactions (NULL-padded - not available for Linea)"
+        data_type: number(38,0)
+      - name: excess_blob_gas
+        description: "Excess blob gas above target (NULL-padded - not available for Linea)"
+        data_type: number(38,0)
+      # PoW/Consensus (5)
+      - name: difficulty
+        description: "Block difficulty value"
+      - name: total_difficulty
+        description: "Cumulative difficulty of all blocks up to and including this block (NULL-padded - not available for Linea)"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
+      - name: uncle_blocks
+        description: "Array of uncle block data (NULL-padded - not available for Linea)"
+        data_type: variant
+      - name: nonce
+        description: "Block nonce value"
+      # State Proofs (4)
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts (NULL-padded - not available for Linea)"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+      # Post-Merge / Modern EIPs (4)
+      - name: parent_beacon_block_root
+        description: "Root hash of the parent beacon chain block (NULL-padded - not available for Linea)"
+        data_type: varchar(16777216)
+      - name: withdrawals
+        description: "Array of validator withdrawals (NULL-padded - not available for Linea)"
+        data_type: variant
+      - name: withdrawals_root
+        description: "Merkle root of all withdrawals (NULL-padded - not available for Linea)"
+        data_type: varchar(16777216)
+      - name: requests_hash
+        description: "Hash of execution layer requests (NULL-padded - not available for Linea)"
+        data_type: varchar(16777216)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "Chain-specific metadata as VARIANT (NULL for Linea - no chain-specific block fields)"
+        data_type: variant
+      # Builder Enrichment (4)
+      - name: builder_name
+        description: "Block builder name (default 'Unknown' - no builder lookup for Linea)"
+        data_type: varchar(16777216)
+      - name: builder_censors
+        description: "Block builder censorship status (default 'Non-Censoring' - no builder lookup for Linea)"
+        data_type: varchar(16777216)
+      - name: builder_entity
+        description: "Block builder entity (default 'Unknown' - no builder lookup for Linea)"
+        data_type: varchar(16777216)
+      - name: builder_category
+        description: "Block builder category (default 'Block Proposer' - no builder lookup for Linea)"
+        data_type: varchar(16777216)
+      # Computed Metrics (1)
+      - name: block_burn
+        description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
+      # Chain Metadata (4)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: chain
+        description: "Chain name for filtering - always 'linea'"
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Linea"
+      - name: source_system
+        description: "Source system identifier - always 'goldsky'"
+      # Pipeline Metadata (3)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (carried forward from Bronze)"
+      - name: updated_at
+        description: "Timestamp when the record was last updated in Gold layer"
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields (carried forward from Bronze)"
 
   - name: gold_linea_transactions
-    description: "GOLD layer for Linea transactions - production-grade transactions ready for EVM unified layer stacking"
+    description: "GOLD layer for Linea transactions - production-grade transactions enriched with receipt data"
     config:
       materialized: incremental
       database: GOLD
       schema: LINEA
     tests:
-      # Data flow validation - gold reads from bronze (skips silver)
+      # Data flow validation - gold reads from silver (receipt enrichment required)
       - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_linea_transactions')
-          name: gold_transactions_rowcount_matches_bronze
+          compare_model: ref('silver_linea_transactions')
+          name: gold_transactions_rowcount_matches_silver
     columns:
       - name: transaction_hash
         tests:
           - relationships:
-              to: ref('bronze_linea_transactions')
+              to: ref('silver_linea_transactions')
               field: transaction_hash
-              name: gold_transactions_fk_to_bronze
+              name: gold_transactions_fk_to_silver
 
   - name: gold_linea_events
     description: "GOLD layer for Linea events - production-grade events ready for EVM unified layer stacking"
@@ -55,12 +166,60 @@ models:
           compare_model: ref('silver_linea_events')
           name: gold_events_rowcount_matches_silver
     columns:
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available"
-      - name: override_event_type
-        description: "Type identifier for the override"
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data"
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+      - name: topics
+        description: "Array of indexed event parameters"
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization (always FALSE for Goldsky)"
+      - name: origin_function_signature
+        description: "Function signature of the called method (always NULL - Goldsky does not provide) - SCHEMA ALIGNMENT ONLY"
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success (always NULL - Goldsky does not provide) - SCHEMA ALIGNMENT ONLY"
+      - name: topic_data
+        description: "Computed column - concatenation of topic_1, topic_2, topic_3 with 0x prefixes removed"
+      - name: tx_from_address
+        description: "Transaction sender address (enriched in Silver via join to transactions)"
+      - name: tx_to_address
+        description: "Transaction recipient address (enriched in Silver via join to transactions)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Linea - no chain-specific event data)"
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+      - name: chain
+        description: "Chain name for filtering - always 'linea'"
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Linea"
+      - name: source_system
+        description: "Source system identifier - always 'goldsky'"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (carried forward from Bronze)"
+      - name: updated_at
+        description: "Timestamp when the record was last updated in Gold layer"
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields (carried forward from Silver)"
 
   - name: gold_linea_traces
     description: "GOLD layer for Linea traces - production-grade traces ready for EVM unified layer stacking"
@@ -73,3 +232,7 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_linea_traces')
           name: gold_traces_rowcount_matches_silver
+    columns:
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Linea traces."
+        data_type: variant

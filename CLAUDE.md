@@ -9,6 +9,7 @@ This file provides guidance to Claude Code when working with the Artemis dbt rep
 - **NEVER run dbt commands with `--target prod`** - Only recommend production commands for manual user execution
 - **NEVER use relative paths in models** - Always use `{{ ref('model_name') }}` or `{{ source('source_name', 'table_name') }}`
 - **NEVER execute DROP or CREATE statements in Snowflake** - These DDL operations should only be performed by dbt or manually by the user. This includes `DROP TABLE`, `DROP VIEW`, `DROP SCHEMA`, `CREATE TABLE`, `CREATE VIEW`, `CREATE SCHEMA`, and all variants.
+- **NEVER put SQL comments (`--`) inside Jinja `{{ config() }}` blocks** - dbt parses these as Python function calls where `--` is invalid syntax. Use Jinja comments (`{# ... #}`) outside the config block instead.
 
 ## Repository Structure
 

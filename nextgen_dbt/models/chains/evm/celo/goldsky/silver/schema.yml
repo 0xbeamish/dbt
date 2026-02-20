@@ -5,7 +5,8 @@ models:
   # SILVER LAYER - Data flow validation
   # Transactions: ACTIVE (unions main Goldsky + L1 backup for corrected historical data)
   # Events: ACTIVE (enriches with tx_from/tx_to + unions epoch reward events)
-  # Blocks, traces: Skip silver layer (direct bronze -> gold)
+  # Traces: ACTIVE (enriches with tx_from/tx_to from transactions - Goldsky traces need this)
+  # Blocks: Skip silver layer (direct bronze -> gold)
   # ============================================================================
 
   - name: silver_celo_blocks
@@ -54,6 +55,21 @@ models:
               name: silver_events_event_index_not_null
 
   - name: silver_celo_traces
-    description: "SILVER layer for Celo traces - DEPRECATED (disabled)"
+    description: "SILVER layer for Celo traces - LEFT JOIN with transactions for tx_from/tx_to address enrichment (Goldsky traces do not include tx addresses)"
     config:
-      enabled: false
+      materialized: incremental
+      database: SILVER
+      schema: CELO
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, trace_index]
+          name: silver_traces_unique_pk
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              name: silver_traces_tx_hash_not_null
+      - name: trace_index
+        tests:
+          - not_null:
+              name: silver_traces_trace_index_not_null

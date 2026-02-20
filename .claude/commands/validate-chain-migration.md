@@ -131,60 +131,182 @@ SHOW TABLES LIKE 'raw_<chain>%' IN LANDING_DATABASE.PROD_LANDING;
 SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>%';
 ```
 
-### Step 2.2: Compare Source Schema to RAW Layer
+### Step 2.2: RAW vs Upstream Column Validation (CRITICAL)
 
-**Verify RAW layer extracts all source columns correctly. Approach differs by provider:**
+**For each asset (blocks, transactions, events, traces), verify that every column in the upstream source exists in the RAW model AND every column in the RAW model exists in the upstream source.**
 
-**Flipside / Dune:** (structured tables — use DESCRIBE)
+This prevents two failure modes:
+- **Missing columns**: Source has data the RAW model doesn't extract (silent data loss)
+- **Phantom columns**: RAW model references columns that don't exist upstream (returns NULL silently for Goldsky, errors for Flipside/Dune)
+
+#### Step 2.2.1: Get Upstream Columns
+
+**Flipside** (structured tables):
 ```sql
--- Flipside example:
-DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_blocks;
-DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_transactions;
-DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_event_logs;
-DESCRIBE TABLE <CHAIN>_FLIPSIDE.CORE.fact_traces;
-
--- Dune example (check sources.yml for actual paths):
-DESCRIBE TABLE <DB>.<SCHEMA>.blocks;
-DESCRIBE TABLE <DB>.<SCHEMA>.transactions;
-DESCRIBE TABLE <DB>.<SCHEMA>.logs;
-DESCRIBE TABLE <DB>.<SCHEMA>.traces;
+-- Get upstream column names for each asset
+SELECT column_name, data_type
+FROM <CHAIN>_FLIPSIDE.INFORMATION_SCHEMA.COLUMNS
+WHERE table_schema = 'CORE'
+  AND table_name IN ('FACT_BLOCKS', 'FACT_TRANSACTIONS', 'FACT_EVENT_LOGS', 'FACT_TRACES')
+ORDER BY table_name, ordinal_position;
 ```
 
-**Goldsky:** (parquet sources — single VARIANT column, inspect JSON keys)
+**Dune** (structured tables — check sources.yml for DB/schema):
 ```sql
--- Sample a row to see available keys:
-SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet LIMIT 1;
-SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_transactions_parquet LIMIT 1;
-SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_logs_parquet LIMIT 1;
-SELECT parquet_raw FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_traces_parquet LIMIT 1;
+-- Get upstream column names (DB and schema vary per chain — read sources.yml first)
+SELECT column_name, data_type
+FROM <DB>.INFORMATION_SCHEMA.COLUMNS
+WHERE table_schema = '<SCHEMA>'
+  AND table_name IN ('BLOCKS', 'TRANSACTIONS', 'LOGS', 'TRACES')
+ORDER BY table_name, ordinal_position;
 ```
 
-**Compare against RAW layer SQL:**
-- Every column/key in source should be in RAW layer
-- NO transformations in RAW (only type casting / parquet extraction)
-- NO NULL padding in RAW layer — if source lacks columns, they should be omitted
+**Goldsky** (parquet VARIANT — sample JSON keys):
+```sql
+-- Get actual parquet keys for each asset
+-- IMPORTANT: Sample multiple rows — some keys may be NULL/absent in some rows
+SELECT DISTINCT f.key
+FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet,
+     LATERAL FLATTEN(input => parquet_raw) f
+WHERE parquet_raw IS NOT NULL
+LIMIT 100;
+
+-- Repeat for transactions, logs, traces:
+-- raw_<chain>_transactions_parquet
+-- raw_<chain>_logs_parquet
+-- raw_<chain>_traces_parquet
+```
+
+**GOTCHA (Goldsky phantom columns):** `parquet_raw:nonexistent_key` silently returns NULL. The LATERAL FLATTEN approach above shows only keys that ACTUALLY exist in the data. Always use this to verify — never trust that a key exists just because another chain has it.
+
+#### Step 2.2.2: Get RAW Model Columns
+
+**Parse the RAW SQL model to extract what columns it selects:**
+
+```bash
+# For Flipside/Dune RAW models — extract column aliases from "as <column>" pattern
+grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | sort
+
+# For Goldsky RAW models — extract parquet keys from "parquet_raw:<key>" pattern
+grep -oP 'parquet_raw:(\w+)' nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | \
+  sed 's/parquet_raw://' | sort
+```
+
+**Repeat for all 4 assets:** blocks, transactions, events, traces.
+
+#### Step 2.2.3: Compare and Report
+
+**For each asset, produce a comparison report:**
+
+```
+=== RAW vs Upstream: <chain> <asset> (<provider>) ===
+
+Upstream columns: 28
+RAW model columns: 26
+
+IN UPSTREAM, MISSING FROM RAW (potential data loss):
+  - withdrawals_root
+  - state_root
+
+IN RAW, NOT IN UPSTREAM (phantom columns / will be NULL):
+  (none)
+
+MATCHED: 26/28 columns
+```
+
+**Resolution rules:**
+
+| Finding | Action |
+|---------|--------|
+| Column in upstream but NOT in RAW | Add to RAW model (extract with type casting) |
+| Column in RAW but NOT in upstream (Flipside/Dune) | Remove from RAW — will cause compile error |
+| Column in RAW but NOT in upstream (Goldsky) | Remove from RAW — silently returns NULL (phantom column) |
+| Column in RAW with wrong type | Fix type casting in RAW model |
+
+**Acceptable exceptions:**
+- `ingested_at`, `updated_at` are added by RAW models (not in upstream)
+- Flipside audit columns (`inserted_timestamp`, `modified_timestamp`) may be in upstream but intentionally excluded if not needed
+- Goldsky `_FIVETRAN_SYNCED` or `parquet_filename` are metadata columns that can be skipped
+
+#### Step 2.2.4: Validate No Transformations in RAW
+
+**RAW must be extraction-only. Check for forbidden patterns:**
+
+```bash
+# NULL padding (FORBIDDEN in RAW — must be in Bronze)
+grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/*.sql
+
+# LOWER() normalization (FORBIDDEN in RAW — must be in Bronze)
+grep -in "lower(" nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/*.sql
+
+# Computed columns (FORBIDDEN in RAW — must be in Bronze)
+grep -n "::date as\|* 1e9\|md5(\|concat_ws" nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/*.sql
+
+# Column renames that change semantics (review manually)
+# Type casting "x::type as x" is OK. Renaming "x as y" where x != y needs Bronze.
+```
+
+**If ANY of the above return results, FAIL and fix:**
+- Move NULL padding to Bronze
+- Move LOWER() to Bronze
+- Move computed columns to Bronze
+- Move semantic renames to Bronze (keep source column names in RAW)
 
 ### Step 2.3: Cross-Chain RAW Schema Comparison
 
-**Compare RAW schemas across chains with the same provider:**
+**Compare RAW schemas across chains with the same provider to catch missing columns:**
 
 ```bash
 # Identify reference chain for this provider
-# Flipside → Ethereum, Dune → Kaia, Goldsky → Plasma or Abstract
+# Flipside → Ethereum, Dune → Kaia, Goldsky → Ink or Abstract
 
 # Compare column lists (works for any provider)
-diff <(grep "as " nextgen_dbt/models/chains/evm/<reference_chain>/<provider>/raw/raw_<reference>_blocks.sql | sort) \
-     <(grep "as " nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | sort)
+diff <(grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<reference_chain>/<provider>/raw/raw_<reference>_blocks.sql | sort) \
+     <(grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | sort)
+
+# Repeat for transactions, events, traces
 ```
 
 **Expected differences:**
-- Chain-specific columns may differ (e.g., Beacon chain columns for non-Ethereum)
+- Chain-specific columns may differ (e.g., Beacon chain columns only for Ethereum, blob columns only for EIP-4844 chains)
 - Goldsky chains may have different parquet keys depending on the chain's VM
-- Document any differences in schema.yml
+- **Every difference must be documented** in schema.yml with a comment explaining why
 
 **CRITICAL:** RAW should NOT have NULL padding. If source lacks a column, either:
 1. Omit it from RAW (preferred)
 2. NULL-pad in Bronze with clear documentation
+
+### Step 2.4: Automated Validation Query (Flipside/Dune only)
+
+**For structured providers, run this SQL to auto-detect column mismatches:**
+
+```sql
+-- Compare upstream columns vs RAW model output (after compiling and running in dev)
+-- Step 1: Get upstream columns
+WITH upstream AS (
+    SELECT lower(column_name) as col
+    FROM <UPSTREAM_DB>.INFORMATION_SCHEMA.COLUMNS
+    WHERE table_schema = '<SCHEMA>' AND table_name = '<TABLE>'
+),
+-- Step 2: Get RAW model output columns
+raw_model AS (
+    SELECT lower(column_name) as col
+    FROM RAW.INFORMATION_SCHEMA.COLUMNS
+    WHERE table_schema = '<CHAIN>' AND table_name = 'RAW_<CHAIN>_<ASSET>'
+)
+-- Step 3: Find mismatches
+SELECT
+    'IN_UPSTREAM_NOT_IN_RAW' as status, u.col
+FROM upstream u LEFT JOIN raw_model r ON u.col = r.col WHERE r.col IS NULL
+UNION ALL
+SELECT
+    'IN_RAW_NOT_IN_UPSTREAM' as status, r.col
+FROM raw_model r LEFT JOIN upstream u ON r.col = u.col WHERE u.col IS NULL
+    AND r.col NOT IN ('ingested_at', 'updated_at')  -- exclude audit columns
+ORDER BY status, col;
+```
+
+**Expected result:** Empty result set = all columns match. Any rows indicate mismatches to investigate.
 
 ---
 
@@ -195,6 +317,8 @@ diff <(grep "as " nextgen_dbt/models/chains/evm/<reference_chain>/<provider>/raw
 This phase validates that the migration follows medallion architecture rules. These rules are NON-NEGOTIABLE.
 
 ### Step 2.5.1: RAW Layer - Check for Forbidden Patterns
+
+**If already completed in Step 2.2.4, skip this step.**
 
 **Scan RAW files for violations:**
 
@@ -301,7 +425,7 @@ grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
 | **Row hashing** | All tables | `md5(concat_ws('|', ...))` on mutable fields |
 | **Chain metadata** | All tables | Cross join to `gold_chains_metadata` |
 | **Column renaming** | Various | `tx_hash` → `transaction_hash`, etc. |
-| **Override columns** | Events only | `has_override` (`FALSE`), `override_event_type`, `override_decoded_log` |
+| **additional_chain_metadata** | All tables | VARIANT column for chain-specific data (NULL for most chains/assets) |
 
 **Search for missing transformations:**
 
@@ -316,67 +440,37 @@ grep -L "block_date" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
 grep "gas_price" nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/bronze_<chain>_transactions.sql
 ```
 
-### Step 3.2: Override Pattern Validation
+### Step 3.2: `additional_chain_metadata` Validation
 
-**Two override patterns exist.** Identify which (if any) applies to this chain, then validate correctness.
-
-#### Step 3.2.1: Identify Override Pattern
+**Verify `additional_chain_metadata` VARIANT column is present in all four asset types:**
 
 ```bash
-# Find any Bronze model that constructs override_decoded_log (excludes the regular events placeholder)
-grep -l "override_decoded_log" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql | grep -v "_events.sql"
+grep -n "additional_chain_metadata" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+```
 
-# Check Silver layer for tack-in (UNION ALL) or enrichment (LEFT JOIN) patterns
-grep -n "UNION ALL\|LEFT JOIN" \
+**Expected:** Each Bronze model has `null::variant as additional_chain_metadata` (most chains) or an `object_construct_keep_null(...)` expression (chains with L1 fees, decoded events, etc.).
+
+#### Step 3.2.1: Verify Enrichment Pattern (if applicable)
+
+**If Silver is active for events (Goldsky chains), check if `additional_chain_metadata` is enriched:**
+
+```bash
+# Check Silver events for additional_chain_metadata construction
+grep -A 5 "additional_chain_metadata" \
   nextgen_dbt/models/chains/evm/<chain>/*/silver/silver_<chain>_events.sql 2>/dev/null
 ```
 
-**Classification:**
+**Reference:** Tempo Silver events pack TIP-20 decoded data into `additional_chain_metadata:decoded_event_data`.
 
-| Pattern | Indicators | When to use |
-|---------|-----------|-------------|
-| **None** | No extra Bronze models produce `override_decoded_log`; columns are FALSE/NULL throughout | Most chains — no pre-decoded or supplementary event data |
-| **Tack-in (UNION ALL)** | Bronze has models that create complete synthetic event rows with `has_override = TRUE`; Silver UNIONs them with regular events | Data represents rows missing from the source (genesis balances, historical backfills, L1 snapshots) |
-| **Enrichment (LEFT JOIN)** | Bronze has models that produce `override_decoded_log` for existing events; Silver LEFT JOINs them to events | Chain provides pre-decoded data in a separate source that would otherwise require UDF decoding |
+#### Step 3.2.2: Validate Hash Computation
 
-#### Step 3.2.2: Validate `has_override` Uses FALSE (Not NULL)
+**If Silver enriches `additional_chain_metadata`, verify hash uses `source_row_hash` chaining (NOT VARIANT serialization):**
 
 ```bash
-# Check Bronze regular events — must use FALSE, not NULL
-grep -n "has_override" nextgen_dbt/models/chains/evm/<chain>/*/bronze/bronze_<chain>_events.sql
-```
-
-**Expected:** `FALSE as has_override` (NOT `null::boolean as has_override`)
-
-#### Step 3.2.3: Validate `override_decoded_log` Uses Flat JSON
-
-**If the chain has override models (identified in Step 3.2.1), check the JSON structure:**
-
-```bash
-# Find where override_decoded_log is constructed (in any Bronze model except regular events)
-grep -l "override_decoded_log" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql | grep -v "_events.sql" | \
-  xargs grep -A 5 "object_construct" 2>/dev/null
-```
-
-**Flat JSON rule:** Keys must match what the UDF would produce for that event type.
-
-| Event Type | Required Keys | Wrong Keys |
-|------------|--------------|------------|
-| Transfer (ERC-20/TIP-20) | `from`, `to`, `value` | `sender`/`recipient`/`amount`, nested `decoded_flat` |
-| Approval | `owner`, `spender`, `value` | Non-standard names |
-
-#### Step 3.2.4: Validate Hash Computation (Enrichment Pattern Only)
-
-**If enrichment pattern is used, verify Silver hash uses `source_row_hash` chaining:**
-
-```bash
-# Check Silver events hash computation
 grep -A 10 "source_row_hash" nextgen_dbt/models/chains/evm/<chain>/*/silver/silver_<chain>_events.sql
 ```
 
-**Expected:** Uses the upstream model's `source_row_hash` for hash chaining (NOT `override_decoded_log::varchar`)
-
-**Why:** Serializing VARIANT to VARCHAR for hashing is a performance tax on large tables. Hash-chaining the upstream `source_row_hash` is equivalent and avoids JSON serialization.
+**Expected:** Uses the upstream model's `source_row_hash` for hash chaining. Avoid `additional_chain_metadata::varchar` (expensive JSON serialization).
 
 ### Step 3.3: Cross-Chain Bronze Schema Comparison
 
@@ -518,9 +612,7 @@ ls nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
 | `transaction_hash` | "Unique 66-character identifier..." |
 | `artemis_chain_id` | "Immutable Artemis chain ID..." |
 | `source_row_hash` | "MD5 hash of mutable/correctable content fields..." |
-| `has_override` (events) | "Boolean indicating if decoded/enriched data is available..." |
-| `override_event_type` (events) | "Type identifier for the override..." |
-| `override_decoded_log` (events) | "JSON containing the decoded/enriched data..." |
+| `additional_chain_metadata` | "VARIANT column for chain-specific data (NULL for most chains/assets)" |
 
 ### Step 6.3: Chain-Specific Documentation
 

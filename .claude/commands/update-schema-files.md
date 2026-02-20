@@ -25,8 +25,9 @@ Update or create schema.yml files to match actual model columns for a specified 
 
 1. **Locate chain directory:**
    ```
-   nextgen_dbt/models/chains/evm/<chain_name>/flipside/
+   nextgen_dbt/models/chains/evm/<chain_name>/<provider>/
    ```
+   Where `<provider>` is one of: `flipside`, `goldsky`, or `dune`. Auto-detect by checking which provider directory exists.
 
 2. **Identify tiers to process:**
    - If tier argument provided: process only that tier
@@ -208,10 +209,8 @@ When creating new schema.yml files, use Ethereum as reference for:
 - updated_at
 - source_row_hash
 
-# Events-only override columns (for decoded/enriched data):
-- has_override
-- override_event_type
-- override_decoded_log
+# All assets - chain-specific data (VARIANT, NULL for most):
+- additional_chain_metadata
 ```
 
 ## Chain-Specific Notes
@@ -222,7 +221,7 @@ When creating new schema.yml files, use Ethereum as reference for:
 - `fallback_price`: Only for chains with genesis transactions (Ethereum)
 - `builder_*` columns: Only enriched for Ethereum, placeholder values for others
 - Beacon chain columns: Only for Ethereum post-merge
-- **Override columns (events only):** `has_override` (`FALSE`, not `NULL`), `override_event_type`, `override_decoded_log` — placeholders in Bronze for most chains. Two patterns populate them: **Enrichment** (Silver LEFT JOIN, e.g., Tempo TIP-20) and **Synthetic Events** (Bronze genesis models with `has_override=TRUE`, e.g., Optimism genesis stablecoins)
+- **`additional_chain_metadata`**: VARIANT column present in ALL asset types. NULL for most chains/assets. Used for L1 fees, blobs, decoded event data (e.g., Tempo TIP-20), consensus data. Access via path notation: `additional_chain_metadata:decoded_event_data:event_type::varchar`
 
 ### When adding descriptions:
 1. First check if Ethereum has the same column - copy description

@@ -23,12 +23,12 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
+      - name: transaction_count
+        description: "Number of transactions included in the block (renamed from tx_count)"
+        data_type: number(18,0)
       - name: network
         description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
         data_type: varchar(16)
-      - name: tx_count
-        description: "Number of transactions included in the block"
-        data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
@@ -61,6 +61,9 @@ models:
         data_type: number(38,0)
       - name: difficulty
         description: "Mining difficulty at block production time"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty from genesis to this block"
         data_type: number(38,0)
       - name: sha3_uncles
         description: "Keccak-256 hash of uncle blocks list"
@@ -95,9 +98,12 @@ models:
       - name: requests_hash
         description: "Typically NULL for BSC (no Prague upgrade)"
         data_type: varchar(16777216)
-      - name: fact_blocks_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_blocks_id)"
         data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for BSC - no chain-specific block fields)"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -106,18 +112,6 @@ models:
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: builder_name
-        description: "Default 'Unknown' - BSC does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Default 'Non-Censoring' - BSC does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Default 'Unknown' - BSC does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Default 'Block Proposer' - BSC does not have MEV builder tags like Ethereum"
         data_type: varchar(16777216)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (BNB burned in block)"
@@ -217,26 +211,11 @@ models:
       - name: max_priority_fee_per_gas
         description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18)"
         data_type: float
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes - typically NULL for BSC"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit - typically NULL for BSC"
-        data_type: float
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions - typically NULL for BSC"
-        data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit - typically NULL for BSC"
-        data_type: float
       - name: y_parity
         description: "Y coordinate parity for signature recovery (EIP-2098)"
         data_type: number(38,0)
       - name: access_list
         description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: authorization_list
-        description: "NULL-padded - BSC does not support EIP-7702 authorization entries"
         data_type: variant
       - name: r
         description: "R component of ECDSA signature (32 bytes)"
@@ -247,17 +226,11 @@ models:
       - name: v
         description: "Recovery identifier for ECDSA signature"
         data_type: number(38,0)
-      - name: fact_transactions_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_transactions_id)"
         data_type: varchar(32)
-      - name: fallback_price
-        description: "Always NULL - BSC does not have genesis transactions requiring fallback prices"
-        data_type: float
-      - name: l1_fee
-        description: "Always NULL - BSC is an L1 chain with no L1 fee component"
-        data_type: float
-      - name: l1_transaction_metadata
-        description: "Always NULL - BSC is an L1 chain with no L1 transaction metadata"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (BSC: blobs.blob_versioned_hashes, blobs.max_fee_per_blob_gas, blobs.blob_gas_used, blobs.blob_gas_price)"
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
@@ -345,8 +318,8 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_event_logs_id)"
         data_type: varchar(32)
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
@@ -372,14 +345,8 @@ models:
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection"
         data_type: varchar(32)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder in Bronze)"
-        data_type: varchar
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific event metadata. NULL for BSC — no chain-specific event fields exist."
         data_type: variant
 
   - name: bronze_bsc_traces
@@ -470,9 +437,12 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: fact_traces_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from source system (Flipside fact_traces_id)"
         data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for BSC traces (no chain-specific trace data)."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)

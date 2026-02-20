@@ -22,8 +22,9 @@
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 
 
--- Column order matches Flipside fact_transactions schema
+-- Column order matches Flipside AVALANCHE_FLIPSIDE.CORE.FACT_TRANSACTIONS schema exactly
 -- Explicit type casting to enforce schema contract from Flipside
+-- RAW layer: 1:1 copy of source - no NULL padding or column additions
 select
     block_number::number(38,0) as block_number,
     block_timestamp::timestamp_ntz(9) as block_timestamp,
@@ -48,14 +49,8 @@ select
     cumulative_gas_used::number(38,0) as cumulative_gas_used,
     max_fee_per_gas::float as max_fee_per_gas,
     max_priority_fee_per_gas::float as max_priority_fee_per_gas,
-    -- EIP-4844 blob columns - NULL for Avalanche (not supported)
-    null::variant as blob_versioned_hashes,
-    null::float as max_fee_per_blob_gas,
-    null::varchar(16777216) as blob_gas_used,
-    null::float as blob_gas_price,
     y_parity::number(38,0) as y_parity,
     access_list::variant as access_list,
-    null::variant as authorization_list,  -- Avalanche does not have EIP-7702
     r::varchar(16777216) as r,
     s::varchar(16777216) as s,
     v::number(38,0) as v,

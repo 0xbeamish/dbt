@@ -38,7 +38,7 @@ with source_data as (
         parquet_raw:block_hash::varchar(16777216) as block_hash,
         parquet_raw:block_number::number(38,0) as block_number,
         parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
-        parquet_raw:contract_address::varchar(16777216) as contract_address,
+        parquet_raw:address::varchar(16777216) as address,  -- Celo uses 'address', not 'contract_address'
         parquet_raw:data::varchar(16777216) as data,
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         parquet_raw:log_index::number(38,0) as log_index,

@@ -41,7 +41,8 @@ select
     TX_FROM_HEX::varchar(16777216) as TX_FROM_HEX,
     TX_TO::varchar(16777216) as TX_TO,
     TX_TO_HEX::varchar(16777216) as TX_TO_HEX,
-    SUB_TRACES::number(18,0) as SUB_TRACES,
+    -- FIX P3-4: Upstream is NUMBER(19,0) — match precision to avoid narrowing
+    SUB_TRACES::number(19,0) as SUB_TRACES,
     ERROR::varchar(16777216) as ERROR,
     TX_SUCCESS::boolean as TX_SUCCESS,
     TX_HASH::varchar(16777216) as TX_HASH,

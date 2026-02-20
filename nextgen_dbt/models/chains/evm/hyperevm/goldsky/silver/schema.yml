@@ -113,6 +113,10 @@ models:
         description: "Transaction sender address (enriched from transactions)"
       - name: tx_to_address
         description: "Transaction recipient address (enriched from transactions)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky internal ID, passed through from Bronze)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for HyperEVM, passed through from Bronze)"
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships"
       - name: chain
@@ -127,12 +131,6 @@ models:
         description: "MD5 hash including Bronze hash + tx addresses"
       - name: updated_at
         description: "Timestamp when the record was last updated"
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (passed through from Bronze)"
-      - name: override_event_type
-        description: "Type identifier for the override (passed through from Bronze)"
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (passed through from Bronze)"
 
   - name: silver_hyperevm_traces
     description: "SILVER layer for HyperEVM traces - enriched with tx_from/tx_to from transactions"
@@ -202,6 +200,12 @@ models:
         description: "Revert reason (NULL for Goldsky)"
       - name: tx_succeeded
         description: "Transaction success status (enriched from transactions)"
+      - name: source_unique_id
+        description: "Unique identifier from source system (Goldsky internal id, passed through from Bronze)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for HyperEVM traces (passed through from Bronze)."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships"
       - name: chain

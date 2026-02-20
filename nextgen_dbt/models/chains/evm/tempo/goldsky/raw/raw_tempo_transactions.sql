@@ -52,11 +52,15 @@ with source_data as (
         parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
         parquet_raw:receipt_cumulative_gas_used::varchar(16777216) as receipt_cumulative_gas_used,  -- Keep as string in RAW
         parquet_raw:receipt_gas_used::varchar(16777216) as receipt_gas_used,  -- Keep as string in RAW
-        parquet_raw:receipt_contract_address::varchar(16777216) as receipt_contract_address,
+        parquet_raw:receipt_contract_address::varchar(16777216) as receipt_contract_address,  -- Sparse but exists
         parquet_raw:receipt_status::varchar(16777216) as receipt_status,
         parquet_raw:receipt_effective_gas_price::varchar(16777216) as receipt_effective_gas_price,  -- Keep as string in RAW
-        parquet_raw:receipt_root_hash::varchar(16777216) as receipt_root_hash,
-        parquet_raw:blob_versioned_hashes::varchar(16777216) as blob_versioned_hashes,
+        -- L1 fee fields (present in Goldsky parquet; empty for Tempo L1)
+        parquet_raw:receipt_l1_fee::varchar(16777216) as receipt_l1_fee,
+        parquet_raw:receipt_l1_gas_used::varchar(16777216) as receipt_l1_gas_used,
+        parquet_raw:receipt_l1_blob_base_fee::varchar(16777216) as receipt_l1_blob_base_fee,
+        parquet_raw:receipt_l1_fee_scalar::varchar(16777216) as receipt_l1_fee_scalar,
+        parquet_raw:receipt_l1_gas_price::varchar(16777216) as receipt_l1_gas_price,
         parquet_raw:max_fee_per_blob_gas::varchar(16777216) as max_fee_per_blob_gas,  -- Keep as string in RAW, may be empty
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)

@@ -22,8 +22,9 @@
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 
 
--- Column order matches Flipside fact_blocks schema
+-- Column order matches Flipside BSC_FLIPSIDE.CORE.FACT_BLOCKS schema exactly
 -- Explicit type casting to enforce schema contract from Flipside
+-- RAW layer: 1:1 copy of source - no NULL padding or column additions
 select
     block_number::number(38,0) as block_number,
     block_hash::varchar(16777216) as block_hash,
@@ -41,6 +42,7 @@ select
     blob_gas_used::number(38,0) as blob_gas_used,
     excess_blob_gas::number(38,0) as excess_blob_gas,
     difficulty::number(38,0) as difficulty,
+    total_difficulty::number(38,0) as total_difficulty,
     sha3_uncles::varchar(16777216) as sha3_uncles,
     uncle_blocks::variant as uncle_blocks,
     nonce::number(38,0) as nonce,
@@ -48,6 +50,7 @@ select
     state_root::varchar(16777216) as state_root,
     transactions_root::varchar(16777216) as transactions_root,
     logs_bloom::varchar(16777216) as logs_bloom,
+    milli_timestamp::number(38,0) as milli_timestamp,
     parent_beacon_block_root::varchar(16777216) as parent_beacon_block_root,
     withdrawals::variant as withdrawals,
     withdrawals_root::varchar(16777216) as withdrawals_root,

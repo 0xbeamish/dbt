@@ -1,0 +1,275 @@
+# NextGen God PR — Validation Log
+
+**PR:** #3079 (`akhil/nextgen-god-branch`)
+**Started:** 2026-02-18
+
+Flagged items from chain-by-chain validation. Each entry points to the relevant validation report for full context.
+
+---
+
+## Global Issues
+
+| Sev | Issue | Affected | Status |
+|-----|-------|----------|--------|
+| P0 | `fact_evm_events.sql` selects stale `has_override`/`override_event_type`/`override_decoded_log` instead of `additional_chain_metadata` | All chains (unified layer) | Mitigated — unified models disabled |
+| ~~P0~~ P2 | Arbitrum `l1_fee` NULL — resolved. Nitro embeds L1 cost in `tx_fee`; no separate `l1_fee` exists upstream. **Web-verified**: Arbitrum receipts have `gasUsedForL1` but no `l1_fee` ([Arbitrum RPC docs](https://docs.arbitrum.io/build-decentralized-apps/arbitrum-vs-ethereum/rpc-methods)); OP Stack receipts have separate `l1Fee` ([Chainstack docs](https://docs.chainstack.com/reference/optimism-gettransactionreceipt)). | Arbitrum | Resolved |
+| ~~P2 (Decision)~~ | **L1 chains packing `l1_settlement_data` with all-NULL fields.** **Resolved.** Convention established: if the key exists in the upstream parquet, pack it into `additional_chain_metadata` regardless of value. Snowflake LATERAL FLATTEN confirmed all Goldsky L1 chains (Berachain, Plasma, HyperEVM, Tempo, Story) have L1 fee keys in parquet (always empty strings). All now consistently pack `l1_settlement_data` + `blobs`. Only omit keys that are hardcoded nulls for fields NOT in the source (e.g., Celo `gateway_fee_recipient`). Story updated to match. Linea (ZK rollup, same empty keys) also updated. | All Goldsky chains | Resolved |
+| P2 (Decision) | **Audit hash fields for unnecessary NULL padding.** Some chains include always-NULL fields in `source_row_hash` computation (e.g., L1 fee fields that are always empty for L1 chains, phantom columns). These contribute empty-string coalesces that add no change-detection value and may mask real changes behind hash collisions. **Need global audit:** verify every field in every chain's hash is actually mutable/non-null for that chain. | All chains | Open |
+
+## Linea
+
+**Report:** [`linea_migration_validation_report.md`](linea_migration_validation_report.md)
+**Status:** DISABLED
+
+| Sev | Issue |
+|-----|-------|
+| P1 | **All models disabled.** Legacy receipt pipeline uses separate receipts parquet + Silver JOIN. Goldsky now provides receipt data directly in the standard transactions parquet. Must revisit and reconfigure pipeline to use upstream data and simplify (remove receipts models, deprecate Silver for txns, compute tx_fee at Bronze). |
+| P2 (Info) | L1 fee NULL — architecturally correct. Linea (ZK rollup) embeds L1 costs in gas price; no separate `l1_fee` receipt field exists. **Web-verified** against [Linea gas docs](https://docs.linea.build/developers/guides/gas/gas-on-linea). Same pattern as Arbitrum Nitro. |
+| P2 (Info) | **`l1_settlement_data` + `blobs` domains added.** Snowflake LATERAL FLATTEN confirmed Linea parquet has 5 L1 fee keys + `max_fee_per_blob_gas` (all empty strings). Per convention (pack if key exists upstream), added `l1_settlement_data` + `blobs` to Bronze, L1 fee fields to RAW. **Fixed.** |
+
+## Arbitrum
+
+**Report:** [`arbitrum_migration_validation_report.md`](arbitrum_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P1 | **Metrics fee decomposition gap (3 components).** Legacy `ez_arbitrum_metrics` fee section depends on specialty sources not in nextgen medallion: **(1) Timeboost auction fees** — decoded `AuctionResolved` events at `0x5fcb...`; nextgen has `timeboosted` boolean per-tx but not auction amounts. **(2) L1 data cost** — Ethereum L1 observation of batch poster contracts `0x1c47...`/`0x4c6f...`; nextgen has `gas_used_for_l1` per-tx (±30% vs legacy daily). **(3) USD prices** — expected gap, metrics layer concern. Without (1) and (2): `fees_native`, `treasury_fee_allocation`, `l1_fee_allocation` cannot be reproduced. Core pipeline correct; metrics layer must solve. |
+| P2 (Info) | **No true data gaps.** All 50+ staging + 22 projects legacy models traced to ultimate sources — all are derivations of data already in Gold (events, traces, transactions). No early stitching needed. Bottleneck for metrics parity is decoded events layer, not core pipeline. |
+
+## Optimism
+
+**Report:** [`optimism_migration_validation_report.md`](optimism_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Info) | **No true data gaps.** All ~40 staging + 25 projects legacy models traced — all derivations. Only genesis stablecoin transfers (already stitched in Silver) were a true gap. Bottleneck for metrics parity is decoded events layer. |
+| P2 (Doc) | Gold transactions comment says "NULL for L1 chains" — should note also NULL for Arbitrum Nitro/Linea ZK L2s. **Fixed.** |
+| P2 (Doc) | 4 stale `override_decoded_log` references in RAW/Bronze schema.yml. **Fixed.** |
+| P2 (Doc) | Bronze `additional_chain_metadata` schema.yml used flat `l1.` prefix instead of domain structure. **Fixed.** |
+| P2 (Info) | Legacy `fact_optimism_l1_data_cost.sql` **superseded** — nextgen has per-tx `l1_fee` natively from OP Stack receipts. |
+
+## Berachain
+
+**Report:** [`berachain_migration_validation_report.md`](berachain_migration_validation_report.md)
+**Status:** PASS (validation) · DISABLED (models `enabled: false` — not yet deployed to production)
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Info) | **No true data gaps.** All 5 legacy specialty models (decoded events, token transfers, DEX volumes, metrics, supply) are derivations of data already in Gold. No tack-in files, no genesis data. |
+| P2 (Doc) | Bronze transactions schema.yml missing `additional_chain_metadata` column documentation (events has it). **Fixed.** |
+| ~~P2 (Info)~~ | ~~**Goldsky L1 `l1_settlement_data` inconsistency.**~~ Resolved. Convention established: pack if key exists in parquet. Berachain correctly packs; Story updated to match. All Goldsky L1 chains now consistent. |
+
+## Avalanche
+
+**Report:** [`avalanche_migration_validation_report.md`](avalanche_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Doc) | **RAW blocks schema.yml drift.** 6 columns in SQL not documented (`total_difficulty`, C-Chain fields, `updated_at`). 3 phantom columns in schema.yml not in SQL (`withdrawals`, `withdrawals_root`, `requests_hash`). |
+| P2 (Info) | **No true data gaps.** All ~44 legacy models traced — all derivations of data already in Gold. No genesis tack-ins. Bottleneck for metrics parity is decoded events layer. |
+
+## Abstract
+
+**Report:** [`abstract_migration_validation_report.md`](abstract_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P1 | **Metrics gap.** Legacy `ez_abstract_metrics` depends on decoded events and fundamental metrics not in nextgen. Core pipeline correct; metrics layer must solve. |
+| P2 (Info) | **No traces.** Goldsky does not provide traces parquet for Abstract. `fact_types` correctly excludes traces. |
+| P2 (Info) | **ZKsync L1 fees available.** Unlike Linea (ZK rollup, no L1 fee fields), Abstract (ZK Stack) has `receipt_l1_fee` etc. from Goldsky — correctly packed into `l1_settlement_data` domain. |
+| P2 (Info) | **`receipt_root_hash` phantom removed.** Snowflake LATERAL FLATTEN confirmed `receipt_root_hash` does NOT exist in Abstract parquet (verified 2026-02). Was extracted at RAW and packed into `receipt_metadata` domain at Bronze. Removed from both RAW extraction and Bronze packing per convention (only pack keys that exist upstream). **Fixed.** |
+
+## BSC (BNB Smart Chain)
+
+**Report:** [`bsc_migration_validation_report.md`](bsc_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P1 | **Metrics gap.** Legacy `ez_bsc_metrics` + 5 other metric models depend on decoded events and specialty models not in nextgen. Core pipeline correct; metrics layer must solve. |
+| P2 (Info) | **Heavy specialty model set.** ~35 staging + ~12 project legacy models — one of the largest. All derivations of Gold data. No early stitching needed. |
+| P2 (Info) | **Blob fields mostly NULL.** BSC gained EIP-4844 via Haber fork (June 2024); blob fields are NULL for pre-Haber blocks. Correct behavior. |
+
+## Gnosis
+
+**Report:** [`gnosis_migration_validation_report.md`](gnosis_migration_validation_report.md)
+**Status:** PASS (validation) · DISABLED (models `enabled: false` — Flipside dropped data source)
+
+| Sev | Issue |
+|-----|-------|
+| P1 | **All models disabled.** Flipside dropped Gnosis data source ("rugpulled"). Pipeline code validated but cannot execute without upstream data. Must find alternative provider (Goldsky, Dune) to re-enable. Disabled in both directory config (`+enabled: false`) and CTE evm_chains var. |
+| P2 (Info) | **Heavy specialty model set.** ~28 legacy models across 6 project areas (Balancer V2, Aave V3, Spark, Chainlink, Gnosis Pay, core metrics). All derivations of Gold data. No early stitching needed. |
+| P2 (Info) | **No true data gaps.** All legacy models traced. Bottleneck for metrics parity is decoded events layer, not core pipeline. |
+| P2 (Info) | **Previous issues resolved.** RAW NULL-padding (6+5 cols) fixed. Override columns replaced by `additional_chain_metadata`. Protocol contracts (7) and protocols added to seeds. |
+
+## Ink
+
+**Report:** [`ink_migration_validation_report.md`](ink_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| ~~P2 (Doc)~~ | **Silver schema.yml "INNER JOIN" → "LEFT JOIN".** 7 occurrences. **Fixed.** |
+| P2 (Info) | **No true data gaps.** All 12 legacy models traced — all derivations. Bottleneck for metrics parity is decoded events layer. |
+| P2 (Info) | **No protocol contracts in seed.** 5 addresses documented for future specialty model migration (Superchain bridge, Tydro lending, USDT0/OFT). |
+
+## HyperEVM
+
+**Report:** [`hyperevm_migration_validation_report.md`](hyperevm_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| ~~P1~~ | **Missing protocols in protocols_seed.csv.** `hyperevm` and `felix` protocol_codes were not in `protocols_seed.csv`. **Fixed.** |
+| ~~P2 (Doc)~~ | **Gold transactions schema.yml massive drift.** Listed ~45 columns but SQL outputs 24. **Fixed** — synced to 24-column slim schema. |
+| P2 (Info) | **No true data gaps.** All 25 legacy models traced — all derivations. Well-architected three-source UNION for events data quality (main 81M + backfill + missing 133K rows). |
+
+## Ethereum
+
+**Report:** [`ethereum_migration_validation_report.md`](ethereum_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Doc) | **Bronze genesis schema.yml had ~16 phantom columns.** Trimmed to actual 26-column output. **Fixed.** |
+| P2 (Doc) | **Silver transactions schema.yml had 6 phantom columns.** Removed blob/auth phantom columns, added `additional_chain_metadata` + `source_unique_id`. **Fixed.** |
+| P2 (Info) | **No true data gaps.** All 57+ legacy models are derivations of data already in Gold. Genesis transactions (8,893 rows) handled via Silver UNION. Bottleneck for metrics parity is decoded events layer. |
+
+## Kaia
+
+**Report:** [`kaia_migration_validation_report.md`](kaia_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Doc) | **Silver schema.yml has phantom columns for disabled models.** Silver blocks lists ~30+ columns (network, builder_name, blob_gas_used, etc.), Silver transactions lists blob/auth/signature phantom columns. All cosmetic since models are disabled. |
+| P2 (Info) | **Kaia-unique `chain_specific_fees` domain.** Delegated fee mechanism: `fee_payer` + `priority_fee_per_gas` packed into `additional_chain_metadata` on transactions. Only Kaia uses this domain. |
+| P2 (Info) | **No true data gaps.** All ~10+ legacy specialty models are derivations of data already in Gold. Legacy hardcoded constants (base fee, emission rates, foundation addresses) documented for future seed migration. |
+
+## Plasma
+
+**Report:** [`plasma_migration_validation_report.md`](plasma_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| ~~P1~~ | **Missing `syrup_finance` protocol in `protocols_seed.csv`.** Protocol code `syrup_finance` used for syrupUSDT contract in `protocol_contracts_seed.csv` but not defined in `protocols_seed.csv`. FK orphan. **Fixed.** |
+| P2 (Info) | **Unique `ingestion_metadata` domain.** Plasma is the only chain packing Snowpipe metadata (`filename`, `load_timestamp_utc`) into `additional_chain_metadata` on transactions. Architectural choice, not a bug. |
+| P2 (Info) | **No true data gaps.** All 23 legacy staging models are derivations of data already in Gold. No genesis, no pre-launch tack-in data. Bottleneck for metrics parity is decoded events layer. |
+
+## Story
+
+**Report:** [`story_migration_validation_report.md`](story_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Doc) | **RAW events schema.yml phantom columns.** Lists `filename_snowpipe` and `load_timestamp_utc_snowpipe` but RAW SQL does not extract them. Cosmetic. |
+| P2 (Info) | **No traces.** Only 3 fact types (blocks, events, transactions). No traces parquet from Goldsky. Legacy pipeline also has no traces. `fact_types` correctly reflects this. |
+| ~~P2 (Info)~~ | ~~**Lean `blobs`-only domain.**~~ Snowflake LATERAL FLATTEN confirmed Story parquet has 5 L1 fee keys (always empty). Per convention (pack if key exists upstream), `l1_settlement_data` domain added to Bronze. Story now matches other Goldsky L1 chains. **Fixed.** |
+| P2 (Info) | **No true data gaps.** All 5 staging + 1 projects legacy models are derivations. Supply model depends on `story_daily_supply_data` seed. Bottleneck for metrics parity is decoded events layer. |
+
+## Celo
+
+**Report:** [`celo_migration_validation_report.md`](celo_migration_validation_report.md)
+**Status:** PASS (9 compilation-blocking issues found and fixed)
+
+| Sev | Issue |
+|-----|-------|
+| ~~P0~~ | **9 compilation-blocking missing column references (Snowflake-verified). Fixed.** Added 4 real parquet fields to RAW. 5 phantom columns handled per cross-chain convention: `withdrawals_root`/`receipt_contract_address` omitted from Bronze, NULL-padded at Gold only; `error`→`error_reason` NULL in Bronze (matches Unichain/Linea); VARIANT domain NULLs for `gateway_fee_recipient`/`fee_currency` (L1). |
+| P2 (Doc) | Silver traces schema.yml "INNER JOIN" → "LEFT JOIN". `da_layer` `ethereum` → `eigenda`. **Fixed.** |
+| P2 (Info) | **No `l1_settlement_data` domain.** Celo is OP Stack L2 but Goldsky doesn't provide L1 fee fields yet. Gold l1_fee correctly returns NULL. |
+| P2 (Info) | **5 phantom columns — check upstream Goldsky availability.** `withdrawals_root`, `receipt_contract_address`, `gateway_fee_recipient`, `fee_currency` (L1), `error` (traces) are not in current Celo parquet but exist in other Goldsky chains. We control ingestion and sometimes miss columns. |
+| ~~P2 (Follow-up)~~ | **Unnecessary NULL keys inside `additional_chain_metadata` VARIANT.** `gateway_fee_recipient` and `'blobs', null::variant` removed from Bronze txns — these keys do NOT exist in Celo parquet (Snowflake LATERAL FLATTEN verified). Convention: only pack keys that exist upstream. **Fixed.** |
+
+## Polygon
+
+**Report:** [`polygon_migration_validation_report.md`](polygon_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Info) | **No true data gaps.** All ~48 legacy models traced — all derivations. One of the largest legacy specialty sets (~25 project models: Aave V3, Uniswap V3, QuickSwap, Balancer V2, Chainlink, Lido/stMATIC). Bottleneck for metrics parity is decoded events layer, not core pipeline. |
+| P2 (Info) | **Flipside L1 — all `additional_chain_metadata` NULL.** Correct. No blob fields, no L1 fees, no chain-specific data at any layer. Full parity with Ethereum reference (only justified differences: Ethereum has blob/Beacon/EIP-7702 fields). |
+| P2 (Info) | **Silver fully deprecated.** All 4 models `enabled=false`. Correct for Flipside — provides tx addresses directly in RAW source. |
+
+## Tempo
+
+**Report:** [`tempo_migration_validation_report.md`](tempo_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| ~~P2 (Doc)~~ | **RAW transactions comment mislabeling.** Said "Tempo is an L2" — it's L1. **Fixed.** |
+| ~~P2 (Doc)~~ | **Silver schema.yml comment inconsistency.** Said "inner join filtering" but SQL uses LEFT JOIN. **Fixed.** |
+| ~~P2 (Doc)~~ | **Bronze tip20_transfers schema.yml drift.** Only 1 of 16 columns documented. **Fixed.** |
+| ~~P2 (Doc)~~ | **Old report referenced "Hypercore VM".** Web-verified: Tempo is EVM (Reth-based L1, Stripe/Paradigm). Hypercore is Hyperliquid's VM, not Tempo's. **Fixed.** |
+| P2 (Info) | **No traces.** Goldsky does not provide traces parquet for Tempo. `fact_types` correctly lists 3 types only. |
+| P2 (Info) | **TIP-20 decoded data correctly migrated.** Old `has_override`/`override_event_type`/`override_decoded_log` pattern replaced with `additional_chain_metadata:decoded_event_data` domain. Proper encapsulation in Silver events via IFF + object_construct_keep_null. |
+| ~~P2 (Info)~~ | ~~**Unnecessary `l1_settlement_data` domain packing.**~~ Resolved. Parquet has L1 fee keys (verified via LATERAL FLATTEN). Packing is correct per convention. |
+
+## Sei
+
+**Report:** [`sei_migration_validation_report.md`](sei_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| ~~P2 (Doc)~~ | **RAW blocks schema.yml massive drift.** ~14 phantom + ~13 undocumented columns. **Fixed** — synced to actual 25-column SQL output. |
+| ~~P2 (Doc)~~ | **RAW traces schema.yml naming drift.** Used Bronze names instead of Dune RAW names. **Fixed** — synced to actual 37-column SQL output. |
+| P2 (Doc) | **Silver schema.yml phantom columns.** Silver transactions lists ~11 phantom columns (blob/signature fields). Silver events lists old column names. All cosmetic since Silver disabled. |
+| ~~P2 (Info)~~ | **VALUE overflow moved from RAW to Bronze.** `CASE WHEN VALUE > 1e38 THEN NULL` moved to Bronze. RAW now uses `VALUE::float` (pure type casting). **Fixed.** |
+| P2 (Info) | **No true data gaps.** All ~47 staging + ~7 project legacy models are derivations. 7 Cosmos/IBC models out of scope (non-EVM). Bottleneck for metrics parity is decoded events layer. Dune `logs_decoded` table available for future use. |
+| P2 (Info) | **Sei-specific `chain_specific_fees` domain.** Only `priority_fee_per_gas` packed (simpler than Kaia which also has `fee_payer`). |
+
+## Monad
+
+**Report:** [`monad_migration_validation_report.md`](monad_migration_validation_report.md)
+**Status:** PASS (all P0/P1 issues found and fixed)
+
+| Sev | Issue |
+|-----|-------|
+| ~~P1~~ | **Missing `monad` protocol in protocols_seed.csv.** FK orphan for AZND and USDT0 contracts. **Fixed** — added `monad` entry. |
+| ~~P1~~ | **L2 mislabeling.** Bronze model and schema.yml described Monad as L2. Chain seed correctly says `layer-1`. Snowflake-verified: all L1 fee fields NULL. **Fixed** — all comments/descriptions corrected to L1; `l1_settlement_data` domain removed from `additional_chain_metadata` (kept `chain_specific_fees` + `eip7702_delegation_data`). |
+| ~~P1~~ | **Missing blocks model.** Dune `zksync_dune.monad.blocks` has 56M rows (27 columns incl. blob fields). **Fixed** — RAW→Bronze→Gold blocks pipeline created with EIP-4844 blob fields; `fact_types` updated to include blocks. |
+| ~~P2~~ | **2 missing stablecoin contracts** (LVUSD, suUSD). **Fixed** — added to protocol_contracts_seed. |
+| P2 (Info) | **No true data gaps.** All 19 legacy models traced — all derivations. Bottleneck for metrics parity is decoded events layer, not core pipeline. `LOGS_DECODED` table available in Dune source for future use. |
+
+## Soneium
+
+**Report:** [`soneium_migration_validation_report.md`](soneium_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Info) | **No true data gaps.** All 10 legacy models traced — all derivations of Gold events/transactions or cross-chain Ethereum L1 observations (bridge). No genesis, no pre-provider data. Bottleneck for metrics parity is decoded events layer. |
+| P2 (Info) | **No blocks or traces.** Goldsky does not provide blocks/traces parquet for Soneium. `fact_types` correctly lists only `["events", "transactions"]`. |
+| P2 (Info) | **Clean Ink reference match.** Soneium is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW columns, same `additional_chain_metadata` domains (`l1_settlement_data` + `blobs`), same 24-column Gold schema. |
+
+## Worldchain
+
+**Report:** [`worldchain_migration_validation_report.md`](worldchain_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Info) | **No true data gaps.** All 11 legacy models traced — all derivations. Bottleneck for metrics parity is decoded events layer, not core pipeline. |
+| P2 (Info) | **No protocol contracts in seed.** Expected for initial migration. Key addresses documented: Superchain bridge `0x4704...`, L1 batch posters `0xff00...0480` and `0x069c...`. |
+| P2 (Info) | **Clean Ink reference match.** Worldchain is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW columns, same `additional_chain_metadata` domains (`l1_settlement_data` + `blobs`), same 24-column Gold schema, same Silver active/disabled pattern. |
+
+## Unichain
+
+**Report:** [`unichain_migration_validation_report.md`](unichain_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Doc) | **9 stale override column references in schema.yml.** `has_override`/`override_event_type`/`override_decoded_log` remain in Bronze, Silver, and Gold events schema.yml. Not in SQL output. Should be replaced with `additional_chain_metadata`. |
+| P2 (Doc) | **`additional_chain_metadata` not documented in any schema.yml.** Column is output by all Bronze, Silver (events/traces), and Gold models but not documented. |
+| P2 (Doc) | **RAW/Bronze transactions schema.yml phantom columns (~20 total).** RAW has 6 phantom columns (Goldsky superset fields); Bronze has ~15 (blob/signature/L1 fee fields not in SQL output). Schema.yml describes superset rather than actual model output. |
+| P2 (Info) | **No true data gaps.** All 12 legacy models traced — all derivations of data already in Gold (events, transactions) or external sources (Dune, CoinGecko, Ethereum L1). No genesis, no pre-migration tack-ins. Bottleneck for metrics parity is decoded events layer. |
+| P2 (Info) | **Clean Ink reference match.** Unichain is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW transaction columns, same `additional_chain_metadata` domains (`l1_settlement_data` + `blobs`), same 24-column Gold schema, same Silver active/disabled pattern. |

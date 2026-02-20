@@ -15,8 +15,10 @@
     schema="OPTIMISM"
 ) }}
 
--- Bronze layer: Normalize raw transactions + address normalization + row hashing
--- Note: Optimism (L2) has L1 fee columns populated (unlike L1 chains)
+-- Bronze layer: Provider normalization (Flipside) + address normalization + row hashing
+-- No NULL-padding: Only columns that exist in RAW are output
+-- Optimism (L2): All L1 fields (including l1_fee) packed in additional_chain_metadata VARIANT
+-- Optimism RAW does NOT have: blob fields, authorization_list
 
 
 with raw_transactions as (
@@ -37,99 +39,91 @@ chain_assignment as (
 )
 
 select
-    -- Keep same schema as RAW, only perform renames (maintain column order from CSV)
-        block_number,
-        block_timestamp,
-        block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-        tx_hash as transaction_hash,  -- Standardized naming: transaction_hash (matches events model)
-        -- Address normalization: lowercase all address columns
-        lower(from_address) as from_address,
-        lower(to_address) as to_address,
-        origin_function_signature,
-        value,
-        value_precise_raw,
-        value_precise,
-        tx_fee,
-        tx_fee_precise,
-        tx_succeeded,
-        tx_type,
-        nonce,
-        tx_position as transaction_index,  -- Standardized naming: transaction_index (matches events model)
-        input_data,
-        -- Gas price standardization: Convert from provider format (Gwei for Flipside) to Wei (1e18)
-        -- This ensures consistent downstream logic regardless of provider format
-        -- Flipside provides gas prices in Gwei (1e9), so multiply by 1e9 to get Wei
-        gas_price * 1e9 as gas_price,  -- Convert Gwei to Wei (standardized unit)
-        effective_gas_price * 1e9 as effective_gas_price,  -- Convert Gwei to Wei
-        gas_used,
-        gas_limit,
-        cumulative_gas_used,
-        max_fee_per_gas * 1e9 as max_fee_per_gas,  -- Convert Gwei to Wei
-        max_priority_fee_per_gas * 1e9 as max_priority_fee_per_gas,  -- Convert Gwei to Wei
-        -- EIP-4844 blob columns - NULL for Optimism (not supported on OP-Stack)
-        null::variant as blob_versioned_hashes,
-        null::float as max_fee_per_blob_gas,
-        null::varchar(16777216) as blob_gas_used,
-        null::float as blob_gas_price,
-        y_parity,
-        access_list,
-        -- EIP-7702 authorization_list - NULL for Optimism (not supported)
-        null::variant as authorization_list,
-        r,
-        s,
-        v,
-        fact_transactions_id,
-        null as fallback_price,  -- Regular transactions don't have fallback price (genesis only)
-        -- L2-specific columns (Optimism has actual L1 fees)
-        l1_fee,  -- L1 data posting fee in native token units (ETH)
-        -- L1 transaction metadata as VARIANT for schema compatibility
-        object_construct(
-            'l1_fee_precise_raw', l1_fee_precise_raw,
-            'l1_fee_precise', l1_fee_precise,
-            'l1_fee_scalar', l1_fee_scalar,
-            'l1_gas_used', l1_gas_used,
-            'l1_gas_price', l1_gas_price,
-            'l1_base_fee_scalar', l1_base_fee_scalar,
-            'l1_blob_base_fee', l1_blob_base_fee,
-            'l1_blob_base_fee_scalar', l1_blob_base_fee_scalar,
-            'mint', mint,
-            'mint_precise_raw', mint_precise_raw,
-            'mint_precise', mint_precise,
-            'source_hash', source_hash
-        ) as l1_transaction_metadata,
-        -- Chain metadata from dimension table (source of truth)
-        c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
-        c.chain,  -- Chain name for filtering
-        c.vm_type,  -- Chain-defined VM type (evm, movevm, hypercore, etc.)
-        -- Metadata
-        'flipside' as source_system,
-        current_timestamp::timestamp_ntz as ingested_at,
-        current_timestamp::timestamp_ntz as updated_at,
-        -- Row hash for incremental efficiency (exclude metadata columns and unique key)
-        md5(concat_ws('|',
-            coalesce(lower(from_address), ''),
-            coalesce(lower(to_address), ''),
-            coalesce(value_precise_raw::varchar, ''),
-            coalesce(input_data, ''),
-            coalesce(gas_used::varchar, ''),
-            coalesce(gas_limit::varchar, ''),
-            {{ normalize_numeric_for_hash('tx_fee', precision=18) }},
-            coalesce(tx_fee_precise::varchar, ''),
-            {{ normalize_numeric_for_hash('gas_price', precision=9) }},
-            {{ normalize_numeric_for_hash('effective_gas_price', precision=9) }},
-            {{ normalize_numeric_for_hash('max_fee_per_gas', precision=9) }},
-            {{ normalize_numeric_for_hash('max_priority_fee_per_gas', precision=9) }},
-            -- EIP-4844 blob columns excluded from hash (always NULL for Optimism)
-            -- authorization_list excluded from hash (always NULL for Optimism)
-            coalesce(access_list::varchar, ''),
-            coalesce(y_parity::varchar, ''),
-            -- Include L1 fee fields in hash (L2-specific)
-            {{ normalize_numeric_for_hash('l1_fee', precision=18) }},
-            coalesce(l1_fee_precise_raw::varchar, ''),
-            {{ normalize_numeric_for_hash('l1_gas_used', precision=0) }},
-            {{ normalize_numeric_for_hash('l1_gas_price', precision=9) }}
-        )) as source_row_hash
--- Reference: flipside/raw/raw_optimism_transactions.sql
+    -- Core transaction fields
+    block_number,
+    block_timestamp,
+    block_timestamp::date as block_date,  -- Computed: for clustering and optimized joins
+    tx_hash as transaction_hash,  -- Standardized naming
+    lower(from_address) as from_address,
+    lower(to_address) as to_address,
+    origin_function_signature,
+    value,
+    value_precise_raw,
+    value_precise,
+    tx_fee,
+    tx_fee_precise,
+    tx_succeeded,
+    tx_type,
+    nonce,
+    tx_position as transaction_index,  -- Standardized naming
+    input_data,
+    -- Gas fields (Flipside provides Gwei → convert to Wei)
+    gas_price * 1e9 as gas_price,
+    effective_gas_price * 1e9 as effective_gas_price,
+    gas_used,
+    gas_limit,
+    cumulative_gas_used,
+    max_fee_per_gas * 1e9 as max_fee_per_gas,
+    max_priority_fee_per_gas * 1e9 as max_priority_fee_per_gas,
+    -- Signature fields (real for Flipside)
+    y_parity,
+    access_list,
+    r,
+    s,
+    v,
+    -- Source unique ID
+    fact_transactions_id as source_unique_id,
+    -- Chain-specific metadata organized by domain:
+    -- l1_settlement_data: L1 settlement cost breakdown (gas, prices, scalars for L1 data posting fee)
+    -- l1_to_l2_deposits_data: L1→L2 deposit transaction fields (ETH minted on L2 + deposit identifier)
+    object_construct_keep_null(
+        'l1_settlement_data', object_construct_keep_null(
+            'l1_fee', l1_fee,  -- Total L1 data posting fee in wei
+            'l1_fee_precise_raw', l1_fee_precise_raw,  -- L1 fee as raw uint256 string in wei
+            'l1_fee_precise', l1_fee_precise,  -- L1 fee as precise string in ETH
+            'l1_fee_scalar', l1_fee_scalar,  -- Scalar multiplier for L1 fee calc (nil after Ecotone)
+            'l1_gas_used', l1_gas_used,  -- Estimated L1 gas consumed by this tx's data
+            'l1_gas_price', l1_gas_price,  -- L1 base fee when this L2 tx was processed
+            'l1_base_fee_scalar', l1_base_fee_scalar,  -- Scalar for L1 base fee in Ecotone formula
+            'l1_blob_base_fee', l1_blob_base_fee,  -- L1 blob gas price (EIP-4844), post-Ecotone
+            'l1_blob_base_fee_scalar', l1_blob_base_fee_scalar  -- Scalar for blob gas cost (post-Ecotone)
+        ),
+        'l1_to_l2_deposits_data', object_construct_keep_null(
+            'mint', mint,  -- ETH minted on L2 from an L1 deposit (float)
+            'mint_precise_raw', mint_precise_raw,  -- Minted ETH as raw uint256 string in wei
+            'mint_precise', mint_precise,  -- Minted ETH as precise string in ETH
+            'source_hash', source_hash  -- Unique bytes32 hash identifying L1 deposit origin
+        )
+    ) as additional_chain_metadata,
+    -- Chain metadata from dimension table (source of truth)
+    c.artemis_chain_id,
+    c.chain,
+    c.vm_type,
+    'flipside' as source_system,
+    current_timestamp::timestamp_ntz as ingested_at,
+    current_timestamp::timestamp_ntz as updated_at,
+    -- Row hash for change detection (includes L1 fee fields)
+    md5(concat_ws('|',
+        coalesce(lower(from_address), ''),
+        coalesce(lower(to_address), ''),
+        coalesce(value_precise_raw::varchar, ''),
+        coalesce(input_data, ''),
+        coalesce(gas_used::varchar, ''),
+        coalesce(gas_limit::varchar, ''),
+        {{ normalize_numeric_for_hash('tx_fee', precision=18) }},
+        coalesce(tx_fee_precise::varchar, ''),
+        {{ normalize_numeric_for_hash('gas_price', precision=9) }},
+        {{ normalize_numeric_for_hash('effective_gas_price', precision=9) }},
+        {{ normalize_numeric_for_hash('max_fee_per_gas', precision=9) }},
+        {{ normalize_numeric_for_hash('max_priority_fee_per_gas', precision=9) }},
+        coalesce(access_list::varchar, ''),
+        coalesce(y_parity::varchar, ''),
+        -- L1 fee fields (Optimism L2-specific)
+        {{ normalize_numeric_for_hash('l1_fee', precision=18) }},
+        coalesce(l1_fee_precise_raw::varchar, ''),
+        {{ normalize_numeric_for_hash('l1_gas_used', precision=0) }},
+        {{ normalize_numeric_for_hash('l1_gas_price', precision=9) }}
+    )) as source_row_hash
 from raw_transactions
 cross join chain_assignment c
 where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

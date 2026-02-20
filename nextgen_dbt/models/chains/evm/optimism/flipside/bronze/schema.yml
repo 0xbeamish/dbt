@@ -26,8 +26,8 @@ models:
       - name: network
         description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
         data_type: varchar(16)
-      - name: tx_count
-        description: "Number of transactions included in the block"
+      - name: transaction_count
+        description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
@@ -95,12 +95,12 @@ models:
       - name: total_difficulty
         description: "Cumulative difficulty of the chain up to this block"
         data_type: number(38,0)
-      - name: requests_hash
-        description: "NULL-padded in Bronze - Prague upgrade not supported on Optimism"
-        data_type: varchar(16777216)
-      - name: fact_blocks_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_blocks_id)"
         data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Optimism - no chain-specific block fields)"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -109,18 +109,6 @@ models:
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: builder_name
-        description: "Default 'Unknown' - OPTIMISM does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Default 'Non-Censoring' - OPTIMISM does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Default 'Unknown' - OPTIMISM does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Default 'Block Proposer' - OPTIMISM does not have MEV builder tags like Ethereum"
         data_type: varchar(16777216)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
@@ -220,26 +208,11 @@ models:
       - name: max_priority_fee_per_gas
         description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18)"
         data_type: float
-      - name: blob_versioned_hashes
-        description: "NULL-padded in Bronze - EIP-4844 blob transactions not supported on OP-Stack"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "NULL-padded in Bronze - EIP-4844 not supported on OP-Stack"
-        data_type: float
-      - name: blob_gas_used
-        description: "NULL-padded in Bronze - EIP-4844 not supported on OP-Stack"
-        data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "NULL-padded in Bronze - EIP-4844 not supported on OP-Stack"
-        data_type: float
       - name: y_parity
         description: "Y coordinate parity for signature recovery (EIP-2098)"
         data_type: number(38,0)
       - name: access_list
         description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: authorization_list
-        description: "NULL-padded in Bronze - EIP-7702 authorization entries not supported on OP-Stack"
         data_type: variant
       - name: r
         description: "R component of ECDSA signature (32 bytes)"
@@ -250,17 +223,11 @@ models:
       - name: v
         description: "Recovery identifier for ECDSA signature"
         data_type: number(38,0)
-      - name: fact_transactions_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_transactions_id)"
         data_type: varchar(32)
-      - name: fallback_price
-        description: "Always NULL - OPTIMISM does not have genesis transactions requiring fallback prices"
-        data_type: float
-      - name: l1_fee
-        description: "L1 data posting fee in native token units (ETH) - cost of posting transaction data to Ethereum L1"
-        data_type: float
-      - name: l1_transaction_metadata
-        description: "VARIANT containing L2-specific fields: l1_fee_precise_raw, l1_fee_precise, l1_fee_scalar, l1_gas_used, l1_gas_price, l1_base_fee_scalar, l1_blob_base_fee, l1_blob_base_fee_scalar, mint, mint_precise_raw, mint_precise, source_hash"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata. Optimism (OP Stack L2) packs two domains: l1_settlement_data (l1_fee, l1_fee_precise_raw, l1_fee_precise, l1_fee_scalar, l1_gas_used, l1_gas_price, l1_base_fee_scalar, l1_blob_base_fee, l1_blob_base_fee_scalar) and l1_to_l2_deposits_data (mint, mint_precise_raw, mint_precise, source_hash)."
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
@@ -348,8 +315,8 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_event_logs_id)"
         data_type: varchar(32)
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
@@ -363,14 +330,8 @@ models:
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean flag indicating if override_decoded_log is populated - enables UDF bypass in downstream decoding"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type of override (e.g., 'genesis_transfer', 'tip20_transfer') - NULL for regular events"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "Pre-computed decoded event structure - bypasses UDF in fact_evm_decoded_events when has_override is true"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific event metadata (NULL for Optimism - no chain-specific event fields)"
         data_type: variant
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
@@ -386,11 +347,11 @@ models:
         data_type: varchar(32)
 
   # Genesis stablecoin transfers - split by stablecoin for traceability
-  # Each stablecoin has its own Bronze file with override_decoded_log
+  # Each stablecoin has its own Bronze file with additional_chain_metadata:decoded_event_data
   # Combined in Silver via UNION ALL
 
   - name: bronze_optimism_genesis_dai_transfers
-    description: "Bronze layer: Genesis DAI transfers - schema-aligned with bronze_optimism_events, includes override_decoded_log for UDF bypass"
+    description: "Bronze layer: Genesis DAI transfers - schema-aligned with bronze_optimism_events, includes additional_chain_metadata:decoded_event_data for UDF bypass"
     config:
       materialized: table
       database: BRONZE
@@ -433,7 +394,7 @@ models:
         description: "NULL (Transfer event only has 2 indexed params)"
         data_type: varchar(16777216)
       - name: data
-        description: "Placeholder '0x' - actual value in override_decoded_log"
+        description: "Placeholder '0x' - actual value in additional_chain_metadata:decoded_event_data"
         data_type: varchar(16777216)
       - name: event_removed
         description: "Always false for genesis events"
@@ -450,8 +411,8 @@ models:
       - name: tx_succeeded
         description: "Always true for genesis events"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "NULL (no Flipside ID for synthetic events)"
+      - name: source_unique_id
+        description: "NULL (no Flipside ID for synthetic genesis events)"
         data_type: varchar(32)
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2"
@@ -465,14 +426,8 @@ models:
       - name: vm_type
         description: "Chain-defined VM type - always 'evm'"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean flag - always TRUE for genesis transfers (enables UDF bypass)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Override type - always 'genesis_transfer' for genesis stablecoin transfers"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "Pre-computed decoded Transfer event structure - bypasses UDF in downstream decoded_events when present"
+      - name: additional_chain_metadata
+        description: "VARIANT containing decoded_event_data with pre-computed decoded Transfer event structure (event_type: 'genesis_transfer', decoded_log: {from, to, value}). Enables UDF bypass in downstream decoding."
         data_type: variant
       - name: source_system
         description: "Source system identifier - always 'genesis_landing'"
@@ -548,8 +503,8 @@ models:
       - name: tx_succeeded
         description: "Always true"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "NULL"
+      - name: source_unique_id
+        description: "NULL (no Flipside ID for synthetic genesis events)"
         data_type: varchar(32)
       - name: topic_data
         description: "Concatenation of topic_1, topic_2"
@@ -563,14 +518,8 @@ models:
       - name: vm_type
         description: "VM type - 'evm'"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean flag - always TRUE for genesis transfers"
-        data_type: boolean
-      - name: override_event_type
-        description: "Override type - always 'genesis_transfer'"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "Pre-computed decoded Transfer event - bypasses UDF"
+      - name: additional_chain_metadata
+        description: "VARIANT containing decoded_event_data with pre-computed decoded Transfer event structure (event_type: 'genesis_transfer', decoded_log: {from, to, value}). Enables UDF bypass in downstream decoding."
         data_type: variant
       - name: source_system
         description: "Source - 'genesis_landing'"
@@ -646,8 +595,8 @@ models:
       - name: tx_succeeded
         description: "Always true"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "NULL"
+      - name: source_unique_id
+        description: "NULL (no Flipside ID for synthetic genesis events)"
         data_type: varchar(32)
       - name: topic_data
         description: "Concatenation of topic_1, topic_2"
@@ -661,14 +610,8 @@ models:
       - name: vm_type
         description: "VM type - 'evm'"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean flag - always TRUE for genesis transfers"
-        data_type: boolean
-      - name: override_event_type
-        description: "Override type - always 'genesis_transfer'"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "Pre-computed decoded Transfer event - bypasses UDF"
+      - name: additional_chain_metadata
+        description: "VARIANT containing decoded_event_data with pre-computed decoded Transfer event structure (event_type: 'genesis_transfer', decoded_log: {from, to, value}). Enables UDF bypass in downstream decoding."
         data_type: variant
       - name: source_system
         description: "Source - 'genesis_landing'"
@@ -744,8 +687,8 @@ models:
       - name: tx_succeeded
         description: "Always true"
         data_type: boolean
-      - name: fact_event_logs_id
-        description: "NULL"
+      - name: source_unique_id
+        description: "NULL (no Flipside ID for synthetic genesis events)"
         data_type: varchar(32)
       - name: topic_data
         description: "Concatenation of topic_1, topic_2"
@@ -759,14 +702,8 @@ models:
       - name: vm_type
         description: "VM type - 'evm'"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean flag - always TRUE for genesis transfers"
-        data_type: boolean
-      - name: override_event_type
-        description: "Override type - always 'genesis_transfer'"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "Pre-computed decoded Transfer event - bypasses UDF"
+      - name: additional_chain_metadata
+        description: "VARIANT containing decoded_event_data with pre-computed decoded Transfer event structure (event_type: 'genesis_transfer', decoded_log: {from, to, value}). Enables UDF bypass in downstream decoding."
         data_type: variant
       - name: source_system
         description: "Source - 'genesis_landing'"
@@ -869,9 +806,12 @@ models:
       - name: tx_succeeded
         description: "Boolean indicator of transaction success"
         data_type: boolean
-      - name: fact_traces_id
-        description: "Primary key - unique identifier for each row from source system"
+      - name: source_unique_id
+        description: "Unique identifier from source system (Flipside fact_traces_id)"
         data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Optimism traces (no chain-specific trace data)."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)

@@ -18,7 +18,7 @@
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)
 -- Silver layer deprecated - all schema alignment done in Bronze
--- Provides clean abstraction layer for unified/OUTPUTS consumption
+-- Passes through Bronze columns minus pipeline internals (source_unique_id)
 
 
 with bronze_blocks as (
@@ -32,47 +32,57 @@ with bronze_blocks as (
 )
 
 select
+    -- Block Identity (4)
     block_number,
     block_hash,
     block_timestamp,
-    block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
-    network,  -- From Bronze (null for Goldsky)
-    tx_count,
+    block_date,
+    -- Block Metrics (2)
+    transaction_count,
     size,
+    -- Block Producer (1)
     miner,
-    mix_hash,  -- From Bronze (null for Goldsky)
+    -- Block Header Fields (3)
+    null::varchar as mix_hash,  -- NULL-padded: not available for HyperEVM
     extra_data,
     parent_hash,
+    -- Gas Economics (5)
     gas_used,
     gas_limit,
-    base_fee_per_gas,  -- Null for HyperEVM (not provided by Goldsky)
-    blob_gas_used,
-    excess_blob_gas,
+    base_fee_per_gas,
+    null::number(38,0) as blob_gas_used,  -- NULL-padded: not available for HyperEVM
+    null::number(38,0) as excess_blob_gas,  -- NULL-padded: not available for HyperEVM
+    -- PoW/Consensus (5)
     difficulty,
+    null::number(38,0) as total_difficulty,  -- NULL-padded: not available for HyperEVM
     sha3_uncles,
-    uncle_blocks,
+    null::variant as uncle_blocks,  -- NULL-padded: not available for HyperEVM
     nonce,
+    -- State Proofs (4)
     receipts_root,
     state_root,
     transactions_root,
     logs_bloom,
-    parent_beacon_block_root,
-    withdrawals,
+    -- Post-Merge / Modern EIPs (4)
+    null::varchar as parent_beacon_block_root,  -- NULL-padded: not available for HyperEVM
+    null::variant as withdrawals,  -- NULL-padded: not available for HyperEVM
     withdrawals_root,
-    requests_hash,
-    -- Builder enrichment (from Bronze, null for HyperEVM)
-    builder_name,
-    builder_censors,
-    builder_entity,
-    builder_category,
-    -- Computed metrics (from Bronze, null for HyperEVM since base_fee_per_gas is null)
+    null::varchar as requests_hash,  -- NULL-padded: not available for HyperEVM
+    -- Chain-Specific Metadata (1)
+    additional_chain_metadata,
+    -- Builder Enrichment (4)
+    'Unknown' as builder_name,
+    'Non-Censoring' as builder_censors,
+    'Unknown' as builder_entity,
+    'Block Proposer' as builder_category,
+    -- Computed Metrics (1)
     block_burn,
-    -- Chain metadata (carried forward from Bronze)
-    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
-    chain,  -- Chain name for filtering
-    vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
-    -- Carry forward metadata
+    -- Chain Metadata (4)
+    artemis_chain_id,
+    chain,
+    vm_type,
     source_system,
+    -- Pipeline Metadata (3)
     ingested_at,
     current_timestamp::timestamp_ntz as updated_at,
     source_row_hash

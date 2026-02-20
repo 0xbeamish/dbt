@@ -51,12 +51,14 @@ converted_traces as (
         rt.output,
         rt.trace_type,
         rt.call_type,
-        rt.reward_type,
+        -- REMOVED: reward_type is a phantom column (not in Goldsky parquet, confirmed via LATERAL FLATTEN)
+        -- parquet_raw:reward_type silently returns NULL from VARIANT extraction
         rt.subtraces,
         rt.value,
         rt.trace_address,
-        rt.error,
+        -- error: Not in Celo traces parquet (Snowflake-verified) — check upstream Goldsky availability
         rt.status,
+        rt.id,
         -- Convert hex strings to numbers (computed once, reused below)
         {{ goldsky_hex_to_number('rt.gas') }}::number(38,0) as gas_converted,
         {{ goldsky_hex_to_number('rt.gas_used') }}::number(38,0) as gas_used_converted,
@@ -78,8 +80,9 @@ traces_with_hash as (
         lower(ct.to_address)::varchar(16777216) as to_address,
         ct.input::varchar(16777216) as input,
         ct.output::varchar(16777216) as output,
-        -- Type: Use trace_type, fallback to call_type, then reward_type
-        coalesce(ct.trace_type, ct.call_type, ct.reward_type)::varchar(16777216) as type,
+        -- Type: Use trace_type, fallback to call_type
+        -- FIX P3-2: Removed reward_type from coalesce — it's a phantom column (always NULL from Goldsky parquet)
+        coalesce(ct.trace_type, ct.call_type)::varchar(16777216) as type,
         concat('[', ct.trace_address, ']')::varchar(16777216) as identifier,  -- Map trace_address to identifier (VM-agnostic naming)
         ct.subtraces_converted as sub_traces,
         -- Value conversions: uses pre-converted value (single source of truth)
@@ -109,12 +112,14 @@ traces_with_hash as (
             when ct.status = 0 then false
             else null
         end::boolean as trace_succeeded,
-        -- Error reason: error field from Goldsky
-        ct.error::varchar(16777216) as error_reason,
+        -- Error reason: Not in Celo traces parquet (Snowflake-verified)
+        null::varchar(16777216) as error_reason,
         -- Revert reason: Not provided by Goldsky
         null::varchar(16777216) as revert_reason,
         -- Transaction success: Not provided in traces (will be enriched in Silver if needed)
         null::boolean as tx_succeeded,
+        ct.id::varchar(16777216) as source_unique_id,
+        null::variant as additional_chain_metadata,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.chain,  -- Chain name for filtering
@@ -133,7 +138,7 @@ traces_with_hash as (
             coalesce(ct.value_converted::varchar, ''),
             coalesce(ct.input, ''),
             coalesce(ct.output, ''),
-            coalesce(coalesce(ct.trace_type, ct.call_type, ct.reward_type), ''),
+            coalesce(coalesce(ct.trace_type, ct.call_type), ''),  -- FIX P3-2: Removed phantom reward_type
             coalesce(ct.gas_converted::varchar, ''),
             coalesce(ct.gas_used_converted::varchar, '')
         )) as source_row_hash
@@ -141,14 +146,16 @@ traces_with_hash as (
     cross join chain_assignment c
 ),
 
--- Compute trace_index using window function in CTE
--- trace_address is used for ordering (like Kaia pattern)
+-- trace_index: Goldsky/Dune don't provide a native trace_index, so we compute via ROW_NUMBER.
+-- identifier is a JSON array string like "[0, 1, 2]" representing the trace call path.
+-- Must sort as JSON array, not string — string sort miorders multi-digit indices
+-- (e.g., "[0,1,10]" < "[0,1,2]" lexicographically, but [0,1,2] should precede numerically).
 traces_with_index as (
     select
         *,
         row_number() over (
             partition by transaction_hash
-            order by identifier::string
+            order by coalesce(try_parse_json(identifier), parse_json('[]'))  -- numeric array sort
         )::number(19,0) as trace_index
     from traces_with_hash
 )
@@ -183,6 +190,8 @@ select
     error_reason,
     revert_reason,
     tx_succeeded,
+    source_unique_id,
+    additional_chain_metadata,
     artemis_chain_id,
     chain,
     vm_type,

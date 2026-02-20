@@ -16,9 +16,15 @@
     schema="CELO"
 ) }}
 
--- Gold layer: Production-grade transactions (incremental, from Silver)
--- Silver layer ACTIVE - unions main Goldsky transactions with L1 backup (corrected historical data)
--- Business logic flags (is_gas_fee, is_native_transfer_from_tx) are added in unified layer
+-- Gold layer: Consumer-facing slim transactions (24 columns)
+-- Passes through additional_chain_metadata VARIANT for downstream analytics
+-- Drops pipeline metadata, precision variants, signature fields, and niche gas fields
+-- Column schema: {{ gold_columns('evm', 'transactions') }} — 24 columns
+-- Core (15): block_number through artemis_chain_id
+-- Extended (5): tx_type through value_precise_raw
+-- Chain metadata (1): additional_chain_metadata VARIANT
+-- Calldata (1): input_data
+-- Operational (2): ingested_at, source_row_hash
 
 
 with silver_transactions as (
@@ -32,49 +38,6 @@ with silver_transactions as (
 )
 
 select
-    block_number,
-    block_timestamp,
-    block_date,
-    transaction_hash,
-    from_address,
-    to_address,
-    origin_function_signature,
-    value,
-    value_precise_raw,
-    value_precise,
-    tx_fee,
-    tx_fee_precise,
-    tx_succeeded,
-    tx_type,
-    nonce,
-    transaction_index,
-    input_data,
-    gas_price,
-    effective_gas_price,
-    gas_used,
-    gas_limit,
-    cumulative_gas_used,
-    max_fee_per_gas,
-    max_priority_fee_per_gas,
-    blob_versioned_hashes,
-    max_fee_per_blob_gas,
-    blob_gas_used,
-    blob_gas_price,
-    y_parity,
-    access_list,
-    authorization_list,
-    r,
-    s,
-    v,
-    fallback_price,
-    l1_fee,
-    l1_transaction_metadata,
-    artemis_chain_id,
-    chain,
-    vm_type,
-    source_system,
-    ingested_at,
-    current_timestamp::timestamp_ntz as updated_at,
-    source_row_hash
+    {{ gold_columns('evm', 'transactions') }}
 from silver_transactions
 where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

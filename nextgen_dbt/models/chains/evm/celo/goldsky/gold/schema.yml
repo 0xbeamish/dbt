@@ -6,7 +6,7 @@ models:
   # ============================================================================
 
   - name: gold_celo_blocks
-    description: "GOLD layer for Celo blocks - production-grade blocks ready for EVM unified layer stacking"
+    description: "GOLD layer for Celo blocks - canonical 41-column schema with NULL-padding at Gold level, ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
@@ -17,12 +17,155 @@ models:
           compare_model: ref('bronze_celo_blocks')
           name: gold_blocks_rowcount_matches_bronze
     columns:
+      # Block Identity (4)
       - name: block_number
+        description: "Block number"
+        data_type: number(38,0)
         tests:
+          - not_null:
+              name: gold_blocks_block_number_not_null
           - relationships:
               to: ref('bronze_celo_blocks')
               field: block_number
               name: gold_blocks_fk_to_bronze
+      - name: block_hash
+        description: "Block hash (hex string)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: gold_blocks_block_hash_not_null
+      - name: block_timestamp
+        description: "UTC timestamp when block was produced"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: gold_blocks_block_timestamp_not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp (for clustering)"
+        data_type: date
+      # Block Metrics (2)
+      - name: transaction_count
+        description: "Number of transactions in block"
+        data_type: number(38,0)
+      - name: size
+        description: "Block size in bytes"
+        data_type: number(38,0)
+      # Block Producer (1)
+      - name: miner
+        description: "Address of block producer (lowercased)"
+        data_type: varchar(16777216)
+      # Block Header Fields (3)
+      - name: mix_hash
+        description: "Mix hash (NULL-padded - not available for Celo)"
+        data_type: varchar
+      - name: extra_data
+        description: "Extra data included by block producer"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of parent block"
+        data_type: varchar(16777216)
+      # Gas Economics (5)
+      - name: gas_used
+        description: "Total gas used in block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed in block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas"
+        data_type: number(38,0)
+      - name: blob_gas_used
+        description: "Blob gas used (NULL-padded - not available for Celo)"
+        data_type: number(38,0)
+      - name: excess_blob_gas
+        description: "Excess blob gas (NULL-padded - not available for Celo)"
+        data_type: number(38,0)
+      # PoW/Consensus (5)
+      - name: difficulty
+        description: "Block difficulty"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative chain difficulty"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "SHA3 hash of uncle blocks list"
+        data_type: varchar(16777216)
+      - name: uncle_blocks
+        description: "Uncle blocks array (NULL-padded - not available for Celo)"
+        data_type: variant
+      - name: nonce
+        description: "Block nonce"
+        data_type: number(38,0)
+      # State Proofs (4)
+      - name: receipts_root
+        description: "Root hash of receipts trie (NULL-padded - not available for Celo)"
+        data_type: varchar
+      - name: state_root
+        description: "Root hash of state trie"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Root hash of transactions trie"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "Bloom filter for logs"
+        data_type: varchar(16777216)
+      # Post-Merge / Modern EIPs (4)
+      - name: parent_beacon_block_root
+        description: "Parent beacon block root (NULL-padded - not available for Celo)"
+        data_type: varchar
+      - name: withdrawals
+        description: "Withdrawals array (NULL-padded - not available for Celo)"
+        data_type: variant
+      - name: withdrawals_root
+        description: "Root hash of withdrawals trie"
+        data_type: varchar(16777216)
+      - name: requests_hash
+        description: "Requests hash (NULL-padded - not available for Celo)"
+        data_type: varchar
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "Chain-specific metadata (null for Celo - no additional fields)"
+        data_type: variant
+      # Builder Enrichment (4)
+      - name: builder_name
+        description: "Builder name (default 'Unknown' for non-Ethereum chains)"
+        data_type: varchar
+      - name: builder_censors
+        description: "Builder censorship status (default 'Non-Censoring' for non-Ethereum chains)"
+        data_type: varchar
+      - name: builder_entity
+        description: "Builder entity (default 'Unknown' for non-Ethereum chains)"
+        data_type: varchar
+      - name: builder_category
+        description: "Builder category (default 'Block Proposer' for non-Ethereum chains)"
+        data_type: varchar
+      # Computed Metrics (1)
+      - name: block_burn
+        description: "Block burn amount (gas_used * base_fee_per_gas)"
+        data_type: number(38,0)
+      # Chain Metadata (4)
+      - name: artemis_chain_id
+        description: "Artemis surrogate chain ID"
+        data_type: number(38,0)
+      - name: chain
+        description: "Chain name (celo)"
+        data_type: varchar
+      - name: vm_type
+        description: "VM type from chain metadata"
+        data_type: varchar
+      - name: source_system
+        description: "Source system identifier (goldsky)"
+        data_type: varchar
+      # Pipeline Metadata (3)
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+        data_type: varchar
 
   - name: gold_celo_transactions
     description: "GOLD layer for Celo transactions - production-grade transactions ready for EVM unified layer stacking (from Silver: main Goldsky + L1 backup)"
@@ -62,7 +205,7 @@ models:
       database: GOLD
       schema: CELO
     tests:
-      # Data flow validation - gold reads from bronze (skips silver)
+      # Data flow validation - gold reads from silver (tx address enrichment)
       - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_celo_traces')
-          name: gold_traces_rowcount_matches_bronze
+          compare_model: ref('silver_celo_traces')
+          name: gold_traces_rowcount_matches_silver

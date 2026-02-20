@@ -142,15 +142,13 @@ events_enriched as (
         e.topic_3,
         e.data,
         e.event_removed,
-        e.origin_function_signature,  -- From Bronze (null for Goldsky)
-        e.tx_succeeded,  -- From Bronze (null for Goldsky)
+        t.origin_function_signature,  -- Enriched from transactions (left(input, 10))
+        t.tx_succeeded,  -- Enriched from transactions
         e.topic_data,  -- Computed column from Bronze
         lower(t.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
         lower(t.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
-        -- Override pattern: Passed through from Bronze
-        e.has_override,
-        e.override_event_type,
-        e.override_decoded_log,
+        e.source_unique_id,  -- Passed through from Bronze (Goldsky internal ID)
+        e.additional_chain_metadata,  -- Passed through from Bronze (NULL for HyperEVM)
         e.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
         e.chain,  -- Chain name for filtering
         e.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
@@ -159,11 +157,13 @@ events_enriched as (
         md5(concat_ws('|',
             e.source_row_hash,  -- Existing Bronze hash
             coalesce(lower(t.to_address), ''),
-            coalesce(lower(t.from_address), '')  -- New Silver enrichment
-        )) as source_row_hash,  -- Recomputed Silver hash including tx_to_address and tx_from_address
+            coalesce(lower(t.from_address), ''),
+            coalesce(t.origin_function_signature, ''),
+            coalesce(t.tx_succeeded::varchar, '')
+        )) as source_row_hash,  -- Recomputed Silver hash including all enriched fields
         current_timestamp::timestamp_ntz as updated_at
     from unified_events e
-    inner join bronze_transactions t
+    left join bronze_transactions t
         on e.transaction_hash = t.transaction_hash
         and e.block_number = t.block_number
 )

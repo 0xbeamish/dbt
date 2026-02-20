@@ -15,8 +15,11 @@
     schema="LINEA"
 ) }}
 
--- Bronze layer: Normalize raw blocks + address normalization + row hashing
--- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
+-- Bronze layer: Provider normalization (Goldsky) + address normalization + row hashing
+-- No NULL-padding: Only columns that exist in RAW are output
+-- Goldsky provides numeric values as hex strings in RAW, convert to proper types here
+-- Uses goldsky_hex_to_number macro for consistent hex string conversion
+
 
 with raw_blocks as (
     select * from {{ ref("raw_linea_blocks") }}
@@ -27,7 +30,7 @@ with raw_blocks as (
 chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
-        artemis_chain_id, -- surrogate key of chain and vm_type
+        artemis_chain_id,
         chain,
         vm_type  -- Chain-defined attribute from dimension table
     from {{ ref("gold_chains_metadata") }}
@@ -36,12 +39,14 @@ chain_assignment as (
 ),
 
 -- Apply hex conversions once for reuse in output columns, computed metrics, and hash
+-- Uses goldsky_hex_to_number macro for consistent hex string conversion
 converted_blocks as (
     select
-        -- Pass through raw columns
+        -- Pass through raw columns (use exact parquet field names from RAW layer)
         rb.number,
         rb.hash,
         rb.block_timestamp,
+        rb.id,  -- Goldsky internal ID -> source_unique_id
         rb.transaction_count,
         rb.miner,
         rb.extra_data,
@@ -61,12 +66,12 @@ converted_blocks as (
 )
 
 select
-    -- Schema alignment: Map Goldsky columns to standardized schema
+    -- Core block fields (no NULL-padding, only real data from RAW)
     cb.number::number(38,0) as block_number,
     cb.hash::varchar(16777216) as block_hash,
     cb.block_timestamp::timestamp_ntz as block_timestamp,
     cb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
-    cb.transaction_count::number(38,0) as tx_count,  -- Standardized naming
+    cb.transaction_count::number(38,0) as transaction_count,
     cb.size_converted as size,
     lower(cb.miner)::varchar(16777216) as miner,  -- Address normalization: lowercase
     cb.extra_data::varchar(16777216) as extra_data,
@@ -74,28 +79,16 @@ select
     cb.gas_used_converted as gas_used,
     cb.gas_limit_converted as gas_limit,
     cb.base_fee_per_gas_converted as base_fee_per_gas,
-    null::number(38,0) as blob_gas_used,  -- Not provided by Goldsky
-    null::number(38,0) as excess_blob_gas,  -- Not provided by Goldsky
     cb.difficulty_converted as difficulty,
     cb.sha3_uncles::varchar(16777216) as sha3_uncles,
-    null::variant as uncle_blocks,  -- Not provided by Goldsky
     cb.nonce_converted as nonce,
-    null::varchar(16777216) as receipts_root,  -- Not provided by Goldsky
     cb.state_root::varchar(16777216) as state_root,
     cb.transactions_root::varchar(16777216) as transactions_root,
     cb.logs_bloom::varchar(16777216) as logs_bloom,
-    null::varchar(16777216) as parent_beacon_block_root,  -- Not provided by Goldsky (Ethereum-specific)
-    null::variant as withdrawals,  -- Not provided by Goldsky
-    null::varchar(16777216) as withdrawals_root,  -- Not provided by Goldsky
-    null::varchar(16777216) as requests_hash,  -- Not provided by Goldsky
-    -- Schema alignment: Add null columns for Ethereum-specific fields (matches Silver/Gold schema)
-    null::varchar(16777216) as network,  -- Not provided by Goldsky (defaults to 'mainnet' conceptually)
-    null::varchar(16777216) as mix_hash,  -- Not provided by Goldsky
-    -- Builder enrichment (Ethereum-specific, NULL for Linea)
-    null::varchar(16777216) as builder_name,
-    null::varchar(16777216) as builder_censors,
-    null::varchar(16777216) as builder_entity,
-    null::varchar(16777216) as builder_category,
+    -- Source tracking
+    cb.id::varchar(16777216) as source_unique_id,  -- Goldsky internal ID
+    -- Linea L2 has no chain-specific block fields beyond universal block header fields
+    null::variant as additional_chain_metadata,
     -- Computed metrics: uses pre-converted values (single source of truth)
     cb.gas_used_converted * cb.base_fee_per_gas_converted as block_burn,
     -- Chain metadata from dimension table (source of truth)
@@ -109,7 +102,7 @@ select
     -- Row hash: Hash only mutable/correctable fields for change detection
     -- Uses pre-converted values to guarantee consistency with output columns
     -- Excluded: Immutable blockchain data (block_number, block_hash, timestamps, merkle roots, header fields), metadata (ingested_at, updated_at, computed fields)
-    -- Included: Mutable content (tx_count, gas_used/limit, size, miner, base_fee_per_gas, blob gas fields)
+    -- Included: Mutable content (transaction_count, gas_used/limit, size, miner, base_fee_per_gas)
     md5(concat_ws('|',
         coalesce(cb.transaction_count::varchar, ''),
         coalesce(cb.gas_used_converted::varchar, ''),

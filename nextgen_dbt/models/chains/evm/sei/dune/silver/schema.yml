@@ -6,7 +6,7 @@ models:
     config:
       enabled: false
       materialized: incremental
-      unique_key: ["block_number"]
+      unique_key: block_number
       incremental_strategy: merge
       merge_exclude_columns: ["block_number", "ingested_at"]
       database: SILVER
@@ -154,7 +154,7 @@ models:
     config:
       enabled: false
       materialized: incremental
-      unique_key: ["transaction_hash"]
+      unique_key: transaction_hash
       incremental_strategy: merge
       merge_exclude_columns: ["transaction_hash", "ingested_at"]
       database: SILVER

@@ -67,11 +67,13 @@ traces_enriched as (
         t.gas_used,
         lower(tx.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
         lower(tx.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
-        t.origin_function_signature,
+        tx.origin_function_signature,  -- Enriched from transactions (left(input, 10))
         t.trace_succeeded,
         t.error_reason,
         t.revert_reason,
         tx.tx_succeeded,  -- Transaction success status (enriched from transactions)
+        t.source_unique_id,
+        t.additional_chain_metadata,
         t.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
         t.chain,  -- Chain name for filtering
         t.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
@@ -80,12 +82,13 @@ traces_enriched as (
         md5(concat_ws('|',
             t.source_row_hash,  -- Existing Bronze hash
             coalesce(lower(tx.to_address), ''),
-            coalesce(lower(tx.from_address), ''),  -- New Silver enrichment
+            coalesce(lower(tx.from_address), ''),
+            coalesce(tx.origin_function_signature, ''),
             coalesce(tx.tx_succeeded::varchar, '')
-        )) as source_row_hash,  -- Recomputed Silver hash including tx_to_address, tx_from_address, and tx_succeeded
+        )) as source_row_hash,  -- Recomputed Silver hash including all enriched fields
         current_timestamp::timestamp_ntz as updated_at
     from bronze_traces t
-    inner join bronze_transactions tx
+    left join bronze_transactions tx
         on t.transaction_hash = tx.transaction_hash
         and t.block_number = tx.block_number
 )

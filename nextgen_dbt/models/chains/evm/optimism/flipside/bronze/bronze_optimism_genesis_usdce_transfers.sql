@@ -12,9 +12,9 @@
 -- Schema-aligned with bronze_optimism_events for seamless union in Silver
 -- Synthetic Transfer events representing pre-existing USDC.e balances at mainnet launch (2021-11-11)
 --
--- KEY FEATURE: override_decoded_log
--- Instead of encoding balance to hex (then decoding later), we pre-compute the decoded structure.
--- Downstream decoded_events can use IFF to bypass the UDF when has_override is true.
+-- KEY FEATURE: additional_chain_metadata:decoded_event_data
+-- Instead of encoding balance to hex (then decoding later), we pre-compute the decoded structure
+-- and pack it into additional_chain_metadata (chain-specific data belongs in the VARIANT).
 --
 -- USDC.e Contract: 0x7f5c764cbc14f9669b88837ca1490cca17c31607 (6 decimals)
 
@@ -64,14 +64,14 @@ SELECT
     , '0x0000000000000000000000000000000000000000000000000000000000000000' AS topic_1  -- from: null address (mint)
     , '0x000000000000000000000000' || substring(to_address, 3, 40) AS topic_2  -- to: holder (padded)
     , NULL::varchar AS topic_3
-    -- Data field: placeholder (actual value in override_decoded_log)
+    -- Data field: placeholder (actual value in additional_chain_metadata:decoded_event_data)
     , '0x' AS data
     , FALSE AS event_removed
     , '0x0000000000000000000000000000000000000000' AS tx_from_address  -- Genesis mint from null
     , '{{ usdce_contract }}' AS tx_to_address  -- Contract address
     , NULL::varchar AS origin_function_signature
     , TRUE AS tx_succeeded
-    , NULL::varchar AS fact_event_logs_id
+    , NULL::varchar AS source_unique_id  -- No Flipside ID for synthetic genesis events
     -- Topic data concatenation (standard EVM pattern)
     , nullif(concat(
         '0000000000000000000000000000000000000000000000000000000000000000',  -- from (null, strip 0x)
@@ -81,17 +81,18 @@ SELECT
     , c.artemis_chain_id
     , c.chain
     , c.vm_type
-    -- Override pattern: Pre-computed decoded event data
-    -- Used downstream in fact_evm_decoded_events to bypass UDF when has_override is true
-    , TRUE AS has_override
-    , 'genesis_transfer' AS override_event_type
-    -- override_decoded_log: Flat JSON matching UDF output for Transfer event
-    -- Keys: from, to, value (matches decode_evm_event_log_v5 output)
-    , object_construct(
-        'from', '0x0000000000000000000000000000000000000000',
-        'to', to_address,
-        'value', balance_raw
-    ) AS override_decoded_log
+    -- Genesis decoded event data packed into additional_chain_metadata
+    -- (chain-specific data belongs in the VARIANT, not in top-level override columns)
+    , object_construct_keep_null(
+        'decoded_event_data', object_construct_keep_null(
+            'event_type', 'genesis_transfer',
+            'decoded_log', object_construct(
+                'from', '0x0000000000000000000000000000000000000000',
+                'to', to_address,
+                'value', balance_raw
+            )
+        )
+    ) AS additional_chain_metadata
     -- Metadata
     , 'genesis_landing' AS source_system
     , current_timestamp::timestamp_ntz AS ingested_at

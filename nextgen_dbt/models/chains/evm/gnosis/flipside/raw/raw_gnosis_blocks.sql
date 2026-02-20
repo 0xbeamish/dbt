@@ -25,9 +25,7 @@
 
 -- Column order matches Flipside fact_blocks (adapted for Gnosis)
 -- Explicit type casting to enforce schema contract from Flipside
--- Note: Gnosis does not have blob columns (blob_gas_used, excess_blob_gas) - EIP-4844 not supported
--- Note: Gnosis does not have Beacon Chain columns (parent_beacon_block_root, withdrawals, withdrawals_root)
--- Note: Gnosis does not have requests_hash (no Prague upgrade / EIP-7685)
+-- Gnosis/xDai-specific: AUTHOR field (block author from consensus layer, separate from MINER)
 select
     block_number::number(38,0) as block_number,
     block_hash::varchar(16777216) as block_hash,
@@ -42,7 +40,10 @@ select
     gas_used::number(38,0) as gas_used,
     gas_limit::number(38,0) as gas_limit,
     base_fee_per_gas::number(38,0) as base_fee_per_gas,
+    blob_gas_used::number(38,0) as blob_gas_used,
+    excess_blob_gas::number(38,0) as excess_blob_gas,
     difficulty::number(38,0) as difficulty,
+    total_difficulty::number(38,0) as total_difficulty,
     sha3_uncles::varchar(16777216) as sha3_uncles,
     uncle_blocks::variant as uncle_blocks,
     nonce::number(38,0) as nonce,
@@ -50,6 +51,11 @@ select
     state_root::varchar(16777216) as state_root,
     transactions_root::varchar(16777216) as transactions_root,
     logs_bloom::varchar(16777216) as logs_bloom,
+    parent_beacon_block_root::varchar(16777216) as parent_beacon_block_root,
+    withdrawals::variant as withdrawals,
+    withdrawals_root::varchar(16777216) as withdrawals_root,
+    author::varchar(16777216) as author,
+    requests_hash::varchar(16777216) as requests_hash,
     fact_blocks_id::varchar(32) as fact_blocks_id,
     -- Audit timestamps (matches Bronze/Silver/Gold pattern)
     current_timestamp::timestamp_ntz as ingested_at,

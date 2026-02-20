@@ -27,7 +27,7 @@
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
 
 
--- Column order matches Goldsky parquet structure
+-- Column order matches Goldsky parquet structure (verified via LATERAL FLATTEN 2026-02-11)
 -- Extract from parquet_raw JSON column and cast to appropriate types
 -- Note: Type casting is for type safety, NOT data transformation (no LOWER(), no value conversions, etc.)
 --
@@ -44,24 +44,24 @@ with source_data as (
         parquet_raw:parent_hash::varchar(16777216) as parent_hash,
         parquet_raw:nonce::varchar(16777216) as nonce,
         parquet_raw:miner::varchar(16777216) as miner,
-        parquet_raw:difficulty::varchar(16777216) as difficulty,  -- Keep as string in RAW
+        parquet_raw:sha3_uncles::varchar(16777216) as sha3_uncles,
         parquet_raw:extra_data::varchar(16777216) as extra_data,
-        parquet_raw:size::varchar(16777216) as size,  -- Keep as string in RAW
+        parquet_raw:size::varchar(16777216) as size,  -- Keep as string in RAW (hex)
         -- Gas fields
-        parquet_raw:gas_limit::varchar(16777216) as gas_limit,  -- Keep as string in RAW
-        parquet_raw:gas_used::varchar(16777216) as gas_used,  -- Keep as string in RAW
-        parquet_raw:base_fee_per_gas::varchar(16777216) as base_fee_per_gas,  -- EIP-1559
+        parquet_raw:gas_limit::varchar(16777216) as gas_limit,  -- Keep as string in RAW (hex)
+        parquet_raw:gas_used::varchar(16777216) as gas_used,  -- Keep as string in RAW (hex)
+        parquet_raw:base_fee_per_gas::varchar(16777216) as base_fee_per_gas,  -- EIP-1559 (hex)
+        parquet_raw:blob_gas_used::varchar(16777216) as blob_gas_used,  -- EIP-4844 (hex)
+        parquet_raw:excess_blob_gas::varchar(16777216) as excess_blob_gas,  -- EIP-4844 (hex)
         -- State roots
         parquet_raw:state_root::varchar(16777216) as state_root,
         parquet_raw:transactions_root::varchar(16777216) as transactions_root,
         parquet_raw:receipts_root::varchar(16777216) as receipts_root,
         -- Other
-        parquet_raw:total_difficulty::varchar(16777216) as total_difficulty,
         parquet_raw:logs_bloom::varchar(16777216) as logs_bloom,
         parquet_raw:transaction_count::number(38,0) as transaction_count,
-        -- Snowpipe metadata (Story landing tables do not have these columns)
-        null::varchar as filename_snowpipe,
-        null::timestamp_ntz as load_timestamp_utc_snowpipe,
+        parquet_raw:withdrawals::variant as withdrawals,
+        parquet_raw:withdrawals_root::varchar(16777216) as withdrawals_root,
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)
         current_timestamp::timestamp_ntz as ingested_at,
         current_timestamp::timestamp_ntz as updated_at

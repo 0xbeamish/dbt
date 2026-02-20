@@ -82,12 +82,10 @@ models:
         description: "Transaction sender address (enriched from bronze_transactions via join, normalized to lowercase)"
       - name: tx_to_address
         description: "Transaction recipient address (enriched from bronze_transactions via join, normalized to lowercase)"
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (passed through from Bronze)"
-      - name: override_event_type
-        description: "Type identifier for the override (passed through from Bronze)"
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (passed through from Bronze)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky internal id, passed through from Bronze)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Story L1, passed through from Bronze)"
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
       - name: chain

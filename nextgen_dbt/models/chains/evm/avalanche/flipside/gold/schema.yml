@@ -9,6 +9,10 @@ models:
       incremental_strategy: merge
       database: GOLD
       schema: AVALANCHE
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_avalanche_blocks')
+          name: gold_blocks_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -22,11 +26,8 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
-        data_type: varchar(16)
-      - name: tx_count
-        description: "Number of transactions included in the block"
+      - name: transaction_count
+        description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
@@ -34,17 +35,83 @@ models:
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: mix_hash
+        description: "256-bit hash used in PoW mining process"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in wei (EIP-1559)"
+        data_type: number(38,0)
+      - name: blob_gas_used
+        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
+        data_type: number(38,0)
+      - name: excess_blob_gas
+        description: "Excess blob gas above target, affects next block's blob base fee"
+        data_type: number(38,0)
+      - name: difficulty
+        description: "Mining difficulty at block production time"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty from genesis to this block"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
+        data_type: varchar(16777216)
+      - name: uncle_blocks
+        description: "Array of uncle block headers (PoW only)"
+        data_type: variant
+      - name: nonce
+        description: "Proof-of-Work nonce value"
+        data_type: number(38,0)
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts in the block"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+        data_type: varchar(16777216)
+      - name: parent_beacon_block_root
+        description: "Root hash of the parent beacon chain block"
+        data_type: varchar(16777216)
+      - name: withdrawals
+        description: "Array of validator withdrawals (NULL-padded - not available for Avalanche)"
+        data_type: variant
+      - name: withdrawals_root
+        description: "Merkle root of all withdrawals in the block (NULL-padded - not available for Avalanche)"
+        data_type: varchar(16777216)
+      - name: requests_hash
+        description: "Hash of execution layer requests (NULL-padded - not available for Avalanche)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "Chain-specific metadata as VARIANT (c_chain_data: block_gas_cost, block_extra_data, ext_data_hash, ext_data_gas_used)"
+        data_type: variant
       - name: builder_name
-        description: "Always 'Unknown' - Avalanche does not have MEV builder enrichment like Ethereum"
+        description: "Block builder name (default 'Unknown' - no builder lookup for Avalanche)"
         data_type: varchar(16777216)
       - name: builder_censors
-        description: "Always 'Non-Censoring' - Avalanche does not have MEV builder enrichment"
+        description: "Block builder censorship status (default 'Non-Censoring' - no builder lookup for Avalanche)"
         data_type: varchar(16777216)
       - name: builder_entity
-        description: "Always 'Unknown' - Avalanche does not have MEV builder enrichment"
+        description: "Block builder entity (default 'Unknown' - no builder lookup for Avalanche)"
         data_type: varchar(16777216)
       - name: builder_category
-        description: "Always 'Block Proposer' - Avalanche does not have MEV builder enrichment"
+        description: "Block builder category (default 'Block Proposer' - no builder lookup for Avalanche)"
         data_type: varchar(16777216)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (AVAX burned in block)"
@@ -79,6 +146,10 @@ models:
       incremental_strategy: merge
       database: GOLD
       schema: AVALANCHE
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_avalanche_transactions')
+          name: gold_transactions_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -98,47 +169,59 @@ models:
       - name: to_address
         description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes / 10 hex chars) of the called method, extracted from input data"
+        data_type: varchar(16777216)
       - name: value
-        description: "Amount of AVAX transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        description: "Amount of native tokens transferred, in token units (not Wei). Converted from Wei (divided by 1e18)"
         data_type: float
       - name: tx_fee
-        description: "Total fee paid for transaction execution in AVAX"
+        description: "Total fee paid for transaction execution in native token units"
         data_type: float
-      - name: gas_price
-        description: "Price per gas unit in Wei (converted from Gwei)"
-        data_type: float
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
       - name: effective_gas_price
-        description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei"
+        description: "Actual price paid per gas unit in Wei"
         data_type: float
-      - name: fallback_price
-        description: "Always NULL - Avalanche does not have genesis transactions requiring fallback prices"
-        data_type: float
-      - name: l1_fee
-        description: "Always NULL - Avalanche is an L1 chain with no L1 fee component"
-        data_type: float
-      - name: l1_transaction_metadata
-        description: "Always NULL - Avalanche is an L1 chain with no L1 transaction metadata"
-        data_type: variant
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: chain
+        description: "Chain name for filtering"
+        data_type: varchar(16777216)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'avalanche'"
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718)"
+        data_type: number(38,0)
+      - name: gas_price
+        description: "Price per gas unit in Wei"
+        data_type: float
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of transaction value in Wei preserving exact precision"
         data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table - always 'evm' for Avalanche"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'flipside' for this table"
+      - name: l1_fee
+        description: "L1 data posting fee unpacked from additional_chain_metadata (NULL for L1 chains)"
+        data_type: float
+      - name: input_data
+        description: "Hex-encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
       - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
         data_type: varchar(32)
 
   - name: gold_avalanche_events
@@ -149,6 +232,10 @@ models:
       incremental_strategy: merge
       database: GOLD
       schema: AVALANCHE
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_avalanche_events')
+          name: gold_events_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -201,14 +288,8 @@ models:
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
         data_type: varchar(32)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Gold)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder in Gold)"
-        data_type: varchar
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder in Gold)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific event metadata. NULL for Avalanche — no chain-specific event fields exist."
         data_type: variant
 
   - name: gold_avalanche_traces
@@ -219,6 +300,10 @@ models:
       incremental_strategy: merge
       database: GOLD
       schema: AVALANCHE
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_avalanche_traces')
+          name: gold_traces_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -253,6 +338,9 @@ models:
       - name: tx_to_address
         description: "Transaction recipient address (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Avalanche traces."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)

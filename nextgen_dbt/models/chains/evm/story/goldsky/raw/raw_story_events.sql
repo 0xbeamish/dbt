@@ -45,9 +45,6 @@ with source_data as (
         parquet_raw:topics::varchar(16777216) as topics,  -- Comma-separated list of topic hashes
         parquet_raw:transaction_hash::varchar(16777216) as transaction_hash,
         parquet_raw:transaction_index::number(38,0) as transaction_index,
-        -- Snowpipe metadata (Story landing tables do not have these columns)
-        null::varchar as filename_snowpipe,
-        null::timestamp_ntz as load_timestamp_utc_snowpipe,
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)
         current_timestamp::timestamp_ntz as ingested_at,
         current_timestamp::timestamp_ntz as updated_at

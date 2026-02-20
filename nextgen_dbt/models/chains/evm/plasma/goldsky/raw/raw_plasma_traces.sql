@@ -47,7 +47,6 @@ with source_data as (
         parquet_raw:output::varchar(16777216) as output,
         parquet_raw:trace_type::varchar(16777216) as trace_type,
         parquet_raw:call_type::varchar(16777216) as call_type,
-        parquet_raw:reward_type::varchar(16777216) as reward_type,
         parquet_raw:gas::varchar(16777216) as gas,  -- Keep as string in RAW
         parquet_raw:gas_used::varchar(16777216) as gas_used,  -- Keep as string in RAW
         parquet_raw:subtraces::varchar(16777216) as subtraces,

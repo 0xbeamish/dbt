@@ -53,9 +53,6 @@ select
     max_priority_fee_per_gas::float as max_priority_fee_per_gas,
     y_parity::number(38,0) as y_parity,
     access_list::variant as access_list,
-    r::varchar(16777216) as r,
-    s::varchar(16777216) as s,
-    v::number(38,0) as v,
     fact_transactions_id::varchar(32) as fact_transactions_id,
     -- Audit timestamps (matches Bronze/Silver/Gold pattern)
     current_timestamp::timestamp_ntz as ingested_at,

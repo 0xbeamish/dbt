@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  # ============================================================================
+  # SILVER LAYER - DEPRECATED
+  # ============================================================================
+  # These models are disabled (enabled=false) as part of the medallion
+  # architecture optimization. Gold layer now reads directly from Bronze,
+  # eliminating the unnecessary Silver pass-through layer.
+  #
+  # Rationale:
+  # - Silver provided minimal transformation value
+  # - Reducing pipeline complexity and compute costs
+  # - See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
+  # ============================================================================
+
+  - name: silver_avalanche_blocks
+    description: >
+      DEPRECATED: Silver layer for Avalanche blocks.
+      This model is disabled - Gold layer reads directly from Bronze.
+    config:
+      enabled: false
+
+  - name: silver_avalanche_transactions
+    description: >
+      DEPRECATED: Silver layer for Avalanche transactions.
+      This model is disabled - Gold layer reads directly from Bronze.
+    config:
+      enabled: false
+
+  - name: silver_avalanche_events
+    description: >
+      DEPRECATED: Silver layer for Avalanche events.
+      This model is disabled - Gold layer reads directly from Bronze.
+    config:
+      enabled: false
+
+  - name: silver_avalanche_traces
+    description: >
+      DEPRECATED: Silver layer for Avalanche traces.
+      This model is disabled - Gold layer reads directly from Bronze.
+    config:
+      enabled: false

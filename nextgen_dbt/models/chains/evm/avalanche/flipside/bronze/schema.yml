@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: bronze_avalanche_blocks
-    description: "Bronze layer for Avalanche blocks - normalized addresses, computed block_date, and row hashing for incremental efficiency"
+    description: "Bronze layer for Avalanche blocks - normalized addresses, computed block_date, C-Chain metadata recovery, and row hashing for incremental efficiency"
     config:
       materialized: incremental
       unique_key: ["block_number"]
@@ -23,11 +23,8 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
-        data_type: varchar(16)
-      - name: tx_count
-        description: "Number of transactions included in the block"
+      - name: transaction_count
+        description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
@@ -35,6 +32,66 @@ models:
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: mix_hash
+        description: "256-bit hash used in PoW mining process"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Arbitrary data included by block producer (max 32 bytes)"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in wei (EIP-1559)"
+        data_type: number(38,0)
+      - name: blob_gas_used
+        description: "Gas consumed by blob transactions (EIP-4844, post-Dencun)"
+        data_type: number(38,0)
+      - name: excess_blob_gas
+        description: "Excess blob gas above target, affects next block's blob base fee"
+        data_type: number(38,0)
+      - name: difficulty
+        description: "Mining difficulty at block production time"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty from genesis to this block"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
+        data_type: varchar(16777216)
+      - name: uncle_blocks
+        description: "Array of uncle block headers (PoW only)"
+        data_type: variant
+      - name: nonce
+        description: "Proof-of-Work nonce value"
+        data_type: number(38,0)
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts in the block"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+        data_type: varchar(16777216)
+      - name: parent_beacon_block_root
+        description: "Root hash of the parent beacon chain block"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_blocks_id)"
+        data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT containing Avalanche C-Chain specific block metadata (c_chain_data: block_gas_cost, block_extra_data, ext_data_hash, ext_data_gas_used)"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -43,18 +100,6 @@ models:
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: builder_name
-        description: "Default 'Unknown' - Avalanche does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Default 'Non-Censoring' - Avalanche does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Default 'Unknown' - Avalanche does not have MEV builder tags like Ethereum"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Default 'Block Proposer' - Avalanche does not have MEV builder tags like Ethereum"
         data_type: varchar(16777216)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (AVAX burned in block)"
@@ -100,12 +145,81 @@ models:
       - name: to_address
         description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values in Wei (numeric string format)"
+        data_type: varchar(16777216)
+      - name: value_precise
+        description: "String representation of numeric values adjusted for human readability while maintaining precision (in native token units)"
+        data_type: varchar(16777216)
+      - name: tx_fee
+        description: "Total fee paid for transaction execution in native token units"
+        data_type: float
+      - name: tx_fee_precise
+        description: "Exact transaction fee as string to prevent floating-point precision loss"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718)"
+        data_type: number(38,0)
+      - name: nonce
+        description: "Sequential counter of transactions sent by the from_address"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+        data_type: varchar(16777216)
       - name: gas_price
         description: "Price per gas unit in Wei (1e18), standardized from provider format (Gwei for Flipside)"
         data_type: float
       - name: effective_gas_price
         description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei (1e18)"
         data_type: float
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas units the sender is willing to consume for this transaction"
+        data_type: number(38,0)
+      - name: cumulative_gas_used
+        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
+        data_type: number(38,0)
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei (1e18)"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18)"
+        data_type: float
+      - name: y_parity
+        description: "Y coordinate parity for signature recovery (EIP-2098)"
+        data_type: number(38,0)
+      - name: access_list
+        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
+        data_type: variant
+      - name: r
+        description: "R component of ECDSA signature (32 bytes)"
+        data_type: varchar(16777216)
+      - name: s
+        description: "S component of ECDSA signature (32 bytes)"
+        data_type: varchar(16777216)
+      - name: v
+        description: "Recovery identifier for ECDSA signature"
+        data_type: number(38,0)
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_transactions_id)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Avalanche — no chain-unique fields)"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -125,7 +239,7 @@ models:
         description: "Timestamp when the record was last updated (updates on every write)"
         data_type: timestamp_ntz(9)
       - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
         data_type: varchar(32)
 
   - name: bronze_avalanche_events
@@ -159,12 +273,42 @@ models:
       - name: contract_address
         description: "Smart contract address that emitted this event (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: topics
+        description: "Array containing all indexed parameters of the event"
+        data_type: variant
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization"
+        data_type: boolean
       - name: tx_from_address
         description: "Transaction sender address (normalized to lowercase, renamed from origin_from_address)"
         data_type: varchar(16777216)
       - name: tx_to_address
         description: "Transaction recipient address (normalized to lowercase, renamed from origin_to_address)"
         data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Flipside fact_event_logs_id)"
+        data_type: varchar(32)
       - name: topic_data
         description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
         data_type: varchar(16777216)
@@ -189,14 +333,8 @@ models:
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection"
         data_type: varchar(32)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder in Bronze)"
-        data_type: varchar
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific event metadata. NULL for Avalanche — no chain-specific event fields exist."
         data_type: variant
 
   - name: bronze_avalanche_traces
@@ -242,6 +380,12 @@ models:
       - name: tx_to_address
         description: "Transaction recipient address (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique identifier from source system (Flipside fact_traces_id)"
+        data_type: varchar(32)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Avalanche traces (no chain-specific trace data)."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)

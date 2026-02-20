@@ -58,8 +58,12 @@ traces_with_hash as (
         rt.TRACE_ADDRESS::varchar(16777216) as identifier,  -- Map TRACE_ADDRESS to identifier (VM-agnostic naming)
         rt.SUB_TRACES::number(18,0) as sub_traces,
         -- Value conversions: Dune provides VALUE in Wei, convert to native token (SEI)
-        -- Use FLOAT to match Kaia and other chains for UNION ALL compatibility
-        (rt.VALUE::float / 1e18)::float as value,
+        -- Overflow guard: 1 row has VALUE=1.16e77 (max uint256 from failed trace, SUCCESS=false)
+        -- number(38,0) max is ~9.99e37; NULL out impossible values before conversion
+        case
+            when rt.VALUE > 1e38 then null
+            else (rt.VALUE / 1e18)::float
+        end as value,
         -- Cast value_precise_raw to numeric for downstream numeric comparisons
         -- Source type: VARCHAR(16777216) (preserves exact precision as string)
         -- Bronze type: NUMERIC (converted for easier numeric operations)
@@ -77,6 +81,8 @@ traces_with_hash as (
         rt.ERROR::varchar(16777216) as error_reason,
         rt.REVERT_REASON::varchar(16777216) as revert_reason,
         rt.TX_SUCCESS::boolean as tx_succeeded,
+        md5(concat(lower(rt.TX_HASH_HEX), '|', rt.TRACE_ADDRESS::varchar)) as source_unique_id,
+        null::variant as additional_chain_metadata,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.chain,  -- Chain name for filtering
@@ -106,16 +112,16 @@ traces_with_hash as (
     cross join chain_assignment c
 ),
 
--- Compute trace_index using window function in CTE
--- TRACE_ADDRESS is a JSON array string like "[0, 1, 2]" - parse as JSON for numeric array comparison
--- String sort would give wrong order for 2+ digit indices: "[0,1,10]" < "[0,1,2]" lexicographically
--- Use try_parse_json() with fallback for defensive parsing in case of malformed data
+-- trace_index: Goldsky/Dune don't provide a native trace_index, so we compute via ROW_NUMBER.
+-- identifier is a JSON array string like "[0, 1, 2]" representing the trace call path.
+-- Must sort as JSON array, not string — string sort miorders multi-digit indices
+-- (e.g., "[0,1,10]" < "[0,1,2]" lexicographically, but [0,1,2] should precede numerically).
 traces_with_index as (
     select
         *,
         row_number() over (
             partition by transaction_hash
-            order by coalesce(try_parse_json(identifier), parse_json('[]'))
+            order by coalesce(try_parse_json(identifier), parse_json('[]'))  -- numeric array sort
         )::number(19,0) as trace_index
     from traces_with_hash
 )
@@ -150,6 +156,8 @@ select
     error_reason,
     revert_reason,
     tx_succeeded,
+    source_unique_id,
+    additional_chain_metadata,
     artemis_chain_id,
     chain,
     vm_type,

@@ -1,5 +1,7 @@
 {% set lookback_days = get_lookback_days() %}
 
+{# Goldsky populates trace_id across all chains except Linea (format: call_{tx_hash}_{trace_path}).
+   Verified 2026-02-19: 7/7 Goldsky chains have trace_id populated; only Linea is phantom. #}
 {{ config(
     alias="fact_traces",
     materialized="incremental",
@@ -47,7 +49,6 @@ with source_data as (
         parquet_raw:output::varchar(16777216) as output,
         parquet_raw:trace_type::varchar(16777216) as trace_type,
         parquet_raw:call_type::varchar(16777216) as call_type,
-        parquet_raw:reward_type::varchar(16777216) as reward_type,
         parquet_raw:gas::varchar(16777216) as gas,  -- Keep as string in RAW
         parquet_raw:gas_used::varchar(16777216) as gas_used,  -- Keep as string in RAW
         parquet_raw:subtraces::varchar(16777216) as subtraces,

@@ -20,9 +20,9 @@
 -- Corrected gas_price/fee_currency data from L1 backup parquet
 --
 -- Missing fields vs regular bronze_celo_transactions (NULL-padded here):
--- - L2 fields (receipt_l1_*), blob fields, gateway_fee/gateway_fee_recipient
--- - receipt_contract_address, receipt_root_hash
--- fee_currency IS populated from L1 backup
+-- - gateway_fee, gateway_fee_recipient (only fee_currency is available in L1 backup)
+-- - receipt_contract_address
+-- - source_unique_id (id field not in L1 backup)
 
 
 with raw_l1_transactions as (
@@ -59,6 +59,7 @@ converted_transactions as (
 )
 
 select
+    -- Core transaction fields
     ct.block_number::number(38,0) as block_number,
     ct.block_timestamp::timestamp_ntz as block_timestamp,
     ct.block_timestamp::date as block_date,
@@ -69,9 +70,11 @@ select
         when length(ct.input) >= 10 then substring(ct.input, 1, 10)
         else null
     end::varchar(16777216) as origin_function_signature,
+    -- Value conversions
     (ct.value_converted::float / 1e18)::float as value,
     coalesce(ct.value_converted::varchar, '0') as value_precise_raw,
     coalesce((ct.value_converted::float / 1e18)::varchar, '0') as value_precise,
+    -- Transaction fee: gas_used * effective_gas_price (in Wei) / 1e18
     (ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted) / 1e18)::float as tx_fee,
     (ct.gas_used_converted * coalesce(ct.effective_gas_price_converted, ct.gas_price_converted))::varchar(16777216) as tx_fee_precise,
     {{ get_tx_success_status('ct.receipt_status') }} as tx_succeeded,
@@ -79,6 +82,7 @@ select
     ct.nonce_converted::number(38,0) as nonce,
     ct.transaction_index_converted::number(38,0) as transaction_index,
     ct.input::varchar(16777216) as input_data,
+    -- Gas fields
     ct.gas_price_converted::float as gas_price,
     coalesce(ct.effective_gas_price_converted, ct.gas_price_converted)::float as effective_gas_price,
     ct.gas_used_converted::number(38,0) as gas_used,
@@ -90,32 +94,19 @@ select
     )::number(38,0) as cumulative_gas_used,
     ct.max_fee_per_gas_converted::float as max_fee_per_gas,
     ct.max_priority_fee_per_gas_converted::float as max_priority_fee_per_gas,
-    -- Fields not in L1 backup (NULL-padded for schema alignment)
-    null::variant as blob_versioned_hashes,
-    null::float as max_fee_per_blob_gas,
-    null::varchar(16777216) as blob_gas_used,
-    null::float as blob_gas_price,
-    null::number(38,0) as y_parity,
-    null::variant as access_list,
-    null::variant as authorization_list,
-    null::varchar(16777216) as r,
-    null::varchar(16777216) as s,
-    null::number(38,0) as v,
-    null::float as fallback_price,
-    null::float as l1_fee,
-    -- L1 transaction metadata: fee_currency populated, rest NULL
-    object_construct(
-        'l1_gas_used', null,
-        'l1_gas_price', null,
-        'l1_fee_scalar', null,
-        'l1_blob_base_fee', null,
-        'l1_blob_base_fee_scalar', null,
-        'l1_block_number', null,
-        'l1_base_fee_scalar', null,
-        'gateway_fee', null,
-        'fee_currency', ct.fee_currency,
-        'gateway_fee_recipient', null
-    )::variant as l1_transaction_metadata,
+    -- receipt_contract_address: Not in Celo parquet (Snowflake-verified). Omitted per convention.
+    -- Fields not in L1 backup (NULL-padded for schema alignment with bronze_celo_transactions)
+    null::varchar(16777216) as source_unique_id,  -- id field not in L1 backup
+    -- Chain-specific metadata: No fee delegation fields in L1 backup parquet (Snowflake-verified)
+    object_construct_keep_null(
+        'chain_specific_fees', object_construct_keep_null(
+            'gateway_fee', null,  -- Not in L1 backup
+            'gateway_fee_recipient', null,  -- Not in L1 backup
+            'fee_currency', null  -- Not in L1 parquet (Snowflake-verified)
+        ),
+        'blobs', null::variant
+    ) as additional_chain_metadata,
+    -- Chain metadata from dimension table (source of truth)
     c.artemis_chain_id,
     c.chain,
     c.vm_type,
@@ -137,8 +128,8 @@ select
         coalesce(ct.gas_price_converted::varchar, ''),
         coalesce(coalesce(ct.effective_gas_price_converted, ct.gas_price_converted)::varchar, ''),
         coalesce(ct.max_fee_per_gas_converted::varchar, ''),
-        coalesce(ct.max_priority_fee_per_gas_converted::varchar, ''),
-        coalesce(ct.fee_currency, '')
+        coalesce(ct.max_priority_fee_per_gas_converted::varchar, '')
+        -- fee_currency: phantom in L1 parquet (Snowflake-verified), omitted from hash
     )) as source_row_hash
 from converted_transactions ct
 cross join chain_assignment c

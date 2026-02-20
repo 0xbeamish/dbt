@@ -21,10 +21,8 @@
 -- Also joins to TIP-20 transfers for decoded token transfer data (Tempo's enshrined stablecoin standard)
 -- See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
 --
--- Override Pattern:
---   has_override: Boolean indicating if decoded/enriched data is available
---   override_event_type: Type identifier for the override (e.g., 'tip20_transfer')
---   override_decoded_log: JSON containing the decoded/enriched data
+-- TIP-20 decoded event data arrives pre-packed as additional_chain_metadata from Bronze tip20 model
+-- Silver attaches via COALESCE (tip20 takes precedence over base event metadata)
 
 
 with bronze_events as (
@@ -79,30 +77,32 @@ events_enriched as (
         e.topic_3,
         e.data,
         e.event_removed,
-        e.origin_function_signature,  -- From Bronze (null for Goldsky)
-        e.tx_succeeded,  -- From Bronze (null for Goldsky)
+        t.origin_function_signature,  -- Enriched from transactions (left(input, 10))
+        t.tx_succeeded,  -- Enriched from transactions
         e.topic_data,  -- Computed column from Bronze
         lower(t.from_address) as tx_from_address,  -- Transaction sender address (enriched from transactions)
         lower(t.to_address) as tx_to_address,  -- Transaction recipient address (enriched from transactions)
-        -- Override pattern: Indicates if decoded/enriched data is available
-        tip20.transaction_hash IS NOT NULL as has_override,
-        IFF(tip20.transaction_hash IS NOT NULL, 'tip20_transfer', NULL) as override_event_type,
-        tip20.override_decoded_log,
+        e.source_unique_id,  -- Passed through from Bronze (Goldsky internal ID)
+        -- TIP-20: Pre-decoded transfer data from bronze_tip20_transfers (built at Bronze, not repacked here)
+        -- COALESCE: tip20 metadata takes precedence; falls back to base event metadata (NULL for Tempo)
+        coalesce(tip20.additional_chain_metadata, e.additional_chain_metadata) as additional_chain_metadata,
         e.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
         e.chain,  -- Chain name for filtering
         e.vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
         e.source_system,
         e.ingested_at,
-        -- Recomputed Silver hash including tx addresses and override data
+        -- Recomputed Silver hash including tx addresses and TIP-20 decoded data
         md5(concat_ws('|',
             e.source_row_hash,  -- Existing Bronze hash
             coalesce(lower(t.to_address), ''),
             coalesce(lower(t.from_address), ''),
+            coalesce(t.origin_function_signature, ''),
+            coalesce(t.tx_succeeded::varchar, ''),
             coalesce(tip20.source_row_hash, '')  -- Hash chain from bronze tip20 (avoids JSON serialization)
         )) as source_row_hash,
         current_timestamp::timestamp_ntz as updated_at
     from bronze_events e
-    inner join bronze_transactions t
+    left join bronze_transactions t
         on e.transaction_hash = t.transaction_hash
         and e.block_number = t.block_number
     -- TIP-20 join is 1:1: bronze_tip20_transfers has unique_key=[transaction_hash, event_index]

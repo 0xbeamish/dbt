@@ -22,10 +22,9 @@
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 
 
--- Column order matches standardized schema
+-- Column order matches Flipside AVALANCHE_FLIPSIDE.CORE.FACT_BLOCKS schema exactly
 -- Explicit type casting to enforce schema contract from Flipside
--- Note: Avalanche source may lack some Ethereum-specific columns (EIP-4844, Beacon Chain)
--- These are NULL-padded for schema compatibility
+-- RAW layer: 1:1 copy of source - no NULL padding or column additions
 select
     block_number::number(38,0) as block_number,
     block_hash::varchar(16777216) as block_hash,
@@ -40,10 +39,10 @@ select
     gas_used::number(38,0) as gas_used,
     gas_limit::number(38,0) as gas_limit,
     base_fee_per_gas::number(38,0) as base_fee_per_gas,
-    -- EIP-4844 blob columns - NULL for Avalanche (not supported)
-    null::number(38,0) as blob_gas_used,
-    null::number(38,0) as excess_blob_gas,
+    blob_gas_used::number(38,0) as blob_gas_used,
+    excess_blob_gas::number(38,0) as excess_blob_gas,
     difficulty::number(38,0) as difficulty,
+    total_difficulty::number(38,0) as total_difficulty,
     sha3_uncles::varchar(16777216) as sha3_uncles,
     uncle_blocks::variant as uncle_blocks,
     nonce::number(38,0) as nonce,
@@ -51,12 +50,11 @@ select
     state_root::varchar(16777216) as state_root,
     transactions_root::varchar(16777216) as transactions_root,
     logs_bloom::varchar(16777216) as logs_bloom,
-    -- Beacon Chain columns - NULL for Avalanche (no Beacon Chain)
-    null::varchar(16777216) as parent_beacon_block_root,
-    null::variant as withdrawals,
-    null::varchar(16777216) as withdrawals_root,
-    -- Prague upgrade - NULL for Avalanche
-    null::varchar(16777216) as requests_hash,
+    parent_beacon_block_root::varchar(16777216) as parent_beacon_block_root,
+    block_gas_cost::number(38,0) as block_gas_cost,
+    block_extra_data::varchar(16777216) as block_extra_data,
+    ext_data_hash::varchar(16777216) as ext_data_hash,
+    ext_data_gas_used::number(38,0) as ext_data_gas_used,
     fact_blocks_id::varchar(32) as fact_blocks_id,
     -- Audit timestamps (matches Bronze/Silver/Gold pattern)
     current_timestamp::timestamp_ntz as ingested_at,

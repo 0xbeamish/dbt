@@ -1,148 +1,259 @@
-# Chain Migration Validation Report: AVALANCHE
+# Avalanche NextGen Migration Validation Report (God PR Re-validation)
 
-## Summary
-- **Migration Date:** 2026-01-28
-- **Validation Date:** 2026-01-29
-- **Validator:** Claude Code (automated validation)
-- **Status:** ✅ PASS (issues resolved)
-
-## Phase Results
-
-| Phase | Status | Notes |
-|-------|--------|-------|
-| 1. Legacy Completeness | ✅ | All 4 core models migrated, no tack-in files needed |
-| 2. Source Schema | ✅ | Sources correctly configured (with documented NULL padding for missing columns) |
-| 3. Bronze Layer | ✅ | All transformations correct: address normalization, gas conversion, row hashing |
-| 4. Silver Layer | ✅ | Correctly deprecated with `enabled=false` |
-| 5. Gold Layer | ✅ | Correct config: incremental/merge, proper warehouse naming |
-| 6. Schema.yml | ⚠️ | Missing Silver layer schema.yml, no tests defined |
-| 7. Project Config | ✅ | Chain added to dbt_project.yml correctly |
-| 8. Chain Seed | ✅ | All fields verified via web research |
-| 9. Protocol Contracts | ✅ | 13 protocols added to protocols_seed.csv |
-| 10. Functional | ✅ | Compiled SQL verified, FQN references correct |
-
-## Issues Found (RESOLVED)
-
-### ✅ RESOLVED: Missing Protocol Codes (Phase 9)
-
-The following 13 protocols have been **added to protocols_seed.csv** with full metadata:
-
-1. `abracadabra` - Omnichain DeFi lending platform (MIM stablecoin)
-2. `agora` - Institutional-grade AUSD stablecoin (backed by Paradigm/Dragonfly)
-3. `ava_labs` - Avalanche blockchain developer (Bridge operator)
-4. `avant` - Avalanche DeFi platform (avUSD/savUSD)
-5. `degis` - First native insurance protocol on Avalanche
-6. `janus_henderson` - Asset manager (JTRSY tokenized treasury, S&P AA+f rated)
-7. `mu_inu` - Avalanche meme token
-8. `re_protocol` - Decentralized reinsurance platform (reUSD)
-9. `straitsx` - MAS-regulated stablecoin issuer (XSGD Singapore Dollar)
-10. `trueusd` - First USD stablecoin with live on-chain attestations (TUSD)
-11. `unknown` - Placeholder for unidentified protocols
-12. `vaneck` - Asset manager (VBILL tokenized treasury fund)
-13. `wisdomtree` - Asset manager (WTGXX, 13 tokenized funds)
-
-**Resolution Date:** 2026-01-29
-
-### MINOR: Missing Silver Schema.yml (Phase 6)
-
-The Silver layer is deprecated but should still have a `schema.yml` documenting the deprecation status.
-
-**Fix:** Create `silver/schema.yml` with models listed as `enabled: false` with deprecation description.
-
-### MINOR: No Tests Defined (Phase 6)
-
-No dbt tests (uniqueness, not-null) are defined in any schema.yml files.
-
-**Impact:** Reduced data quality validation in CI/CD.
-
-**Fix:** Add tests for primary keys and required fields in Gold layer schema.yml.
-
-## Validation Details
-
-### Bronze Layer Transformations Verified
-- ✅ Address normalization: `lower()` applied to all address columns
-- ✅ Block date computation: `block_timestamp::date as block_date`
-- ✅ Gas price conversion: `gas_price * 1e9` (Gwei→Wei)
-- ✅ Row hashing: `md5(concat_ws(...))` for change detection
-- ✅ Chain metadata: Cross join to `gold_chains_metadata`
-- ✅ Column renaming: `tx_hash` → `transaction_hash`, `tx_position` → `transaction_index`
-
-### Gold Layer Configuration Verified
-- ✅ `materialized="incremental"`
-- ✅ `incremental_strategy="merge"`
-- ✅ `cluster_by=["block_date"]`
-- ✅ `snowflake_warehouse='NEXTGEN_AVALANCHE_SMALL'`
-- ✅ `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_AVALANCHE_SMALL', 'NEXTGEN_AVALANCHE_XL')]`
-- ✅ unique_key: String for single keys, array for composite keys
-
-### Chain Seed Verification (Web Research)
-| Field | Value | Verified |
-|-------|-------|----------|
-| chain_id_number | 43114 | ✅ [Chainlist](https://chainlist.org) |
-| native_token_symbol | AVAX | ✅ [CoinGecko](https://www.coingecko.com/en/coins/avalanche) |
-| native_token_decimals | 18 | ✅ Token contract |
-| coingecko_id | avalanche-2 | ✅ CoinGecko API |
-| block_explorer_url | snowtrace.io | ✅ Direct verification |
-
-## Recommendations
-
-1. **IMMEDIATE:** Add the 13 missing protocols to `protocols_seed.csv`
-2. **SOON:** Create Silver layer schema.yml for completeness
-3. **SOON:** Add uniqueness and not-null tests to Gold layer schema.yml
-4. **LATER:** Run SQL validation queries once Snowflake session is available:
-   - Row count comparison with legacy
-   - Address normalization verification
-   - Block date derivation check
-
-## Unmigrated Models (for tracking)
-
-The following specialty models exist in legacy but are **intentionally not migrated** as part of core migration:
-
-### Stablecoin
-- [ ] fact_avalanche_stablecoin_transfers.sql
-- [ ] fact_avalanche_stablecoin_contracts.sql
-- [ ] fact_avalanche_stablecoin_balances.sql
-- [ ] fact_avalanche_stablecoin_metrics_*.sql
-
-### Bridge
-- [ ] fact_avalanche_bridge_flows.sql
-- [ ] fact_avalanche_bridge_transfers.sql
-- [ ] fact_avalanche_bridge_bridge_daa.sql
-- [ ] fact_avalanche_bridge_bridge_volume.sql
-
-### P2P
-- [ ] fact_avalanche_p2p_native_transfers.sql
-- [ ] fact_avalanche_p2p_stablecoin_transfers.sql
-- [ ] fact_avalanche_p2p_token_transfers.sql
-- [ ] fact_avalanche_p2p_transfer_volume.sql
-
-### Token Economics
-- [ ] fact_avalanche_token_unlocks_silver.sql
-- [ ] fact_avalanche_cumulative_token_unlocks_silver.sql
-- [ ] fact_avalanche_issued_supply_and_float.sql
-- [ ] fact_avalanche_issuance_circulating_supply_silver.sql
-
-### Other
-- [ ] fact_avalanche_contracts.sql
-- [ ] fact_avalanche_nft_trading_volume.sql
-- [ ] fact_avalanche_rolling_active_addresses.sql
-- [ ] fact_avalanche_address_balances.sql
-- [ ] fact_avalanche_daily_balances.sql
-- [ ] fact_avalanche_token_transfers.sql
-- [ ] fact_avalanche_c_daily_dex_volumes.sql
-- [ ] fact_avalanche_decoded_events.sql
-- [ ] fact_avalanche_events.sql
-- [ ] fact_avalanche_fundamental_data.sql
-- [ ] fact_avalanche_daily_sleep.sql
-- [ ] fact_avalanche_validator_rewards_silver.sql
-- [ ] fact_avalanche_amount_staked_silver.sql
-
-### Dimensions
-- [ ] dim_avalanche_bots.sql
-- [ ] dim_avalanche_contract_addresses.sql
-- [ ] dim_avalanche_current_balances.sql
-- [ ] dim_avalanche_sybil_address.sql
+**PR:** #3079 (`akhil/nextgen-god-branch`)
+**Date:** 2026-02-18
+**Validator:** Claude Code (automated)
+**Reference chain:** Ethereum (Flipside L1)
+**Previous report:** 2026-01-29 (pre-refactor) — superseded by this report
 
 ---
 
-*Generated by `/validate-chain-migration avalanche`*
+## Chain Context
+
+| Attribute | Value |
+|-----------|-------|
+| Provider | Flipside |
+| Chain type | L1 (layer-1, smart-contracts) |
+| Chain ID | 43114 (eip155:43114) |
+| Native token | AVAX (18 decimals) |
+| Silver status | All 4 deprecated (enabled=false) |
+| Special patterns | C-Chain block fields packed into `additional_chain_metadata:c_chain_data` |
+
+---
+
+## Phase Results Summary
+
+| Phase | Area | Status | Notes |
+|-------|------|--------|-------|
+| 1 | Legacy completeness | **PASS** | ~44 legacy models traced; no true data gaps in core pipeline |
+| 2 | RAW layer | **PASS** | Clean — no forbidden patterns |
+| 3 | Bronze layer | **PASS** | All transforms correct; `additional_chain_metadata` properly implemented |
+| 4 | Silver layer | **PASS** | All 4 deprecated; correct for Flipside L1 with no genesis |
+| 5 | Gold layer | **PASS** | 24-col transactions, l1_fee extraction, cluster_by, warehouse config |
+| 6 | Schema.yml | **PASS (P2 docs)** | All layers have schema.yml; minor RAW blocks schema.yml drift |
+| 7 | Project config + seeds | **PASS** | enabled=true, all 4 fact types, protocol contracts validated |
+| 8 | Cross-chain consistency | **PASS** | Matches Ethereum reference with justified differences |
+
+**Overall: PASS**
+
+---
+
+## Phase 1: Legacy Completeness & Data Gap Assessment
+
+### Inventory
+
+- **Staging:** ~30 models in `models/staging/avalanche/`
+- **Projects:** 14 models in `models/projects/avalanche/`
+- **Nextgen:** 4 core fact types (blocks, transactions, events, traces) — all present
+
+### Source Tracing Results
+
+Every legacy model was traced to its ultimate source. **No true data gaps exist in the core pipeline.**
+
+#### Decoded Events Layer (post-Gold)
+
+| Legacy Model | Ultimate Source | Classification |
+|-------------|----------------|----------------|
+| `fact_avalanche_events` | `AVALANCHE_FLIPSIDE.fact_event_logs` | **Derivation** — data in Gold events |
+| `fact_avalanche_decoded_events` | Above, via `decode_artemis_events()` | **Derivation** — decoded events layer |
+| `fact_avalanche_token_transfers` | Above, via `token_transfer_events()` (topic_0 = Transfer) | **Derivation** — decoded events layer |
+| `fact_avalanche_stablecoin_transfers` | `ez_decoded_event_logs` via `agg_chain_stablecoin_transfers()` | **Derivation** — decoded events layer |
+| `fact_avalanche_p2p_token_transfers[_silver]` | `fact_avalanche_token_transfers` | **Derivation** — transfer analytics |
+| `fact_avalanche_bridge_transfers` | Hardcoded bridge addresses + `fact_transactions` + `ez_decoded_event_logs` | **Derivation** — protocol analytics |
+
+#### Trace-Derived Layer (post-Gold)
+
+| Legacy Model | Ultimate Source | Classification |
+|-------------|----------------|----------------|
+| `fact_avalanche_p2p_native_transfers` | `AVALANCHE_FLIPSIDE.ez_native_transfers` (= filtered `fact_traces`) | **Derivation** — data in Gold traces |
+
+#### Analytics/Metrics Layer
+
+| Legacy Model | Ultimate Source | Classification |
+|-------------|----------------|----------------|
+| `fact_avalanche_transactions_v2` | `fact_transactions` + labels + prices | **Derivation** — enriched transactions |
+| `fact_avalanche_contracts` | `fact_transactions` (where `to_address is null`) | **Derivation** — contract tracking |
+| `fact_avalanche_rolling_active_addresses` | `fact_avalanche_transactions_v2` | **Derivation** — metric aggregation |
+| `fact_avalanche_stablecoin_balances` | `ez_decoded_event_logs` | **Derivation** — balance analytics |
+| `fact_avalanche_stablecoin_metrics_*` (3 variants) | Flipside events via stablecoin macros | **Derivation** — metric aggregation |
+| `ez_avalanche_metrics*` (6 variants) | Refs to 15+ staging models | **Derivation** — dashboard aggregation |
+| `ez_avalanche_retention` | `fact_avalanche_transactions_v2` | **Derivation** — cohort analysis |
+| `fact_avalanche_bridge_flows` | `fact_avalanche_bridge_transfers` + prices | **Derivation** — bridge analytics |
+
+#### External Data Sources (not in core Flipside event/trace/tx feed)
+
+| Legacy Model | Source System | Classification |
+|-------------|--------------|----------------|
+| `fact_avalanche_c_daily_dex_volumes` | `DUNE_DEX_VOLUMES.trades` | **External** — Dune integration layer |
+| `fact_avalanche_nft_trading_volume` | `AVALANCHE_FLIPSIDE_NFT.ez_nft_sales` | **External** — NFT analytics layer |
+| `fact_avalanche_amount_staked_silver` | `PROD_LANDING.raw_avalanche_staked` (API) | **External** — staking data |
+| `fact_avalanche_validator_rewards_silver` | `PROD_LANDING.raw_avalanche_validator_rewards` (API) | **External** — staking data |
+| `fact_avalanche_token_unlocks_silver` | Hardcoded `GENERATOR`/`VALUES` | **Seed CSV** candidate |
+| `fact_avalanche_fundamental_data` | Chain protocol data macro | **External** — chain protocol layer |
+
+#### Dimension/Reference Data
+
+| Legacy Model | Source | Classification |
+|-------------|--------|----------------|
+| `dim_avalanche_bots` | `fact_avalanche_daily_sleep` | **Derivation** — dimension |
+| `dim_avalanche_contract_addresses` | `fact_avalanche_decoded_events` | **Derivation** — dimension |
+| `dim_avalanche_current_balances` | `fact_avalanche_address_balances_by_token` | **Derivation** — dimension |
+| `dim_avalanche_sybil_address` | `fact_avalanche_transactions_v2` | **Derivation** — dimension |
+| `fact_avalanche_stablecoin_contracts` | Hardcoded contract list | **Seed CSV** (migrated to `protocol_contracts_seed.csv`) |
+
+### Dependency Chain for Metrics Parity
+
+```
+Gold events/traces ──▶ decoded events (BOTTLENECK) ──▶ token transfers / stablecoins / bridge ──▶ ez_metrics
+```
+
+---
+
+## Phase 2: RAW Layer
+
+### Forbidden Pattern Scan: CLEAN
+
+| Pattern | Result |
+|---------|--------|
+| `null::` (NULL padding) | None found |
+| `lower()` | None found |
+| `::date as` / `* 1e9` / `md5(` / `concat_ws` (computed columns) | None found |
+
+### RAW Schema.yml Drift (P2)
+
+The RAW blocks schema.yml is out of sync with the SQL:
+
+| In SQL but not in schema.yml | In schema.yml but not in SQL |
+|------------------------------|------------------------------|
+| `total_difficulty` | `withdrawals` |
+| `block_gas_cost` | `withdrawals_root` |
+| `block_extra_data` | `requests_hash` |
+| `ext_data_hash` | |
+| `ext_data_gas_used` | |
+| `updated_at` | |
+
+---
+
+## Phase 3: Bronze Layer
+
+### Standard Transformation Checklist
+
+| Transformation | blocks | transactions | events | traces |
+|----------------|--------|-------------|--------|--------|
+| LOWER() on addresses | miner | from/to | contract, tx_from, tx_to | from, to, tx_from, tx_to |
+| block_date | Yes | Yes | Yes | Yes |
+| Chain metadata cross join | Yes | Yes | Yes | Yes |
+| source_row_hash (md5) | 8 fields | 14 fields | 8 fields | 8 fields |
+| source_unique_id | Yes | Yes | Yes | Yes |
+| Gas Gwei to Wei | N/A | Yes (*1e9) | N/A | N/A |
+
+### `additional_chain_metadata` Assessment
+
+| Fact Type | Expression | Domain | Correct? |
+|-----------|-----------|--------|----------|
+| **blocks** | `object_construct_keep_null('c_chain_data', ...)` | `c_chain_data` (4 fields) | YES — C-Chain specific block headers |
+| **transactions** | `null::variant` | None | YES — L1, no L2 fees or blobs |
+| **events** | `null::variant` | None | YES — no chain-specific event fields |
+| **traces** | `null::variant` | None | YES — no chain-specific trace fields |
+
+**Verification:** `additional_chain_metadata` is NOT in any source_row_hash computation. No stale override columns found.
+
+### Unique Keys: All Correct
+
+blocks=`"block_number"`, transactions=`"transaction_hash"`, events=`["transaction_hash", "event_index"]`, traces=`["transaction_hash", "trace_index"]`
+
+---
+
+## Phase 4: Silver Layer
+
+All 4 Silver models `enabled=false`. Correct for Flipside L1 with no genesis tack-ins. Gold reads directly from Bronze.
+
+---
+
+## Phase 5: Gold Layer
+
+### Configuration: All Correct
+
+All 4 Gold models have: `materialized="incremental"`, `incremental_strategy="merge"`, `cluster_by=["block_date"]`, `snowflake_warehouse='NEXTGEN_AVALANCHE_SMALL'`, `pre_hook=[dynamic_warehouse_prehook(...)]`.
+
+### Gold Transactions: 24-Column Schema Verified
+
+```
+block_number, block_timestamp, block_date, transaction_hash,
+from_address, to_address, origin_function_signature, value,
+tx_fee, tx_succeeded, gas_used, effective_gas_price,
+transaction_index, chain, artemis_chain_id,
+tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
+l1_fee,
+input_data,
+ingested_at, source_row_hash
+```
+
+`l1_fee` extracted via `additional_chain_metadata:l1_settlement_data:l1_fee::float` — returns NULL (correct for L1).
+
+### Gold Blocks
+
+- NULL-padded: `withdrawals`, `withdrawals_root`, `requests_hash` (not available for Avalanche)
+- Builder defaults: `'Unknown'`, `'Non-Censoring'`, `'Unknown'`, `'Block Proposer'` (no MEV builder infrastructure)
+- `additional_chain_metadata` passthrough with `c_chain_data` domain from Bronze
+
+### No Stale Columns
+
+No `has_override`, `override_event_type`, `override_decoded_log` anywhere in the chain.
+
+---
+
+## Phase 6: Schema.yml
+
+All 4 layers have schema.yml. `additional_chain_metadata` documented in all Bronze and Gold schema.yml with chain-specific context. Gold has `equal_rowcount` tests against Bronze for all 4 fact types.
+
+---
+
+## Phase 7: Project Config + Seeds
+
+- **dbt_project.yml:** `enabled: true`, `fact_types: ["blocks", "events", "traces", "transactions"]`
+- **Chain seed:** layer-1, smart-contracts, chain_id 43114, AVAX/18
+- **Protocol contracts:** 20 entries (stablecoins + treasury). All protocol_codes exist in `protocols_seed.csv`.
+
+---
+
+## Phase 8: Cross-Chain Consistency (vs Ethereum Reference)
+
+| Area | Ethereum | Avalanche | Justified? |
+|------|----------|-----------|-----------|
+| Bronze TX `additional_chain_metadata` | `blobs` + `eip7702` domains | `null::variant` | YES — no EIP-4844/7702 |
+| Bronze blocks `additional_chain_metadata` | `null::variant` | `c_chain_data` domain | YES — C-Chain fields |
+| Bronze blocks hash field count | 12 (incl. builders) | 8 (no builders) | YES — no MEV |
+| Gold blocks builder columns | Real from builder_tags | Hardcoded defaults | YES — no MEV |
+| Gold blocks `total_difficulty` | NULL-padded | Real | YES — Flipside provides for Avalanche |
+| Gold blocks `withdrawals` | Real (post-merge) | NULL-padded | YES — Avalanche has no staking withdrawals |
+| Gold TX source | Silver (genesis UNION) | Bronze (direct) | YES — no genesis tack-in |
+| Gold TX 24-col schema | Matches | Matches | YES |
+| Gold events schema | Matches | Matches | YES |
+
+No unjustified differences.
+
+---
+
+## Issues
+
+| Sev | Issue | Detail |
+|-----|-------|--------|
+| P2 (Doc) | **RAW blocks schema.yml drift.** 6 columns in SQL not in schema.yml (`total_difficulty`, `block_gas_cost`, `block_extra_data`, `ext_data_hash`, `ext_data_gas_used`, `updated_at`). 3 columns in schema.yml not in SQL (`withdrawals`, `withdrawals_root`, `requests_hash`). | Cosmetic — schema.yml needs sync |
+| P2 (Info) | **No true data gaps.** All ~44 legacy models traced to Flipside sources already captured in Gold. Bottleneck for metrics parity is decoded events layer, not core pipeline. | Informational |
+
+---
+
+## Changes from Previous Report (2026-01-29)
+
+| Item | Previous | Current |
+|------|----------|---------|
+| Override columns | Flagged as missing | N/A — replaced by `additional_chain_metadata` pattern |
+| Silver schema.yml | Missing | Present (deprecated notice) |
+| Protocol seeds | 13 missing | All validated |
+| Tests | None | Gold rowcount tests present |
+| `additional_chain_metadata` | Not assessed | Fully validated (blocks: `c_chain_data`, others: NULL) |
+
+---
+
+*Generated by `/validate-final-chain-migration Avalanche`*

@@ -17,66 +17,71 @@
 ) }}
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)
--- Silver layer deprecated - incremental logic moved here for efficiency
--- Builder enrichment included (added in Bronze, flows through all layers)
+-- Passes through Bronze columns minus pipeline internals (source_unique_id)
 
 
 with bronze_blocks as (
-    -- Reference: dune/bronze/bronze_kaia_blocks.sql
     select * from {{ ref("bronze_kaia_blocks") }}
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
     ) }}
-    -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 )
 
 select
-    -- Maintain exact column order to match Ethereum Silver blocks schema
+    -- Block Identity (4)
     block_number,
     block_hash,
     block_timestamp,
-    block_date,  -- OPTIMIZATION: Carried forward from Bronze for clustering and optimized joins
-    network,
-    tx_count,
+    block_date,
+    -- Block Metrics (2)
+    null::number(38,0) as transaction_count,  -- NULL-padded: not available for Kaia
     size,
-    miner,  -- Normalized to lowercase in Bronze
-    mix_hash,
-    extra_data,
+    -- Block Producer (1)
+    miner,
+    -- Block Header Fields (3)
+    null::varchar as mix_hash,  -- NULL-padded: not available for Kaia
+    null::varchar as extra_data,  -- NULL-padded: not available for Kaia
     parent_hash,
+    -- Gas Economics (5)
     gas_used,
     gas_limit,
     base_fee_per_gas,
-    blob_gas_used,
-    excess_blob_gas,
+    null::number(38,0) as blob_gas_used,  -- NULL-padded: not applicable to Kaia
+    null::number(38,0) as excess_blob_gas,  -- NULL-padded: not applicable to Kaia
+    -- PoW/Consensus (5)
     difficulty,
-    sha3_uncles,
-    uncle_blocks,
+    total_difficulty,
+    null::varchar as sha3_uncles,  -- NULL-padded: not available for Kaia
+    null::variant as uncle_blocks,  -- NULL-padded: not available for Kaia
     nonce,
+    -- State Proofs (4)
     receipts_root,
     state_root,
     transactions_root,
-    logs_bloom,
-    parent_beacon_block_root,
-    withdrawals,
-    withdrawals_root,
-    requests_hash,
-    -- Builder enrichment (carried forward from Bronze, null for Kaia)
-    builder_name,
-    builder_censors,
-    builder_entity,
-    builder_category,
-    -- Computed metrics (from Bronze)
+    null::varchar as logs_bloom,  -- NULL-padded: not available for Kaia
+    -- Post-Merge / Modern EIPs (4)
+    null::varchar as parent_beacon_block_root,  -- NULL-padded: not available for Kaia
+    null::variant as withdrawals,  -- NULL-padded: not available for Kaia
+    null::varchar as withdrawals_root,  -- NULL-padded: not available for Kaia
+    null::varchar as requests_hash,  -- NULL-padded: not available for Kaia
+    -- Chain-Specific Metadata (1)
+    additional_chain_metadata,
+    -- Builder Enrichment (4)
+    'Unknown' as builder_name,
+    'Non-Censoring' as builder_censors,
+    'Unknown' as builder_entity,
+    'Block Proposer' as builder_category,
+    -- Computed Metrics (1)
     block_burn,
-    -- Chain metadata (carried forward from Bronze)
-    artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
-    chain,  -- Chain name for filtering
-    vm_type,  -- Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
-    -- Carry forward metadata
+    -- Chain Metadata (4)
+    artemis_chain_id,
+    chain,
+    vm_type,
     source_system,
+    -- Pipeline Metadata (3)
     ingested_at,
     current_timestamp::timestamp_ntz as updated_at,
     source_row_hash
 from bronze_blocks
 where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

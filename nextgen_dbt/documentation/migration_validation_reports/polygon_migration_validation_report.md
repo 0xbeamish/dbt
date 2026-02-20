@@ -1,193 +1,238 @@
-# Chain Migration Validation Report: POLYGON
+# Chain Migration Validation Report: Polygon
 
 ## Summary
-- **Migration Date:** 2026-02-03
-- **Last Validated:** 2026-02-09
-- **Validator:** Claude Code (automated)
-- **Status:** ALL PHASES PASS (12/12)
+- **Chain:** Polygon PoS (chain_id 137)
+- **Provider:** Flipside
+- **Chain Type:** L1 (PoS sidechain)
+- **Migration Date:** 2026-02-03 (original), 2026-02-18 (God PR re-validation)
+- **Validator:** Claude (re-validation)
+- **Reference Chain:** Ethereum (Flipside L1)
+- **Status:** PASS
 
 ## Phase Results
 
 | Phase | Status | Notes |
 |-------|--------|-------|
-| 1. Legacy Completeness | Pass | All 4 core models migrated, no tack-in files found |
-| 2. Source Schema | Pass | Sources properly configured for Flipside |
-| 3. RAW Layer | Pass | NULL-padded columns moved to Bronze (fixed 2026-02-09) |
-| 4. Bronze Layer | Pass | All transformations correct, override columns added (fixed 2026-02-09) |
-| 5. Silver Layer | Pass | Correctly deprecated (enabled=false), Gold reads from Bronze |
-| 6. Gold Layer | Pass | Override columns added, schema matches Ethereum reference (fixed 2026-02-09) |
-| 7. Schema.yml | Pass | Pipeline tests and legacy comparison tests added (fixed 2026-02-09) |
-| 8. Project Config | Pass | `enabled: true` and `fact_types` present, duplicate optimism removed (fixed 2026-02-09) |
-| 9. Chain Seed | Pass | Chain metadata verified (ID 137, POL, 18 decimals) |
-| 10. Protocol Contracts | Pass | All contracts have valid protocol_codes, 4 missing contracts added (fixed 2026-02-09) |
-| 11. Functional | Pass | `dbt build --full-refresh` all 21 steps pass (12 models, 8 tests, 0 errors) |
-| 12. Migration Report | Pass | Created at documentation/migration_reports/polygon_migration_report.md |
+| 0. Orientation | PASS | Flipside L1. 4 fact types. Silver fully deprecated (Flipside provides tx addresses in RAW). |
+| 1. Legacy Completeness | PASS | ~48 legacy models traced — all derivations. No true data gaps. |
+| 2. RAW Layer | PASS | No forbidden patterns. No NULL-padding, no LOWER(), no computed columns. |
+| 3. Bronze Layer | PASS | `additional_chain_metadata` NULL on all 4 models (correct for L1). Gas Gwei→Wei conversion correct. No stale override columns. |
+| 4. Silver Layer | PASS | All 4 models DEPRECATED (`enabled=false`). Correct — Flipside provides tx addresses in RAW, no enrichment needed. |
+| 5. Gold Layer | PASS | All 4 models have correct config. Transactions 24-column slim schema. `l1_fee` correctly returns NULL via `additional_chain_metadata:l1_settlement_data:l1_fee::float`. |
+| 6. Schema.yml | PASS | All 4 layers present. Column counts match SQL. Tests defined (rowcount + legacy comparison). |
+| 7. Project Config | PASS | `enabled: true`, `fact_types: ["blocks", "events", "transactions", "traces"]`. Chain seed correct. 22 protocol contracts in seed. |
+| 8. Cross-Chain Consistency | PASS | Full parity with Ethereum across all layers. Only justified differences (Ethereum has blob/Beacon/EIP-7702 fields, Polygon does not). |
 
-## Issues Found and Resolved
+---
 
-### 1. [FIXED] RAW Layer NULL-Padding Violations
-**Date Fixed:** 2026-02-09
+## Phase 1: Legacy Completeness & Data Gap Assessment
 
-Removed 11 NULL-padded columns from RAW layer and moved them to Bronze:
-- **raw_polygon_blocks.sql:** Removed 6 NULL columns (blob_gas_used, excess_blob_gas, parent_beacon_block_root, withdrawals, withdrawals_root, requests_hash)
-- **raw_polygon_transactions.sql:** Removed 5 NULL columns (blob_versioned_hashes, max_fee_per_blob_gas, blob_gas_used, blob_gas_price, authorization_list)
-- **bronze_polygon_blocks.sql:** Added NULL padding with explanatory comments
-- **bronze_polygon_transactions.sql:** Added NULL padding with explanatory comments
+### Legacy Model Inventory
 
-### 2. [FIXED] Missing Override Columns in Events Pipeline
-**Date Fixed:** 2026-02-09
+~48 legacy models found across `models/staging/polygon/` (8), `models/projects/polygon/` (~25), and shared macros (~15 Polygon-specific invocations).
 
-Added `has_override`, `override_event_type`, `override_decoded_log` to:
-- bronze_polygon_events.sql (FALSE/NULL placeholders)
-- gold_polygon_events.sql (pass-through from Bronze)
-- bronze/schema.yml (column definitions)
-- gold/schema.yml (column definitions)
+**All are derivations — no true data gaps.**
 
-### 3. [FIXED] dbt_project.yml Issues
-**Date Fixed:** 2026-02-09
+| Legacy Model Category | Count | Ultimate Source | Classification | Nextgen Placement |
+|---|---|---|---|---|
+| Core facts (events, transactions, blocks, traces) | 4 | Flipside `fact_event_logs`, `fact_transactions`, `fact_blocks`, `fact_traces` | Derivation | Gold (same sources) |
+| Decoded events (`fact_polygon_decoded_events`) | 1 | `ez_decoded_event_logs` → `fact_event_logs` | Derivation | Decoded events layer (post-Gold) |
+| Token transfers (`fact_polygon_token_transfers`) | 1 | `ez_token_transfers` → `fact_event_logs` Transfer filter | Derivation | Decoded events layer (post-Gold) |
+| Stablecoin transfers + breakdowns | ~6 | `fact_polygon_token_transfers` → decoded events | Derivation | Decoded events layer (post-Gold) |
+| DEX volumes (`fact_polygon_daily_dex_volumes`) | 1 | Dune `DEX_VOLUMES.trades` (external) | Derivation | External source / analytics layer |
+| Address balances + credits/debits | ~4 | `fact_polygon_token_transfers` → decoded events | Derivation | Decoded events layer (post-Gold) |
+| Bot/sybil detection (`dim_polygon_bots`, `fact_polygon_daily_sleep`) | 2 | `fact_polygon_transactions` via macros | Derivation | Analytics/BAM layer |
+| Fundamental metrics (`fact_polygon_fundamental_metrics`) | 1 | `fact_polygon_transactions` via `get_fundamental_data_for_chain` macro | Derivation | Analytics/metrics layer |
+| Rolling active addresses | 1 | `fact_polygon_transactions` via `rolling_active_addresses` macro | Derivation | Analytics/metrics layer |
+| `ez_polygon_metrics` | 1 | fundamental_metrics + dex_volumes + stablecoin | Derivation | Analytics/metrics layer |
+| Project-specific models (Aave, Uniswap, QuickSwap, Balancer, Chainlink, etc.) | ~25 | decoded events / traces | Derivation | Decoded events + project layers (post-Gold) |
 
-- Added `enabled: true` to polygon entry
-- Removed duplicate optimism entry (was listed twice)
+**Dependency chain for metrics parity:** Gold → decoded events (bottleneck) → token transfers / stablecoin / DEX / balances → metrics layer.
 
-### 4. [FIXED] Missing Protocol Contracts
-**Date Fixed:** 2026-02-09
+**No genesis tack-ins needed.** Polygon did not undergo a regenesis event. The `address_balances` macro's genesis UNION only applies to Optimism and Tron, not Polygon.
 
-Added 4 missing contracts to protocol_contracts_seed.csv:
-- SBC (0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798) - stablecoin on Polygon
-- USDGLO (0x4f604735c1cf31399c6e711d5962b2b3e0225ad3) - stablecoin on Polygon
-- WPOL (0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270) - wrapped native on Polygon
-- Polygon PoS Ether Bridge (0x8484ef722627bf18ca5ae6bcf031c23e6e922b30) - bridge on Ethereum
+---
 
-Added 1 new protocol to protocols_seed.csv:
-- sbc (Stable Coin / Brale) - fiat-backed stablecoin
+## Phase 2: RAW Layer Validation
 
-### 5. [FIXED] Missing Pipeline Tests
-**Date Fixed:** 2026-02-09
+| Check | Status |
+|-------|--------|
+| `null::` (NULL padding) | CLEAN — not found |
+| `lower()` | CLEAN — not found |
+| `::date as` / `md5(` / `concat_ws` (computed columns) | CLEAN — not found |
+| `block_timestamp` format | `::timestamp_ntz(9)` — correct for Flipside |
 
-Added to bronze/schema.yml:
-- `dbt_utils.equal_rowcount` for all 4 Bronze models
-- `timestamp_range_match` for all 4 Bronze models
+**RAW column counts:**
+- Blocks: 22 columns (20 source + 2 audit) — no blob/Beacon/withdrawals/requests_hash fields (correct for Polygon)
+- Transactions: 29 columns (27 source + 2 audit) — no blob/authorization_list fields (correct for Polygon)
+- Events: 19 columns (17 source + 2 audit) — includes `origin_from_address`, `origin_to_address` (Flipside provides)
+- Traces: 26 columns (24 source + 2 audit) — includes `origin_from/to_address`, `trace_succeeded`, `error_reason`, `revert_reason`
 
-### 6. [FIXED] Missing Legacy Comparison Tests
-**Date Fixed:** 2026-02-09
+---
 
-Added to gold/schema.yml:
-- `compare_to_legacy` for gold_polygon_blocks (vs fact_polygon_blocks)
-- `compare_to_legacy` for gold_polygon_transactions (vs fact_polygon_transactions_v2)
-- `compare_to_legacy` for gold_polygon_events (vs fact_polygon_events)
+## Phase 3: Bronze Layer Validation
 
-### 7. [FIXED] Ethereum Gold Events Duplicate Columns
-**Date Fixed:** 2026-02-09
+### `additional_chain_metadata` Assessment
 
-Removed duplicate `has_override`, `override_event_type`, `override_decoded_log` from gold_ethereum_events.sql (was listed twice in SELECT).
+| Fact Type | Expression | Domains | Correct? |
+|-----------|-----------|---------|----------|
+| blocks | `null::variant` | None | YES — L1, no chain-specific block fields beyond standard EVM |
+| transactions | `null::variant` | None | YES — L1, no blob fields, no L1 fees |
+| events | `null::variant` | None | YES — no chain-specific event fields |
+| traces | `null::variant` | None | YES — no chain-specific trace fields |
 
-### 8. [FIXED] Missing Migration Report
-**Date Fixed:** 2026-02-09
+### Standard Transformations
 
-Created documentation/migration_reports/polygon_migration_report.md
+| Transformation | blocks | transactions | events | traces |
+|----------------|--------|-------------|--------|--------|
+| LOWER() on addresses | miner | from, to | contract, origin_from, origin_to | from, to, origin_from, origin_to |
+| block_date | YES | YES | YES | YES |
+| Chain metadata cross join | YES | YES | YES | YES |
+| source_row_hash (md5) | YES (6 fields) | YES (14 fields) | YES (8 fields) | YES (8 fields) |
+| source_unique_id | YES | YES | YES | YES |
+| Gas price Gwei→Wei | N/A | `* 1e9` on gas_price, effective_gas_price, max_fee_per_gas, max_priority_fee_per_gas | N/A | N/A |
+| `additional_chain_metadata` NOT in hash | YES | YES | YES | YES |
 
-## Bronze Layer Transformations
+### Override Columns
+No stale `has_override`, `override_event_type`, or `override_decoded_log` references found anywhere in the chain's models. CLEAN.
 
-| Transformation | Status | Notes |
-|----------------|--------|-------|
-| Address normalization | Pass | `LOWER()` applied to all addresses |
-| Block date computation | Pass | `block_timestamp::date as block_date` |
-| Gas price conversion | Pass | `gas_price * 1e9` (Gwei to Wei) |
-| Row hashing | Pass | `md5(concat_ws('|', ...))` on mutable fields |
-| Chain metadata | Pass | Cross join to `gold_chains_metadata` |
-| Column renaming | Pass | `tx_hash` to `transaction_hash`, etc. |
-| NULL padding | Pass | Moved from RAW to Bronze with explanatory comments |
-| Override columns | Pass | FALSE/NULL placeholders added to events |
+### Unique Keys
 
-## Gold Layer Configuration
+| Table | Expected | Actual | Match? |
+|-------|----------|--------|--------|
+| blocks | `"block_number"` | `"block_number"` | YES |
+| transactions | `"transaction_hash"` | `"transaction_hash"` | YES |
+| events | `["transaction_hash", "event_index"]` | `["transaction_hash", "event_index"]` | YES |
+| traces | `["transaction_hash", "trace_index"]` | `["transaction_hash", "trace_index"]` | YES |
 
-| Setting | blocks | transactions | events | traces |
-|---------|--------|--------------|--------|--------|
-| materialized | incremental | incremental | incremental | incremental |
-| incremental_strategy | merge | merge | merge | merge |
-| cluster_by | block_date | block_date | block_date | block_date |
-| warehouse | NEXTGEN_POLYGON_SMALL | NEXTGEN_POLYGON_SMALL | NEXTGEN_POLYGON_MEDIUM | NEXTGEN_POLYGON_MEDIUM |
-| dynamic_warehouse | XL | XL | 2XL | 2XL |
+---
 
-## Chain Seed Verification
+## Phase 4: Silver Layer Validation
 
-| Field | Value | Verified |
-|-------|-------|----------|
-| chain | polygon | Pass |
-| vm_type | evm | Pass |
-| namespace | eip155 | Pass |
-| chain_id_number | 137 | Pass (chainlist.org) |
-| artemis_chain_id | eip155:137 | Pass |
-| native_token_symbol | POL | Pass |
-| native_token_decimals | 18 | Pass (coingecko) |
-| coingecko_id | polygon-ecosystem-token | Pass |
-| block_explorer_url | https://polygonscan.com | Pass |
+| Model | Status | Reason |
+|-------|--------|--------|
+| silver_polygon_blocks | DEPRECATED (`enabled=false`) | No enrichment needed |
+| silver_polygon_transactions | DEPRECATED (`enabled=false`) | No enrichment needed |
+| silver_polygon_events | DEPRECATED (`enabled=false`) | Flipside provides tx addresses in RAW |
+| silver_polygon_traces | DEPRECATED (`enabled=false`) | Flipside provides tx addresses in RAW |
 
-## Cross-Chain Schema Compatibility
+Correct for Flipside provider — tx_from_address, tx_to_address, origin_function_signature, and tx_succeeded are all provided directly in the Flipside source, so no Silver JOIN enrichment is needed.
 
-Gold layer schemas verified compatible with Ethereum via column comparison:
-- `gold_polygon_blocks` matches `gold_ethereum_blocks` (including builder_*, block_burn, Beacon/blob NULLs)
-- `gold_polygon_transactions` matches `gold_ethereum_transactions` (including blob/EIP-7702 NULLs, l1_fee NULLs)
-- `gold_polygon_events` matches `gold_ethereum_events` (including override columns)
-- `gold_polygon_traces` matches `gold_ethereum_traces`
+---
 
-## Functional Test Results (2026-02-09)
+## Phase 5: Gold Layer Validation
 
+### Configuration
+
+| Model | materialized | incremental_strategy | cluster_by | warehouse | pre_hook |
+|-------|-------------|---------------------|-----------|-----------|----------|
+| gold_polygon_blocks | incremental | merge | block_date | NEXTGEN_POLYGON_SMALL | dynamic_warehouse_prehook(SMALL, XL) |
+| gold_polygon_transactions | incremental | merge | block_date | NEXTGEN_POLYGON_SMALL | dynamic_warehouse_prehook(SMALL, XL) |
+| gold_polygon_events | incremental | merge | block_date | NEXTGEN_POLYGON_MEDIUM | dynamic_warehouse_prehook(MEDIUM, 2XL) |
+| gold_polygon_traces | incremental | merge | block_date | NEXTGEN_POLYGON_MEDIUM | dynamic_warehouse_prehook(MEDIUM, 2XL) |
+
+### Gold Transactions — 24-Column Schema
+
+Verified exact column set and order:
 ```
-dbt build -s models/chains/evm/polygon/ --vars '{"test_mode": true}' --full-refresh
-Done. PASS=21 WARN=0 ERROR=0 SKIP=0 TOTAL=21
-```
-
-| Layer | blocks | transactions | events | traces |
-|-------|--------|--------------|--------|--------|
-| RAW | 5s | 17s | 65s | 93s |
-| Bronze | 4s | 18s | 82s | 119s |
-| Bronze tests | 2x PASS | 2x PASS | 2x PASS | 2x PASS |
-| Gold | 5s | 24s | 123s | 183s |
-
-Row counts (1-day test mode):
-- Blocks: 7,161 rows
-- Transactions: 7,160,581 rows
-- Events: 93,545,025 rows
-- Traces: 170,483,682 rows
-
-## Post-Merge Testing
-
-```bash
-cd ~/Projects/dbt/nextgen_dbt && source syncenv
-
-# Build all layers with test mode
-dbt build -s models/chains/evm/polygon/ --vars '{"test_mode": true}'
-
-# Run legacy comparison tests
-dbt test -s gold_polygon_blocks --vars '{"run_legacy_comparison": true}'
-dbt test -s gold_polygon_transactions --vars '{"run_legacy_comparison": true}'
-dbt test -s gold_polygon_events --vars '{"run_legacy_comparison": true}'
+block_number, block_timestamp, block_date, transaction_hash,
+from_address, to_address, origin_function_signature, value,
+tx_fee, tx_succeeded, gas_used, effective_gas_price,
+transaction_index, chain, artemis_chain_id,
+tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
+l1_fee,
+input_data,
+ingested_at, source_row_hash
 ```
 
-## Protocol Contracts Summary
+`l1_fee` extraction: `additional_chain_metadata:l1_settlement_data:l1_fee::float as l1_fee` — correctly returns NULL for this L1 chain.
 
-| Protocol | Contract | Type | Symbol |
-|----------|----------|------|--------|
-| circle | 0x3c499c542cef5e3811e1192ce70d8cc03d5c3359 | stablecoin | USDC |
-| circle | 0x2791bca1f2de4661ed88a30c99a7a9449aa84174 | stablecoin | USDC |
-| dai | 0x8f3cf7ad23cd3cadbd9735aff958023239c6a063 | stablecoin | DAI |
-| tether | 0xc2132d05d31c914a87c6611c10748aeb04b58e8f | stablecoin | USDT |
-| trueusd | 0x2e1ad108ff1d8c782fcbbb89aad783ac49586756 | stablecoin | TUSD |
-| frax | 0x45c32fa6df82ead1e2ef74d17b76547eddfaff89 | stablecoin | FRAX |
-| agora | 0x00000000efe302beaa2b3e6e1b18d08d69a9012a | stablecoin | AUSD |
-| inverse | 0xbc2b48bc930ddc4e5cfb2e87a45c379aab3aac5c | stablecoin | DOLA |
-| curve | 0xc4ce1d6f5d98d65ee25cf85e9f2e9dcfee6cb5d6 | stablecoin | crvUSD |
-| abracadabra | 0x49a0400587a7f65072c87c4910449fdcc5c47242 | stablecoin | MIM |
-| rupiah_token | 0x554cd6bdd03214b10aafa3e0d4d42de0c5d2937b | stablecoin | IDRT |
-| idrx | 0x649a2da7b28e0d54c13d5eff95d3a660652742cc | stablecoin | IDRX |
-| brla | 0xe6a537a407488807f0bbeb0038b79004f19dddfb | stablecoin | BRLA |
-| blackrock | 0x2893ef551b6dd69f661ac00f11d93e5dc5dc0e99 | stablecoin | BUIDL |
-| xsgd | 0xdc3326e71d45186f113a2f448984ca0e8d201995 | stablecoin | XSGD |
-| franklin_templeton | 0x408a634b8a8f0de729b48574a3a7ec3fe820b00a | stablecoin | BENJI |
-| ondo | 0xba11c5effa33c4d6f8f593cfa394241cfe925811 | stablecoin | OUSG |
-| sbc | 0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798 | stablecoin | SBC |
-| usdglo | 0x4f604735c1cf31399c6e711d5962b2b3e0225ad3 | stablecoin | USDGLO |
-| polygon | 0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270 | wrapped_native | WPOL |
-| polygon | 0x8484ef722627bf18ca5ae6bcf031c23e6e922b30 | bridge | Ether Bridge |
-| unknown | 0xa02318f858128c8d2048ef47171249e9b4a0deda | treasury | AUSD premint |
+### Gold Data Flow
+
+| Model | Source | Reason |
+|-------|--------|--------|
+| gold_polygon_blocks | bronze_polygon_blocks | Silver deprecated |
+| gold_polygon_transactions | bronze_polygon_transactions | Silver deprecated |
+| gold_polygon_events | bronze_polygon_events | Flipside provides tx addresses in RAW |
+| gold_polygon_traces | bronze_polygon_traces | Flipside provides tx addresses in RAW |
+
+### Gold Blocks — NULL-Padded Columns (8)
+blob_gas_used, excess_blob_gas, total_difficulty, parent_beacon_block_root, withdrawals, withdrawals_root, requests_hash — all appropriately NULL-padded for Polygon. Builder fields hardcoded to defaults (Unknown/Non-Censoring/Block Proposer).
+
+---
+
+## Phase 6: Schema.yml Validation
+
+| Layer | File | Tests | `additional_chain_metadata` Documented |
+|-------|------|-------|---------------------------------------|
+| RAW | YES | N/A (unique_key in config) | N/A (not in RAW) |
+| Bronze | YES | equal_rowcount (4), timestamp_range_match (4) | YES — all 4 models: NULL |
+| Silver | YES | N/A (deprecated) | N/A |
+| Gold | YES | equal_rowcount (4), compare_to_legacy (blocks, transactions, events) | YES — all 4 models: NULL |
+
+### Gold Schema.yml Column Counts
+
+| Model | SQL Columns | Schema.yml Columns | Match? |
+|-------|------------|-------------------|--------|
+| gold_polygon_blocks | 41 | 41 | YES |
+| gold_polygon_transactions | 24 | 24 | YES |
+| gold_polygon_events | 27 | 27 | YES |
+| gold_polygon_traces | 34 | 34 | YES |
+
+---
+
+## Phase 7: Project Config + Seeds
+
+| Check | Status |
+|-------|--------|
+| dbt_project.yml `enabled` | `true` |
+| dbt_project.yml `fact_types` | `["blocks", "events", "traces", "transactions"]` — all 4 |
+| Chain seed | chain_id 137, POL/18, layer-1, no settlement chain, coingecko_id=polygon-ecosystem-token |
+| Protocol contracts | 22 contracts in seed (20 stablecoins + WPOL + Ether Bridge on Ethereum) |
+| Protocols | All protocol_codes exist in protocols_seed.csv |
+
+---
+
+## Phase 8: Cross-Chain Consistency (vs Ethereum)
+
+Full comparison against Ethereum (Flipside L1 reference):
+
+### RAW Layer Differences
+
+| Aspect | Ethereum | Polygon | Justified? |
+|--------|----------|---------|-----------|
+| Blocks — blob fields | blob_gas_used, excess_blob_gas (real) | Absent | YES — Polygon has no EIP-4844 |
+| Blocks — Beacon fields | parent_beacon_block_root, withdrawals, withdrawals_root, requests_hash (real) | Absent | YES — Polygon has no Beacon Chain |
+| Transactions — blob fields | blob_versioned_hashes, max_fee_per_blob_gas, blob_gas_used, blob_gas_price (real) | Absent | YES — no EIP-4844 |
+| Transactions — EIP-7702 | authorization_list (real) | Absent | YES — no Prague upgrade |
+| Events | Identical | Identical | CONSISTENT |
+| Traces | Identical | Identical | CONSISTENT |
+
+### Bronze Layer
+
+| Component | Finding | Status |
+|-----------|---------|--------|
+| `additional_chain_metadata` | Both `null::variant` | CONSISTENT |
+| Gas price conversion | Both `* 1e9` (Flipside Gwei→Wei) | CONSISTENT |
+| Address normalization | Same LOWER() pattern | CONSISTENT |
+| Hash field sets | Same core fields (Polygon omits blob/auth fields from hash) | CONSISTENT |
+
+### Gold Layer
+
+| Component | Finding | Status |
+|-----------|---------|--------|
+| Transactions 24-col schema | Identical column set and order | CONSISTENT |
+| `l1_fee` extraction | Both use same expression; both return NULL | CONSISTENT |
+| Blocks — NULL padding | Polygon NULL-pads 8 fields; Ethereum has real data for blob/Beacon fields | JUSTIFIED |
+| Events | Both read from Bronze (Silver deprecated) | CONSISTENT |
+| Traces | Both read from Bronze (Silver deprecated) | CONSISTENT |
+
+---
+
+## Findings
+
+| Sev | Issue | Status |
+|-----|-------|--------|
+| P2 (Info) | **No true data gaps.** All ~48 legacy models traced — all derivations of data already in Gold or external sources (Dune DEX). No genesis tack-ins needed (Polygon had no regenesis). Bottleneck for metrics parity is decoded events layer. |
+| P2 (Info) | **Heavy specialty model set.** ~25 project-specific models (Aave V3, Uniswap V3, QuickSwap, Balancer V2, Chainlink, Lido/stMATIC, stablecoin breakdowns, bridge transfers). All derivations of Gold data. One of the largest legacy specialty sets alongside BSC and Ethereum. |
+| P2 (Info) | **Polygon-specific warehouse sizing.** Events and traces use `NEXTGEN_POLYGON_MEDIUM` (not SMALL) with 2XL dynamic — reflecting Polygon's high transaction volume (~7M txns/day, ~93M events/day). |

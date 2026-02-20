@@ -60,10 +60,9 @@ events_with_hash as (
     c.artemis_chain_id,
     c.chain,
     c.vm_type,
-    -- Override columns (events only)
-    FALSE as has_override,
-    NULL::varchar as override_event_type,
-    NULL::variant as override_decoded_log,
+    re.id::varchar(16777216) as source_unique_id,
+    -- Unichain L2 has no chain-specific event fields at Bronze level
+    null::variant as additional_chain_metadata,
     -- Metadata
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at,

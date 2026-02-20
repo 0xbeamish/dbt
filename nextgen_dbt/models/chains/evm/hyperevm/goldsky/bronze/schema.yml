@@ -6,7 +6,7 @@ models:
   # ============================================================================
 
   - name: bronze_hyperevm_blocks
-    description: "BRONZE layer for HyperEVM blocks - normalized and typed with schema alignment"
+    description: "BRONZE layer for HyperEVM blocks - normalized, typed, no NULL-padding"
     config:
       materialized: incremental
       database: BRONZE
@@ -20,90 +20,70 @@ models:
           name: bronze_blocks_timestamp_range_matches_raw
     columns:
       - name: block_number
-        description: "Block number (height) in the chain"
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         tests:
           - relationships:
               to: ref('raw_hyperevm_blocks')
               field: block_number
               name: bronze_blocks_fk_to_raw
       - name: block_hash
-        description: "Hash of the block"
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
       - name: block_timestamp
-        description: "Timestamp when the block was mined"
+        description: "UTC timestamp when the block was produced by validators"
       - name: block_date
-        description: "Date of the block (for clustering and optimized joins)"
-      - name: tx_count
-        description: "Number of transactions in the block"
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_count
+        description: "Number of transactions included in the block"
       - name: size
-        description: "Block size in bytes"
+        description: "Block size in bytes (converted from hex string via goldsky_hex_to_number)"
       - name: miner
-        description: "Address of the miner/validator (lowercased)"
+        description: "Address that produced the block (normalized to lowercase)"
       - name: extra_data
-        description: "Extra data field included by the miner"
+        description: "Arbitrary data included by block producer (max 32 bytes)"
       - name: parent_hash
-        description: "Hash of the parent block"
+        description: "Hash of the previous block (block_number - 1)"
       - name: gas_used
-        description: "Total gas used by all transactions in this block"
+        description: "Total gas consumed by all transactions in the block (converted from hex string)"
       - name: gas_limit
-        description: "Maximum gas allowed in this block"
+        description: "Maximum gas allowed for all transactions in this block (converted from hex string)"
       - name: base_fee_per_gas
-        description: "EIP-1559 base fee per gas"
-      - name: blob_gas_used
-        description: "EIP-4844 blob gas used (NULL for Goldsky)"
-      - name: excess_blob_gas
-        description: "EIP-4844 excess blob gas (NULL for Goldsky)"
+        description: "Base fee per gas unit in Wei (EIP-1559, converted from hex string)"
       - name: difficulty
-        description: "Block difficulty"
+        description: "Block difficulty (converted from hex string)"
       - name: sha3_uncles
-        description: "SHA3 hash of the uncles data"
-      - name: uncle_blocks
-        description: "Uncle blocks (NULL for Goldsky)"
+        description: "Keccak-256 hash of uncle blocks list"
       - name: nonce
-        description: "Block nonce"
+        description: "Block nonce value (converted from hex string)"
       - name: receipts_root
-        description: "Root hash of the receipts trie"
+        description: "Merkle root of all transaction receipts in the block"
       - name: state_root
-        description: "Root hash of the state trie"
+        description: "Merkle root of the entire blockchain state after executing this block"
       - name: transactions_root
-        description: "Root hash of the transactions trie"
+        description: "Merkle root of all transactions in the block"
       - name: logs_bloom
-        description: "Bloom filter for logs"
-      - name: parent_beacon_block_root
-        description: "Parent beacon block root (NULL for Goldsky)"
-      - name: withdrawals
-        description: "Withdrawals data (NULL for Goldsky)"
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
       - name: withdrawals_root
-        description: "Root hash of withdrawals"
-      - name: requests_hash
-        description: "Requests hash (NULL for Goldsky)"
-      - name: network
-        description: "Network name (NULL for Goldsky)"
-      - name: mix_hash
-        description: "Mix hash (NULL for Goldsky)"
-      - name: builder_name
-        description: "Builder name (NULL for HyperEVM)"
-      - name: builder_censors
-        description: "Builder censors flag (NULL for HyperEVM)"
-      - name: builder_entity
-        description: "Builder entity (NULL for HyperEVM)"
-      - name: builder_category
-        description: "Builder category (NULL for HyperEVM)"
+        description: "Merkle root of all withdrawals"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky block id)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for HyperEVM - no chain-specific block fields)"
       - name: block_burn
-        description: "Gas burned in the block (gas_used * base_fee_per_gas)"
+        description: "Computed metric - gas_used * base_fee_per_gas (burned in block)"
       - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships"
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
       - name: chain
-        description: "Chain name for filtering"
+        description: "Chain name for filtering - always 'hyperevm'"
       - name: vm_type
-        description: "VM type (evm, movevm, hypercore, etc.)"
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
       - name: source_system
-        description: "Data source system (goldsky)"
+        description: "Source system identifier - always 'goldsky' for this table"
       - name: ingested_at
-        description: "Timestamp when the record was ingested"
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
       - name: updated_at
-        description: "Timestamp when the record was last updated"
+        description: "Timestamp when the record was last updated (updates on every write)"
       - name: source_row_hash
-        description: "MD5 hash of mutable fields for change detection"
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
 
   - name: bronze_hyperevm_transactions
     description: "BRONZE layer for HyperEVM transactions - normalized and typed with schema alignment"
@@ -172,48 +152,14 @@ models:
         description: "EIP-1559 max fee per gas"
       - name: max_priority_fee_per_gas
         description: "EIP-1559 max priority fee per gas"
-      - name: max_fee_per_blob_gas
-        description: "EIP-4844 max fee per blob gas"
-      - name: blob_versioned_hashes
-        description: "EIP-4844 blob versioned hashes"
-      - name: blob_gas_used
-        description: "EIP-4844 blob gas used (NULL for Goldsky)"
-      - name: blob_gas_price
-        description: "EIP-4844 blob gas price (NULL for Goldsky)"
-      - name: y_parity
-        description: "Signature y-parity (NULL for Goldsky)"
-      - name: access_list
-        description: "EIP-2930 access list (NULL for Goldsky)"
-      - name: authorization_list
-        description: "EIP-7702 authorization list (NULL for Goldsky)"
-      - name: r
-        description: "Signature r value (NULL for Goldsky)"
-      - name: s
-        description: "Signature s value (NULL for Goldsky)"
-      - name: v
-        description: "Signature v value (NULL for Goldsky)"
-      - name: fallback_price
-        description: "Fallback price for genesis transactions (NULL for HyperEVM)"
       - name: receipt_contract_address
         description: "Contract address created by this transaction"
-      - name: receipt_root_hash
-        description: "Pre-Byzantium state root"
-      - name: receipt_l1_blob_base_fee_scalar
-        description: "L1 blob base fee scalar (OP-stack)"
-      - name: receipt_l1_block_number
-        description: "L1 block number (OP-stack)"
-      - name: receipt_l1_base_fee_scalar
-        description: "L1 base fee scalar (OP-stack)"
-      - name: gateway_fee
-        description: "Celo-specific gateway fee"
-      - name: fee_currency
-        description: "Celo-specific fee currency"
-      - name: gateway_fee_recipient
-        description: "Celo-specific gateway fee recipient"
-      - name: l1_fee
-        description: "L1 fee (NULL for L1 chains like HyperEVM)"
-      - name: l1_transaction_metadata
-        description: "L1 transaction metadata (NULL for L1 chains)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky transaction id)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (HyperEVM: l1_settlement_data.l1_fee, l1_settlement_data.l1_gas_used, l1_settlement_data.l1_gas_price, l1_settlement_data.l1_fee_scalar, l1_settlement_data.l1_blob_base_fee; ingestion_metadata.filename, ingestion_metadata.load_timestamp_utc)"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships"
       - name: chain
@@ -282,6 +228,10 @@ models:
         description: "Chain name for filtering"
       - name: vm_type
         description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky internal id field)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for HyperEVM - no chain-specific event fields)"
       - name: source_system
         description: "Data source system (goldsky)"
       - name: ingested_at
@@ -290,12 +240,6 @@ models:
         description: "Timestamp when the record was last updated"
       - name: source_row_hash
         description: "MD5 hash of mutable fields for change detection"
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (NULL placeholder in Bronze)"
-      - name: override_event_type
-        description: "Type identifier for the override (NULL placeholder in Bronze)"
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (NULL placeholder in Bronze)"
 
   - name: bronze_hyperevm_traces
     description: "BRONZE layer for HyperEVM traces - normalized with trace_index computed"
@@ -363,6 +307,12 @@ models:
         description: "Revert reason (NULL for Goldsky)"
       - name: tx_succeeded
         description: "Transaction success status (NULL in Bronze, enriched in Silver)"
+      - name: source_unique_id
+        description: "Unique identifier from source system (Goldsky internal id)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for HyperEVM traces."
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships"
       - name: chain
@@ -425,6 +375,10 @@ models:
         description: "Chain name for filtering"
       - name: vm_type
         description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky internal id field)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for backfill events)"
       - name: source_system
         description: "Data source system (goldsky_backfill)"
       - name: ingested_at
@@ -481,6 +435,10 @@ models:
         description: "Chain name for filtering"
       - name: vm_type
         description: "VM type (evm, movevm, hypercore, etc.)"
+      - name: source_unique_id
+        description: "Unique identifier from the source system (NULL for missing logs - no Goldsky ID)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for missing events)"
       - name: source_system
         description: "Data source system (missing_logs)"
       - name: ingested_at

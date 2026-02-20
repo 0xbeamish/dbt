@@ -325,9 +325,6 @@ models:
       - name: call_type
         description: "Type of call (call, delegatecall, staticcall, callcode)"
         data_type: varchar(16777216)
-      - name: reward_type
-        description: "Type of reward (block, uncle) - for reward traces only"
-        data_type: varchar(16777216)
       - name: gas
         description: "Gas provided for this trace as string (hex or decimal)"
         data_type: varchar(16777216)
@@ -339,9 +336,6 @@ models:
         data_type: varchar(16777216)
       - name: trace_address
         description: "Position in the call tree as comma-separated indices"
-        data_type: varchar(16777216)
-      - name: error
-        description: "Error message if this trace reverted"
         data_type: varchar(16777216)
       - name: status
         description: "Trace execution status (1=success, 0=failure)"

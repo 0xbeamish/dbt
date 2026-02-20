@@ -82,9 +82,6 @@ models:
       - name: receipt_effective_gas_price
         description: "Effective gas price from receipt as string (hex or decimal, in Wei)"
         data_type: varchar(16777216)
-      - name: receipt_root_hash
-        description: "Post-transaction state root hash (pre-Byzantium) or null"
-        data_type: varchar(16777216)
       - name: receipt_l1_fee
         description: "OP Stack L1 data availability fee as string (hex or decimal, in Wei)"
         data_type: varchar(16777216)
@@ -103,26 +100,11 @@ models:
       - name: receipt_l1_blob_base_fee_scalar
         description: "OP Stack L1 blob base fee scalar multiplier"
         data_type: number(38,0)
-      - name: blob_versioned_hashes
-        description: "EIP-4844 blob versioned hashes as string (typically NULL for OP Stack L2)"
-        data_type: varchar(16777216)
-      - name: max_fee_per_blob_gas
-        description: "EIP-4844 max fee per blob gas as string (typically NULL for OP Stack L2)"
-        data_type: varchar(16777216)
-      - name: receipt_l1_block_number
-        description: "OP Stack L1 block number referenced by this L2 transaction"
-        data_type: number(38,0)
       - name: receipt_l1_base_fee_scalar
         description: "OP Stack L1 base fee scalar (Ecotone upgrade)"
         data_type: number(38,0)
-      - name: gateway_fee
-        description: "Celo-specific gateway fee (Goldsky superset field, NULL for OP Stack)"
-        data_type: number(38,0)
-      - name: fee_currency
-        description: "Celo-specific fee currency address (Goldsky superset field, NULL for OP Stack)"
-        data_type: varchar(16777216)
-      - name: gateway_fee_recipient
-        description: "Celo-specific gateway fee recipient (Goldsky superset field, NULL for OP Stack)"
+      - name: max_fee_per_blob_gas
+        description: "EIP-4844 max fee per blob gas as string (typically NULL for OP Stack L2)"
         data_type: varchar(16777216)
       - name: id
         description: "Goldsky-assigned unique identifier for the parquet row"
@@ -172,6 +154,9 @@ models:
       - name: difficulty
         description: "Block difficulty as string from Goldsky parquet"
         data_type: varchar(16777216)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to this block as string from Goldsky parquet"
+        data_type: varchar(16777216)
       - name: extra_data
         description: "Extra data field included by the block producer"
         data_type: varchar(16777216)
@@ -192,9 +177,6 @@ models:
         data_type: varchar(16777216)
       - name: transactions_root
         description: "Root hash of the transactions trie for this block"
-        data_type: varchar(16777216)
-      - name: receipts_root
-        description: "Root hash of the receipts trie for this block"
         data_type: varchar(16777216)
       - name: sha3_uncles
         description: "SHA3 hash of the uncle blocks list"
@@ -225,8 +207,9 @@ models:
       database: RAW
       schema: INK
     tests:
+      # FIX: trace_id was a phantom column (always NULL). Use transaction_hash + id composite key matching SQL unique_key.
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [trace_id]
+          combination_of_columns: [transaction_hash, id]
           name: raw_traces_unique_pk
     columns:
       - name: block_number
@@ -271,9 +254,7 @@ models:
       - name: call_type
         description: "Type of call (call, delegatecall, staticcall, callcode)"
         data_type: varchar(16777216)
-      - name: reward_type
-        description: "Type of reward (block, uncle) - for reward traces only"
-        data_type: varchar(16777216)
+      # REMOVED: reward_type is a phantom column (not in Ink parquet, silently returns NULL)
       - name: gas
         description: "Gas provided for this trace as string (hex or decimal)"
         data_type: varchar(16777216)
@@ -292,9 +273,7 @@ models:
       - name: status
         description: "Trace execution status (1=success, 0=failure)"
         data_type: number(38,0)
-      - name: trace_id
-        description: "Goldsky-assigned unique identifier for this trace"
-        data_type: varchar(16777216)
+      # REMOVED: trace_id is a phantom column (not in Ink parquet, always NULL). Use id instead.
       - name: id
         description: "Goldsky-assigned unique identifier for the parquet row"
         data_type: varchar(16777216)

@@ -179,26 +179,11 @@ models:
       - name: max_priority_fee_per_gas
         description: "Maximum tip per gas unit for validator (EIP-1559), in Gwei"
         data_type: float
-      - name: blob_versioned_hashes
-        description: "Array of blob commitment hashes - present in Flipside schema but typically NULL for Avalanche"
-        data_type: variant
-      - name: max_fee_per_blob_gas
-        description: "Maximum price sender will pay per blob gas unit - typically NULL for Avalanche"
-        data_type: float
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions - typically NULL for Avalanche"
-        data_type: varchar(16777216)
-      - name: blob_gas_price
-        description: "Actual price paid per blob gas unit - typically NULL for Avalanche"
-        data_type: float
       - name: y_parity
         description: "Y coordinate parity for signature recovery (EIP-2098)"
         data_type: number(38,0)
       - name: access_list
         description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: authorization_list
-        description: "NULL-padded - Avalanche does not support EIP-7702 authorization entries"
         data_type: variant
       - name: r
         description: "R component of ECDSA signature (32 bytes)"

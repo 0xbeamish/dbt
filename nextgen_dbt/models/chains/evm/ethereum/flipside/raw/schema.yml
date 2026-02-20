@@ -296,6 +296,53 @@ models:
       - name: fact_transactions_id
         description: "Primary key - unique identifier for each row"
         data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz(9)
+
+  - name: raw_ethereum_genesis_transactions
+    description: "Raw layer view over parquet source for Ethereum genesis native ETH transfers (July 29, 2015 launch-day allocations). Materialized as a view - no incremental logic needed."
+    config:
+      materialized: view
+      database: RAW
+      schema: ETHEREUM
+    columns:
+      - name: block_number
+        description: "Block number (always 0 for genesis)"
+        data_type: integer
+      - name: block_timestamp
+        description: "Block timestamp (genesis: 2015-07-30 03:26:13)"
+        data_type: timestamp_ntz
+      - name: from_address
+        description: "Sender address (empty for genesis allocations)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Recipient address of the genesis allocation"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Amount of ETH allocated in Wei"
+        data_type: integer
+      - name: gas_limit
+        description: "Gas limit (0 for genesis)"
+        data_type: integer
+      - name: gas_price
+        description: "Gas price (0 for genesis)"
+        data_type: integer
+      - name: gas_used
+        description: "Gas used (0 for genesis)"
+        data_type: integer
+      - name: nonce
+        description: "Transaction nonce"
+        data_type: integer
+      - name: transaction_index
+        description: "Position within the block"
+        data_type: integer
+      - name: tx_hash
+        description: "Transaction hash (synthetic for genesis)"
+        data_type: varchar(16777216)
 
   - name: raw_ethereum_events
     description: "Raw layer incremental table over Flipside fact_event_logs with explicit type enforcement"

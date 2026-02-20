@@ -59,11 +59,13 @@ traces_enriched as (
         t.gas_used,
         lower(tx.from_address) as tx_from_address,
         lower(tx.to_address) as tx_to_address,
-        t.origin_function_signature,
+        tx.origin_function_signature,
         t.trace_succeeded,
         t.error_reason,
         t.revert_reason,
         tx.tx_succeeded,
+        t.source_unique_id,
+        t.additional_chain_metadata,
         t.artemis_chain_id,
         t.chain,
         t.vm_type,
@@ -73,11 +75,12 @@ traces_enriched as (
             t.source_row_hash,
             coalesce(lower(tx.to_address), ''),
             coalesce(lower(tx.from_address), ''),
+            coalesce(tx.origin_function_signature, ''),
             coalesce(tx.tx_succeeded::varchar, '')
         )) as source_row_hash,
         current_timestamp::timestamp_ntz as updated_at
     from bronze_traces t
-    inner join bronze_transactions tx
+    left join bronze_transactions tx
         on t.transaction_hash = tx.transaction_hash
         and t.block_number = tx.block_number
 )
