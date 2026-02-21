@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: DLT_COMPS_PIPELINE
+    description: "Artemis comps pipeline: AI-generated company profiles"
+    database: DLT_LANDING
+    schema: COMPS_PIPELINE
+
+    tables:
+      - name: RAW_ARTEMIS_COMPS_COMPANY_PROFILES
+        description: "Company profiles with structured research (overview, business model, financials, etc.)"

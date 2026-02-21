@@ -12,16 +12,21 @@
     Equity Companies Metadata
 
     This model creates a company master by joining our curated seed list
-    with S&P Global Capital IQ data. The seed file is the source of truth
-    for which companies to include.
+    with S&P Global Capital IQ data and DLT-pipeline AI-generated company
+    profiles. The seed file is the source of truth for which companies to
+    include.
 
-    Join Strategy: Uses CIK (SEC identifier) as the primary join key to CapIQ.
+    Join Strategy: Uses CIK (SEC identifier) as the primary join key to CapIQ,
+    and ticker as the join key to DLT profiles.
     This makes the model vendor-agnostic - if we switch data providers, we only
     need to change how we look up CIK, not the seed file.
 
     Data Sources:
     - equity_companies_seed: Curated list of companies (ticker, company_name, cik)
     - spglobal_trial.xpressfeed: S&P Global Capital IQ data for enrichment (joined via CIK)
+    - DLT_COMPS_PIPELINE: AI-generated company profiles with rich structured research (joined via ticker)
+
+    Coalesce Priority: seed > CapIQ > DLT (for overlapping fields)
 */
 
 with seed_companies as (
@@ -150,17 +155,26 @@ countries as (
     from {{ source('SPGLOBAL_XPRESSFEED', 'REFCOUNTRYGEO') }}
 ),
 
--- Enrich CapIQ companies with all reference data
 capiq_enriched as (
     select
-        c.*,
+        c.companyid,
+        c.companyname,
+        c.city,
+        c.zipcode,
+        c.officephonevalue,
+        c.yearfounded,
+        c.cik,
         pt.securityid,
         pt.tradingitemid,
         pt.tickersymbol,
         pt.exchangename,
         pt.exchangesymbol,
         cst.companystatustypename,
-        cty.companytypename
+        cty.companytypename,
+        ind.simpleindustrydescription,
+        bs.abbreviation as business_state_abbr,
+        incs.abbreviation as incorporation_state_abbr,
+        cnt.isocountry2
     from capiq_companies c
     left join primary_trading pt
         on c.companyid = pt.companyid
@@ -168,62 +182,86 @@ capiq_enriched as (
         on c.companystatustypeid = cst.companystatustypeid
     left join company_type cty
         on c.companytypeid = cty.companytypeid
+    left join industry ind
+        on c.simpleindustryid = ind.simpleindustryid
+    left join states bs
+        on c.stateid = bs.stateid
+    left join states incs
+        on c.incorporationstateid = incs.stateid
+    left join countries cnt
+        on c.countryid = cnt.countryid
+),
+
+dlt_profiles as (
+    select
+        upper(ticker) as ticker,
+
+        parse_json(profile_json):overview:description::varchar as description,
+        parse_json(profile_json):comparability_tags:sector::varchar as sector,
+        parse_json(profile_json):comparability_tags:sub_sector::varchar as sub_sector,
+        try_to_number(parse_json(profile_json):overview:founded::varchar) as year_founded,
+        try_to_number(parse_json(profile_json):overview:employee_count::varchar) as employee_count,
+
+        parse_json(profile_json):business_model as profile_business_model,
+        parse_json(profile_json):growth_narrative as profile_growth_narrative,
+        parse_json(profile_json):competitive_position as profile_competitive_position,
+        parse_json(profile_json):risk_factors as profile_risk_factors,
+        parse_json(profile_json):ownership as profile_ownership,
+        parse_json(profile_json):comparability_tags as profile_comparability_tags,
+        parse_json(profile_json):data_quality as profile_data_quality
+
+    from {{ source('DLT_COMPS_PIPELINE', 'RAW_ARTEMIS_COMPS_COMPANY_PROFILES') }}
+    qualify row_number() over (
+        partition by upper(ticker)
+        order by updated_at desc
+    ) = 1
 )
 
 select
-    -- Identifiers (seed is source of truth for CIK)
     md5(
         cast(sc.cik as varchar)
         || '|'
         || sc.ticker
     ) as artemis_company_id,
+    sc.ticker,
     sc.company_name,
     sc.cik,
-    sc.ticker,
-
-    -- Seed values take priority, CapIQ as fallback
-    coalesce(nullif(sc.exchange, ''), ce.exchangename) as exchange,
     coalesce(nullif(sc.spglobal_company_id, -1), ce.companyid) as spglobal_company_id,
-    sc.currency_type,
 
-    -- Company classification
-    coalesce(nullif(sc.sector, ''), ind.simpleindustrydescription) as sector,
+    coalesce(nullif(sc.sector, ''), ce.simpleindustrydescription, dp.sector) as sector,
+    dp.sub_sector,
     coalesce(nullif(sc.entity_type, ''), ce.companytypename) as entity_type,
-
-    -- Incorporation
-    coalesce(nullif(sc.state_of_incorporation, ''), incs.abbreviation) as state_of_incorporation,
-
-    -- Business location
-    coalesce(nullif(sc.business_city, ''), ce.city) as business_city,
-    coalesce(nullif(sc.business_state, ''), bs.abbreviation) as business_state,
-    coalesce(nullif(sc.business_zip, ''), ce.zipcode) as business_zip,
-    coalesce(nullif(sc.business_phone, ''), ce.officephonevalue) as business_phone,
-    coalesce(nullif(sc.country_code, ''), cnt.isocountry2) as country_code,
-
-    -- Other attributes
-    coalesce(sc.year_founded, ce.yearfounded) as year_founded,
-
-    -- Status (active if Operating or Operating Subsidiary, or if seed has entity_type filled in)
     case
         when ce.companystatustypename in ('Operating', 'Operating Subsidiary') then true
         when sc.entity_type is not null and sc.entity_type != '' then true
         else false
-    end as is_active
+    end as is_active,
+
+    dp.description as company_description,
+    coalesce(sc.year_founded, ce.yearfounded, dp.year_founded) as year_founded,
+    dp.employee_count,
+    coalesce(nullif(sc.exchange, ''), ce.exchangename) as exchange,
+    sc.currency_type,
+
+    coalesce(nullif(sc.business_city, ''), ce.city) as business_city,
+    coalesce(nullif(sc.business_state, ''), ce.business_state_abbr) as business_state,
+    coalesce(nullif(sc.business_zip, ''), ce.zipcode) as business_zip,
+    coalesce(nullif(sc.country_code, ''), ce.isocountry2) as country_code,
+    coalesce(nullif(sc.state_of_incorporation, ''), ce.incorporation_state_abbr) as state_of_incorporation,
+    coalesce(nullif(sc.business_phone, ''), ce.officephonevalue) as business_phone,
+
+    dp.profile_business_model,
+    dp.profile_growth_narrative,
+    dp.profile_competitive_position,
+    dp.profile_risk_factors,
+    dp.profile_ownership,
+    dp.profile_comparability_tags,
+    dp.profile_data_quality
 
 from seed_companies sc
 
--- Join to CapIQ data using CIK (vendor-agnostic identifier)
 left join capiq_enriched ce
     on sc.cik = try_cast(ce.cik as integer)
 
--- Join reference tables
-left join industry ind
-    on ce.simpleindustryid = ind.simpleindustryid
-left join states bs
-    on ce.stateid = bs.stateid
-left join states incs
-    on ce.incorporationstateid = incs.stateid
-left join countries cnt
-    on ce.countryid = cnt.countryid
-
-order by sc.company_name
+left join dlt_profiles dp
+    on upper(sc.ticker) = dp.ticker

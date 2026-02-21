@@ -18,7 +18,7 @@ select
     s.volume,
     s.transactions
 from {{ ref('silver_equities_price_historical_data') }} s
-inner join {{ ref('dim_equities_tickers') }} d
+inner join {{ ref('dim_equity_ticker_metadata') }} d
     on s.ticker = d.ticker
     and s.date >= d.valid_from
     and (s.date <= d.valid_to or d.valid_to is null)
