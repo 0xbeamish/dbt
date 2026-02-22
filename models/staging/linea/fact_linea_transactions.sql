@@ -11,7 +11,7 @@ with
             parquet_raw:id::string id,
             parquet_raw:input::string input,
             parquet_raw:to_address::string to_address,
-            parquet_raw:hash::string hash,
+            parquet_raw:transaction_hash::string hash,
             parquet_raw:value::string value
         from {{ source("PROD_LANDING", "raw_linea_transactions_parquet") }}
     ),
