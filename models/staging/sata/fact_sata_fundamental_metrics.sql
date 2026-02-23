@@ -3,7 +3,6 @@
 with source_data as (
     select
         date::date as report_date,
-        sata_average_price,
         sata_shares,
         sata_issued,
         sata_notional,
@@ -24,9 +23,8 @@ with source_data as (
     and dayofweek(ds.date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 )
 , data_with_date_spine as (
-    select 
+    select
         ds.date,
-        sd.sata_average_price,
         sd.sata_shares,
         sd.sata_issued,
         sd.sata_notional,
@@ -37,7 +35,6 @@ with source_data as (
 , forward_fill_data as (
     select
         date,
-        coalesce(sata_average_price, lag(sata_average_price) ignore nulls over (order by date)) as average_price,
         coalesce(sata_shares, lag(sata_shares) ignore nulls over (order by date)) as num_of_shares,
         coalesce(sata_issued, lag(sata_issued) ignore nulls over (order by date)) as num_of_shares_issued,
         coalesce(sata_notional, lag(sata_notional) ignore nulls over (order by date)) as sata_notional,
