@@ -1,13 +1,13 @@
 {% macro get_equity_data_with_latest(ticker) %}
 with price_data as (
-    select date as date, adj_close as price, volume
-    from {{ ref("fact_equities_price") }}
+    select date as date, close as price, volume
+    from {{ source("GOLD_EQUITIES", "GOLD_EQUITIES_PRICE_HISTORICAL_DATA") }}
     where
         lower(ticker) = lower('{{ ticker }}')
         and date <= dateadd(day, -1, to_date(sysdate()))
     union
-    select to_date(sysdate()) as date, adj_close as price, volume
-    from {{ ref("fact_equities_realtime_price") }}
+    select to_date(sysdate()) as date, day_close as price, day_volume as volume
+    from {{ source("GOLD_EQUITIES", "GOLD_EQUITIES_PRICE_SNAPSHOT_DATA") }}
     where lower(ticker) = lower('{{ ticker }}')
 )
 ,  date_spine as (

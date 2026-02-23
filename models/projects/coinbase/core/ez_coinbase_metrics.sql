@@ -125,7 +125,6 @@ select
     , 'DeFi' as category
 
     -- Equity Price Data
-    , equity_data.price as price
     , equity_data.price * equities_metrics.outstanding_shares as mc
     , equity_data.volume as share_volume
 

@@ -9,6 +9,12 @@ sources:
       - name: intrinio_historical_equity_prices
       - name: intrinio_realtime_equity_prices
       - name: raw_publiccomps_data
+  - name: GOLD_EQUITIES
+    schema: EQUITIES
+    database: GOLD
+    tables:
+      - name: GOLD_EQUITIES_PRICE_HISTORICAL_DATA
+      - name: GOLD_EQUITIES_PRICE_SNAPSHOT_DATA
   - name: DLT_LANDING
     schema: RAW_PUBLICCOMPS_EQUITIES
     database: dlt_landing
