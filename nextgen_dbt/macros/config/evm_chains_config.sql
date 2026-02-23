@@ -34,6 +34,7 @@
     {'name': 'story', 'model_ref': 'gold_story', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
     {'name': 'unichain', 'model_ref': 'gold_unichain', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions', 'traces']},
     {'name': 'ink', 'model_ref': 'gold_ink', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions', 'traces']},
+    {'name': 'codex', 'model_ref': 'gold_codex', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions', 'traces']},
     {'name': 'gnosis', 'model_ref': 'gold_gnosis', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'celo', 'model_ref': 'gold_celo', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'monad', 'model_ref': 'gold_monad', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},

@@ -1,0 +1,346 @@
+version: 2
+
+models:
+  # ============================================================================
+  # RAW LAYER - Data quality tests on source extraction
+  # ============================================================================
+
+  - name: raw_codex_transactions
+    description: "RAW layer for Codex transactions - extracted from Goldsky parquet source with type casting only, no transforms"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CODEX
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash]
+          name: raw_transactions_unique_pk
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash as provided by Goldsky (not lowercased in RAW)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: raw_transactions_tx_hash_not_null
+      - name: nonce
+        description: "Transaction nonce as string from Goldsky parquet (hex or decimal)"
+        data_type: varchar(16777216)
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+        data_type: varchar(16777216)
+      - name: block_number
+        description: "Block number containing this transaction"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Position of transaction within its block"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Sender address as provided by Goldsky (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Recipient address as provided by Goldsky (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Transaction value as string from Goldsky parquet (hex or decimal, in Wei)"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas limit as string from Goldsky parquet (hex or decimal)"
+        data_type: varchar(16777216)
+      - name: gas_price
+        description: "Gas price as string from Goldsky parquet (hex or decimal, in Wei)"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Transaction input data (calldata) as hex string"
+        data_type: varchar(16777216)
+      - name: max_fee_per_gas
+        description: "EIP-1559 max fee per gas as string (hex or decimal, in Wei)"
+        data_type: varchar(16777216)
+      - name: max_priority_fee_per_gas
+        description: "EIP-1559 max priority fee per gas as string (hex or decimal, in Wei)"
+        data_type: varchar(16777216)
+      - name: transaction_type
+        description: "Transaction envelope type as string (hex or decimal)"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: raw_transactions_block_timestamp_not_null
+      - name: receipt_cumulative_gas_used
+        description: "Cumulative gas used in block up to this transaction as string"
+        data_type: varchar(16777216)
+      - name: receipt_gas_used
+        description: "Actual gas consumed by this transaction as string"
+        data_type: varchar(16777216)
+      - name: receipt_contract_address
+        description: "Address of contract created by this transaction (if any)"
+        data_type: varchar(16777216)
+      - name: receipt_status
+        description: "Transaction receipt status (1=success, 0=failure) as string"
+        data_type: varchar(16777216)
+      - name: receipt_effective_gas_price
+        description: "Effective gas price from receipt as string (hex or decimal, in Wei)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_fee
+        description: "OP Stack L1 data availability fee as string (hex or decimal, in Wei)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_gas_used
+        description: "OP Stack L1 gas used for data availability as string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_gas_price
+        description: "OP Stack L1 gas price as string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_fee_scalar
+        description: "OP Stack L1 fee scalar multiplier as string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_blob_base_fee
+        description: "OP Stack L1 blob base fee (EIP-4844 on L1) as string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_blob_base_fee_scalar
+        description: "OP Stack L1 blob base fee scalar multiplier"
+        data_type: number(38,0)
+      - name: receipt_l1_base_fee_scalar
+        description: "OP Stack L1 base fee scalar (Ecotone upgrade)"
+        data_type: number(38,0)
+      - name: max_fee_per_blob_gas
+        description: "EIP-4844 max fee per blob gas as string (typically NULL for OP Stack L2)"
+        data_type: varchar(16777216)
+      - name: id
+        description: "Goldsky-assigned unique identifier for the parquet row"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_codex_blocks
+    description: "RAW layer for Codex blocks - extracted from Goldsky parquet source with type casting only, no transforms"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CODEX
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number]
+          name: raw_blocks_unique_pk
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+        tests:
+          - not_null:
+              name: raw_blocks_block_number_not_null
+      - name: block_hash
+        description: "Hash of this block as provided by Goldsky (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: raw_blocks_block_timestamp_not_null
+      - name: parent_hash
+        description: "Hash of the parent block"
+        data_type: varchar(16777216)
+      - name: nonce
+        description: "Block nonce as string from Goldsky parquet (hex or decimal)"
+        data_type: varchar(16777216)
+      - name: miner
+        description: "Address of the block producer (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: difficulty
+        description: "Block difficulty as string from Goldsky parquet"
+        data_type: varchar(16777216)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to this block as string from Goldsky parquet"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Extra data field included by the block producer"
+        data_type: varchar(16777216)
+      - name: size
+        description: "Block size in bytes as string from Goldsky parquet"
+        data_type: varchar(16777216)
+      - name: gas_limit
+        description: "Maximum gas allowed in this block as string"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas used by all transactions in this block as string"
+        data_type: varchar(16777216)
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas unit as string (hex or decimal)"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Root hash of the state trie after this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Root hash of the transactions trie for this block"
+        data_type: varchar(16777216)
+      - name: receipts_root
+        description: "Root hash of the receipts trie for this block"
+        data_type: varchar(16777216)
+      - name: sha3_uncles
+        description: "SHA3 hash of the uncle blocks list"
+        data_type: varchar(16777216)
+      - name: withdrawals_root
+        description: "Root hash of the withdrawals trie (post-Shanghai)"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "Bloom filter for logs in this block"
+        data_type: varchar(16777216)
+      - name: transaction_count
+        description: "Number of transactions in this block"
+        data_type: number(38,0)
+      - name: id
+        description: "Goldsky-assigned unique identifier for the parquet row"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_codex_traces
+    description: "RAW layer for Codex traces - extracted from Goldsky parquet source with type casting only, no transforms"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CODEX
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [trace_id]
+          name: raw_traces_unique_pk
+    columns:
+      - name: block_number
+        description: "Block number containing this trace"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: raw_traces_block_timestamp_not_null
+      - name: block_hash
+        description: "Hash of the block containing this trace"
+        data_type: varchar(16777216)
+      - name: transaction_hash
+        description: "Transaction hash that produced this trace (not lowercased in RAW)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: raw_traces_tx_hash_not_null
+      - name: transaction_index
+        description: "Position of the parent transaction within its block"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Sender address of this trace call (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Recipient address of this trace call (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Value transferred in this trace as string (hex or decimal, in Wei)"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Input data for this trace call as hex string"
+        data_type: varchar(16777216)
+      - name: output
+        description: "Output data returned from this trace call as hex string"
+        data_type: varchar(16777216)
+      - name: trace_type
+        description: "Type of trace (call, create, suicide, reward)"
+        data_type: varchar(16777216)
+      - name: call_type
+        description: "Type of call (call, delegatecall, staticcall, callcode)"
+        data_type: varchar(16777216)
+      # REMOVED: reward_type is a phantom column (not in Codex parquet, silently returns NULL)
+      - name: gas
+        description: "Gas provided for this trace as string (hex or decimal)"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Gas consumed by this trace as string (hex or decimal)"
+        data_type: varchar(16777216)
+      - name: subtraces
+        description: "Number of child traces spawned by this trace as string"
+        data_type: varchar(16777216)
+      - name: trace_address
+        description: "Position in the call tree as comma-separated indices"
+        data_type: varchar(16777216)
+      - name: error
+        description: "Error message if this trace reverted"
+        data_type: varchar(16777216)
+      - name: status
+        description: "Trace execution status (1=success, 0=failure)"
+        data_type: number(38,0)
+      - name: trace_id
+        description: "Goldsky trace identifier (format: call_{tx_hash}_{trace_path}). Originally phantom for Codex but backfilled by Goldsky."
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: raw_traces_trace_id_not_null
+      - name: id
+        description: "Goldsky-assigned unique identifier for the parquet row"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_codex_events
+    description: "RAW layer for Codex events - extracted from Goldsky parquet source with type casting only, no transforms"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: CODEX
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, log_index]
+          name: raw_events_unique_pk
+    columns:
+      - name: block_hash
+        description: "Hash of the block containing this event"
+        data_type: varchar(16777216)
+      - name: block_number
+        description: "Block number containing this event"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: raw_events_block_timestamp_not_null
+      - name: contract_address
+        description: "Smart contract address that emitted this event (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: id
+        description: "Goldsky-assigned unique identifier for the parquet row"
+        data_type: varchar(16777216)
+      - name: log_index
+        description: "Zero-based position of the log entry within the block"
+        data_type: number(38,0)
+      - name: topics
+        description: "Comma-separated string of indexed event parameters (parsed into array in Bronze)"
+        data_type: varchar(16777216)
+      - name: transaction_hash
+        description: "Transaction hash that produced this event (not lowercased in RAW)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: transaction_index
+        description: "Position of the parent transaction within its block"
+        data_type: number(38,0)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz

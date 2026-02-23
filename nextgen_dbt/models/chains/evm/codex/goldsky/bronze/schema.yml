@@ -1,0 +1,452 @@
+version: 2
+
+models:
+  # ============================================================================
+  # BRONZE LAYER - Data flow validation from RAW
+  # ============================================================================
+
+  - name: bronze_codex_blocks
+    description: "BRONZE layer for Codex blocks - hex-to-number conversions, address normalization, schema alignment, and row hashing. No NULL-padding."
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CODEX
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_codex_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_codex_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+        tests:
+          - not_null:
+              name: bronze_blocks_block_number_not_null
+      - name: block_hash
+        description: "Hash of this block"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_count
+        description: "Number of transactions in this block"
+        data_type: number(38,0)
+      - name: size
+        description: "Block size in bytes (converted from hex string)"
+        data_type: number(38,0)
+      - name: miner
+        description: "Address of the block producer (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Extra data field included by the block producer"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the parent block"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas used by all transactions in this block (converted from hex string)"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed in this block (converted from hex string)"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas unit in Wei (converted from hex string)"
+        data_type: number(38,0)
+      - name: difficulty
+        description: "Block difficulty (converted from hex string)"
+        data_type: number(38,0)
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to this block (converted from hex string)"
+        data_type: number(38,0)
+      - name: sha3_uncles
+        description: "SHA3 hash of the uncle blocks list"
+        data_type: varchar(16777216)
+      - name: nonce
+        description: "Block nonce (converted from hex string)"
+        data_type: number(38,0)
+      - name: receipts_root
+        description: "Root hash of the receipts trie for this block"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Root hash of the state trie after this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Root hash of the transactions trie for this block"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "Bloom filter for logs in this block"
+        data_type: varchar(16777216)
+      - name: withdrawals_root
+        description: "Root hash of the withdrawals trie (post-Shanghai)"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Goldsky-assigned unique identifier (from id field)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Codex - no chain-specific block fields)"
+        data_type: variant
+      - name: block_burn
+        description: "ETH burned in this block (gas_used * base_fee_per_gas)"
+        data_type: number(38,0)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'codex'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Codex"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'goldsky' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
+
+  - name: bronze_codex_traces
+    description: "BRONZE layer for Codex traces - hex-to-number conversions, address normalization, value calculations, trace_index computation, and row hashing"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CODEX
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_codex_traces')
+          name: bronze_traces_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_codex_traces')
+          name: bronze_traces_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Transaction hash that produced this trace (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+        data_type: number(38,0)
+      - name: trace_index
+        description: "Computed sequential position of this trace within its transaction (via window function)"
+        data_type: number(19,0)
+      - name: from_address
+        description: "Sender address of this trace call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Recipient address of this trace call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Input data for this trace call as hex string"
+        data_type: varchar(16777216)
+      - name: output
+        description: "Output data returned from this trace call as hex string"
+        data_type: varchar(16777216)
+      - name: type
+        description: "Trace type (coalesce of trace_type, call_type). Note: reward_type removed as phantom column."
+        data_type: varchar(16777216)
+      - name: identifier
+        description: "Position in the call tree as bracketed string (e.g., '[0,1,0]')"
+        data_type: varchar(16777216)
+      - name: sub_traces
+        description: "Number of child traces spawned by this trace"
+        data_type: number(38,0)
+      - name: value
+        description: "Value transferred in ETH (converted from Wei, divided by 1e18)"
+        data_type: float
+      - name: value_precise_raw
+        description: "Value in Wei as numeric for downstream comparisons"
+        data_type: number(38,0)
+      - name: value_precise
+        description: "Value in ETH as string for precision"
+        data_type: varchar(16777216)
+      - name: value_hex
+        description: "Original hex value if provided by source, otherwise NULL"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas provided for this trace (converted from hex/decimal string)"
+        data_type: number(38,0)
+      - name: gas_used
+        description: "Gas consumed by this trace (converted from hex/decimal string)"
+        data_type: number(38,0)
+      - name: tx_from_address
+        description: "Transaction sender address - NULL in Bronze (enriched in Silver via join)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address - NULL in Bronze (enriched in Silver via join)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature - NULL (not provided by Goldsky)"
+        data_type: varchar(16777216)
+      - name: trace_succeeded
+        description: "Boolean indicating if this trace executed successfully (derived from status)"
+        data_type: boolean
+      - name: error_reason
+        description: "Error message if this trace reverted"
+        data_type: varchar(16777216)
+      - name: revert_reason
+        description: "Revert reason - NULL (not provided by Goldsky)"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Transaction success status - NULL in Bronze (enriched in Silver via join)"
+        data_type: boolean
+      - name: source_unique_id
+        description: "Unique identifier from source system (Goldsky internal id field)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Codex traces."
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'codex'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Codex"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'goldsky' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
+
+  - name: bronze_codex_transactions
+    description: "BRONZE layer for Codex transactions - normalized and typed. No NULL-padding."
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CODEX
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_codex_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_codex_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+        tests:
+          - relationships:
+              to: ref('raw_codex_transactions')
+              field: transaction_hash
+              name: bronze_transactions_fk_to_raw
+      - name: from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of numeric values preserving exact precision without any adjustments. Contains raw blockchain values in Wei (numeric string format, converted from hex via goldsky_hex_to_number)"
+        data_type: varchar(16777216)
+      - name: value_precise
+        description: "String representation of numeric values adjusted for human readability while maintaining precision (in native token units)"
+        data_type: varchar(16777216)
+      - name: tx_fee
+        description: "Total fee paid for transaction execution in native token units"
+        data_type: float
+      - name: tx_fee_precise
+        description: "Exact transaction fee as string to prevent floating-point precision loss"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718) - converted from Goldsky hex/decimal string format"
+        data_type: number(38,0)
+      - name: nonce
+        description: "Sequential counter of transactions sent by the from_address"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+        data_type: varchar(16777216)
+      - name: gas_price
+        description: "Price per gas unit in Wei (converted from hex via goldsky_hex_to_number)"
+        data_type: float
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit in Wei (from receipt_effective_gas_price)"
+        data_type: float
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas units the sender is willing to consume for this transaction"
+        data_type: number(38,0)
+      - name: cumulative_gas_used
+        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
+        data_type: number(38,0)
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
+        data_type: float
+      - name: receipt_contract_address
+        description: "Contract address created by this transaction (if contract creation), normalized to lowercase"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique identifier from the source system (Goldsky transaction id)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (Codex: l1_settlement_data.l1_fee, l1_settlement_data.l1_gas_used, l1_settlement_data.l1_gas_price, l1_settlement_data.l1_fee_scalar, l1_settlement_data.l1_blob_base_fee, l1_settlement_data.l1_blob_base_fee_scalar, l1_settlement_data.l1_base_fee_scalar; blobs.max_fee_per_blob_gas)"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name from gold_chains_metadata dimension table"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'goldsky' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        data_type: varchar(32)
+
+  - name: bronze_codex_events
+    description: "BRONZE layer for Codex events - address normalization, topics parsing from comma-separated string, and row hashing"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: CODEX
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_codex_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_codex_events')
+          name: bronze_events_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution (mapped from log_index)"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array containing all indexed parameters of the event (parsed from Goldsky comma-separated string)"
+        data_type: variant
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization (always FALSE for Goldsky)"
+        data_type: boolean
+      - name: topic_data
+        description: "Concatenation of topic_1, topic_2, topic_3 hex values (without 0x prefix) for efficient lookups"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature of the called method - NULL in Bronze (Goldsky logs don't include this; populated in Silver via tx join)"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success - NULL in Bronze (Goldsky logs don't include this; populated in Silver via tx join)"
+        data_type: boolean
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering - always 'codex'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Codex"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Goldsky-assigned unique identifier (from id field)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata (NULL for Codex - no chain-specific event fields)"
+        data_type: variant
+      - name: source_system
+        description: "Source system identifier - always 'goldsky' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        data_type: varchar(32)

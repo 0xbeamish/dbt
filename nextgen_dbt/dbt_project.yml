@@ -370,6 +370,25 @@ models:
               +database: GOLD
               +schema: INK
               +materialized: incremental
+        # Codex via Goldsky
+        codex:
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: CODEX
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: CODEX
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: CODEX
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: CODEX
+              +materialized: incremental
         # Celo via Goldsky
         celo:
           goldsky:

@@ -94,6 +94,19 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 | P2 (Info) | **Heavy specialty model set.** ~35 staging + ~12 project legacy models — one of the largest. All derivations of Gold data. No early stitching needed. |
 | P2 (Info) | **Blob fields mostly NULL.** BSC gained EIP-4844 via Haber fork (June 2024); blob fields are NULL for pre-Haber blocks. Correct behavior. |
 
+## Codex
+
+**Report:** [`codex_migration_validation_report.md`](codex_migration_validation_report.md)
+**Status:** PASS (2 P1 schema.yml drift issues)
+
+| Sev | Issue |
+|-----|-------|
+| P1 | **Gold transactions schema.yml documents `l1_fee` instead of `additional_chain_metadata`.** The `gold_columns('evm', 'transactions')` macro outputs `additional_chain_metadata` (VARIANT passthrough) since 2026-02-19, but the schema.yml still lists `l1_fee` (float). Affects all 22 chains globally, not Codex-specific. |
+| P1 | **RAW traces schema.yml `trace_id` mismatch.** SQL model uses `trace_id` as unique_key (Goldsky backfilled it), but schema.yml says "REMOVED: trace_id is a phantom column" and tests `[transaction_hash, id]` composite key instead. Schema.yml not updated after trace_id backfill. |
+| P2 (Info) | **No true data gaps.** All 8 legacy models traced — all derivations of Gold data. Specialty models (token_transfers, decoded_events, address_balances) depend on decoded events layer. |
+| P2 (Info) | **Clean Ink reference match.** Codex is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW columns, same `additional_chain_metadata` domains (`l1_settlement_data` + `blobs`), same 24-column Gold schema, same Silver active/disabled pattern. |
+| P2 (Info) | **No protocol contracts in seed.** Expected for new chain onboarding. |
+
 ## Gnosis
 
 **Report:** [`gnosis_migration_validation_report.md`](gnosis_migration_validation_report.md)
