@@ -1,0 +1,250 @@
+version: 2
+
+models:
+  # ============================================================================
+  # RAW LAYER - Parquet extraction with type casting only (no transforms)
+  # ============================================================================
+
+  - name: raw_plume_blocks
+    description: "RAW layer for Plume blocks - extracts all columns from Goldsky parquet with type casting only. NOTE: Goldsky blocks use 'number'/'hash' field names (not 'block_number'/'block_hash')."
+    config:
+      materialized: incremental
+      database: RAW
+      schema: PLUME
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_number
+          name: raw_blocks_unique_block_number
+    columns:
+      - name: block_number
+        description: "Block number (extracted from parquet_raw:number)"
+        data_type: number(38,0)
+        tests:
+          - not_null:
+              name: raw_blocks_block_number_not_null
+      - name: block_hash
+        description: "Block hash (extracted from parquet_raw:hash)"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "Block timestamp in UTC"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: raw_blocks_block_timestamp_not_null
+      - name: parent_hash
+        description: "Hash of the parent block"
+        data_type: varchar(16777216)
+      - name: nonce
+        description: "Block nonce as raw string from source"
+        data_type: varchar(16777216)
+      - name: miner
+        description: "Block producer address (raw, not normalized)"
+        data_type: varchar(16777216)
+      - name: difficulty
+        description: "Block difficulty as raw string from source"
+        data_type: varchar(16777216)
+      - name: total_difficulty
+        description: "Cumulative difficulty as raw string from source"
+        data_type: varchar(16777216)
+      - name: extra_data
+        description: "Extra data field included by the block producer"
+        data_type: varchar(16777216)
+      - name: size
+        description: "Block size as raw string from source"
+        data_type: varchar(16777216)
+      - name: gas_limit
+        description: "Maximum gas allowed in this block as raw string from source"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Total gas used by all transactions as raw string from source"
+        data_type: varchar(16777216)
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas as raw string from source"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Root hash of the state trie after this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Root hash of the transactions trie for this block"
+        data_type: varchar(16777216)
+      - name: sha3_uncles
+        description: "SHA3 hash of the uncle blocks list"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "Bloom filter for logs in this block"
+        data_type: varchar(16777216)
+      - name: transaction_count
+        description: "Number of transactions in this block"
+        data_type: number(38,0)
+      - name: id
+        description: "Goldsky internal record identifier"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_plume_transactions
+    description: "RAW layer for Plume transactions - extracts all columns from Goldsky parquet with type casting only."
+    config:
+      materialized: incremental
+      database: RAW
+      schema: PLUME
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - transaction_hash
+          name: raw_transactions_unique_tx_hash
+    columns:
+      - name: transaction_hash
+        description: "Transaction hash"
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: raw_transactions_tx_hash_not_null
+      - name: nonce
+        description: "Transaction nonce as raw string from source"
+        data_type: varchar(16777216)
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+        data_type: varchar(16777216)
+      - name: block_number
+        description: "Block number containing this transaction"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Transaction sender address (raw, not normalized)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Transaction recipient address (raw, not normalized)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Transaction value in Wei as raw string from source"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas limit set by sender as raw string from source"
+        data_type: varchar(16777216)
+      - name: gas_price
+        description: "Gas price in Wei as raw string from source"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Encoded input data sent with the transaction"
+        data_type: varchar(16777216)
+      - name: max_fee_per_gas
+        description: "EIP-1559 max fee per gas as raw string from source"
+        data_type: varchar(16777216)
+      - name: max_priority_fee_per_gas
+        description: "EIP-1559 max priority fee per gas as raw string from source"
+        data_type: varchar(16777216)
+      - name: transaction_type
+        description: "Transaction envelope type as raw string from source"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "Block timestamp in UTC"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: raw_transactions_block_timestamp_not_null
+      - name: receipt_cumulative_gas_used
+        description: "Cumulative gas used up to this transaction as raw string from source"
+        data_type: varchar(16777216)
+      - name: receipt_gas_used
+        description: "Gas consumed by this transaction as raw string from source"
+        data_type: varchar(16777216)
+      - name: receipt_effective_gas_price
+        description: "Effective gas price paid as raw string from source"
+        data_type: varchar(16777216)
+      - name: receipt_status
+        description: "Transaction receipt status (1=success, 0=failure) as raw string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_fee
+        description: "L1 data availability fee as raw string (Plume is Arbitrum Nitro L2)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_gas_used
+        description: "L1 gas consumed as raw string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_gas_price
+        description: "L1 gas price as raw string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_fee_scalar
+        description: "L1 fee scalar as raw string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_blob_base_fee
+        description: "L1 blob base fee as raw string"
+        data_type: varchar(16777216)
+      - name: receipt_l1_block_number
+        description: "L1 block number associated with this L2 transaction"
+        data_type: number(38,0)
+      - name: max_fee_per_blob_gas
+        description: "EIP-4844 max fee per blob gas as raw string from source"
+        data_type: varchar(16777216)
+      - name: id
+        description: "Goldsky internal record identifier"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_plume_events
+    description: "RAW layer for Plume events - extracts all columns from Goldsky logs parquet with type casting only."
+    config:
+      materialized: incremental
+      database: RAW
+      schema: PLUME
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - transaction_hash
+            - log_index
+          name: raw_events_unique_tx_hash_log_index
+    columns:
+      - name: block_hash
+        description: "Hash of the block containing this event"
+        data_type: varchar(16777216)
+      - name: block_number
+        description: "Block number"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "Block timestamp in UTC"
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              name: raw_events_block_timestamp_not_null
+      - name: contract_address
+        description: "Smart contract address that emitted this event (raw, not normalized)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: id
+        description: "Goldsky internal record identifier"
+        data_type: varchar(16777216)
+      - name: log_index
+        description: "Log index within the transaction"
+        data_type: number(38,0)
+      - name: topics
+        description: "Comma-separated string of indexed event topics from Goldsky"
+        data_type: varchar(16777216)
+      - name: transaction_hash
+        description: "Transaction hash"
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+        data_type: number(38,0)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz

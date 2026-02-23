@@ -286,3 +286,15 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 | P2 (Doc) | **RAW/Bronze transactions schema.yml phantom columns (~20 total).** RAW has 6 phantom columns (Goldsky superset fields); Bronze has ~15 (blob/signature/L1 fee fields not in SQL output). Schema.yml describes superset rather than actual model output. |
 | P2 (Info) | **No true data gaps.** All 12 legacy models traced — all derivations of data already in Gold (events, transactions) or external sources (Dune, CoinGecko, Ethereum L1). No genesis, no pre-migration tack-ins. Bottleneck for metrics parity is decoded events layer. |
 | P2 (Info) | **Clean Ink reference match.** Unichain is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW transaction columns, same `additional_chain_metadata` domains (`l1_settlement_data` + `blobs`), same 24-column Gold schema, same Silver active/disabled pattern. |
+
+## Plume
+
+**Report:** [`plume_migration_validation_report.md`](plume_migration_validation_report.md)
+**Status:** PASS (re-validated 2026-02-20, post-refactor)
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Info) | **No true data gaps.** All 14 legacy models traced — all derivations. 3 core fact types migrated (blocks, events, transactions). No genesis, no pre-provider data. Bottleneck for metrics parity is decoded events layer. |
+| P2 (Info) | **No traces.** Goldsky does not provide traces parquet for Plume. `fact_types` correctly excludes traces. |
+| P2 (Info) | **Arbitrum Nitro `l1_fee` may be NULL.** Nitro embeds L1 cost in `tx_fee`; no separate `l1_fee` receipt field. `l1_settlement_data` domain packed per convention (key exists in parquet) but values may be empty. Same pattern as Arbitrum mainnet. |
+| P2 (Info) | **Near-match to Ink reference.** Same Gold schemas (24-col txns via `gold_columns()`, 27-col events, 41-col blocks). Same Silver LEFT JOIN enrichment. Only `l1_settlement_data` domain differs: Plume has `l1_block_number` (Arbitrum), lacks `l1_blob_base_fee_scalar`/`l1_base_fee_scalar` (OP Stack). All differences provider-correct. |
