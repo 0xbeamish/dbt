@@ -311,3 +311,7 @@ select
     source_system,
     current_timestamp() as updated_at
 from combined
+qualify row_number() over (
+    partition by cik, fiscal_year, fiscal_period, statement_type, line_item_key
+    order by case when source_system = 'synthetic' then 1 else 0 end asc
+) = 1
