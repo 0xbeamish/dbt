@@ -27,5 +27,6 @@ select
     coalesce(sum(amount_usd), 0) as amount_usd,
     null as fee_usd
 from volume_and_fees_by_chain_and_symbol
+where lower(symbol) <> 'dgld'
 group by 1, 2, 3, 4, 5, 6
 order by date asc, source_chain asc

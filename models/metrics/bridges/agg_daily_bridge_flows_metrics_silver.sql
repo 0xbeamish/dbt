@@ -110,3 +110,4 @@ from unioned
 where date < to_date(sysdate())
     and source_chain != destination_chain
     and amount_usd IS NOT NULL
+    and amount_usd < 1e10 -- No single day flows of more than $10 billion for a single symbol
