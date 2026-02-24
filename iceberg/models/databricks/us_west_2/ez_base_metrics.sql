@@ -1,0 +1,28 @@
+{{
+    config(
+        materialized='incremental_unity_catalog_delete_insert',
+        database="ARTEMIS_ICEBERG_UNITY_CATALOG_US_WEST_2",
+        schema="base",
+        snowflake_warehouse='MEDIUM',
+        incremental_key='DATE',
+        partition_by="date",
+    )
+}}
+
+{% set backfill_date = var('backfill_date', none) %}
+
+select * from base.prod_core.ez_metrics
+where 1=1
+{% if is_incremental_unity_catalog() %}
+    and "DATE" >= (
+        {% if backfill_date %}
+            '{{ backfill_date }}'::date
+        {% else %}
+            case
+                when dayofweek(sysdate()) = 0
+                then dateadd('day', -14, sysdate())
+                else dateadd('day', -1, sysdate())
+            end
+        {% endif %}
+    )
+{% endif %}

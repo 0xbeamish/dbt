@@ -1,0 +1,10 @@
+catalogs:
+  - name: artemis_share_unity_catalog_integration_us_west_2
+    active_write_integration: artemis_share_unity_catalog_integration_us_west_2
+    write_integrations:
+      - name: artemis_share_unity_catalog_integration_us_west_2
+        external_volume: UNITY_CATALOG_US_WEST_2_EXTERNAL_VOLUME
+        table_format: iceberg
+        catalog_type: iceberg_rest
+        adapter_properties:
+          catalog_linked_database: ARTEMIS_ICEBERG_UNITY_CATALOG_US_WEST_2
