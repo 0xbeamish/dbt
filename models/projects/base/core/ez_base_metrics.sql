@@ -25,7 +25,6 @@ WITH
         WHERE date >= '2023-06-15' AND date < TO_DATE(SYSDATE())
     )
     , fundamental_data AS ({{ get_fundamental_data_for_chain("base", "v2") }})
-    , defillama_data AS ({{ get_defillama_metrics("base") }})
     , eth_price AS ({{ get_coingecko_metrics("ethereum") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("base", backfill_date) }})
     , contract_data AS ({{ get_contract_metrics("base") }})
@@ -70,12 +69,15 @@ WITH
     )
 
     , application_fees AS (
-        select 
-            date_trunc(day, date) AS date 
+        select
+            date_trunc(day, date) AS date
             , sum(fees) AS application_fees
         from {{ ref("ez_protocol_datahub_by_chain") }}
         where chain = 'base'
         group by 1
+    )
+    , chain_tvl AS (
+        {{ get_artemis_tvl_for_chain("base") }}
     )
 
 SELECT
@@ -95,8 +97,8 @@ SELECT
     , base_dex_volumes.dex_volumes AS chain_spot_volume
     , base_dex_volumes.adjusted_dex_volumes AS chain_spot_volume_adjusted
     , nft_metrics.nft_trading_volume AS chain_nft_trading_volume
-    , defillama_data.tvl AS chain_tvl
-    , defillama_data.tvl
+    , chain_tvl.chain_tvl AS chain_tvl
+    , chain_tvl.chain_tvl AS tvl
     , (fundamental_data.fees_native * eth_price.price) / fundamental_data.txns AS chain_avg_txn_fee
     , fundamental_data.median_txn_fee AS chain_median_txn_fee
     , fundamental_data.dau_over_100 AS dau_over_100_balance
@@ -166,7 +168,6 @@ SELECT
     , sysdate() as modified_on
 FROM date_spine
 LEFT JOIN fundamental_data USING (date)
-LEFT JOIN defillama_data USING (date)
 LEFT JOIN eth_price USING (date)
 LEFT JOIN stablecoin_data USING (date)
 LEFT JOIN expenses_data USING (date)
@@ -182,6 +183,7 @@ LEFT JOIN avg_tx_value avg on date_spine.date = avg.date
 LEFT JOIN stablecoin_fees_data on date_spine.date = stablecoin_fees_data.date
 LEFT JOIN protocol_datahub_data on date_spine.date = protocol_datahub_data.date
 LEFT JOIN application_fees on date_spine.date = application_fees.date
+LEFT JOIN chain_tvl on date_spine.date = chain_tvl.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
