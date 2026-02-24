@@ -49,13 +49,17 @@ volume_data as (
     GROUP BY date
 ),
 revenue_data as (
-    SELECT 
-    date, 
-    SUM(revenue_24h_usd) as revenue
+    SELECT
+        date,
+        maker_fee,
+        taker_fee,
+        liquidation_fee,
+        transfer_fee,
+        withdraw_fee,
+        total_fees
     FROM {{ ref("fact_lighter_revenue") }}
-    GROUP BY date
 )
-SELECT 
+SELECT
     ds.date,
     tvl_data.deposit,
     tvl_data.withdrawal,
@@ -65,8 +69,13 @@ SELECT
     daily_stats_data.trade_count,
     oi_data.market_count,
     coalesce(volume_data.perp_volume, daily_stats_data.volume) as volume,
-    revenue_data.revenue,
-    revenue_data.revenue as fees
+    revenue_data.total_fees as fees,
+    revenue_data.total_fees as revenue,
+    revenue_data.maker_fee,
+    revenue_data.taker_fee,
+    revenue_data.liquidation_fee,
+    revenue_data.transfer_fee,
+    revenue_data.withdraw_fee
 FROM date_spine ds
 LEFT JOIN oi_data USING (date)
 LEFT JOIN tvl_data USING (date)

@@ -20,7 +20,7 @@
 WITH lighter_metrics AS (
     SELECT
         date,
-        deposit, 
+        deposit,
         withdrawal,
         tvl,
         distinct_depositor,
