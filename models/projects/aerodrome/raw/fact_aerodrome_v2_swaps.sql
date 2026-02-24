@@ -1,7 +1,9 @@
 {{
     config(
-        materialized='table',
+        materialized='incremental',
         snowflake_warehouse='AERODROME',
+        incremental_strategy='merge',
+        unique_key=['tx_hash', 'event_index'],
         database='aerodrome',
         schema='raw',
         alias='fact_aerodrome_v2_swaps'
@@ -27,48 +29,52 @@ pool_types AS (
     FROM pools
 ),
 swap_events AS (
-    SELECT 
+    SELECT
         e.BLOCK_TIMESTAMP,
+        e.EVENT_INDEX,
         'Aerodrome' as app,
         'DeFi' as category,
         'Base' as chain,
         '2' as version,
         e.TX_HASH,
-        e.ORIGIN_FROM_ADDRESS as sender, 
+        e.ORIGIN_FROM_ADDRESS as sender,
         DECODED_LOG:recipient::string as recipient,
         e.CONTRACT_ADDRESS as pool_address,
         f.is_stable_pool,
-        CASE 
+        CASE
             WHEN TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) < 0 THEN p.token1_address
             ELSE p.token0_address
         END as token_in_address,
-        CASE 
+        CASE
             WHEN TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) > 0 THEN p.token1_address
             ELSE p.token0_address
         END as token_out_address,
-        CASE 
-            WHEN TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) > 0 
+        CASE
+            WHEN TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) > 0
             THEN ABS(TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)))
             ELSE ABS(TRY_CAST(DECODED_LOG:amount1::string AS DECIMAL(38,0)))
         END as amount_in_native,
-        CASE 
-            WHEN TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) < 0 
+        CASE
+            WHEN TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) < 0
             THEN ABS(TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)))
             ELSE ABS(TRY_CAST(DECODED_LOG:amount1::string AS DECIMAL(38,0)))
         END as amount_out_native,
-        pf.fee as swap_fee_pct
+        tf.swap_fee_pct
     FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }} e
     INNER JOIN pools p
-        ON e.CONTRACT_ADDRESS = p.pool_address
-    LEFT JOIN pool_types f 
-        ON p.pool_address = f.pool_address 
-    LEFT JOIN {{ ref('fact_aerodrome_pool_fees') }} pf
-        ON LOWER(p.pool_address) = LOWER(pf.pool)
-        AND pf.date = DATE_TRUNC('day', e.BLOCK_TIMESTAMP)
+        ON LOWER(e.CONTRACT_ADDRESS) = LOWER(p.pool_address)
+    LEFT JOIN pool_types f
+        ON LOWER(p.pool_address) = LOWER(f.pool_address)
+    INNER JOIN {{ ref('fact_aerodrome_trace_fees') }} tf
+        ON e.TX_HASH = tf.tx_hash
+        AND LOWER(e.CONTRACT_ADDRESS) = tf.pool_address
     WHERE e.EVENT_NAME ILIKE 'Swap'
+        {% if is_incremental() %}
+            AND e.BLOCK_TIMESTAMP >= (SELECT DATEADD('day', -3, MAX(BLOCK_TIMESTAMP)) FROM {{ this }})
+        {% endif %}
 ),
 prices_and_decimals AS (
-    SELECT 
+    SELECT
         se.*,
         tin.DECIMALS as token_in_decimals,
         tin.PRICE as token_in_price,
@@ -77,7 +83,7 @@ prices_and_decimals AS (
         tout.PRICE as token_out_price,
         tout.SYMBOL as token_out_symbol
     FROM swap_events se
-    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} tin 
+    LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} tin
         ON se.token_in_address = tin.TOKEN_ADDRESS
         AND DATE_TRUNC('hour', se.BLOCK_TIMESTAMP) = tin.HOUR
         AND tin.blockchain = 'base'
@@ -86,8 +92,9 @@ prices_and_decimals AS (
         AND DATE_TRUNC('hour', se.BLOCK_TIMESTAMP) = tout.HOUR
         AND tout.blockchain = 'base'
 )
-SELECT 
+SELECT
     pd.BLOCK_TIMESTAMP,
+    pd.EVENT_INDEX,
     pd.app,
     pd.category,
     pd.chain,
@@ -107,10 +114,13 @@ SELECT
     TRY_CAST(pd.amount_out_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_out_decimals, 18)) * pd.token_out_price as amount_out_usd,
     pd.swap_fee_pct,
     (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct) as fee_usd,
-    (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE( pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct * 0.1667) as revenue,
-    (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct * 0.8333) as supply_side_revenue_usd
+    -- 100% of swap fees go to veAERO voters (no LP fee split). Not used in ez_metrics.
+    (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct) as revenue,
+    0 as supply_side_revenue_usd
 FROM prices_and_decimals pd
-WHERE pd.token_in_decimals IS NOT NULL 
+WHERE pd.token_in_decimals IS NOT NULL
 AND pd.token_out_decimals IS NOT NULL
 AND TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price < 1e9 -- No swaps above 1B
+AND LOWER(pd.token_in_address) != '0xdbfefd2e8460a6ee4955a68582f85708baea60a3' -- Exclude superOETHb
+AND LOWER(pd.token_out_address) != '0xdbfefd2e8460a6ee4955a68582f85708baea60a3' -- Exclude superOETHb
 ORDER BY pd.BLOCK_TIMESTAMP DESC

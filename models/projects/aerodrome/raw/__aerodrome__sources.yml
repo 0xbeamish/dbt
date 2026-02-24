@@ -4,6 +4,4 @@ sources:
     database: LANDING_DATABASE
     tables:
       - name: raw_aerodrome_pools
-      - name: raw_aerodrome_bribes
-      - name: aerodrome_pool_fees
       

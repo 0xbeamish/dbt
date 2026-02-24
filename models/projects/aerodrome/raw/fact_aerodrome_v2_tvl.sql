@@ -59,10 +59,10 @@ WITH pools AS (
         ) AS balance_daily
     FROM
         dates d
-    CROSS JOIN (SELECT distinct pool, contract_address FROM sparse_balances) ta 
+    CROSS JOIN (SELECT distinct pool, contract_address FROM sparse_balances) ta
     LEFT JOIN sparse_balances sb ON d.date = sb.date
-    AND 
-        ta.pool = sb.pool 
+    AND
+        ta.pool = sb.pool
         AND ta.contract_address = sb.contract_address
 )
 , full_table as (
@@ -70,21 +70,21 @@ WITH pools AS (
         fb.date,
         fb.pool,
         fb.contract_address,
-        CASE 
+        CASE
             WHEN contract_address = 'native_token'
                 THEN native_token.symbol
             ELSE p.symbol
-        END AS symbol_adj,            
+        END AS symbol_adj,
         fb.balance_daily as balance_daily,
-        CASE 
+        CASE
             WHEN contract_address = 'native_token'
                 THEN coalesce(native_token.price, 0)
             ELSE COALESCE(p.price, 0)
-        END AS price_adj,    
+        END AS price_adj,
         fb.balance_daily * COALESCE(price_adj, 0) AS usd_balance
     FROM
         full_balances fb
-        LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p ON 
+        LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} p ON
                 (
                     p.hour = fb.date
                     AND fb.contract_address = p.token_address
@@ -92,7 +92,7 @@ WITH pools AS (
         -- left join native token price
         LEFT JOIN {{ source('BASE_FLIPSIDE_PRICE', 'ez_prices_hourly') }} native_token ON
                 (
-                    native_token.hour = fb.date 
+                    native_token.hour = fb.date
                     AND (lower(native_token.token_address) is null AND fb.contract_address = 'native_token')
                 )
     WHERE
@@ -112,6 +112,7 @@ FROM
 WHERE
     USD_BALANCE > 100
     AND USD_BALANCE < 1e10 -- 10B
+    AND LOWER(contract_address) != '0xdbfefd2e8460a6ee4955a68582f85708baea60a3' -- Exclude superOETHb causing inflated TVL, see note in this PR https://github.com/Artemis-xyz/dbt/pull/3131
 GROUP BY
     1
     , 2

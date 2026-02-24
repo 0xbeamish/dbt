@@ -18,33 +18,17 @@ WITH aerodrome_pools AS (
     WHERE CONTRACT_ADDRESS ILIKE '0x420DD381b31aEf6683db6B902084cB0FFECe40Da'
     AND EVENT_NAME ILIKE 'PoolCreated'
 ),
-pool_fees AS (
-   WITH custom_fees AS (
-       SELECT 
-           DECODED_LOG:pool::string AS pool,
-           DECODED_LOG:fee::integer / 100000 AS fee_rate,
-           block_timestamp,
-           ROW_NUMBER() OVER (PARTITION BY DECODED_LOG:pool::string ORDER BY block_timestamp DESC) as rn
-       FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
-       WHERE LOWER(contract_address) = '0x420dd381b31aef6683db6b902084cb0ffece40da'
-       AND event_name = 'SetCustomFee'
-   )
-   SELECT 
-       p.pool_address as pool,
-       p.is_stable_pool,
-       COALESCE(
-           cf.fee_rate,
-           CASE 
-               WHEN p.is_stable_pool THEN 0.0005  
-               ELSE 0.003                 
-           END
-       ) as fee_rate,
-       cf.block_timestamp,
-       cf.rn
-   FROM aerodrome_pools p
-   LEFT JOIN custom_fees cf 
-       ON p.pool_address = cf.pool 
-       AND (cf.rn = 1 OR cf.rn IS NULL)
+custom_fee_changes AS (
+    SELECT
+        DECODED_LOG:pool::string AS pool,
+        DECODED_LOG:fee::integer / 100000 AS fee_rate,
+        block_timestamp AS effective_from,
+        LEAD(block_timestamp) OVER (
+            PARTITION BY DECODED_LOG:pool::string ORDER BY block_timestamp
+        ) AS effective_until
+    FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }}
+    WHERE LOWER(contract_address) = '0x420dd381b31aef6683db6b902084cb0ffece40da'
+        AND event_name = 'SetCustomFee'
 ),
 swap_events AS (
     SELECT 
@@ -73,13 +57,21 @@ swap_events AS (
             WHEN TRY_CAST(DECODED_LOG:amount0Out::string AS DECIMAL(38,0)) > 0 THEN DECODED_LOG:amount0Out::string
             ELSE DECODED_LOG:amount1Out::string
         END as amount_out_native,
-        f.fee_rate as swap_fee_pct,
-        f.is_stable_pool
+        COALESCE(
+            cf.fee_rate,
+            CASE
+                WHEN p.is_stable_pool THEN 0.0005
+                ELSE 0.003
+            END
+        ) AS swap_fee_pct,
+        p.is_stable_pool
     FROM {{ source('BASE_FLIPSIDE', 'ez_decoded_event_logs') }} e
     INNER JOIN aerodrome_pools p
         ON e.CONTRACT_ADDRESS = p.pool_address
-    LEFT JOIN pool_fees f 
-        ON p.pool_address = f.pool 
+    LEFT JOIN custom_fee_changes cf
+        ON LOWER(p.pool_address) = LOWER(cf.pool)
+        AND e.BLOCK_TIMESTAMP >= cf.effective_from
+        AND (e.BLOCK_TIMESTAMP < cf.effective_until OR cf.effective_until IS NULL)
     WHERE e.EVENT_NAME ILIKE 'Swap'
 ),
 prices_and_decimals AS (
@@ -122,8 +114,9 @@ SELECT
     TRY_CAST(pd.amount_out_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_out_decimals, 18)) * pd.token_out_price as amount_out_usd,
     pd.swap_fee_pct,
     (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct) as fee_usd,
-    (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct * 0.1667) as revenue,
-    (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct * 0.8333) as supply_side_revenue_usd
+    -- 100% of swap fees go to veAERO voters (no LP fee split). Not used in ez_metrics.
+    (TRY_CAST(pd.amount_in_native AS DECIMAL(38,0)) / POW(10, COALESCE(pd.token_in_decimals, 18)) * pd.token_in_price * pd.swap_fee_pct) as revenue,
+    0 as supply_side_revenue_usd
 FROM prices_and_decimals pd
 WHERE pd.token_in_decimals IS NOT NULL 
 AND pd.token_out_decimals IS NOT NULL
