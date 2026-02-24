@@ -68,8 +68,8 @@ select
     -- Core block fields (26-column Gold schema alignment)
     cb.number::number(38,0) as block_number,
     cb.hash::varchar(16777216) as block_hash,
-    cb.block_timestamp::timestamp_ntz as block_timestamp,
-    cb.block_timestamp::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
+    case when cb.number = 0 then coalesce(cb.block_timestamp, '1970-01-01'::timestamp_ntz) else cb.block_timestamp end as block_timestamp,  -- Genesis block (block 0) has no timestamp; epoch 0 sentinel
+    case when cb.number = 0 then coalesce(cb.block_timestamp, '1970-01-01'::timestamp_ntz) else cb.block_timestamp end::date as block_date,  -- OPTIMIZATION: Add block_date early for clustering and optimized joins
     cb.transaction_count::number(38,0) as transaction_count,
     cb.size_converted as size,
     lower(cb.miner)::varchar(16777216) as miner,  -- Address normalization: lowercase

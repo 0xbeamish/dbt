@@ -23,6 +23,7 @@ models:
         tests:
           - not_null:
               name: raw_blocks_block_timestamp_not_null
+              where: "number != 0"  # Genesis block has no timestamp (expected)
       - name: difficulty
         description: "Block difficulty value (as hex string)"
       - name: extra_data

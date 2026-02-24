@@ -125,3 +125,21 @@ Abstract is the **ZKsync reference implementation** for Goldsky chains. Key arch
 | Sev | Issue | Status |
 |-----|-------|--------|
 | P1 | **Metrics fee decomposition gap.** Legacy `ez_abstract_metrics` depends on decoded events and fundamental metrics not yet in nextgen. Core pipeline correct; metrics layer must solve. | Tracked |
+| P2 | **Genesis block NULL `block_timestamp`.** Block 0 has no timestamp from Goldsky (expected — genesis blocks are config-defined, not validator-produced). Caused `raw_blocks_block_timestamp_not_null` test failure, cascading to SKIP Bronze + Gold blocks (7 skips). Fixed in PR #3141. | Fixed (2026-02-24) |
+
+---
+
+## Changelog
+
+### 2026-02-24 — Genesis block NULL timestamp fix (PR #3141)
+
+**Problem:** Full-refresh of Abstract blocks pipeline failed with 1 error / 7 skips. The `raw_blocks_block_timestamp_not_null` test found 1 row with NULL `block_timestamp`, blocking the entire blocks pipeline (Bronze + Gold skipped). Events and transactions unaffected.
+
+**Root cause:** Goldsky delivers block 0 (genesis) with a NULL `block_timestamp`. This is expected — genesis blocks are hardcoded in chain config, not produced by validators. Confirmed by upstream query: block 0 has zero-address miner, 0 transactions, 0 gas, null parent hash.
+
+**Fix (defense in depth, scoped to block 0 at both layers):**
+- **RAW model:** No change — preserves NULL faithfully per layer rules
+- **RAW test:** Added `where: "number != 0"` — carves out genesis only; any other NULL timestamp still fails
+- **Bronze model:** `CASE WHEN number = 0 THEN COALESCE(ts, '1970-01-01') ELSE ts END` — epoch 0 sentinel scoped to block 0 only; non-genesis NULLs pass through untouched
+
+**Follow-up:** 12 other Goldsky chains lack this genesis block guard and may hit the same failure on full-refresh.
