@@ -42,6 +42,7 @@ The remediation is split into **8 PRs**, ordered by dependency and risk. Phases 
 | TD-17 | Only 4 models have tags | Low | Low | Low | **P3** |
 | TD-18 | 31 disabled silver models lack deprecation docs | Low | Low | Low | **P3** |
 | TD-19 | Settlement chain_id test commented out (dbt_utils limitation) | Low | High | Low | **P3** |
+| TD-20 | Hash filter uses NOT IN instead of NOT EXISTS (perf) | Low | High | Medium | **P3** |
 
 ---
 
@@ -181,7 +182,17 @@ Phase 8 (pricing consolidation) ──── requires Phase 1 complete (Tempo ch
 - **Scope:** 31 disabled silver models, only Optimism has deprecation comments.
 - **Impact:** New developers can't easily understand why silver is skipped.
 
-### F. Known Limitations
+### F. Performance Optimization
+
+#### TD-20: Migrate Hash Filter from NOT IN to NOT EXISTS
+- **File:** `macros/incremental/build_hash_based_filter.sql`
+- **Problem:** The hash-based incremental filter uses `NOT IN` (tuple comparison). `NOT EXISTS` would be preferable for Snowflake's optimizer (cleaner anti-join semantics, potentially smaller build-side footprint in the hash anti-join). An earlier attempt (PR #2844, 2026-01-21) to switch to `NOT EXISTS` introduced a column resolution bug—unqualified column names in the correlated subquery resolved to the subquery's own table instead of the outer query, silently filtering out all rows. Reverted in PR #3142.
+- **Impact:** Low at current scale. Ethereum traces peaks at ~59M rows in the 4-day window; `NOT IN` handles this fine. Would matter at ~100M+ rows where build-side materialization could cause spilling.
+- **Fix:** Requires renaming the `source_row_hash` SELECT alias in all 214+ models to a unique name (e.g., `_src_row_hash`) that doesn't collide with the target table's column, plus adding a `source_alias` parameter to the macro for qualifying unique key columns. Batched refactor across all models.
+- **Prerequisite:** TD-06 (row hash macros) would reduce blast radius—extract hash computation into a macro first, then rename the alias in one place.
+- **Priority:** **P3** — defer until 4-day window sizes grow past ~100M rows or TD-06 is completed.
+
+### G. Known Limitations
 
 #### TD-19: Settlement Chain ID Test Disabled
 - **File:** `models/dimensions/chains/gold/tests.yml:28`
