@@ -22,6 +22,24 @@ with aggregated as (
     from {{ ref('fact_x402_agg_txns') }}
     group by 1, 2
 )
+, sellers AS (
+    SELECT
+        date
+        , category || ' (' || INITCAP(chain) || ')' AS category_chain
+        , COUNT(DISTINCT seller_key) AS sellers
+    FROM (
+        SELECT
+            date
+            , category
+            , chain
+            , ARRAY_TO_STRING(seller_address, ',') AS seller_key
+        FROM {{ ref('fact_x402_all_txns') }}
+        WHERE facilitator_name != 'other'
+        GROUP BY 1, 2, 3, 4
+        HAVING COUNT(DISTINCT buyer_address) >= 2
+    )
+    GROUP BY 1, 2
+)
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -40,8 +58,12 @@ select
     , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
+    , COALESCE(sellers.sellers, 0) AS sellers
 from date_spine
 left join aggregated
     on date_spine.date = aggregated.date
+left join sellers
+    on date_spine.date = sellers.date
+    and aggregated.category_chain = sellers.category_chain
 where aggregated.category_chain is not null
     and date_spine.date < to_date(sysdate())
