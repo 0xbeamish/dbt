@@ -11,9 +11,10 @@
 
 WITH 
     defillama_tvl AS (
-        SELECT * 
+        SELECT *
         FROM {{ ref("fact_defillama_protocol_tvls") }}
         WHERE try_cast(defillama_protocol_id AS int) = 3323
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY date ORDER BY tvl DESC) = 1
     )
 
     , date_spine AS (

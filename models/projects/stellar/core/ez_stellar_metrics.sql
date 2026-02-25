@@ -32,6 +32,7 @@ with  date_spine AS (
 , rwa_tvl as (
     select *
     from {{ ref('fact_stellar_rwa_tvl') }}
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY date ORDER BY rwa_tvl DESC) = 1
 )
 , stablecoin_tvl as (
     -- Sum mktcap in USD across all stablecoins

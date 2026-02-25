@@ -56,10 +56,6 @@ column_definitions:
     name: perp_volume
     description: "The total trading volume on a perpetuals exchange"
 
-  price: &price
-    name: price
-    description: "The price of an equity"
-
   share_volume: &share_volume
     name: share_volume
     description: "The volume of shares traded"
@@ -108,7 +104,6 @@ models:
       - *lst_tvl
       - *mc
       - *perp_volume
-      - *price
       - *share_volume
       - *spot_volume
     tests:

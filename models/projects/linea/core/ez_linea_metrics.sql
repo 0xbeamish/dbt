@@ -67,7 +67,7 @@ select
     , mau as chain_mau
     , fundamental_data.txns as chain_txns
     , fundamental_data.txns as txns
-    , coalesce(fundamental_data.fees, 0) / coalesce(fundamental_data.txns, 0) as chain_avg_txn_fee
+    , coalesce(fundamental_data.fees, 0) / nullif(fundamental_data.txns, 0) as chain_avg_txn_fee
     , defillama_data.tvl as chain_tvl
     , defillama_data.tvl as tvl
     , dune_dex_volumes_linea.dex_volumes as chain_spot_volume
