@@ -3,7 +3,8 @@
     materialized="view",
     snowflake_warehouse="NEXTGEN_ETHEREUM_SMALL",
     database="RAW",
-    schema="ETHEREUM"
+    schema="ETHEREUM",
+    group="ethereum"
 ) }}
 
 -- RAW layer: Unpack parquet source for genesis native ETH transfers

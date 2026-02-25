@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_INK_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_INK_SMALL', 'NEXTGEN_INK_XL')],
     database="SILVER",
-    schema="INK"
+    schema="INK",
+    group="ink"
 ) }}
 
 -- Silver layer: ACTIVE for Ink events (exception to optimization pattern)

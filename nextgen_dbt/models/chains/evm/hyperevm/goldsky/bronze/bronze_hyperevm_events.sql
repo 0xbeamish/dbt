@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
     database="BRONZE",
-    schema="HYPEREVM"
+    schema="HYPEREVM",
+    group="hyperevm"
 ) }}
 
 -- Bronze layer: Goldsky-specific normalization for HyperEVM events

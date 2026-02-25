@@ -3,7 +3,8 @@
     materialized="table",
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     database="RAW",
-    schema="CELO"
+    schema="CELO",
+    group="celo"
 ) }}
 
 -- RAW layer: Celo epoch validator reward events (synthetic events)

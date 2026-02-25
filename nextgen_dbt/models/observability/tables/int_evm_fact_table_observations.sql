@@ -7,7 +7,8 @@
     alias="evm_fact_table_observations",
     snowflake_warehouse="NEXT_GEN_XL",
     tags=["observability", "protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_observability", false)
+    full_refresh=var("allow_full_refresh_observability", false),
+    group="observability"
 ) }}
 
 /*

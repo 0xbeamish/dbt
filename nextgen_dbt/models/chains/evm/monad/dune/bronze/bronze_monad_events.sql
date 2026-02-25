@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_MONAD_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_MONAD_SMALL', 'NEXTGEN_MONAD_XL')],
     database="BRONZE",
-    schema="MONAD"
+    schema="MONAD",
+    group="monad"
 ) }}
 
 -- Bronze layer: Dune-specific normalization for Monad events

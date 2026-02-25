@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_CODEX_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CODEX_SMALL', 'NEXTGEN_CODEX_XL')],
     database="SILVER",
-    schema="CODEX"
+    schema="CODEX",
+    group="codex"
 ) }}
 
 -- Silver layer: ACTIVE for Codex traces (exception to optimization pattern)

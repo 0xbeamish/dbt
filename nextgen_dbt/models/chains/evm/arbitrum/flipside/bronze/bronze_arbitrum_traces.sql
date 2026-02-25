@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_ARBITRUM_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ARBITRUM_MEDIUM', 'NEXTGEN_ARBITRUM_2XL')],
     database="BRONZE",
-    schema="ARBITRUM"
+    schema="ARBITRUM",
+    group="arbitrum"
 ) }}
 
 -- Bronze layer: Normalize raw traces + address normalization + row hashing

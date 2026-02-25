@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_SEI_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SEI_SMALL', 'NEXTGEN_SEI_XL')],
     database="BRONZE",
-    schema="SEI"
+    schema="SEI",
+    group="sei"
 ) }}
 
 -- Bronze layer: Normalize raw traces + address normalization + row hashing

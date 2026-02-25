@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
     database="GOLD",
-    schema="HYPEREVM"
+    schema="HYPEREVM",
+    group="hyperevm"
 ) }}
 
 -- Gold layer: Production-grade traces (incremental, from Silver)

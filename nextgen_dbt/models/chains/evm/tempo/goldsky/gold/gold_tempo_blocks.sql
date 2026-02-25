@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TEMPO_SMALL', 'NEXTGEN_TEMPO_XL')],
     database="GOLD",
-    schema="TEMPO"
+    schema="TEMPO",
+    group="tempo"
 ) }}
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)

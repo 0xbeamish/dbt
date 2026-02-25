@@ -7,7 +7,8 @@
     snowflake_warehouse='NEXTGEN_LINEA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_LINEA_SMALL', 'NEXTGEN_LINEA_XL')],
     database="RAW",
-    schema="LINEA"
+    schema="LINEA",
+    group="linea"
 ) }}
 
 -- RAW layer: Incremental table over Goldsky receipts parquet source

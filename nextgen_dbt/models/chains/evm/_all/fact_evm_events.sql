@@ -18,7 +18,8 @@
     full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="EVM",
-    tags=["evm_facts"]
+    tags=["evm_facts"],
+    group="evm_all"
 ) }}
 
 -- GOLD.EVM: Cross-chain EVM event logs

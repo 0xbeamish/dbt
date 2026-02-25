@@ -15,6 +15,7 @@
     database="GOLD",
     schema="GNOSIS",
     enabled=false,
+    group="gnosis"
 ) }}
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)

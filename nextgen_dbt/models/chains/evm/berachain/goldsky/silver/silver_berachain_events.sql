@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_BERACHAIN_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BERACHAIN_SMALL', 'NEXTGEN_BERACHAIN_XL')],
     database="SILVER",
-    schema="BERACHAIN"
+    schema="BERACHAIN",
+    group="berachain"
 ) }}
 
 -- Silver layer: ACTIVE for Berachain events (exception to optimization pattern)

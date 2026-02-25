@@ -3,7 +3,7 @@
         materialized="table",
         database="GOLD",
         snowflake_warehouse="EQUITIES_XS",
-        schema="EQUITIES",
+        schema="EQUITIES"
     )
 }}
 

@@ -7,7 +7,8 @@
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh_dimensions"],
     full_refresh=var("allow_full_refresh_dimensions", false),
-    enabled=false
+    enabled=false,
+    group="dimensions"
 ) }}
 
 -- Bronze layer: Deduplicate CoinGecko latest snapshot token data (V2 - Window Function Approach)

@@ -2,7 +2,8 @@
     alias="genesis_usdce_transfers",
     materialized="table",
     database="RAW",
-    schema="OPTIMISM"
+    schema="OPTIMISM",
+    group="optimism"
 ) }}
 
 -- RAW layer: Genesis USDC.e (bridged) balances from Optimism regenesis event

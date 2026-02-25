@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     database="BRONZE",
-    schema="KAIA"
+    schema="KAIA",
+    group="kaia"
 ) }}
 
 -- Bronze layer: Dune-specific normalization for Kaia events

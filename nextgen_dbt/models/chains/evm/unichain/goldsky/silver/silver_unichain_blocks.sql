@@ -1,5 +1,6 @@
 {{ config(
-    enabled=false
+    enabled=false,
+    group="unichain"
 ) }}
 
 -- Silver layer: DEPRECATED for Unichain blocks

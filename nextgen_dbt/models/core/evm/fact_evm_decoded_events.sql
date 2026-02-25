@@ -17,7 +17,8 @@
     post_hook=[update_evm_chain_event_registry()],
     snowflake_warehouse='NEXTGEN_EVM_MEDIUM',
     database="CORE",
-    schema="EVM"
+    schema="EVM",
+    group="core"
 ) }}
 
 -- Decoded EVM event logs

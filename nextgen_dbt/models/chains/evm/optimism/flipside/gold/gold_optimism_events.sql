@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_OPTIMISM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_OPTIMISM_SMALL', 'NEXTGEN_OPTIMISM_XL')],
     database="GOLD",
-    schema="OPTIMISM"
+    schema="OPTIMISM",
+    group="optimism"
 ) }}
 
 -- Gold layer: Production-grade EVM events (incremental, from Silver)

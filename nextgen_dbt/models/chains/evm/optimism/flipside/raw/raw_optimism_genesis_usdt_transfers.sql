@@ -2,7 +2,8 @@
     alias="genesis_usdt_transfers",
     materialized="table",
     database="RAW",
-    schema="OPTIMISM"
+    schema="OPTIMISM",
+    group="optimism"
 ) }}
 
 -- RAW layer: Genesis USDT balances from Optimism regenesis event

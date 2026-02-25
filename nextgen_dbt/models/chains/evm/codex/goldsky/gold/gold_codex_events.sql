@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_CODEX_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CODEX_SMALL', 'NEXTGEN_CODEX_XL')],
     database="GOLD",
-    schema="CODEX"
+    schema="CODEX",
+    group="codex"
 ) }}
 
 -- Gold layer: Production-grade EVM events (incremental, from Silver)

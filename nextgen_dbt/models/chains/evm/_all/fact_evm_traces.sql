@@ -19,6 +19,7 @@
     database="GOLD",
     schema="EVM",
     tags=["evm_facts"],
+    group="evm_all"
 ) }}
 
 -- GOLD.EVM: Cross-chain EVM traces

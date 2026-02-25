@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_UNICHAIN_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_UNICHAIN_SMALL', 'NEXTGEN_UNICHAIN_XL')],
     database="SILVER",
-    schema="UNICHAIN"
+    schema="UNICHAIN",
+    group="unichain"
 ) }}
 
 -- Silver layer: ACTIVE for Unichain traces

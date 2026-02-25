@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_BSC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BSC_SMALL', 'NEXTGEN_BSC_XL')],
     database="BRONZE",
-    schema="BSC"
+    schema="BSC",
+    group="bsc"
 ) }}
 
 -- Bronze layer: Provider normalization (Flipside) + address normalization + row hashing

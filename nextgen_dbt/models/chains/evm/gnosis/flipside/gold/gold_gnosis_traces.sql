@@ -15,6 +15,7 @@
     database="GOLD",
     schema="GNOSIS",
     enabled=false,
+    group="gnosis"
 ) }}
 
 -- Gold layer: Production-grade traces (incremental, direct from Bronze)

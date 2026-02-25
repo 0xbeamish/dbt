@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_ARBITRUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ARBITRUM_SMALL', 'NEXTGEN_ARBITRUM_XL')],
     database="RAW",
-    schema="ARBITRUM"
+    schema="ARBITRUM",
+    group="arbitrum"
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

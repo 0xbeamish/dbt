@@ -6,7 +6,8 @@
     schema="REGISTRIES",
     alias="evm_chain_event_registry",
     tags=["registry", "protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_registries", false)
+    full_refresh=var("allow_full_refresh_registries", false),
+    group="registries"
 ) }}
 
 -- Permanent registry of all chain+event combinations ever PROCESSED (decoded)

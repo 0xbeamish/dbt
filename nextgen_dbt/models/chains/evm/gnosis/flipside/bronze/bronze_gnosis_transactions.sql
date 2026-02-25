@@ -14,6 +14,7 @@
     database="BRONZE",
     schema="GNOSIS",
     enabled=false,
+    group="gnosis"
 ) }}
 
 -- Bronze layer: Provider normalization (Flipside) + address normalization + row hashing

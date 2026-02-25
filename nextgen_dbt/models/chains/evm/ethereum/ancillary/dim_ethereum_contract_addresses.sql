@@ -5,7 +5,8 @@
     materialized="incremental",
     unique_key="contract_address",
     incremental_strategy="merge",
-    enabled=false
+    enabled=false,
+    group="ethereum"
 ) }}
 
 -- OUTPUT layer: Contract discovery for Ethereum-specific enrichment

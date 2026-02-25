@@ -24,6 +24,7 @@ models:
     # DIMENSIONS - Reference/lookup tables
     # =============================================================================
     dimensions:
+      +group: dimensions
       chains:
         raw:
           +database: RAW
@@ -121,6 +122,7 @@ models:
       evm:
         # Ethereum via Flipside
         ethereum:
+          +group: ethereum
           flipside:
             raw:
               +database: RAW
@@ -140,6 +142,7 @@ models:
               +materialized: incremental
         # Kaia via Dune
         kaia:
+          +group: kaia
           dune:
             raw:
               +database: RAW
@@ -159,6 +162,7 @@ models:
               +materialized: incremental
         # Abstract via Goldsky
         abstract:
+          +group: abstract
           goldsky:
             raw:
               +database: RAW
@@ -178,6 +182,7 @@ models:
               +materialized: incremental
         # HyperEVM via Goldsky
         hyperevm:
+          +group: hyperevm
           goldsky:
             raw:
               +database: RAW
@@ -197,6 +202,7 @@ models:
               +materialized: incremental
         # Arbitrum via Flipside
         arbitrum:
+          +group: arbitrum
           flipside:
             raw:
               +database: RAW
@@ -217,6 +223,7 @@ models:
         # Berachain via Goldsky — DISABLED: Models not yet deployed to production.
         berachain:
           +enabled: false
+          +group: berachain
           goldsky:
             raw:
               +database: RAW
@@ -239,6 +246,7 @@ models:
         # deprecate Silver, read receipts from standard transactions parquet).
         linea:
           +enabled: false
+          +group: linea
           goldsky:
             raw:
               +database: RAW
@@ -258,6 +266,7 @@ models:
               +materialized: incremental
         # Soneium via Goldsky
         soneium:
+          +group: soneium
           goldsky:
             raw:
               +database: RAW
@@ -277,6 +286,7 @@ models:
               +materialized: incremental
         # Optimism via Flipside
         optimism:
+          +group: optimism
           flipside:
             raw:
               +database: RAW
@@ -296,6 +306,7 @@ models:
               +materialized: incremental
         # Sei via Dune
         sei:
+          +group: sei
           dune:
             raw:
               +database: RAW
@@ -315,6 +326,7 @@ models:
               +materialized: incremental
         # Story via Goldsky
         story:
+          +group: story
           goldsky:
             raw:
               +database: RAW
@@ -334,6 +346,7 @@ models:
               +materialized: incremental
         # Unichain via Goldsky
         unichain:
+          +group: unichain
           goldsky:
             raw:
               +database: RAW
@@ -353,6 +366,7 @@ models:
               +materialized: incremental
         # Ink via Goldsky
         ink:
+          +group: ink
           goldsky:
             raw:
               +database: RAW
@@ -372,6 +386,7 @@ models:
               +materialized: incremental
         # Codex via Goldsky
         codex:
+          +group: codex
           goldsky:
             raw:
               +database: RAW
@@ -391,6 +406,7 @@ models:
               +materialized: incremental
         # Celo via Goldsky
         celo:
+          +group: celo
           goldsky:
             raw:
               +database: RAW
@@ -412,6 +428,7 @@ models:
         # Pipeline validated but cannot run without upstream data. Must find alternative provider.
         gnosis:
           +enabled: false
+          +group: gnosis
           flipside:
             raw:
               +database: RAW
@@ -431,6 +448,7 @@ models:
               +materialized: incremental
         # Monad via Dune
         monad:
+          +group: monad
           dune:
             raw:
               +database: RAW
@@ -446,6 +464,7 @@ models:
               +materialized: incremental
         # Tempo via Goldsky
         tempo:
+          +group: tempo
           goldsky:
             raw:
               +database: RAW
@@ -466,6 +485,7 @@ models:
         # Unified EVM fact tables (UNION ALL across chains)
         _all:
           +enabled: true
+          +group: evm_all
           +database: GOLD
           +schema: EVM
           +materialized: incremental
@@ -474,6 +494,7 @@ models:
     # CORE - Processed/transformed tables built on unified chain data
     # =============================================================================
     core:
+      +group: core
       evm:
         +enabled: false
         +database: GOLD
@@ -484,6 +505,7 @@ models:
     # REGISTRIES - Lightweight lookup tables for incremental logic
     # =============================================================================
     registries:
+      +group: registries
       +database: CORE
       +schema: REGISTRIES
       +materialized: incremental
@@ -493,6 +515,7 @@ models:
     # =============================================================================
     # DISABLED: Depends on unified EVM models (disabled until P0 override column migration)
     observability:
+      +group: observability
       +enabled: false
       tables:
         +database: CORE

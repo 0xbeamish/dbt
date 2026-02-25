@@ -7,7 +7,8 @@
     incremental_strategy="merge",
     snowflake_warehouse="NEXT_GEN_XL",
     database="BRONZE",
-    schema="COINGECKO_TOKEN_CONTRACTS"
+    schema="COINGECKO_TOKEN_CONTRACTS",
+    group="dimensions"
 ) }}
 
 -- Bronze layer: Process dim_chain_contract_addresses seed

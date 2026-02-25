@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_ARBITRUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ARBITRUM_SMALL', 'NEXTGEN_ARBITRUM_XL')],
     database="GOLD",
-    schema="ARBITRUM"
+    schema="ARBITRUM",
+    group="arbitrum"
 ) }}
 
 -- Gold layer: Consumer-facing slim transactions (24 columns)

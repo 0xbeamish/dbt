@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_POLYGON_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_POLYGON_MEDIUM', 'NEXTGEN_POLYGON_2XL')],
     database="RAW",
-    schema="POLYGON"
+    schema="POLYGON",
+    group="polygon"
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_WORLDCHAIN_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_WORLDCHAIN_SMALL', 'NEXTGEN_WORLDCHAIN_XL')],
     database="BRONZE",
-    schema="WORLDCHAIN"
+    schema="WORLDCHAIN",
+    group="worldchain"
 ) }}
 
 -- Bronze layer: Normalize raw traces + address normalization + row hashing

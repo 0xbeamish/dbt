@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_PLUME_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_PLUME_SMALL', 'NEXTGEN_PLUME_XL')],
     database="SILVER",
-    schema="PLUME"
+    schema="PLUME",
+    group="plume"
 ) }}
 
 -- Silver layer: ACTIVE for Plume events

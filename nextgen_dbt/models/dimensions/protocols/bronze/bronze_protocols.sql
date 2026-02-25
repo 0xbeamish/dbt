@@ -7,7 +7,8 @@
     incremental_strategy="merge",
     database="BRONZE",
     schema="PROTOCOLS_METADATA",
-    snowflake_warehouse="NEXT_GEN_XL"
+    snowflake_warehouse="NEXT_GEN_XL",
+    group="dimensions"
 ) }}
 
 with source_seed as (

@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
     database="SILVER",
-    schema="HYPEREVM"
+    schema="HYPEREVM",
+    group="hyperevm"
 ) }}
 
 -- Silver layer: ACTIVE for HyperEVM traces (exception to optimization pattern)

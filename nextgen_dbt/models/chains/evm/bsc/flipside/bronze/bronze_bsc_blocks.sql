@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_BSC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BSC_SMALL', 'NEXTGEN_BSC_XL')],
     database="BRONZE",
-    schema="BSC"
+    schema="BSC",
+    group="bsc"
 ) }}
 
 -- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields

@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
     database="BRONZE",
-    schema="CELO"
+    schema="CELO",
+    group="celo"
 ) }}
 
 -- Bronze layer: Goldsky-specific normalization for Celo events

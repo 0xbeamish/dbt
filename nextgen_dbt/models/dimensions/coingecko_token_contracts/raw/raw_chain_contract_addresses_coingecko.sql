@@ -10,7 +10,8 @@
     database="RAW",
     schema="COINGECKO_TOKEN_CONTRACTS",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false)
+    full_refresh=var("allow_full_refresh_dimensions", false),
+    group="dimensions"
 ) }}
 
 -- RAW layer: Unpack JSON and flatten detail_platforms

@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_STORY_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STORY_SMALL', 'NEXTGEN_STORY_XL')],
     database="BRONZE",
-    schema="STORY"
+    schema="STORY",
+    group="story"
 ) }}
 
 -- Bronze layer: Provider normalization (Goldsky) + address normalization + row hashing

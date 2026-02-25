@@ -1,5 +1,6 @@
 {{ config(
-    enabled=false
+    enabled=false,
+    group="plume"
 ) }}
 
 -- DEPRECATED: Silver layer has been eliminated for this model

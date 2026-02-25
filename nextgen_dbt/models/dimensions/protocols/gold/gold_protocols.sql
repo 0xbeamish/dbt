@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="PROTOCOLS_METADATA",
-    snowflake_warehouse="NEXT_GEN_XL"
+    snowflake_warehouse="NEXT_GEN_XL",
+    group="dimensions"
 ) }}
 
 -- Gold layer: Published view of protocols dimension

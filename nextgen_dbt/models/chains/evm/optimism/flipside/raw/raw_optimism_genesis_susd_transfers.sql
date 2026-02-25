@@ -2,7 +2,8 @@
     alias="genesis_susd_transfers",
     materialized="table",
     database="RAW",
-    schema="OPTIMISM"
+    schema="OPTIMISM",
+    group="optimism"
 ) }}
 
 -- RAW layer: Genesis sUSD balances from Optimism regenesis event

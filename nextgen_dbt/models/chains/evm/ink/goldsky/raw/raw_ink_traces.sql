@@ -15,7 +15,8 @@
     snowflake_warehouse='NEXTGEN_INK_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_INK_SMALL', 'NEXTGEN_INK_XL')],
     database="RAW",
-    schema="INK"
+    schema="INK",
+    group="ink"
 ) }}
 
 -- RAW layer: Incremental table over Goldsky parquet source with explicit type enforcement

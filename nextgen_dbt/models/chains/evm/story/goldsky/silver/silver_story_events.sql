@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_STORY_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STORY_SMALL', 'NEXTGEN_STORY_XL')],
     database="SILVER",
-    schema="STORY"
+    schema="STORY",
+    group="story"
 ) }}
 
 -- Silver layer: ACTIVE for Story events (exception to optimization pattern)

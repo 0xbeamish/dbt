@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
     database="RAW",
-    schema="HYPEREVM"
+    schema="HYPEREVM",
+    group="hyperevm"
 ) }}
 
 -- RAW layer: Incremental table over Goldsky parquet source with explicit type enforcement

@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_PLUME_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_PLUME_SMALL', 'NEXTGEN_PLUME_XL')],
     database="BRONZE",
-    schema="PLUME"
+    schema="PLUME",
+    group="plume"
 ) }}
 
 -- Bronze layer: Goldsky-specific normalization for Plume events

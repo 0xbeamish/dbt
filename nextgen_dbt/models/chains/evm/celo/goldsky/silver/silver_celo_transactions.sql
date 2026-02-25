@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
     database="SILVER",
-    schema="CELO"
+    schema="CELO",
+    group="celo"
 ) }}
 
 -- Silver layer: ACTIVE for Celo transactions (exception to optimization pattern)

@@ -13,7 +13,8 @@
     database="GOLD",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false)
+    full_refresh=var("allow_full_refresh_dimensions", false),
+    group="dimensions"
 ) }}
 
 -- GOLD.DIMENSIONS: Daily token pricing by chain and contract address

@@ -5,7 +5,8 @@
     materialized="table",
     snowflake_warehouse='NEXT_GEN_XL',
     database="BRONZE",
-    schema="OPTIMISM"
+    schema="OPTIMISM",
+    group="optimism"
 ) }}
 
 -- Bronze layer: Genesis USDT token transfers for Optimism

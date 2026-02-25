@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXT_GEN_XL',
     pre_hook=[dynamic_warehouse_prehook('NEXT_GEN_XL', 'NEXT_GEN_XL')],
     database="RAW",
-    schema="OPTIMISM"
+    schema="OPTIMISM",
+    group="optimism"
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

@@ -1,4 +1,7 @@
-{{ config(enabled=false) }}
+{{ config(
+    enabled=false,
+    group="celo"
+) }}
 
 -- Silver layer: DISABLED (optimization pattern)
 --

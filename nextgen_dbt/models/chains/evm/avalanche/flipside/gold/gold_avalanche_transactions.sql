@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_AVALANCHE_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_AVALANCHE_SMALL', 'NEXTGEN_AVALANCHE_XL')],
     database="GOLD",
-    schema="AVALANCHE"
+    schema="AVALANCHE",
+    group="avalanche"
 ) }}
 
 -- Gold layer: Consumer-facing slim transactions (24 columns)

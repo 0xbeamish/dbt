@@ -13,7 +13,8 @@
     database="SILVER",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false)
+    full_refresh=var("allow_full_refresh_dimensions", false),
+    group="dimensions"
 ) }}
 
 -- Silver layer: Expand unified pricing by chain to add chain-specific metadata

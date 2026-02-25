@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
     database="RAW",
-    schema="ETHEREUM"
+    schema="ETHEREUM",
+    group="ethereum"
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

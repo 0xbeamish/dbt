@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_SEI_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SEI_SMALL', 'NEXTGEN_SEI_XL')],
     database="RAW",
-    schema="SEI"
+    schema="SEI",
+    group="sei"
 ) }}
 
 -- RAW layer: Incremental table over Dune source with explicit type enforcement

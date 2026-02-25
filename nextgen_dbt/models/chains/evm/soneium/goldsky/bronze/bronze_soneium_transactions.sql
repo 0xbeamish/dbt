@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_SONEIUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONEIUM_SMALL', 'NEXTGEN_SONEIUM_XL')],
     database="BRONZE",
-    schema="SONEIUM"
+    schema="SONEIUM",
+    group="soneium"
 ) }}
 
 -- Bronze layer: Provider normalization (Goldsky) + address normalization + row hashing

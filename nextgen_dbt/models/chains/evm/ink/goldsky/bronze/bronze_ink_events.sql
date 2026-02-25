@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_INK_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_INK_SMALL', 'NEXTGEN_INK_XL')],
     database="BRONZE",
-    schema="INK"
+    schema="INK",
+    group="ink"
 ) }}
 
 -- Bronze layer: Goldsky-specific normalization for Ink events

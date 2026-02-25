@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TEMPO_SMALL', 'NEXTGEN_TEMPO_XL')],
     database="SILVER",
-    schema="TEMPO"
+    schema="TEMPO",
+    group="tempo"
 ) }}
 
 -- Silver layer: ACTIVE for Tempo events (exception to optimization pattern)

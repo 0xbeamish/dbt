@@ -13,7 +13,8 @@
     database="SILVER",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false)
+    full_refresh=var("allow_full_refresh_dimensions", false),
+    group="dimensions"
 ) }}
 
 -- Silver layer: Combine historical and latest snapshot pricing sources (by coingecko_id only)

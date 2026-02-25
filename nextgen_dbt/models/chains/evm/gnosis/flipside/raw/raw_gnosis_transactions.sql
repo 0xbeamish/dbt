@@ -14,6 +14,7 @@
     database="RAW",
     schema="GNOSIS",
     enabled=false,
+    group="gnosis"
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

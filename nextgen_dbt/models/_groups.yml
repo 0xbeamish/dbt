@@ -1,0 +1,136 @@
+groups:
+  # =========================================================================
+  # DIMENSIONS
+  # =========================================================================
+  - name: dimensions
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
+  # =========================================================================
+  # CORE
+  # =========================================================================
+  - name: core
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
+  # =========================================================================
+  # OBSERVABILITY
+  # =========================================================================
+  - name: observability
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
+  # =========================================================================
+  # REGISTRIES
+  # =========================================================================
+  - name: registries
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
+  # =========================================================================
+  # EVM CHAINS
+  # =========================================================================
+  - name: abstract
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: arbitrum
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: avalanche
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: berachain
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: bsc
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: celo
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: codex
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: ethereum
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: evm_all
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: gnosis
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: hyperevm
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: ink
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: kaia
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: linea
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: monad
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: optimism
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: plasma
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: plume
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: polygon
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: sei
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: soneium
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: story
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: tempo
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: unichain
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: worldchain
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz

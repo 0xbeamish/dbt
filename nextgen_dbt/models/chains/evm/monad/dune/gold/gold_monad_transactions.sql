@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_MONAD_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_MONAD_SMALL', 'NEXTGEN_MONAD_XL')],
     database="GOLD",
-    schema="MONAD"
+    schema="MONAD",
+    group="monad"
 ) }}
 
 -- Gold layer: Consumer-facing slim transactions (24 columns)

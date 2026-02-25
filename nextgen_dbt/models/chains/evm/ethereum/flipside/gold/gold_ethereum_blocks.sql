@@ -14,7 +14,8 @@
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
-    schema="ETHEREUM"
+    schema="ETHEREUM",
+    group="ethereum"
 ) }}
 
 -- Gold layer: Production-grade blocks (incremental, direct from Bronze)

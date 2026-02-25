@@ -3,7 +3,8 @@
     materialized="view",
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     database="RAW",
-    schema="HYPEREVM"
+    schema="HYPEREVM",
+    group="hyperevm"
 ) }}
 
 -- RAW layer: Backfill events for HyperEVM (historical gap-fill from Goldsky)

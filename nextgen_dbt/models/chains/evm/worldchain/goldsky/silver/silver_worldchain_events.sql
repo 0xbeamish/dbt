@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_WORLDCHAIN_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_WORLDCHAIN_SMALL', 'NEXTGEN_WORLDCHAIN_XL')],
     database="SILVER",
-    schema="WORLDCHAIN"
+    schema="WORLDCHAIN",
+    group="worldchain"
 ) }}
 
 -- Silver layer: ACTIVE for World Chain events (exception to optimization pattern)

@@ -14,7 +14,8 @@
     snowflake_warehouse='NEXTGEN_WORLDCHAIN_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_WORLDCHAIN_SMALL', 'NEXTGEN_WORLDCHAIN_XL')],
     database="RAW",
-    schema="WORLDCHAIN"
+    schema="WORLDCHAIN",
+    group="worldchain"
 ) }}
 
 -- RAW layer: Incremental table over Goldsky parquet source with explicit type enforcement

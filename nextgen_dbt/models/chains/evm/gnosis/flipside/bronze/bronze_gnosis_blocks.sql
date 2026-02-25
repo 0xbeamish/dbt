@@ -14,6 +14,7 @@
     database="BRONZE",
     schema="GNOSIS",
     enabled=false,
+    group="gnosis"
 ) }}
 
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing

@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_AVALANCHE_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_AVALANCHE_SMALL', 'NEXTGEN_AVALANCHE_XL')],
     database="RAW",
-    schema="AVALANCHE"
+    schema="AVALANCHE",
+    group="avalanche"
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

@@ -3,7 +3,8 @@
     materialized="view",
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     database="RAW",
-    schema="CELO"
+    schema="CELO",
+    group="celo"
 ) }}
 
 -- RAW layer: View over historical Celo L1 transactions parquet (blocks < 31,056,500)

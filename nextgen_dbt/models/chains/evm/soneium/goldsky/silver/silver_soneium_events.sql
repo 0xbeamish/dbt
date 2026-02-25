@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_SONEIUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONEIUM_SMALL', 'NEXTGEN_SONEIUM_XL')],
     database="SILVER",
-    schema="SONEIUM"
+    schema="SONEIUM",
+    group="soneium"
 ) }}
 
 -- Silver layer: ACTIVE for Soneium events (exception to optimization pattern)

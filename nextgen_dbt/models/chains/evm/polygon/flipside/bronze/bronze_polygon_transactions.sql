@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_POLYGON_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_POLYGON_SMALL', 'NEXTGEN_POLYGON_XL')],
     database="BRONZE",
-    schema="POLYGON"
+    schema="POLYGON",
+    group="polygon"
 ) }}
 
 -- Bronze layer: Provider normalization (Flipside) + address normalization + row hashing

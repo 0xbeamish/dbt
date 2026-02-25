@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_AVALANCHE_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_AVALANCHE_SMALL', 'NEXTGEN_AVALANCHE_XL')],
     database="BRONZE",
-    schema="AVALANCHE"
+    schema="AVALANCHE",
+    group="avalanche"
 ) }}
 
 -- Bronze layer: Flipside-specific normalization for Avalanche events

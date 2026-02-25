@@ -15,6 +15,7 @@
     database="GOLD",
     schema="GNOSIS",
     enabled=false,
+    group="gnosis"
     ) }}
 ) }}
 

@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_BSC_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BSC_MEDIUM', 'NEXTGEN_BSC_2XL')],
     database="RAW",
-    schema="BSC"
+    schema="BSC",
+    group="bsc"
 ) }}
 
 -- RAW layer: Incremental table over Flipside source with explicit type enforcement

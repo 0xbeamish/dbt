@@ -7,7 +7,8 @@
     incremental_strategy="merge",
     snowflake_warehouse="NEXT_GEN_XL",
     database="SILVER",
-    schema="COINGECKO_TOKEN_CONTRACTS"
+    schema="COINGECKO_TOKEN_CONTRACTS",
+    group="dimensions"
 ) }}
 
 -- Silver layer: Combine metadata and seed sources, then deduplicate

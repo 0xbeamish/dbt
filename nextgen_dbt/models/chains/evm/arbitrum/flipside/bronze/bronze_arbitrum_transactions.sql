@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_ARBITRUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ARBITRUM_SMALL', 'NEXTGEN_ARBITRUM_XL')],
     database="BRONZE",
-    schema="ARBITRUM"
+    schema="ARBITRUM",
+    group="arbitrum"
 ) }}
 
 -- Bronze layer: Provider normalization (Flipside) + address normalization + row hashing

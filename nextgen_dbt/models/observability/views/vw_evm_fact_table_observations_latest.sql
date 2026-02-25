@@ -3,7 +3,7 @@
     database="CORE",
     schema="OBSERVABILITY",
     alias="evm_fact_table_observations_latest",
-    tags=["observability"]
+    group="observability"
 ) }}
 
 /*

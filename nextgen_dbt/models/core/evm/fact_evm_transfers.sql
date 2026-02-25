@@ -15,7 +15,8 @@
     cluster_by=["transfer_type", "artemis_chain_id", "block_date"],
     snowflake_warehouse=warehouse_size,
     database="CORE",
-    schema="EVM"
+    schema="EVM",
+group="core"
 ) }}
 
 -- GOLD.UNIFIED: EVM transfers (token + native)

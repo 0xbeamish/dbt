@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_PLASMA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_PLASMA_SMALL', 'NEXTGEN_PLASMA_XL')],
     database="BRONZE",
-    schema="PLASMA"
+    schema="PLASMA",
+    group="plasma"
 ) }}
 
 -- Bronze layer: Goldsky-specific normalization for Plasma events

@@ -15,7 +15,8 @@
     cluster_by=["artemis_chain_id", "block_date"],
     snowflake_warehouse=warehouse_size,
     database="CORE",
-    schema="EVM"
+    schema="EVM",
+group="core"
 ) }}
 
 -- CORE.EVM: Enriched EVM token transfers (TIER 3 - 3-Tier Architecture)

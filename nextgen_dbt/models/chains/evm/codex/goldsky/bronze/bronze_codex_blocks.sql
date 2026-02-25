@@ -12,7 +12,8 @@
     snowflake_warehouse='NEXTGEN_CODEX_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CODEX_SMALL', 'NEXTGEN_CODEX_XL')],
     database="BRONZE",
-    schema="CODEX"
+    schema="CODEX",
+    group="codex"
 ) }}
 
 -- Bronze layer: Normalize raw blocks + address normalization + row hashing

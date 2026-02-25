@@ -13,7 +13,8 @@
     snowflake_warehouse='NEXTGEN_ARBITRUM_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ARBITRUM_MEDIUM', 'NEXTGEN_ARBITRUM_2XL')],
     database="GOLD",
-    schema="ARBITRUM"
+    schema="ARBITRUM",
+    group="arbitrum"
 ) }}
 
 -- Gold layer: Production-grade EVM events (incremental, direct from Bronze)
