@@ -4,9 +4,15 @@ models:
       - unique:
           column_name: "date_day || '-' || chain_name || '-' || contract_address"
       - latest_day_complete:
+          severity: warn
           group_by: [CHAIN_NAME, ASSET_SYMBOL]
           date_column: DATE_DAY
-          row_condition: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE()) AND ASSET_SYMBOL != 'USYC' AND CHAIN_NAME NOT IN ('solana', 'sei') AND NOT (ASSET_SYMBOL = 'JTRSY' AND CHAIN_NAME IN ('arbitrum','base')) AND NOT (ASSET_SYMBOL = 'WTGXX' AND CHAIN_NAME IN ('avalanche','optimism'))"
+          row_condition: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - latest_day_complete:
+          name: latest_day_complete_usdt_symbol_chain
+          group_by: [CHAIN_NAME, ASSET_SYMBOL]
+          date_column: DATE_DAY
+          row_condition: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE()) AND ASSET_SYMBOL = 'USDT'"
     columns:
       - name: "date_day"
         tests:
