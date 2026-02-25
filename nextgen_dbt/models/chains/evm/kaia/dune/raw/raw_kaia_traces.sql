@@ -29,7 +29,7 @@
 select
     BLOCK_TIME::timestamp_ntz as BLOCK_TIME,
     BLOCK_NUMBER::number(38,0) as BLOCK_NUMBER,
-    VALUE::number(38,0) as VALUE,
+    VALUE::float as VALUE,  -- Keep as float; uint256 max values (~1.16e77) overflow NUMBER(38,0)
     VALUE_BINARY::varchar(16777216) as VALUE_BINARY,
     GAS::number(38,0) as GAS,
     GAS_USED::number(38,0) as GAS_USED,
