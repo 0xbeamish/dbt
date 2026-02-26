@@ -4,6 +4,14 @@
 version: 2
 
 column_definitions:
+  chain_dau: &chain_dau
+    name: chain_dau
+    description: "Daily unique users on a chain"
+
+  chain_txns: &chain_txns
+    name: chain_txns
+    description: "Daily transactions on a chain"
+
   created_on: &created_on
     name: created_on
     description: "Timestamp when the record was created"
@@ -50,6 +58,8 @@ models:
   - name: ez_canton_metrics
     description: "This table stores metrics for the CANTON protocol"
     columns:
+      - *chain_dau
+      - *chain_txns
       - *created_on
       - *fdmc
       - *market_cap
