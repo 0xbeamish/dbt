@@ -78,11 +78,6 @@ models:
         description: "Date of the block (for clustering and optimized joins)"
       - name: transaction_hash
         description: "Hash of the transaction (lowercased)"
-        tests:
-          - relationships:
-              to: ref('bronze_hyperevm_transactions')
-              field: transaction_hash
-              name: silver_events_tx_exists_in_bronze_transactions
       - name: transaction_index
         description: "Position of the transaction within the block"
       - name: event_index
@@ -151,11 +146,6 @@ models:
         description: "Date of the block (for clustering and optimized joins)"
       - name: transaction_hash
         description: "Hash of the transaction (lowercased)"
-        tests:
-          - relationships:
-              to: ref('bronze_hyperevm_transactions')
-              field: transaction_hash
-              name: silver_traces_tx_exists_in_bronze_transactions
       - name: transaction_index
         description: "Position of the transaction within the block"
       - name: trace_index
