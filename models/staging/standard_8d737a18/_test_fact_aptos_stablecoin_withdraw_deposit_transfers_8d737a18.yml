@@ -1,0 +1,49 @@
+models:
+  - name: fact_aptos_stablecoin_withdraw_deposit_transfers_8d737a18
+    columns:
+      - name: TRANSACTION_HASH
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: DATE_DAY
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: TRANSFER_EVENT
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - dbt_expectations.expect_column_values_to_be_in_set:
+              value_set: ['DepositEvent', 'WithdrawEvent']
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_NAME
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_ID
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: ASSET_ID
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: ACCOUNT_ADDRESS
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"

@@ -1,0 +1,82 @@
+models:
+  - name: fact_plasma_stablecoin_transfers_standard_8d737a18
+    tests:
+      - elementary.freshness_anomalies:
+          tags: ["elementary", "standard_8d737a18_anomaly"]
+          where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
+          time_bucket:
+            period: day
+            count: 1
+          training_period:
+            period: day
+            count: 14
+          timestamp_column: "DATE_DAY"
+          config:
+            severity: warn
+      - elementary.volume_anomalies:
+          tags: ["elementary", "standard_8d737a18_anomaly"]
+          where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
+          time_bucket:
+            period: day
+            count: 1
+          training_period:
+            period: day
+            count: 14
+          timestamp_column: "DATE_DAY"
+          config:
+            severity: warn
+    columns:
+      - name: TRANSACTION_HASH
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: DATE_DAY
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: ASSET_ID
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: ASSET_SYMBOL
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_NAME
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_ID
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: SENDER_ADDRESS
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: RECEIVER_ADDRESS
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: TRANSFER_VOLUME
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              severity: warn
+              row_condition: "DATE_DAY >= DATEADD(day, -7, CURRENT_DATE())"

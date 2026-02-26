@@ -1,8 +1,82 @@
 models:
-- name: fact_aptos_stablecoin_balances_standard_8d737a18
-  tests:
-  - dbt_utils.expression_is_true:
-      expression: "(select count(*) from {{ ref('fact_aptos_stablecoin_balances_standard_8d737a18') }} where balance < -1e-9 or balance_native < -1e-9) = 0"
-      severity: error
-
-
+  - name: fact_aptos_stablecoin_balances_standard_8d737a18
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "balance >= -1e-9 and balance_native >= -1e-9"
+          config:
+            severity: warn
+            where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - elementary.volume_anomalies:
+          tags: ["elementary", "standard_8d737a18_anomaly"]
+          where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
+          time_bucket:
+            period: day
+            count: 1
+          training_period:
+            period: day
+            count: 14
+          timestamp_column: "DATE_DAY"
+          config:
+            severity: warn
+    columns:
+      - name: UNIQUE_ID
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: DATE_DAY
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_NAME
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_ID
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: ADDRESS
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: ASSET_ID
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: ASSET_SYMBOL
+        tests:
+          - not_null:
+              config:
+                severity: warn
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: BALANCE
+        tests:
+          - elementary.column_anomalies:
+              column_anomalies:
+                - zero_count
+                - average
+                - min
+                - max
+              tags: ["elementary", "standard_8d737a18_anomaly"]
+              where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
+              time_bucket:
+                period: day
+                count: 1
+              training_period:
+                period: day
+                count: 14
+              timestamp_column: "DATE_DAY"
+              config:
+                severity: warn

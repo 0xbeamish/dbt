@@ -1,0 +1,23 @@
+models:
+  - name: fact_celo_traces_standard_8d737a18
+    columns:
+      - name: TRANSACTION_HASH
+        tests:
+          - not_null:
+              config:
+                where: "TRANSACTION_TIMESTAMP >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: TRACE_ID
+        tests:
+          - not_null:
+              config:
+                where: "TRANSACTION_TIMESTAMP >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_NAME
+        tests:
+          - not_null:
+              config:
+                where: "TRANSACTION_TIMESTAMP >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_ID
+        tests:
+          - not_null:
+              config:
+                where: "TRANSACTION_TIMESTAMP >= DATEADD(day, -14, CURRENT_DATE())"

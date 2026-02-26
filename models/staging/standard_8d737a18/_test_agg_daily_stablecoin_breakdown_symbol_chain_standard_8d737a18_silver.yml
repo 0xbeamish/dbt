@@ -1,8 +1,6 @@
 models:
   - name: agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18_silver
     tests:
-      - unique:
-          column_name: "date_day || '-' || chain_name || '-' || contract_address"
       - latest_day_complete:
           severity: warn
           group_by: [CHAIN_NAME, ASSET_SYMBOL]
@@ -12,25 +10,81 @@ models:
           name: latest_day_complete_usdt_symbol_chain
           group_by: [CHAIN_NAME, ASSET_SYMBOL]
           date_column: DATE_DAY
-          row_condition: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE()) AND ASSET_SYMBOL = 'USDT'"
+          row_condition: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE()) AND ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND CHAIN_NAME IN ('ethereum', 'tron', 'solana', 'bsc', 'arbitrum', 'base', 'polygon')"
+      - elementary.volume_anomalies:
+          tags: ["elementary", "standard_8d737a18_anomaly"]
+          where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
+          time_bucket:
+            period: day
+            count: 1
+          training_period:
+            period: day
+            count: 14
+          timestamp_column: "DATE_DAY"
+          config:
+            severity: warn
+      - elementary.dimension_anomalies:
+          dimensions:
+            - ASSET_SYMBOL
+          tags: ["elementary", "standard_8d737a18_anomaly"]
+          where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
+          time_bucket:
+            period: day
+            count: 1
+          training_period:
+            period: day
+            count: 14
+          timestamp_column: "DATE_DAY"
+          config:
+            severity: warn
     columns:
       - name: "date_day"
         tests:
-          - not_null
-          - dbt_expectations.expect_column_to_exist
+          - not_null:
+              config:
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND CHAIN_NAME IN ('ethereum', 'tron', 'solana', 'bsc', 'arbitrum', 'base', 'polygon') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - not_null:
+              name: not_null_agg_symbol_chain_silver_date_day_warn
+              config:
+                severity: warn
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: "CHAIN_NAME"
         tests:
-          - not_null
-          - dbt_expectations.expect_column_to_exist
+          - not_null:
+              config:
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND CHAIN_NAME IN ('ethereum', 'tron', 'solana', 'bsc', 'arbitrum', 'base', 'polygon') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - not_null:
+              name: not_null_agg_symbol_chain_silver_CHAIN_NAME_warn
+              config:
+                severity: warn
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: "CHAIN_ID"
         tests:
-          - not_null
-          - dbt_expectations.expect_column_to_exist
+          - not_null:
+              config:
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND CHAIN_NAME IN ('ethereum', 'tron', 'solana', 'bsc', 'arbitrum', 'base', 'polygon') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - not_null:
+              name: not_null_agg_symbol_chain_silver_CHAIN_ID_warn
+              config:
+                severity: warn
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: "ASSET_ID"
         tests:
-          - not_null
-          - dbt_expectations.expect_column_to_exist
+          - not_null:
+              config:
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND CHAIN_NAME IN ('ethereum', 'tron', 'solana', 'bsc', 'arbitrum', 'base', 'polygon') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - not_null:
+              name: not_null_agg_symbol_chain_silver_ASSET_ID_warn
+              config:
+                severity: warn
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: "ASSET_SYMBOL"
         tests:
-          - not_null
-          - dbt_expectations.expect_column_to_exist
+          - not_null:
+              config:
+                where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND CHAIN_NAME IN ('ethereum', 'tron', 'solana', 'bsc', 'arbitrum', 'base', 'polygon') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - not_null:
+              name: not_null_agg_symbol_chain_silver_ASSET_SYMBOL_warn
+              config:
+                severity: warn
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"

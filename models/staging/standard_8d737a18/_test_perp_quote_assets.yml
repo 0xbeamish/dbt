@@ -1,0 +1,34 @@
+models:
+  - name: perp_quote_assets
+    columns:
+      - name: DATE_DAY
+        tests:
+          - not_null:
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_NAME
+        tests:
+          - not_null:
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: CHAIN_ID
+        tests:
+          - not_null:
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: EXCHANGE_NAME
+        tests:
+          - not_null:
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: QUOTE_ASSET
+        tests:
+          - not_null:
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+      - name: VOLUME
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              severity: warn
+              row_condition: "DATE_DAY >= DATEADD(day, -7, CURRENT_DATE())"

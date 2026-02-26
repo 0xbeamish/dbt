@@ -35,6 +35,8 @@ models:
     columns: true
   post-hook:
     - "{{ create_latest_ez_metrics_version_view() }}"
+  elementary:
+    +schema: "elementary"
   artemis_dbt:
     metrics:
       contracts:
@@ -156,6 +158,9 @@ models:
         +snowflake_warehouse: "STADER"
       stakewise:
         +snowflake_warehouse: "STAKEWISE"
+      standard_8d737a18:
+        +tags: ["standard_8d737a18"]
+        +snowflake_warehouse: "STANDARD_8D737A18"
       stride:
         +snowflake_warehouse: "STRIDE"
       sushiswap:
@@ -180,3 +185,6 @@ models:
         +snowflake_warehouse: "ZORA"
 vars:
   dbt_date:time_zone: "Etc/UTC"
+  # Suppress Elementary artifact uploads to reduce storage and avoid duplicate logging in Dagster
+  disable_run_results: true
+  disable_dbt_invocation_autoupload: true
