@@ -11,7 +11,7 @@
     merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_BSC_MEDIUM',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BSC_MEDIUM', 'NEXTGEN_BSC_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BSC_MEDIUM', 'NEXTGEN_BSC_3XL')],
     database="GOLD",
     schema="BSC",
     group="bsc"
