@@ -74,7 +74,8 @@ select
                 'parent_beacon_block_root', rb.parent_beacon_block_root,
                 'withdrawals', rb.withdrawals,
                 'withdrawals_root', rb.withdrawals_root,
-                'requests_hash', rb.requests_hash
+                'requests_hash', rb.requests_hash,
+                'milli_timestamp', rb.milli_timestamp
             )
         )::variant as additional_chain_metadata,
         rb.fact_blocks_id as source_unique_id,

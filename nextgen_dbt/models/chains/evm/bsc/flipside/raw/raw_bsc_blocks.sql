@@ -51,7 +51,7 @@ select
     state_root::varchar(16777216) as state_root,
     transactions_root::varchar(16777216) as transactions_root,
     logs_bloom::varchar(16777216) as logs_bloom,
-    milli_timestamp::number(38,0) as milli_timestamp,
+    milli_timestamp::timestamp_ntz(9) as milli_timestamp,
     parent_beacon_block_root::varchar(16777216) as parent_beacon_block_root,
     withdrawals::variant as withdrawals,
     withdrawals_root::varchar(16777216) as withdrawals_root,
