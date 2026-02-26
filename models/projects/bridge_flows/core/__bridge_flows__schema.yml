@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: ez_aggregated_bridge_flows
+    description: >
+      Daily aggregated bridge flow volumes by source chain, destination chain, bridge app, and token category.
+      Each row represents the total USD volume for a given (date, source_chain, destination_chain, app, category) combination.
+
+      Note: This table covers cross-chain bridge flows only.
+      For ETF flows data, see the chain-specific ez_metrics tables. For example:
+        - ez_bitcoin_metrics (Bitcoin ETF flows)
+        - ez_ethereum_metrics (Ethereum ETF flows)
+        - ez_solana_metrics (Solana ETF flows)
+        - ez_ripple_metrics (Ripple ETF flows)
+    columns:
+      - name: date
+        description: "The date of the aggregated bridge flows"
+      - name: source_chain
+        description: "The chain from which the bridged assets originated"
+      - name: destination_chain
+        description: "The chain to which the bridged assets were sent"
+      - name: app
+        description: "The bridge protocol used (e.g., stargate, across, wormhole, debridge)"
+      - name: category
+        description: "The token category type of the bridged asset"
+      - name: amount_usd
+        description: "The total bridged volume in USD for this combination of date, source chain, destination chain, app, and category"

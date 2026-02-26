@@ -3,7 +3,8 @@
         snowflake_warehouse="COMMON",
         database="common",
         schema="core",
-        materialized='table'
+        materialized='table',
+        tags=["ai_agent_enabled"]
     )
 }}
 

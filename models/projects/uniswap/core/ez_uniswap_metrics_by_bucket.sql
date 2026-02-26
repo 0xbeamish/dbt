@@ -5,7 +5,7 @@
         database="uniswap",
         schema="core",
         alias="ez_metrics_by_bucket",
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
     )
 }}
 

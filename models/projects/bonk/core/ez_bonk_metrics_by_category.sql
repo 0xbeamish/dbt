@@ -5,7 +5,7 @@
         database="BONK",
         schema="core",
         alias="ez_metrics_by_category",
-        tags=["ez_metrics"]
+        tags=["ez_metrics", "ai_agent_enabled"]
     )
 }}
 

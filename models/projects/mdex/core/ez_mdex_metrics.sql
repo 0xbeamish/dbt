@@ -11,7 +11,7 @@
         database="mdex",
         schema="core",
         alias="ez_metrics",
-        tags=["ez_metrics", "dex"],
+        tags=["ez_metrics", "dex", "ai_agent_enabled"],
     )
 }}
 

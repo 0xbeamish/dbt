@@ -5,6 +5,7 @@
         database="base",
         schema="core",
         alias="ez_metrics_by_chain",
+        tags=["ai_agent_enabled"]
     )
 }}
 

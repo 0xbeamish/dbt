@@ -1,7 +1,7 @@
 {{
     config(
         materialized = 'table',
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
         database="hyperevm",
         schema="core",
         alias="ez_metrics_by_token",

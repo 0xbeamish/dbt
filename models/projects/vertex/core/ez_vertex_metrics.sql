@@ -7,7 +7,7 @@
         schema="core",
         alias="ez_metrics",
         enabled=false,
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
         backfill_date=var("backfill_date", None),
         backfill_columns=var("backfill_columns", []),
         full_refresh=var("full_refresh", false),

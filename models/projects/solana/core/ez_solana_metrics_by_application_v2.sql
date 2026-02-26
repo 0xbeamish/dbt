@@ -9,7 +9,8 @@
         alias="ez_metrics_by_application_v2",
         incremental_predicates = [
             "DATE(DBT_INTERNAL_DEST.date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate())"
-        ]
+        ],
+        tags=["ai_agent_enabled"]
     )
 }}
 with

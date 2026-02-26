@@ -5,7 +5,7 @@
         database="tranchess",
         schema="core",
         alias="ez_metrics_by_chain",
-        tags=["ez_metrics", "lending"],
+        tags=["ez_metrics", "lending", "ai_agent_enabled"],
 
     )
 }}

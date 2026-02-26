@@ -5,7 +5,7 @@
         database="optimism",
         schema="core",
         alias="ez_circulating_supply_metrics",
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
     )
 }}
 

@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: gold_equities_price_historical_data
+    description: >
+      Historical daily stock price data. One row per (date, ticker) with OHLCV data.
+      Joins silver price data with dim_equity_ticker_metadata to resolve historical
+      ticker changes — prices are mapped to the current ticker symbol using composite FIGI
+      and valid_from/valid_to date ranges.
+    columns:
+      - name: daily_price_id
+        description: "Surrogate key: date || '_' || current_ticker"
+      - name: date
+        description: "Trading date"
+      - name: ticker
+        description: "Current ticker symbol (resolved from historical ticker via FIGI mapping)"
+      - name: close
+        description: "Closing price"
+      - name: low
+        description: "Intraday low price"
+      - name: high
+        description: "Intraday high price"
+      - name: volume
+        description: "Trading volume (shares traded)"
+      - name: transactions
+        description: "Number of transactions"
+
+  - name: gold_equities_price_snapshot_data
+    description: >
+      Intraday/realtime stock price snapshots from the Massive pipeline. One row per
+      (ticker, snapshot_timestamp) providing the latest market data including current
+      day OHLCV, previous close, and price changes. Timestamps are in UTC with
+      an additional date column converted to Eastern Time for trading day alignment.
+    columns:
+      - name: snapshot_id
+        description: "Surrogate key: ticker || '_' || snapshot_timestamp"
+      - name: snapshot_timestamp
+        description: "UTC timestamp of the snapshot"
+      - name: date
+        description: "Trading date (snapshot_timestamp converted to America/New_York)"
+      - name: ticker
+        description: "Stock ticker symbol"
+      - name: day_close
+        description: "Current day's closing/last price"
+      - name: prev_day_close
+        description: "Previous trading day's closing price"
+      - name: change_from_prev_day_close
+        description: "Absolute price change from previous close (day_close - prev_day_close)"
+      - name: change_from_prev_day_close_pct
+        description: "Percentage price change from previous close"
+      - name: day_low
+        description: "Current day's low price"
+      - name: day_high
+        description: "Current day's high price"
+      - name: day_volume
+        description: "Current day's trading volume"
+      - name: last_trade_price
+        description: "Most recent trade price"
+      - name: last_trade_timestamp
+        description: "Timestamp of the most recent trade"
+      - name: updated
+        description: "Timestamp when this snapshot was last updated by the source"

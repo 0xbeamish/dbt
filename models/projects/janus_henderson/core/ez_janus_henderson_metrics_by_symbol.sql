@@ -5,6 +5,7 @@
         database="janus_henderson",
         schema="core",
         alias="ez_metrics_by_symbol",
+        tags=["ai_agent_enabled"]
     )
 }}
 

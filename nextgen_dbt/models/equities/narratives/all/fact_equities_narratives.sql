@@ -7,7 +7,7 @@
         database="GOLD",
         schema="EQUITIES",
         warehouse="EQUITIES_L",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities", "ai_agent_enabled"]
     )
 }}
 

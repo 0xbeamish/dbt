@@ -4,7 +4,8 @@
         database='base',
         schema='core',
         warehouse='BASE',
-        alias='ez_metrics_by_protocol'
+        alias='ez_metrics_by_protocol',
+        tags=["ai_agent_enabled"]
     )
 }}
 

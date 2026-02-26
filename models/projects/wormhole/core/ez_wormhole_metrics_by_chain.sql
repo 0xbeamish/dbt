@@ -3,7 +3,7 @@
     warehouse="WORMHOLE",
     database="WORMHOLE",
     schema="core",
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
     alias="ez_metrics_by_chain"
 ) }}
 

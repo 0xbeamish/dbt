@@ -1,7 +1,8 @@
 {{
     config(
         materialized='table',
-        snowflake_warehouse='STABLECOIN_DAILY'
+        snowflake_warehouse='STABLECOIN_DAILY',
+        tags=["ai_agent_enabled"]
     )
 }}
 

@@ -4,7 +4,7 @@
         database='HYPERLIQUID',
         schema='CORE',
         alias='ez_metrics_by_user',
-        tags=['ez_metrics']
+        tags=['ez_metrics', 'ai_agent_enabled']
     )
 }}
 

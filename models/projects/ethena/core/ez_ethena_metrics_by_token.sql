@@ -5,6 +5,7 @@
         database='ethena',
         schema='core',
         alias='ez_metrics_by_token',
+        tags=["ai_agent_enabled"]
     )
 }}
 

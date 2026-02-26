@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: fact_equities_estimates
+    description: >
+      Unified consensus estimates fact table. Provides a standardized interface for analyst
+      consensus estimates across all data sources, filtered to active companies from
+      dim_equity_companies. Currently sourced from S&P Capital IQ; designed for additional
+      vendors via UNION ALL.
+
+      Each row represents a consensus estimate snapshot for a given company, metric, fiscal
+      period, and estimate date. Includes mean/median/high/low values and analyst count.
+    columns:
+      - name: unique_id
+        description: "Unique identifier for this estimate observation"
+      - name: cik
+        description: "SEC Central Index Key (FK to dim_equity_companies)"
+      - name: ticker
+        description: "Stock ticker symbol"
+      - name: fiscal_year
+        description: "Fiscal year being estimated"
+      - name: fiscal_period
+        description: "Fiscal period: FY (annual), Q1-Q4 (quarterly)"
+      - name: estimate_date
+        description: "Date this consensus snapshot was captured"
+      - name: days_to_report
+        description: "Days from estimate_date to the actual report date"
+      - name: metric_standardized
+        description: "Standardized metric name (e.g., REVENUE, EPS_NORMALIZED, EBITDA)"
+      - name: currency
+        description: "ISO currency code"
+      - name: value_mean
+        description: "Consensus mean estimate value"
+      - name: value_median
+        description: "Consensus median estimate value"
+      - name: value_high
+        description: "Highest analyst estimate"
+      - name: value_low
+        description: "Lowest analyst estimate"
+      - name: num_analysts
+        description: "Number of analysts contributing to the consensus"
+      - name: std_dev
+        description: "Standard deviation of analyst estimates (measure of disagreement)"
+      - name: period_type
+        description: "ANNUAL or QUARTERLY"
+      - name: is_final
+        description: "True if this was the last estimate before the actual report date"
+      - name: period_end_date
+        description: "End date of the fiscal period being estimated"
+      - name: report_date
+        description: "Date the actual results were reported"
+      - name: is_current
+        description: "Whether this is the most current estimate for this period"
+      - name: data_source
+        description: "Source of the data (e.g., capiq)"

@@ -7,7 +7,8 @@
         alias="ez_stablecoin_metrics_by_address_with_labels",
         snowflake_warehouse="STABLECOIN_V2_LG_2",
         on_schema_change="append_new_columns",
-        cluster_by=["date", "artemis_application_id"]
+        cluster_by=["date", "artemis_application_id"],
+        tags=["ai_agent_enabled"]
     )
 }}
 

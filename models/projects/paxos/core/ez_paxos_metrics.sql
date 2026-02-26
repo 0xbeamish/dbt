@@ -11,7 +11,7 @@
         schema = 'core',
         snowflake_warehouse = 'PAXOS',
         alias = 'ez_metrics',
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
     )
 }}
 

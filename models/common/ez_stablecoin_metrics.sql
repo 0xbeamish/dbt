@@ -4,7 +4,8 @@
         snowflake_warehouse="COMMON",
         database="common",
         schema="core",
-        materialized='view'
+        materialized='view',
+        tags=["ai_agent_enabled"]
     )
 }}
 

@@ -5,7 +5,7 @@
         database='X402',
         schema='core',
         alias='ez_metrics_by_version',
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
     )
 }}
 

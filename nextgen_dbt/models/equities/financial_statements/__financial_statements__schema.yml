@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: gold_financial_statements
+    description: >
+      GOLD layer: Unified financial statements combining Income Statement (IS), Balance Sheet (BS),
+      and Cash Flow Statement (CF). All statements use standardized line_item_keys and hierarchical
+      structure from dim_equity_financial_statements.
+
+      Filter by statement_type to get individual statements:
+      - WHERE statement_type = 'IS' for Income Statement
+      - WHERE statement_type = 'BS' for Balance Sheet
+      - WHERE statement_type = 'CF' for Cash Flow Statement
+    columns:
+      - name: unique_id
+        description: "Unique identifier for this line item observation"
+      - name: cik
+        description: "SEC Central Index Key (FK to dim_equity_companies)"
+      - name: ticker
+        description: "Stock ticker symbol"
+      - name: spglobal_company_id
+        description: "S&P Global Capital IQ company identifier"
+      - name: fiscal_year
+        description: "Fiscal year of the reported statement"
+      - name: fiscal_period
+        description: "Fiscal period (FY, Q1-Q4)"
+      - name: period_start_date
+        description: "Start date of the fiscal period"
+      - name: period_end_date
+        description: "End date of the fiscal period"
+      - name: report_date
+        description: "Date the financial statement was filed"
+      - name: line_item_key
+        description: "Artemis canonical line item identifier (FK to dim_equity_financial_statements)"
+      - name: display_name
+        description: "Human-readable line item name"
+      - name: original_line_item
+        description: "Original line item name as reported by the vendor"
+      - name: line_item_description
+        description: "Vendor-provided description of the line item"
+      - name: capiq_data_item_id
+        description: "Capital IQ data item identifier"
+      - name: statement_type
+        description: "Financial statement type: IS, BS, or CF"
+      - name: source_section
+        description: "Original section name from the vendor"
+      - name: section
+        description: "Standardized section within the statement"
+      - name: parent_key
+        description: "Parent line item key for hierarchical grouping"
+      - name: line_type
+        description: "Type of line (detail, subtotal, total)"
+      - name: depth
+        description: "Nesting depth in the statement hierarchy"
+      - name: value
+        description: "Line item value in the reported currency"
+      - name: currency
+        description: "ISO currency code"
+      - name: sort_order
+        description: "Standardized sort order for rendering the statement"
+      - name: presentation_order
+        description: "Original vendor presentation order"
+      - name: section_order
+        description: "Order of the section within the statement"
+      - name: item_order
+        description: "Order of the item within its section"
+      - name: is_gaap
+        description: "True for GAAP line items, false for non-GAAP"
+      - name: is_not_meaningful
+        description: "True if the vendor flagged this value as not meaningful"
+      - name: source_system
+        description: "Source system identifier"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"

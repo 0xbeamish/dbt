@@ -9,7 +9,8 @@
         alias="ez_metrics_by_category_v2",
         incremental_predicates = [
             "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
-        ]
+        ],
+        tags=["ai_agent_enabled"]
     )
 }}
 

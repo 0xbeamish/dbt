@@ -129,6 +129,65 @@ models:
       - *platform
       - *parent_market_id
 
+  - name: fact_coingecko_token_realtime_datahub
+    description: >
+      Realtime crypto token market data sourced from CoinGecko. Contains one row per token with the latest
+      snapshot of price, market cap, volume, supply, and historical extremes (ATH/ATL). Refreshed daily
+      from the most recent CoinGecko extraction. Tokens with total_supply >= 1e20 are excluded.
+    columns:
+      - name: date
+        description: "The date of the latest CoinGecko data extraction"
+      - name: token_id
+        description: "CoinGecko token identifier (e.g., 'bitcoin', 'ethereum')"
+      - name: token_symbol
+        description: "Token ticker symbol (e.g., 'btc', 'eth')"
+      - name: token_name
+        description: "Full token name (e.g., 'Bitcoin', 'Ethereum')"
+      - name: token_image
+        description: "URL to the token's logo image on CoinGecko"
+      - name: token_current_price
+        description: "Current token price in USD"
+      - name: token_market_cap
+        description: "Market capitalization in USD (price * circulating supply)"
+      - name: token_market_cap_rank
+        description: "CoinGecko market cap rank (1 = largest)"
+      - name: token_fully_diluted_valuation
+        description: "Fully diluted valuation in USD (price * max or total supply)"
+      - name: token_total_volume
+        description: "24-hour trading volume in USD"
+      - name: token_high_24h
+        description: "Highest price in the last 24 hours in USD"
+      - name: token_low_24h
+        description: "Lowest price in the last 24 hours in USD"
+      - name: token_price_change_24h
+        description: "Absolute price change in the last 24 hours in USD"
+      - name: token_price_change_percentage_24h
+        description: "Percentage price change in the last 24 hours"
+      - name: token_market_cap_change_24h
+        description: "Absolute market cap change in the last 24 hours in USD"
+      - name: token_market_cap_change_percentage_24h
+        description: "Percentage market cap change in the last 24 hours"
+      - name: token_circulating_supply
+        description: "Current circulating supply of the token"
+      - name: token_total_supply
+        description: "Total supply of the token (including locked/vesting)"
+      - name: token_max_supply
+        description: "Maximum possible supply of the token (null if uncapped)"
+      - name: token_ath
+        description: "All-time high price in USD"
+      - name: token_ath_change_percentage
+        description: "Percentage change from the all-time high"
+      - name: token_ath_date
+        description: "Date when the all-time high was reached"
+      - name: token_atl
+        description: "All-time low price in USD"
+      - name: token_atl_change_percentage
+        description: "Percentage change from the all-time low"
+      - name: token_atl_date
+        description: "Date when the all-time low was reached"
+      - name: token_last_updated
+        description: "Date when this token's data was last updated by CoinGecko"
+
   - name: fact_prediction_market_submarket_datahub
     description: "Individual market/contract level data from prediction market platforms (Kalshi and Polymarket)"
     columns:

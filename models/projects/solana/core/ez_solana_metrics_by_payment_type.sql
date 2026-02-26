@@ -10,7 +10,7 @@
         on_schema_change="append_new_columns",
         merge_update_columns=var("backfill_columns", []),
         full_refresh=var("full_refresh", false),
-        tags=["ez_metrics"]
+        tags=["ez_metrics", "ai_agent_enabled"]
     )
 }}
 

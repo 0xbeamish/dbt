@@ -1,0 +1,77 @@
+version: 2
+
+models:
+  - name: fact_equities_financial_metrics
+    description: >
+      Unified financial metrics fact table. Joins vendor-specific financial data with the Artemis
+      canonical metric mapping system to produce standardized, comparable financial metrics across
+      all companies and data sources.
+
+      Uses a three-tier matching strategy:
+      1. ID-range match (presentation_order) — standard financial statement items
+      2. String match (metric_name) — standard financial statement items (fallback)
+      3. Metric mapping — non-standard metrics (segment revenue, KPIs, Visible Alpha data)
+
+      Only contains metrics that have been mapped into the Artemis canonical universe via
+      dim_equity_vendor_translations or vendor_metric_mapping_seed — the metric set is more
+      constrained than gold_capiq_financial_metrics, which contains the full unmapped superset.
+
+      Deduped per (cik, fiscal_year, fiscal_period, metric_key) keeping the most recent report_date.
+      Supports metric value overrides via metric_override_seed for known data corrections.
+    columns:
+      - name: unique_id
+        description: "Unique identifier for this metric observation"
+      - name: cik
+        description: "SEC Central Index Key (FK to dim_equity_companies)"
+      - name: ticker
+        description: "Stock ticker symbol"
+      - name: spglobal_company_id
+        description: "S&P Global Capital IQ company identifier"
+      - name: fiscal_year
+        description: "Fiscal year of the reported metric"
+      - name: fiscal_period
+        description: "Fiscal period (FY, Q1-Q4)"
+      - name: period_start_date
+        description: "Start date of the fiscal period"
+      - name: period_end_date
+        description: "End date of the fiscal period"
+      - name: report_date
+        description: "Date the financial data was reported/filed"
+      - name: metric_key
+        description: "Artemis canonical metric identifier (snake_case), mapped from vendor-specific IDs"
+      - name: display_name
+        description: "Human-readable metric name (override > line item > original)"
+      - name: original_metric_name
+        description: "Original metric name as reported by the vendor"
+      - name: metric_description
+        description: "Vendor-provided metric description"
+      - name: capiq_data_item_id
+        description: "Capital IQ data item identifier"
+      - name: statement_type
+        description: "Financial statement type: IS, BS, or CF"
+      - name: section_name
+        description: "Original section name from the vendor"
+      - name: section
+        description: "Mapped Artemis section (from vendor translations or financial statements seed)"
+      - name: parent_key
+        description: "Parent line item key for hierarchical grouping"
+      - name: line_type
+        description: "Line type (detail, subtotal, total) from financial statements seed"
+      - name: depth
+        description: "Nesting depth in the statement hierarchy"
+      - name: presentation_order
+        description: "Original presentation order from the vendor"
+      - name: sort_order
+        description: "Standardized sort order for display"
+      - name: include_exclude
+        description: "Whether this metric should be included or excluded in standard views"
+      - name: value
+        description: "Metric value (with override logic applied: replace or scale adjustments)"
+      - name: currency
+        description: "ISO currency code"
+      - name: is_gaap
+        description: "True for GAAP metrics, false for non-GAAP/operating metrics"
+      - name: is_not_meaningful
+        description: "True if the vendor flagged this value as not meaningful"
+      - name: data_source
+        description: "Source system (e.g., spglobal_capiq, visible_alpha)"

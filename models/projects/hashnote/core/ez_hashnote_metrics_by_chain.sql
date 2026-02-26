@@ -4,7 +4,7 @@
         database = 'hashnote',
         schema = 'core',
         snowflake_warehouse = 'HASHNOTE',
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
         alias = 'ez_metrics_by_chain'
     )
 }}

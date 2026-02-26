@@ -10,7 +10,7 @@
         snowflake_warehouse="X_SMALL",
         database='RESULTS',
         schema='EZ_METRICS',
-        tags=["ez_metrics"]
+        tags=["ez_metrics", "ai_agent_enabled"]
     )
 }}
 

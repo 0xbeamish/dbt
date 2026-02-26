@@ -9,3 +9,9 @@ sources:
     tables:
       - name: RAW_ARTEMIS_COMPS_COMPANY_PROFILES
         description: "Company profiles with structured research (overview, business model, financials, etc.)"
+      - name: RAW_ARTEMIS_COMPS_CURATED_COMPS
+        description: "Curated comp companies per segment with ranking, score, and inclusion rationale"
+      - name: RAW_ARTEMIS_COMPS_ALIGNED_METRICS
+        description: "Aligned metrics per segment with concept definitions and CapIQ metric mappings"
+      - name: RAW_ARTEMIS_COMPS_METRIC_MAPPINGS
+        description: "Granular metric-level mappings from LLM-selected keys to CapIQ metric_name/data_item_id"

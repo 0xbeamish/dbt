@@ -4,7 +4,7 @@
         snowflake_warehouse="MORPHO",
         database="morpho",
         schema="core",
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
         alias="ez_metrics_by_market"
     )
 }}

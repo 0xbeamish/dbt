@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: fact_equities_narratives
+    description: >
+      Unified RAG narratives fact table combining earnings call transcripts (Capital IQ)
+      and SEC filing sections (Cybersyn) into a single table optimized for RAG/LLM retrieval.
+
+      Each row is a text chunk with attribution metadata (who said it, in what context)
+      and temporal alignment (fiscal period, event date). Designed for:
+      - RAG retrieval: filter by context_tag, fiscal_period, or cik
+      - Sentiment analysis: compare management vs analyst language
+      - Risk monitoring: track RISK_FACTORS changes over time
+      - Earnings analysis: align transcript Q&A with MD&A disclosures
+
+      Deduped by (source_system, text_chunk hash) keeping the most recent event_date.
+      Incremental with a configurable lookback window (default 30 days).
+    columns:
+      - name: unique_id
+        description: "Unique hash for this text chunk"
+      - name: parent_source_id
+        description: "Parent document identifier (SEC accession number or CapIQ Event ID)"
+      - name: cik
+        description: "SEC Central Index Key (FK to dim_equity_companies)"
+      - name: source_type
+        description: "TRANSCRIPT (earnings calls) or FILING (SEC filings)"
+      - name: fiscal_period
+        description: "Fiscal period in YYYY-QN format (e.g., 2024-Q4)"
+      - name: event_date
+        description: "Filing date or earnings call date"
+      - name: attribution_role
+        description: "Speaker role: CEO, CFO, ANALYST (transcripts) or MANAGEMENT (filings)"
+      - name: attribution_name
+        description: "Speaker name (transcripts) or SEC item title (filings)"
+      - name: context_tag
+        description: "Content context: PRESENTATION, QA_SESSION (transcripts) or RISK_FACTORS, MDA (filings)"
+      - name: text_chunk
+        description: "The actual text content of this chunk"
+      - name: summary_blob
+        description: "Pre-generated LLM summary for improved BM25 search (currently null, enable via config)"
+      - name: chunk_sequence
+        description: "Order of this chunk within the source document"
+      - name: embedding_vector
+        description: "Vector embedding for semantic search (populated by embedding model)"
+      - name: source_system
+        description: "Source system identifier (spglobal_capiq or cybersyn)"
+      - name: ingested_at
+        description: "Timestamp when the record was ingested"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"

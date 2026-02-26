@@ -4,7 +4,8 @@
         database="common",
         schema="core",
         alias="ez_stablecoin_metrics_by_category_chain_symbol",
-        materialized='view'
+        materialized='view',
+        tags=["ai_agent_enabled"]
     )
 }}
 

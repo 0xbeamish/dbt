@@ -5,7 +5,7 @@
         database="stellar",
         schema="core",
         alias="ez_metrics_by_category_v2",
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
     )
 }}
 WITH fundamental_data AS (

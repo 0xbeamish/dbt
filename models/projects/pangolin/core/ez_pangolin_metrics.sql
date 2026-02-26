@@ -11,7 +11,7 @@
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
         on_schema_change="append_new_columns",
         full_refresh=var("full_refresh", false),
-        tags=["ez_metrics"]
+        tags=["ez_metrics", "ai_agent_enabled"]
     )
 }}
 

@@ -1,0 +1,165 @@
+version: 2
+
+models:
+  - name: dim_equity_companies
+    description: >
+      Company master dimension for the equities pipeline. One row per company (keyed by ticker).
+      Merges three data sources with coalesce priority: seed > S&P CapIQ > DLT AI-generated profiles.
+      The seed file (artemis_equity_companies_seed) is the source of truth for which companies are included.
+    columns:
+      - name: artemis_company_id
+        description: "Deterministic surrogate key: md5(cik || '|' || ticker)"
+      - name: ticker
+        description: "Stock ticker symbol (e.g., NVDA, GOOGL)"
+      - name: company_name
+        description: "Company name from the seed file"
+      - name: cik
+        description: "SEC Central Index Key — primary join key to CapIQ"
+      - name: spglobal_company_id
+        description: "S&P Global Capital IQ company identifier (seed override, CapIQ fallback)"
+      - name: sector
+        description: "Industry sector (seed > CapIQ > DLT fallback)"
+      - name: sub_sector
+        description: "Sub-sector classification from DLT AI-generated profiles"
+      - name: entity_type
+        description: "Company type (e.g., Public Company, Private Company)"
+      - name: is_active
+        description: "Whether the company is currently active (Operating/Operating Subsidiary in CapIQ, or has entity_type in seed)"
+      - name: company_description
+        description: "AI-generated company description from DLT profiles"
+      - name: year_founded
+        description: "Year the company was founded (seed > CapIQ > DLT fallback)"
+      - name: employee_count
+        description: "Employee count from DLT AI-generated profiles"
+      - name: exchange
+        description: "Stock exchange name (seed > CapIQ fallback)"
+      - name: currency_type
+        description: "Trading currency (e.g., USD, GBP)"
+      - name: business_city
+        description: "Company headquarters city (seed > CapIQ fallback)"
+      - name: business_state
+        description: "Company headquarters state abbreviation (seed > CapIQ fallback)"
+      - name: business_zip
+        description: "Company headquarters zip code (seed > CapIQ fallback)"
+      - name: country_code
+        description: "ISO 2-letter country code (seed > CapIQ fallback)"
+      - name: state_of_incorporation
+        description: "State of incorporation abbreviation (seed > CapIQ fallback)"
+      - name: business_phone
+        description: "Company phone number (seed > CapIQ fallback)"
+      - name: profile_business_model
+        description: "VARIANT — AI-generated business model analysis (revenue model, moats, end markets)"
+      - name: profile_growth_narrative
+        description: "VARIANT — AI-generated growth narrative (drivers, TAM, management guidance)"
+      - name: profile_competitive_position
+        description: "VARIANT — AI-generated competitive analysis (moats, key competitors, market position)"
+      - name: profile_risk_factors
+        description: "VARIANT — AI-generated risk factors with severity ratings"
+      - name: profile_ownership
+        description: "VARIANT — Institutional ownership breakdown (top holders, hedge funds)"
+      - name: profile_comparability_tags
+        description: "VARIANT — Structured tags for peer comparison (growth profile, revenue scale, sector)"
+      - name: profile_data_quality
+        description: "VARIANT — Data quality metadata (confidence score, source availability flags)"
+
+  - name: dim_equity_financial_statements
+    description: >
+      Canonical line items dimension for financial statements. Single source of truth for all
+      Income Statement (IS), Balance Sheet (BS), and Cash Flow Statement (CF) line item definitions.
+      Sourced from the artemis_equity_financial_statements_seed.
+    columns:
+      - name: line_item_key
+        description: "Unique identifier for the financial line item (snake_case metric key)"
+      - name: statement_type
+        description: "Financial statement type: IS (Income Statement), BS (Balance Sheet), or CF (Cash Flow)"
+      - name: display_name
+        description: "Human-readable display name for the line item"
+      - name: section
+        description: "Section within the statement (e.g., Revenue, Operating Expenses)"
+      - name: parent_key
+        description: "Parent line item key for hierarchical grouping"
+      - name: line_type
+        description: "Type of line (e.g., detail, subtotal, total)"
+      - name: depth
+        description: "Nesting depth in the statement hierarchy"
+      - name: sort_order
+        description: "Display order within the statement"
+
+  - name: dim_equity_metrics
+    description: >
+      Canonical equity metrics dimension. Single source of truth for all metric definitions
+      including friendly names, units, and descriptions. Sourced from the artemis_equity_metrics_seed.
+    columns:
+      - name: metric_key
+        description: "Artemis canonical metric identifier (snake_case)"
+      - name: metric_friendly_name
+        description: "Human-readable display name for the metric"
+      - name: unit
+        description: "Unit of measurement (currency, percentage, nominal)"
+      - name: description
+        description: "Detailed description of what the metric measures"
+
+  - name: dim_equity_vendor_translations
+    description: >
+      Unified vendor metric mapping layer. Translates vendor-specific financial data identifiers
+      (from S&P CapIQ, Cybersyn, etc.) to Artemis canonical metric keys. Combines two matching
+      strategies: ID-range based matches (primary) and string-based matches (fallback), enriched
+      with metadata from dim_equity_metrics and the financial statements seed.
+    columns:
+      - name: metric_key
+        description: "Artemis canonical metric identifier"
+      - name: statement_type
+        description: "Financial statement type: IS, BS, or CF"
+      - name: vendor
+        description: "Data vendor name (e.g., spglobal, cybersyn)"
+      - name: match_type
+        description: "How the mapping was resolved: 'id_range' or 'string'"
+      - name: range_start
+        description: "Start of vendor ID range for id_range matches (null for string matches)"
+      - name: range_end
+        description: "End of vendor ID range for id_range matches (null for string matches)"
+      - name: match_string
+        description: "Lowercased vendor metric name for string matches (null for id_range matches)"
+      - name: include_exclude
+        description: "Whether this mapping includes or excludes the vendor ID range"
+      - name: display_name_override
+        description: "Optional override for the display name"
+      - name: section
+        description: "Financial statement section"
+      - name: parent_key
+        description: "Parent line item key for hierarchical grouping"
+      - name: metric_friendly_name
+        description: "Human-readable metric name from dim_equity_metrics"
+      - name: unit
+        description: "Unit of measurement from dim_equity_metrics"
+      - name: description
+        description: "Metric description from dim_equity_metrics"
+      - name: line_item_display_name
+        description: "Display name from the financial statements seed"
+      - name: line_type
+        description: "Line type from the financial statements seed"
+      - name: depth
+        description: "Nesting depth from the financial statements seed"
+      - name: sort_order
+        description: "Display order from the financial statements seed"
+
+  - name: dim_equity_ticker_metadata
+    description: >
+      Ticker history dimension tracking ticker symbol changes over time. Maps historical tickers
+      to current tickers via composite FIGI, enabling accurate joins to price data across
+      ticker renames and IPOs. Sourced from Massive pipeline ticker events.
+    columns:
+      - name: composite_figi
+        description: "Bloomberg composite FIGI — stable identifier across ticker changes"
+      - name: cik
+        description: "SEC Central Index Key for the company"
+      - name: name
+        description: "Company name at the time of the ticker event"
+      - name: current_ticker
+        description: "The company's current (latest) ticker symbol"
+      - name: ticker
+        description: "The ticker symbol that was active during the valid_from to valid_to period"
+      - name: valid_from
+        description: "Date this ticker became active"
+      - name: valid_to
+        description: "Last date this ticker was active (null if it is the current ticker)"

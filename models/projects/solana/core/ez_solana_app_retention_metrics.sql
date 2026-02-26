@@ -5,6 +5,7 @@
         database="solana",
         schema="core",
         alias="ez_app_cohort_retention",
+        tags=["ai_agent_enabled"]
     )
  }}
 

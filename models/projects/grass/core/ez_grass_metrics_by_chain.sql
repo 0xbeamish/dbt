@@ -4,7 +4,8 @@
         snowflake_warehouse="GRASS",
         database="grass",
         schema="core",
-        alias="ez_metrics_by_chain"
+        alias="ez_metrics_by_chain",
+        tags=["ai_agent_enabled"]
     )
 }}
 

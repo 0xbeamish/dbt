@@ -8,7 +8,7 @@
         database="ethereum",
         schema="core",
         alias="ez_etf_metrics",
-        tags=["ez_metrics"],
+        tags=["ez_metrics", "ai_agent_enabled"],
     )
 }}
 

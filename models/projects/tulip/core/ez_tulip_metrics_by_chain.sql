@@ -3,7 +3,8 @@
     snowflake_warehouse="MEDIUM",
     schema="core",
     alias="ez_metrics_by_chain",
-    database="tulip"
+    database="tulip",
+    tags=["ai_agent_enabled"]
 ) }}
 
 SELECT
