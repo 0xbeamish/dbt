@@ -28,6 +28,7 @@ models:
         tests:
           - not_null:
               name: raw_blocks_block_timestamp_not_null
+              where: "block_number != 0"  # Genesis block has no timestamp (expected)
       - name: block_hash
         description: "Hash of this block"
         data_type: varchar(16777216)
