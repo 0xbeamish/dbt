@@ -26,7 +26,6 @@
 
     {# -- Relations -- #}
     {% set target_relation = this %}
-    {% set existing_relation = load_relation(this) %}
 
     {# -- Build target relation string with quoted schema and table for Iceberg DDL -- #}
     {# Unity Catalog requires quoted identifiers for case-sensitive schema/table names #}
@@ -34,17 +33,16 @@
     {% set target_schema = target_relation.schema | replace('PROD_', '') %}
     {% set target_relation_quoted = target_relation.database ~ '."' ~ target_schema ~ '"."' ~ target_relation.identifier ~ '"' %}
 
-    {# -- Check if table exists (load_relation may not detect CLD tables) -- #}
-    {# Use namespace to allow variable updates inside if blocks #}
-    {%- set ns = namespace(table_exists = existing_relation is not none) -%}
-    {%- if existing_relation is none -%}
-        {%- call statement('check_table_exists', fetch_result=True) -%}
-            show tables like '{{ target_relation.identifier }}' in {{ target_relation.database }}."{{ target_schema }}"
-        {%- endcall -%}
-        {%- set check_result = load_result('check_table_exists') -%}
-        {%- if check_result and check_result['table'] and check_result['table'].rows | length > 0 -%}
-            {%- set ns.table_exists = true -%}
-        {%- endif -%}
+    {# -- Check if table exists using SHOW TABLES -- #}
+    {# Note: We skip load_relation() because Unity Catalog uses lowercase identifiers #}
+    {# which causes dbt's case-insensitive lookup to find an "approximate match" and fail #}
+    {%- set ns = namespace(table_exists = false) -%}
+    {%- call statement('check_table_exists', fetch_result=True) -%}
+        show tables like '{{ target_relation.identifier }}' in {{ target_relation.database }}."{{ target_schema }}"
+    {%- endcall -%}
+    {%- set check_result = load_result('check_table_exists') -%}
+    {%- if check_result and check_result['table'] and check_result['table'].rows | length > 0 -%}
+        {%- set ns.table_exists = true -%}
     {%- endif -%}
 
     {# -- Tmp relation in staging DB (supports CTAS) -- #}

@@ -1,8 +1,9 @@
 {{
     config(
         materialized='incremental_unity_catalog_delete_insert',
-        database="ARTEMIS_ICEBERG_UNITY_CATALOG_US_WEST_2",
-        schema="base",
+        alias='ez_base_metrics',
+        database="ARTEMIS_ICEBERG_UNITY_CATALOG_US_EAST_1",
+        schema="prod",
         snowflake_warehouse='MEDIUM',
         incremental_key='DATE',
         partition_by="date",
