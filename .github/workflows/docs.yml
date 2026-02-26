@@ -56,6 +56,13 @@ jobs:
           mkdir -p generated_dbt_docs
           mv "target/index.html" "target/manifest.json" "target/catalog.json" "target/partial_parse.msgpack" generated_dbt_docs
 
+      - name: Upload manifest artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifest-${{ matrix.project }}
+          path: ${{ matrix.project-path }}/generated_dbt_docs/manifest.json
+
       - name: Resolve Slack user ID
         id: resolveSlackUser
         if: failure() && steps.generateDocs.outcome == 'failure'
@@ -115,3 +122,50 @@ jobs:
           GH_TOKEN: ${{ secrets.GOKUSTATS_REPO_PAT }}
         run: |
           gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main
+
+  generate-catalog:
+    # Runs in parallel with trigger-gokustats after docs are built.
+    # Needs write-dbt-to-pages-repo only for the manifest artifacts.
+    needs: write-dbt-to-pages-repo
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      # Separate token required — GitHub App tokens are scoped to a single
+      # job/runner and cannot be shared across jobs.
+      - name: Generate a Github App token
+        id: generate_token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
+          private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: "artemis-xyz.github.io"
+
+      # Downloads all manifest-* artifacts from the matrix job.
+      # Adding a new project to the matrix automatically includes it here.
+      - name: Download manifest artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: manifest-*
+          path: artifacts/
+
+      - name: Generate AI agent catalog
+        run: |
+          pip install pyyaml
+          python3 dbt_scripts/generate_ai_agent_catalog.py --all \
+            --manifest-dir artifacts/ \
+            -o generated_catalog/
+
+      - name: Push catalog to GitHub Pages
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: generated_catalog
+          target-directory: docs/dbt-catalog
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update AI agent catalog'
