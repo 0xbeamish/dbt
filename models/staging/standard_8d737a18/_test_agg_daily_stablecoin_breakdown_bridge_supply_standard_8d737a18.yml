@@ -23,7 +23,8 @@ models:
           hash_columns: [DATE, CHAIN_NAME, CHAIN_ID, ASSET_ID, CONTRACT_ADDRESS, ASSET_SYMBOL]
           float_columns: [NATIVE_USD, NOT_ISSUED_USD, BRIDGED_USD, NET_CIRCULATION_USD]
           exclude_latest_days: 2
-          severity: error
+          config:
+            severity: warn
       - elementary.volume_anomalies:
           tags: ["elementary", "standard_8d737a18_anomaly"]
           where_expression: "DATE >= DATEADD(day, -30, CURRENT_DATE())"

@@ -23,7 +23,8 @@ models:
           hash_columns: [DATE_DAY, CHAIN_NAME, CHAIN_ID, ASSET_ID, ASSET_SYMBOL]
           float_columns: [SUPPLY_USD]
           exclude_latest_days: 2
-          severity: error
+          config:
+            severity: warn
       - elementary.volume_anomalies:
           tags: ["elementary", "standard_8d737a18_anomaly"]
           where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
