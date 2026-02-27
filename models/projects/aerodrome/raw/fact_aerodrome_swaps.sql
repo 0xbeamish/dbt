@@ -50,3 +50,5 @@ SELECT
     revenue,
     supply_side_revenue_usd
 FROM combined_swaps
+WHERE lower(token_in_address) <> lower('0xd02f50e1017f493ffffa70c8fcf09e349e11d6c9') -- Bad token DGLD, also filtered out in Base bridge model
+AND lower(token_out_address) <> lower('0xd02f50e1017f493ffffa70c8fcf09e349e11d6c9')
