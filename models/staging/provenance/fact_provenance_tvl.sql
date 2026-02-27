@@ -1,44 +1,67 @@
 {{ config(materialized="table", snowflake_warehouse="PROVENANCE") }}
 
+with dlt_tvl as (
+    select
+        date::date as date
+        , max(tvl_usd) as tvl
+    from {{ source('dlt_landing_figure_provenance_tvl', 'raw_figure_provenance_tvl') }}
+    where date is not null
+    group by date
+)
 
-with latest as (
-    select parse_json(source_json) as j
-    from {{ source("PROD_LANDING", "raw_provenance_pulse_dump") }}
+, prod_landing_json as (
+    select
+        parse_json(source_json) as json_data
+    from {{ source('PROD_LANDING', 'raw_provenance_stats') }}
     order by extraction_date desc
     limit 1
 )
-, hits as (
--- Recursively walk the JSON tree and pick metric objects by type
-    select f.value as obj
-        from latest,
-        lateral flatten(input => j, recursive => true) f
-    where f.value:"type"::string = 'PULSE_TVL_METRIC'
-)
-, raw_extract as (
+
+, prod_landing_time_series as (
     select
-        try_to_date(obj:"cache_date"::string) as date,
-        obj:"data":"asset_subtype"::string as asset_subtype,
-        obj:"data":"base"::string as base_currency,
-        obj:"data":"amount"::float as amount,
-        obj:"data":"trend":"change_quantity"::float as change_quantity,
-        obj:"data":"trend":"current_quantity"::float as current_quantity,
-        obj:"data":"trend":"previous_quantity"::float as previous_quantity,
-        obj:"data":"trend":"percentage"::float as percentage,
-        obj:"data":"trend":"type"::string as trend_type,
-        obj:"data":"trend":"period"::string as trend_period
-    from hits
+        f.value as time_series_obj
+    from prod_landing_json,
+    lateral flatten(input => json_data) f
+    where f.value:timeSeriesInfo:name::string = 'Tvl'
 )
+
+, prod_landing_tvl as (
+    select
+        to_date(to_timestamp(rec.value[0]::bigint / 1000)) as date
+        , max(rec.value[1]::float) as tvl
+    from prod_landing_time_series,
+    lateral flatten(input => time_series_obj:records) rec
+    where rec.value[0] is not null
+    group by date
+)
+
+, combined_tvl as (
+    select
+        date
+        , coalesce(dlt.tvl, prod.tvl) as tvl
+    from (
+        select distinct date from dlt_tvl
+        union
+        select distinct date from prod_landing_tvl
+    ) all_dates
+    left join dlt_tvl dlt using (date)
+    left join prod_landing_tvl prod using (date)
+    where coalesce(dlt.tvl, prod.tvl) is not null
+)
+
+, date_spine as (
+    select date
+    from {{ ref("dim_date_spine") }}
+    where date >= (select min(date) from combined_tvl)
+      and date < to_date(sysdate())
+)
+
 select
-    date
-    , asset_subtype
-    , base_currency
-    , max_by(amount, date) as amount
-    , max_by(change_quantity, date) as change_quantity
-    , max_by(current_quantity, date) as current_quantity
-    , max_by(previous_quantity, date) as previous_quantity
-    , max_by(percentage, date) as percentage
-    , max_by(trend_type, date) as trend_type
-    , max_by(trend_period, date) as trend_period
-from raw_extract
-group by date, asset_subtype, base_currency
+    ds.date
+    , last_value(ct.tvl ignore nulls) over (
+        order by ds.date
+        rows between unbounded preceding and current row
+    ) as tvl
+from date_spine ds
+left join combined_tvl ct on ds.date = ct.date
 order by date desc

@@ -58,6 +58,20 @@ with
     )
     , annualized_growth_values as ({{ get_annualized_growth_values('fact_figure_technologies_equities_metrics_all', 'date', 'total_revenue') }})
     , equity_data as ({{get_equity_data_with_latest('FIGR')}})
+    , loan_metrics as (
+        select
+            date
+            , daily_disbursements_usd
+            , daily_loan_net_change_usd
+        from {{ ref('fact_figure_loan_disbursements') }}
+    )
+    , trading_metrics as (
+        select
+            date
+            , active_markets_count
+            , trading_volume_usd
+        from {{ ref('fact_figure_exchange_trading') }}
+    )
 select
     cast(date_spine.date as date) as date
     , file_name
@@ -119,12 +133,21 @@ select
     , latest_mc / (pit_metrics.gross_profit * 4) as latest_price_to_gross_profit
     , latest_mc / (pit_metrics.adjusted_ebitda * 4) as latest_price_to_adjusted_ebitda
     , latest_mc / (pit_metrics.net_income * 4) as latest_price_to_earnings
-    
+
+    -- Loan Product Metrics
+    , loan_metrics.daily_disbursements_usd as loan_disbursements
+
+    -- Exchange Trading Metrics
+    , trading_metrics.active_markets_count as exchange_active_markets
+    , trading_metrics.trading_volume_usd as exchange_trading_volume
+
     -- Timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_spine
 left join equities_metrics using(date)
+left join loan_metrics using(date)
+left join trading_metrics using(date)
 cross join pit_metrics
 left join equity_data using(date)
 left join annualized_growth_values using(date)

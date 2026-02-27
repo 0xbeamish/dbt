@@ -25,18 +25,11 @@ with metrics as (
         , txns
         , chain_fees
         , dau
-        , volume
+        , tvl
+        , loan_balance
         , loan_payments
         , loan_disbursements
-        , loan_balance
-        , trading_tvl
-        , tvl
         , staked_native
-        , max_supply_native
-        , total_supply_native
-        , foundation_owned_supply_native
-        , outstanding_supply_native
-        , circulating_supply_native
     from {{ ref("fact_provenance_fundamental_metrics") }}
 )
 , date_spine as (
@@ -59,19 +52,18 @@ select
     , market_data.token_volume
 
     -- Standardized Metrics
-    -- , txns
-    -- , txns as chain_txns
+    , txns
+    , txns as chain_txns
     , dau
     , dau as chain_dau
-    -- , tvl as chain_tvl
-    -- , tvl
-    -- , trading_tvl
-    -- , volume
-    -- , staked_native as total_staked_native
+    , tvl as chain_tvl
+    , tvl
+    , staked_native as total_staked_native
 
-    , loan_payments
+    -- Loan Metrics
     , loan_disbursements
     , loan_balance as lending_loans
+    , loan_payments
 
     -- Fees
     -- , chain_fees as fees

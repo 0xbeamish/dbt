@@ -4,17 +4,40 @@
 version: 2
 
 column_definitions:
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
+
+  eq_ev: &eq_ev
+    name: eq_ev
+    description: "The enterprise value of the DAT company in USD"
+
+  mc: &mc
+    name: mc
+    description: "The market cap of the DAT company in USD"
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
   price: &price
     name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
+    description: "Price of the asset in USD"
+
+  share_volume: &share_volume
+    name: share_volume
+    description: "The daily trading volume of the DAT company's shares in USD"
 
 models:
   - name: ez_figure_technologies_metrics
     description: "This table stores metrics for the FIGURE_TECHNOLOGIES protocol"
     columns:
+      - *created_on
+      - *eq_ev
+      - *mc
+      - *modified_on
       - *price
+      - *share_volume
     tests:
       - not_null:
           column_name: date

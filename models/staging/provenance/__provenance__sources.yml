@@ -5,6 +5,51 @@ sources:
     tables:
       - name: raw_provenance_stats
       - name: raw_provenance_participants
-      - name: raw_provenance_loan_ledger_total_balance
-      - name: raw_provenance_loan_ledger_payments_metric
-      - name: raw_provenance_loan_ledger_disbursements_metric
+
+  - name: dlt_landing_figure_provenance_tvl
+    database: DLT_LANDING
+    schema: raw_figure_provenance_tvl
+    tables:
+      - name: raw_figure_provenance_tvl
+
+  - name: dlt_landing_figure_provenance_chain_fees
+    database: DLT_LANDING
+    schema: raw_figure_provenance_chain_fees
+    tables:
+      - name: raw_figure_provenance_chain_fees
+
+  - name: dlt_landing_figure_provenance_transaction_volume
+    database: DLT_LANDING
+    schema: raw_figure_provenance_transaction_volume
+    tables:
+      - name: raw_figure_provenance_transaction_volume
+
+  - name: dlt_landing_figure_provenance_participants
+    database: DLT_LANDING
+    schema: raw_figure_provenance_participants
+    tables:
+      - name: raw_figure_provenance_participants
+
+  - name: dlt_landing_figure_provenance_figr_heloc
+    database: DLT_LANDING
+    schema: raw_figure_provenance_figr_heloc
+    tables:
+      - name: raw_figure_provenance_figr_heloc
+
+  - name: dlt_landing_figure_provenance_hash_staked
+    database: DLT_LANDING
+    schema: raw_figure_provenance_hash_staked
+    tables:
+      - name: raw_figure_provenance_hash_staked
+
+  - name: dlt_landing_figure_provenance_loan_total_balance
+    database: DLT_LANDING
+    schema: raw_figure_provenance_loan_total_balance
+    tables:
+      - name: raw_figure_provenance_loan_total_balance
+
+  - name: dlt_landing_figure_provenance_loan_payments
+    database: DLT_LANDING
+    schema: raw_figure_provenance_loan_payments
+    tables:
+      - name: raw_figure_provenance_loan_payments

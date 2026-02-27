@@ -8,6 +8,14 @@ column_definitions:
     name: chain_dau
     description: "Daily unique users on a chain"
 
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked in a chain"
+
+  chain_txns: &chain_txns
+    name: chain_txns
+    description: "Daily transactions on a chain"
+
   created_on: &created_on
     name: created_on
     description: "Timestamp when the record was created"
@@ -54,11 +62,21 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  total_staked_native: &total_staked_native
+    name: total_staked_native
+    description: "The total amount of native tokens staked on a chain"
+
+  tvl: &tvl
+    name: tvl
+    description: "The total value locked in a protocol"
+
 models:
   - name: ez_provenance_metrics
     description: "This table stores metrics for the PROVENANCE protocol"
     columns:
       - *chain_dau
+      - *chain_tvl
+      - *chain_txns
       - *created_on
       - *fdmc
       - *lending_loans
@@ -68,6 +86,8 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *total_staked_native
+      - *tvl
     tests:
       - not_null:
           column_name: date

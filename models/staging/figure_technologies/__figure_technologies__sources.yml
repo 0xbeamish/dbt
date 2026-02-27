@@ -1,0 +1,18 @@
+sources:
+  - name: dlt_landing_figure
+    database: DLT_LANDING
+    schema: raw_figure_loan_disbursements
+    tables:
+      - name: raw_figure_loan_disbursements
+
+  - name: dlt_landing_figure_exchange_trades
+    database: DLT_LANDING
+    schema: raw_figure_exchange_trades
+    tables:
+      - name: raw_figure_exchange_trades
+
+  - name: dlt_landing_figure_exchange_markets
+    database: DLT_LANDING
+    schema: raw_figure_exchange_markets
+    tables:
+      - name: raw_figure_exchange_markets
