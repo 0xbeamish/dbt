@@ -22,6 +22,7 @@ models:
           date_column: DATE_DAY
           hash_columns: [DATE_DAY, CHAIN_NAME, CHAIN_ID, ASSET_ID, ASSET_SYMBOL]
           float_columns: [SUPPLY_USD]
+          exclude_latest_days: 2
           severity: error
       - elementary.volume_anomalies:
           tags: ["elementary", "standard_8d737a18_anomaly"]

@@ -7,6 +7,10 @@
   avoid false positives from Parquet round-trip precision loss. Excludes the
   most recent N days since the Iceberg sync runs after gold and may lag.
 
+  NOTE: When silver, gold, and Iceberg all share the same lookback window (e.g. 7 days),
+  exclude_latest_days only needs to cover the Iceberg sync lag. The sync runs every
+  4 hours, so exclude_latest_days=2 is sufficient for same-day coverage.
+
   Args:
     model: the gold model being tested
     iceberg_fqn: fully qualified Iceberg table name

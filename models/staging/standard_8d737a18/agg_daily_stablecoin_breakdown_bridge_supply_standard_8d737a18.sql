@@ -18,5 +18,7 @@ select
     , net_circulation_usd
 from {{ ref("agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver") }}
 {% if is_incremental() %}
-    where date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+    {# 7-day lookback: matches silver and the Iceberg sync window (DELETE+INSERT last 7 days)
+       so silver, gold, and Iceberg all reprocess the same date range. #}
+    where date >= (select DATEADD('day', -7, max(date)) from {{ this }})
 {% endif %}

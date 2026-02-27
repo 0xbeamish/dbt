@@ -54,6 +54,8 @@ with
     -- Raw balances for the ~58 zeroed addresses, sourced directly from per-chain fact tables.
     -- PR #2972 repointed this model to a source that zeroes/removes bridge+premint supply.
     -- This CTE restores the true balances for those addresses.
+    -- 7-day lookback: matches the Iceberg sync window (DELETE+INSERT last 7 days)
+    -- so silver, gold, and Iceberg all reprocess the same date range.
     , raw_special_balances as (
         {% for chain in zeroed_bridge_chains %}
             select
@@ -70,7 +72,7 @@ with
                 select lower(premint_address) from {{ ref("fact_" ~ chain ~ "_stablecoin_premint_addresses") }}
             )
             {% if is_incremental() %}
-                and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+                and date >= (select DATEADD('day', -7, max(date)) from {{ this }})
             {% endif %}
             union all
         {% endfor %}
@@ -87,7 +89,7 @@ with
                 select lower(premint_address) from {{ ref("fact_" ~ chain ~ "_stablecoin_premint_addresses") }}
             )
             {% if is_incremental() %}
-                and date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+                and date >= (select DATEADD('day', -7, max(date)) from {{ this }})
             {% endif %}
             {% if not loop.last %} union all {% endif %}
         {% endfor %}
@@ -103,7 +105,7 @@ with
                 and z.address = lower(lbl.address)
         )
         {% if is_incremental() %}
-            and lbl.date >= (select DATEADD('day', -3, max(date)) from {{ this }})
+            and lbl.date >= (select DATEADD('day', -7, max(date)) from {{ this }})
         {% endif %}
 
         union all
@@ -183,7 +185,7 @@ where lower(t1.contract_address) = lower('0xaf88d065e77c8cc2239327c5edb3a432268e
     and t1.chain = 'arbitrum'
     and lower(t1.address) = lower('0x2Df1c51E09aECF9cacB7bc98cB1742757f163dF7')
     {% if is_incremental() %}
-        and date >= (select DATEADD('day', -10, max(date)) from {{ this }})
+        and date >= (select DATEADD('day', -7, max(date)) from {{ this }})
     {% endif %}
 
 -- native_usd: the amount issued natively on-chain or zero for bridged chains

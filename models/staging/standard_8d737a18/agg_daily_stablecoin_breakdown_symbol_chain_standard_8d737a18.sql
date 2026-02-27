@@ -14,5 +14,7 @@ select
     , supply_usd
 from {{ ref("agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18_silver") }}
 {% if is_incremental() %}
-    where date_day >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+    {# 7-day lookback: matches silver and the Iceberg sync window (DELETE+INSERT last 7 days)
+       so silver, gold, and Iceberg all reprocess the same date range. #}
+    where date_day >= (select DATEADD('day', -7, max(date_day)) from {{ this }})
 {% endif %}
