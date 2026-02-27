@@ -1,0 +1,29 @@
+{{
+    config(
+        materialized='incremental_unity_catalog_delete_insert',
+        alias='minipay_registered_addresses',
+        database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1",
+        schema="tether",
+        snowflake_warehouse='MEDIUM',
+        incremental_key="FIRST_TX",
+        partition_by="FIRST_TX",
+    )
+}}
+
+{% set backfill_date = var('backfill_date', none) %}
+
+select * from PC_DBT_DB.PROD.MINIPAY_REGISTERED_ADDRESSES
+where 1=1
+{% if is_incremental_unity_catalog() %}
+    and first_tx >= (
+        {% if backfill_date %}
+            '{{ backfill_date }}'::date
+        {% else %}
+            case
+                when dayofweek(sysdate()) = 0
+                then dateadd('day', -14, sysdate())
+                else dateadd('day', -1, sysdate())
+            end
+        {% endif %}
+    )
+{% endif %}

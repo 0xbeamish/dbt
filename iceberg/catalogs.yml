@@ -28,3 +28,13 @@ catalogs:
         catalog_type: iceberg_rest
         adapter_properties:
           catalog_linked_database: ARTEMIS_ICEBERG_UNITY_CATALOG_EU_WEST_1
+
+  - name: artemis_share_unity_catalog_integration_eu_central_1
+    active_write_integration: artemis_share_unity_catalog_integration_eu_central_1
+    write_integrations:
+      - name: artemis_share_unity_catalog_integration_eu_central_1
+        external_volume: UNITY_CATALOG_EU_CENTRAL_1_EXTERNAL_VOLUME
+        table_format: iceberg
+        catalog_type: iceberg_rest
+        adapter_properties:
+          catalog_linked_database: ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1
