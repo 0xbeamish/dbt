@@ -8,9 +8,7 @@
     materialized="incremental",
     unique_key=["transaction_hash", "event_index", "artemis_chain_id"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_chain_date_pred_filter(lookback_days, force_full_chains)
-    ],
+    incremental_predicates=[build_chain_date_pred_filter(lookback_days, force_full_chains)],
     merge_exclude_columns=["transaction_hash", "event_index", "artemis_chain_id", "ingested_at"],
     cluster_by=["artemis_chain_id", "block_date"],
     snowflake_warehouse='NEXTGEN_EVM_MEDIUM',

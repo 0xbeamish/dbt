@@ -5,12 +5,11 @@
     materialized="incremental",
     unique_key=["block_number"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_timestamp')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
     merge_exclude_columns=["block_number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_PLUME_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_PLUME_SMALL', 'NEXTGEN_PLUME_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="PLUME",
     group="plume"

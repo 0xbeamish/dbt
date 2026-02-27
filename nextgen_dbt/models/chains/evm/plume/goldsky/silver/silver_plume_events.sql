@@ -5,13 +5,12 @@
     materialized="incremental",
     unique_key=["transaction_hash", "event_index"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
     merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_PLUME_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_PLUME_SMALL', 'NEXTGEN_PLUME_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="SILVER",
     schema="PLUME",
     group="plume"

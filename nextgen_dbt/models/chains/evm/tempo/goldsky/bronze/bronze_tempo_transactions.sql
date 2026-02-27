@@ -5,12 +5,11 @@
     materialized="incremental",
     unique_key="transaction_hash",
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
     merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TEMPO_SMALL', 'NEXTGEN_TEMPO_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="BRONZE",
     schema="TEMPO",
     group="tempo"

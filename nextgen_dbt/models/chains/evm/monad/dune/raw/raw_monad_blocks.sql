@@ -5,12 +5,11 @@
     materialized="incremental",
     unique_key=["NUMBER"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'DATE')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'DATE')],
     merge_exclude_columns=["NUMBER", "ingested_at"],
     snowflake_warehouse='NEXTGEN_MONAD_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_MONAD_SMALL', 'NEXTGEN_MONAD_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="MONAD",
     group="monad"

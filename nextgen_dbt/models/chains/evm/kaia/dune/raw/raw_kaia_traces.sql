@@ -5,12 +5,11 @@
     materialized="incremental",
     unique_key=["TX_HASH_HEX", "TRACE_ADDRESS"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'BLOCK_DATE')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'BLOCK_DATE')],
     merge_exclude_columns=["TX_HASH_HEX", "TRACE_ADDRESS", "ingested_at"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="KAIA",
     group="kaia"

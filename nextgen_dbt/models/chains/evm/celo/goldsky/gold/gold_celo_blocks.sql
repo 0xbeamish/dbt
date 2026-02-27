@@ -5,13 +5,12 @@
     materialized="incremental",
     unique_key="block_number",
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
     merge_exclude_columns=["block_number", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="CELO",
     group="celo"

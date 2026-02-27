@@ -5,11 +5,10 @@
     materialized="incremental",
     unique_key=["trace_id"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_timestamp')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="CELO",
     group="celo"

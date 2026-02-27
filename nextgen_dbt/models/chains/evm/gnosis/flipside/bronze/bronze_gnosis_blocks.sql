@@ -7,10 +7,9 @@
     incremental_strategy="merge",
     snowflake_warehouse='NEXTGEN_GNOSIS_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_GNOSIS_SMALL', 'NEXTGEN_GNOSIS_XL')],
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
     merge_exclude_columns=["block_number", "ingested_at"],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="BRONZE",
     schema="GNOSIS",
     enabled=false,

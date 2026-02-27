@@ -5,12 +5,11 @@
     materialized="incremental",
     unique_key=["transaction_hash", "trace_index"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
     merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_BSC_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BSC_MEDIUM', 'NEXTGEN_BSC_2XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="BSC",
     group="bsc"

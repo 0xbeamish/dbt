@@ -5,11 +5,10 @@
     materialized="incremental",
     unique_key=["block_number"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_timestamp')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="HYPEREVM",
     group="hyperevm"

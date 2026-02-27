@@ -5,12 +5,11 @@
     materialized="incremental",
     unique_key=["tx_hash"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_timestamp')
-    ],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
     merge_exclude_columns=["tx_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_POLYGON_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_POLYGON_SMALL', 'NEXTGEN_POLYGON_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="POLYGON",
     group="polygon"
