@@ -12,6 +12,7 @@
             - lookback_days: Explicit lookback override (if set)
             - full_refresh: Whether --full-refresh flag is set
             - debug_logging: Whether verbose per-model logging is enabled
+            - override_warehouse: Force a specific warehouse for all models
             - allow_full_refresh_*: Protection overrides for critical tables
 
         Usage:
@@ -26,6 +27,7 @@
     {%- set test_mode = var('test_mode', false) -%}
     {%- set explicit_lookback = var('lookback_days', none) -%}
     {%- set debug_logging = var('debug_logging', false) -%}
+    {%- set override_wh = var('override_warehouse', none) -%}
     {%- set full_refresh_flag = flags.FULL_REFRESH -%}
 
     {#- Full refresh protection vars -#}
@@ -53,17 +55,18 @@
     {{ log("  lookback_days:  " ~ (explicit_lookback if explicit_lookback is not none else "not set"), info=true) }}
     {{ log("  full_refresh:   " ~ full_refresh_flag, info=true) }}
     {{ log("  debug_logging:  " ~ debug_logging, info=true) }}
+    {{ log("  override_wh:    " ~ (override_wh if override_wh is not none else "not set"), info=true) }}
     {{ log("------------------------------------------------------------", info=true) }}
     {{ log("  Effective lookback: " ~ effective_lookback, info=true) }}
 
     {#- Only show protection status if full_refresh is active -#}
     {%- if full_refresh_flag -%}
-    {{ log("------------------------------------------------------------", info=true) }}
-    {{ log("  FULL REFRESH PROTECTION STATUS:", info=true) }}
-    {{ log("    allow_full_refresh_dimensions:    " ~ allow_fr_dimensions ~ (" (UNLOCKED)" if allow_fr_dimensions else " (protected)"), info=true) }}
-    {{ log("    allow_full_refresh_registries:    " ~ allow_fr_registries ~ (" (UNLOCKED)" if allow_fr_registries else " (protected)"), info=true) }}
-    {{ log("    allow_full_refresh_observability: " ~ allow_fr_observability ~ (" (UNLOCKED)" if allow_fr_observability else " (protected)"), info=true) }}
-    {{ log("    allow_full_refresh_chains:       " ~ allow_fr_chains ~ (" (UNLOCKED)" if allow_fr_chains else " (protected)"), info=true) }}
+        {{ log("------------------------------------------------------------", info=true) }}
+        {{ log("  FULL REFRESH PROTECTION STATUS:", info=true) }}
+        {{ log("    allow_full_refresh_dimensions:    " ~ allow_fr_dimensions ~ (" (UNLOCKED)" if allow_fr_dimensions else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_registries:    " ~ allow_fr_registries ~ (" (UNLOCKED)" if allow_fr_registries else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_observability: " ~ allow_fr_observability ~ (" (UNLOCKED)" if allow_fr_observability else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_chains:       " ~ allow_fr_chains ~ (" (UNLOCKED)" if allow_fr_chains else " (protected)"), info=true) }}
     {%- endif -%}
 
     {{ log("============================================================", info=true) }}
