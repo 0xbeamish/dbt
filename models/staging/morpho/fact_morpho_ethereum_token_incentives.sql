@@ -67,14 +67,45 @@ with
         group by 1
     )
 
+    -- Current: Merkl/Angle vault rewards
+    -- Morpho rewards multisig sends MORPHO tokens to Angle distributor for vault incentive distribution
+    -- Uses old MORPHO token contract but priced at current MORPHO market price
+    , merkl_token_incentives as (
+        select
+            block_timestamp
+            , tx_hash
+            , from_address
+            , to_address
+            , contract_address
+            , cast(raw_amount_precise as string)::float / 1e18 as amount_native
+        from {{ source('ETHEREUM_FLIPSIDE', 'ez_token_transfers') }}
+        where 1=1
+            and lower(from_address) = lower('0xf057afeec22e220f47ad4220871364e9e828b2e9')
+            and lower(to_address) = lower('0x3ef3d8ba38ebe18db133cec108f4d14ce00dd9ae')
+            and lower(contract_address) = lower('0x58D97B57BB95320F9a05dC918Aef65434969c2B2')
+    )
+
+    , agg_merkl_token_incentives as (
+        select
+            date(block_timestamp) as date
+            , sum(amount_native) as amount_native
+            , sum(amount_native) * max(mm.price) as amount_usd
+        from merkl_token_incentives
+        left join morpho_prices mm
+            on date(merkl_token_incentives.block_timestamp) = mm.date
+        group by 1
+    )
+
     , morpho_ethereum_token_incentives as (
         select
-            coalesce(new_morpho.date, old_morpho.date) as date
-            , coalesce(new_morpho.amount_native, 0) + coalesce(old_morpho.amount_native, 0) as amount_native
-            , coalesce(new_morpho.amount_usd, 0) + coalesce(old_morpho.amount_usd, 0) as amount_usd
+            coalesce(new_morpho.date, old_morpho.date, merkl.date) as date
+            , coalesce(new_morpho.amount_native, 0) + coalesce(old_morpho.amount_native, 0) + coalesce(merkl.amount_native, 0) as amount_native
+            , coalesce(new_morpho.amount_usd, 0) + coalesce(old_morpho.amount_usd, 0) + coalesce(merkl.amount_usd, 0) as amount_usd
         from agg_morpho_token_incentives new_morpho
         full outer join agg_old_morpho_token_incentives old_morpho
             on new_morpho.date = old_morpho.date
+        full outer join agg_merkl_token_incentives merkl
+            on coalesce(new_morpho.date, old_morpho.date) = merkl.date
     )
 
 select
