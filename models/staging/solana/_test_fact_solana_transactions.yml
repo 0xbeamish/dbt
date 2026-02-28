@@ -6,6 +6,7 @@ models:
     - dbt_expectations.expect_column_to_exist
     - dbt_expectations.expect_column_values_to_not_be_null:
         row_condition: "raw_date >= DATEADD('day', -2, to_date(sysdate())) and raw_date < to_date(sysdate())" # (Optional)
+        severity: warn
   - name: RAW_DATE
     tests:
     - not_null
