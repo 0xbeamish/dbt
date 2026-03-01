@@ -1,6 +1,6 @@
-date,num_of_tokens,convertible_debt,convertible_debt_shares,non_convertible_debt,warrants,warrant_shares,num_of_shares,latest_cash
-2025-05-01,0,0,0,0,0,0,0,0
-2025-05-09,4812.22,0,0,0,0,0,346470000.00,25000
-2025-06-04,37229.69,0,0,0,0,0,346470000.00,25000
-2025-07-21,38610.86,0,0,0,0,0,346470000.00,25000
-2025-07-30,43514.12,0,0,0,0,0,346470000.00,25000
+date,num_of_tokens,convertible_debt,convertible_debt_shares,non_convertible_debt,warrants,warrant_shares,equity_awards,num_of_shares,latest_cash
+2025-05-01,0,0,0,0,0,0,0,0,0
+2025-05-09,4812.22,0,0,0,0,0,0,346470000.00,25000
+2025-06-04,37229.69,0,0,0,0,0,0,346470000.00,25000
+2025-07-21,38610.86,0,0,0,0,0,0,346470000.00,25000
+2025-07-30,43514.12,0,0,0,0,0,0,346470000.00,25000

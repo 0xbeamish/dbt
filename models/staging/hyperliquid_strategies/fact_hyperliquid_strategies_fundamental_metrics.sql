@@ -18,30 +18,33 @@ with source_data as (
         eq_token_acquisition_price
     from {{ ref('purr_datadump') }}
 )
+-- Historical prices under old ticker (sonn), up to day before rename (SONN → PURR on 2025-12-03)
 , sonn_equity as (
-    select 
+    select
         date,
         price,
         volume,
         historical_volatility
     from ({{get_equity_data_with_latest('sonn')}})
-    where date <= '2025-12-02'
+    where date <= '2025-12-02' -- last day under SONN ticker
 )
+-- Prices under new ticker (purr), from rename date onward
 , purr_equity as (
-    -- Historical data
-    select 
+    -- Historical data (exclude today to avoid overlap with realtime row below)
+    select
         date,
         adj_close as price,
         volume * adj_close as volume,
         0 as historical_volatility
     from {{ ref('fact_equities_price') }}
     where lower(ticker) = 'purr'
-    and date >= '2025-12-03'
-    
+    and date >= '2025-12-03' -- first day under PURR ticker
+    and date <= dateadd(day, -1, to_date(sysdate()))
+
     union all
-    
+
     -- Today's realtime data
-    select 
+    select
         to_date(sysdate()) as date,
         adj_close as price,
         volume * adj_close as volume,

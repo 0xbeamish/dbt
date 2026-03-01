@@ -10,13 +10,7 @@ with source_data as (
         num_of_shares,
         num_of_tokens,
         latest_cash,
-        {% if ticker in ('asst', 'sbet') %}
         equity_awards as eq_equity_awards
-        {% elif ticker == 'mstr' %}
-        eq_equity_awards
-        {% else %}
-        0 as eq_equity_awards
-        {% endif %}
     from {{ ref(ticker ~ '_datadump') }}
 )
 , share_price_volume as (

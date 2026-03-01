@@ -17,30 +17,33 @@ with source_data as (
         latest_cash
     from {{ ref('xxi_datadump') }}
 )
+-- Historical prices under old ticker (cep), up to day before rename (CEP → XXI on 2025-12-09)
 , cep_equity as (
-    select 
+    select
         date,
         price,
         volume,
         historical_volatility
     from ({{get_equity_data_with_latest('cep')}})
-    where date <= '2025-12-08'
+    where date <= '2025-12-08' -- last day under CEP ticker
 )
+-- Prices under new ticker (xxi), from rename date onward
 , xxi_equity as (
-    -- Historical data
-    select 
+    -- Historical data (exclude today to avoid overlap with realtime row below)
+    select
         date,
         adj_close as price,
         volume * adj_close as volume,
         0 as historical_volatility
     from {{ ref('fact_equities_price') }}
     where lower(ticker) = 'xxi'
-    and date >= '2025-12-09'
-    
+    and date >= '2025-12-09' -- first day under XXI ticker
+    and date <= dateadd(day, -1, to_date(sysdate()))
+
     union all
-    
+
     -- Today's realtime data
-    select 
+    select
         to_date(sysdate()) as date,
         adj_close as price,
         volume * adj_close as volume,

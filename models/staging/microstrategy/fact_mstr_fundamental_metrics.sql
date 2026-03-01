@@ -8,7 +8,7 @@ with source_data as (
         non_convertible_debt,
         warrants as eq_warrants,
         warrant_shares as eq_warrant_shares,
-        eq_equity_awards,
+        equity_awards as eq_equity_awards,
         num_of_shares,
         num_of_tokens,
         latest_cash,
