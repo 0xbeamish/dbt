@@ -18,7 +18,12 @@ with encoded_data as (
     select * 
     from {{ ref('fact_pumpfun_trades_encoded') }}
     where (program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
-    AND (substr(encoded_data, 0, 9) = '2zjR1PvPv' or substr(encoded_data, 0, 9) = '2w2Yw47Qf')
+    AND (
+        (substr(encoded_data, 0, 9) IN ('2zjR1PvPv', '2w2Yw47Qf'))
+        OR
+        (substr(encoded_data, 0, 9) IN ('5jRcjdixR', 'AJTQ2h9DX', '5eVwnpSsk', '244PPAPdR', 'PSwAUEdYw', 'i43WeUBGK', '6CKGW8fUn')
+         AND block_timestamp::date > '2026-02-11')
+    )
     {% if is_incremental() %}
     and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
     {% endif %}
@@ -37,24 +42,44 @@ with encoded_data as (
   WHERE contract_address = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P_v2'
   limit 1
 )
+, pump_idl_v3 AS (
+  SELECT
+    PARSE_JSON(
+      REPLACE(idls.parquet_raw::STRING, '"fields":["bool"]', '"fields":[{"name":"value","type":"bool"}]')
+    ) AS idl
+  FROM {{ source('SNOWPIPE_DB', 'FACT_ARTEMIS_ABIS') }} idls
+  WHERE contract_address = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P_v3'
+  limit 1
+)
 , decoded_data AS (
-  SELECT 
+  SELECT
     encoded_data.*,
     PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl.idl::STRING, encoded_data)) AS decoded_data
   FROM encoded_data, pump_idl
   where encoded_data.block_id < 373986961
 )
 , decoded_data_v2 AS (
-  SELECT 
+  SELECT
     encoded_data.*,
     PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl_v2.idl::STRING, encoded_data)) AS decoded_data
   FROM encoded_data, pump_idl_v2
   WHERE encoded_data.block_id >= 373986961
+    AND substr(encoded_data, 0, 9) IN ('2zjR1PvPv', '2w2Yw47Qf')
+)
+, decoded_data_v3 AS (
+  SELECT
+    encoded_data.*,
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl_v3.idl::STRING, encoded_data)) AS decoded_data
+  FROM encoded_data, pump_idl_v3
+  WHERE encoded_data.block_id >= 399428267
+    AND substr(encoded_data, 0, 9) IN ('5jRcjdixR', 'AJTQ2h9DX', '5eVwnpSsk', '244PPAPdR', 'PSwAUEdYw', 'i43WeUBGK', '6CKGW8fUn')
 )
 , decoded_data_combined AS (
   SELECT * FROM decoded_data
   UNION ALL
   SELECT * FROM decoded_data_v2
+  UNION ALL
+  SELECT * FROM decoded_data_v3
 )
 , decoded_extract as (
     SELECT 
