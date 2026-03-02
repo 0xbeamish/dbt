@@ -45,15 +45,15 @@ with source_data as (
     from data_with_date_spine
     left join share_price_volume using (date)
 )
-select 
+select
     date
-    , num_of_shares * share_price as market_cap
-    , sata_notional
-    , num_of_shares
-    , num_of_shares_issued
-    , atm_issuance
-    , share_price
-    , share_volume
-    , historical_volatility
-    , 12 / share_price as yield
+    , num_of_shares * share_price as eq_market_cap
+    , sata_notional as eq_sata_notional
+    , num_of_shares as eq_num_of_shares
+    , num_of_shares_issued as eq_num_of_shares_issued
+    , atm_issuance as eq_atm_issuance
+    , share_price as share_price
+    , share_volume as eq_share_volume
+    , historical_volatility as eq_historical_volatility
+    , 12 / share_price as eq_yield
 from forward_fill_data

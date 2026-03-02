@@ -2,8 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="asst",
-        database="RESULTS",
-        schema="EZ_METRICS",
+        database='RESULTS',
+        schema='EZ_METRICS',
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
@@ -18,34 +18,34 @@
 
 with
 sata_data as (
-    select date, sata_notional
+    select date, eq_sata_notional as sata_notional
     from {{ ref('fact_sata_fundamental_metrics') }}
 )
 select
     date
-    , market_cap as mc
-    , nav
-    , fully_diluted_shares
-    , fully_diluted_market_cap
-    , coalesce(convertible_debt, 0) as convertible_debt
-    , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
-    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , eq_market_cap
+    , eq_nav
+    , eq_fully_diluted_shares
+    , eq_fully_diluted_market_cap
+    , coalesce(eq_convertible_debt, 0) as eq_convertible_debt
+    , coalesce(eq_convertible_debt_shares, 0) as eq_convertible_debt_shares
+    , coalesce(eq_non_convertible_debt, 0) as eq_non_convertible_debt
     , coalesce(eq_warrants, 0) as eq_warrants
     , coalesce(eq_warrant_shares, 0) as eq_warrant_shares
-    , num_of_tokens
-    , num_of_shares
+    , eq_num_of_tokens
+    , eq_num_of_shares
     , share_price
-    , token_price
-    , share_volume
-    , historical_volatility
-    , m_nav
-    , fdm_nav
-    , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
-    , coalesce(latest_cash, 0) as latest_cash
+    , eq_token_price
+    , eq_share_volume
+    , eq_historical_volatility
+    , eq_m_nav
+    , eq_fdm_nav
+    , coalesce(eq_num_of_tokens / nullif(eq_num_of_shares, 0), 0) as eq_token_per_share
+    , coalesce(eq_latest_cash, 0) as eq_latest_cash
     , eq_ev
     , eq_ev_mNav
     , eq_fd_ev_mNav
-    , nav_per_share
+    , eq_nav_per_share
     -- cost basis and PNL metrics
     , eq_tokens_purchased
     , eq_total_cost_basis
@@ -53,9 +53,9 @@ select
     , eq_unrealized_pnl
     , eq_unrealized_pnl_pct
     -- ASST-specific metrics
-    , coalesce(sata_notional, 0) as total_preferred_notional
-    , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0)) / nullif(nav, 0) * 100, 0) as eq_leverage_ratio
-    , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0) + coalesce(sata_notional, 0)) / nullif(nav, 0) * 100, 0) as eq_amplification_ratio
+    , coalesce(sata_notional, 0) as eq_total_preferred_notional
+    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0)) / nullif(eq_nav, 0) * 100, 0) as eq_leverage_ratio
+    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0) + coalesce(sata_notional, 0)) / nullif(eq_nav, 0) * 100, 0) as eq_amplification_ratio
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

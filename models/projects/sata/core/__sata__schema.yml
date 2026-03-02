@@ -8,28 +8,28 @@ column_definitions:
     name: created_on
     description: "Timestamp when the record was created"
 
-  fully_diluted_market_cap: &fully_diluted_market_cap
-    name: fully_diluted_market_cap
+  fully_diluted_market_cap: &eq_fully_diluted_market_cap
+    name: eq_fully_diluted_market_cap
     description: "The fully diluted market cap of the DAT company in USD"
 
-  historical_volatility: &historical_volatility
-    name: historical_volatility
+  historical_volatility: &eq_historical_volatility
+    name: eq_historical_volatility
     description: "The historical volatility of the DAT company's share price"
 
   modified_on: &modified_on
     name: modified_on
     description: "Timestamp when the record was last modified"
 
-  num_of_shares: &num_of_shares
-    name: num_of_shares
+  num_of_shares: &eq_num_of_shares
+    name: eq_num_of_shares
     description: "The total number of outstanding shares"
 
   share_price: &share_price
     name: share_price
     description: "The price per share of the DAT company in USD"
 
-  share_volume: &share_volume
-    name: share_volume
+  share_volume: &eq_share_volume
+    name: eq_share_volume
     description: "The daily trading volume of the DAT company's shares in USD"
 
 models:
@@ -37,12 +37,12 @@ models:
     description: "This table stores metrics for the SATA protocol"
     columns:
       - *created_on
-      - *fully_diluted_market_cap
-      - *historical_volatility
+      - *eq_fully_diluted_market_cap
+      - *eq_historical_volatility
       - *modified_on
-      - *num_of_shares
+      - *eq_num_of_shares
       - *share_price
-      - *share_volume
+      - *eq_share_volume
     tests:
       - not_null:
           column_name: date

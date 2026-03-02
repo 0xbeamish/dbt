@@ -120,33 +120,33 @@ with source_data as (
 
 select
     date
-    , coalesce(num_of_shares, 0) * coalesce(share_price, 0) as market_cap
-    , coalesce(num_of_tokens, 0) * coalesce(token_price, 0) as nav
-    , coalesce(num_of_shares, 0) + coalesce(convertible_debt_shares, 0) + coalesce(eq_warrant_shares, 0) as fully_diluted_shares
-    , coalesce(fully_diluted_shares, 0) * coalesce(share_price, 0) as fully_diluted_market_cap
-    , coalesce(convertible_debt, 0) as convertible_debt
-    , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
-    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , coalesce(num_of_shares, 0) * coalesce(share_price, 0) as eq_market_cap
+    , coalesce(num_of_tokens, 0) * coalesce(token_price, 0) as eq_nav
+    , coalesce(num_of_shares, 0) + coalesce(convertible_debt_shares, 0) + coalesce(eq_warrant_shares, 0) as eq_fully_diluted_shares
+    , coalesce(eq_fully_diluted_shares, 0) * coalesce(share_price, 0) as eq_fully_diluted_market_cap
+    , coalesce(convertible_debt, 0) as eq_convertible_debt
+    , coalesce(convertible_debt_shares, 0) as eq_convertible_debt_shares
+    , coalesce(non_convertible_debt, 0) as eq_non_convertible_debt
     , coalesce(eq_warrants, 0) as eq_warrants
     , coalesce(eq_warrant_shares, 0) as eq_warrant_shares
-    , coalesce(num_of_tokens, 0) as num_of_tokens
-    , coalesce(num_of_shares, 0) as num_of_shares
+    , coalesce(num_of_tokens, 0) as eq_num_of_tokens
+    , coalesce(num_of_shares, 0) as eq_num_of_shares
     , coalesce(share_price, 0) as share_price
-    , coalesce(token_price, 0) as token_price
-    , coalesce(historical_volatility, 0) as historical_volatility
-    , coalesce(share_volume, 0) as share_volume
-    , coalesce(latest_cash, 0) as latest_cash
+    , coalesce(token_price, 0) as eq_token_price
+    , coalesce(historical_volatility, 0) as eq_historical_volatility
+    , coalesce(share_volume, 0) as eq_share_volume
+    , coalesce(latest_cash, 0) as eq_latest_cash
     -- Token activity metrics
     , coalesce(tokens_purchased, 0) as eq_tokens_purchased
     -- Cost basis and PNL metrics
     , sum(coalesce(tokens_purchased * token_price, 0)) over (order by date rows between unbounded preceding and current row) as eq_total_cost_basis
     , coalesce(eq_total_cost_basis / nullif(num_of_tokens, 0), 0) as eq_avg_cost_basis
-    , coalesce(nav - eq_total_cost_basis, 0) as eq_unrealized_pnl
-    , coalesce((nav - eq_total_cost_basis) / nullif(eq_total_cost_basis, 0) * 100, 0) as eq_unrealized_pnl_pct
+    , coalesce(eq_nav - eq_total_cost_basis, 0) as eq_unrealized_pnl
+    , coalesce((eq_nav - eq_total_cost_basis) / nullif(eq_total_cost_basis, 0) * 100, 0) as eq_unrealized_pnl_pct
     , coalesce((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0), 0) as eq_ev
-    , coalesce(((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0)) / nullif(nav, 0), 0) as eq_ev_mNav
-    , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(eq_warrant_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(nav, 0), 0) as eq_fd_ev_mNav
-    , coalesce(nav / nullif(fully_diluted_shares, 0), 0) as nav_per_share
-    , coalesce(market_cap / nullif(nav, 0), 0) as m_nav
-    , coalesce(fully_diluted_market_cap / nullif(nav, 0), 0) as fdm_nav
+    , coalesce(((coalesce(num_of_shares, 0) * coalesce(share_price, 0)) + coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0)) / nullif(eq_nav, 0), 0) as eq_ev_mNav
+    , coalesce((coalesce(share_price, 0) * (coalesce(num_of_shares, 0) + coalesce(eq_warrant_shares, 0) + coalesce(convertible_debt_shares, 0)) + (coalesce(convertible_debt, 0) + coalesce(non_convertible_debt, 0) - coalesce(latest_cash, 0))) / nullif(eq_nav, 0), 0) as eq_fd_ev_mNav
+    , coalesce(eq_nav / nullif(eq_fully_diluted_shares, 0), 0) as eq_nav_per_share
+    , coalesce(eq_market_cap / nullif(eq_nav, 0), 0) as eq_m_nav
+    , coalesce(eq_fully_diluted_market_cap / nullif(eq_nav, 0), 0) as eq_fdm_nav
 from cost_basis_calc

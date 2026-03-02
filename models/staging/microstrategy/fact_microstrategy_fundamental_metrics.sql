@@ -88,29 +88,29 @@ realtime_bitcoin_kpi as (
 , mstr_source_data as (
     select
         date
-        , market_cap
-        , nav
-        , fully_diluted_shares
-        , fully_diluted_market_cap
-        , convertible_debt
-        , convertible_debt_shares
-        , non_convertible_debt
+        , eq_market_cap
+        , eq_nav
+        , eq_fully_diluted_shares
+        , eq_fully_diluted_market_cap
+        , eq_convertible_debt
+        , eq_convertible_debt_shares
+        , eq_non_convertible_debt
         , eq_warrants
         , eq_warrant_shares
         , eq_equity_awards
-        , num_of_tokens
-        , num_of_shares
+        , eq_num_of_tokens
+        , eq_num_of_shares
         , share_price
-        , token_price
-        , historical_volatility
-        , share_volume
-        , m_nav
-        , fdm_nav
-        , latest_cash
+        , eq_token_price
+        , eq_historical_volatility
+        , eq_share_volume
+        , eq_m_nav
+        , eq_fdm_nav
+        , eq_latest_cash
         , eq_ev
         , eq_ev_mNav
         , eq_fd_ev_mNav
-        , nav_per_share
+        , eq_nav_per_share
         , eq_tokens_purchased
         , eq_total_cost_basis
         , eq_avg_cost_basis
@@ -122,31 +122,31 @@ realtime_bitcoin_kpi as (
 SELECT
     ds.date
     , coalesce(
-        mstr_source_data.num_of_tokens,  
-        mstr_data.num_of_tokens, 
-        lag(coalesce(mstr_source_data.num_of_tokens, mstr_data.num_of_tokens)) ignore nulls over (order by ds.date)
-    ) as num_of_tokens
-    , coalesce(btc_nav, lag(btc_nav) ignore nulls over (order by ds.date)) as btc_nav
-    , coalesce(trading_volume, lag(trading_volume) ignore nulls over (order by ds.date)) as trading_volume
-    , coalesce(debt, lag(debt) ignore nulls over (order by ds.date)) as debt
-    , coalesce(market_cap, lag(market_cap) ignore nulls over (order by ds.date)) as market_cap
-    , coalesce(debt_by_nav, lag(debt_by_nav) ignore nulls over (order by ds.date)) as debt_by_nav
-    , coalesce(mstr_source_data.m_nav, lag(mstr_source_data.m_nav) ignore nulls over (order by ds.date)) as m_nav
-    , fully_diluted_shares
-    , fully_diluted_market_cap
-    , convertible_debt
-    , convertible_debt_shares
-    , non_convertible_debt
+        mstr_source_data.eq_num_of_tokens,
+        mstr_data.num_of_tokens,
+        lag(coalesce(mstr_source_data.eq_num_of_tokens, mstr_data.num_of_tokens)) ignore nulls over (order by ds.date)
+    ) as eq_num_of_tokens
+    , coalesce(btc_nav, lag(btc_nav) ignore nulls over (order by ds.date)) as eq_btc_nav
+    , coalesce(trading_volume, lag(trading_volume) ignore nulls over (order by ds.date)) as eq_trading_volume
+    , coalesce(debt, lag(debt) ignore nulls over (order by ds.date)) as eq_debt
+    , coalesce(market_cap, lag(market_cap) ignore nulls over (order by ds.date)) as eq_market_cap
+    , coalesce(debt_by_nav, lag(debt_by_nav) ignore nulls over (order by ds.date)) as eq_debt_by_nav
+    , coalesce(mstr_source_data.eq_m_nav, lag(mstr_source_data.eq_m_nav) ignore nulls over (order by ds.date)) as eq_m_nav
+    , eq_fully_diluted_shares
+    , eq_fully_diluted_market_cap
+    , eq_convertible_debt
+    , eq_convertible_debt_shares
+    , eq_non_convertible_debt
     , eq_warrants
     , eq_warrant_shares
     , eq_equity_awards
-    , num_of_shares
-    , fdm_nav
-    , latest_cash
+    , eq_num_of_shares
+    , eq_fdm_nav
+    , eq_latest_cash
     , eq_ev
     , eq_ev_mNav
     , eq_fd_ev_mNav
-    , nav_per_share
+    , eq_nav_per_share
     , eq_tokens_purchased
     , eq_total_cost_basis
     , eq_avg_cost_basis

@@ -4,12 +4,12 @@
 version: 2
 
 column_definitions:
-  convertible_debt: &convertible_debt
-    name: convertible_debt
+  convertible_debt: &eq_convertible_debt
+    name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"
 
-  convertible_debt_shares: &convertible_debt_shares
-    name: convertible_debt_shares
+  convertible_debt_shares: &eq_convertible_debt_shares
+    name: eq_convertible_debt_shares
     description: "The number of shares that convertible debt can be converted into"
 
   created_on: &created_on
@@ -28,72 +28,72 @@ column_definitions:
     name: eq_fd_ev_mNav
     description: "The fully diluted mNAV of the DAT company calculated using enterprise value"
 
-  fdm_nav: &fdm_nav
-    name: fdm_nav
+  fdm_nav: &eq_fdm_nav
+    name: eq_fdm_nav
     description: "The ratio of fully diluted market cap to NAV, indicating premium or discount"
 
-  fully_diluted_market_cap: &fully_diluted_market_cap
-    name: fully_diluted_market_cap
+  fully_diluted_market_cap: &eq_fully_diluted_market_cap
+    name: eq_fully_diluted_market_cap
     description: "The fully diluted market cap of the DAT company in USD"
 
-  fully_diluted_shares: &fully_diluted_shares
-    name: fully_diluted_shares
+  fully_diluted_shares: &eq_fully_diluted_shares
+    name: eq_fully_diluted_shares
     description: "The total number of shares including all convertible securities and warrants"
 
-  historical_volatility: &historical_volatility
-    name: historical_volatility
+  historical_volatility: &eq_historical_volatility
+    name: eq_historical_volatility
     description: "The historical volatility of the DAT company's share price"
 
-  latest_cash: &latest_cash
-    name: latest_cash
+  latest_cash: &eq_latest_cash
+    name: eq_latest_cash
     description: "The most recent reported cash balance in USD"
 
-  m_nav: &m_nav
-    name: m_nav
+  m_nav: &eq_m_nav
+    name: eq_m_nav
     description: "The ratio of market cap to NAV, indicating premium or discount"
 
-  mc: &mc
-    name: mc
+  mc: &eq_market_cap
+    name: eq_market_cap
     description: "The market cap of the DAT company in USD"
 
   modified_on: &modified_on
     name: modified_on
     description: "Timestamp when the record was last modified"
 
-  nav: &nav
-    name: nav
+  nav: &eq_nav
+    name: eq_nav
     description: "The net asset value of the DAT company's crypto holdings in USD"
 
-  nav_per_share: &nav_per_share
-    name: nav_per_share
+  nav_per_share: &eq_nav_per_share
+    name: eq_nav_per_share
     description: "The net asset value per share in USD"
 
-  non_convertible_debt: &non_convertible_debt
-    name: non_convertible_debt
+  non_convertible_debt: &eq_non_convertible_debt
+    name: eq_non_convertible_debt
     description: "The total value of non-convertible debt instruments in USD"
 
-  num_of_shares: &num_of_shares
-    name: num_of_shares
+  num_of_shares: &eq_num_of_shares
+    name: eq_num_of_shares
     description: "The total number of outstanding shares"
 
-  num_of_tokens: &num_of_tokens
-    name: num_of_tokens
+  num_of_tokens: &eq_num_of_tokens
+    name: eq_num_of_tokens
     description: "The number of crypto tokens held by the DAT company"
 
   share_price: &share_price
     name: share_price
     description: "The price per share of the DAT company in USD"
 
-  share_volume: &share_volume
-    name: share_volume
+  share_volume: &eq_share_volume
+    name: eq_share_volume
     description: "The daily trading volume of the DAT company's shares in USD"
 
-  token_per_share: &token_per_share
-    name: token_per_share
+  token_per_share: &eq_token_per_share
+    name: eq_token_per_share
     description: "The number of crypto tokens per share"
 
-  token_price: &token_price
-    name: token_price
+  token_price: &eq_token_price
+    name: eq_token_price
     description: "The price of the underlying crypto token in USD"
 
   eq_warrant_shares: &eq_warrant_shares
@@ -108,29 +108,29 @@ models:
   - name: ez_bnc_metrics
     description: "This table stores metrics for the BNC protocol"
     columns:
-      - *convertible_debt
-      - *convertible_debt_shares
+      - *eq_convertible_debt
+      - *eq_convertible_debt_shares
       - *created_on
       - *eq_ev
       - *eq_ev_mNav
       - *eq_fd_ev_mNav
-      - *fdm_nav
-      - *fully_diluted_market_cap
-      - *fully_diluted_shares
-      - *historical_volatility
-      - *latest_cash
-      - *m_nav
-      - *mc
+      - *eq_fdm_nav
+      - *eq_fully_diluted_market_cap
+      - *eq_fully_diluted_shares
+      - *eq_historical_volatility
+      - *eq_latest_cash
+      - *eq_m_nav
+      - *eq_market_cap
       - *modified_on
-      - *nav
-      - *nav_per_share
-      - *non_convertible_debt
-      - *num_of_shares
-      - *num_of_tokens
+      - *eq_nav
+      - *eq_nav_per_share
+      - *eq_non_convertible_debt
+      - *eq_num_of_shares
+      - *eq_num_of_tokens
       - *share_price
-      - *share_volume
-      - *token_per_share
-      - *token_price
+      - *eq_share_volume
+      - *eq_token_per_share
+      - *eq_token_price
       - *eq_warrant_shares
       - *eq_warrants
     tests:

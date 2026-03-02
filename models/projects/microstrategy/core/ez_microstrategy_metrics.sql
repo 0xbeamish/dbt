@@ -20,49 +20,49 @@
 with
 mstr_price as ({{get_equity_data_with_latest('MSTR')}})
 , strf_data as (
-    select date, notional_value as strf_notional
+    select date, eq_notional_value as strf_notional
     from {{ ref('fact_strf_fundamental_metrics') }}
 )
 , strk_data as (
-    select date, notional_value as strk_notional
+    select date, eq_notional_value as strk_notional
     from {{ ref('fact_strk_fundamental_metrics') }}
 )
 , strc_data as (
-    select date, notional_value as strc_notional
+    select date, eq_notional_value as strc_notional
     from {{ ref('fact_strc_fundamental_metrics') }}
 )
 , strd_data as (
-    select date, notional_value as strd_notional
+    select date, eq_notional_value as strd_notional
     from {{ ref('fact_strd_fundamental_metrics') }}
 )
 select
     date
-    , mstr_price.price
-    , num_of_tokens
-    , btc_nav as nav
-    , trading_volume as share_volume
-    , debt
+    , mstr_price.price as share_price
+    , eq_num_of_tokens
+    , eq_btc_nav as eq_nav
+    , eq_trading_volume as eq_share_volume
+    , eq_debt
     , eq_ev
-    , market_cap as mc
-    , debt_by_nav
-    , m_nav
-    , mstr_price.historical_volatility as historical_volatility
-    , fully_diluted_market_cap
-    , fully_diluted_shares
-    , convertible_debt
-    , convertible_debt_shares
-    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , eq_market_cap
+    , eq_debt_by_nav
+    , eq_m_nav
+    , mstr_price.historical_volatility as eq_historical_volatility
+    , eq_fully_diluted_market_cap
+    , eq_fully_diluted_shares
+    , eq_convertible_debt
+    , eq_convertible_debt_shares
+    , coalesce(eq_non_convertible_debt, 0) as eq_non_convertible_debt
     , coalesce(eq_warrants, 0) as eq_warrants
     , coalesce(eq_warrant_shares, 0) as eq_warrant_shares
     , coalesce(eq_equity_awards, 0) as eq_equity_awards
     , coalesce(strk_shares_converted, 0) as strk_shares_converted
-    , num_of_shares
-    , fdm_nav
-    , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
-    , coalesce(latest_cash, 0) as latest_cash
+    , eq_num_of_shares
+    , eq_fdm_nav
+    , coalesce(eq_num_of_tokens / nullif(eq_num_of_shares, 0), 0) as eq_token_per_share
+    , coalesce(eq_latest_cash, 0) as eq_latest_cash
     , eq_ev_mNav
     , eq_fd_ev_mNav
-    , nav_per_share
+    , eq_nav_per_share
     -- cost basis and PNL metrics (from fact table)
     , eq_tokens_purchased
     , eq_total_cost_basis
@@ -70,9 +70,9 @@ select
     , eq_unrealized_pnl
     , eq_unrealized_pnl_pct
     -- MSTR instrument metrics
-    , coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0) as total_preferred_notional
-    , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0)) / nullif(btc_nav, 0) * 100, 0) as eq_leverage_ratio
-    , coalesce((coalesce(non_convertible_debt, 0) + coalesce(convertible_debt, 0) + coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0)) / nullif(btc_nav, 0) * 100, 0) as eq_amplification_ratio
+    , coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0) as eq_total_preferred_notional
+    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0)) / nullif(eq_btc_nav, 0) * 100, 0) as eq_leverage_ratio
+    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0) + coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0)) / nullif(eq_btc_nav, 0) * 100, 0) as eq_amplification_ratio
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

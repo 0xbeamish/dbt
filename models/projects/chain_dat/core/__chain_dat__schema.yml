@@ -4,60 +4,60 @@
 version: 2
 
 column_definitions:
-  historical_volatility: &historical_volatility
-    name: historical_volatility
+  historical_volatility: &eq_historical_volatility
+    name: eq_historical_volatility
     description: "Market-cap weighted average historical volatility of DAT companies for this token"
 
   circulating_supply_native: &circulating_supply_native
     name: circulating_supply_native
     description: "The circulating supply of the underlying crypto token"
 
-  fdm_nav: &fdm_nav
-    name: fdm_nav
+  fdm_nav: &eq_fdm_nav
+    name: eq_fdm_nav
     description: "The ratio of fully diluted market cap to NAV, indicating premium or discount"
 
-  fully_diluted_market_cap: &fully_diluted_market_cap
-    name: fully_diluted_market_cap
+  fully_diluted_market_cap: &eq_fully_diluted_market_cap
+    name: eq_fully_diluted_market_cap
     description: "The fully diluted market cap of the DAT company in USD"
 
-  mc: &mc
-    name: mc
+  mc: &eq_market_cap
+    name: eq_market_cap
     description: "The market cap of the DAT company in USD"
 
-  nav: &nav
-    name: nav
+  nav: &eq_nav
+    name: eq_nav
     description: "The net asset value of the DAT company's crypto holdings in USD"
 
-  num_of_tokens: &num_of_tokens
-    name: num_of_tokens
+  num_of_tokens: &eq_num_of_tokens
+    name: eq_num_of_tokens
     description: "The number of crypto tokens held by the DAT company"
 
   pct_supply_held_by_dats: &pct_supply_held_by_dats
     name: pct_supply_held_by_dats
     description: "The percentage of the token's circulating supply held by DAT companies"
 
-  share_volume: &share_volume
-    name: share_volume
+  share_volume: &eq_share_volume
+    name: eq_share_volume
     description: "The daily trading volume of the DAT company's shares in USD"
 
-  token_price: &token_price
-    name: token_price
+  token_price: &eq_token_price
+    name: eq_token_price
     description: "The price of the underlying crypto token in USD"
 
 models:
   - name: ez_chain_dat_metrics_by_token
     description: "This table stores metrics for the CHAIN_DAT protocol"
     columns:
-      - *historical_volatility
+      - *eq_historical_volatility
       - *circulating_supply_native
-      - *fdm_nav
-      - *fully_diluted_market_cap
-      - *mc
-      - *nav
-      - *num_of_tokens
+      - *eq_fdm_nav
+      - *eq_fully_diluted_market_cap
+      - *eq_market_cap
+      - *eq_nav
+      - *eq_num_of_tokens
       - *pct_supply_held_by_dats
-      - *share_volume
-      - *token_price
+      - *eq_share_volume
+      - *eq_token_price
     tests:
       - not_null:
           column_name: date

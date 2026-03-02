@@ -17,16 +17,16 @@
 
 {% set backfill_date = var("backfill_date", none) %}
 
-select 
+select
     date
-    , market_cap as fully_diluted_market_cap
-    , num_of_shares
+    , eq_market_cap as eq_fully_diluted_market_cap
+    , eq_num_of_shares
     , share_price
-    , share_volume
-    , historical_volatility
-    , yield
-    , notional_value
-    , num_of_shares_issued
+    , eq_share_volume
+    , eq_historical_volatility
+    , eq_yield
+    , eq_notional_value
+    , eq_num_of_shares_issued
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

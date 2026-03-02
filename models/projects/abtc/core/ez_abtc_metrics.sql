@@ -18,36 +18,36 @@
 
 select
     date
-    , market_cap as mc
-    , nav
-    , fully_diluted_shares
-    , fully_diluted_market_cap
-    , coalesce(convertible_debt, 0) as convertible_debt
-    , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
-    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , eq_market_cap
+    , eq_nav
+    , eq_fully_diluted_shares
+    , eq_fully_diluted_market_cap
+    , coalesce(eq_convertible_debt, 0) as eq_convertible_debt
+    , coalesce(eq_convertible_debt_shares, 0) as eq_convertible_debt_shares
+    , coalesce(eq_non_convertible_debt, 0) as eq_non_convertible_debt
     , coalesce(eq_warrants, 0) as eq_warrants
     , coalesce(eq_warrant_shares, 0) as eq_warrant_shares
-    , num_of_tokens
-    , num_of_shares
+    , eq_num_of_tokens
+    , eq_num_of_shares
     , share_price
-    , token_price
-    , share_volume
-    , historical_volatility
-    , m_nav
-    , fdm_nav
-    , coalesce(num_of_tokens / nullif(num_of_shares, 0), 0) as token_per_share
-    , coalesce(latest_cash, 0) as latest_cash
+    , eq_token_price
+    , eq_share_volume
+    , eq_historical_volatility
+    , eq_m_nav
+    , eq_fdm_nav
+    , coalesce(eq_num_of_tokens / nullif(eq_num_of_shares, 0), 0) as eq_token_per_share
+    , coalesce(eq_latest_cash, 0) as eq_latest_cash
     , eq_ev
     , eq_ev_mNav
     , eq_fd_ev_mNav
-    , nav_per_share
+    , eq_nav_per_share
     -- cost basis and PNL metrics
     , eq_tokens_purchased
     , eq_total_cost_basis
     , eq_avg_cost_basis
     , eq_unrealized_pnl
     , eq_unrealized_pnl_pct
-     -- timestamp columns
+    -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_abtc_fundamental_metrics') }}

@@ -17,28 +17,28 @@
 
 {% set backfill_date = var("backfill_date", none) %}
 
-select 
+select
     date
-    , market_cap as mc
-    , nav
-    , fully_diluted_shares
-    , fully_diluted_market_cap
-    , coalesce(convertible_debt, 0) as convertible_debt
-    , coalesce(convertible_debt_shares, 0) as convertible_debt_shares
-    , coalesce(non_convertible_debt, 0) as non_convertible_debt
+    , eq_market_cap
+    , eq_nav
+    , eq_fully_diluted_shares
+    , eq_fully_diluted_market_cap
+    , coalesce(eq_convertible_debt, 0) as eq_convertible_debt
+    , coalesce(eq_convertible_debt_shares, 0) as eq_convertible_debt_shares
+    , coalesce(eq_non_convertible_debt, 0) as eq_non_convertible_debt
     , coalesce(eq_warrants, 0) as eq_warrants
     , coalesce(eq_warrant_shares, 0) as eq_warrant_shares
-    , num_of_tokens
-    , num_of_shares
+    , eq_num_of_tokens
+    , eq_num_of_shares
     , share_price
-    , token_price
-    , share_volume
-    , historical_volatility
-    , m_nav
-    , fdm_nav
-    , num_of_tokens / num_of_shares as token_per_share
-    , coalesce(latest_cash, 0) as latest_cash
-    , nav_per_share
+    , eq_token_price
+    , eq_share_volume
+    , eq_historical_volatility
+    , eq_m_nav
+    , eq_fdm_nav
+    , eq_num_of_tokens / eq_num_of_shares as eq_token_per_share
+    , coalesce(eq_latest_cash, 0) as eq_latest_cash
+    , eq_nav_per_share
     , eq_ev
     , eq_ev_mNav
     , eq_fd_ev_mNav
@@ -48,7 +48,7 @@ select
     , eq_avg_cost_basis
     , eq_unrealized_pnl
     , eq_unrealized_pnl_pct
-     -- timestamp columns
+    -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
 from {{ ref('fact_dfdv_fundamental_metrics') }}
