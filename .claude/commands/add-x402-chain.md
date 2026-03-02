@@ -316,4 +316,4 @@ dbt run -s fact_x402_all_txns --target prod --vars '{"backfill_chains": ["<chain
 ## Related Commands
 
 - `/dbt-build` - Build individual models
-- `/sf-query` - Run ad-hoc Snowflake queries
+- `/snowflake-query` - Run ad-hoc Snowflake queries (managed via claudefather repo if missing)

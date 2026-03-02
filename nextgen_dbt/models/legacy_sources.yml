@@ -54,4 +54,18 @@ sources:
         description: "Legacy equity realtime price table"
       - name: fact_yfinance_prices
         description: "Legacy Yahoo Finance price table (fallback source)"
+      # Avalanche
+      - name: fact_avalanche_blocks
+        description: "Legacy Avalanche blocks table"
+      - name: fact_avalanche_transactions_v2
+        description: "Legacy Avalanche transactions table"
+      - name: fact_avalanche_events
+        description: "Legacy Avalanche events table"
+      # Polygon
+      - name: fact_polygon_blocks
+        description: "Legacy Polygon blocks table"
+      - name: fact_polygon_transactions_v2
+        description: "Legacy Polygon transactions table"
+      - name: fact_polygon_events
+        description: "Legacy Polygon events table"
       # Add more legacy tables as needed for validation tests

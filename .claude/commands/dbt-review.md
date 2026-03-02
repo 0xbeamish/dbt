@@ -7,7 +7,7 @@ Comprehensive review of DBT model changes with data lineage analysis, pattern va
 Before using this command, ensure:
 - You have access to the dbt worktree/repo
 - `source syncenv` has been run in the appropriate directory (legacy: `~/dbt/`, nextgen: `~/dbt/nextgen_dbt/`)
-- For EXPLAIN analysis: `sf-query` is available (see [SNOWFLAKE_QUERY_GUIDE.md](../../SNOWFLAKE_QUERY_GUIDE.md))
+- For EXPLAIN analysis: `/snowflake-query` skill is available (managed via claudefather repo if missing)
 
 ## Usage
 
@@ -571,7 +571,7 @@ dbt compile -s <model_name>
 
 ### Step 9.2: Run EXPLAIN
 
-**Option 1: Using sf-query with a temp file (recommended)**
+**Option 1: Using /snowflake-query skill (recommended)**
 
 Save compiled SQL with EXPLAIN prefix to a temp file, then run:
 ```bash
@@ -579,8 +579,8 @@ Save compiled SQL with EXPLAIN prefix to a temp file, then run:
 echo "EXPLAIN USING TABULAR" > /tmp/explain_query.sql
 cat target/compiled/<project>/models/.../<model_name>.sql >> /tmp/explain_query.sql
 
-# Run via sf-query
-sf-query "$(cat /tmp/explain_query.sql)"
+# Run via /snowflake-query (managed via claudefather repo if missing)
+/snowflake-query "$(cat /tmp/explain_query.sql)"
 ```
 
 **Option 2: Manual in Snowflake worksheet**
@@ -747,10 +747,10 @@ WHERE block_timestamp >= CURRENT_DATE - 7;
 dbt build -s <model_name> --target dev
 
 # Verify row counts
-sf-query "SELECT COUNT(*) FROM PC_DBT_DB.DEV.DEV_<USER>.<MODEL>"
+/snowflake-query "SELECT COUNT(*) FROM PC_DBT_DB.DEV.DEV_<USER>.<MODEL>"
 
 # Compare with prod (if exists)
-sf-query "
+/snowflake-query "
 SELECT 'dev' as env, COUNT(*) FROM PC_DBT_DB.DEV.DEV_<USER>.<MODEL>
 UNION ALL
 SELECT 'prod' as env, COUNT(*) FROM PC_DBT_DB.PROD.<MODEL>

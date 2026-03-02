@@ -123,9 +123,13 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | **monad** | Yes | Yes | Active |
 | **abstract** | Yes | Yes | Active |
 | **bsc** | Yes | Yes | Active |
+| **codex** | Yes | Yes | Active |
 | **ethereum** | Yes | Yes | Active |
 | **hyperevm** | Yes | Yes | Active |
+| **ink** | Yes | Yes | Active |
 | **kaia** | Yes | Yes | Active |
+| **sei** | Yes | Yes | Active |
+| **story** | Yes | Yes | Active |
 
 ---
 
