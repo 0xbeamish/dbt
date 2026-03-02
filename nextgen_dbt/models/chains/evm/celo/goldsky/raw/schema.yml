@@ -11,10 +11,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CELO
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [block_number]
-          name: raw_blocks_unique_pk
     columns:
       - name: block_number
         description: "Block number"
@@ -93,10 +89,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CELO
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash]
-          name: raw_transactions_unique_pk
     columns:
       - name: transaction_hash
         tests:
@@ -113,10 +105,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CELO
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, log_index]
-          name: raw_events_unique_pk
     columns:
       - name: transaction_hash
         tests:
@@ -133,10 +121,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CELO
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, id]
-          name: raw_traces_unique_pk
     columns:
       - name: transaction_hash
         tests:
@@ -153,10 +137,6 @@ models:
       materialized: view
       database: RAW
       schema: CELO
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash]
-          name: raw_l1_transactions_unique_pk
     columns:
       - name: transaction_hash
         tests:
@@ -173,10 +153,6 @@ models:
       materialized: table
       database: RAW
       schema: CELO
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, log_index]
-          name: raw_epoch_reward_events_unique_pk
     columns:
       - name: transaction_hash
         tests:

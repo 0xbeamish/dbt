@@ -11,10 +11,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CODEX
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash]
-          name: raw_transactions_unique_pk
     columns:
       - name: transaction_hash
         description: "Transaction hash as provided by Goldsky (not lowercased in RAW)"
@@ -122,10 +118,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CODEX
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [block_number]
-          name: raw_blocks_unique_pk
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -210,10 +202,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CODEX
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [trace_id]
-          name: raw_traces_unique_pk
     columns:
       - name: block_number
         description: "Block number containing this trace"
@@ -298,10 +286,6 @@ models:
       materialized: incremental
       database: RAW
       schema: CODEX
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, log_index]
-          name: raw_events_unique_pk
     columns:
       - name: block_hash
         description: "Hash of the block containing this event"

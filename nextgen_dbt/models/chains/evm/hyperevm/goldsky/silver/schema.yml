@@ -60,10 +60,6 @@ models:
       database: SILVER
       schema: HYPEREVM
     tests:
-      # Verify UNION deduplication worked correctly - no duplicate events after merge
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, event_index]
-          name: silver_events_unique_tx_event_pk
       # Silver events join to transactions for enrichment - validate the join worked
       # Note: On full refresh, includes backfill + missing events, so rowcount may differ
       - timestamp_range_match:

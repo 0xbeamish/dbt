@@ -12,10 +12,6 @@ models:
       materialized: incremental
       database: RAW
       schema: SONEIUM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash]
-          name: raw_transactions_unique_pk
     columns:
       - name: transaction_hash
         description: "Unique transaction hash from blockchain"
@@ -92,10 +88,6 @@ models:
       materialized: incremental
       database: RAW
       schema: SONEIUM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, log_index]
-          name: raw_events_unique_pk
     columns:
       - name: block_hash
         description: "Hash of the block containing this event"

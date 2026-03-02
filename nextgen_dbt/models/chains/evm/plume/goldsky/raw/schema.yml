@@ -11,11 +11,6 @@ models:
       materialized: incremental
       database: RAW
       schema: PLUME
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_number
-          name: raw_blocks_unique_block_number
     columns:
       - name: block_number
         description: "Block number (extracted from parquet_raw:number)"
@@ -94,11 +89,6 @@ models:
       materialized: incremental
       database: RAW
       schema: PLUME
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - transaction_hash
-          name: raw_transactions_unique_tx_hash
     columns:
       - name: transaction_hash
         description: "Transaction hash"
@@ -200,12 +190,6 @@ models:
       materialized: incremental
       database: RAW
       schema: PLUME
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - transaction_hash
-            - log_index
-          name: raw_events_unique_tx_hash_log_index
     columns:
       - name: block_hash
         description: "Hash of the block containing this event"

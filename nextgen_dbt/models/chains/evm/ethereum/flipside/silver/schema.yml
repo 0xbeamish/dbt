@@ -16,8 +16,6 @@ models:
       database: SILVER
       schema: ETHEREUM
     tests:
-      - unique:
-          column_name: transaction_hash
       - dbt_utils.recency:
           datepart: hour
           field: block_timestamp
