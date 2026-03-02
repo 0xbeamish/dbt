@@ -120,8 +120,19 @@ jobs:
       - name: Trigger gokustats-back-end data workflow
         env:
           GH_TOKEN: ${{ secrets.GOKUSTATS_REPO_PAT }}
+          HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main
+          PR_NUM=$(echo "$HEAD_COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
+          if [ -n "$PR_NUM" ]; then
+            gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main -f dbt_pr="$PR_NUM"
+            echo "Triggered gokustats data workflow with dbt PR #$PR_NUM"
+          else
+            gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main
+            echo "Triggered gokustats data workflow (no PR number found)"
+          fi
+          sleep 5
+          RUN_URL=$(gh run list --workflow=data.yml --repo artemis-xyz/gokustats-back-end --limit 1 --json url --jq '.[0].url')
+          echo "Run URL: $RUN_URL"
 
   generate-catalog:
     # Runs in parallel with trigger-gokustats after docs are built.
