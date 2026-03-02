@@ -40,9 +40,9 @@ chain_assignment as (
 -- Apply hex conversions once for reuse in output columns, computed metrics, and hash
 converted_blocks as (
     select
-        -- Pass through raw columns (use exact parquet field names from RAW layer)
-        rb.block_number,
-        rb.block_hash,
+        -- Rename from Goldsky parquet field names to standard schema
+        rb.number as block_number,
+        rb.hash as block_hash,
         rb.block_timestamp,
         rb.transaction_count,
         rb.miner,
@@ -51,7 +51,7 @@ converted_blocks as (
         rb.sha3_uncles,
         rb.state_root,
         rb.transactions_root,
-        rb.receipts_root,
+        -- receipts_root not in Codex Goldsky parquet (verified via OBJECT_KEYS)
         rb.withdrawals_root,
         rb.logs_bloom,
         rb.id,  -- Goldsky internal ID (used as source_unique_id)
@@ -82,7 +82,7 @@ select
     cb.gas_used_converted as gas_used,
     cb.gas_limit_converted as gas_limit,
     cb.base_fee_per_gas_converted as base_fee_per_gas,  -- EIP-1559 (available in Codex parquet)
-    cb.receipts_root::varchar(16777216) as receipts_root,  -- Available in Codex parquet (unlike Ink which NULL-pads)
+    null::varchar(16777216) as receipts_root,  -- Not available in Codex Goldsky parquet (NULL-padded)
     cb.state_root::varchar(16777216) as state_root,
     cb.transactions_root::varchar(16777216) as transactions_root,
     -- Computed metrics: uses pre-converted values (single source of truth)

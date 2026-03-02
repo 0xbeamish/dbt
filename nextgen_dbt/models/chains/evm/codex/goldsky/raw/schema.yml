@@ -119,13 +119,13 @@ models:
       database: RAW
       schema: CODEX
     columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: number
+        description: "Sequential counter representing the position of a block (Codex Goldsky parquet field name)"
         data_type: number(38,0)
         tests:
           - not_null:
               name: raw_blocks_block_number_not_null
-      - name: block_hash
+      - name: hash
         description: "Hash of this block as provided by Goldsky (not lowercased in RAW)"
         data_type: varchar(16777216)
       - name: block_timestamp
@@ -171,9 +171,7 @@ models:
       - name: transactions_root
         description: "Root hash of the transactions trie for this block"
         data_type: varchar(16777216)
-      - name: receipts_root
-        description: "Root hash of the receipts trie for this block"
-        data_type: varchar(16777216)
+      # REMOVED: receipts_root — not present in Codex Goldsky parquet (verified via OBJECT_KEYS)
       - name: sha3_uncles
         description: "SHA3 hash of the uncle blocks list"
         data_type: varchar(16777216)

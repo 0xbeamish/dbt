@@ -18,7 +18,7 @@
 
 -- Gold layer: Consumer-facing slim transactions
 -- Passes through additional_chain_metadata VARIANT for downstream analytics
--- Column schema: {{ gold_columns('evm', 'transactions') }}
+-- Column schema: gold_columns('evm', 'transactions')
 
 
 with bronze_transactions as (

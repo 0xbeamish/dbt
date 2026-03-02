@@ -17,14 +17,7 @@
 ) }}
 
 -- Gold layer: Consumer-facing slim transactions (24 columns)
--- Passes through additional_chain_metadata VARIANT for downstream analytics
--- Drops pipeline metadata, precision variants, signature fields, and niche gas fields
--- Column schema: {{ gold_columns('evm', 'transactions') }} — 24 columns
--- Core (15): block_number through artemis_chain_id
--- Extended (5): tx_type through value_precise_raw
--- Chain metadata (1): additional_chain_metadata VARIANT
--- Calldata (1): input_data
--- Operational (2): ingested_at, source_row_hash
+-- Column schema: gold_columns('evm', 'transactions')
 
 
 with bronze_transactions as (

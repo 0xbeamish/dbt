@@ -3,10 +3,10 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key=["block_number"],
+    unique_key=["number"],
     incremental_strategy="merge",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
-    merge_exclude_columns=["block_number", "ingested_at"],
+    merge_exclude_columns=["number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_CODEX_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CODEX_SMALL', 'NEXTGEN_CODEX_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -24,8 +24,10 @@
 
 with source_data as (
     select
-        parquet_raw:block_number::number(38,0) as block_number,
-        parquet_raw:block_hash::varchar(16777216) as block_hash,
+        -- NOTE: Codex parquet uses 'number' and 'hash' (not 'block_number', 'block_hash')
+        -- Renames happen in Bronze layer per RAW conventions
+        parquet_raw:number::number(38,0) as number,
+        parquet_raw:hash::varchar(16777216) as hash,
         parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
         parquet_raw:parent_hash::varchar(16777216) as parent_hash,
         parquet_raw:nonce::varchar(16777216) as nonce,
@@ -39,7 +41,7 @@ with source_data as (
         parquet_raw:base_fee_per_gas::varchar(16777216) as base_fee_per_gas,
         parquet_raw:state_root::varchar(16777216) as state_root,
         parquet_raw:transactions_root::varchar(16777216) as transactions_root,
-        parquet_raw:receipts_root::varchar(16777216) as receipts_root,
+        -- NOTE: receipts_root not present in Codex Goldsky parquet (verified via OBJECT_KEYS)
         parquet_raw:sha3_uncles::varchar(16777216) as sha3_uncles,
         parquet_raw:withdrawals_root::varchar(16777216) as withdrawals_root,
         parquet_raw:logs_bloom::varchar(16777216) as logs_bloom,
@@ -56,4 +58,4 @@ where {{ build_date_cte_filter(
     date_column='block_timestamp',
     lookback_days=lookback_days
 ) }}
-qualify row_number() over (partition by block_number order by block_timestamp desc) = 1
+qualify row_number() over (partition by number order by block_timestamp desc) = 1
