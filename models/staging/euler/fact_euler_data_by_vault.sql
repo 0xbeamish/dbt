@@ -16,6 +16,7 @@ with base as (
                 ref('fact_euler_bsc_rpc_data'),
                 ref('fact_euler_ethereum_rpc_data'),
                 ref('fact_euler_linea_rpc_data'),
+                ref('fact_euler_monad_rpc_data'),
                 ref('fact_euler_plasma_rpc_data'),
                 ref('fact_euler_sonic_rpc_data'),
                 ref('fact_euler_unichain_rpc_data'),

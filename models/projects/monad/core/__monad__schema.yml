@@ -32,6 +32,10 @@ column_definitions:
     name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"
 
+  chain_tvl: &chain_tvl
+    name: chain_tvl
+    description: "The total value locked on a chain"
+
   chain_dau: &chain_dau
     name: chain_dau
     description: "Daily unique users on a chain"
@@ -51,6 +55,10 @@ column_definitions:
   chain_wau: &chain_wau
     name: chain_wau
     description: "Weekly unique users on a chain"
+
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
 
   dau_over_100_balance: &dau_over_100_balance
     name: dau_over_100_balance
@@ -79,6 +87,10 @@ column_definitions:
     description: "The market cap of a token in USD"
     tags:
       - artemis_gaap
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
 
   new_users: &new_users
     name: new_users
@@ -120,9 +132,7 @@ column_definitions:
 
   price: &price
     name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
+    description: "Price of the asset in USD"
 
   returning_users: &returning_users
     name: returning_users
@@ -186,11 +196,17 @@ column_definitions:
     tags:
       - artemis_gaap
 
+  tvl: &tvl
+    name: tvl
+    description: "The total value locked"
+
 models:
   - name: ez_monad_stablecoin_metrics_by_address_with_labels
     description: "This table stores metrics for the MONAD protocol"
     columns:
       - *artemis_stablecoin_transfer_volume
+      - *created_on
+      - *modified_on
       - *p2p_stablecoin_transfer_volume
       - *stablecoin_transfer_volume
     tests:
@@ -217,16 +233,19 @@ models:
       - *artemis_stablecoin_txns
       - *chain_avg_txn_fee
       - *chain_dau
+      - *chain_tvl
       - *chain_mau
       - *chain_median_txn_fee
       - *chain_txns
       - *chain_wau
+      - *created_on
       - *dau_over_100_balance
       - *fdmc
       - *fees
       - *high_sleep_users
       - *low_sleep_users
       - *market_cap
+      - *modified_on
       - *new_users
       - *non_sybil_users
       - *p2p_stablecoin_dau
@@ -246,6 +265,7 @@ models:
       - *token_turnover_circulating
       - *token_turnover_fdv
       - *token_volume
+      - *tvl
     tests:
       - not_null:
           column_name: date

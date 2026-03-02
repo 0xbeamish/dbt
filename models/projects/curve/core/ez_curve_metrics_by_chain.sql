@@ -42,6 +42,7 @@ with trading_volume_by_pool as (
                 ref("fact_curve_arbitrum_tvl_by_pool"),
                 ref("fact_curve_avalanche_tvl_by_pool"),
                 ref("fact_curve_ethereum_tvl_by_pool"),
+                ref("fact_curve_monad_tvl_by_pool"),
                 ref("fact_curve_optimism_tvl_by_pool"),
                 ref("fact_curve_polygon_tvl_by_pool"),
             ],

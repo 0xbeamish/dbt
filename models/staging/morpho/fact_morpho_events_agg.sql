@@ -22,6 +22,7 @@ with agg as (
                 ref("fact_morpho_plasma_events_agg"),
                 ref("fact_morpho_plume_events_agg"),
                 ref("fact_morpho_worldchain_events_agg"),
+                ref("fact_morpho_monad_events_agg"),
             ]
         )
     }}

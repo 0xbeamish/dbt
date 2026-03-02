@@ -11,7 +11,7 @@
         merge_update_columns=var("backfill_columns", []),
         merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
         full_refresh=var("full_refresh", false),
-        tags=["ez_metrics", "ai_agent_enabled"],
+        tags=["chain_ez_metrics", "ai_agent_enabled"],
     )
 }}
 
@@ -35,6 +35,7 @@ WITH
         FROM {{ ref("fact_monad_revenue") }}
     )
     , market_data AS ({{ get_coingecko_metrics("monad") }})
+    , chain_tvl AS ({{ get_artemis_tvl_for_chain("monad") }})
 
 SELECT 
     date_spine.date
@@ -45,6 +46,10 @@ SELECT
     , market_data.market_cap
     , market_data.fdmc
     , market_data.token_volume
+
+    -- TVL Data
+    , chain_tvl.chain_tvl
+    , chain_tvl.chain_tvl AS tvl
 
     -- Usage Data
     , fundamental_data.dau AS chain_dau
@@ -101,6 +106,7 @@ LEFT JOIN market_data USING (date)
 LEFT JOIN rolling_metrics USING (date)
 LEFT JOIN stablecoin_data USING (date)
 LEFT JOIN revenue_data USING (date)
+LEFT JOIN chain_tvl USING (date)
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < to_date(SYSDATE())

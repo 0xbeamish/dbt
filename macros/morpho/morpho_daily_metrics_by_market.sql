@@ -1,6 +1,6 @@
 {% macro morpho_daily_metrics_by_market(chain, protocol_name) %}
 
-{% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'plume', 'worldchain'] %}
+{% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'plume', 'worldchain', 'monad'] %}
 
 with prices_daily as (
      {% if chain == 'bsc' %}

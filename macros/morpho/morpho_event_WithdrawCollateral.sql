@@ -1,6 +1,6 @@
 {% macro morpho_event_WithdrawCollateral(chain, morpho_blue_contract, protocol_name) %}
 
-{% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'worldchain','plume'] %}
+{% set no_pendle_chains = ['katana', 'polygon', 'unichain', 'worldchain', 'plume', 'monad'] %}
 
 {% if chain not in no_pendle_chains %}
 WITH pendle_assets AS (

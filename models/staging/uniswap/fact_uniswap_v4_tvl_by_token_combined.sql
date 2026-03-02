@@ -14,6 +14,7 @@ with unioned_tvl as (
             ref('fact_uniswap_v4_base_tvl_by_token'),
             ref('fact_uniswap_v4_bsc_tvl_by_token'),
             ref('fact_uniswap_v4_ethereum_tvl_by_token'),
+            ref('fact_uniswap_v4_monad_tvl_by_token'),
             ref('fact_uniswap_v4_optimism_tvl_by_token'),
             ref('fact_uniswap_v4_polygon_tvl_by_token'),
         ]

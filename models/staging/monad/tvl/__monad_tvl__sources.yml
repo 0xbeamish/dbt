@@ -1,0 +1,13 @@
+# Monad TVL sources from Dagster RPC scrapers
+# Schema is PROD_LANDING because all landing tables are stored in LANDING_DATABASE.PROD_LANDING
+# Tables contain JSON data that is flattened in the fact models
+sources:
+  - name: PROD_LANDING
+    description: "Landing zone for raw RPC scraper data from Dagster"
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: RAW_MONAD_CURVANCE_TVL
+        description: "Curvance TVL data from Monad RPC scraper. Schema: ctoken_address, underlying_token, tvl_native (available_liquidity = deposits - borrowed), date, block_number"
+      - name: RAW_MONAD_GEARBOX_TVL
+        description: "Gearbox TVL data from Monad RPC scraper. Schema: pool_address, underlying_token, tvl_native (available_liquidity = deposits - borrowed), date, block_number"
