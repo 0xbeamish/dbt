@@ -42,8 +42,8 @@ with aggregated as (
     from qualified_sellers
     group by 1, 2
 )
-, cumulative_sellers as (
-    -- Running total of unique sellers over time within each version (one row per date + version)
+, cumulative_sellers_calc as (
+    -- Running total of unique sellers over time within each version
     select
         date
         , fraud_flag
@@ -68,30 +68,51 @@ with aggregated as (
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
-    where date_spine.date between '2025-05-01' and to_date(sysdate())
+    where date_spine.date >= '2025-05-01'
+        and date_spine.date < to_date(sysdate())
+)
+, all_versions as (
+    -- Get all versions (fraud_flag values) with their first activity date
+    select
+        fraud_flag
+        , MIN(date) as first_date
+    from aggregated
+    group by 1
+)
+, date_version_spine as (
+    -- Create a row for every date × version combination (starting from each version's first activity)
+    select
+        date_spine.date
+        , all_versions.fraud_flag
+    from date_spine
+    cross join all_versions
+    where date_spine.date >= all_versions.first_date
+        and date_spine.date < to_date(sysdate())
 )
 
 select
-    date_spine.date
+    dvs.date
     , CASE
-        WHEN aggregated.fraud_flag = 1 THEN 'Gamed'
-        WHEN aggregated.fraud_flag = 0 THEN 'Real'
-        ELSE NULL
+        WHEN dvs.fraud_flag = 1 THEN 'Gamed'
+        WHEN dvs.fraud_flag = 0 THEN 'Real'
+        ELSE 'Unknown'
       END AS version
     , COALESCE(aggregated.txns, 0) as txns
     , COALESCE(aggregated.volume, 0) as volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
-    , COALESCE(active_sellers.active_sellers, 0) AS sellers  -- Unique sellers active on a given day (>2 txns, >=2 unique buyers)
-    , COALESCE(cumulative_sellers.cumulative_sellers, LAG(cumulative_sellers.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY COALESCE(cumulative_sellers.fraud_flag, aggregated.fraud_flag) ORDER BY date_spine.date)) AS cumulative_sellers
-from date_spine
+    , COALESCE(active_sellers.active_sellers, 0) AS sellers
+    , COALESCE(
+        cumulative_sellers_calc.cumulative_sellers,
+        LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dvs.fraud_flag ORDER BY dvs.date),
+        0
+      ) AS cumulative_sellers
+from date_version_spine dvs
 left join aggregated
-    on date_spine.date = aggregated.date
+    on dvs.date = aggregated.date
+    and dvs.fraud_flag = aggregated.fraud_flag
 left join active_sellers
-    on date_spine.date = active_sellers.date
-    and aggregated.fraud_flag = active_sellers.fraud_flag
-left join cumulative_sellers
-    on date_spine.date = cumulative_sellers.date
-    and aggregated.fraud_flag = cumulative_sellers.fraud_flag
-where aggregated.fraud_flag is not null
-    and date_spine.date < to_date(sysdate())
-order by date desc, version asc
+    on dvs.date = active_sellers.date
+    and dvs.fraud_flag = active_sellers.fraud_flag
+left join cumulative_sellers_calc
+    on dvs.date = cumulative_sellers_calc.date
+    and dvs.fraud_flag = cumulative_sellers_calc.fraud_flag

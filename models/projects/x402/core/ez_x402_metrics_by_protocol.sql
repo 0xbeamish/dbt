@@ -46,8 +46,8 @@ with aggregated as (
     from qualified_sellers
     group by 1, 2
 )
-, cumulative_sellers as (
-    -- Running total of unique sellers over time within each protocol (one row per date + protocol)
+, cumulative_sellers_calc as (
+    -- Running total of unique sellers over time within each protocol
     select
         date
         , facilitator_name
@@ -72,14 +72,33 @@ with aggregated as (
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
-    where date_spine.date between '2025-05-01' and to_date(sysdate())
+    where date_spine.date >= '2025-05-01'
+        and date_spine.date < to_date(sysdate())
+)
+, all_protocols as (
+    -- Get all protocols with their first activity date
+    select
+        facilitator_name
+        , MIN(date) as first_date
+    from aggregated
+    group by 1
+)
+, date_protocol_spine as (
+    -- Create a row for every date × protocol combination (starting from each protocol's first activity)
+    select
+        date_spine.date
+        , all_protocols.facilitator_name
+    from date_spine
+    cross join all_protocols
+    where date_spine.date >= all_protocols.first_date
+        and date_spine.date < to_date(sysdate())
 )
 
 select
-    date_spine.date
-    , INITCAP(aggregated.facilitator_name) as protocol
-    , aggregated.txns
-    , aggregated.volume
+    dps.date
+    , INITCAP(dps.facilitator_name) as protocol
+    , COALESCE(aggregated.txns, 0) as txns
+    , COALESCE(aggregated.volume, 0) as volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
     , COALESCE(aggregated.real_txns, 0) AS real_txns
     , COALESCE(aggregated.gamed_txns, 0) AS gamed_txns
@@ -87,16 +106,19 @@ select
     , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
-    , COALESCE(active_sellers.active_sellers, 0) AS sellers  -- Unique sellers active on a given day (>2 real txns, >=2 unique buyers)
-    , COALESCE(cumulative_sellers.cumulative_sellers, LAG(cumulative_sellers.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY COALESCE(cumulative_sellers.facilitator_name, aggregated.facilitator_name) ORDER BY date_spine.date)) AS cumulative_sellers
-from date_spine
+    , COALESCE(active_sellers.active_sellers, 0) AS sellers
+    , COALESCE(
+        cumulative_sellers_calc.cumulative_sellers,
+        LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dps.facilitator_name ORDER BY dps.date),
+        0
+      ) AS cumulative_sellers
+from date_protocol_spine dps
 left join aggregated
-    on date_spine.date = aggregated.date
+    on dps.date = aggregated.date
+    and dps.facilitator_name = aggregated.facilitator_name
 left join active_sellers
-    on date_spine.date = active_sellers.date
-    and aggregated.facilitator_name = active_sellers.facilitator_name
-left join cumulative_sellers
-    on date_spine.date = cumulative_sellers.date
-    and aggregated.facilitator_name = cumulative_sellers.facilitator_name
-where aggregated.facilitator_name is not null
-    and date_spine.date < to_date(sysdate())
+    on dps.date = active_sellers.date
+    and dps.facilitator_name = active_sellers.facilitator_name
+left join cumulative_sellers_calc
+    on dps.date = cumulative_sellers_calc.date
+    and dps.facilitator_name = cumulative_sellers_calc.facilitator_name

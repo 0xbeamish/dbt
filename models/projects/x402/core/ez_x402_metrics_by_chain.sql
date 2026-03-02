@@ -46,8 +46,8 @@ with aggregated as (
     from qualified_sellers
     group by 1, 2
 )
-, cumulative_sellers as (
-    -- Running total of unique sellers over time within each chain (one row per date + chain)
+, cumulative_sellers_calc as (
+    -- Running total of unique sellers over time within each chain
     select
         date
         , chain
@@ -72,12 +72,31 @@ with aggregated as (
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
-    where date_spine.date between '2025-05-01' and to_date(sysdate())
+    where date_spine.date >= '2025-05-01'
+        and date_spine.date < to_date(sysdate())
+)
+, all_chains as (
+    -- Get all chains with their first activity date
+    select
+        chain
+        , MIN(date) as first_date
+    from aggregated
+    group by 1
+)
+, date_chain_spine as (
+    -- Create a row for every date × chain combination (starting from each chain's first activity)
+    select
+        date_spine.date
+        , all_chains.chain
+    from date_spine
+    cross join all_chains
+    where date_spine.date >= all_chains.first_date
+        and date_spine.date < to_date(sysdate())
 )
 
 select
-    date_spine.date
-    , aggregated.chain
+    dcs.date
+    , dcs.chain
     , COALESCE(aggregated.txns, 0) as txns
     , COALESCE(aggregated.volume, 0) as volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
@@ -87,16 +106,19 @@ select
     , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
-    , COALESCE(active_sellers.active_sellers, 0) AS sellers  -- Unique sellers active on a given day (>2 real txns, >=2 unique buyers)
-    , COALESCE(cumulative_sellers.cumulative_sellers, LAG(cumulative_sellers.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY COALESCE(cumulative_sellers.chain, aggregated.chain) ORDER BY date_spine.date)) AS cumulative_sellers
-from date_spine
+    , COALESCE(active_sellers.active_sellers, 0) AS sellers
+    , COALESCE(
+        cumulative_sellers_calc.cumulative_sellers,
+        LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dcs.chain ORDER BY dcs.date),
+        0
+      ) AS cumulative_sellers
+from date_chain_spine dcs
 left join aggregated
-    on date_spine.date = aggregated.date
+    on dcs.date = aggregated.date
+    and dcs.chain = aggregated.chain
 left join active_sellers
-    on date_spine.date = active_sellers.date
-    and aggregated.chain = active_sellers.chain
-left join cumulative_sellers
-    on date_spine.date = cumulative_sellers.date
-    and aggregated.chain = cumulative_sellers.chain
-where aggregated.chain is not null
-    and date_spine.date < to_date(sysdate())
+    on dcs.date = active_sellers.date
+    and dcs.chain = active_sellers.chain
+left join cumulative_sellers_calc
+    on dcs.date = cumulative_sellers_calc.date
+    and dcs.chain = cumulative_sellers_calc.chain

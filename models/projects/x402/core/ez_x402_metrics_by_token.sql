@@ -21,6 +21,7 @@ with aggregated as (
         , SUM(real_volume) AS real_volume
         , SUM(gamed_volume) AS gamed_volume
     from {{ ref('fact_x402_agg_txns') }}
+    where token_symbol ilike 'usdc'  -- Only USDC for now, other tokens to be added later
     group by 1, 2, 3
 )
 , qualified_sellers AS (
@@ -34,6 +35,7 @@ with aggregated as (
     FROM {{ ref('fact_x402_all_txns') }}
     WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
         AND fraud_flag = 0  -- Only count real (non-gamed) transactions
+        AND token_symbol ilike 'usdc'  -- Only USDC for now
     GROUP BY 1, 2, 3
     HAVING COUNT(*) > 2  -- More than 2 real transactions
         AND COUNT(DISTINCT buyer_address) >= 2  -- At least 2 unique buyers
@@ -47,8 +49,8 @@ with aggregated as (
     FROM qualified_sellers
     GROUP BY 1, 2
 )
-, cumulative_sellers AS (
-    -- Running total of unique sellers over time within each token (one row per date + token)
+, cumulative_sellers_calc AS (
+    -- Running total of unique sellers over time within each token
     SELECT
         date
         , token_address
@@ -73,15 +75,36 @@ with aggregated as (
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
-    where date_spine.date between '2025-05-01' and to_date(sysdate())
+    where date_spine.date >= '2025-05-01'
+        and date_spine.date < to_date(sysdate())
+)
+, all_tokens as (
+    -- Get all tokens with their first activity date and symbol
+    select
+        token_address
+        , MAX(token_symbol) as token_symbol  -- Use MAX to get a consistent symbol
+        , MIN(date) as first_date
+    from aggregated
+    group by 1
+)
+, date_token_spine as (
+    -- Create a row for every date × token combination (starting from each token's first activity)
+    select
+        date_spine.date
+        , all_tokens.token_address
+        , all_tokens.token_symbol
+    from date_spine
+    cross join all_tokens
+    where date_spine.date >= all_tokens.first_date
+        and date_spine.date < to_date(sysdate())
 )
 
 select
-    date_spine.date
-    , aggregated.token_address as contract_address
-    , aggregated.token_symbol as token
-    , aggregated.txns
-    , aggregated.volume
+    dts.date
+    , dts.token_address as contract_address
+    , dts.token_symbol as token
+    , COALESCE(aggregated.txns, 0) as txns
+    , COALESCE(aggregated.volume, 0) as volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.volume, 0) / aggregated.txns ELSE 0 END AS avg_txn_size
     , COALESCE(aggregated.real_txns, 0) AS real_txns
     , COALESCE(aggregated.gamed_txns, 0) AS gamed_txns
@@ -89,17 +112,19 @@ select
     , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
-    , COALESCE(active_sellers.active_sellers, 0) AS sellers  -- Unique sellers active on a given day (>2 real txns, >=2 unique buyers)
-    , COALESCE(cumulative_sellers.cumulative_sellers, LAG(cumulative_sellers.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY COALESCE(cumulative_sellers.token_address, aggregated.token_address) ORDER BY date_spine.date)) AS cumulative_sellers
-from date_spine
+    , COALESCE(active_sellers.active_sellers, 0) AS sellers
+    , COALESCE(
+        cumulative_sellers_calc.cumulative_sellers,
+        LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dts.token_address ORDER BY dts.date),
+        0
+      ) AS cumulative_sellers
+from date_token_spine dts
 left join aggregated
-    on date_spine.date = aggregated.date
+    on dts.date = aggregated.date
+    and dts.token_address = aggregated.token_address
 left join active_sellers
-    on date_spine.date = active_sellers.date
-    and aggregated.token_address = active_sellers.token_address
-left join cumulative_sellers
-    on date_spine.date = cumulative_sellers.date
-    and aggregated.token_address = cumulative_sellers.token_address
-where aggregated.token_address is not null
-    and date_spine.date < to_date(sysdate())
-    and {{ filter_null_metrics(['aggregated']) }}
+    on dts.date = active_sellers.date
+    and dts.token_address = active_sellers.token_address
+left join cumulative_sellers_calc
+    on dts.date = cumulative_sellers_calc.date
+    and dts.token_address = cumulative_sellers_calc.token_address

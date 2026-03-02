@@ -19,6 +19,8 @@ column_definitions:
   cumulative_sellers: &cumulative_sellers
     name: cumulative_sellers
     description: "Running total of unique qualified sellers over time. Counts the first appearance of each seller and accumulates."
+    tests:
+      - not_null
 
 models:
   - name: ez_x402_metrics
