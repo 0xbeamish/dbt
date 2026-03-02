@@ -220,6 +220,66 @@ models:
               +database: GOLD
               +schema: ARBITRUM
               +materialized: incremental
+        # Avalanche via Flipside
+        avalanche:
+          +group: avalanche
+          flipside:
+            raw:
+              +database: RAW
+              +schema: AVALANCHE
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: AVALANCHE
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: AVALANCHE
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: AVALANCHE
+              +materialized: incremental
+        # BSC via Flipside
+        bsc:
+          +group: bsc
+          flipside:
+            raw:
+              +database: RAW
+              +schema: BSC
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: BSC
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: BSC
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: BSC
+              +materialized: incremental
+        # Polygon via Flipside
+        polygon:
+          +group: polygon
+          flipside:
+            raw:
+              +database: RAW
+              +schema: POLYGON
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: POLYGON
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: POLYGON
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: POLYGON
+              +materialized: incremental
         # Berachain via Goldsky — DISABLED: Models not yet deployed to production.
         berachain:
           +enabled: false
@@ -423,6 +483,66 @@ models:
             gold:
               +database: GOLD
               +schema: CELO
+              +materialized: incremental
+        # Plasma via Goldsky
+        plasma:
+          +group: plasma
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: PLASMA
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: PLASMA
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: PLASMA
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: PLASMA
+              +materialized: incremental
+        # Plume via Goldsky
+        plume:
+          +group: plume
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: PLUME
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: PLUME
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: PLUME
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: PLUME
+              +materialized: incremental
+        # Worldchain via Goldsky
+        worldchain:
+          +group: worldchain
+          goldsky:
+            raw:
+              +database: RAW
+              +schema: WORLDCHAIN
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: WORLDCHAIN
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: WORLDCHAIN
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: WORLDCHAIN
               +materialized: incremental
         # Gnosis via Flipside — DISABLED: Flipside dropped Gnosis data source (rugpulled).
         # Pipeline validated but cannot run without upstream data. Must find alternative provider.
