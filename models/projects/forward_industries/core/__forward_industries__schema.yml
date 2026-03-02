@@ -104,6 +104,26 @@ column_definitions:
     name: eq_warrants
     description: "The total value of warrants in USD"
 
+  eq_tokens_purchased: &eq_tokens_purchased
+    name: eq_tokens_purchased
+    description: "The number of tokens acquired on this date (positive for purchases, zero otherwise)"
+
+  eq_total_cost_basis: &eq_total_cost_basis
+    name: eq_total_cost_basis
+    description: "The cumulative cost basis of all token acquisitions in USD (contributed capital at $0, purchases at market or custom price)"
+
+  eq_avg_cost_basis: &eq_avg_cost_basis
+    name: eq_avg_cost_basis
+    description: "The average cost per token in USD (total cost basis / total tokens held)"
+
+  eq_unrealized_pnl: &eq_unrealized_pnl
+    name: eq_unrealized_pnl
+    description: "The unrealized profit/loss in USD (current NAV - total cost basis)"
+
+  eq_unrealized_pnl_pct: &eq_unrealized_pnl_pct
+    name: eq_unrealized_pnl_pct
+    description: "The unrealized profit/loss as a percentage of total cost basis"
+
 models:
   - name: ez_forward_industries_metrics
     description: "This table stores metrics for the FORWARD_INDUSTRIES protocol"
@@ -133,6 +153,11 @@ models:
       - *eq_token_price
       - *eq_warrant_shares
       - *eq_warrants
+      - *eq_tokens_purchased
+      - *eq_total_cost_basis
+      - *eq_avg_cost_basis
+      - *eq_unrealized_pnl
+      - *eq_unrealized_pnl_pct
     tests:
       - not_null:
           column_name: date

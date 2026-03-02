@@ -30,7 +30,7 @@ with price_data as (
         date,
         price,
         volume,
-        ln(price / lag(price) over (order by date)) as daily_return
+        ln(nullif(price, 0) / nullif(lag(price) over (order by date), 0)) as daily_return
     from price_ff
 )
 , rolling_volatility as (
