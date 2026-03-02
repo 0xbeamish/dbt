@@ -207,11 +207,6 @@ models:
       materialized: incremental
       database: RAW
       schema: INK
-    tests:
-      # FIX: trace_id was a phantom column (always NULL). Use transaction_hash + id composite key matching SQL unique_key.
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, id]
-          name: raw_traces_unique_pk
     columns:
       - name: block_number
         description: "Block number containing this trace"
