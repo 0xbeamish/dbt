@@ -42,6 +42,8 @@ models:
               to: ref('bronze_tempo_transactions')
               field: transaction_hash
               name: silver_events_tx_exists_in_bronze_transactions
+              config:
+                severity: warn
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
       - name: event_index

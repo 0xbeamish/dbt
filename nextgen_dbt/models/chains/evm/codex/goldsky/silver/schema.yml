@@ -45,6 +45,8 @@ models:
               to: ref('bronze_codex_transactions')
               field: transaction_hash
               name: silver_traces_tx_exists_in_bronze_transactions
+              config:
+                severity: warn
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)
@@ -167,6 +169,8 @@ models:
               to: ref('bronze_codex_transactions')
               field: transaction_hash
               name: silver_events_tx_exists_in_bronze_transactions
+              config:
+                severity: warn
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)

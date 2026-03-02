@@ -31,6 +31,12 @@ models:
         tests:
           - not_null:
               name: silver_events_tx_hash_not_null
+          - relationships:
+              to: ref('bronze_plume_transactions')
+              field: transaction_hash
+              name: silver_events_tx_exists_in_bronze_transactions
+              config:
+                severity: warn
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)
