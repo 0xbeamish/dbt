@@ -42,12 +42,12 @@ with date_spine as (
     from {{ ref('fact_pumpfun_buybacks') }}
 )
 , tvl as (
-    SELECT 
+    SELECT
         date,
-        SUM(TVL) as tvl
-    FROM {{ ref('fact_solana_application_tvl') }} 
-    where app = 'pumpfun'
-    group by 1
+        chain,
+        SUM(balance) as tvl
+    FROM {{ ref('fact_pumpfun_tvl_by_token') }}
+    group by 1, 2
 )
 
 
