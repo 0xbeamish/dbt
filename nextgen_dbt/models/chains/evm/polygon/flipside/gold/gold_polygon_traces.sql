@@ -9,7 +9,7 @@
     merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_POLYGON_MEDIUM',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_POLYGON_MEDIUM', 'NEXTGEN_POLYGON_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_POLYGON_MEDIUM', 'NEXTGEN_POLYGON_3XL')],
     full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="POLYGON",
