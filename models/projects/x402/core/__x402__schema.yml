@@ -12,12 +12,22 @@ column_definitions:
     name: modified_on
     description: "Timestamp when the record was last modified"
 
+  sellers: &sellers
+    name: sellers
+    description: "Count of unique qualified sellers active on a given day. Qualification criteria: more than 2 real (non-gamed) transactions AND at least 2 unique buyers."
+
+  cumulative_sellers: &cumulative_sellers
+    name: cumulative_sellers
+    description: "Running total of unique qualified sellers over time. Counts the first appearance of each seller and accumulates."
+
 models:
   - name: ez_x402_metrics
     description: "This table stores metrics for the X402 protocol"
     columns:
       - *created_on
       - *modified_on
+      - *sellers
+      - *cumulative_sellers
     tests:
       - dbt_utils.recency:
           datepart: day
@@ -34,6 +44,9 @@ models:
           description: "Ensures that the date column is not null"
           severity: error
   - name: ez_x402_metrics_by_chain
+    columns:
+      - *sellers
+      - *cumulative_sellers
     tests:
       - not_null:
           column_name: date
@@ -54,6 +67,9 @@ models:
           description: "Ensures that the chain column is not null for by_chain tables"
           severity: error
   - name: ez_x402_metrics_by_bucket
+    columns:
+      - *sellers
+      - *cumulative_sellers
     tests:
       - not_null:
           column_name: date
@@ -70,6 +86,9 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
   - name: ez_x402_metrics_by_token
+    columns:
+      - *sellers
+      - *cumulative_sellers
     tests:
       - not_null:
           column_name: date
@@ -90,6 +109,9 @@ models:
           description: "Ensures that the token column is not null for by_token tables"
           severity: error
   - name: ez_x402_metrics_by_category
+    columns:
+      - *sellers
+      - *cumulative_sellers
     tests:
       - not_null:
           column_name: date
@@ -106,6 +128,9 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
   - name: ez_x402_metrics_by_protocol
+    columns:
+      - *sellers
+      - *cumulative_sellers
     tests:
       - not_null:
           column_name: date
@@ -122,6 +147,9 @@ models:
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
           severity: error
   - name: ez_x402_metrics_by_version
+    columns:
+      - *sellers
+      - *cumulative_sellers
     tests:
       - not_null:
           column_name: date

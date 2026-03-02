@@ -36,20 +36,47 @@ WITH
         FROM {{ ref('fact_x402_agg_txns') }}
         GROUP BY 1
     )
-    , sellers AS (
+    , qualified_sellers AS (
+        -- Base CTE for sellers meeting qualification criteria:
+        --   1. More than 2 real (non-gamed) transactions on that day
+        --   2. At least 2 unique buyers (each with at least one real txn)
         SELECT
             date
-            , COUNT(DISTINCT seller_key) AS sellers
+            , ARRAY_TO_STRING(seller_address, ',') AS seller_key
+        FROM {{ ref('fact_x402_all_txns') }}
+        WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
+            AND fraud_flag = 0  -- Only count real (non-gamed) transactions
+        GROUP BY 1, 2
+        HAVING COUNT(*) > 2  -- More than 2 real transactions
+            AND COUNT(DISTINCT buyer_address) >= 2  -- At least 2 unique buyers
+    )
+    , active_sellers AS (
+        -- Count unique sellers active on each day
+        SELECT
+            date
+            , COUNT(DISTINCT seller_key) AS active_sellers
+        FROM qualified_sellers
+        GROUP BY 1
+    )
+    , cumulative_sellers AS (
+        -- Running total of unique sellers over time (one row per date)
+        SELECT
+            date
+            , SUM(new_sellers) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sellers
         FROM (
             SELECT
                 date
-                , ARRAY_TO_STRING(seller_address, ',') AS seller_key
-            FROM {{ ref('fact_x402_all_txns') }}
-            WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
-            GROUP BY 1, 2
-            HAVING COUNT(DISTINCT buyer_address) >= 2
+                , COUNT(*) AS new_sellers
+            FROM (
+                SELECT
+                    date
+                    , seller_key
+                    , ROW_NUMBER() OVER (PARTITION BY seller_key ORDER BY date) AS rn
+                FROM qualified_sellers
+            )
+            WHERE rn = 1  -- First appearance of each seller
+            GROUP BY date  -- Aggregate to one row per date
         )
-        GROUP BY 1
     )
 
 SELECT
@@ -63,7 +90,8 @@ SELECT
     , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
-    , COALESCE(sellers.sellers, 0) AS sellers
+    , COALESCE(active_sellers.active_sellers, 0) AS sellers  -- Unique sellers active on a given day (>2 real txns, >=2 unique buyers)
+    , COALESCE(cumulative_sellers.cumulative_sellers, LAG(cumulative_sellers.cumulative_sellers) IGNORE NULLS OVER (ORDER BY date_spine.date)) AS cumulative_sellers
 
     -- timestamp columns
     , sysdate() AS created_on
@@ -71,8 +99,10 @@ SELECT
 FROM date_spine
 LEFT JOIN aggregated
     ON date_spine.date = aggregated.date
-LEFT JOIN sellers
-    ON date_spine.date = sellers.date
+LEFT JOIN active_sellers
+    ON date_spine.date = active_sellers.date
+LEFT JOIN cumulative_sellers
+    ON date_spine.date = cumulative_sellers.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
