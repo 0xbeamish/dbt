@@ -47,9 +47,6 @@ models:
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
-      - name: mix_hash
-        description: "NULL - not provided by Goldsky"
-        data_type: varchar(16777216)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
         data_type: varchar(16777216)
@@ -65,21 +62,6 @@ models:
       - name: base_fee_per_gas
         description: "Base fee per gas unit in wei (EIP-1559 chains only)"
         data_type: number(38,0)
-      - name: blob_gas_used
-        description: "NULL - Berachain does not support EIP-4844 blob transactions"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "NULL - Berachain does not support EIP-4844 blob transactions"
-        data_type: number(38,0)
-      - name: difficulty
-        description: "Mining difficulty at block production time"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Array of uncle block headers (PoW only)"
-        data_type: variant
       - name: nonce
         description: "Proof-of-Work nonce value. For PoW chains, this demonstrates computational work. Post-merge Ethereum and PoS chains typically show 0x0000000000000000"
         data_type: number(38,0)
@@ -94,30 +76,6 @@ models:
         data_type: varchar(16777216)
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
-        data_type: varchar(16777216)
-      - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block (post-merge Ethereum)"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Array of validator withdrawals from beacon chain"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Merkle root of all withdrawals in the block"
-        data_type: varchar(16777216)
-      - name: requests_hash
-        description: "Hash of requests in the block"
-        data_type: varchar(16777216)
-      - name: builder_name
-        description: "NULL for Berachain (Ethereum-specific MEV builder enrichment)"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "NULL for Berachain (Ethereum-specific MEV builder enrichment)"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "NULL for Berachain (Ethereum-specific MEV builder enrichment)"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "NULL for Berachain (Ethereum-specific MEV builder enrichment)"
         data_type: varchar(16777216)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (native token burned in block)"
@@ -238,9 +196,9 @@ models:
         description: "String representation of value in smallest unit (Wei) preserving exact precision"
         data_type: varchar(16777216)
       # -- Selectively unpacked from additional_chain_metadata --
-      - name: l1_fee
-        description: "NULL for L1 chains like Berachain - unpacked from additional_chain_metadata:l1_settlement_data:l1_fee"
-        data_type: float
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema"
+        data_type: variant
       # -- Transaction calldata --
       - name: input_data
         description: "Encoded data sent with the transaction, containing function calls and parameters"

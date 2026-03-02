@@ -48,9 +48,6 @@ models:
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
       # Block Header Fields (3)
-      - name: mix_hash
-        description: "256-bit hash used in PoW mining process. Post-merge, contains prevRandao for randomness"
-        data_type: varchar(16777216)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
         data_type: varchar(16777216)
@@ -67,25 +64,6 @@ models:
       - name: base_fee_per_gas
         description: "Base fee per gas unit in wei (EIP-1559 chains only)"
         data_type: number(38,0)
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844)"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas above target (EIP-4844)"
-        data_type: number(38,0)
-      # PoW/Consensus (5)
-      - name: difficulty
-        description: "Mining difficulty at block production time"
-        data_type: number(38,0)
-      - name: total_difficulty
-        description: "Cumulative difficulty of the chain up to this block"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Array of uncle block headers (PoW only)"
-        data_type: variant
       - name: nonce
         description: "Proof-of-Work nonce value. For PoW chains, this demonstrates computational work. Post-merge Ethereum and PoS chains typically show 0x0000000000000000"
         data_type: number(38,0)
@@ -102,36 +80,10 @@ models:
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
         data_type: varchar(16777216)
-      # Post-Merge / Modern EIPs (4)
-      - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Array of validator withdrawals from beacon chain"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Merkle root of all withdrawals in the block"
-        data_type: varchar(16777216)
-      - name: requests_hash
-        description: "Hash of requests in the block (EIP-7685)"
-        data_type: varchar(16777216)
       # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "VARIANT containing chain-specific metadata. Gnosis: consensus domain with author field (xDai consensus validator who authored the block, separate from MINER)"
         data_type: variant
-      # Builder Enrichment (4)
-      - name: builder_name
-        description: "Builder name - 'Unknown' (default for non-Ethereum chains)"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Builder censorship status - 'Non-Censoring' (default for non-Ethereum chains)"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Builder entity - 'Unknown' (default for non-Ethereum chains)"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Builder category - 'Block Proposer' (default for non-Ethereum chains)"
-        data_type: varchar(16777216)
       # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (xDAI burned in block)"
@@ -231,9 +183,9 @@ models:
       - name: value_precise_raw
         description: "String representation of numeric values preserving exact precision"
         data_type: varchar(16777216)
-      - name: l1_fee
-        description: "NULL for L1 chains like Gnosis - used by L2 chains to track L1 settlement fees"
-        data_type: float
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema"
+        data_type: variant
       - name: input_data
         description: "Encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)

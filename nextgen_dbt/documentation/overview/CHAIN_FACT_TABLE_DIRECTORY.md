@@ -1,8 +1,11 @@
 # NextGen EVM Chain Fact Table Directory
 
-> Generated: 2026-03-02 | Source row counts queried from Snowflake INFORMATION_SCHEMA + COUNT(*)
+> Generated: 2026-03-02 | Source row counts from Snowflake INFORMATION_SCHEMA (Flipside/Goldsky) + COUNT(*) (Dune views)
 >
 > One row per chain:fact_type. Sorted by source row count (descending) to surface the largest jobs first.
+>
+> **Note on Dune sources**: Dune tables (kaia, sei, monad) are views in `zksync_dune` — INFORMATION_SCHEMA shows no row counts.
+> Counts were obtained via `SELECT COUNT(*)` queries and reflect the full view scan at query time.
 
 ## Column Reference
 

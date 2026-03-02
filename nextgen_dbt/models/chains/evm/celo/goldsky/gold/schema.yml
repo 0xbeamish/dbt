@@ -55,9 +55,6 @@ models:
         description: "Address of block producer (lowercased)"
         data_type: varchar(16777216)
       # Block Header Fields (3)
-      - name: mix_hash
-        description: "Mix hash (NULL-padded - not available for Celo)"
-        data_type: varchar
       - name: extra_data
         description: "Extra data included by block producer"
         data_type: varchar(16777216)
@@ -74,25 +71,6 @@ models:
       - name: base_fee_per_gas
         description: "EIP-1559 base fee per gas"
         data_type: number(38,0)
-      - name: blob_gas_used
-        description: "Blob gas used (NULL-padded - not available for Celo)"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas (NULL-padded - not available for Celo)"
-        data_type: number(38,0)
-      # PoW/Consensus (5)
-      - name: difficulty
-        description: "Block difficulty"
-        data_type: number(38,0)
-      - name: total_difficulty
-        description: "Cumulative chain difficulty"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "SHA3 hash of uncle blocks list"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Uncle blocks array (NULL-padded - not available for Celo)"
-        data_type: variant
       - name: nonce
         description: "Block nonce"
         data_type: number(38,0)
@@ -109,36 +87,10 @@ models:
       - name: logs_bloom
         description: "Bloom filter for logs"
         data_type: varchar(16777216)
-      # Post-Merge / Modern EIPs (4)
-      - name: parent_beacon_block_root
-        description: "Parent beacon block root (NULL-padded - not available for Celo)"
-        data_type: varchar
-      - name: withdrawals
-        description: "Withdrawals array (NULL-padded - not available for Celo)"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Root hash of withdrawals trie"
-        data_type: varchar(16777216)
-      - name: requests_hash
-        description: "Requests hash (NULL-padded - not available for Celo)"
-        data_type: varchar
       # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "Chain-specific metadata (null for Celo - no additional fields)"
         data_type: variant
-      # Builder Enrichment (4)
-      - name: builder_name
-        description: "Builder name (default 'Unknown' for non-Ethereum chains)"
-        data_type: varchar
-      - name: builder_censors
-        description: "Builder censorship status (default 'Non-Censoring' for non-Ethereum chains)"
-        data_type: varchar
-      - name: builder_entity
-        description: "Builder entity (default 'Unknown' for non-Ethereum chains)"
-        data_type: varchar
-      - name: builder_category
-        description: "Builder category (default 'Block Proposer' for non-Ethereum chains)"
-        data_type: varchar
       # Computed Metrics (1)
       - name: block_burn
         description: "Block burn amount (gas_used * base_fee_per_gas)"

@@ -41,9 +41,6 @@ models:
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
       # Block Header Fields (3)
-      - name: mix_hash
-        description: "256-bit hash used in PoW mining process (NULL-padded — not available in Dune)"
-        data_type: varchar(16777216)
       - name: extra_data
         description: "Arbitrary data included by block producer (NULL-padded — not available in Dune)"
         data_type: varchar(16777216)
@@ -60,25 +57,6 @@ models:
       - name: base_fee_per_gas
         description: "Base fee per gas unit in wei (EIP-1559)"
         data_type: number(38,0)
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (EIP-4844) — real data from Dune"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas above target (EIP-4844) — real data from Dune"
-        data_type: number(38,0)
-      # PoW/Consensus (5)
-      - name: difficulty
-        description: "Mining difficulty at block production time"
-        data_type: number(38,0)
-      - name: total_difficulty
-        description: "Cumulative difficulty of the chain up to and including this block"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list (NULL-padded — not available in Dune)"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Array of uncle block headers (NULL-padded — not available in Dune)"
-        data_type: variant
       - name: nonce
         description: "Block nonce converted from hex to number in Bronze"
         data_type: number(38,0)
@@ -95,36 +73,10 @@ models:
       - name: logs_bloom
         description: "2048-bit bloom filter for light clients (NULL-padded — not available in Dune)"
         data_type: varchar(16777216)
-      # Post-Merge / Modern EIPs (4)
-      - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block — real data from Dune"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Array of validator withdrawals (NULL-padded — not available in Dune)"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Merkle root of all withdrawals in the block (NULL-padded — not available in Dune)"
-        data_type: varchar(16777216)
-      - name: requests_hash
-        description: "Hash of execution layer requests (NULL-padded — not available in Dune)"
-        data_type: varchar(16777216)
       # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "Chain-specific metadata as VARIANT (NULL for Monad — no chain-specific block fields)"
         data_type: variant
-      # Builder Enrichment (4)
-      - name: builder_name
-        description: "Block builder name (default 'Unknown' — no builder lookup for Monad)"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Block builder censorship status (default 'Non-Censoring' — no builder lookup for Monad)"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Block builder entity (default 'Unknown' — no builder lookup for Monad)"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Block builder category (default 'Block Proposer' — no builder lookup for Monad)"
-        data_type: varchar(16777216)
       # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric — gas_used * base_fee_per_gas (MON burned in block)"
@@ -231,9 +183,9 @@ models:
       - name: value_precise_raw
         description: "String representation of transaction value in Wei preserving exact precision (converted from hex VALUE_BINARY to numeric string)"
         data_type: varchar(16777216)
-      - name: l1_fee
-        description: "L1 data posting fee selectively unpacked from additional_chain_metadata:l1_settlement_data:l1_fee. Always NULL for Monad (L1 chain — no l1_settlement_data domain)."
-        data_type: float
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema"
+        data_type: variant
       - name: input_data
         description: "Hex-encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)

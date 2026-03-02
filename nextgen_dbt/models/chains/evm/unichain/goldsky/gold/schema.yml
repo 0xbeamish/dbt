@@ -139,9 +139,9 @@ models:
       - name: fallback_price
         description: "Fallback price for genesis transactions - NULL for Unichain (no genesis period pricing)"
         data_type: float
-      - name: l1_fee
-        description: "L1 data availability fee in Wei for this L2 transaction (Unichain is an OP Stack L2)"
-        data_type: number(38,0)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema"
+        data_type: variant
       - name: l1_transaction_metadata
         description: "VARIANT object containing OP Stack L1 fee details"
         data_type: variant
@@ -318,9 +318,6 @@ models:
       - name: miner
         description: "Address of the block producer (normalized to lowercase)"
         data_type: varchar(16777216)
-      - name: mix_hash
-        description: "Mix hash - NULL (not provided by Goldsky)"
-        data_type: varchar(16777216)
       - name: extra_data
         description: "Extra data field included by the block producer"
         data_type: varchar(16777216)
@@ -336,21 +333,6 @@ models:
       - name: base_fee_per_gas
         description: "EIP-1559 base fee per gas unit in Wei"
         data_type: number(38,0)
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions - NULL for Unichain (not provided by Goldsky)"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas above target - NULL for Unichain (not provided by Goldsky)"
-        data_type: number(38,0)
-      - name: difficulty
-        description: "Block difficulty"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "SHA3 hash of the uncle blocks list"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Array of uncle block data - NULL (not provided by Goldsky)"
-        data_type: variant
       - name: nonce
         description: "Block nonce"
         data_type: number(38,0)
@@ -365,30 +347,6 @@ models:
         data_type: varchar(16777216)
       - name: logs_bloom
         description: "Bloom filter for logs in this block"
-        data_type: varchar(16777216)
-      - name: parent_beacon_block_root
-        description: "Parent beacon block root - NULL (Ethereum-specific)"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Beacon chain withdrawals - NULL (not provided by Goldsky)"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Root hash of the withdrawals trie"
-        data_type: varchar(16777216)
-      - name: requests_hash
-        description: "Requests hash - NULL (not provided by Goldsky)"
-        data_type: varchar(16777216)
-      - name: builder_name
-        description: "Builder name - NULL (Ethereum-specific)"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Builder censorship status - NULL (Ethereum-specific)"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Builder entity - NULL (Ethereum-specific)"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Builder category - NULL (Ethereum-specific)"
         data_type: varchar(16777216)
       - name: block_burn
         description: "ETH burned in this block (gas_used * base_fee_per_gas)"

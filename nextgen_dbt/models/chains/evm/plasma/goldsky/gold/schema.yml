@@ -53,9 +53,6 @@ models:
       - name: miner
         description: "Address that produced the block (normalized to lowercase)"
       # Block Header Fields (3)
-      - name: mix_hash
-        description: "Proof-of-work hash (NULL-padded - not available for Plasma)"
-        data_type: varchar(16777216)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
       - name: parent_hash
@@ -67,23 +64,6 @@ models:
         description: "Maximum gas allowed for all transactions in this block"
       - name: base_fee_per_gas
         description: "Base fee per gas unit in Wei (EIP-1559)"
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions (NULL-padded - not available for Plasma)"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas above target (NULL-padded - not available for Plasma)"
-        data_type: number(38,0)
-      # PoW/Consensus (5)
-      - name: difficulty
-        description: "Block difficulty"
-      - name: total_difficulty
-        description: "Cumulative difficulty (NULL-padded - not available for Plasma)"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list"
-      - name: uncle_blocks
-        description: "Array of uncle blocks (NULL-padded - not available for Plasma)"
-        data_type: variant
       - name: nonce
         description: "Block nonce value"
       # State Proofs (4)
@@ -95,35 +75,10 @@ models:
         description: "Merkle root of all transactions in the block"
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
-      # Post-Merge / Modern EIPs (4)
-      - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block (NULL-padded - not available for Plasma)"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Array of validator withdrawals (NULL-padded - not available for Plasma)"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Merkle root of all withdrawals"
-      - name: requests_hash
-        description: "Hash of execution layer requests (NULL-padded - not available for Plasma)"
-        data_type: varchar(16777216)
       # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "Chain-specific metadata as VARIANT (NULL for Plasma - no chain-specific block fields)"
         data_type: variant
-      # Builder Enrichment (4)
-      - name: builder_name
-        description: "Block builder name (default 'Unknown' - no builder lookup for Plasma)"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Block builder censorship status (default 'Non-Censoring' - no builder lookup for Plasma)"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Block builder entity (default 'Unknown' - no builder lookup for Plasma)"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Block builder category (default 'Block Proposer' - no builder lookup for Plasma)"
-        data_type: varchar(16777216)
       # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (native token burned in block)"

@@ -39,9 +39,6 @@ models:
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
       # Block Header Fields (3)
-      - name: mix_hash
-        description: "256-bit hash used in consensus process"
-        data_type: varchar(16777216)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
         data_type: varchar(16777216)
@@ -58,25 +55,6 @@ models:
       - name: base_fee_per_gas
         description: "Base fee per gas unit in wei (EIP-1559)"
         data_type: number(38,0)
-      - name: blob_gas_used
-        description: "Present in schema but typically NULL for Optimism (no EIP-4844 blobs)"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Present in schema but typically NULL for Optimism (no EIP-4844 blobs)"
-        data_type: number(38,0)
-      # PoW/Consensus (5)
-      - name: difficulty
-        description: "Mining difficulty at block production time"
-        data_type: number(38,0)
-      - name: total_difficulty
-        description: "Cumulative difficulty of the chain up to this block"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Array of uncle block headers"
-        data_type: variant
       - name: nonce
         description: "Nonce value for Optimism consensus"
         data_type: number(38,0)
@@ -93,36 +71,10 @@ models:
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
         data_type: varchar(16777216)
-      # Post-Merge / Modern EIPs (4)
-      - name: parent_beacon_block_root
-        description: "Present in schema but typically NULL for Optimism (no Beacon Chain)"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Present in schema but typically NULL for Optimism (no staking withdrawals)"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Present in schema but typically NULL for Optimism (no staking withdrawals)"
-        data_type: varchar(16777216)
-      - name: requests_hash
-        description: "NULL-padded at Gold level - not available for Optimism (no Prague upgrade)"
-        data_type: varchar(16777216)
       # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "Chain-specific metadata as VARIANT (NULL for Optimism - no chain-specific block fields)"
         data_type: variant
-      # Builder Enrichment (4)
-      - name: builder_name
-        description: "Block builder name (default 'Unknown' - no builder lookup for Optimism)"
-        data_type: varchar(16777216)
-      - name: builder_censors
-        description: "Block builder censorship status (default 'Non-Censoring' - no builder lookup for Optimism)"
-        data_type: varchar(16777216)
-      - name: builder_entity
-        description: "Block builder entity (default 'Unknown' - no builder lookup for Optimism)"
-        data_type: varchar(16777216)
-      - name: builder_category
-        description: "Block builder category (default 'Block Proposer' - no builder lookup for Optimism)"
-        data_type: varchar(16777216)
       # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
@@ -224,9 +176,9 @@ models:
       - name: value_precise_raw
         description: "String representation of transaction value in Wei preserving exact precision"
         data_type: varchar(16777216)
-      - name: l1_fee
-        description: "L1 data posting fee unpacked from additional_chain_metadata. NULL for L1 chains AND L2s where L1 cost is embedded in tx_fee (Arbitrum Nitro, Linea ZK). Populated for OP Stack L2s."
-        data_type: float
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema"
+        data_type: variant
       - name: input_data
         description: "Hex-encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)

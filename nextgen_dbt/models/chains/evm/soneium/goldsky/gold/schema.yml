@@ -63,8 +63,9 @@ models:
         description: "Maximum tip per gas unit for validator (EIP-1559) in Wei"
       - name: value_precise_raw
         description: "String representation of value in Wei preserving exact precision"
-      - name: l1_fee
-        description: "L1 settlement fee unpacked from additional_chain_metadata (NULL for L1 chains)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema"
+        data_type: variant
       - name: input_data
         description: "Encoded data sent with the transaction, containing function calls and parameters"
       - name: ingested_at

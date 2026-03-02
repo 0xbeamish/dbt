@@ -127,7 +127,7 @@ models:
             raw:
               +database: RAW
               +schema: ETHEREUM
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: ETHEREUM
@@ -147,7 +147,7 @@ models:
             raw:
               +database: RAW
               +schema: KAIA
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: KAIA
@@ -167,7 +167,7 @@ models:
             raw:
               +database: RAW
               +schema: ABSTRACT
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: ABSTRACT
@@ -187,7 +187,7 @@ models:
             raw:
               +database: RAW
               +schema: HYPEREVM
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: HYPEREVM
@@ -288,7 +288,7 @@ models:
             raw:
               +database: RAW
               +schema: BERACHAIN
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: BERACHAIN
@@ -311,7 +311,7 @@ models:
             raw:
               +database: RAW
               +schema: LINEA
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: LINEA
@@ -331,7 +331,7 @@ models:
             raw:
               +database: RAW
               +schema: SONEIUM
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: SONEIUM
@@ -371,7 +371,7 @@ models:
             raw:
               +database: RAW
               +schema: SEI
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: SEI
@@ -471,7 +471,7 @@ models:
             raw:
               +database: RAW
               +schema: CELO
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: CELO
@@ -573,7 +573,7 @@ models:
             raw:
               +database: RAW
               +schema: MONAD
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: MONAD
@@ -589,7 +589,7 @@ models:
             raw:
               +database: RAW
               +schema: TEMPO
-              +materialized: view
+              +materialized: incremental
             bronze:
               +database: BRONZE
               +schema: TEMPO
