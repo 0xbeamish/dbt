@@ -53,7 +53,11 @@ with  date_spine AS (
     from {{ ref('fact_stellar_issued_supply_and_float_dbt') }}
 )
 , prices as ({{ get_coingecko_price_with_latest("stellar") }})
-, market_metrics as ( {{ get_coingecko_metrics("stellar") }} )
+, market_metrics as (
+    select *
+    from ({{ get_coingecko_metrics("stellar") }})
+    qualify row_number() over (partition by date order by date) = 1
+)
 select
     date_spine.date
     , 'stellar' as artemis_id

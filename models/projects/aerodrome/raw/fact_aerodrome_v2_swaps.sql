@@ -28,6 +28,17 @@ pool_types AS (
         END as is_stable_pool
     FROM pools
 ),
+trace_fees_dedup AS (
+    SELECT *
+    FROM {{ ref('fact_aerodrome_trace_fees') }}
+    {% if is_incremental() %}
+    WHERE block_timestamp >= (SELECT DATEADD('day', -3, MAX(BLOCK_TIMESTAMP)) FROM {{ this }})
+    {% endif %}
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY tx_hash, pool_address
+        ORDER BY trace_index DESC
+    ) = 1
+),
 swap_events AS (
     SELECT
         e.BLOCK_TIMESTAMP,
@@ -65,7 +76,7 @@ swap_events AS (
         ON LOWER(e.CONTRACT_ADDRESS) = LOWER(p.pool_address)
     LEFT JOIN pool_types f
         ON LOWER(p.pool_address) = LOWER(f.pool_address)
-    INNER JOIN {{ ref('fact_aerodrome_trace_fees') }} tf
+    INNER JOIN trace_fees_dedup tf
         ON e.TX_HASH = tf.tx_hash
         AND LOWER(e.CONTRACT_ADDRESS) = tf.pool_address
     WHERE e.EVENT_NAME ILIKE 'Swap'

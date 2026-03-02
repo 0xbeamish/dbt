@@ -5,6 +5,7 @@
         unique_key=["contract_address", "date"],
         snowflake_warehouse="SEI_LG",
         incremental_strategy="merge",
+        on_schema_change="append_new_columns",
         database="sei",
         schema="core",
         alias="ez_metrics_by_contract_v2",
@@ -53,5 +54,6 @@ select
     tm.gas,
     tm.gas_usd,
     tm.txns,
-    tm.dau
+    tm.dau,
+    null as real_users
 from txn_metrics tm

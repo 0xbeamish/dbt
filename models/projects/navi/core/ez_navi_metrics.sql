@@ -44,7 +44,9 @@ WITH
     )
 
     , market_data AS (
-        {{ get_coingecko_metrics("navi") }}
+        select *
+        from ({{ get_coingecko_metrics("navi") }})
+        qualify row_number() over (partition by date order by date) = 1
     )
 
 SELECT
