@@ -9,7 +9,7 @@
     merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_2XL')],
     full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="KAIA",
