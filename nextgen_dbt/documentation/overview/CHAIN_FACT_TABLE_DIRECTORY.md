@@ -1,6 +1,6 @@
 # NextGen EVM Chain Fact Table Directory
 
-> Generated: 2026-03-02 | Source row counts from Snowflake INFORMATION_SCHEMA (Flipside/Goldsky) + COUNT(*) (Dune views)
+> Generated: 2026-03-03 | Source row counts from Snowflake INFORMATION_SCHEMA (Flipside/Goldsky) + COUNT(*) (Dune views)
 >
 > One row per chain:fact_type. Sorted by source row count (descending) to surface the largest jobs first.
 >
@@ -28,12 +28,12 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 
 | Chain | Fact Type | Provider | Source Table | Source Rows | WH (incr) | WH (burst) | Cluster | Status |
 |-------|-----------|----------|-------------|-------------|-----------|------------|---------|--------|
-| bsc | traces | Flipside | `BSC_FLIPSIDE.CORE.FACT_TRACES` | 113.6B | MEDIUM | 2XL | **NONE** | Active |
-| polygon | traces | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_TRACES` | 78.9B | MEDIUM | 2XL | block_date | Active |
+| bsc | traces | Flipside | `BSC_FLIPSIDE.CORE.FACT_TRACES` | 113.6B | MEDIUM | 3XL | **NONE** | Active |
+| polygon | traces | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_TRACES` | 78.9B | LARGE | 3XL | block_date | Active |
 | optimism | traces | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_TRACES` | 51.5B | SMALL | XL | block_date | Active |
 | bsc | events | Flipside | `BSC_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 44.5B | MEDIUM | 2XL | block_date | Active |
 | polygon | events | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 39.0B | MEDIUM | 2XL | block_date | Active |
-| arbitrum | traces | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_TRACES` | 38.8B | MEDIUM | 2XL | block_date | Active |
+| arbitrum | traces | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_TRACES` | 38.8B | MEDIUM | 2XL | **NONE** | Active |
 | worldchain | traces | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_TRACES_PARQUET` | 30.8B | SMALL | XL | block_date | Active |
 | kaia | traces | Dune | `ZKSYNC_DUNE.KAIA.TRACES` | 25.5B | SMALL | XL | block_date | Active |
 | celo | traces | Goldsky | `LANDING_DB...RAW_CELO_TRACES_PARQUET` | 22.8B | SMALL | XL | block_date | Active |
@@ -119,15 +119,17 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 
 | Chain | In dbt_project.yml? | Enabled? | Running in Prod? |
 |-------|---------------------|----------|------------------|
-| **arbitrum** | Yes | Yes | Active |
-| **monad** | Yes | Yes | Active |
 | **abstract** | Yes | Yes | Active |
+| **arbitrum** | Yes | Yes | Active |
+| **avalanche** | Yes | Yes | Active |
 | **bsc** | Yes | Yes | Active |
 | **codex** | Yes | Yes | Active |
 | **ethereum** | Yes | Yes | Active |
 | **hyperevm** | Yes | Yes | Active |
 | **ink** | Yes | Yes | Active |
 | **kaia** | Yes | Yes | Active |
+| **monad** | Yes | Yes | Active |
+| **polygon** | Yes | Yes | Active |
 | **sei** | Yes | Yes | Active |
 | **story** | Yes | Yes | Active |
 
@@ -137,12 +139,12 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 
 ### Jobs That Likely Need Upsized Warehouses
 
-Source rows > 10B are candidates for MEDIUM/2XL (currently only arbitrum, bsc, polygon events+traces use this tier):
+Source rows > 10B are candidates for MEDIUM/2XL+ (currently arbitrum, bsc, polygon events+traces use this tier):
 
 | Chain | Fact Type | Source Rows | Current WH | Flag |
 |-------|-----------|-------------|-----------|------|
-| bsc | traces | 113.6B | MEDIUM/2XL | Already upsized |
-| polygon | traces | 78.9B | MEDIUM/2XL | Already upsized |
+| bsc | traces | 113.6B | MEDIUM/3XL | Already upsized |
+| polygon | traces | 78.9B | LARGE/3XL | Already upsized |
 | optimism | traces | 51.5B | SMALL/XL | **Consider upsizing** |
 | bsc | events | 44.5B | MEDIUM/2XL | Already upsized |
 | polygon | events | 39.0B | MEDIUM/2XL | Already upsized |
@@ -161,7 +163,7 @@ Source rows > 10B are candidates for MEDIUM/2XL (currently only arbitrum, bsc, p
 All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 
 - **Incremental runs**: Uses the `small` warehouse (SMALL or MEDIUM)
-- **Full refresh** (`--full-refresh`): Scales up to the `large` warehouse (XL or 2XL)
+- **Full refresh** (`--full-refresh`): Scales up to the `large` warehouse (XL, 2XL, or 3XL)
 - **Test mode** (`--vars '{"test_mode": true}'`): Forces SMALL regardless
 - **Override** (`--vars '{"override_warehouse": "WH_NAME"}'`): Bypasses all logic
 
@@ -191,9 +193,10 @@ All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 
 ## Anomalies
 
-1. **BSC traces** — only gold model with `cluster_by` intentionally removed (commit `3b3a76efb`)
-2. **Monad** — only chain with no Silver layer (Bronze feeds directly to Gold)
-3. **Soneium** — missing blocks and traces source parquets (only events + transactions)
-4. **Plume** — missing blocks and traces source parquets (only events + transactions at Gold)
-5. **Linea transactions** — only 806K source rows (anomalously low vs 1.5B events); likely a data issue
-6. **All chains now have `dbt_project.yml` entries** — bsc, polygon, avalanche, worldchain, plume, plasma were added in PR #3198
+1. **BSC traces** — gold model has `cluster_by` intentionally removed (commit `3b3a76efb`); Gold uses 2XL while RAW/Bronze use 3XL
+2. **Arbitrum traces** — gold model also has no `cluster_by` (same pattern as BSC)
+3. **Monad** — only chain with no Silver layer (Bronze feeds directly to Gold)
+4. **Soneium** — missing blocks and traces source parquets (only events + transactions)
+5. **Plume** — missing blocks and traces source parquets (only events + transactions at Gold)
+6. **Linea transactions** — only 806K source rows (anomalously low vs 1.5B events); likely a data issue
+7. **All chains now have `dbt_project.yml` entries** — bsc, polygon, avalanche, worldchain, plume, plasma were added in PR #3198
