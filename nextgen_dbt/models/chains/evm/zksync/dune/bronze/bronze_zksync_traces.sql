@@ -9,8 +9,8 @@
         build_date_pred_filter(lookback_days, 'block_date')
     ],
     merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
-    snowflake_warehouse='NEXTGEN_ZKSYNC_SMALL',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_SMALL', 'NEXTGEN_ZKSYNC_XL')],
+    snowflake_warehouse='NEXTGEN_ZKSYNC_MEDIUM',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_MEDIUM', 'NEXTGEN_ZKSYNC_2XL')],
     database="BRONZE",
     schema="ZKSYNC",
     group="zksync"
