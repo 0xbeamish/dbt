@@ -543,10 +543,9 @@ models:
               +database: GOLD
               +schema: WORLDCHAIN
               +materialized: incremental
-        # Gnosis via Flipside — DISABLED: Flipside dropped Gnosis data source (rugpulled).
-        # Pipeline validated but cannot run without upstream data. Must find alternative provider.
+        # Gnosis via Flipside — Source: GNOSIS_FLIPSIDE (8B traces, 7.2B events, 342M txns, 45M blocks).
         gnosis:
-          +enabled: false
+          +enabled: true
           +group: gnosis
           flipside:
             raw:

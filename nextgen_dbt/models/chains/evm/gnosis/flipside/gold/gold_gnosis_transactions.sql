@@ -13,9 +13,8 @@
     full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="GNOSIS",
-    enabled=false,
+    enabled=true,
     group="gnosis"
-    ) }}
 ) }}
 
 -- Gold layer: Consumer-facing slim transactions (24 columns)

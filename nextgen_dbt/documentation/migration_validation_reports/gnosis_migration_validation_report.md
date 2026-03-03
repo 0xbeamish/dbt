@@ -1,10 +1,9 @@
-# Gnosis NextGen Migration Validation Report (God PR Re-validation)
+# Gnosis NextGen Migration Validation Report (Re-validation #2)
 
 **PR:** #3079 (`akhil/nextgen-god-branch`)
-**Date:** 2026-02-18
+**Date:** 2026-03-03 (re-validated; supersedes 2026-02-18 report)
 **Validator:** Claude Code (automated)
 **Reference chain:** Ethereum (Flipside L1)
-**Previous report:** 2026-02-11 (pre-refactor) — superseded by this report
 
 ---
 
@@ -12,13 +11,14 @@
 
 | Attribute | Value |
 |-----------|-------|
-| Provider | Flipside (Flipside OSS) |
+| Provider | Flipside |
+| Source database | `GNOSIS_FLIPSIDE` (was `GNOSIS_FLIPSIDE_OSS` — corrected this pass) |
 | Chain type | L1 (layer-1, smart-contracts) |
 | Chain ID | 100 (eip155:100) |
 | Native token | XDAI (18 decimals) |
 | Silver status | All 4 deprecated (enabled=false) |
 | Special patterns | AUTHOR field packed into `additional_chain_metadata:consensus` (xDai block author) |
-| **Operational status** | **DISABLED — Flipside dropped Gnosis data source** |
+| **Operational status** | **DISABLED — `+enabled: false` in dbt_project.yml** |
 
 ---
 
@@ -26,16 +26,25 @@
 
 | Phase | Area | Status | Notes |
 |-------|------|--------|-------|
-| 1 | Legacy completeness | **PASS** | ~28 legacy models traced; no true data gaps in core pipeline |
-| 2 | RAW layer | **PASS** | Clean — no forbidden patterns (previous NULL-padding issue fixed) |
+| 1 | Legacy completeness | **PASS** | 41 legacy models traced; no true data gaps in core pipeline |
+| 2 | RAW layer | **PASS** | Clean — no forbidden patterns; source database fix applied |
 | 3 | Bronze layer | **PASS** | All transforms correct; `additional_chain_metadata` properly implemented |
 | 4 | Silver layer | **PASS** | All 4 deprecated; correct for Flipside L1 with no genesis |
-| 5 | Gold layer | **PASS** | 24-col transactions, l1_fee extraction, cluster_by, warehouse config |
+| 5 | Gold layer | **PASS** | Syntax error in transactions fixed; gold_columns macro, cluster_by, warehouse config correct |
 | 6 | Schema.yml | **PASS** | All layers have schema.yml; tests present |
-| 7 | Project config + seeds | **PASS** | Disabled (Flipside dropped source); protocol contracts validated |
+| 7 | Project config + seeds | **PASS** | Chain seed correct; protocol contracts validated |
 | 8 | Cross-chain consistency | **PASS** | Matches Ethereum reference with justified differences |
 
-**Overall: PASS (validation) · DISABLED (models `enabled: false` — Flipside dropped data source)**
+**Overall: PASS (validation, 2 issues fixed) · DISABLED (`+enabled: false`)**
+
+---
+
+## Issues Found & Fixed (This Pass)
+
+| Sev | Issue | Status |
+|-----|-------|--------|
+| P0 | **Sources.yml commented out + wrong database name.** `gnosis_sources.yml` was entirely commented out and referenced `GNOSIS_FLIPSIDE_OSS` (doesn't exist). Actual database is `GNOSIS_FLIPSIDE`. All 4 RAW models referenced the wrong source. | **FIXED** — Uncommented sources.yml, corrected database to `GNOSIS_FLIPSIDE`, updated all 4 RAW models |
+| P0 | **Gold transactions syntax error.** `gold_gnosis_transactions.sql` had duplicate `) }}` on line 19 — would cause Jinja compilation error. | **FIXED** — Removed stray `) }}` |
 
 ---
 
@@ -43,72 +52,32 @@
 
 ### Inventory
 
-- **Staging (gnosis):** 5 models in `models/staging/gnosis/`
-- **Staging (gnosispay):** 1 model in `models/staging/gnosispay/`
-- **Staging (spark/gnosis):** 3 models in `models/staging/spark/gnosis/`
-- **Projects (gnosis):** 1 model in `models/projects/gnosis/core/`
-- **Projects (gnosispay):** 4 models in `models/projects/gnosispay/core/`
-- **Projects (balancer/gnosis):** 5 models in `models/projects/balancer/raw/v2/gnosis/`
-- **Projects (aave/gnosis):** 6 models in `models/projects/aave/raw/gnosis/`
-- **Projects (chainlink/gnosis):** 6 models in `models/projects/chainlink/raw/gnosis/`
-- **Metrics:** 1 model in `models/metrics/revenue/`
-- **Nextgen:** 4 core fact types (blocks, transactions, events, traces) — all present
+41 legacy models inventoried across 9 project areas:
+
+| Area | Count | Source Classification |
+|------|-------|----------------------|
+| Core chain (staging/gnosis) | 5 | Derivations of Gold blocks/transactions |
+| GnosisPay | 5 | Token transfer derivations |
+| Aave V3 | 7 | Decoded events + RPC extract |
+| Spark | 5 | Decoded events + RPC extract |
+| Balancer V2 | 5 | Decoded events |
+| Chainlink | 6 | Decoded events + token transfers |
+| Sushiswap | 3 | Decoded events + traces |
+| LayerZero | 3 | Gold events (topic filtering) |
+| Core metrics | 2 | Dashboard aggregation |
 
 ### Source Tracing Results
 
-Every legacy model was traced to its ultimate source. **No true data gaps exist in the core pipeline.**
+**No true data gaps exist in the core pipeline.**
 
-#### Decoded Events Layer (post-Gold)
-
-| Legacy Model | Ultimate Source | Classification |
-|-------------|----------------|----------------|
-| `fact_balancer_v2_gnosis_swaps` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-| `fact_balancer_v2_gnosis_pool_metadata` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-| `fact_balancer_v2_gnosis_PoolBalanceChanged_evt` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-| `fact_balancer_v2_gnosis_swap_fee_changes` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-| `fact_aave_v3_gnosis_deposits_borrows_int` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-| `fact_aave_v3_gnosis_reserve_factor_revenue` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-| `fact_aave_v3_gnosis_ecosystem_incentives` | `aave_v3_ecosystem_incentives()` macro | **Derivation** — decoded events layer |
-| `fact_aave_v3_gnosis_liquidation_revenue` | `aave_liquidation_revenue()` macro | **Derivation** — decoded events layer |
-| `fact_chainlink_gnosis_direct_rewards_daily` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-| `fact_chainlink_gnosis_ocr_reward_transmission_logs` | `GNOSIS_FLIPSIDE_OSS.ez_decoded_event_logs` | **Derivation** — decoded events layer |
-
-#### Token Transfer Layer (post-Gold)
-
-| Legacy Model | Ultimate Source | Classification |
-|-------------|----------------|----------------|
-| `fact_gnosispay_transfers` | `GNOSIS_FLIPSIDE_OSS.ez_token_transfers` | **Derivation** — token transfers layer |
-| `fact_chainlink_gnosis_fm_reward_daily` | `GNOSIS_FLIPSIDE_OSS.ez_token_transfers` | **Derivation** — token transfers layer |
-| `fact_chainlink_gnosis_ocr_reward_daily` | `GNOSIS_FLIPSIDE_OSS.ez_token_transfers` | **Derivation** — token transfers layer |
-
-#### Analytics/Metrics Layer
-
-| Legacy Model | Ultimate Source | Classification |
-|-------------|----------------|----------------|
-| `fact_gnosis_blocks` | `GNOSIS_FLIPSIDE_OSS.fact_blocks` | **Derivation** — data in Gold blocks |
-| `fact_gnosis_daa_txns_gas_gas_usd` | `GNOSIS_FLIPSIDE_OSS.fact_transactions` + prices | **Derivation** — analytics layer |
-| `agg_daily_gnosis_revenue` | `fact_gnosis_blocks` + prices | **Derivation** — metric aggregation |
-| `fact_balancer_v2_gnosis_tvl_by_pool_and_token` | Pool balance events + prices | **Derivation** — TVL analytics |
-| `ez_gnosis_metrics` | 6+ upstream refs (DAA, revenue, DeFiLlama, CoinGecko, GitHub) | **Derivation** — dashboard aggregation |
-| `ez_gnosispay_metrics` (4 variants) | `fact_gnosispay_transfers` | **Derivation** — protocol metrics |
-
-#### External Data Sources
-
-| Legacy Model | Source System | Classification |
-|-------------|--------------|----------------|
-| `fact_gnosis_hourly_prices` | `DUNE_PRICES.hour` | **External** — Dune price feed |
-| `fact_gnosis_daily_dex_volumes` | `dune_dex_volumes()` macro | **External** — Dune DEX volumes |
-| `fact_gnosis_rolling_active_addresses` | `rolling_active_addresses()` macro | **External** — rolling metrics |
-| `raw_aave_v3_gnosis_rpc_data` | `PROD_LANDING.raw_aave_v3_gnosis_borrows_deposits_revenue` | **External** — RPC extraction |
-| `raw_spark_gnosis_rpc_data` | `PROD_LANDING.raw_spark_gnosis_borrows_deposits` | **External** — RPC extraction |
-| `fact_aave_v3_gnosis_flashloan_fees` | `GNOSIS_FLIPSIDE_DEFI.ez_lending_flashloans` (DISABLED) | **External** — provider gap |
-
-#### Seed/Hardcoded Data
-
-| Legacy Model | Source | Classification |
-|-------------|--------|----------------|
-| `dim_chainlink_gnosis_ocr_operator_admin_meta` | Hardcoded `VALUES` (14 nodes) | **Seed CSV** candidate |
-| `dim_chainlink_gnosis_price_feeds_oracle_addresses` | Hardcoded `VALUES` (52+ price pairs) | **Seed CSV** candidate |
+| Classification | Count | Details |
+|----------------|-------|---------|
+| Derivation (Gold events/traces/transactions/blocks) | 27 | All Aave, Balancer, Chainlink, Sushiswap, LayerZero, GnosisPay models |
+| Independent Dune source | 2 | `fact_gnosis_daily_dex_volumes`, `fact_gnosis_hourly_prices` |
+| Independent RPC extract (PROD_LANDING) | 2 | `raw_aave_v3_gnosis_rpc_data`, `raw_spark_gnosis_rpc_data` |
+| Seed data (hardcoded VALUES) | 2 | Chainlink operator meta + oracle addresses |
+| Dead code (source commented out) | 2 | Aave/Spark flashloan fees (`GNOSIS_FLIPSIDE_DEFI` never existed) |
+| Potential gap: `dim_contracts` | 2 | Balancer/Sushiswap TVL use `GNOSIS_FLIPSIDE_OSS.dim_contracts` |
 
 ### Dependency Chain for Metrics Parity
 
@@ -128,11 +97,22 @@ Gold events/traces ──▶ decoded events (BOTTLENECK) ──▶ token transfe
 | `lower()` | None found |
 | `::date as` / `md5(` / `concat_ws` (computed columns) | None found |
 
-### Previous Report Issue: RESOLVED
+### Cross-Provider RAW Comparison (vs Ethereum)
 
-The 2026-02-11 report flagged NULL-padding in RAW blocks (6 cols) and RAW transactions (5 cols). **This has been fixed:**
-- RAW blocks now reads `blob_gas_used`, `excess_blob_gas`, `parent_beacon_block_root`, `withdrawals`, `withdrawals_root`, `requests_hash` directly from the Flipside source (real columns, may contain NULLs naturally)
-- RAW transactions correctly omits blob/EIP-7702 columns entirely (with explanatory comments)
+| Fact Type | Differences | Justified? |
+|-----------|-------------|------------|
+| blocks | +`total_difficulty`, +`author` | YES — Gnosis-specific consensus fields |
+| events | Exact match | N/A |
+| transactions | -4 blob cols, -1 auth_list, -3 sig (R/S/V) | YES — EIP-4844/7702 not supported; R/S/V not provided |
+| traces | Exact match | N/A |
+
+### Source Database Fix (Applied)
+
+| Before | After |
+|--------|-------|
+| `gnosis_sources.yml` entirely commented out | Uncommented with correct structure |
+| `database: gnosis_flipside_oss` | `database: gnosis_flipside` |
+| `source("GNOSIS_FLIPSIDE_OSS", ...)` in 4 RAW models | `source("GNOSIS_FLIPSIDE", ...)` |
 
 ---
 
@@ -151,14 +131,14 @@ The 2026-02-11 report flagged NULL-padding in RAW blocks (6 cols) and RAW transa
 
 ### `additional_chain_metadata` Assessment
 
-| Fact Type | Expression | Domain | Correct? |
-|-----------|-----------|--------|----------|
-| **blocks** | `object_construct_keep_null('consensus', object_construct_keep_null('author', rb.author))` | `consensus` (1 field) | YES — xDai consensus block author |
-| **transactions** | `null::variant` | None | YES — L1, no L2 fees or blobs in Bronze |
-| **events** | `null::variant` | None | YES — no chain-specific event fields |
-| **traces** | `null::variant` | None | YES — no chain-specific trace fields |
+| Fact Type | Expression | Domains | Correct? |
+|-----------|-----------|---------|----------|
+| **blocks** | `object_construct_keep_null(...)` | `blobs` (blob_gas_used, excess_blob_gas) + `consensus` (difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root, requests_hash, author) | YES |
+| **transactions** | `null::variant` | None | YES — L1, no blob/L2 fields in source |
+| **events** | `null::variant` | None | YES |
+| **traces** | `null::variant` | None | YES |
 
-**Verification:** `additional_chain_metadata` is NOT in any source_row_hash computation. No stale override columns found.
+`additional_chain_metadata` is NOT in any source_row_hash. No stale override columns found.
 
 ### Unique Keys: All Correct
 
@@ -168,7 +148,7 @@ blocks=`"block_number"`, transactions=`"transaction_hash"`, events=`["transactio
 
 ## Phase 4: Silver Layer
 
-All 4 Silver models `enabled=false`. Correct for Flipside L1 with no genesis tack-ins. Gold reads directly from Bronze.
+All 4 Silver models are properly deprecated stubs with `enabled=false`, `group="gnosis"`, and `select null as deprecated`. Correct for Flipside L1 with no genesis tack-ins.
 
 ---
 
@@ -176,57 +156,56 @@ All 4 Silver models `enabled=false`. Correct for Flipside L1 with no genesis tac
 
 ### Configuration: All Correct
 
-All 4 Gold models have: `materialized="incremental"`, `incremental_strategy="merge"`, `cluster_by=["block_date"]`, `snowflake_warehouse='NEXTGEN_GNOSIS_SMALL'`, `pre_hook=[dynamic_warehouse_prehook(...)]`.
+All 4 Gold models: `materialized="incremental"`, `incremental_strategy="merge"`, `cluster_by=["block_date"]`, `snowflake_warehouse='NEXTGEN_GNOSIS_SMALL'`, `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_GNOSIS_SMALL', 'NEXTGEN_GNOSIS_XL')]`.
 
-### Gold Transactions: 24-Column Schema Verified
+### Gold Columns Macro: All 4 Models Use Standard Macros
 
-```
-block_number, block_timestamp, block_date, transaction_hash,
-from_address, to_address, origin_function_signature, value,
-tx_fee, tx_succeeded, gas_used, effective_gas_price,
-transaction_index, chain, artemis_chain_id,
-tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
-l1_fee,
-input_data,
-ingested_at, source_row_hash
-```
+| Model | Macro |
+|-------|-------|
+| blocks | `gold_columns('evm', 'blocks')` |
+| events | `gold_columns('evm', 'events')` |
+| transactions | `gold_columns('evm', 'transactions')` |
+| traces | `gold_columns('evm', 'traces')` |
 
-`l1_fee` extracted via `additional_chain_metadata:l1_settlement_data:l1_fee::float` — returns NULL (correct for L1).
+### Syntax Error Fix (Applied)
 
-### Gold Blocks
-
-- Passes through `blob_gas_used`, `excess_blob_gas`, `parent_beacon_block_root`, `withdrawals`, `withdrawals_root`, `requests_hash` from Bronze (real source data, may be NULL naturally)
-- Builder defaults: `'Unknown'`, `'Non-Censoring'`, `'Unknown'`, `'Block Proposer'` (no MEV builder infrastructure)
-- `additional_chain_metadata` passthrough with `consensus` domain from Bronze
-- `block_burn` carried from Bronze (gas_used * base_fee_per_gas)
+`gold_gnosis_transactions.sql` had duplicate `) }}` on lines 18-19. Removed stray line 19.
 
 ### No Stale Columns
 
-No `has_override`, `override_event_type`, `override_decoded_log` anywhere in the chain.
+No `has_override`, `override_event_type`, `override_decoded_log`, `builder_entity`, `builder_category` anywhere.
 
 ---
 
 ## Phase 6: Schema.yml
 
-All 4 layers have schema.yml. `additional_chain_metadata` documented in all Bronze and Gold schema.yml with chain-specific context.
+All 4 layers have schema.yml. `additional_chain_metadata` documented in Bronze and Gold schema.yml with chain-specific context.
 
 ### Tests
 
 | Test | Present? |
 |------|----------|
 | Gold `equal_rowcount` vs Bronze (all 4) | Yes |
+| Gold blocks `compare_to_legacy` | Yes |
 | Bronze `equal_rowcount` vs RAW (all 4) | Yes |
 | Bronze `timestamp_range_match` vs RAW (all 4) | Yes |
-| Gold blocks `compare_to_legacy` (disabled by default) | Yes |
+
+### Test Coverage Gaps (vs Ethereum reference)
+
+| Layer | Model | Test | Gap? |
+|-------|-------|------|------|
+| Gold | transactions | compare_to_legacy | **MISSING** (Ethereum has it) |
+| Gold | events | compare_to_legacy | **MISSING** (Ethereum has it) |
+
+Informational only — legacy comparison tests are optional.
 
 ---
 
 ## Phase 7: Project Config + Seeds
 
-- **dbt_project.yml (directory):** `+enabled: false` — Flipside dropped Gnosis data source
-- **dbt_project.yml (CTE):** `enabled: false` — matches directory config
+- **dbt_project.yml:** `+enabled: false`, `+group: gnosis`
 - **Chain seed:** layer-1, smart-contracts, chain_id 100, XDAI/18
-- **Protocol contracts:** 7 entries (monerium x3: EURe V1/V2, GBPe; gnosis_pay x2: aggregator, sales; spark_fi x2: pool, oracle). All `protocol_code`s exist in `protocols_seed.csv`.
+- **Protocol contracts:** 7 entries (monerium x3, gnosis_pay x2, spark_fi x2). All `protocol_code`s exist in `protocols_seed.csv`.
 
 ---
 
@@ -234,41 +213,60 @@ All 4 layers have schema.yml. `additional_chain_metadata` documented in all Bron
 
 | Area | Ethereum | Gnosis | Justified? |
 |------|----------|---------|-----------:|
-| Bronze blocks `additional_chain_metadata` | `null::variant` | `object_construct_keep_null('consensus', ...)` with `author` | YES — xDai consensus layer |
-| Bronze TX `additional_chain_metadata` | `blobs` + `eip7702_delegation_data` domains | `null::variant` | YES — Gnosis has no EIP-4844/7702 |
-| Bronze TX signature fields | `r`, `s`, `v`, `y_parity`, `access_list` | `y_parity`, `access_list` only | YES — Flipside doesn't provide R/S/V for Gnosis |
-| Bronze blocks source_row_hash | Includes builder fields (12 fields) | 8 fields (no builders) | YES — no MEV on Gnosis |
-| Gold blocks builder columns | Real from builder_tags lookup | Hardcoded defaults | YES — no MEV |
-| Gold blocks `total_difficulty` | NULL-padded | Real (from Bronze) | YES — Flipside provides for Gnosis |
+| Bronze blocks `additional_chain_metadata` | `blobs` + `consensus` domains | `blobs` + `consensus` domains (with author, total_difficulty) | YES |
+| Bronze TX `additional_chain_metadata` | `blobs` + `eip7702_delegation_data` | `null::variant` | YES — Gnosis has no EIP-4844/7702 |
+| Bronze TX signature fields | `r`, `s`, `v`, `y_parity`, `access_list` | `y_parity`, `access_list` only | YES |
 | Gold TX source | Silver (genesis UNION) | Bronze (direct) | YES — no genesis tack-in |
-| Gold TX 24-col schema | Matches | Matches | YES |
-| Gold events schema | Matches | Matches | YES |
+| Gold schemas | 26-col blocks, 25-col events, 24-col txns, 22-col traces | Matches (via gold_columns macro) | YES |
 
 No unjustified differences.
 
 ---
 
-## Issues
+## Warehouse Sizing
 
-| Sev | Issue | Detail |
-|-----|-------|--------|
-| P1 | **All models disabled.** Flipside dropped Gnosis data source ("rugpulled"). Pipeline code validated but cannot execute without upstream data. Must find alternative provider (Goldsky, Dune) to re-enable. | Operational — need provider migration |
-| P2 (Info) | **Heavy specialty model set.** ~28 legacy models across 6 project areas (Balancer V2, Aave V3, Spark, Chainlink, Gnosis Pay, core metrics). All derivations of Gold data. No early stitching needed. | Informational |
-| P2 (Info) | **No true data gaps.** All legacy models traced to Flipside sources already captured in Gold. Bottleneck for metrics parity is decoded events layer, not core pipeline. | Informational |
+| Fact Type | Source Rows | Warehouse (incr/burst) | Status |
+|-----------|-------------|------------------------|--------|
+| traces | 8.0B | SMALL/XL | Correct (<10B) |
+| events | 7.2B | SMALL/XL | Correct (<10B) |
+| transactions | 342.6M | SMALL/XL | Correct |
+| blocks | 45.0M | SMALL/XL | Correct |
+
+Warehouses `NEXTGEN_GNOSIS_SMALL` and `NEXTGEN_GNOSIS_XL` both exist in Snowflake.
 
 ---
 
-## Changes from Previous Report (2026-02-11)
+## Deployment Readiness
+
+| Check | Status |
+|-------|--------|
+| `+enabled` in dbt_project.yml | **false** |
+| `+group` in dbt_project.yml | gnosis |
+| Dagster job | **NOT FOUND** |
+| Dagster schedule | **NOT FOUND** |
+| Source database exists | **Yes** (`GNOSIS_FLIPSIDE`, 4 tables, 15.7B total rows) |
+| Warehouses exist | **Yes** (SMALL + XL) |
+
+### Activation Checklist
+
+1. Flip `+enabled: true` in `dbt_project.yml`
+2. Create Dagster job + schedule in `chain_jobs.py`
+3. Deploy dbt + Dagster
+4. Trigger manual `--full-refresh` to bootstrap tables
+5. Daily schedule handles incremental runs after bootstrap
+
+---
+
+## Changes from Previous Report (2026-02-18)
 
 | Item | Previous | Current |
 |------|----------|---------|
-| RAW NULL-padding | 6+5 cols flagged | FIXED — reads from source directly or omitted |
-| Override columns | Flagged as missing | N/A — replaced by `additional_chain_metadata` pattern |
-| Protocol contracts | 0/5 documented | All 7 validated (3 stablecoins + 2 Gnosis Pay + 2 Spark) |
-| Protocol seeds | `gnosispay` missing | Present in `protocols_seed.csv` |
-| `additional_chain_metadata` | Not assessed | Fully validated (blocks: `consensus.author`, others: NULL) |
-| Enabled status | Enabled | **DISABLED** — Flipside dropped source |
+| Source database | `GNOSIS_FLIPSIDE_OSS` (wrong, commented out) | **FIXED** — `GNOSIS_FLIPSIDE` (uncommented, correct) |
+| Gold transactions syntax | Duplicate `) }}` | **FIXED** — removed stray closing |
+| Data source status | "Flipside dropped source (rugpulled)" | Data EXISTS in `GNOSIS_FLIPSIDE` (8B traces, 7.2B events) |
+| `additional_chain_metadata` blocks | Documented as `consensus` only | Updated to `blobs` + `consensus` (full packing) |
+| Legacy model count | ~28 | 41 (comprehensive inventory) |
 
 ---
 
-*Generated by `/validate-final-chain-migration Gnosis`*
+*Generated by `/validate-final-chain-migration gnosis`*

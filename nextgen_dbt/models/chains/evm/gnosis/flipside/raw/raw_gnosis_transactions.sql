@@ -12,7 +12,7 @@
     full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="GNOSIS",
-    enabled=false,
+    enabled=true,
     group="gnosis"
 ) }}
 
@@ -57,7 +57,7 @@ select
     -- Audit timestamps (matches Bronze/Silver/Gold pattern)
     current_timestamp::timestamp_ntz as ingested_at,
     current_timestamp::timestamp_ntz as updated_at
-from {{ source("GNOSIS_FLIPSIDE_OSS", "fact_transactions") }}
+from {{ source("GNOSIS_FLIPSIDE", "fact_transactions") }}
 where {{ build_date_cte_filter(
     date_column='block_timestamp',
     lookback_days=lookback_days

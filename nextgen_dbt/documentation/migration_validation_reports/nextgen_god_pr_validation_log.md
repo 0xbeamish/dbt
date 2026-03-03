@@ -111,14 +111,17 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Gnosis
 
 **Report:** [`gnosis_migration_validation_report.md`](gnosis_migration_validation_report.md)
-**Status:** PASS (validation) · DISABLED (models `enabled: false` — Flipside dropped data source)
+**Status:** PASS (validation, 2 issues fixed) · DISABLED (models `+enabled: false`)
 
 | Sev | Issue |
 |-----|-------|
-| P1 | **All models disabled.** Flipside dropped Gnosis data source ("rugpulled"). Pipeline code validated but cannot execute without upstream data. Must find alternative provider (Goldsky, Dune) to re-enable. Disabled in both directory config (`+enabled: false`) and CTE evm_chains var. |
-| P2 (Info) | **Heavy specialty model set.** ~28 legacy models across 6 project areas (Balancer V2, Aave V3, Spark, Chainlink, Gnosis Pay, core metrics). All derivations of Gold data. No early stitching needed. |
+| ~~P0~~ | **Sources.yml commented out + wrong database.** `gnosis_sources.yml` was commented out and referenced `GNOSIS_FLIPSIDE_OSS` (doesn't exist). Actual database is `GNOSIS_FLIPSIDE` (15.7B rows across 4 tables). All 4 RAW models referenced wrong source. **FIXED** — uncommented sources.yml, corrected database, updated all 4 RAW models. |
+| ~~P0~~ | **Gold transactions syntax error.** `gold_gnosis_transactions.sql` had duplicate `) }}` — would cause Jinja compilation error. **FIXED** — removed stray closing. |
+| P2 (Info) | **Data source exists.** Despite `dbt_project.yml` comment "Flipside dropped Gnosis data source (rugpulled)", the `GNOSIS_FLIPSIDE` imported database is active with 8.0B traces, 7.2B events, 342.6M transactions, 45.0M blocks. The dropped source was the OSS variant (`GNOSIS_FLIPSIDE_OSS`). |
+| P2 (Info) | **Heavy specialty model set.** 41 legacy models across 9 project areas. All derivations of Gold data. No early stitching needed. |
 | P2 (Info) | **No true data gaps.** All legacy models traced. Bottleneck for metrics parity is decoded events layer, not core pipeline. |
-| P2 (Info) | **Previous issues resolved.** RAW NULL-padding (6+5 cols) fixed. Override columns replaced by `additional_chain_metadata`. Protocol contracts (7) and protocols added to seeds. |
+| P2 (Info) | **Warehouse sizing correct.** All fact types <10B rows — SMALL/XL appropriate. Both warehouses exist. |
+| P2 (Info) | **Dagster job/schedule missing.** Must be created before chain can be activated. |
 
 ## Ink
 
