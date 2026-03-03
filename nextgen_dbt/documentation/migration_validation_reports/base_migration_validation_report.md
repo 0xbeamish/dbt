@@ -3,9 +3,9 @@
 **Chain:** Base (OP Stack L2)
 **Provider:** Flipside
 **Reference Chain:** Optimism (Flipside OP Stack canonical reference)
-**Validation Date:** 2026-02-25 (re-validated for `additional_chain_metadata` refactor + cross-chain consistency)
+**Validation Date:** 2026-03-03 (re-validated post-refactor; previous P1 domain naming issue resolved)
 **Validator:** Claude Code (static analysis only, no Snowflake queries)
-**Status:** NEEDS REVIEW (1 P1 issue)
+**Status:** PASS (0 P0, 0 P1, 3 P2 informational)
 
 ---
 
@@ -16,12 +16,12 @@
 | 0 | Orientation | PASS | Flipside L2 OP Stack, 4 layers (RAW/Bronze/Silver/Gold), all 4 fact types |
 | 1 | Legacy Completeness & Data Gaps | PASS | ~48 staging + ~19 projects legacy models traced -- all derivations, no true data gaps |
 | 2 | RAW Layer | PASS | No forbidden patterns (`null::`, `lower()`, `::date as`, `md5`) |
-| 3 | Bronze Layer | NEEDS REVIEW (P1) | `additional_chain_metadata` domain names diverge from Optimism reference |
+| 3 | Bronze Layer | PASS | `additional_chain_metadata` domain names now correct (`l1_settlement_data`, `l1_to_l2_deposits_data`) |
 | 4 | Silver Layer | PASS | All 4 deprecated (`enabled=false`), Gold reads from Bronze |
 | 5 | Gold Layer | PASS | 24-column transactions via `gold_columns()`, correct config |
 | 6 | Schema.yml | PASS | All 4 layers documented, tests present |
 | 7 | Project Config | PASS | `evm_chains_config.sql` entry correct, seeds correct |
-| 8 | Cross-Chain | NEEDS REVIEW (P1) | Domain naming mismatch vs all other chains |
+| 8 | Cross-Chain | PASS | Domain names now consistent with Optimism reference |
 
 ---
 
@@ -166,7 +166,7 @@ RAW transactions column comparison:
 
 ## Phase 3: Bronze Layer Validation
 
-**Status:** NEEDS REVIEW (P1 domain naming)
+**Status:** PASS (previous P1 domain naming issue resolved)
 
 ### Standard Transformation Checklist
 
@@ -195,7 +195,7 @@ In `bronze_base_transactions.sql`:
 - `max_fee_per_gas * 1e9 as max_fee_per_gas` (line 69)
 - `max_priority_fee_per_gas * 1e9 as max_priority_fee_per_gas` (line 70)
 
-Matches Optimism reference (lines 61-67).
+Matches Optimism reference.
 
 ### Unique Key Validation
 
@@ -208,46 +208,22 @@ Matches Optimism reference (lines 61-67).
 | events | `["transaction_hash", "event_index"]` | `["transaction_hash", "event_index"]` | `["transaction_hash", "event_index"]` | YES |
 | traces | `["transaction_hash", "trace_index"]` | `["transaction_hash", "trace_index"]` | `["transaction_hash", "trace_index"]` | YES |
 
-### additional_chain_metadata Deep Dive (CRITICAL -- P1 FOUND)
+### additional_chain_metadata Deep Dive
 
-**Status:** NEEDS REVIEW
+**Status:** PASS (~~P1 domain naming issue~~ RESOLVED)
 
 #### Bronze Transactions
 
-Base uses **different domain names** from the Optimism reference and every other chain:
+Domain names now match the Optimism reference and all other chains:
 
-| Domain | Base | Optimism (reference) | All Other Chains |
-|--------|------|---------------------|-----------------|
-| L1 fee data | **`l1_fees`** | `l1_settlement_data` | `l1_settlement_data` |
-| Deposit data | **`op_stack`** | `l1_to_l2_deposits_data` | N/A (Goldsky chains lack these fields) |
+| Domain | Base | Optimism (reference) | Match? |
+|--------|------|---------------------|--------|
+| L1 fee data | `l1_settlement_data` | `l1_settlement_data` | YES |
+| Deposit data | `l1_to_l2_deposits_data` | `l1_to_l2_deposits_data` | YES |
 
-**Impact:** Any downstream consumer querying `additional_chain_metadata:l1_settlement_data:l1_fee` gets the correct value for Optimism, Arbitrum, and all 15+ other chains -- but **NULL for Base**. Base uses `additional_chain_metadata:l1_fees:l1_fee` instead. This silently breaks cross-chain analytics queries.
-
-The fields packed are identical (all 9 L1 settlement fields + 4 deposit fields):
+All 13 fields correctly packed (9 L1 settlement fields + 4 deposit fields):
 
 ```sql
--- Base (CURRENT -- inconsistent):
-object_construct_keep_null(
-    'l1_fees', object_construct_keep_null(
-        'l1_fee', l1_fee,
-        'l1_fee_precise_raw', l1_fee_precise_raw,
-        'l1_fee_precise', l1_fee_precise,
-        'l1_fee_scalar', l1_fee_scalar,
-        'l1_gas_used', l1_gas_used,
-        'l1_gas_price', l1_gas_price,
-        'l1_base_fee_scalar', l1_base_fee_scalar,
-        'l1_blob_base_fee', l1_blob_base_fee,
-        'l1_blob_base_fee_scalar', l1_blob_base_fee_scalar
-    ),
-    'op_stack', object_construct_keep_null(
-        'mint', mint,
-        'mint_precise_raw', mint_precise_raw,
-        'mint_precise', mint_precise,
-        'source_hash', source_hash
-    )
-)
-
--- Optimism (REFERENCE -- correct convention):
 object_construct_keep_null(
     'l1_settlement_data', object_construct_keep_null(
         'l1_fee', l1_fee,
@@ -269,19 +245,16 @@ object_construct_keep_null(
 )
 ```
 
-**Fix required:** Rename `l1_fees` to `l1_settlement_data` and `op_stack` to `l1_to_l2_deposits_data` in `bronze_base_transactions.sql`. Also update the `additional_chain_metadata` description in `bronze/schema.yml` and `gold/schema.yml`.
-
 #### Bronze Blocks
 
-Base uses a 3-domain structure while Optimism uses 2 domains:
+Base now uses a 2-domain structure matching Optimism:
 
-| Domain | Base | Optimism |
-|--------|------|----------|
-| `consensus` | difficulty, mix_hash, sha3_uncles, uncle_blocks | difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks, **parent_beacon_block_root**, **withdrawals**, **withdrawals_root** |
-| `blobs` | blob_gas_used, excess_blob_gas | blob_gas_used, excess_blob_gas |
-| `beacon` | parent_beacon_block_root, withdrawals, withdrawals_root | *(not a separate domain)* |
+| Domain | Base | Optimism | Match? |
+|--------|------|----------|--------|
+| `blobs` | blob_gas_used, excess_blob_gas | blob_gas_used, excess_blob_gas | YES |
+| `consensus` | difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root | difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root | YES (Base lacks total_difficulty — expected) |
 
-**Impact:** Consumers querying `additional_chain_metadata:consensus:parent_beacon_block_root` get values for Optimism but NULL for Base (which uses `additional_chain_metadata:beacon:parent_beacon_block_root`). This is a P2 inconsistency since blocks metadata is less frequently queried cross-chain than L1 fee data.
+Previous P2 issue (separate `beacon` domain) is resolved — beacon fields now inside `consensus`.
 
 #### Bronze Events / Traces
 
@@ -296,6 +269,8 @@ No references to `has_override`, `override_event_type`, or `override_decoded_log
 ### Hash Validation
 
 `additional_chain_metadata` is NOT included in `source_row_hash`. The hash uses underlying L1 fee fields directly (`l1_fee`, `l1_gas_price`, `l1_gas_used`, `l1_fee_scalar`, `l1_base_fee_scalar`, `l1_blob_base_fee`, `l1_blob_base_fee_scalar`, `mint`, `source_hash`). Correct -- avoids serializing VARIANT.
+
+Base transactions hash includes 23 fields (vs Optimism's ~19), making it more comprehensive for change detection. Not a bug — both approaches valid.
 
 ---
 
@@ -329,8 +304,19 @@ No references to `has_override`, `override_event_type`, or `override_decoded_log
 | cluster_by | `["block_date"]` | YES | YES | YES | YES |
 | database | `"GOLD"` | YES | YES | YES | YES |
 | schema | `"BASE"` | YES | YES | YES | YES |
-| snowflake_warehouse | `NEXTGEN_BASE_SMALL` | YES | YES | YES | YES |
-| pre_hook | `dynamic_warehouse_prehook('NEXTGEN_BASE_SMALL', 'NEXTGEN_BASE_XL')` | YES | YES | YES | YES |
+
+### Warehouse Sizing (updated 2026-03-03)
+
+Warehouses sized based on source row count analysis:
+
+| Fact Type | Source Rows | Incr WH | Burst WH |
+|-----------|-------------|---------|----------|
+| blocks | 42.9M | SMALL | XL |
+| transactions | 5.8B | SMALL | XL |
+| events | 21.7B | MEDIUM | 2XL |
+| traces | 134.0B | MEDIUM | 3XL |
+
+All layers (RAW, Bronze, Gold) share consistent sizing per fact type. Warehouse configs aligned (`snowflake_warehouse` matches prehook first arg).
 
 ### gold_columns() Macro Usage
 
@@ -353,16 +339,16 @@ from_address, to_address, origin_function_signature, value,
 tx_fee, tx_succeeded, gas_used, effective_gas_price,
 transaction_index, chain, artemis_chain_id,
 tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
-additional_chain_metadata,    -- VARIANT passthrough (contains l1_fees/op_stack domains)
+additional_chain_metadata,    -- VARIANT passthrough (l1_settlement_data + l1_to_l2_deposits_data domains)
 input_data,
 ingested_at, source_row_hash
 ```
 
-No `l1_fee` as a separate column. L1 fee is accessible via `additional_chain_metadata:l1_fees:l1_fee` (or `additional_chain_metadata:l1_settlement_data:l1_fee` once domain names are fixed). This is the post-refactor slim schema.
+L1 fee accessible via `additional_chain_metadata:l1_settlement_data:l1_fee` — consistent with Optimism and all other chains.
 
 ### Gold Events / Traces / Blocks
 
-All use `gold_columns()` macro. `additional_chain_metadata` passed through as VARIANT. Events and traces are `null::variant` for Base (no chain-specific metadata). Blocks pass through the 3-domain structure (consensus + blobs + beacon).
+All use `gold_columns()` macro. `additional_chain_metadata` passed through as VARIANT. Events and traces are `null::variant` for Base (no chain-specific metadata). Blocks pass through the 2-domain structure (blobs + consensus).
 
 ### Stale Columns
 
@@ -388,12 +374,12 @@ No stale columns found. No `has_override`, `override_event_type`, or `override_d
 | Layer | Model | Documented? | Domain Names Correct? |
 |-------|-------|------------|----------------------|
 | RAW | N/A (no additional_chain_metadata in RAW) | N/A | N/A |
-| Bronze | blocks | YES (`consensus`, `blobs`, `beacon`) | YES (matches SQL) |
-| Bronze | transactions | YES (`l1_fees`, `op_stack`) | YES (matches SQL, but see P1 domain naming issue) |
+| Bronze | blocks | YES (`consensus`, `blobs`) | YES |
+| Bronze | transactions | YES (`l1_settlement_data`, `l1_to_l2_deposits_data`) | YES |
 | Bronze | events | YES ("NULL for Base") | YES |
 | Bronze | traces | YES ("NULL for Base traces") | YES |
 | Gold | blocks | YES | YES |
-| Gold | transactions | YES (`l1_fees`, `op_stack`) | YES (matches SQL, but see P1) |
+| Gold | transactions | YES (`l1_settlement_data`, `l1_to_l2_deposits_data`) | YES |
 | Gold | events | YES ("NULL for Base") | YES |
 | Gold | traces | YES ("NULL for Base traces") | YES |
 
@@ -405,6 +391,9 @@ Gold models include `dbt_utils.equal_rowcount` tests comparing Gold to Bronze:
 - `gold_events_rowcount_matches_upstream` (vs `bronze_base_events`)
 - `gold_traces_rowcount_matches_upstream` (vs `bronze_base_traces`)
 
+Additional tests:
+- `compare_to_legacy` for transactions (vs `fact_base_transactions_v2`) and events (vs `fact_base_events`)
+
 ---
 
 ## Phase 7: Project Config + Seeds
@@ -413,7 +402,7 @@ Gold models include `dbt_utils.equal_rowcount` tests comparing Gold to Bronze:
 
 ### evm_chains_config.sql
 
-Base entry at line 43:
+Base entry:
 ```python
 {'name': 'base', 'model_ref': 'gold_base', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']}
 ```
@@ -423,7 +412,7 @@ Base entry at line 43:
 
 ### dbt_project.yml
 
-Base section at line 466-485:
+Base section:
 ```yaml
 base:
   +group: base
@@ -446,11 +435,9 @@ base:
       +materialized: incremental
 ```
 
-Note: RAW `+materialized: view` at project level is overridden by model-level `materialized="incremental"` config. Optimism uses `+materialized: incremental` at project level. Minor inconsistency (P2) but model-level config takes precedence so no functional impact.
+Note: RAW `+materialized: view` at project level is overridden by model-level `materialized="incremental"` config. Model-level takes precedence; no functional impact.
 
 ### chains_seed.csv
-
-Base row at line 26:
 
 | Field | Value | Correct? |
 |-------|-------|----------|
@@ -492,20 +479,20 @@ Base row at line 26:
 
 ## Phase 8: Cross-Chain Consistency (Base vs Optimism)
 
-**Status:** NEEDS REVIEW (P1 domain naming)
+**Status:** PASS
 
 ### Bronze Transactions -- additional_chain_metadata Comparison
 
-Both Base and Optimism are Flipside OP Stack L2s with identical underlying fields. The **fields** are correct; the **domain names** diverge.
+Both Base and Optimism are Flipside OP Stack L2s with identical underlying fields. Domain names are now consistent.
 
 | Aspect | Base | Optimism (Reference) | Match? |
 |--------|------|---------------------|--------|
-| L1 fee domain name | `l1_fees` | `l1_settlement_data` | **NO -- P1** |
+| L1 fee domain name | `l1_settlement_data` | `l1_settlement_data` | YES |
 | L1 fee fields | 9 fields (l1_fee through l1_blob_base_fee_scalar) | 9 identical fields | YES |
-| Deposit domain name | `op_stack` | `l1_to_l2_deposits_data` | **NO -- P1** |
+| Deposit domain name | `l1_to_l2_deposits_data` | `l1_to_l2_deposits_data` | YES |
 | Deposit fields | 4 fields (mint, mint_precise_raw, mint_precise, source_hash) | 4 identical fields | YES |
 | Gas price conversion | `* 1e9` for 4 fields | `* 1e9` for 4 fields | YES |
-| Hash fields | 23 fields incl. L1 fee fields + mint + source_hash | 18 fields (fewer -- see note) | See below |
+| Hash fields | 23 fields incl. L1 fee fields + mint + source_hash | ~19 fields (fewer) | See below |
 
 **Hash field count difference:** Base includes `l1_fee_scalar`, `l1_base_fee_scalar`, `l1_blob_base_fee`, `l1_blob_base_fee_scalar`, `mint`, `source_hash` in hash that Optimism does not. This means Base's hash is more comprehensive for change detection. Not a bug -- both approaches are valid.
 
@@ -513,13 +500,9 @@ Both Base and Optimism are Flipside OP Stack L2s with identical underlying field
 
 | Aspect | Base | Optimism | Match? |
 |--------|------|----------|--------|
-| Domain count | 3 (consensus, blobs, beacon) | 2 (blobs, consensus) | **NO -- P2** |
-| beacon fields location | Separate `beacon` domain | Inside `consensus` domain | **NO -- P2** |
-| consensus fields | difficulty, mix_hash, sha3_uncles, uncle_blocks | difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root | Subset differs |
+| Domain count | 2 (blobs, consensus) | 2 (blobs, consensus) | YES |
+| consensus fields | difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root | difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root | YES (Base lacks total_difficulty — expected) |
 | blobs fields | blob_gas_used, excess_blob_gas | blob_gas_used, excess_blob_gas | YES |
-| total_difficulty | NOT present (correct -- Base has no total_difficulty) | Present | Expected |
-
-**Impact:** `additional_chain_metadata:consensus:parent_beacon_block_root` returns a value for Optimism but NULL for Base (which stores it in `additional_chain_metadata:beacon:parent_beacon_block_root`).
 
 ### RAW Schema Comparison (Base vs Optimism)
 
@@ -535,23 +518,14 @@ RAW traces: Identical 25-column schema. Both lack `before_evm_transfers`/`after_
 
 ## `additional_chain_metadata` Assessment
 
-### Current State (Needs Fix)
+### Current State
 
 | Fact Type | Domain Structure | Fields | Issue? |
 |-----------|-----------------|--------|--------|
-| Blocks | `consensus` + `blobs` + `beacon` | 9 fields total | P2 -- beacon domain split differs from Optimism |
-| Transactions | **`l1_fees`** + **`op_stack`** | 13 fields total | **P1 -- domain names differ from all other chains** |
+| Blocks | `blobs` + `consensus` | 9 fields total | None (matches Optimism 2-domain structure) |
+| Transactions | `l1_settlement_data` + `l1_to_l2_deposits_data` | 13 fields total | None (matches convention) |
 | Events | `null::variant` | None | None |
 | Traces | `null::variant` | None | None |
-
-### Required Fix
-
-In `bronze_base_transactions.sql`:
-1. Rename `'l1_fees'` to `'l1_settlement_data'`
-2. Rename `'op_stack'` to `'l1_to_l2_deposits_data'`
-
-In `bronze/schema.yml` and `gold/schema.yml`:
-3. Update `additional_chain_metadata` descriptions to use `l1_settlement_data` and `l1_to_l2_deposits_data` domain names
 
 ---
 
@@ -574,9 +548,11 @@ Contrast with Optimism: Silver events is ACTIVE there because it UNIONs ~178,916
 
 | Sev | Issue | Details |
 |-----|-------|---------|
-| **P1** | **`additional_chain_metadata` domain naming mismatch on transactions.** Base uses `l1_fees` / `op_stack` while all other chains (Optimism, Arbitrum, Ink, Worldchain, etc.) use `l1_settlement_data` / `l1_to_l2_deposits_data`. Cross-chain queries using `additional_chain_metadata:l1_settlement_data:l1_fee` return NULL for Base. | Must fix: rename domains to match convention |
-| P2 | **Blocks `additional_chain_metadata` domain split differs from Optimism.** Base separates `beacon` as its own domain; Optimism puts beacon/withdrawal fields inside `consensus`. Minor impact since blocks metadata rarely queried cross-chain. | Document and align in future |
-| P2 | **dbt_project.yml RAW materialization mismatch.** Project-level says `+materialized: view` but model SQL says `incremental`. Model-level takes precedence. Optimism uses `incremental` at project level. | Align project-level config |
+| ~~P1~~ | ~~**`additional_chain_metadata` domain naming mismatch on transactions.**~~ **RESOLVED.** Base now uses `l1_settlement_data` / `l1_to_l2_deposits_data`, matching Optimism and all other chains. Cross-chain queries using `additional_chain_metadata:l1_settlement_data:l1_fee` now return correct values for Base. | Fixed |
+| ~~P2~~ | ~~**Blocks `additional_chain_metadata` domain split.**~~ **RESOLVED.** Base now uses 2-domain structure (blobs + consensus) matching Optimism. Beacon fields (`parent_beacon_block_root`, `withdrawals`, `withdrawals_root`) inside `consensus`. | Fixed |
+| P2 | **dbt_project.yml RAW materialization mismatch.** Project-level says `+materialized: view` but model SQL says `incremental`. Model-level takes precedence. Optimism uses `incremental` at project level. No functional impact. | Informational |
+| P2 (Info) | **Hash field count difference.** Base transactions hash includes 23 fields vs Optimism's ~19. Base is more comprehensive. Not a bug. | Informational |
+| P2 (Info) | **Base lacks `total_difficulty` in blocks.** Expected — Base never reports total_difficulty. Optimism has it. | Informational |
 
 ---
 
@@ -591,7 +567,7 @@ Contrast with Optimism: Silver events is ACTIVE there because it UNIONs ~178,916
 | 3 | Bronze Standard Transformations (lower, block_date, hash, metadata) | PASS |
 | 3 | Bronze Gas Price Conversion (`* 1e9`) | PASS |
 | 3 | Bronze Unique Keys | PASS |
-| 3 | Bronze `additional_chain_metadata` Domains | **NEEDS REVIEW (P1)** |
+| 3 | Bronze `additional_chain_metadata` Domains | PASS |
 | 3 | Stale Override Columns | PASS (none found) |
 | 4 | Silver Layer (all deprecated) | PASS |
 | 4 | Gold reads from Bronze (not Silver) | PASS |
@@ -599,21 +575,23 @@ Contrast with Optimism: Silver events is ACTIVE there because it UNIONs ~178,916
 | 5 | Gold Transactions 24-Column Schema | PASS |
 | 5 | Gold `gold_columns()` Macro Usage | PASS |
 | 6 | Schema.yml (all 4 layers) | PASS |
-| 6 | Schema.yml `additional_chain_metadata` Documentation | PASS (matches SQL, P1 domain naming aside) |
+| 6 | Schema.yml `additional_chain_metadata` Documentation | PASS |
 | 6 | Schema.yml Test Definitions | PASS |
 | 7 | evm_chains_config.sql Entry | PASS |
 | 7 | chains_seed.csv Entry | PASS |
 | 7 | protocol_contracts_seed.csv (14 stablecoins) | PASS |
-| 8 | Cross-Chain Bronze Transactions (vs Optimism) | **NEEDS REVIEW (P1)** |
-| 8 | Cross-Chain Bronze Blocks (vs Optimism) | PASS (P2 domain split) |
+| 8 | Cross-Chain Bronze Transactions (vs Optimism) | PASS |
+| 8 | Cross-Chain Bronze Blocks (vs Optimism) | PASS |
 | 8 | Cross-Chain RAW Schema | PASS |
 
 ---
 
-## Final Status: NEEDS REVIEW
+## Final Status: PASS
 
-The Base chain nextgen dbt migration is architecturally correct with clean medallion layering, proper Bronze normalization, and the standardized Gold `gold_columns()` macro. However, one **P1 issue** must be fixed before merge:
+The Base chain nextgen dbt migration is architecturally correct with clean medallion layering, proper Bronze normalization, and the standardized Gold `gold_columns()` macro. All previous P1 issues have been resolved:
 
-**P1: `additional_chain_metadata` domain naming on transactions.** Base is the only chain out of 17+ that uses `l1_fees` / `op_stack` instead of the established convention `l1_settlement_data` / `l1_to_l2_deposits_data`. This will cause silent NULL returns in cross-chain analytics queries. The fix is a simple domain name rename in `bronze_base_transactions.sql` + schema.yml updates.
+- **Domain naming:** `l1_settlement_data` / `l1_to_l2_deposits_data` now matches all other chains
+- **Blocks domain split:** 2-domain structure (blobs + consensus) now matches Optimism
+- **Warehouse sizing:** Updated per source row count analysis (traces 134.0B → MEDIUM/3XL, events 21.7B → MEDIUM/2XL)
 
 All legacy models (~67 total) are derivations of data already in Gold. No true data gaps. No genesis tack-ins needed. The `fact_base_l1_data_cost.sql` legacy model is superseded by nextgen's per-tx `l1_fee` from OP Stack receipts. The bottleneck for metrics parity is the decoded events layer, not the core pipeline.

@@ -28,6 +28,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 
 | Chain | Fact Type | Provider | Source Table | Source Rows | WH (incr) | WH (burst) | Cluster | Status |
 |-------|-----------|----------|-------------|-------------|-----------|------------|---------|--------|
+| base | traces | Flipside | `BASE_FLIPSIDE.CORE.FACT_TRACES` | 134.0B | MEDIUM | 3XL | block_date | Active |
 | bsc | traces | Flipside | `BSC_FLIPSIDE.CORE.FACT_TRACES` | 113.6B | MEDIUM | 3XL | **NONE** | Active |
 | polygon | traces | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_TRACES` | 78.9B | LARGE | 3XL | block_date | Active |
 | optimism | traces | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_TRACES` | 51.5B | SMALL | XL | block_date | Active |
@@ -37,6 +38,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | worldchain | traces | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_TRACES_PARQUET` | 30.8B | SMALL | XL | block_date | Active |
 | kaia | traces | Dune | `ZKSYNC_DUNE.KAIA.TRACES` | 25.5B | SMALL | XL | block_date | Active |
 | celo | traces | Goldsky | `LANDING_DB...RAW_CELO_TRACES_PARQUET` | 22.8B | SMALL | XL | block_date | Active |
+| base | events | Flipside | `BASE_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 21.7B | MEDIUM | 2XL | block_date | Active |
 | ethereum | traces | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_TRACES` | 16.1B | SMALL | XL | block_date | Active |
 | plasma | traces | Goldsky | `LANDING_DB...RAW_PLASMA_TRACES_PARQUET` | 14.4B | SMALL | XL | block_date | Active |
 | bsc | transactions | Flipside | `BSC_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 11.7B | SMALL | XL | block_date | Active |
@@ -51,6 +53,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | polygon | transactions | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 6.6B | SMALL | XL | block_date | Active |
 | ethereum | events | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 6.4B | SMALL | XL | block_date | Active |
 | celo | events | Goldsky | `LANDING_DB...RAW_CELO_LOGS_PARQUET` | 5.9B | SMALL | XL | block_date | Active |
+| base | transactions | Flipside | `BASE_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 5.8B | SMALL | XL | block_date | Active |
 | sei | traces | Dune | `ZKSYNC_DUNE.SEI.TRACES` | 5.3B | SMALL | XL | block_date | Active |
 | kaia | events | Dune | `ZKSYNC_DUNE.KAIA.LOGS` | 4.0B | SMALL | XL | block_date | Active |
 | ethereum | transactions | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 3.3B | SMALL | XL | block_date | Active |
@@ -105,6 +108,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | plume | blocks | Goldsky | `LANDING_DB...RAW_PLUME_MAINNET_BLOCKS_PARQUET` | 52.6M | SMALL | XL | block_date | Active |
 | abstract | blocks | Goldsky | `LANDING_DB...RAW_ABSTRACT_BLOCKS_PARQUET` | 49.1M | SMALL | XL | block_date | Active |
 | plasma | blocks | Goldsky | `LANDING_DB...RAW_PLASMA_BLOCKS_PARQUET` | 44.2M | SMALL | XL | block_date | Active |
+| base | blocks | Flipside | `BASE_FLIPSIDE.CORE.FACT_BLOCKS` | 42.9M | SMALL | XL | block_date | Active |
 | unichain | blocks | Goldsky | `LANDING_DB...RAW_UNICHAIN_BLOCKS_PARQUET` | 41.7M | SMALL | XL | block_date | Active |
 | ink | blocks | Goldsky | `LANDING_DB...RAW_INK_BLOCKS_PARQUET` | 39.0M | SMALL | XL | block_date | Active |
 | hyperevm | blocks | Goldsky | `LANDING_DB...RAW_HYPEREVM_BLOCKS_PARQUET` | 28.7M | SMALL | XL | block_date | Active |
@@ -129,6 +133,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | **abstract** | Yes | Yes | Active |
 | **arbitrum** | Yes | Yes | Active |
 | **avalanche** | Yes | Yes | Active |
+| **base** | Yes | Yes | Active |
 | **bsc** | Yes | Yes | Active |
 | **codex** | Yes | Yes | Active |
 | **ethereum** | Yes | Yes | Active |
@@ -151,6 +156,7 @@ Source rows > 10B are candidates for MEDIUM/2XL+ (currently arbitrum, bsc, polyg
 
 | Chain | Fact Type | Source Rows | Current WH | Flag |
 |-------|-----------|-------------|-----------|------|
+| base | traces | 134.0B | MEDIUM/3XL | Already upsized |
 | bsc | traces | 113.6B | MEDIUM/3XL | Already upsized |
 | polygon | traces | 78.9B | LARGE/3XL | Already upsized |
 | optimism | traces | 51.5B | SMALL/XL | **Consider upsizing** |
@@ -158,6 +164,7 @@ Source rows > 10B are candidates for MEDIUM/2XL+ (currently arbitrum, bsc, polyg
 | polygon | events | 39.0B | MEDIUM/2XL | Already upsized |
 | arbitrum | traces | 38.8B | MEDIUM/2XL | Already upsized |
 | worldchain | traces | 30.8B | SMALL/XL | **Consider upsizing** |
+| base | events | 21.7B | MEDIUM/2XL | Already upsized |
 | kaia | traces | 25.5B | SMALL/XL | **Consider upsizing** |
 | celo | traces | 22.8B | SMALL/XL | **Consider upsizing** |
 | ethereum | traces | 16.1B | SMALL/XL | **Consider upsizing** |
@@ -179,10 +186,10 @@ All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 
 ## Provider Summary
 
-### Flipside (7 chains)
+### Flipside (8 chains)
 
 - **Source pattern**: `{CHAIN}_FLIPSIDE.CORE.FACT_{BLOCKS,EVENT_LOGS,TRANSACTIONS,TRACES}`
-- **Chains**: ethereum, arbitrum, optimism, polygon, avalanche, bsc, gnosis
+- **Chains**: ethereum, arbitrum, optimism, polygon, avalanche, base, bsc, gnosis
 - **Notes**: Dedicated Snowflake database per chain. Gnosis disabled (Flipside dropped data source).
 
 ### Goldsky (14 chains)

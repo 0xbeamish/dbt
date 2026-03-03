@@ -9,8 +9,8 @@
         build_date_pred_filter(lookback_days, 'block_date')
     ],
     merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
-    snowflake_warehouse='NEXTGEN_BASE_SMALL',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BASE_SMALL', 'NEXTGEN_BASE_XL')],
+    snowflake_warehouse='NEXTGEN_BASE_MEDIUM',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BASE_MEDIUM', 'NEXTGEN_BASE_2XL')],
     database="BRONZE",
     schema="BASE",
     group="base"

@@ -321,13 +321,14 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Base
 
 **Report:** [`base_migration_validation_report.md`](base_migration_validation_report.md)
-**Status:** NEEDS REVIEW (1 P1 domain naming issue)
+**Status:** PASS (re-validated 2026-03-03, all P1 issues resolved)
 
 | Sev | Issue |
 |-----|-------|
-| P1 | **`additional_chain_metadata` domain naming mismatch on transactions.** Base uses `l1_fees` / `op_stack` while every other chain (Optimism, Arbitrum, Ink, Worldchain, Codex, Soneium, Unichain, Plume, Story, Plasma, Linea, HyperEVM, Berachain, Abstract, Tempo) uses `l1_settlement_data` / `l1_to_l2_deposits_data`. Cross-chain queries using `additional_chain_metadata:l1_settlement_data:l1_fee` return NULL for Base. **Must fix:** rename `l1_fees` to `l1_settlement_data` and `op_stack` to `l1_to_l2_deposits_data` in `bronze_base_transactions.sql` + update schema.yml descriptions. |
-| P2 | **Blocks `additional_chain_metadata` domain split.** Base uses 3 domains (consensus + blobs + beacon); Optimism puts beacon/withdrawal fields inside `consensus`. `parent_beacon_block_root` path differs between chains. |
-| P2 | **dbt_project.yml RAW materialization mismatch.** Project-level says `+materialized: view` for RAW but model SQL overrides to `incremental`. Model takes precedence; Optimism uses `incremental` at project level. |
+| ~~P1~~ | ~~**`additional_chain_metadata` domain naming mismatch on transactions.**~~ **RESOLVED.** Base now uses `l1_settlement_data` / `l1_to_l2_deposits_data`, matching all other chains. Cross-chain queries using `additional_chain_metadata:l1_settlement_data:l1_fee` now return correct values for Base. |
+| ~~P2~~ | ~~**Blocks `additional_chain_metadata` domain split.**~~ **RESOLVED.** Base now uses 2-domain structure (blobs + consensus) matching Optimism. Beacon fields inside `consensus`. |
+| P2 | **dbt_project.yml RAW materialization mismatch.** Project-level says `+materialized: view` for RAW but model SQL overrides to `incremental`. Model takes precedence; no functional impact. |
+| P2 (Info) | **Warehouse sizing updated.** Traces (134.0B) → MEDIUM/3XL. Events (21.7B) → MEDIUM/2XL. Transactions (5.8B) and blocks (42.9M) remain SMALL/XL. |
 | P2 (Info) | **No true data gaps.** All ~67 legacy models (48 staging + 19 projects) traced — all derivations. Legacy `fact_base_l1_data_cost` superseded by nextgen per-tx `l1_fee`. Bottleneck for metrics parity is decoded events layer, not core pipeline. |
 
 ## Sonic
