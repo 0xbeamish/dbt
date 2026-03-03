@@ -41,8 +41,8 @@ with date_spine as (
     from {{ ref("fact_orca_dau_txns") }}
 )
 , tvl as (
-    select t.date, avg(t.tvl) as tvl from {{ ref("fact_defillama_protocol_tvls") }} t
-    join {{ ref("fact_defillama_protocols") }} p on p.id = try_cast(t.defillama_protocol_id as int) and p.name = 'Orca DEX'
+    select date, sum(balance) as tvl
+    from {{ ref("fact_orca_whirlpool_tvl") }}
     group by 1
 )
 , market_data as (

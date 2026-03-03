@@ -1,13 +1,19 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["unique_id"],
         snowflake_warehouse="ORCA",
     )
 }}
 
-{{get_entity_historical_balance(
-    chain = 'solana',
-    table_name = 'fact_orca_whirlpool_pubkeys',
-    address_column = 'token_vault_pubkey',
-    earliest_date = '2022-03-23'
-)}}
+with raw_balances as (
+    {{ forward_filled_address_balances(
+        chain='solana',
+        artemis_application_id='orca',
+        type='spot_pool'
+    ) }}
+)
+
+select *
+from raw_balances
+where balance_native >= 0

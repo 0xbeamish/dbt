@@ -16,7 +16,7 @@ SELECT
     'monad' as chain,
     false as is_token,
     false as is_fungible,
-    'vault' as type,
+    'lending_pool' as type,
     block_timestamp as last_updated
 FROM {{ ref('fact_monad_decoded_events') }}
 WHERE LOWER(contract_address) = LOWER('0xba4Dd672062dE8FeeDb665DD4410658864483f1E')

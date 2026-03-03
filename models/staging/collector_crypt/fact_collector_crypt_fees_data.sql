@@ -1,10 +1,17 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key="day",
         snowflake_warehouse="COLLECTOR_CRYPT",
     )
 }}
 
+{% if is_incremental() %}
+    {% set cutoff_query %}
+        select dateadd('day', -3, max(day)) from {{ this }}
+    {% endset %}
+    {% set cutoff = run_query(cutoff_query).columns[0][0] %}
+{% endif %}
 
 WITH gacha_in AS (
   SELECT
@@ -25,6 +32,9 @@ WITH gacha_in AS (
                     'Lowq9dkpY43VpjfYeRjtKfGA6JtB7HaMmwQgXkjHLvN')
     AND MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
     AND amount in (50, 250)
+    {% if is_incremental() %}
+        AND BLOCK_TIMESTAMP >= '{{ cutoff }}'
+    {% endif %}
   GROUP BY 1, 2, 3
 ),
 fees AS (
@@ -36,6 +46,9 @@ fees AS (
   FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
   WHERE TX_TO = 'DQPERZ9e86pNJ4mhUnCEP8V75yxZofsipoVrRWT5Wdxd'
     AND MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+    {% if is_incremental() %}
+        AND BLOCK_TIMESTAMP >= '{{ cutoff }}'
+    {% endif %}
   GROUP BY 1, 2, 3
 ),
 buyback AS (
@@ -58,6 +71,9 @@ buyback AS (
       'Lowq9dkpY43VpjfYeRjtKfGA6JtB7HaMmwQgXkjHLvN'
     )
     AND MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+    {% if is_incremental() %}
+        AND BLOCK_TIMESTAMP >= '{{ cutoff }}'
+    {% endif %}
   GROUP BY 1, 2, 3
 ),
 revenue_daily AS (
@@ -78,7 +94,5 @@ SELECT
   gacha_spend,
   fees_royalty,
   buyback,
-  net_revenue,
-  SUM(net_revenue) OVER (ORDER BY day) AS cumulative_revenue
+  net_revenue
 FROM revenue_daily
-ORDER BY day DESC

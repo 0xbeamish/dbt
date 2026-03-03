@@ -1,6 +1,7 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key="day",
         snowflake_warehouse="COLLECTOR_CRYPT",
     )
 }}
@@ -15,8 +16,12 @@ WITH base_transfers AS (
     MINT AS token_mint_address,
     AMOUNT
   FROM {{ source('SOLANA_FLIPSIDE', 'fact_transfers') }}
-  WHERE BLOCK_TIMESTAMP >= DATEADD(year, -1, SYSDATE())
-    AND MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+  WHERE MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+    {% if is_incremental() %}
+        AND BLOCK_TIMESTAMP >= (select dateadd('day', -3, max(day)) from {{ this }})
+    {% else %}
+        AND BLOCK_TIMESTAMP >= DATEADD(year, -1, SYSDATE())
+    {% endif %}
 ),
 
 buyback AS (
@@ -63,4 +68,3 @@ SELECT
   COALESCE(g.gacha_volume, 0) + COALESCE(m.mktplace_vol, 0) as total_volume
 FROM gacha_volume g
 FULL OUTER JOIN mktplace_day m ON g.day = m.day
-ORDER BY day

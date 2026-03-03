@@ -16,7 +16,7 @@ SELECT
     'monad' as chain,
     false as is_token,
     false as is_fungible,
-    'pool_manager' as type,
+    'spot_pool' as type,
     TO_TIMESTAMP_NTZ('2025-01-19 00:00:00') as last_updated
 
 UNION ALL
@@ -28,5 +28,5 @@ SELECT
     'monad' as chain,
     false as is_token,
     false as is_fungible,
-    'position_manager' as type,
+    'spot_pool' as type,
     TO_TIMESTAMP_NTZ('2025-01-19 00:00:00') as last_updated

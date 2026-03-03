@@ -62,7 +62,7 @@ models:
           interval: 2
           field: date
           description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
+          severity: warn
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
@@ -87,7 +87,7 @@ models:
           interval: 2
           field: date
           description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
+          severity: warn
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)
           description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"

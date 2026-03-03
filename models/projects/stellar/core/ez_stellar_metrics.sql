@@ -52,7 +52,6 @@ with  date_spine AS (
         circulating_supply_native as circulating_supply_native
     from {{ ref('fact_stellar_issued_supply_and_float_dbt') }}
 )
-, prices as ({{ get_coingecko_price_with_latest("stellar") }})
 , market_metrics as (
     select *
     from ({{ get_coingecko_metrics("stellar") }})
@@ -117,7 +116,6 @@ select
     , sysdate() as modified_on
 from date_spine
 left join fundamental_data USING(date)
-left join prices USING(date)
 left join market_metrics USING(date)
 left join rwa_tvl USING(date)
 left join stablecoin_tvl USING(date)

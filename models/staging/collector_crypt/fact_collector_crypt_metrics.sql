@@ -1,6 +1,7 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key="day",
         snowflake_warehouse="COLLECTOR_CRYPT",
     )
 }}
@@ -23,6 +24,9 @@ WITH metrics as (
                     'Lowq9dkpY43VpjfYeRjtKfGA6JtB7HaMmwQgXkjHLvN')
     AND MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
     AND amount in (50, 250)
+    {% if is_incremental() %}
+        AND BLOCK_TIMESTAMP >= (select dateadd('day', -3, max(day)) from {{ this }})
+    {% endif %}
     GROUP BY day
 ),
 financial_data as (
@@ -41,7 +45,7 @@ volume_data as (
     FROM {{ ref("fact_collector_crypt_volume_data") }}
 )
 
-select 
+select
     metrics.day,
     metrics.txns,
     metrics.dau,
