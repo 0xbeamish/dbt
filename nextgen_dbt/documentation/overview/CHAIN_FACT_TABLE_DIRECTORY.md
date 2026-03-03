@@ -84,11 +84,13 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | ink | events | Goldsky | `LANDING_DB...RAW_INK_LOGS_PARQUET` | 230.1M | SMALL | XL | block_date | Active |
 | ink | transactions | Goldsky | `LANDING_DB...RAW_INK_TRANSACTIONS_PARQUET` | 230.9M | SMALL | XL | block_date | Active |
 | kaia | blocks | Dune | `ZKSYNC_DUNE.KAIA.BLOCKS` | 210.3M | SMALL | XL | block_date | Active |
+| plume | events | Goldsky | `LANDING_DB...RAW_PLUME_MAINNET_LOGS_PARQUET` | 206.5M | SMALL | XL | block_date | Active |
 | abstract | transactions | Goldsky | `LANDING_DB...RAW_ABSTRACT_TRANSACTIONS_PARQUET` | 194.1M | SMALL | XL | block_date | Active |
 | monad | transactions | Dune | `ZKSYNC_DUNE.MONAD.TRANSACTIONS` | 186.4M | SMALL | XL | block_date | Active |
 | sonic | transactions | Dune | `ZKSYNC_DUNE.SONIC.TRANSACTIONS` | 185.7M | SMALL | XL | block_date | Active |
 | story | events | Goldsky | `LANDING_DB...RAW_STORY_LOGS_PARQUET` | 158.2M | SMALL | XL | block_date | Active |
 | optimism | blocks | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_BLOCKS` | 148.4M | SMALL | XL | block_date | Active |
+| plume | transactions | Goldsky | `LANDING_DB...RAW_PLUME_MAINNET_TRANSACTIONS_PARQUET` | 147.9M | SMALL | XL | block_date | Active |
 | story | transactions | Goldsky | `LANDING_DB...RAW_STORY_TRANSACTIONS_PARQUET` | 130.4M | SMALL | XL | block_date | Active |
 | hyperevm | transactions | Goldsky | `LANDING_DB...RAW_HYPEREVM_TRANSACTIONS_PARQUET` | 124.8M | SMALL | XL | block_date | Active |
 | sei | blocks | Dune | `ZKSYNC_DUNE.SEI.BLOCKS` | 117.0M | SMALL | XL | block_date | Active |
@@ -100,6 +102,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | sonic | blocks | Dune | `ZKSYNC_DUNE.SONIC.BLOCKS` | 64.2M | SMALL | XL | block_date | Active |
 | monad | blocks | Dune | `ZKSYNC_DUNE.MONAD.BLOCKS` | 58.7M | SMALL | XL | block_date | Active |
 | linea | blocks | Goldsky | `LANDING_DB...RAW_LINEA_BLOCKS_PARQUET` | 54.1M | SMALL | XL | block_date | Disabled |
+| plume | blocks | Goldsky | `LANDING_DB...RAW_PLUME_MAINNET_BLOCKS_PARQUET` | 52.6M | SMALL | XL | block_date | Active |
 | abstract | blocks | Goldsky | `LANDING_DB...RAW_ABSTRACT_BLOCKS_PARQUET` | 49.1M | SMALL | XL | block_date | Active |
 | plasma | blocks | Goldsky | `LANDING_DB...RAW_PLASMA_BLOCKS_PARQUET` | 44.2M | SMALL | XL | block_date | Active |
 | unichain | blocks | Goldsky | `LANDING_DB...RAW_UNICHAIN_BLOCKS_PARQUET` | 41.7M | SMALL | XL | block_date | Active |
@@ -112,9 +115,9 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | story | blocks | Goldsky | `LANDING_DB...RAW_STORY_BLOCKS_PARQUET` | 14.7M | SMALL | XL | block_date | Active |
 | codex | transactions | Goldsky | `LANDING_DB...RAW_CODEX_TRANSACTIONS_PARQUET` | 14.4M | SMALL | XL | block_date | Active |
 | tempo | blocks | Goldsky | `LANDING_DB...RAW_TEMPO_ANDANTINO_BLOCKS_PARQUET` | 12.7M | SMALL | XL | block_date | Active |
-| plume | transactions | Goldsky | `LANDING_DB...RAW_PLUME_TRANSACTIONS_PARQUET` | 1.3M | SMALL | XL | block_date | Active |
+
 | linea | transactions | Goldsky | `LANDING_DB...RAW_LINEA_TRANSACTIONS_PARQUET` | 902.7K | SMALL | XL | block_date | Disabled |
-| plume | events | Goldsky | `LANDING_DB...RAW_PLUME_LOGS_PARQUET` | 234.2K | SMALL | XL | block_date | Active |
+
 | codex | events | Goldsky | `LANDING_DB...RAW_CODEX_LOGS_PARQUET` | 50.1K | SMALL | XL | block_date | Active |
 
 ---
@@ -202,6 +205,6 @@ All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 2. **Arbitrum traces** — gold model also has no `cluster_by` (same pattern as BSC)
 3. **Monad** — only chain with no Silver layer (Bronze feeds directly to Gold)
 4. **Soneium** — missing blocks and traces source parquets (only events + transactions)
-5. **Plume** — missing blocks and traces source parquets (only events + transactions at Gold)
+5. **Plume** — no traces (only blocks, events, transactions at Gold)
 6. **Linea transactions** — only 903K source rows (anomalously low vs 1.5B events); likely a data issue
 7. **All chains now have `dbt_project.yml` entries** — bsc, polygon, avalanche, worldchain, plume, plasma were added in PR #3198
