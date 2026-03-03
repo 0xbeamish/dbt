@@ -4,7 +4,7 @@
 >
 > One row per chain:fact_type. Sorted by source row count (descending) to surface the largest jobs first.
 >
-> **Note on Dune sources**: Dune tables (kaia, sei, monad) are views in `zksync_dune` — INFORMATION_SCHEMA shows no row counts.
+> **Note on Dune sources**: Dune tables (kaia, monad, sei, sonic) are views in `zksync_dune` — INFORMATION_SCHEMA shows no row counts.
 > Counts were obtained via `SELECT COUNT(*)` queries and reflect the full view scan at query time.
 
 ## Column Reference
@@ -43,6 +43,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | ink | traces | Goldsky | `LANDING_DB...RAW_INK_TRACES_PARQUET` | 10.9B | SMALL | XL | block_date | Active |
 | avalanche | traces | Flipside | `AVALANCHE_FLIPSIDE.CORE.FACT_TRACES` | 10.4B | SMALL | XL | block_date | Active |
 | unichain | traces | Goldsky | `LANDING_DB...RAW_UNICHAIN_TRACES_PARQUET` | 8.6B | SMALL | XL | block_date | Active |
+| sonic | traces | Dune | `ZKSYNC_DUNE.SONIC.TRACES` | 7.4B | SMALL | XL | block_date | Active |
 | worldchain | events | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_LOGS_PARQUET` | 7.0B | SMALL | XL | block_date | Active |
 | arbitrum | events | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 6.9B | MEDIUM | 2XL | block_date | Active |
 | berachain | events | Goldsky | `LANDING_DB...RAW_BERACHAIN_LOGS_PARQUET` | 6.8B | SMALL | XL | block_date | Disabled |
@@ -63,6 +64,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | sei | events | Dune | `ZKSYNC_DUNE.SEI.LOGS` | 1.6B | SMALL | XL | block_date | Active |
 | linea | events | Goldsky | `LANDING_DB...RAW_LINEA_LOGS_PARQUET` | 1.5B | SMALL | XL | block_date | Disabled |
 | abstract | events | Goldsky | `LANDING_DB...RAW_ABSTRACT_LOGS_PARQUET` | 1.2B | SMALL | XL | block_date | Active |
+| sonic | events | Dune | `ZKSYNC_DUNE.SONIC.LOGS` | 1.2B | SMALL | XL | block_date | Active |
 | berachain | transactions | Goldsky | `LANDING_DB...RAW_BERACHAIN_TRANSACTIONS_PARQUET` | 1.2B | SMALL | XL | block_date | Disabled |
 | celo | transactions | Goldsky | `LANDING_DB...RAW_CELO_TRANSACTIONS_PARQUET` | 1.2B | SMALL | XL | block_date | Active |
 | soneium | events | Goldsky | `LANDING_DB...RAW_SONEIUM_LOGS_PARQUET` | 1.1B | SMALL | XL | block_date | Active |
@@ -84,6 +86,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | kaia | blocks | Dune | `ZKSYNC_DUNE.KAIA.BLOCKS` | 210.3M | SMALL | XL | block_date | Active |
 | abstract | transactions | Goldsky | `LANDING_DB...RAW_ABSTRACT_TRANSACTIONS_PARQUET` | 194.1M | SMALL | XL | block_date | Active |
 | monad | transactions | Dune | `ZKSYNC_DUNE.MONAD.TRANSACTIONS` | 186.4M | SMALL | XL | block_date | Active |
+| sonic | transactions | Dune | `ZKSYNC_DUNE.SONIC.TRANSACTIONS` | 185.7M | SMALL | XL | block_date | Active |
 | story | events | Goldsky | `LANDING_DB...RAW_STORY_LOGS_PARQUET` | 158.2M | SMALL | XL | block_date | Active |
 | optimism | blocks | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_BLOCKS` | 148.4M | SMALL | XL | block_date | Active |
 | story | transactions | Goldsky | `LANDING_DB...RAW_STORY_TRANSACTIONS_PARQUET` | 130.4M | SMALL | XL | block_date | Active |
@@ -94,6 +97,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | avalanche | blocks | Flipside | `AVALANCHE_FLIPSIDE.CORE.FACT_BLOCKS` | 79.4M | SMALL | XL | block_date | Active |
 | berachain | blocks | Goldsky | `LANDING_DB...RAW_BERACHAIN_BLOCKS_PARQUET` | 78.4M | SMALL | XL | block_date | Disabled |
 | celo | blocks | Goldsky | `LANDING_DB...RAW_CELO_BLOCKS_PARQUET` | 66.1M | SMALL | XL | block_date | Active |
+| sonic | blocks | Dune | `ZKSYNC_DUNE.SONIC.BLOCKS` | 64.2M | SMALL | XL | block_date | Active |
 | monad | blocks | Dune | `ZKSYNC_DUNE.MONAD.BLOCKS` | 58.7M | SMALL | XL | block_date | Active |
 | linea | blocks | Goldsky | `LANDING_DB...RAW_LINEA_BLOCKS_PARQUET` | 54.1M | SMALL | XL | block_date | Disabled |
 | abstract | blocks | Goldsky | `LANDING_DB...RAW_ABSTRACT_BLOCKS_PARQUET` | 49.1M | SMALL | XL | block_date | Active |
@@ -131,6 +135,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | **monad** | Yes | Yes | Active |
 | **polygon** | Yes | Yes | Active |
 | **sei** | Yes | Yes | Active |
+| **sonic** | Yes | Yes | Active |
 | **story** | Yes | Yes | Active |
 
 ---
@@ -183,10 +188,10 @@ All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 - **Chains**: abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story, tempo, unichain, worldchain
 - **Notes**: Shared landing database. RAW layer extracts from `parquet_raw` JSON column.
 
-### Dune (3 chains)
+### Dune (4 chains)
 
 - **Source pattern**: `ZKSYNC_DUNE.{CHAIN}.{BLOCKS,TRANSACTIONS,LOGS,TRACES}`
-- **Chains**: kaia, sei, monad
+- **Chains**: kaia, monad, sei, sonic
 - **Notes**: Shared `zksync_dune` database with chain-specific schemas.
 
 ---
