@@ -1,4 +1,4 @@
-{% macro build_dat_metrics(ticker, coingecko_id) %}
+{% macro build_dat_metrics(ticker, coingecko_id, use_intrinio_fallback=false) %}
 with source_data as (
     select
         date::date as report_date,
@@ -14,7 +14,13 @@ with source_data as (
     from {{ ref(ticker ~ '_datadump') }}
 )
 , share_price_volume as (
-    {{get_equity_data_with_latest(ticker)}}
+    {% if use_intrinio_fallback %}
+    {# Intrinio bridge: GOLD_EQUITIES (Massive) doesn't yet have '{{ ticker }}' coverage. #}
+    {# TODO: remove use_intrinio_fallback=true once Massive pipeline includes this ticker. #}
+    {{ get_intrinio_equity_data_with_latest(ticker) }}
+    {% else %}
+    {{ get_equity_data_with_latest(ticker) }}
+    {% endif %}
 )
 , data_spine as (
     SELECT

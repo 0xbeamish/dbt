@@ -16,13 +16,15 @@ with source_data as (
     order by report_date desc
 )
 , share_price_volume as (
-    {{get_equity_data_with_latest('strk')}}
+    {# Intrinio bridge: GOLD_EQUITIES (Massive) lacks volume history for STRK. #}
+    {# TODO: switch back to get_equity_data_with_latest once Massive has coverage. #}
+    {{get_intrinio_equity_data_with_latest('strk')}}
 )
 , data_spine as (
     SELECT
         ds.date
     FROM {{ ref('dim_date_spine') }} ds
-    WHERE ds.date >= (select min(date) from share_price_volume)
+    WHERE ds.date >= (select min(report_date) from share_data)
     and ds.date <= to_date(sysdate())
     and dayofweek(ds.date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
 )

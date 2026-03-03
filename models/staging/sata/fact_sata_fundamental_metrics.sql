@@ -12,7 +12,9 @@ with source_data as (
     order by report_date desc
 )
 , share_price_volume as (
-    {{get_equity_data_with_latest('sata')}}
+    {# Intrinio bridge: GOLD_EQUITIES (Massive) lacks coverage for SATA. #}
+    {# TODO: switch back to get_equity_data_with_latest once Massive has coverage. #}
+    {{get_intrinio_equity_data_with_latest('sata')}}
 )
 , data_spine as (
     SELECT

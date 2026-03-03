@@ -19,10 +19,11 @@ with source_data as (
     from {{ ref('ford_datadump') }}
 )
 -- Historical prices under old ticker (ford), up to day before rename (FORD → FWDI on 2025-11-17)
+-- TODO: migrate to get_equity_data_with_latest('ford') once GOLD_EQUITIES has ford coverage
 , ford_equity as (
     select date, price, volume, historical_volatility
-    from ({{get_equity_data_with_latest('ford')}})
-    where date <= '2025-11-16' -- last day under FORD ticker
+    from ({{ get_intrinio_equity_data_with_latest('ford') }})
+    where date <= '2025-11-16'
 )
 -- Prices under new ticker (fwdi), from rename date onward
 -- Note: fundamental data (seed) stays in ford_datadump.csv by convention
