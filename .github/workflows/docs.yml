@@ -55,21 +55,33 @@ jobs:
           git diff
           mkdir -p generated_dbt_docs
           mv "target/index.html" "target/manifest.json" "target/catalog.json" "target/partial_parse.msgpack" generated_dbt_docs
-
+          
       - name: Upload manifest artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: manifest-${{ matrix.project }}
           path: ${{ matrix.project-path }}/generated_dbt_docs/manifest.json
-
+        
+      - name: Setup private repos
+        if: failure() && steps.generateDocs.outcome == 'failure'
+        uses: ./.github/actions/setup-private-repos
+        with:
+          app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
+          private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
+          
       - name: Resolve Slack user ID
         id: resolveSlackUser
         if: failure() && steps.generateDocs.outcome == 'failure'
         env:
           ACTOR: ${{ github.actor }}
         run: |
-          pip install "artemis-python-tools @ git+https://github.com/Artemis-xyz/artemis-python-tools.git@main"
+          if [ "${{ matrix.project-path }}" = "." ]; then
+            . ./venv-artemis/bin/activate
+          else
+            . ../venv-artemis/bin/activate
+          fi
+          uv pip install "artemis-python-tools @ git+https://github.com/Artemis-xyz/artemis-python-tools.git@v0.0.1"
           SLACK_ID=$(python -c "
           from artemis_python_tools.constants import github_username_to_slack_mapping
           import os
