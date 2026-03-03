@@ -5,6 +5,56 @@
     ) 
 }}
 
+/*
+    Fluid Raw Lending Data — Parsed from RPC Extraction
+
+    Source: LANDING_DATABASE.PROD_LANDING.raw_fluid_lending_data
+    Extracted by Dagster calling LiquidityResolver.getOverallTokensData() daily
+    per chain. Each extraction row contains two parallel arrays:
+
+      all_overall_tokens_data: array of OverallTokenData structs (one per token)
+      listed_tokens: array of token addresses (same order)
+
+    The arrays share an index — listed_tokens[i] is the address for
+    all_overall_tokens_data[i]. We flatten both and join on index to get
+    (token_address, struct_fields) pairs.
+
+    OverallTokenData struct fields (by array position):
+      [0]  borrow_rate          — annual borrow rate in basis points (1 = 0.01%)
+      [1]  supply_rate          — annual supply rate in basis points
+      [2]  fee                  — protocol take rate in basis points
+      [3]  last_stored_utilization
+      [4]  storage_update_threshold
+      [5]  last_update_timestamp
+      [6]  supply_exchange_price — exchange rate for supply tokens (scaled by 1e18)
+      [7]  borrow_exchange_price — exchange rate for borrow tokens (scaled by 1e18)
+      [8]  supply_raw_interest  — total raw supply interest (in smallest units)
+      [9]  supply_interest_free — supply interest that is fee-exempt
+      [10] borrow_raw_interest  — total raw borrow interest (in smallest units)
+      [11] borrow_interest_free — borrow interest that is fee-exempt
+      [12] total_supply         — total supply in raw token units
+      [13] total_borrow         — total borrows in raw token units
+      [14] revenue              — cumulative protocol revenue accumulator (in token units)
+      [15] max_utilization      — (current ABI only, absent in legacy)
+      [16] rate_data_array      — nested RateData struct ([15] in legacy ABI)
+
+    ABI versioning:
+      'current': has max_utilization at [15], rate_data at [16]
+      legacy:    no max_utilization, rate_data at [15]
+
+    listed_tokens backfill:
+      Some early extractions are missing listed_tokens. The backfilled_tokens CTE
+      carries forward the last known value per chain using LAST_VALUE IGNORE NULLS.
+
+    scaling_factor:
+      Tokens with very large borrow_raw_interest values (>18 digits) use a
+      12-digit scaling factor; others use 0. This adjusts the interest_fees
+      calculation in fact_fluid_lending_metrics_by_token.
+
+    Chains: Ethereum, Arbitrum, Base, Polygon, Plasma
+    Grain: one row per (date, chain, token_address)
+*/
+
 with base as (
     SELECT
         a.value:all_overall_tokens_data as all_overall_tokens_data,

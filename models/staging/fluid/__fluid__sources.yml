@@ -4,3 +4,6 @@ sources:
       schema: prod_landing
       tables:
         - name: raw_fluid_lending_data
+        - name: raw_fluid_dex_pools
+        - name: raw_fluid_vault_data
+        - name: raw_fluid_lite_vault_data
