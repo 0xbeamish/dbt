@@ -43,6 +43,17 @@ earn_supply as (
     from {{ ref('fact_kinetiq_earn_tvl') }}
     group by 1
 ),
+perp_metrics as (
+    select
+        date,
+        max(perp_dau) as perp_dau,
+        sum(perp_txns) as perp_txns,
+        sum(perp_fees) as perp_fees,
+        sum(perp_volume) as perp_volume,
+        sum(open_interest) as open_interest
+    from {{ ref('fact_kinetiq_markets_metrics') }}
+    group by 1
+),
 market_metrics as (
     {{ get_coingecko_metrics('kinetiq') }}
 ),
@@ -79,8 +90,15 @@ select
         + coalesce(es.vk_hype_running_tokens, 0) * coalesce(dm.khype_price, 0) as lst_tvl,
     coalesce(ku.daily_active_users, 0) as dau,
     coalesce(kt.total_transactions, 0) as txs,
-    coalesce(dm.daily_fee_usd, 0) as revenue,
+    coalesce(dm.daily_fee_usd, 0) + coalesce(pm.perp_fees, 0) * 0.5 as revenue,
     coalesce(ky.yield_usd, 0) as yield_generated,
+
+    -- Perp Metrics
+    pm.perp_dau,
+    pm.perp_txns,
+    pm.perp_fees,
+    pm.perp_volume,
+    pm.open_interest,
 
     -- Vault Metrics
     coalesce(es.vk_hype_running_tokens, 0) * coalesce(dm.khype_price, 0) as vault_tvl,
@@ -93,6 +111,8 @@ left join daily_metrics dm
     on ds.date = dm.date
 left join earn_supply es
     on ds.date = es.date
+left join perp_metrics pm
+    on ds.date = pm.date
 left join {{ ref('fact_kinetiq_khype_users') }} ku
     on ds.date = ku.event_date
 left join {{ ref('fact_kinetiq_khype_transactions') }} kt

@@ -25,6 +25,11 @@ SELECT
     , txs
     , revenue
     , yield_generated
+    , perp_dau
+    , perp_txns
+    , perp_fees
+    , perp_volume
+    , open_interest
     , vault_tvl
 FROM {{ ref("ez_kinetiq_metrics") }}
 
