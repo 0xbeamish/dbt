@@ -109,7 +109,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | codex | transactions | Goldsky | `LANDING_DB...RAW_CODEX_TRANSACTIONS_PARQUET` | 14.4M | SMALL | XL | block_date | Active |
 | tempo | blocks | Goldsky | `LANDING_DB...RAW_TEMPO_ANDANTINO_BLOCKS_PARQUET` | 12.7M | SMALL | XL | block_date | Active |
 | plume | transactions | Goldsky | `LANDING_DB...RAW_PLUME_TRANSACTIONS_PARQUET` | 1.3M | SMALL | XL | block_date | Active |
-| linea | transactions | Goldsky | `LANDING_DB...RAW_LINEA_TRANSACTIONS_PARQUET` | 806.1K | SMALL | XL | block_date | Disabled |
+| linea | transactions | Goldsky | `LANDING_DB...RAW_LINEA_TRANSACTIONS_PARQUET` | 902.7K | SMALL | XL | block_date | Disabled |
 | plume | events | Goldsky | `LANDING_DB...RAW_PLUME_LOGS_PARQUET` | 234.2K | SMALL | XL | block_date | Active |
 | codex | events | Goldsky | `LANDING_DB...RAW_CODEX_LOGS_PARQUET` | 50.1K | SMALL | XL | block_date | Active |
 
@@ -198,5 +198,5 @@ All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 3. **Monad** — only chain with no Silver layer (Bronze feeds directly to Gold)
 4. **Soneium** — missing blocks and traces source parquets (only events + transactions)
 5. **Plume** — missing blocks and traces source parquets (only events + transactions at Gold)
-6. **Linea transactions** — only 806K source rows (anomalously low vs 1.5B events); likely a data issue
+6. **Linea transactions** — only 903K source rows (anomalously low vs 1.5B events); likely a data issue
 7. **All chains now have `dbt_project.yml` entries** — bsc, polygon, avalanche, worldchain, plume, plasma were added in PR #3198
