@@ -78,9 +78,6 @@ models:
       - name: receipt_effective_gas_price
         description: "Effective gas price from receipt as string (hex or decimal, in Wei)"
         data_type: varchar(16777216)
-      - name: receipt_root_hash
-        description: "Post-transaction state root hash (pre-Byzantium) or null"
-        data_type: varchar(16777216)
       - name: receipt_l1_fee
         description: "OP Stack L1 data availability fee as string (hex or decimal, in Wei)"
         data_type: varchar(16777216)
@@ -99,26 +96,11 @@ models:
       - name: receipt_l1_blob_base_fee_scalar
         description: "OP Stack L1 blob base fee scalar multiplier"
         data_type: varchar(16777216)
-      - name: blob_versioned_hashes
-        description: "EIP-4844 blob versioned hashes as string (typically NULL for OP Stack L2)"
-        data_type: varchar(16777216)
       - name: max_fee_per_blob_gas
         description: "EIP-4844 max fee per blob gas as string (typically NULL for OP Stack L2)"
         data_type: varchar(16777216)
-      - name: receipt_l1_block_number
-        description: "OP Stack L1 block number referenced by this L2 transaction"
-        data_type: varchar(16777216)
       - name: receipt_l1_base_fee_scalar
         description: "OP Stack L1 base fee scalar (Ecotone upgrade)"
-        data_type: varchar(16777216)
-      - name: gateway_fee
-        description: "Celo-specific gateway fee (Goldsky superset field, NULL for OP Stack)"
-        data_type: varchar(16777216)
-      - name: fee_currency
-        description: "Celo-specific fee currency address (Goldsky superset field, NULL for OP Stack)"
-        data_type: varchar(16777216)
-      - name: gateway_fee_recipient
-        description: "Celo-specific gateway fee recipient (Goldsky superset field, NULL for OP Stack)"
         data_type: varchar(16777216)
       - name: id
         description: "Goldsky-assigned unique identifier for the parquet row"

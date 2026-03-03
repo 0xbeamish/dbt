@@ -1,12 +1,13 @@
 # Chain Migration Validation Report: Unichain (God PR Re-validation)
 
 ## Summary
-- **Migration Date:** 2026-02-10 (initial), **Re-validated:** 2026-02-18
+- **Migration Date:** 2026-02-10 (initial), **Re-validated:** 2026-02-18, **Updated:** 2026-03-03
 - **Validator:** @chrisrogers (via Claude Code)
 - **PR:** #3079 (`akhil/nextgen-god-branch`)
-- **Status:** PASS (3 P2 documentation issues)
+- **Status:** PASS (P2 documentation issues fixed, 1 P2 cosmetic remaining)
 - **Provider:** Goldsky | **Chain Type:** L2 (OP Stack) | **Chain ID:** 130
 - **Reference Chain:** Ink (Goldsky OP Stack)
+- **Warehouses:** `NEXTGEN_UNICHAIN_SMALL` and `NEXTGEN_UNICHAIN_XL` created (2026-03-03)
 
 ## Phase Results
 
@@ -18,9 +19,9 @@
 | 3. Bronze Layer | PASS | `additional_chain_metadata` correct: `l1_settlement_data` + `blobs` domains on txns, NULL on others |
 | 4. Silver Layer | PASS | Blocks/txns deprecated, events/traces active (tx addr enrichment via LEFT JOIN) |
 | 5. Gold Layer | PASS | 24-column slim txns, l1_fee extracted, all 4 models correct |
-| 6. Schema.yml | P2 | 9 stale override column refs, missing `additional_chain_metadata` docs, RAW/Bronze phantom columns |
+| 6. Schema.yml | PASS | Fixed: override columns removed, `additional_chain_metadata` documented, RAW/Bronze phantom columns removed |
 | 7. Project Config + Seeds | PASS | enabled: true, 4 fact_types, chain/protocol/contracts seeds correct |
-| 8. Cross-Chain Consistency | PASS | Matches Ink reference across all layers |
+| 8. Cross-Chain Consistency | PASS | Matches Ink reference; minor: blocks `additional_chain_metadata` omits `total_difficulty` (empty on OP Stack) |
 
 ---
 
@@ -91,7 +92,7 @@ Ink uses `::timestamp_ntz` for all 4. Unichain uses `to_timestamp()` for blocks/
 
 | Bronze Model | Expression | Domains |
 |-------------|------------|---------|
-| **blocks** | `null::variant` | None (correct — no chain-specific block data) |
+| **blocks** | `object_construct_keep_null(...)` | `consensus` (3 fields: difficulty, sha3_uncles, withdrawals_root) |
 | **events** | `null::variant` | None (correct — no chain-specific event data at Bronze) |
 | **traces** | `null::variant` | None (correct — no chain-specific trace data) |
 | **transactions** | `object_construct_keep_null(...)` | `l1_settlement_data` + `blobs` |
@@ -212,37 +213,34 @@ No `has_override`, `override_event_type`, `override_decoded_log`, `builder_entit
 
 All 4 layers have schema.yml: PASS.
 
-### Stale Override Column References (P2)
+### Stale Override Column References — FIXED (2026-03-03)
 
-| File | Lines | Stale Columns |
-|------|-------|---------------|
-| `bronze/schema.yml` | 234-242 | `has_override`, `override_event_type`, `override_decoded_log` |
-| `silver/schema.yml` | 102-110 | `has_override`, `override_event_type`, `override_decoded_log` |
-| `gold/schema.yml` | 259-267 | `has_override`, `override_event_type`, `override_decoded_log` |
+9 stale `has_override`/`override_event_type`/`override_decoded_log` references removed from Bronze, Silver, and Gold events schema.yml. Replaced with `additional_chain_metadata` documentation.
 
-These columns are NOT in any SQL output. They are remnants from the pre-refactor pattern (before `additional_chain_metadata`). Should be removed and replaced with `additional_chain_metadata` documentation.
+### `additional_chain_metadata` Documentation — FIXED (2026-03-03)
 
-### Missing `additional_chain_metadata` Documentation (P2)
+`additional_chain_metadata` now documented in all schema.yml files:
+- Bronze: blocks (consensus domain), events (NULL), traces (NULL), transactions (l1_settlement_data + blobs domains)
+- Silver: events (passthrough), traces (passthrough)
+- Gold: blocks (consensus domain), events (NULL), traces (NULL), transactions (was already documented)
 
-`additional_chain_metadata` is output by all Bronze, Silver (events/traces), and Gold models but is NOT documented in any schema.yml file.
+### RAW Transactions Schema.yml Phantom Columns — FIXED (2026-03-03)
 
-### RAW Transactions Schema.yml Phantom Columns (P2)
+Removed 6 phantom columns: `receipt_root_hash`, `blob_versioned_hashes`, `receipt_l1_block_number`, `gateway_fee`, `fee_currency`, `gateway_fee_recipient`.
 
-6 columns documented in `raw/schema.yml` that are NOT in `raw_unichain_transactions.sql`:
-- `receipt_root_hash`, `blob_versioned_hashes`, `receipt_l1_block_number`
-- `gateway_fee`, `fee_currency`, `gateway_fee_recipient`
+### Bronze Transactions Schema.yml Phantom Columns — FIXED (2026-03-03)
 
-These are Goldsky superset fields that exist in the parquet but are not extracted for Unichain. The schema.yml likely inherited from a template.
-
-### Bronze Transactions Schema.yml Phantom Columns (P2)
-
-~15 columns documented in `bronze/schema.yml` that are NOT in `bronze_unichain_transactions.sql`:
+Removed 15 phantom columns that were documented but not output by the SQL:
 - `blob_versioned_hashes`, `blob_gas_used`, `blob_gas_price`, `y_parity`
 - `access_list`, `authorization_list`, `r`, `s`, `v`
 - `fallback_price`, `l1_fee` (as separate column), `l1_transaction_metadata`
 - `has_override`, `override_event_type`, `override_decoded_log`
 
-The schema.yml appears to describe a superset of all possible columns rather than the actual model output.
+Added `receipt_contract_address`, `source_unique_id`, `additional_chain_metadata` (output by SQL but previously undocumented).
+
+### Remaining P2: `total_difficulty` Omitted from Bronze Blocks
+
+RAW extracts `total_difficulty` from parquet, but Bronze `converted_blocks` CTE does not pass it through to `additional_chain_metadata:consensus`. Ink includes it. On OP Stack, `total_difficulty` is always empty/0, so no runtime impact. Cosmetic inconsistency only.
 
 ---
 
@@ -287,11 +285,12 @@ Both produce identical 24-column slim schema with `l1_fee` unpacked via `additio
 
 | Sev | Issue | Location | Status |
 |-----|-------|----------|--------|
-| P2 (Doc) | 9 stale override column references in schema.yml | Bronze/Silver/Gold events schema.yml | Open |
-| P2 (Doc) | `additional_chain_metadata` not documented in any schema.yml | All layers | Open |
-| P2 (Doc) | RAW/Bronze transactions schema.yml phantom columns (~20 total) | `raw/schema.yml`, `bronze/schema.yml` | Open |
+| ~~P2~~ | ~~9 stale override column references in schema.yml~~ | ~~Bronze/Silver/Gold events schema.yml~~ | **Fixed** (2026-03-03) |
+| ~~P2~~ | ~~`additional_chain_metadata` not documented in any schema.yml~~ | ~~All layers~~ | **Fixed** (2026-03-03) |
+| ~~P2~~ | ~~RAW/Bronze transactions schema.yml phantom columns (~20 total)~~ | ~~`raw/schema.yml`, `bronze/schema.yml`~~ | **Fixed** (2026-03-03) |
+| P2 | `total_difficulty` omitted from Bronze blocks `additional_chain_metadata` (Ink has it) | `bronze_unichain_blocks.sql` | Open (cosmetic, no data impact on OP Stack) |
 
-No P0 or P1 issues found. All schema.yml issues are documentation-only and do not affect runtime behavior — dbt does not enforce schema.yml column lists at build time.
+No P0 or P1 issues. Warehouses created (2026-03-03). Dagster job/schedule still needed for production deployment.
 
 ---
 

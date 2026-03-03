@@ -281,13 +281,14 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Unichain
 
 **Report:** [`unichain_migration_validation_report.md`](unichain_migration_validation_report.md)
-**Status:** PASS
+**Status:** PASS (re-validated 2026-03-03, doc P2s fixed, warehouses created)
 
 | Sev | Issue |
 |-----|-------|
-| P2 (Doc) | **9 stale override column references in schema.yml.** `has_override`/`override_event_type`/`override_decoded_log` remain in Bronze, Silver, and Gold events schema.yml. Not in SQL output. Should be replaced with `additional_chain_metadata`. |
-| P2 (Doc) | **`additional_chain_metadata` not documented in any schema.yml.** Column is output by all Bronze, Silver (events/traces), and Gold models but not documented. |
-| P2 (Doc) | **RAW/Bronze transactions schema.yml phantom columns (~20 total).** RAW has 6 phantom columns (Goldsky superset fields); Bronze has ~15 (blob/signature/L1 fee fields not in SQL output). Schema.yml describes superset rather than actual model output. |
+| ~~P2 (Doc)~~ | ~~**9 stale override column references in schema.yml.**~~ **FIXED** (2026-03-03) — replaced with `additional_chain_metadata` documentation. |
+| ~~P2 (Doc)~~ | ~~**`additional_chain_metadata` not documented in any schema.yml.**~~ **FIXED** (2026-03-03) — documented in all Bronze, Silver, and Gold schema.yml. |
+| ~~P2 (Doc)~~ | ~~**RAW/Bronze transactions schema.yml phantom columns (~20 total).**~~ **FIXED** (2026-03-03) — removed 6 RAW + 15 Bronze phantom columns, added 3 missing real columns. |
+| P2 (Info) | **Bronze blocks `additional_chain_metadata` omits `total_difficulty`.** Ink includes it; Unichain doesn't. Always empty/0 on OP Stack — cosmetic only. |
 | P2 (Info) | **No true data gaps.** All 12 legacy models traced — all derivations of data already in Gold (events, transactions) or external sources (Dune, CoinGecko, Ethereum L1). No genesis, no pre-migration tack-ins. Bottleneck for metrics parity is decoded events layer. |
 | P2 (Info) | **Clean Ink reference match.** Unichain is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW transaction columns, same `additional_chain_metadata` domains (`l1_settlement_data` + `blobs`), same 24-column Gold schema, same Silver active/disabled pattern. |
 

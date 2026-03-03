@@ -101,14 +101,8 @@ models:
       - name: vm_type
         description: "Chain-defined VM type from dimension table - always 'evm' for Unichain"
         data_type: varchar(16777216)
-      - name: has_override
-        description: "Boolean indicating if decoded/enriched data is available (passed through from Bronze - FALSE placeholder)"
-        data_type: boolean
-      - name: override_event_type
-        description: "Type identifier for the override (passed through from Bronze - NULL placeholder)"
-        data_type: varchar(16777216)
-      - name: override_decoded_log
-        description: "JSON containing the decoded/enriched data (passed through from Bronze - NULL placeholder)"
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata - passed through from Bronze (NULL for events)"
         data_type: variant
       - name: source_system
         description: "Source system identifier - always 'goldsky' for this table"
@@ -219,6 +213,12 @@ models:
       - name: tx_succeeded
         description: "Transaction success status - enriched via INNER JOIN to bronze_transactions"
         data_type: boolean
+      - name: source_unique_id
+        description: "Goldsky-assigned unique identifier (from id field) - passed through from Bronze"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata - passed through from Bronze (NULL for traces)"
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
