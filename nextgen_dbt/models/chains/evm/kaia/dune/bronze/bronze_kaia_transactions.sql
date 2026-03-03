@@ -178,8 +178,8 @@ select
         coalesce(rt.gas_limit::varchar, ''),
         {{ normalize_numeric_for_hash('rt.gas_used * rt.gas_price / 1e18', precision=18) }},
         {{ normalize_numeric_for_hash('rt.gas_used * rt.gas_price', precision=0) }},
-        {{ normalize_numeric_for_hash('rt.gas_price', precision=0) }},
-        {{ normalize_numeric_for_hash('rt.gas_price', precision=0) }},
+        {{ normalize_numeric_for_hash('rt.gas_price', precision=0) }},  -- gas_price
+        {{ normalize_numeric_for_hash('rt.gas_price', precision=0) }},  -- effective_gas_price (= gas_price in Dune)
         {{ normalize_numeric_for_hash('rt.max_fee_per_gas', precision=0) }},
         {{ normalize_numeric_for_hash('rt.max_priority_fee_per_gas', precision=0) }},
         coalesce(rt.access_list::varchar, ''),

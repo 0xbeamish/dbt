@@ -1,0 +1,20 @@
+{{ config(
+    enabled=false,
+    group="base"
+) }}
+
+-- ============================================================================
+-- DEPRECATED: Silver layer has been eliminated for this model
+-- ============================================================================
+-- As of 2026-02, this model is disabled. The incremental logic has been
+-- moved directly to the Gold layer (gold_base_blocks.sql) for efficiency.
+--
+-- Rationale:
+-- - Silver provided minimal transformation value (only block_burn calc)
+-- - Gold now references Bronze directly, reducing pipeline complexity
+-- - See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
+--
+-- Migration: Gold layer now handles all incremental logic and schema standardization
+-- ============================================================================
+
+select null as deprecated

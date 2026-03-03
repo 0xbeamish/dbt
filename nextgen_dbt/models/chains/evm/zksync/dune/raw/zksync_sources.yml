@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: ZKSYNC_DUNE
+    database: zksync_dune
+    schema: zksync
+    description: "Dune Analytics ZkSync blockchain tables"
+    tables:
+      - name: blocks
+        description: "Raw block data from ZkSync blockchain"
+      - name: transactions
+        description: "Raw transaction data from ZkSync blockchain"
+      - name: logs
+        description: "Raw event logs from ZkSync blockchain (equivalent to events)"
+      - name: traces
+        description: "Raw internal transaction traces from ZkSync blockchain"

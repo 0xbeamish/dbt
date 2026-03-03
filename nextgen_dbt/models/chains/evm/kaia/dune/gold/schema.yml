@@ -395,7 +395,7 @@ models:
         description: "Boolean indicator of transaction success"
         data_type: boolean
       - name: additional_chain_metadata
-        description: "VARIANT column for chain-specific fields. NULL for Kaia traces."
+        description: "VARIANT containing trace-specific metadata: trace_details.call_type (call subtype), trace_details.address (CREATE contract address), trace_details.code (CREATE bytecode), trace_details.refund_address (SELFDESTRUCT beneficiary)"
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"

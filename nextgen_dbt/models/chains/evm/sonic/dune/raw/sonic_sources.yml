@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: SONIC_DUNE
+    database: zksync_dune
+    schema: sonic
+    description: "Dune Analytics Sonic blockchain tables"
+    tables:
+      - name: blocks
+        description: "Raw block data from Sonic blockchain"
+      - name: transactions
+        description: "Raw transaction data from Sonic blockchain"
+      - name: logs
+        description: "Raw event logs from Sonic blockchain (equivalent to events)"
+      - name: traces
+        description: "Raw internal transaction traces from Sonic blockchain"

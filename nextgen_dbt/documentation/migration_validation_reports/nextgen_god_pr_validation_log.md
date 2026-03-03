@@ -298,3 +298,42 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 | P2 (Info) | **No traces.** Goldsky does not provide traces parquet for Plume. `fact_types` correctly excludes traces. |
 | P2 (Info) | **Arbitrum Nitro `l1_fee` may be NULL.** Nitro embeds L1 cost in `tx_fee`; no separate `l1_fee` receipt field. `l1_settlement_data` domain packed per convention (key exists in parquet) but values may be empty. Same pattern as Arbitrum mainnet. |
 | P2 (Info) | **Near-match to Ink reference.** Same Gold schemas (24-col txns via `gold_columns()`, 27-col events, 41-col blocks). Same Silver LEFT JOIN enrichment. Only `l1_settlement_data` domain differs: Plume has `l1_block_number` (Arbitrum), lacks `l1_blob_base_fee_scalar`/`l1_base_fee_scalar` (OP Stack). All differences provider-correct. |
+
+## ZkSync
+
+**Report:** [`zksync_migration_validation_report.md`](zksync_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Info) | **No true data gaps.** All 13 legacy models (9 staging + 4 projects) traced -- all derivations of Gold transactions, Ethereum L1 observations (bridge contracts), Dune DEX volumes, CoinGecko prices, or manual supply seed. Bottleneck for metrics parity is decoded events layer, not core pipeline. |
+| P2 (Info) | **New `zk_rollup` domain in `additional_chain_metadata`.** ZkSync-specific domain packing `l1_batch_number` and `l1_batch_tx_index` on both transactions and events. Not yet documented in PR_3079_REVIEW_ANALYSIS.md Section 2.1 domain table. |
+| P2 (Info) | **No `l1_settlement_data` domain.** Correct -- Dune does not provide L1 fee receipt fields for ZkSync. Gold `l1_fee` will be NULL. ZkSync L1 costs are embedded in the gas mechanism, not exposed as separate receipt fields. |
+| P2 (Info) | **`chain_specific_fees` domain on transactions.** Contains `priority_fee_per_gas` only (matches Sei pattern). Simpler than Kaia (which also has `fee_payer`). |
+| P2 (Info) | **Silver fully deprecated.** All 4 models `enabled=false`. Correct for Dune -- provides tx addresses directly in RAW logs. |
+| P2 (Info) | **No protocol contracts in seed.** Expected for initial chain migration. Key contract addresses for future: ZkSync Era Diamond Proxy `0x32400084C286CF3E17e7B677ea9583e60a000324`, L1 ERC20 Bridge `0x57891966931Eb4Bb6FB81430E6cE0A03AAbDe063`. |
+
+## Base
+
+**Report:** [`base_migration_validation_report.md`](base_migration_validation_report.md)
+**Status:** NEEDS REVIEW (1 P1 domain naming issue)
+
+| Sev | Issue |
+|-----|-------|
+| P1 | **`additional_chain_metadata` domain naming mismatch on transactions.** Base uses `l1_fees` / `op_stack` while every other chain (Optimism, Arbitrum, Ink, Worldchain, Codex, Soneium, Unichain, Plume, Story, Plasma, Linea, HyperEVM, Berachain, Abstract, Tempo) uses `l1_settlement_data` / `l1_to_l2_deposits_data`. Cross-chain queries using `additional_chain_metadata:l1_settlement_data:l1_fee` return NULL for Base. **Must fix:** rename `l1_fees` to `l1_settlement_data` and `op_stack` to `l1_to_l2_deposits_data` in `bronze_base_transactions.sql` + update schema.yml descriptions. |
+| P2 | **Blocks `additional_chain_metadata` domain split.** Base uses 3 domains (consensus + blobs + beacon); Optimism puts beacon/withdrawal fields inside `consensus`. `parent_beacon_block_root` path differs between chains. |
+| P2 | **dbt_project.yml RAW materialization mismatch.** Project-level says `+materialized: view` for RAW but model SQL overrides to `incremental`. Model takes precedence; Optimism uses `incremental` at project level. |
+| P2 (Info) | **No true data gaps.** All ~67 legacy models (48 staging + 19 projects) traced — all derivations. Legacy `fact_base_l1_data_cost` superseded by nextgen per-tx `l1_fee`. Bottleneck for metrics parity is decoded events layer, not core pipeline. |
+
+## Sonic
+
+**Report:** [`sonic_migration_validation_report.md`](sonic_migration_validation_report.md)
+**Status:** PASS
+
+| Sev | Issue |
+|-----|-------|
+| P2 (Doc) | **Gold transactions schema.yml `additional_chain_metadata` description inaccurate.** Says "NULL for Sonic (L1 chain, no chain-specific transaction fields)" but Bronze packs `chain_specific_fees.priority_fee_per_gas` into it. VARIANT flows through to Gold. Should say "VARIANT containing chain_specific_fees.priority_fee_per_gas". |
+| P2 (Doc) | **Silver schema.yml phantom columns.** Silver blocks lists ~30+ columns (network, builder_name, blob_gas_used, etc.), Silver transactions lists blob/auth/signature phantom columns. All cosmetic since models are `enabled=false`. |
+| P2 (Info) | **New chain -- no legacy data gaps.** Sonic is a new chain onboarding with no legacy `staging/` or `projects/` models. No data gap assessment needed. |
+| P2 (Info) | **EIP-4844 blob fields.** Sonic blocks have `blob_gas_used`, `excess_blob_gas`, and `parent_beacon_block_root` from Dune source. Correctly packed into `additional_chain_metadata` (blobs + beacon domains). Kaia reference does not have these fields. |
+| P2 (Info) | **Clean Kaia reference match.** Sonic is a near-1:1 structural match with Kaia (Dune L1 reference). Same RAW column patterns, same Silver deprecation, same `gold_columns()` usage. Only differences: Sonic has blob/beacon fields in blocks, Sonic lacks Kaia's `fee_payer` (delegated fee). Both have `chain_specific_fees.priority_fee_per_gas` in transactions. |

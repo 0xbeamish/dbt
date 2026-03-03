@@ -1,0 +1,383 @@
+version: 2
+
+models:
+  - name: raw_zksync_blocks
+    description: "Raw layer incremental table over Dune blocks - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. ZkSync blocks have 17 cols (vs Kaia 23) - missing STATE_ROOT, TRANSACTIONS_ROOT, RECEIPTS_ROOT."
+    config:
+      materialized: incremental
+      unique_key: ["NUMBER"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ZKSYNC
+    columns:
+      - name: TIME
+        description: "Block timestamp from Dune (timestamp_ntz)"
+        data_type: timestamp_ntz
+      - name: NUMBER
+        description: "Block number"
+        data_type: number(38,0)
+      - name: GAS_LIMIT
+        description: "Gas limit"
+        data_type: number(38,0)
+      - name: GAS_USED
+        description: "Gas used"
+        data_type: number(38,0)
+      - name: DIFFICULTY
+        description: "Difficulty"
+        data_type: number(38,0)
+      - name: TOTAL_DIFFICULTY
+        description: "Total difficulty"
+        data_type: number(38,0)
+      - name: SIZE
+        description: "Block size"
+        data_type: number(38,0)
+      - name: BASE_FEE_PER_GAS
+        description: "Base fee per gas"
+        data_type: number(38,0)
+      - name: HASH
+        description: "Block hash (binary format)"
+        data_type: varchar(16777216)
+      - name: HASH_HEX
+        description: "Block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: PARENT_HASH
+        description: "Parent block hash (binary format)"
+        data_type: varchar(16777216)
+      - name: PARENT_HASH_HEX
+        description: "Parent block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: MINER
+        description: "Miner address (binary format)"
+        data_type: varchar(16777216)
+      - name: MINER_HEX
+        description: "Miner address (hex format)"
+        data_type: varchar(16777216)
+      - name: NONCE
+        description: "Nonce (binary format)"
+        data_type: varchar(16777216)
+      - name: NONCE_HEX
+        description: "Nonce (hex format)"
+        data_type: varchar(16777216)
+      # ZkSync blocks do NOT have: STATE_ROOT, STATE_ROOT_HEX, TRANSACTIONS_ROOT,
+      # TRANSACTIONS_ROOT_HEX, RECEIPTS_ROOT, RECEIPTS_ROOT_HEX
+      - name: DATE
+        description: "Block date"
+        data_type: date
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_zksync_transactions
+    description: "Raw layer incremental table over Dune transactions - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. ZkSync has GAS_PRICE as NUMBER(19,0) and L1_BATCH_NUMBER/L1_BATCH_TX_INDEX; lacks value_binary, gas_price_binary, fee_payer, chain_id."
+    config:
+      materialized: incremental
+      unique_key: ["HASH_HEX"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ZKSYNC
+    columns:
+      - name: block_time
+        description: "Block timestamp as provided by Dune (timestamp_ntz)"
+        data_type: timestamp_ntz
+      - name: block_number
+        description: "Block number"
+        data_type: number(38,0)
+      - name: value
+        description: "Transaction value as provided by Dune (scientific notation string)"
+        data_type: varchar(16777216)
+      - name: gas_limit
+        description: "Maximum gas units for the transaction"
+        data_type: number(38,0)
+      - name: gas_price
+        description: "Gas price in Wei as NUMBER(19,0) - ZkSync uses integer type, not FLOAT like Kaia"
+        data_type: number(19,0)
+      - name: gas_used
+        description: "Actual gas consumed"
+        data_type: number(38,0)
+      - name: max_fee_per_gas
+        description: "Maximum fee per gas (EIP-1559)"
+        data_type: number(38,0)
+      - name: max_priority_fee_per_gas
+        description: "Maximum priority fee per gas (EIP-1559)"
+        data_type: number(38,0)
+      - name: priority_fee_per_gas
+        description: "Priority fee per gas"
+        data_type: number(38,0)
+      - name: nonce
+        description: "Transaction nonce"
+        data_type: number(38,0)
+      - name: index
+        description: "Transaction position within block"
+        data_type: number(38,0)
+      - name: success
+        description: "Transaction success status"
+        data_type: boolean
+      - name: from
+        description: "Sender address (binary format)"
+        data_type: varchar(16777216)
+      - name: from_hex
+        description: "Sender address (hex format)"
+        data_type: varchar(16777216)
+      - name: to
+        description: "Recipient address (binary format)"
+        data_type: varchar(16777216)
+      - name: to_hex
+        description: "Recipient address (hex format)"
+        data_type: varchar(16777216)
+      - name: block_hash
+        description: "Block hash (binary format)"
+        data_type: varchar(16777216)
+      - name: block_hash_hex
+        description: "Block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Transaction input data (binary format)"
+        data_type: varchar(16777216)
+      - name: data_hex
+        description: "Transaction input data (hex format)"
+        data_type: varchar(16777216)
+      - name: hash
+        description: "Transaction hash (binary format)"
+        data_type: varchar(16777216)
+      - name: hash_hex
+        description: "Transaction hash (hex format)"
+        data_type: varchar(16777216)
+      - name: type
+        description: "Transaction type"
+        data_type: varchar(16777216)
+      - name: access_list
+        description: "EIP-2930 access list"
+        data_type: variant
+      - name: block_date
+        description: "Block date"
+        data_type: date
+      - name: l1_batch_number
+        description: "ZkSync-specific: L1 batch number this transaction was included in"
+        data_type: number(19,0)
+      - name: l1_batch_tx_index
+        description: "ZkSync-specific: Transaction index within the L1 batch"
+        data_type: number(19,0)
+      # ZkSync does NOT have: value_binary, gas_price_binary, fee_payer/fee_payer_hex, chain_id
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_zksync_events
+    description: "Raw layer incremental table over Dune logs (events) with explicit type enforcement. Preserves Dune column names AS-IS (uppercase). All renames happen in BRONZE layer. ZkSync logs have 27 cols (vs Kaia 25) - extra L1_BATCH_NUMBER, L1_BATCH_TX_INDEX."
+    config:
+      materialized: incremental
+      unique_key: ["TX_HASH_HEX", "INDEX"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ZKSYNC
+    columns:
+      - name: BLOCK_TIME
+        description: "Block timestamp as provided by Dune (timestamp_ntz). Will be mapped to block_timestamp in Bronze."
+        data_type: timestamp_ntz
+      - name: BLOCK_NUMBER
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: BLOCK_HASH
+        description: "Block hash (binary format)"
+        data_type: varchar(16777216)
+      - name: BLOCK_HASH_HEX
+        description: "Block hash (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: CONTRACT_ADDRESS
+        description: "Smart contract address that emitted this event (binary format)"
+        data_type: varchar(16777216)
+      - name: CONTRACT_ADDRESS_HEX
+        description: "Smart contract address that emitted this event (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC0
+        description: "Event signature hash - keccak256 of the event declaration (binary format)"
+        data_type: varchar(16777216)
+      - name: TOPIC0_HEX
+        description: "Event signature hash (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC1
+        description: "First indexed parameter of the event (binary format, if exists)"
+        data_type: varchar(16777216)
+      - name: TOPIC1_HEX
+        description: "First indexed parameter (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC2
+        description: "Second indexed parameter of the event (binary format, if exists)"
+        data_type: varchar(16777216)
+      - name: TOPIC2_HEX
+        description: "Second indexed parameter (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC3
+        description: "Third indexed parameter of the event (binary format, if exists)"
+        data_type: varchar(16777216)
+      - name: TOPIC3_HEX
+        description: "Third indexed parameter (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: DATA
+        description: "Non-indexed event parameters (binary format)"
+        data_type: varchar(16777216)
+      - name: DATA_HEX
+        description: "Non-indexed event parameters (hex format)"
+        data_type: varchar(16777216)
+      - name: TX_HASH
+        description: "Transaction hash (binary format)"
+        data_type: varchar(16777216)
+      - name: TX_HASH_HEX
+        description: "Transaction hash (hex format, 0x-prefixed). Part of unique key."
+        data_type: varchar(16777216)
+      - name: INDEX
+        description: "Zero-based sequential position of the event within a transaction's execution. Part of unique key. Will be mapped to event_index in Bronze."
+        data_type: number(38,0)
+      - name: TX_INDEX
+        description: "Zero-indexed position of transaction within its block. Will be mapped to transaction_index in Bronze."
+        data_type: number(38,0)
+      - name: BLOCK_DATE
+        description: "Date provided directly by Dune - no computation needed"
+        data_type: date
+      - name: TX_FROM
+        description: "Transaction sender address (binary format). Dune provides in logs - no join needed in Silver."
+        data_type: varchar(16777216)
+      - name: TX_FROM_HEX
+        description: "Transaction sender address (hex format). Will be mapped to tx_from_address in Bronze."
+        data_type: varchar(16777216)
+      - name: TX_TO
+        description: "Transaction recipient address (binary format). Dune provides in logs - no join needed in Silver."
+        data_type: varchar(16777216)
+      - name: TX_TO_HEX
+        description: "Transaction recipient address (hex format). Will be mapped to tx_to_address in Bronze."
+        data_type: varchar(16777216)
+      - name: L1_BATCH_NUMBER
+        description: "ZkSync-specific: L1 batch number this event's transaction was included in"
+        data_type: number(19,0)
+      - name: L1_BATCH_TX_INDEX
+        description: "ZkSync-specific: Transaction index within the L1 batch"
+        data_type: number(19,0)
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_zksync_traces
+    description: "Raw layer incremental table over Dune traces - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. ZkSync traces have 33 cols (vs Kaia 38) - missing TX_FROM/TX_FROM_HEX, TX_TO/TX_TO_HEX, REVERT_REASON."
+    config:
+      materialized: incremental
+      unique_key: ["TX_HASH_HEX", "TRACE_ADDRESS"]
+      incremental_strategy: merge
+      database: RAW
+      schema: ZKSYNC
+    columns:
+      - name: BLOCK_TIME
+        description: "Block timestamp"
+        data_type: timestamp_ntz
+      - name: BLOCK_NUMBER
+        description: "Block number"
+        data_type: number(38,0)
+      - name: VALUE
+        description: "Value transferred (numeric)"
+        data_type: number(38,0)
+      - name: VALUE_BINARY
+        description: "Value as binary/hex string"
+        data_type: varchar(16777216)
+      - name: GAS
+        description: "Gas allocated"
+        data_type: number(38,0)
+      - name: GAS_USED
+        description: "Gas used"
+        data_type: number(38,0)
+      - name: BLOCK_HASH
+        description: "Block hash (binary format)"
+        data_type: varchar(16777216)
+      - name: BLOCK_HASH_HEX
+        description: "Block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: SUCCESS
+        description: "Trace success status"
+        data_type: boolean
+      - name: TX_INDEX
+        description: "Transaction index"
+        data_type: number(38,0)
+      # ZkSync traces do NOT have: TX_FROM, TX_FROM_HEX, TX_TO, TX_TO_HEX
+      - name: SUB_TRACES
+        description: "Sub traces count"
+        data_type: number(19,0)
+      - name: ERROR
+        description: "Error message"
+        data_type: varchar(16777216)
+      - name: TX_SUCCESS
+        description: "Transaction success status"
+        data_type: boolean
+      - name: TX_HASH
+        description: "Transaction hash (binary format)"
+        data_type: varchar(16777216)
+      - name: TX_HASH_HEX
+        description: "Transaction hash (hex format)"
+        data_type: varchar(16777216)
+      - name: FROM
+        description: "From address (binary format)"
+        data_type: varchar(16777216)
+      - name: FROM_HEX
+        description: "From address (hex format)"
+        data_type: varchar(16777216)
+      - name: TO
+        description: "To address (binary format)"
+        data_type: varchar(16777216)
+      - name: TO_HEX
+        description: "To address (hex format)"
+        data_type: varchar(16777216)
+      - name: TRACE_ADDRESS
+        description: "Trace address array"
+        data_type: varchar(16777216)
+      - name: TYPE
+        description: "Trace type"
+        data_type: varchar(16777216)
+      - name: ADDRESS
+        description: "Address (binary format)"
+        data_type: varchar(16777216)
+      - name: ADDRESS_HEX
+        description: "Address (hex format)"
+        data_type: varchar(16777216)
+      - name: CODE
+        description: "Code (binary format)"
+        data_type: varchar(16777216)
+      - name: CODE_HEX
+        description: "Code (hex format)"
+        data_type: varchar(16777216)
+      - name: CALL_TYPE
+        description: "Call type"
+        data_type: varchar(16777216)
+      - name: INPUT
+        description: "Input data (binary format)"
+        data_type: varchar(16777216)
+      - name: INPUT_HEX
+        description: "Input data (hex format)"
+        data_type: varchar(16777216)
+      - name: OUTPUT
+        description: "Output data (binary format)"
+        data_type: varchar(16777216)
+      - name: OUTPUT_HEX
+        description: "Output data (hex format)"
+        data_type: varchar(16777216)
+      - name: REFUND_ADDRESS
+        description: "Refund address (binary format)"
+        data_type: varchar(16777216)
+      - name: REFUND_ADDRESS_HEX
+        description: "Refund address (hex format)"
+        data_type: varchar(16777216)
+      # ZkSync traces do NOT have: REVERT_REASON
+      - name: BLOCK_DATE
+        description: "Block date"
+        data_type: date
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz

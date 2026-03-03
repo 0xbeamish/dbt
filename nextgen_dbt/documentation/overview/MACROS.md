@@ -530,10 +530,12 @@ select * from source
 
 The `compare_to_legacy` test validates data consistency between new Gold layer models and their corresponding legacy `fact_*` tables in `PC_DBT_DB.PROD`. This test is essential for ensuring data quality during chain migrations and bulk loads.
 
+**Adding these tests is MANDATORY for all chain migrations.** Every gold model that has a corresponding legacy `FACT_*` table in `PC_DBT_DB.PROD` must have a `compare_to_legacy` test. See the Chain Migration Guide (Phase 7) for the step-by-step procedure.
+
 **Location:** `macros/tests/test_compare_to_legacy.sql`
 
 **Key Characteristics:**
-- **Not run automatically** - Disabled by default during `dbt build` to avoid unnecessary overhead
+- **Not run automatically** - Disabled by default during `dbt build` via `var('run_legacy_comparison', false)`
 - **Must be explicitly enabled** - Triggered manually when adding new chains or performing bulk loads
 - **Two comparison modes** - Row-level value comparison AND daily aggregate comparison
 - **Informative output** - Detailed tables showing row counts, aggregate metrics, and mismatches

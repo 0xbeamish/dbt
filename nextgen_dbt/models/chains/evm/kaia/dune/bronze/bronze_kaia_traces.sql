@@ -59,10 +59,8 @@ traces_with_hash as (
         rt.SUB_TRACES::number(18,0) as sub_traces,
         -- Value conversions: Dune provides VALUE in Wei, convert to native token (KLAY)
         (rt.VALUE::float / 1e18)::float as value,
-        -- Cast value_precise_raw to numeric for downstream numeric comparisons
-        -- Source type: VARCHAR(16777216) (preserves exact precision as string)
-        -- Bronze type: NUMERIC (converted for easier numeric operations)
-        try_to_number(rt.VALUE_BINARY) as value_precise_raw,
+        -- value_precise_raw: Wei as numeric (VALUE is number(38,0) from RAW, VALUE_BINARY is hex string)
+        rt.VALUE as value_precise_raw,
         rt.VALUE_BINARY::varchar(16777216) as value_precise,  -- VARCHAR: String representation for human readability
         -- VALUE_BINARY is already hex-encoded in Dune, use as-is for value_hex
         rt.VALUE_BINARY::varchar(16777216) as value_hex,
@@ -77,7 +75,16 @@ traces_with_hash as (
         rt.REVERT_REASON::varchar(16777216) as revert_reason,
         rt.TX_SUCCESS::boolean as tx_succeeded,
         md5(concat(lower(rt.TX_HASH_HEX), '|', rt.TRACE_ADDRESS::varchar)) as source_unique_id,
-        null::variant as additional_chain_metadata,
+        -- Pack trace-specific fields not in Gold schema into VARIANT
+        -- trace_details: EVM trace metadata for CREATE/SELFDESTRUCT/CALL subtypes
+        object_construct_keep_null(
+            'trace_details', object_construct_keep_null(
+                'call_type', rt.CALL_TYPE,                   -- call subtype: call, delegatecall, staticcall, callcode
+                'address', lower(rt.ADDRESS_HEX),            -- contract address created by CREATE traces
+                'code', rt.CODE_HEX,                         -- bytecode deployed by CREATE traces
+                'refund_address', lower(rt.REFUND_ADDRESS_HEX)  -- beneficiary of SELFDESTRUCT traces
+            )
+        )::variant as additional_chain_metadata,
         -- Chain metadata from dimension table (source of truth)
         c.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships (primary identifier)
         c.chain,  -- Chain name for filtering

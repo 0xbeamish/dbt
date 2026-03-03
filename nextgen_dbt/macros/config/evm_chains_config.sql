@@ -39,7 +39,10 @@
     {'name': 'celo', 'model_ref': 'gold_celo', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'monad', 'model_ref': 'gold_monad', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'tempo', 'model_ref': 'gold_tempo', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'plume', 'model_ref': 'gold_plume', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']}
+    {'name': 'plume', 'model_ref': 'gold_plume', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
+    {'name': 'base', 'model_ref': 'gold_base', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
+    {'name': 'zksync', 'model_ref': 'gold_zksync', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
+    {'name': 'sonic', 'model_ref': 'gold_sonic', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']}
   ] %}
   {{ return(chains) }}
 {% endmacro %}

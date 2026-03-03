@@ -1,4 +1,19 @@
 groups:
+  # EVM chains
+  - name: base
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  - name: zksync
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  - name: sonic
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
   # =========================================================================
   # DIMENSIONS
   # =========================================================================

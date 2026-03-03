@@ -32,14 +32,23 @@ models:
       - name: block_date
         description: "Date provided directly by Dune for clustering and optimized joins"
         data_type: date
+      - name: transaction_count
+        description: "Number of transactions in the block (NULL for Kaia - not available in Dune source)"
+        data_type: number(38,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
+      - name: extra_data
+        description: "Arbitrary data field included by the block producer (NULL for Kaia - not available in Dune source)"
+        data_type: varchar(16777216)
       - name: parent_hash
         description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "Bloom filter for quick log lookup (NULL for Kaia - not available in Dune source)"
         data_type: varchar(16777216)
       - name: gas_used
         description: "Total gas consumed by all transactions in the block"
@@ -49,12 +58,6 @@ models:
         data_type: number(38,0)
       - name: base_fee_per_gas
         description: "Base fee per gas unit in wei (EIP-1559)"
-        data_type: number(38,0)
-      - name: difficulty
-        description: "Mining difficulty at block production time"
-        data_type: number(38,0)
-      - name: total_difficulty
-        description: "Cumulative difficulty of the chain up to and including this block"
         data_type: number(38,0)
       - name: nonce
         description: "Block nonce converted from hex (NONCE_HEX) to number using hex format pattern"
@@ -72,7 +75,7 @@ models:
         description: "Block hash (lowercase HASH_HEX) as natural unique identifier for Dune blocks"
         data_type: varchar(16777216)
       - name: additional_chain_metadata
-        description: "VARIANT for chain-specific metadata - NULL for Kaia L1 (no chain-specific block fields)"
+        description: "VARIANT containing chain-specific metadata: consensus (difficulty, total_difficulty)"
         data_type: variant
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (KLAY burned in block)"
@@ -426,7 +429,7 @@ models:
         description: "Unique identifier from source system (MD5 composite of tx_hash + trace_address)"
         data_type: varchar(32)
       - name: additional_chain_metadata
-        description: "VARIANT column for chain-specific fields. NULL for Kaia traces."
+        description: "VARIANT containing trace-specific metadata: trace_details.call_type (call subtype), trace_details.address (CREATE contract address), trace_details.code (CREATE bytecode), trace_details.refund_address (SELFDESTRUCT beneficiary)"
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"

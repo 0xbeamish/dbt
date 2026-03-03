@@ -144,6 +144,47 @@ dbt run --select chains.evm.abstract --vars '{"test_mode": true}'
 
 ---
 
+## Legacy Comparison Tests
+
+The `compare_to_legacy` test validates data consistency between new Gold layer models and their corresponding legacy `FACT_*` tables in `PC_DBT_DB.PROD`. These tests are **mandatory** for all chain migrations where legacy tables exist. They are gated behind `var('run_legacy_comparison', false)` so they do not run during normal CI or `dbt build`.
+
+### Running Legacy Comparison Tests
+
+```bash
+# Run legacy comparison tests for a specific chain
+dbt test --select group:<chain> --vars '{"run_legacy_comparison": true}'
+
+# Run for a specific gold model
+dbt test --select gold_<chain>_blocks --vars '{"run_legacy_comparison": true}'
+
+# Run with a custom lookback window (default: 3 days)
+dbt test --select group:<chain> --vars '{"run_legacy_comparison": true, "lookback_days": 7}'
+
+# Full scan (no lookback limit)
+dbt test --select group:<chain> --vars '{"run_legacy_comparison": true, "lookback_days": 0}'
+```
+
+### Typical Workflow: Populate Gold Then Compare
+
+```bash
+# Step 1: Populate gold tables with test_mode (limited data)
+dbt run --select group:<chain> --vars '{"test_mode": true}' --full-refresh
+
+# Step 2: Run legacy comparison tests
+dbt test --select group:<chain> --vars '{"run_legacy_comparison": true}'
+```
+
+### Running All Legacy Comparison Tests
+
+```bash
+# Run ALL legacy comparison tests across all chains
+dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'
+```
+
+See [MACROS.md](./MACROS.md) (Section 7: Legacy Comparison Test) for full parameter reference, schema.yml examples, and troubleshooting.
+
+---
+
 ## Verifying Results
 
 ### Check Row Counts by Date

@@ -33,7 +33,7 @@ nextgen_dbt/
 │   │   │   ├── gnosis/            # Gnosis chain (L1, Flipside)
 │   │   │   ├── optimism/          # Optimism chain (L2, Flipside)
 │   │   │   ├── polygon/           # Polygon chain (L2, Flipside)
-│   │   │   ├── ...                # + 10 more chains (22 total)
+│   │   │   ├── ...                # + 10 more chains (25 total)
 │   │   │   └── _all/              # EVM unified tables (currently +enabled: false)
 │   │   │       ├── fact_evm_blocks.sql
 │   │   │       ├── fact_evm_events.sql
@@ -341,10 +341,10 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 
 **Time estimate:** 2-4 hours
 
-**Proven Pattern:** Successfully implemented for 22 EVM chains across 3 providers:
+**Proven Pattern:** Successfully implemented for 25 EVM chains across 3 providers:
 - **Goldsky** (12 chains): abstract, berachain, celo, hyperevm, ink, linea, plasma, soneium, story, tempo, unichain, worldchain
-- **Flipside** (7 chains): ethereum, arbitrum, avalanche, bsc, gnosis, optimism, polygon
-- **Dune** (3 chains): kaia, monad, sei
+- **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis, optimism, polygon
+- **Dune** (5 chains): kaia, monad, sei, sonic, zksync
 
 **Steps:**
 1. Add chain to `seeds/chains_seed.csv`
@@ -393,7 +393,7 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 - Skips 90-95% of rows (unchanged records, 1% typical change rate)
 - Reduces merge key comparison overhead
 - Faster merges via smaller working sets
-- **Proven across 3 providers:** Flipside, Dune, Goldsky (22 EVM chains)
+- **Proven across 3 providers:** Flipside, Dune, Goldsky (25 EVM chains)
 
 ### 3. Address Normalization
 - 3-5x faster joins (lowercase at Bronze)

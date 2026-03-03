@@ -219,7 +219,7 @@ fact_evm_transfers → balances reprocessed
 5. No changes to existing ethereum/kaia/abstract processing
 ```
 
-**Current chains:** 22 EVM chains across 3 providers (Goldsky, Flipside, Dune)
+**Current chains:** 25 EVM chains across 3 providers (Goldsky, Flipside, Dune)
 **Cost per new chain:** Medallion pipeline + 1 UNION ALL line per unified model
 
 > **Note:** The unified EVM layer (`models/chains/evm/_all/`) is currently `+enabled: false` in `dbt_project.yml` pending override column migration to `additional_chain_metadata`.

@@ -602,6 +602,66 @@ models:
               +database: GOLD
               +schema: TEMPO
               +materialized: incremental
+        # Base via Flipside
+        base:
+          +group: base
+          flipside:
+            raw:
+              +database: RAW
+              +schema: BASE
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: BASE
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: BASE
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: BASE
+              +materialized: incremental
+        # ZkSync Era via Dune
+        zksync:
+          +group: zksync
+          dune:
+            raw:
+              +database: RAW
+              +schema: ZKSYNC
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: ZKSYNC
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: ZKSYNC
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: ZKSYNC
+              +materialized: incremental
+        # Sonic via Dune
+        sonic:
+          +group: sonic
+          dune:
+            raw:
+              +database: RAW
+              +schema: SONIC
+              +materialized: view
+            bronze:
+              +database: BRONZE
+              +schema: SONIC
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: SONIC
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: SONIC
+              +materialized: incremental
         # Unified EVM fact tables (UNION ALL across chains)
         _all:
           +enabled: true

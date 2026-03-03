@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: silver_zksync_blocks
+    description: "DISABLED - Silver layer stubbed as optimization. Gold now references Bronze directly. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
+    config:
+      enabled: false
+      materialized: incremental
+      unique_key: block_number
+      incremental_strategy: merge
+      merge_exclude_columns: ["block_number", "ingested_at"]
+      database: SILVER
+      schema: ZKSYNC
+
+  - name: silver_zksync_transactions
+    description: "DISABLED - Silver layer stubbed as optimization. Gold now references Bronze directly. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
+    config:
+      enabled: false
+      materialized: incremental
+      unique_key: transaction_hash
+      incremental_strategy: merge
+      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      database: SILVER
+      schema: ZKSYNC
+
+  - name: silver_zksync_events
+    description: "DISABLED - Silver layer stubbed as optimization. Gold now references Bronze directly. Dune provides tx_to_address and tx_from_address in Bronze, no enrichment needed. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
+    config:
+      enabled: false
+      materialized: incremental
+      unique_key: ["transaction_hash", "event_index"]
+      incremental_strategy: merge
+      merge_exclude_columns: ["transaction_hash", "event_index", "ingested_at"]
+      database: SILVER
+      schema: ZKSYNC
+
+  - name: silver_zksync_traces
+    description: "DISABLED - Silver layer stubbed as optimization. Gold now references Bronze directly. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
+    config:
+      enabled: false
+      materialized: incremental
+      unique_key: ["transaction_hash", "trace_index"]
+      incremental_strategy: merge
+      merge_exclude_columns: ["transaction_hash", "trace_index", "ingested_at"]
+      database: SILVER
+      schema: ZKSYNC

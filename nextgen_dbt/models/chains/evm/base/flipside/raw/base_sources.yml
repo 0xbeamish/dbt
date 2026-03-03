@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: BASE_FLIPSIDE
+    database: base_flipside
+    schema: core
+    description: "Flipside Base core tables"
+    tables:
+      - name: fact_event_logs
+        description: "Raw EVM event logs from Base"
+      - name: fact_transactions
+        description: "Raw transaction data from Base"
+      - name: fact_traces
+        description: "Raw internal transaction traces from Base"
+      - name: fact_blocks
+        description: "Raw block data from Base"
