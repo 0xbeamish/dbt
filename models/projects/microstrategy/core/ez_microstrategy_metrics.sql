@@ -18,8 +18,7 @@
 {% set backfill_date = var("backfill_date", none) %}
 
 with
-mstr_price as ({{get_equity_data_with_latest('MSTR')}})
-, strf_data as (
+strf_data as (
     select date, eq_notional_value as strf_notional
     from {{ ref('fact_strf_fundamental_metrics') }}
 )
@@ -37,16 +36,15 @@ mstr_price as ({{get_equity_data_with_latest('MSTR')}})
 )
 select
     date
-    , mstr_price.price as share_price
+    , share_price
     , eq_num_of_tokens
-    , eq_btc_nav as eq_nav
-    , eq_trading_volume as eq_share_volume
-    , eq_debt
-    , eq_ev
+    , eq_nav
+    , eq_share_volume
+    , coalesce(eq_convertible_debt, 0) + coalesce(eq_non_convertible_debt, 0) as eq_debt
     , eq_market_cap
-    , eq_debt_by_nav
+    , coalesce((coalesce(eq_convertible_debt, 0) + coalesce(eq_non_convertible_debt, 0)) / nullif(eq_nav, 0), 0) as eq_debt_by_nav
     , eq_m_nav
-    , mstr_price.historical_volatility as eq_historical_volatility
+    , eq_historical_volatility
     , eq_fully_diluted_market_cap
     , eq_fully_diluted_shares
     , eq_convertible_debt
@@ -63,7 +61,7 @@ select
     , eq_ev_mNav
     , eq_fd_ev_mNav
     , eq_nav_per_share
-    -- cost basis and PNL metrics (from fact table)
+    -- cost basis and PNL metrics
     , eq_tokens_purchased
     , eq_total_cost_basis
     , eq_avg_cost_basis
@@ -71,13 +69,12 @@ select
     , eq_unrealized_pnl_pct
     -- MSTR instrument metrics
     , coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0) as eq_total_preferred_notional
-    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0)) / nullif(eq_btc_nav, 0) * 100, 0) as eq_leverage_ratio
-    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0) + coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0)) / nullif(eq_btc_nav, 0) * 100, 0) as eq_amplification_ratio
+    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0)) / nullif(eq_nav, 0) * 100, 0) as eq_leverage_ratio
+    , coalesce((coalesce(eq_non_convertible_debt, 0) + coalesce(eq_convertible_debt, 0) + coalesce(strf_notional, 0) + coalesce(strk_notional, 0) + coalesce(strc_notional, 0) + coalesce(strd_notional, 0)) / nullif(eq_nav, 0) * 100, 0) as eq_amplification_ratio
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
-from {{ ref('fact_microstrategy_fundamental_metrics') }}
-left join mstr_price using(date)
+from {{ ref('fact_mstr_fundamental_metrics') }}
 left join strf_data using(date)
 left join strk_data using(date)
 left join strc_data using(date)
