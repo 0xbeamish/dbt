@@ -210,6 +210,55 @@ Note: All layers (RAW, Bronze, Gold) for a given fact type should share the same
 
 ---
 
+## Step 4.5: Check Deployment Readiness
+
+### Step 4.5.1: Check `+enabled` Status
+
+Read the chain's entry in `nextgen_dbt/dbt_project.yml` and check whether `+enabled` is `true` or `false`:
+
+```bash
+grep -A 2 "^        <chain>:" nextgen_dbt/dbt_project.yml
+```
+
+Record the status. If `+enabled: false`, the chain's models will not be parsed by dbt and will not appear as assets in Dagster — regardless of warehouse sizing.
+
+### Step 4.5.2: Check `+group` Assignment
+
+Verify that `+group: <chain>` is set in `dbt_project.yml` under the chain's directory config. Dagster selects chain models via `AssetSelection.groups("<chain>")`, so a missing group means the Dagster job cannot schedule the chain.
+
+### Step 4.5.3: Check Dagster Job Existence
+
+**NOTE:** Dagster jobs live in an external repository adjacent to `~/dbt/`:
+
+```
+~/gokustats-back-end/artemis_dagster/jobs/nextgen_transform_jobs/chain_jobs.py
+```
+
+Check whether a job and schedule exist for this chain:
+
+```bash
+grep -A 8 "<chain>" ~/gokustats-back-end/artemis_dagster/jobs/nextgen_transform_jobs/chain_jobs.py
+```
+
+Verify both exist:
+- `daily_nextgen_<chain>_job` — using `AssetSelection.groups("<chain>")`
+- `daily_nextgen_<chain>_schedule` — with a cron schedule and `get_default_schedule_status()`
+
+If no Dagster job/schedule exists, flag as a **deployment blocker** — the chain will never run even if enabled and warehouse-sized.
+
+### Step 4.5.4: Report Deployment Status
+
+Include in the summary report:
+
+| Check | Status |
+|-------|--------|
+| `+enabled` in dbt_project.yml | true / **false** |
+| `+group` in dbt_project.yml | `<chain>` / **MISSING** |
+| Dagster job in chain_jobs.py | Found / **MISSING** |
+| Dagster schedule in chain_jobs.py | Found / **MISSING** |
+
+---
+
 ## Step 5: Read Directory Document
 
 ### Step 5.1: Read Current Directory
@@ -431,6 +480,17 @@ Present a comprehensive summary:
 
 [Report any misalignments between snowflake_warehouse and prehook first arg]
 
+### Deployment Readiness
+
+| Check | Status |
+|-------|--------|
+| `+enabled` in dbt_project.yml | true / false |
+| `+group` in dbt_project.yml | <chain> / MISSING |
+| Dagster job in chain_jobs.py | Found / MISSING |
+| Dagster schedule in chain_jobs.py | Found / MISSING |
+
+[If chain is disabled, include activation checklist — see Step 9.2]
+
 ### Test Coverage Gaps (vs <reference> reference)
 
 [Table from Step 8.4 — only show gaps]
@@ -442,7 +502,24 @@ Present a comprehensive summary:
 
 ### Step 9.2: Decision Point
 
-**If no code changes needed:**
+**If chain is disabled (`+enabled: false`):**
+Present an activation checklist:
+
+```
+### Activation Checklist for <chain>
+
+1. **Flip enable flag:** Set `+enabled: true` in `nextgen_dbt/dbt_project.yml`
+2. **Verify Dagster job exists:** Check `~/gokustats-back-end/artemis_dagster/jobs/nextgen_transform_jobs/chain_jobs.py`
+   - Need: `daily_nextgen_<chain>_job` with `AssetSelection.groups("<chain>")`
+   - Need: `daily_nextgen_<chain>_schedule` with cron and `get_default_schedule_status()`
+3. **Deploy dbt + Dagster** so assets appear in Dagster UI
+4. **Trigger manual full-refresh** to bootstrap tables (first run cannot be incremental)
+5. **Daily schedule** handles incremental runs after bootstrap
+```
+
+Offer to flip the enable flag and create a PR if the user wants.
+
+**If no code changes needed (and chain is enabled):**
 - Report "All warehouse sizes are correctly configured."
 - Check if directory doc needs updating (stale row counts). If so, offer doc update mode (skip to Step 11).
 - If everything is current, report completion and stop.
@@ -654,11 +731,13 @@ Report the PR URL to the user.
 
 | File | Purpose |
 |------|---------|
+| `nextgen_dbt/dbt_project.yml` | `+enabled` and `+group` settings per chain |
 | `nextgen_dbt/macros/warehouse/dynamic_warehouse_prehook.sql` | Warehouse switching macro |
 | `nextgen_dbt/documentation/overview/CHAIN_FACT_TABLE_DIRECTORY.md` | Full inventory document |
 | `nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/<chain>_sources.yml` | Source table definitions |
 | `nextgen_dbt/models/chains/evm/<chain>/<provider>/<layer>/<layer>_<chain>_<fact_type>.sql` | Model files with warehouse configs |
 | `nextgen_dbt/models/chains/evm/<chain>/<provider>/<layer>/schema.yml` | Test definitions |
+| `~/gokustats-back-end/artemis_dagster/jobs/nextgen_transform_jobs/chain_jobs.py` | Dagster job/schedule definitions (external repo) |
 
 ### Warehouse Name Pattern
 
