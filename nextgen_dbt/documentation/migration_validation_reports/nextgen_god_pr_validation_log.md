@@ -19,13 +19,14 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Linea
 
 **Report:** [`linea_migration_validation_report.md`](linea_migration_validation_report.md)
-**Status:** DISABLED
+**Status:** PASS (validation) · DISABLED (models `enabled: false` — warehouses pending)
 
 | Sev | Issue |
 |-----|-------|
-| P1 | **All models disabled.** Legacy receipt pipeline uses separate receipts parquet + Silver JOIN. Goldsky now provides receipt data directly in the standard transactions parquet. Must revisit and reconfigure pipeline to use upstream data and simplify (remove receipts models, deprecate Silver for txns, compute tx_fee at Bronze). |
+| ~~P1~~ | ~~**All models disabled — legacy receipt pipeline.**~~ **RESOLVED.** Receipt data now inline in transactions parquet. Fixed `parquet_raw:hash` → `parquet_raw:transaction_hash`. Added 5 receipt field extractions at RAW. Bronze computes tx_fee, tx_succeeded, gas_used, effective_gas_price, cumulative_gas_used, receipt_contract_address. Silver transactions deprecated. Gold reads from Bronze. Receipts models (raw + bronze) deprecated. Pipeline matches standard Goldsky pattern (Ink reference). Models remain `enabled: false` pending warehouse creation. |
 | P2 (Info) | L1 fee NULL — architecturally correct. Linea (ZK rollup) embeds L1 costs in gas price; no separate `l1_fee` receipt field exists. **Web-verified** against [Linea gas docs](https://docs.linea.build/developers/guides/gas/gas-on-linea). Same pattern as Arbitrum Nitro. |
-| P2 (Info) | **`l1_settlement_data` + `blobs` domains added.** Snowflake LATERAL FLATTEN confirmed Linea parquet has 5 L1 fee keys + `max_fee_per_blob_gas` (all empty strings). Per convention (pack if key exists upstream), added `l1_settlement_data` + `blobs` to Bronze, L1 fee fields to RAW. **Fixed.** |
+| P2 (Info) | **`l1_settlement_data` + `blobs` domains added.** Snowflake LATERAL FLATTEN confirmed Linea parquet has 5 L1 fee keys + `max_fee_per_blob_gas` (all empty strings). Per convention (pack if key exists upstream), added domains to Bronze. |
+| P2 (Doc) | Bronze blocks schema.yml `additional_chain_metadata` says "NULL" but model packs `consensus` domain (difficulty, sha3_uncles). Cosmetic. |
 
 ## Arbitrum
 

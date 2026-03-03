@@ -301,9 +301,8 @@ models:
               +database: GOLD
               +schema: BERACHAIN
               +materialized: incremental
-        # Linea via Goldsky — DISABLED: Legacy receipt pipeline uses separate receipts parquet + Silver JOIN.
-        # Goldsky now provides receipt data directly. Revisit to simplify pipeline (remove receipts models,
-        # deprecate Silver, read receipts from standard transactions parquet).
+        # Linea via Goldsky — Receipt data now inline in transactions parquet.
+        # Receipts models and Silver transactions deprecated. Gold reads from Bronze directly.
         linea:
           +enabled: false
           +group: linea

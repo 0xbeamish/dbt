@@ -24,6 +24,8 @@ models:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         tests:
+          - not_null:
+              name: bronze_blocks_block_number_not_null
           - relationships:
               to: ref('raw_linea_blocks')
               field: number
@@ -84,7 +86,7 @@ models:
         description: "MD5 hash of mutable/correctable content fields for incremental change detection"
 
   - name: bronze_linea_transactions
-    description: "BRONZE layer for Linea transactions - normalized and typed"
+    description: "BRONZE layer for Linea transactions - normalized, typed, with inline receipt data (gas_used, effective_gas_price, tx_fee, tx_succeeded)"
     config:
       materialized: incremental
       database: BRONZE
@@ -160,7 +162,7 @@ models:
         description: "Unique identifier from the source system (Goldsky transaction id)"
         data_type: varchar(16777216)
       - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata (NULL for Linea — no chain-unique fields at Bronze; receipt data added in Silver)"
+        description: "VARIANT containing chain-specific metadata. Domains: l1_settlement_data (L1 fee fields — always empty for Linea ZK rollup), blobs (max_fee_per_blob_gas — always empty for Linea)"
         data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
@@ -185,22 +187,9 @@ models:
         data_type: varchar(32)
 
   - name: bronze_linea_receipts
-    description: "BRONZE layer for Linea receipts - normalized and typed (joined with transactions in Silver)"
+    description: "BRONZE layer for Linea receipts - DEPRECATED (disabled). Receipt data now inline in transactions."
     config:
-      materialized: incremental
-      database: BRONZE
-      schema: LINEA
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('raw_linea_receipts')
-          name: bronze_receipts_rowcount_matches_raw
-    columns:
-      - name: transaction_hash
-        tests:
-          - relationships:
-              to: ref('raw_linea_receipts')
-              field: transaction_hash
-              name: bronze_receipts_fk_to_raw
+      enabled: false
 
   - name: bronze_linea_events
     description: "BRONZE layer for Linea events - normalized with topics parsed"

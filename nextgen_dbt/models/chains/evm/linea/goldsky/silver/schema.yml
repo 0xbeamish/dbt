@@ -12,25 +12,9 @@ models:
       enabled: false
 
   - name: silver_linea_transactions
-    description: "SILVER layer for Linea transactions - enriched with receipt data (gas_used, effective_gas_price, receipt_contract_address)"
+    description: "SILVER layer for Linea transactions - DEPRECATED (disabled). Receipt data now inline in Bronze."
     config:
-      materialized: incremental
-      database: SILVER
-      schema: LINEA
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_linea_transactions')
-          name: silver_transactions_rowcount_matches_bronze
-      - timestamp_range_match:
-          upstream_model: ref('bronze_linea_transactions')
-          name: silver_transactions_timestamp_range_matches_bronze
-    columns:
-      - name: transaction_hash
-        tests:
-          - relationships:
-              to: ref('bronze_linea_transactions')
-              field: transaction_hash
-              name: silver_transactions_fk_to_bronze
+      enabled: false
 
   - name: silver_linea_events
     description: "SILVER layer for Linea events - enriched with tx_from/tx_to from transactions"

@@ -67,7 +67,7 @@ models:
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
       # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
-        description: "Chain-specific metadata as VARIANT (NULL for Linea - no chain-specific block fields)"
+        description: "Chain-specific metadata as VARIANT. Domains: consensus (difficulty, sha3_uncles)"
         data_type: variant
       # Computed Metrics (1)
       - name: block_burn
@@ -90,23 +90,23 @@ models:
         description: "MD5 hash of mutable/correctable content fields (carried forward from Bronze)"
 
   - name: gold_linea_transactions
-    description: "GOLD layer for Linea transactions - production-grade transactions enriched with receipt data"
+    description: "GOLD layer for Linea transactions - production-grade transactions with receipt data from Bronze"
     config:
       materialized: incremental
       database: GOLD
       schema: LINEA
     tests:
-      # Data flow validation - gold reads from silver (receipt enrichment required)
+      # Data flow validation - gold reads from bronze (silver deprecated)
       - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_linea_transactions')
-          name: gold_transactions_rowcount_matches_silver
+          compare_model: ref('bronze_linea_transactions')
+          name: gold_transactions_rowcount_matches_bronze
     columns:
       - name: transaction_hash
         tests:
           - relationships:
-              to: ref('silver_linea_transactions')
+              to: ref('bronze_linea_transactions')
               field: transaction_hash
-              name: gold_transactions_fk_to_silver
+              name: gold_transactions_fk_to_bronze
 
   - name: gold_linea_events
     description: "GOLD layer for Linea events - production-grade events ready for EVM unified layer stacking"
@@ -187,6 +187,14 @@ models:
           compare_model: ref('silver_linea_traces')
           name: gold_traces_rowcount_matches_silver
     columns:
+      - name: transaction_hash
+        description: "Transaction hash that produced this trace (normalized to lowercase)"
+        data_type: varchar(16777216)
+        tests:
+          - relationships:
+              to: ref('silver_linea_traces')
+              field: transaction_hash
+              name: gold_traces_fk_to_silver
       - name: additional_chain_metadata
         description: "VARIANT column for chain-specific fields. NULL for Linea traces."
         data_type: variant

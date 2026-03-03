@@ -17,7 +17,7 @@
 ) }}
 
 -- Gold layer: Consumer-facing slim transactions (24 columns)
--- Reads from Silver (which JOINs bronze_linea_transactions + bronze_linea_receipts)
+-- Reads from Bronze directly (Silver deprecated — receipt data now inline)
 -- Passes through additional_chain_metadata VARIANT for downstream analytics
 -- Drops pipeline metadata, precision variants, signature fields, and niche gas fields
 -- Column schema: gold_columns('evm', 'transactions') — see macros/config/gold_schema.sql
@@ -28,8 +28,8 @@
 -- Operational (2): ingested_at, source_row_hash
 
 
-with silver_transactions as (
-    select * from {{ ref("silver_linea_transactions") }}
+with bronze_transactions as (
+    select * from {{ ref("bronze_linea_transactions") }}
     where {{ build_date_cte_filter(
         date_column='block_date',
         lookback_days=lookback_days
@@ -38,5 +38,5 @@ with silver_transactions as (
 
 select
     {{ gold_columns('evm', 'transactions') }}
-from silver_transactions
+from bronze_transactions
 where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
