@@ -11,7 +11,7 @@ models:
           # Note: chain is NOT unique in SCD Type 2 (multiple historical versions allowed)
           # Uniqueness is enforced by change_id (tested below)
           - accepted_values:
-              values: ['abstract', 'avalanche', 'base', 'bsc', 'ethereum', 'hyperevm', 'kaia', 'linea', 'optimism', 'plasma', 'polygon', 'sei', 'soneium', 'tempo', 'worldchain']
+              values: ['abstract', 'arbitrum', 'avalanche', 'base', 'berachain', 'bsc', 'celo', 'codex', 'ethereum', 'gnosis', 'hyperevm', 'ink', 'kaia', 'linea', 'monad', 'optimism', 'plasma', 'plume', 'polygon', 'sei', 'soneium', 'sonic', 'story', 'tempo', 'tron', 'unichain', 'worldchain', 'zksync']
       
       - name: vm_type
         description: "VM type identifier (e.g., 'evm', 'movevm', 'hypercore')"

@@ -9,6 +9,7 @@
         build_date_pred_filter(lookback_days, 'block_date')
     ],
     merge_exclude_columns=["block_number", "ingested_at"],
+    full_refresh=var("allow_full_refresh_chains", false),
     snowflake_warehouse='NEXTGEN_SONIC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
     database="BRONZE",
