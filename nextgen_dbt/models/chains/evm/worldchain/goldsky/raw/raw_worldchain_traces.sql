@@ -10,7 +10,7 @@
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
     merge_exclude_columns=["trace_id", "ingested_at"],
     snowflake_warehouse='NEXTGEN_WORLDCHAIN_MEDIUM',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_WORLDCHAIN_MEDIUM', 'NEXTGEN_WORLDCHAIN_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_WORLDCHAIN_MEDIUM', 'NEXTGEN_WORLDCHAIN_3XL')],
     full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="WORLDCHAIN",

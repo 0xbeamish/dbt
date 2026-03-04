@@ -1,6 +1,6 @@
 # NextGen EVM Chain Fact Table Directory
 
-> Generated: 2026-03-03 | Source row counts from Snowflake INFORMATION_SCHEMA (Flipside/Goldsky) + COUNT(*) (Dune views)
+> Generated: 2026-03-04 | Source row counts from Snowflake INFORMATION_SCHEMA (Flipside/Goldsky) + COUNT(*) (Dune views)
 >
 > One row per chain:fact_type. Sorted by source row count (descending) to surface the largest jobs first.
 >
@@ -35,7 +35,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | bsc | events | Flipside | `BSC_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 44.5B | MEDIUM | 2XL | block_date | Active |
 | polygon | events | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 39.0B | MEDIUM | 2XL | block_date | Active |
 | arbitrum | traces | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_TRACES` | 38.8B | MEDIUM | 2XL | **NONE** | Active |
-| worldchain | traces | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_TRACES_PARQUET` | 30.8B | SMALL | XL | block_date | Active |
+| worldchain | traces | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_TRACES_PARQUET` | 31.0B | MEDIUM | 3XL | **NONE** | Active |
 | kaia | traces | Dune | `ZKSYNC_DUNE.KAIA.TRACES` | 25.5B | SMALL | XL | block_date | Active |
 | celo | traces | Goldsky | `LANDING_DB...RAW_CELO_TRACES_PARQUET` | 22.8B | SMALL | XL | block_date | Active |
 | base | events | Flipside | `BASE_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 21.7B | MEDIUM | 2XL | block_date | Active |
@@ -163,7 +163,7 @@ Source rows > 10B are candidates for MEDIUM/2XL+ (currently arbitrum, bsc, polyg
 | bsc | events | 44.5B | MEDIUM/2XL | Already upsized |
 | polygon | events | 39.0B | MEDIUM/2XL | Already upsized |
 | arbitrum | traces | 38.8B | MEDIUM/2XL | Already upsized |
-| worldchain | traces | 30.8B | SMALL/XL | **Consider upsizing** |
+| worldchain | traces | 31.0B | MEDIUM/3XL | Already upsized |
 | base | events | 21.7B | MEDIUM/2XL | Already upsized |
 | kaia | traces | 25.5B | SMALL/XL | **Consider upsizing** |
 | celo | traces | 22.8B | SMALL/XL | **Consider upsizing** |
