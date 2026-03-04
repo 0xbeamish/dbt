@@ -1,0 +1,62 @@
+version: 2
+
+sources:
+  - name: EDGAR_SEC_XBRL
+    description: >
+      SEC EDGAR XBRL financial filing data parsed by sec-xbrl-pipeline (Arelle)
+      and loaded via DLT. All tables live in DLT_LANDING.raw_sec_xbrl_filings.
+    database: DLT_LANDING
+    schema: raw_sec_xbrl_filings
+
+    tables:
+      - name: raw_sec_xbrl_filing_metadata
+        description: >
+          One row per filing. Company info from SEC EDGAR API (CIK, ticker,
+          company_name, SIC, exchange, fiscal_year_end) plus filing info
+          (accession_number, form_type, filing_date, report_date).
+
+      - name: raw_sec_xbrl_facts
+        description: >
+          Financial facts (thousands per filing). Each row has concept QName,
+          value, unit ref, period (VARIANT), dimensions (VARIANT), and taxonomy label.
+
+      - name: raw_sec_xbrl_statement_roles
+        description: >
+          Statement role definitions parsed from presentation linkbase.
+          Category/description parsed from SEC convention. Statement type
+          classification deferred to statement_mappings.
+
+      - name: raw_sec_xbrl_presentation_relationships
+        description: >
+          Parent-child concept ordering within each statement role.
+          Used to derive presentation_order and statement membership.
+
+      - name: raw_sec_xbrl_contexts
+        description: "Reporting contexts with period and dimension info"
+
+      - name: raw_sec_xbrl_units
+        description: "Measurement unit definitions (USD, shares, etc.)"
+
+      - name: raw_sec_xbrl_concepts
+        description: "XBRL taxonomy concept definitions"
+
+      - name: raw_sec_xbrl_labels
+        description: "Per-filing label text overrides"
+
+      - name: raw_sec_xbrl_calculation_relationships
+        description: "Calculation linkbase relationships"
+
+      - name: raw_sec_xbrl_definition_relationships
+        description: "Definition linkbase relationships"
+
+  - name: EDGAR_STATEMENT_MAPPINGS
+    description: "LLM-classified statement type mappings written by Modal pipeline"
+    database: DLT_LANDING
+    schema: raw_sec_xbrl_filings
+    tables:
+      - name: statement_mappings
+        description: >
+          Maps statement role descriptions to types: income_statement,
+          balance_sheet, cashflow_statement, stockholders_equity,
+          comprehensive_income_statement, parenthetical, unknown.
+          Produced by classify_statement_types() in Modal pipeline.

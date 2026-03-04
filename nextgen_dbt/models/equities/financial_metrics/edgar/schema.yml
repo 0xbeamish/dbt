@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: bronze_sec_xbrl_filings
+    description: |
+      Bronze layer: joins SEC EDGAR XBRL source tables into enriched, relational
+      fact rows. One row per (filing, concept, context, statement role).
+
+    config:
+      tags: ['equities', 'financial_metrics', 'edgar', 'bronze']
+
+    columns:
+      - name: fact_id
+        description: Unique row identifier (MD5 of accession_number, concept, context_ref, role_uri)
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_sec_xbrl_filings
+    description: |
+      Silver layer: standardized financial metrics with fiscal period derivation,
+      deduplication, YTD-to-standalone quarter conversion, and Q4/WASO/EPS derivation.
+
+    config:
+      tags: ['equities', 'financial_metrics', 'edgar', 'silver']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, statement_type, currency)
+        tests:
+          - unique
+          - not_null
+
+  - name: gold_sec_xbrl_filings
+    description: |
+      Gold layer: projection view over silver that maps columns to the schema
+      contract expected by fact_equities_financial_metrics. Includes CI→IS
+      promotion and final deduplication.
+
+    config:
+      tags: ['equities', 'financial_metrics', 'edgar', 'gold']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of source, cik, concept, fiscal_year, fiscal_period, statement_type, currency)
+        tests:
+          - unique
+          - not_null
