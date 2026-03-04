@@ -261,13 +261,14 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Soneium
 
 **Report:** [`soneium_migration_validation_report.md`](soneium_migration_validation_report.md)
-**Status:** PASS
+**Status:** PASS (re-validated 2026-03-04 — blocks added)
 
 | Sev | Issue |
 |-----|-------|
+| ~~P2~~ | **Blocks now available.** Goldsky `RAW_SONEIUM_BLOCKS_PARQUET` powered on. RAW→Bronze→Gold blocks pipeline created (20 parquet columns → 26-column Gold schema). `fact_types` updated to `['blocks', 'events', 'transactions']`. **Fixed.** |
 | P2 (Info) | **No true data gaps.** All 10 legacy models traced — all derivations of Gold events/transactions or cross-chain Ethereum L1 observations (bridge). No genesis, no pre-provider data. Bottleneck for metrics parity is decoded events layer. |
-| P2 (Info) | **No blocks or traces.** Goldsky does not provide blocks/traces parquet for Soneium. `fact_types` correctly lists only `["events", "transactions"]`. |
-| P2 (Info) | **Clean Ink reference match.** Soneium is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW columns, same `additional_chain_metadata` domains (`l1_settlement_data` + `blobs`), same 24-column Gold schema. |
+| P2 (Info) | **No traces.** Goldsky does not provide traces parquet for Soneium. |
+| P2 (Info) | **Clean Ink reference match.** Soneium is a 1:1 structural match with Ink (Goldsky OP Stack reference). Same RAW columns, same `additional_chain_metadata` domains (blocks: `consensus`; transactions: `l1_settlement_data` + `blobs`), same Gold schemas (26-col blocks, 24-col transactions). |
 
 ## Worldchain
 

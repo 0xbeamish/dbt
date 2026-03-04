@@ -3,6 +3,7 @@
 ## Summary
 - **Initial Validation Date:** 2026-01-29
 - **God PR Re-validation Date:** 2026-02-18
+- **Blocks Addition Re-validation Date:** 2026-03-04
 - **Validator:** Claude Code (automated)
 - **PR:** #3079 (`akhil/nextgen-god-branch`)
 - **Status:** PASS
@@ -18,8 +19,8 @@
 | Native Token | ETH |
 | Settlement | Ethereum mainnet (chain_id=1) |
 | DA Layer | ethereum |
-| Fact Types | events, transactions |
-| Blocks/Traces | Not available from Goldsky |
+| Fact Types | blocks, events, transactions |
+| Traces | Not available from Goldsky |
 
 ## Phase Results
 
@@ -27,11 +28,11 @@
 |-------|--------|-------|
 | 1. Legacy Completeness | PASS | 10 legacy models — all derivations, no true data gaps |
 | 2. RAW Layer | PASS | No forbidden patterns; column set matches Ink reference exactly |
-| 3. Bronze Layer | PASS | `additional_chain_metadata` correctly packs `l1_settlement_data` + `blobs` domains |
-| 4. Silver Layer | PASS | Events ACTIVE (tx addr enrichment); Transactions DEPRECATED |
-| 5. Gold Layer | PASS | 24-column slim transactions; `l1_fee` correctly unpacked |
+| 3. Bronze Layer | PASS | `additional_chain_metadata` correctly packs `l1_settlement_data` + `blobs` (txns), `consensus` (blocks) |
+| 4. Silver Layer | PASS | Events ACTIVE (tx addr enrichment); Blocks + Transactions DEPRECATED |
+| 5. Gold Layer | PASS | 24-column slim transactions; 26-column blocks; 25-column events |
 | 6. Schema.yml | PASS | All 4 layers documented; `additional_chain_metadata` described |
-| 7. Project Config + Seeds | PASS | `enabled: true`, correct `fact_types`, chain seed verified |
+| 7. Project Config + Seeds | PASS | `enabled: false` in evm_chains_config, correct `fact_types`, chain seed verified |
 | 8. Cross-Chain Consistency | PASS | 1:1 structural match with Ink reference |
 
 ---
@@ -79,15 +80,46 @@ The bottleneck is the decoded events layer, not the core pipeline.
 
 | Pattern | Result |
 |---------|--------|
-| `null::` (NULL-padding) | PASS — no matches |
-| `lower(` (address normalization) | PASS — only in comments |
+| `null::` (NULL-padding) | PASS — no matches in any RAW model |
+| `lower(` (address normalization) | PASS — no matches |
 | `::date as`, `* 1e9`, `md5(`, `concat_ws` (computed) | PASS — no matches |
 
 ### RAW Column Comparison: Soneium vs Ink (Reference)
 
-**Transactions:** Identical column set. Both extract the same 28 parquet fields + 2 audit timestamps.
+**Blocks:** Identical column set. Both extract 20 parquet fields (using `number`/`hash` field names) + 2 audit timestamps. Includes `total_difficulty` (always empty for OP Stack L2).
 
-**Events:** Identical column set. Both extract the same 10 parquet fields + 2 audit timestamps.
+**Transactions:** Identical column set. Both extract 28 parquet fields + 2 audit timestamps. All 7 L1 fee fields present.
+
+**Events:** Identical column set. Both extract 10 parquet fields + 2 audit timestamps.
+
+### Goldsky Parquet Column Verification (Blocks)
+
+All 20 parquet keys in `RAW_SONEIUM_BLOCKS_PARQUET` verified via `LATERAL FLATTEN` and mapped in RAW:
+
+| Parquet Key | RAW Column | Native Type | Cast | Notes |
+|-------------|------------|-------------|------|-------|
+| `number` | `block_number` | INTEGER | `::number(38,0)` | Renamed (Goldsky convention) |
+| `hash` | `block_hash` | VARCHAR | `::varchar` | Renamed (Goldsky convention) |
+| `block_timestamp` | `block_timestamp` | INTEGER | `::timestamp_ntz` | Epoch seconds auto-conversion |
+| `base_fee_per_gas` | `base_fee_per_gas` | VARCHAR | `::varchar` | Decimal string "101682" |
+| `gas_used` | `gas_used` | VARCHAR | `::varchar` | Decimal string |
+| `gas_limit` | `gas_limit` | VARCHAR | `::varchar` | Decimal string |
+| `size` | `size` | VARCHAR | `::varchar` | Decimal string |
+| `difficulty` | `difficulty` | VARCHAR | `::varchar` | Always "0" (OP Stack) |
+| `total_difficulty` | `total_difficulty` | VARCHAR | `::varchar` | Always empty string |
+| `nonce` | `nonce` | VARCHAR | `::varchar` | Hex "0x0000000000000000" |
+| `miner` | `miner` | VARCHAR | `::varchar` | Always sequencer 0x420...0011 |
+| `transaction_count` | `transaction_count` | INTEGER | `::number(38,0)` | |
+| `parent_hash` | `parent_hash` | VARCHAR | `::varchar` | |
+| `sha3_uncles` | `sha3_uncles` | VARCHAR | `::varchar` | |
+| `state_root` | `state_root` | VARCHAR | `::varchar` | |
+| `transactions_root` | `transactions_root` | VARCHAR | `::varchar` | |
+| `withdrawals_root` | `withdrawals_root` | VARCHAR | `::varchar` | |
+| `logs_bloom` | `logs_bloom` | VARCHAR | `::varchar` | |
+| `extra_data` | `extra_data` | VARCHAR | `::varchar` | |
+| `id` | `id` | VARCHAR | `::varchar` | Goldsky internal ID |
+
+`goldsky_hex_to_number` macro validated against actual data: decimal strings ("101682"), hex strings ("0x0000000000000000"), and empty strings ("") all convert correctly.
 
 ### Legacy Phantom Columns
 
@@ -105,15 +137,30 @@ The legacy `fact_soneium_transactions.sql` extracts 6 additional columns not in 
 
 ### Standard Transformation Checklist
 
-| Transformation | Transactions | Events |
-|----------------|-------------|--------|
-| LOWER() on addresses | `from_address`, `to_address`, `transaction_hash`, `receipt_contract_address` | `transaction_hash`, `contract_address` |
-| block_date computation | `block_timestamp::date` | `block_timestamp::date` |
-| Chain metadata cross join | `gold_chains_metadata` | `gold_chains_metadata` |
-| source_row_hash (md5) | `md5(concat_ws(...))` — 21 fields | `md5(concat_ws(...))` — 6 fields |
-| source_unique_id | `ct.id` | `re.id` |
+| Transformation | Blocks | Transactions | Events |
+|----------------|--------|-------------|--------|
+| LOWER() on addresses | `miner` | `from_address`, `to_address`, `transaction_hash`, `receipt_contract_address` | `transaction_hash`, `contract_address` |
+| block_date computation | `block_timestamp::date` | `block_timestamp::date` | `block_timestamp::date` |
+| Chain metadata cross join | `gold_chains_metadata` | `gold_chains_metadata` | `gold_chains_metadata` |
+| source_row_hash (md5) | `md5(concat_ws(...))` — 6 fields | `md5(concat_ws(...))` — 21 fields | `md5(concat_ws(...))` — 6 fields |
+| source_unique_id | `cb.id` | `ct.id` | `re.id` |
 
 ### `additional_chain_metadata` Assessment
+
+**Blocks:**
+```sql
+object_construct_keep_null(
+    'consensus', object_construct_keep_null(
+        'difficulty', cb.difficulty_converted,
+        'total_difficulty', cb.total_difficulty_converted,
+        'sha3_uncles', cb.sha3_uncles,
+        'withdrawals_root', cb.withdrawals_root
+    )
+)
+```
+- **Domain:** `consensus` (4 fields)
+- **Matches Ink reference:** PASS — identical domain structure
+- **Not in source_row_hash:** PASS
 
 **Transactions:**
 ```sql
@@ -127,7 +174,6 @@ object_construct_keep_null(
     )
 )
 ```
-
 - **Domains:** `l1_settlement_data` (7 fields) + `blobs` (1 field)
 - **All available L1 fee fields included:** PASS
 - **Not in source_row_hash:** PASS — hash uses underlying converted fields directly
@@ -144,6 +190,7 @@ No `has_override`, `override_event_type`, or `override_decoded_log` found anywhe
 
 | Table | Expected | Actual | Status |
 |-------|----------|--------|--------|
+| blocks | `"block_number"` | `"block_number"` | PASS |
 | transactions | `"transaction_hash"` | `"transaction_hash"` | PASS |
 | events | `["transaction_hash", "event_index"]` | `["transaction_hash", "event_index"]` | PASS |
 
@@ -155,6 +202,7 @@ No `has_override`, `override_event_type`, or `override_decoded_log` found anywhe
 
 | Model | Status | Justification |
 |-------|--------|---------------|
+| silver_soneium_blocks | `enabled=false` (deprecated) | No enrichment needed; Gold reads Bronze directly |
 | silver_soneium_transactions | `enabled=false` (deprecated) | No enrichment needed; Gold reads Bronze directly |
 | silver_soneium_events | **ACTIVE** | Goldsky doesn't provide `tx_from_address`/`tx_to_address` in logs; requires LEFT JOIN to `bronze_soneium_transactions` |
 
@@ -182,14 +230,18 @@ Correctly chains from Bronze hash and adds enriched fields. PASS.
 
 ### Configuration Check
 
-| Config | Transactions | Events |
-|--------|-------------|--------|
-| materialized | incremental | incremental |
-| incremental_strategy | merge | merge |
-| cluster_by | `["block_date"]` | `["block_date"]` |
-| snowflake_warehouse | `NEXTGEN_SONEIUM_SMALL` | `NEXTGEN_SONEIUM_SMALL` |
-| pre_hook | `dynamic_warehouse_prehook(SMALL, XL)` | `dynamic_warehouse_prehook(SMALL, XL)` |
-| Reads from | Bronze (skip Silver) | Silver (enrichment needed) |
+| Config | Blocks | Transactions | Events |
+|--------|--------|-------------|--------|
+| materialized | incremental | incremental | incremental |
+| incremental_strategy | merge | merge | merge |
+| cluster_by | `["block_date"]` | `["block_date"]` | `["block_date"]` |
+| snowflake_warehouse | `NEXTGEN_SONEIUM_SMALL` | `NEXTGEN_SONEIUM_SMALL` | `NEXTGEN_SONEIUM_SMALL` |
+| pre_hook | `dynamic_warehouse_prehook(SMALL, XL)` | `dynamic_warehouse_prehook(SMALL, XL)` | `dynamic_warehouse_prehook(SMALL, XL)` |
+| Reads from | Bronze (skip Silver) | Bronze (skip Silver) | Silver (enrichment needed) |
+
+### Gold Blocks — 26-Column Schema
+
+Uses `{{ gold_columns('evm', 'blocks') }}`. Compiled output verified: 26 columns including `receipts_root` (NULL-padded, not in Soneium parquet), `block_burn` (computed), `additional_chain_metadata` (consensus domain passthrough). PASS.
 
 ### Gold Transactions — 24-Column Schema
 
@@ -202,25 +254,17 @@ Correctly chains from Bronze hash and adds enriched fields. PASS.
  6. to_address                 18. max_fee_per_gas
  7. origin_function_signature  19. max_priority_fee_per_gas
  8. value                      20. value_precise_raw
- 9. tx_fee                     21. l1_fee (unpacked from additional_chain_metadata)
+ 9. tx_fee                     21. additional_chain_metadata (VARIANT passthrough)
 10. tx_succeeded               22. input_data
 11. gas_used                   23. ingested_at
 12. effective_gas_price        24. source_row_hash
 ```
 
-**Exactly 24 columns.** Matches Ink reference identically. PASS.
+**Exactly 24 columns.** L1 fees accessible via `additional_chain_metadata:l1_settlement_data:l1_fee`. Matches Ink reference. PASS.
 
-### Gold Transactions — `l1_fee` Extraction
+### Gold Events — 25-Column Schema
 
-```sql
-additional_chain_metadata:l1_settlement_data:l1_fee::float as l1_fee
-```
-
-PASS.
-
-### Gold Events — `additional_chain_metadata` Passthrough
-
-`additional_chain_metadata` passed through from Silver as-is (NULL for Soneium). PASS.
+Uses `{{ gold_columns('evm', 'events') }}`. Reads from Silver (enrichment required for `tx_from_address`/`tx_to_address`). `additional_chain_metadata` passed through (NULL for Soneium). PASS.
 
 ### No Stale Columns
 
@@ -243,19 +287,22 @@ No `has_override`, `override_event_type`, `override_decoded_log`, or separate `b
 
 | Layer | Model | Description | Status |
 |-------|-------|-------------|--------|
+| Bronze | blocks | "consensus.difficulty, consensus.total_difficulty, consensus.sha3_uncles, consensus.withdrawals_root" | PASS |
 | Bronze | transactions | Lists all `l1_settlement_data.*` subfields | PASS |
 | Bronze | events | "NULL for Soneium L2 — no chain-specific event fields" | PASS |
 | Silver | events | "NULL for Soneium L2, passed through from Bronze" | PASS |
+| Gold | blocks | "consensus.difficulty, consensus.total_difficulty, consensus.sha3_uncles, consensus.withdrawals_root" | PASS |
+| Gold | transactions | "VARIANT containing chain-specific metadata fields not in the standard schema" | PASS |
 | Gold | events | "NULL for Soneium — no chain-specific event data" | PASS |
 
 ### Test Definitions
 
 | Layer | Tests |
 |-------|-------|
-| RAW | `unique_combination_of_columns` on PKs, `not_null` on `transaction_hash`, `block_timestamp` |
-| Bronze | `equal_rowcount` vs RAW, `timestamp_range_match` vs RAW, FK to RAW |
-| Silver | `timestamp_range_match` vs Bronze, FK to `bronze_soneium_transactions` |
-| Gold | `equal_rowcount` vs upstream (Bronze for txns, Silver for events), FK to Bronze |
+| RAW | `not_null` on `block_number`, `block_timestamp` (blocks); `transaction_hash`, `block_timestamp` (txns/events) |
+| Bronze | `equal_rowcount` vs RAW, `timestamp_range_match` vs RAW, `not_null` on block_number (blocks), FK to RAW (txns) |
+| Silver | `timestamp_range_match` vs Bronze, FK to `bronze_soneium_transactions` (events) |
+| Gold | `equal_rowcount` vs upstream (Bronze for blocks/txns, Silver for events), FK to Bronze (blocks/txns) |
 
 ---
 
@@ -264,7 +311,10 @@ No `has_override`, `override_event_type`, `override_decoded_log`, or separate `b
 ### dbt_project.yml
 
 - Layer config: RAW/BRONZE/SILVER/GOLD with correct database/schema/materialization. PASS.
-- `evm_chains` variable: `enabled: true`, `fact_types: ["events", "transactions"]`. PASS.
+
+### evm_chains_config.sql
+
+- `enabled: false`, `fact_types: ['blocks', 'events', 'transactions']`. PASS.
 
 ### Chain Seed
 
@@ -291,29 +341,30 @@ No contracts defined. Acceptable — Soneium is a newer chain with no specialty 
 
 | Component | Comparison | Result |
 |-----------|-----------|--------|
-| RAW transactions columns | Identical | PASS |
-| RAW events columns | Identical | PASS |
-| Bronze `additional_chain_metadata` domains | Both: `l1_settlement_data` + `blobs` | PASS |
-| Bronze hash fields | Same 21 fields for txns, 6 fields for events | PASS |
+| RAW blocks columns | Identical (20 parquet + 2 audit) | PASS |
+| RAW transactions columns | Identical (28 parquet + 2 audit) | PASS |
+| RAW events columns | Identical (10 parquet + 2 audit) | PASS |
+| Bronze blocks `additional_chain_metadata` | Both: `consensus` (difficulty, total_difficulty, sha3_uncles, withdrawals_root) | PASS |
+| Bronze transactions `additional_chain_metadata` | Both: `l1_settlement_data` (7 fields) + `blobs` (1 field) | PASS |
+| Bronze events `additional_chain_metadata` | Both: NULL | PASS |
+| Bronze hash fields | Same 6 fields for blocks, 21 for txns, 6 for events | PASS |
+| Gold blocks columns | Identical 26-column schema | PASS |
 | Gold transactions columns | Identical 24-column schema | PASS |
-| Gold events columns | Identical column set | PASS |
-| Silver pattern | Both: events ACTIVE, transactions DEPRECATED | PASS |
+| Gold events columns | Identical 25-column schema | PASS |
+| Silver pattern | Both: events ACTIVE, blocks + transactions DEPRECATED | PASS |
 
 **No unexplained differences.** Soneium is a clean 1:1 structural match with Ink.
 
 ---
 
-## Changes from Previous Report
-
-The previous report (2026-02-10) was based on the pre-refactor pattern. Key changes:
+## Changes from Previous Report (2026-02-18)
 
 | Old Finding | Current State |
 |-------------|---------------|
-| Override columns (`has_override`, `override_event_type`, `override_decoded_log`) added to events | **Removed.** Replaced by `additional_chain_metadata` pattern. No override columns anywhere. |
-| Individual L1 fee columns at Bronze | **Packed** into `additional_chain_metadata:l1_settlement_data` domain |
-| L1 metadata JSON column (`l1_transaction_metadata`) | **Replaced** by `additional_chain_metadata` VARIANT |
-| Gold had full Bronze column set | **Slim** 24-column Gold transactions |
+| Fact Types: `events`, `transactions` only | **Updated.** Now `blocks`, `events`, `transactions`. Goldsky blocks parquet activated upstream. |
+| Blocks/Traces: Not available from Goldsky | **Blocks now available.** RAW/Bronze/Silver(disabled)/Gold blocks pipeline created. Traces still not available. |
+| Gold transactions column 21: `l1_fee` (unpacked) | **Corrected.** Column 21 is `additional_chain_metadata` (VARIANT passthrough). `l1_fee` accessible via `additional_chain_metadata:l1_settlement_data:l1_fee`. This is a global macro change (2026-02-19), not Soneium-specific. |
 
 ---
 
-*Generated by `/validate-final-chain-migration soneium` — God PR #3079 re-validation*
+*Generated by `/validate-final-chain-migration soneium` — 2026-03-04 re-validation*

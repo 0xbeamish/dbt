@@ -3,9 +3,13 @@ version: 2
 models:
   # ============================================================================
   # SILVER LAYER - Data flow validation (events only - enriched with tx data)
-  # Note: Soneium only has transactions and events (no blocks or traces available)
-  # Note: Transactions skip silver layer (direct bronze -> gold)
+  # Note: Blocks and transactions skip silver layer (direct bronze -> gold)
   # ============================================================================
+
+  - name: silver_soneium_blocks
+    description: "SILVER layer for Soneium blocks - DEPRECATED (disabled)"
+    config:
+      enabled: false
 
   - name: silver_soneium_transactions
     description: "SILVER layer for Soneium transactions - DEPRECATED (disabled)"

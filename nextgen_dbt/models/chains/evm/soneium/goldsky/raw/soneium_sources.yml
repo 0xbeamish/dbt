@@ -10,3 +10,5 @@ sources:
         description: "Raw parquet source for Soneium transactions (Goldsky)"
       - name: raw_soneium_logs_parquet
         description: "Raw parquet source for Soneium event logs (Goldsky)"
+      - name: raw_soneium_blocks_parquet
+        description: "Raw parquet source for Soneium blocks (Goldsky)"

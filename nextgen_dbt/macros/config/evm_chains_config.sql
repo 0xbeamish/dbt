@@ -24,7 +24,7 @@
     {'name': 'bsc', 'model_ref': 'gold_bsc', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'polygon', 'model_ref': 'gold_polygon', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'linea', 'model_ref': 'gold_linea', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'soneium', 'model_ref': 'gold_soneium', 'enabled': false, 'fact_types': ['events', 'transactions']},
+    {'name': 'soneium', 'model_ref': 'gold_soneium', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
     {'name': 'worldchain', 'model_ref': 'gold_worldchain', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'avalanche', 'model_ref': 'gold_avalanche', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'optimism', 'model_ref': 'gold_optimism', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
