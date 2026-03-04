@@ -69,7 +69,7 @@ models:
       - name: source_unique_id
         description: "Unique identifier from the source system (Goldsky block id)"
       - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata (NULL for Tempo - no chain-specific block fields)"
+        description: "VARIANT containing chain-specific metadata. Tempo packs consensus domain (difficulty, total_difficulty, sha3_uncles, withdrawals_root)."
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (tokens burned in block)"
       - name: artemis_chain_id

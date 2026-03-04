@@ -219,16 +219,22 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Tempo
 
 **Report:** [`tempo_migration_validation_report.md`](tempo_migration_validation_report.md)
-**Status:** PASS
+**Status:** PASS (re-validated 2026-03-04, 7 stale doc items corrected, schema.yml descriptions fixed)
 
 | Sev | Issue |
 |-----|-------|
-| ~~P2 (Doc)~~ | **RAW transactions comment mislabeling.** Said "Tempo is an L2" — it's L1. **Fixed.** |
+| ~~P2 (Doc)~~ | **Report blocks `additional_chain_metadata` mismatch.** Previous report said NULL but Bronze packs `consensus` domain (4 fields). **Fixed** (2026-03-04). |
+| ~~P2 (Doc)~~ | **Report Gold transactions column 21 stale.** Listed `l1_fee` but `gold_schema.sql` outputs `additional_chain_metadata`. **Fixed** (2026-03-04). |
+| ~~P2 (Doc)~~ | **Report Gold blocks column count stale.** Said 41 columns, post-refactor = 26 columns. **Fixed** (2026-03-04). |
+| ~~P2 (Doc)~~ | **Report Phase 1 legacy assessment incomplete.** `tempo_andantino` testnet has 12 legacy models (all derivations). **Fixed** (2026-03-04). |
+| ~~P2 (Doc)~~ | **Bronze + Gold schema.yml blocks `additional_chain_metadata` description stale.** Said NULL but model packs `consensus` domain. **Fixed** (2026-03-04). |
+| ~~P2 (Doc)~~ | **RAW transactions comment mislabeling.** Said "Tempo is an L2" -- it's L1. **Fixed.** |
 | ~~P2 (Doc)~~ | **Silver schema.yml comment inconsistency.** Said "inner join filtering" but SQL uses LEFT JOIN. **Fixed.** |
 | ~~P2 (Doc)~~ | **Bronze tip20_transfers schema.yml drift.** Only 1 of 16 columns documented. **Fixed.** |
-| ~~P2 (Doc)~~ | **Old report referenced "Hypercore VM".** Web-verified: Tempo is EVM (Reth-based L1, Stripe/Paradigm). Hypercore is Hyperliquid's VM, not Tempo's. **Fixed.** |
+| ~~P2 (Doc)~~ | **Old report referenced "Hypercore VM".** Tempo is EVM (Reth-based L1). **Fixed.** |
 | P2 (Info) | **No traces.** Goldsky does not provide traces parquet for Tempo. `fact_types` correctly lists 3 types only. |
-| P2 (Info) | **TIP-20 decoded data correctly migrated.** Old `has_override`/`override_event_type`/`override_decoded_log` pattern replaced with `additional_chain_metadata:decoded_event_data` domain. Proper encapsulation in Silver events via IFF + object_construct_keep_null. |
+| P2 (Info) | **TIP-20 decoded data correctly migrated.** `additional_chain_metadata:decoded_event_data` domain via COALESCE in Silver. |
+| P2 (Info) | **Legacy `tempo_andantino` models are all derivations.** No true data gaps. Bottleneck is decoded events layer. |
 | ~~P2 (Info)~~ | ~~**Unnecessary `l1_settlement_data` domain packing.**~~ Resolved. Parquet has L1 fee keys (verified via LATERAL FLATTEN). Packing is correct per convention. |
 
 ## Sei

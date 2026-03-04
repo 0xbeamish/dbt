@@ -63,7 +63,6 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | arbitrum | transactions | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 2.4B | SMALL | XL | block_date | Active |
 | plasma | events | Goldsky | `LANDING_DB...RAW_PLASMA_LOGS_PARQUET` | 2.3B | SMALL | XL | block_date | Active |
 | hyperevm | traces | Goldsky | `LANDING_DB...RAW_HYPEREVM_TRACES_PARQUET` | 2.1B | SMALL | XL | block_date | Active |
-| tempo | events | Goldsky | `LANDING_DB...RAW_TEMPO_ANDANTINO_LOGS_PARQUET` | 2.0B | SMALL | XL | block_date | Active |
 | sei | events | Dune | `ZKSYNC_DUNE.SEI.LOGS` | 1.6B | SMALL | XL | block_date | Active |
 | linea | events | Goldsky | `LANDING_DB...RAW_LINEA_LOGS_PARQUET` | 1.5B | SMALL | XL | block_date | Disabled |
 | abstract | events | Goldsky | `LANDING_DB...RAW_ABSTRACT_LOGS_PARQUET` | 1.2B | SMALL | XL | block_date | Active |
@@ -77,7 +76,6 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | worldchain | transactions | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_TRANSACTIONS_PARQUET` | 645.3M | SMALL | XL | block_date | Active |
 | monad | events | Dune | `ZKSYNC_DUNE.MONAD.LOGS` | 623.8M | SMALL | XL | block_date | Active |
 | soneium | transactions | Goldsky | `LANDING_DB...RAW_SONEIUM_TRANSACTIONS_PARQUET` | 577.7M | SMALL | XL | block_date | Active |
-| tempo | transactions | Goldsky | `LANDING_DB...RAW_TEMPO_ANDANTINO_TRANSACTIONS_PARQUET` | 576.1M | SMALL | XL | block_date | Active |
 | plasma | transactions | Goldsky | `LANDING_DB...RAW_PLASMA_TRANSACTIONS_PARQUET` | 549.9M | SMALL | XL | block_date | Active |
 | hyperevm | events | Goldsky | `LANDING_DB...RAW_HYPEREVM_LOGS_PARQUET` | 476.6M | SMALL | XL | block_date | Active |
 | arbitrum | blocks | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_BLOCKS` | 437.6M | SMALL | XL | block_date | Active |
@@ -118,9 +116,11 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | codex | blocks | Goldsky | `LANDING_DB...RAW_CODEX_BLOCKS_PARQUET` | 18.8M | SMALL | XL | block_date | Active |
 | story | blocks | Goldsky | `LANDING_DB...RAW_STORY_BLOCKS_PARQUET` | 14.7M | SMALL | XL | block_date | Active |
 | codex | transactions | Goldsky | `LANDING_DB...RAW_CODEX_TRANSACTIONS_PARQUET` | 14.4M | SMALL | XL | block_date | Active |
-| tempo | blocks | Goldsky | `LANDING_DB...RAW_TEMPO_ANDANTINO_BLOCKS_PARQUET` | 12.7M | SMALL | XL | block_date | Active |
+| tempo | transactions | Goldsky | `LANDING_DB...RAW_TEMPO_TRANSACTIONS_PARQUET` | 7.8M | SMALL | XL | block_date | Active |
+| tempo | blocks | Goldsky | `LANDING_DB...RAW_TEMPO_BLOCKS_PARQUET` | 7.7M | SMALL | XL | block_date | Active |
 
 | linea | transactions | Goldsky | `LANDING_DB...RAW_LINEA_TRANSACTIONS_PARQUET` | 902.7K | SMALL | XL | block_date | Disabled |
+| tempo | events | Goldsky | `LANDING_DB...RAW_TEMPO_LOGS_PARQUET` | 153.8K | SMALL | XL | block_date | Active |
 
 | codex | events | Goldsky | `LANDING_DB...RAW_CODEX_LOGS_PARQUET` | 50.1K | SMALL | XL | block_date | Active |
 
