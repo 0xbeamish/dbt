@@ -259,13 +259,92 @@ Include in the summary report:
 
 ---
 
-## Step 5: Read Directory Document
+## Step 5: Analyze Snowflake Query Performance & Spillage
 
-### Step 5.1: Read Current Directory
+### Step 5.1: Query Recent Full-Refresh Performance
+
+For each warehouse used by the chain, query Snowflake's `account_usage.query_history` to check for spillage and performance issues on recent CTAS (full-refresh) runs:
+
+```sql
+SELECT
+    query_id,
+    SUBSTR(query_text, 1, 120) as query_preview,
+    warehouse_name,
+    warehouse_size,
+    ROUND(total_elapsed_time / 1000, 0) as elapsed_seconds,
+    ROUND(bytes_scanned / 1e12, 2) as tb_scanned,
+    ROUND(bytes_spilled_to_local_storage / 1e12, 2) as tb_spilled_local,
+    ROUND(bytes_spilled_to_remote_storage / 1e12, 2) as tb_spilled_remote,
+    partitions_scanned,
+    partitions_total,
+    execution_status
+FROM snowflake.account_usage.query_history
+WHERE warehouse_name LIKE 'NEXTGEN_<CHAIN>_%'
+  AND query_type = 'CREATE_TABLE_AS_SELECT'
+  AND start_time >= DATEADD('day', -7, CURRENT_TIMESTAMP())
+ORDER BY start_time DESC
+LIMIT 20;
+```
+
+Execute via snowsql:
+
+```bash
+snowsql -c artemis -q "<QUERY>" -o output_format=tsv -o header=true -o friendly=false
+```
+
+If no recent CTAS queries exist (chain hasn't had a full-refresh recently), note this and move on.
+
+### Step 5.2: Identify Spillage Issues
+
+**Spillage is the #1 indicator of warehouse sizing problems.** Analyze the results:
+
+| Spillage Level | tb_spilled_local + tb_spilled_remote | Assessment |
+|----------------|--------------------------------------|------------|
+| None | 0 | Healthy — warehouse is adequately sized |
+| Minor | < 1x data scanned | Acceptable — query completes but slower than optimal |
+| Significant | 1-5x data scanned | Warning — consider upsizing or removing ORDER BY |
+| Severe | > 5x data scanned | Critical — query likely fails or takes hours |
+
+**Key pattern: Spillage from `cluster_by`**
+
+When a Gold model has `cluster_by=["block_date"]`, dbt wraps the CTAS in `ORDER BY (block_date)`. For tables >50B rows, this global sort can cause spillage orders of magnitude larger than the data itself.
+
+**Diagnostic: Compare layers for the same fact type.** If RAW and Bronze show zero spillage on the same warehouse but Gold shows massive spillage, the culprit is almost certainly `cluster_by`.
+
+### Step 5.3: Build Spillage Report
+
+| Model | Warehouse | Size | Elapsed | TB Scanned | TB Spilled (Local) | TB Spilled (Remote) | Status |
+|-------|-----------|------|---------|-----------|-------------------|---------------------|--------|
+| gold_<chain>_traces | NEXTGEN_<CHAIN>_3XL | 3X-Large | 13291s | 16.4 | 148.5 | 90.5 | FAIL |
+| bronze_<chain>_traces | NEXTGEN_<CHAIN>_3XL | 3X-Large | 4685s | 16.0 | 0 | 0 | SUCCESS |
+| raw_<chain>_traces | NEXTGEN_<CHAIN>_3XL | 3X-Large | 3588s | 16.3 | 0 | 0 | SUCCESS |
+
+**Flag any queries where:**
+- `execution_status` = `FAIL`
+- `tb_spilled_local + tb_spilled_remote` > `tb_scanned`
+- Gold layer has spillage but RAW/Bronze don't (implies `cluster_by` is the cause)
+
+### Step 5.4: Spillage-Driven Recommendations
+
+If spillage is detected:
+
+1. **Gold-only spillage with `cluster_by`**: Recommend removing `cluster_by` from Gold config. Reference: Base traces (134B rows) — removing `cluster_by` eliminated 239 TB spillage and reduced runtime from 3.7h (FAIL) to ~78min (SUCCESS).
+
+2. **Spillage across all layers**: The warehouse is genuinely undersized for the data volume. Recommend upsizing the burst warehouse.
+
+3. **No spillage, but slow**: Query fits in memory but is compute-bound. Current sizing is adequate; no change needed.
+
+**IMPORTANT:** Upsizing the warehouse does NOT fix `cluster_by` spillage. Even a 4XL (512 GB memory) cannot sort 16+ TB in memory. The fix is removing the ORDER BY (via removing `cluster_by`), not adding more memory.
+
+---
+
+## Step 6: Read Directory Document
+
+### Step 6.1: Read Current Directory
 
 Read `nextgen_dbt/documentation/overview/CHAIN_FACT_TABLE_DIRECTORY.md`.
 
-### Step 5.2: Extract Chain Entries
+### Step 6.2: Extract Chain Entries
 
 For the target chain, extract the existing directory entries:
 - Source rows (documented)
@@ -273,7 +352,7 @@ For the target chain, extract the existing directory entries:
 - Cluster status
 - Status (Active/Disabled)
 
-### Step 5.3: Detect Staleness
+### Step 6.3: Detect Staleness
 
 Compare documented row counts (from directory) against queried row counts (from Step 3):
 
@@ -286,9 +365,9 @@ Flag entries where the delta is significant (>10%).
 
 ---
 
-## Step 6: Compute Recommendations
+## Step 7: Compute Recommendations
 
-### Step 6.1: Apply Sizing Heuristics
+### Step 7.1: Apply Sizing Heuristics
 
 Based on **source row count**, recommend incremental and burst warehouse sizes:
 
@@ -306,13 +385,15 @@ Based on **source row count**, recommend incremental and burst warehouse sizes:
 - All layers (RAW, Bronze, Gold) share the same sizing for a given fact type
 - Silver (if active) also shares the same sizing
 
-### Step 6.2: Cluster-by Recommendation
+### Step 7.2: Cluster-by Recommendation
 
-- **Default:** `cluster_by=["block_date"]` at Gold layer
-- **Exception:** BSC and Arbitrum traces intentionally have no `cluster_by` (removed for performance reasons at extreme scale)
-- For 80B+ traces, note the precedent but don't recommend removing `cluster_by` unless user requests
+- **Default:** `cluster_by=["block_date"]` at Gold layer for tables <50B rows
+- **Remove `cluster_by`** for Gold models >50B rows where Step 5 detected spillage on full-refresh
+- **Exception chains (no `cluster_by`):** BSC traces (113.6B), Arbitrum traces (38.8B), Base traces (134B) — all had `cluster_by` removed due to catastrophic spillage on full-refresh
+- **If Step 5 shows Gold-only spillage:** Recommend removing `cluster_by` regardless of row count — spillage proves the ORDER BY is too expensive
+- **If no Step 5 data available** (no recent full-refresh): Use the 50B threshold as a conservative guide and flag for monitoring on next full-refresh
 
-### Step 6.3: Cross-Reference Precedent
+### Step 7.3: Cross-Reference Precedent
 
 Reference similar-sized chains already in the directory doc for validation:
 
@@ -322,7 +403,7 @@ Example: If recommending MEDIUM/2XL for 39B events, cite:
   - bsc events: 44.5B -> MEDIUM/2XL (active, confirmed working)
 ```
 
-### Step 6.4: Build Recommendation Table
+### Step 7.4: Build Recommendation Table
 
 | Fact Type | Source Rows | Current Incr | Current Burst | Rec. Incr | Rec. Burst | Change? |
 |-----------|-------------|-------------|--------------|-----------|-----------|---------|
@@ -333,9 +414,9 @@ Example: If recommending MEDIUM/2XL for 39B events, cite:
 
 ---
 
-## Step 7: Check Warehouse Existence
+## Step 8: Check Warehouse Existence
 
-### Step 7.1: Query Existing Warehouses
+### Step 8.1: Query Existing Warehouses
 
 ```sql
 SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>_%';
@@ -347,7 +428,7 @@ Execute via snowsql:
 snowsql -c artemis -q "SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>_%';" -o output_format=tsv -o header=false -o friendly=false
 ```
 
-### Step 7.2: Verify All Needed Warehouses Exist
+### Step 8.2: Verify All Needed Warehouses Exist
 
 For each unique warehouse size in the recommendation, verify the warehouse exists:
 
@@ -360,7 +441,7 @@ NEXTGEN_<CHAIN>_2XL      (if any fact type needs it)
 NEXTGEN_<CHAIN>_3XL      (if any fact type needs it)
 ```
 
-### Step 7.3: Flag Missing Warehouses
+### Step 8.3: Flag Missing Warehouses
 
 **Missing warehouses are BLOCKERS.** Models will fail at runtime with `USE WAREHOUSE` errors.
 
@@ -381,9 +462,9 @@ CREATE WAREHOUSE NEXTGEN_<CHAIN>_MEDIUM
 
 ---
 
-## Step 8: Compare Test Coverage
+## Step 9: Compare Test Coverage
 
-### Step 8.1: Identify Reference Chain
+### Step 9.1: Identify Reference Chain
 
 Based on provider, select the reference chain for test comparison:
 
@@ -393,7 +474,7 @@ Based on provider, select the reference chain for test comparison:
 | Goldsky | ink | Reference Goldsky implementation |
 | Dune | kaia | Reference Dune implementation |
 
-### Step 8.2: Read Schema Files
+### Step 9.2: Read Schema Files
 
 Read schema.yml at Bronze and Gold layers for both the target chain and reference chain:
 
@@ -409,13 +490,13 @@ nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/schema.yml
 nextgen_dbt/models/chains/evm/<reference>/<provider>/gold/schema.yml
 ```
 
-### Step 8.3: Extract Test Definitions
+### Step 9.3: Extract Test Definitions
 
 For each model in the schema.yml, extract:
 - Model-level tests (e.g., `equal_rowcount`, `compare_to_legacy`)
 - Column-level tests (e.g., `unique`, `not_null`)
 
-### Step 8.4: Build Comparison Table
+### Step 9.4: Build Comparison Table
 
 | Layer | Model | Test | Reference Has? | Target Has? | Gap? |
 |-------|-------|------|----------------|-------------|------|
@@ -429,9 +510,9 @@ Flag all gaps as informational — these are recommendations, not blockers for w
 
 ---
 
-## Step 9: Present Findings
+## Step 10: Present Findings
 
-### Step 9.1: Summary Report
+### Step 10.1: Summary Report
 
 Present a comprehensive summary:
 
@@ -476,6 +557,18 @@ Present a comprehensive summary:
 | NEXTGEN_<CHAIN>_XL | Yes |
 | NEXTGEN_<CHAIN>_3XL | Yes |
 
+### Spillage Analysis (Full-Refresh Performance)
+
+[If Step 5 returned data, include the spillage report table from Step 5.3]
+[If no recent CTAS queries found, note: "No recent full-refresh data available — monitor on next run"]
+
+| Model | Warehouse | Elapsed | TB Scanned | TB Spilled (L+R) | Status | Action |
+|-------|-----------|---------|-----------|------------------|--------|--------|
+| gold_<chain>_traces | 3XL | 13291s | 16.4 | 239.0 | FAIL | Remove cluster_by |
+| bronze_<chain>_traces | 3XL | 4685s | 16.0 | 0 | SUCCESS | None |
+
+[Flag critical findings: cluster_by-induced spillage, failed queries, undersized warehouses]
+
 ### Config Alignment
 
 [Report any misalignments between snowflake_warehouse and prehook first arg]
@@ -489,18 +582,18 @@ Present a comprehensive summary:
 | Dagster job in chain_jobs.py | Found / MISSING |
 | Dagster schedule in chain_jobs.py | Found / MISSING |
 
-[If chain is disabled, include activation checklist — see Step 9.2]
+[If chain is disabled, include activation checklist — see Step 10.2]
 
 ### Test Coverage Gaps (vs <reference> reference)
 
-[Table from Step 8.4 — only show gaps]
+[Table from Step 9.4 — only show gaps]
 
 ### Directory Staleness
 
-[Table from Step 5.3 — only show stale entries]
+[Table from Step 6.3 — only show stale entries]
 ```
 
-### Step 9.2: Decision Point
+### Step 10.2: Decision Point
 
 **If chain is disabled (`+enabled: false`):**
 Present an activation checklist:
@@ -521,29 +614,29 @@ Offer to flip the enable flag and create a PR if the user wants.
 
 **If no code changes needed (and chain is enabled):**
 - Report "All warehouse sizes are correctly configured."
-- Check if directory doc needs updating (stale row counts). If so, offer doc update mode (skip to Step 11).
+- Check if directory doc needs updating (stale row counts). If so, offer doc update mode (skip to Step 12).
 - If everything is current, report completion and stop.
 
 **If code changes are needed:**
 - Present the specific files and changes required
-- Ask user for approval before proceeding to Step 10
+- Ask user for approval before proceeding to Step 11
 
-**If warehouses are missing (from Step 7):**
+**If warehouses are missing (from Step 8):**
 - Report the blocker
 - Provide CREATE WAREHOUSE SQL for user to run
 - STOP and wait for user to confirm warehouses are created before proceeding
 
 ---
 
-## Step 10: Apply Code Changes (PR #1)
+## Step 11: Apply Code Changes (PR #1)
 
-### Step 10.1: Create Branch
+### Step 11.1: Create Branch
 
 ```bash
 git checkout -b warehouse-sizing/<chain>
 ```
 
-### Step 10.2: Edit Model Files
+### Step 11.2: Edit Model Files
 
 For each fact type that needs changes, update ALL layer files (RAW, Bronze, Silver if active, Gold):
 
@@ -559,14 +652,14 @@ pre_hook=[dynamic_warehouse_prehook('NEXTGEN_<CHAIN>_<NEW_INCR>', 'NEXTGEN_<CHAI
 
 Use the Edit tool for each file. Verify both values are updated in lockstep.
 
-### Step 10.3: Verify Post-Edit Alignment
+### Step 11.3: Verify Post-Edit Alignment
 
 Re-read each edited file and confirm:
 - `snowflake_warehouse` matches prehook first arg
 - All layers for the same fact type have identical sizing
 - No typos in warehouse names
 
-### Step 10.4: Compile Check
+### Step 11.4: Compile Check
 
 ```bash
 cd ~/dbt/nextgen_dbt && source syncenv && dbt compile -s <list of changed models>
@@ -574,7 +667,7 @@ cd ~/dbt/nextgen_dbt && source syncenv && dbt compile -s <list of changed models
 
 Answer "n" when prompted about dropping dev schema.
 
-### Step 10.5: Commit and Push
+### Step 11.5: Commit and Push
 
 ```bash
 git add <list of changed files>
@@ -595,7 +688,7 @@ EOF
 git push -u origin warehouse-sizing/<chain>
 ```
 
-### Step 10.6: Create PR
+### Step 11.6: Create PR
 
 ```bash
 gh pr create --title "feat(<chain>): update warehouse sizing for <fact_types>" --body "$(cat <<'EOF'
@@ -640,18 +733,18 @@ Report the PR URL to the user.
 
 ---
 
-## Step 11: Doc Update Mode (PR #2)
+## Step 12: Doc Update Mode (PR #2)
 
 This step is reached when re-invoking the skill after code changes are already live.
 
-### Step 11.1: Detect Mode
+### Step 12.1: Detect Mode
 
-If Step 6 determines that all current warehouse configs already match recommendations:
+If Step 7 determines that all current warehouse configs already match recommendations:
 - No code changes needed
 - Check if `CHAIN_FACT_TABLE_DIRECTORY.md` row counts are stale (>10% delta from queried values)
 - Or if warehouse sizes in the doc don't match the code
 
-### Step 11.2: Ask User
+### Step 12.2: Ask User
 
 ```
 No warehouse code changes needed for <chain> — all sizes match recommendations.
@@ -662,7 +755,7 @@ However, the directory doc has stale data:
 Would you like to update CHAIN_FACT_TABLE_DIRECTORY.md? This creates a separate doc-only PR.
 ```
 
-### Step 11.3: Update Directory Doc
+### Step 12.3: Update Directory Doc
 
 Edit `nextgen_dbt/documentation/overview/CHAIN_FACT_TABLE_DIRECTORY.md`:
 - Update row counts for this chain's entries
@@ -672,7 +765,7 @@ Edit `nextgen_dbt/documentation/overview/CHAIN_FACT_TABLE_DIRECTORY.md`:
 
 Use the Edit tool to make targeted changes to the affected rows.
 
-### Step 11.4: Commit and PR
+### Step 12.4: Commit and PR
 
 ```bash
 git checkout -b docs/update-directory-<chain>
@@ -749,7 +842,8 @@ Where `<SIZE>` is one of: `SMALL`, `MEDIUM`, `LARGE`, `XL`, `2XL`, `3XL`
 
 ### Known Anomalies
 
-- **BSC traces** (113.6B): Gold has no `cluster_by` (intentionally removed)
+- **Base traces** (134B): Gold has no `cluster_by` — removed after full-refresh caused 239 TB spillage (14.6x data scanned) and FAIL on 3XL. Bronze/RAW handle same data with zero spillage (PR #3236)
+- **BSC traces** (113.6B): Gold has no `cluster_by` (intentionally removed for performance)
 - **Arbitrum traces** (38.8B): Gold has no `cluster_by` (same pattern as BSC)
 - **Soneium**: Missing blocks and traces (only events + transactions)
 - **Plume**: Missing blocks at Gold, missing traces entirely
