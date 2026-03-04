@@ -8,6 +8,7 @@
     unique_key=["id"],
     incremental_strategy="merge",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
+    merge_exclude_columns=["id", "ingested_at"],
     snowflake_warehouse='NEXTGEN_LINEA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_LINEA_SMALL', 'NEXTGEN_LINEA_XL')],
     full_refresh=var("allow_full_refresh_chains", false),

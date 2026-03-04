@@ -55,6 +55,7 @@ with source_data as (
         parquet_raw:total_difficulty::varchar(16777216) as total_difficulty,  -- Keep as string in RAW
         parquet_raw:transactions_root::varchar(16777216) as transactions_root,  -- Was missing, present in parquet
         parquet_raw:transaction_count::number(38,0) as transaction_count,
+        parquet_raw:withdrawals_root::varchar(16777216) as withdrawals_root,  -- Populated from block 24,826,778 onwards
         -- Audit timestamps (matches Bronze/Silver/Gold pattern)
         current_timestamp::timestamp_ntz as ingested_at,
         current_timestamp::timestamp_ntz as updated_at

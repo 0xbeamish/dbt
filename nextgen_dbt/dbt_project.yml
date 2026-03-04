@@ -304,7 +304,7 @@ models:
         # Linea via Goldsky — Receipt data now inline in transactions parquet.
         # Receipts models and Silver transactions deprecated. Gold reads from Bronze directly.
         linea:
-          +enabled: false
+          +enabled: true
           +group: linea
           goldsky:
             raw:

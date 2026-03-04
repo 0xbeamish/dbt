@@ -55,6 +55,7 @@ converted_blocks as (
         rb.state_root,
         rb.transactions_root,
         rb.logs_bloom,
+        rb.withdrawals_root,  -- Populated from block 24,826,778 onwards
         -- Convert hex strings to numbers (computed once, reused below)
         {{ goldsky_hex_to_number('rb.size') }}::number(38,0) as size_converted,
         {{ goldsky_hex_to_number('rb.gas_used') }}::number(38,0) as gas_used_converted,
@@ -90,7 +91,8 @@ select
     object_construct_keep_null(
         'consensus', object_construct_keep_null(
             'difficulty', cb.difficulty_converted,
-            'sha3_uncles', cb.sha3_uncles::varchar(16777216)
+            'sha3_uncles', cb.sha3_uncles::varchar(16777216),
+            'withdrawals_root', cb.withdrawals_root::varchar(16777216)
         )
     )::variant as additional_chain_metadata,
     -- Source tracking

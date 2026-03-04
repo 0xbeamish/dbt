@@ -17,6 +17,7 @@
 --
 -- Receipt fields are now extracted in raw_linea_transactions and converted in
 -- bronze_linea_transactions. Silver transactions is also deprecated.
+-- Stubbed in PR #3220.
 -- ============================================================================
 
 select null as deprecated

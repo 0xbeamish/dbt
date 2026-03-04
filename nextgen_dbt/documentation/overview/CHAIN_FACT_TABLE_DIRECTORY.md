@@ -64,7 +64,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | plasma | events | Goldsky | `LANDING_DB...RAW_PLASMA_LOGS_PARQUET` | 2.3B | SMALL | XL | block_date | Active |
 | hyperevm | traces | Goldsky | `LANDING_DB...RAW_HYPEREVM_TRACES_PARQUET` | 2.1B | SMALL | XL | block_date | Active |
 | sei | events | Dune | `ZKSYNC_DUNE.SEI.LOGS` | 1.6B | SMALL | XL | block_date | Active |
-| linea | events | Goldsky | `LANDING_DB...RAW_LINEA_LOGS_PARQUET` | 1.5B | SMALL | XL | block_date | Disabled |
+| linea | events | Goldsky | `LANDING_DB...RAW_LINEA_LOGS_PARQUET` | 1.5B | SMALL | XL | block_date | Active |
 | abstract | events | Goldsky | `LANDING_DB...RAW_ABSTRACT_LOGS_PARQUET` | 1.2B | SMALL | XL | block_date | Active |
 | sonic | events | Dune | `ZKSYNC_DUNE.SONIC.LOGS` | 1.2B | SMALL | XL | block_date | Active |
 | berachain | transactions | Goldsky | `LANDING_DB...RAW_BERACHAIN_TRANSACTIONS_PARQUET` | 1.2B | SMALL | XL | block_date | Disabled |
@@ -81,7 +81,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | arbitrum | blocks | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_BLOCKS` | 437.6M | SMALL | XL | block_date | Active |
 | unichain | events | Goldsky | `LANDING_DB...RAW_UNICHAIN_LOGS_PARQUET` | 405.4M | MEDIUM | 2XL | block_date | Active |
 | unichain | transactions | Goldsky | `LANDING_DB...RAW_UNICHAIN_TRANSACTIONS_PARQUET` | 396.2M | MEDIUM | 2XL | block_date | Active |
-| linea | traces | Goldsky | `LANDING_DB...RAW_LINEA_TRACES_PARQUET` | 292.7M | SMALL | XL | block_date | Disabled |
+| linea | traces | Goldsky | `LANDING_DB...RAW_LINEA_TRACES_PARQUET` | 292.9M | SMALL | XL | block_date | Active |
 | ink | events | Goldsky | `LANDING_DB...RAW_INK_LOGS_PARQUET` | 230.1M | SMALL | XL | block_date | Active |
 | ink | transactions | Goldsky | `LANDING_DB...RAW_INK_TRANSACTIONS_PARQUET` | 230.9M | SMALL | XL | block_date | Active |
 | kaia | blocks | Dune | `ZKSYNC_DUNE.KAIA.BLOCKS` | 210.3M | SMALL | XL | block_date | Active |
@@ -102,7 +102,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | celo | blocks | Goldsky | `LANDING_DB...RAW_CELO_BLOCKS_PARQUET` | 66.1M | SMALL | XL | block_date | Active |
 | sonic | blocks | Dune | `ZKSYNC_DUNE.SONIC.BLOCKS` | 64.2M | SMALL | XL | block_date | Active |
 | monad | blocks | Dune | `ZKSYNC_DUNE.MONAD.BLOCKS` | 58.7M | SMALL | XL | block_date | Active |
-| linea | blocks | Goldsky | `LANDING_DB...RAW_LINEA_BLOCKS_PARQUET` | 54.1M | SMALL | XL | block_date | Disabled |
+| linea | blocks | Goldsky | `LANDING_DB...RAW_LINEA_BLOCKS_PARQUET` | 54.2M | SMALL | XL | block_date | Active |
 | plume | blocks | Goldsky | `LANDING_DB...RAW_PLUME_MAINNET_BLOCKS_PARQUET` | 52.6M | SMALL | XL | block_date | Active |
 | abstract | blocks | Goldsky | `LANDING_DB...RAW_ABSTRACT_BLOCKS_PARQUET` | 49.1M | SMALL | XL | block_date | Active |
 | plasma | blocks | Goldsky | `LANDING_DB...RAW_PLASMA_BLOCKS_PARQUET` | 44.2M | SMALL | XL | block_date | Active |
@@ -119,7 +119,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | tempo | transactions | Goldsky | `LANDING_DB...RAW_TEMPO_TRANSACTIONS_PARQUET` | 7.8M | SMALL | XL | block_date | Active |
 | tempo | blocks | Goldsky | `LANDING_DB...RAW_TEMPO_BLOCKS_PARQUET` | 7.7M | SMALL | XL | block_date | Active |
 
-| linea | transactions | Goldsky | `LANDING_DB...RAW_LINEA_TRANSACTIONS_PARQUET` | 902.7K | SMALL | XL | block_date | Disabled |
+| linea | transactions | Goldsky | `LANDING_DB...RAW_LINEA_TRANSACTIONS_PARQUET` | 1.0M | SMALL | XL | block_date | Active (backfill pending) |
 | tempo | events | Goldsky | `LANDING_DB...RAW_TEMPO_LOGS_PARQUET` | 153.8K | SMALL | XL | block_date | Active |
 
 | codex | events | Goldsky | `LANDING_DB...RAW_CODEX_LOGS_PARQUET` | 50.1K | SMALL | XL | block_date | Active |

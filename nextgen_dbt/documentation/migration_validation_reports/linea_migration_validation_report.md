@@ -392,3 +392,80 @@ Compared Bronze transactions (Linea vs Ink — the Goldsky OP Stack reference):
 ---
 
 *Re-validated 2026-03-03 by `/validate-final-chain-migration linea`. Receipt pipeline fixed: receipt fields now inline in transactions parquet, Silver transactions deprecated, Gold reads from Bronze. All phases PASS. Models remain `enabled: false` pending warehouse creation.*
+
+---
+
+## Re-Validation: 2026-03-04 (PR #3223 Review)
+
+### Context
+Validated on branch `fix/linea-inline-receipt-pipeline` after merging latest `main`. Warehouses now exist (`NEXTGEN_LINEA_SMALL` = Small, `NEXTGEN_LINEA_XL` = X-Large, created 2026-03-03).
+
+### Blocks 0-3000 Status
+
+**Upstream parquet (Goldsky backfill COMPLETE):**
+
+| Dataset | Rows (blocks 0-3000) | Min Block | Max Block |
+|---------|---------------------|-----------|-----------|
+| blocks | 3,001 | 0 | 3,000 |
+| transactions | 5,870 | 1 | 3,000 |
+| logs | 5,222 | 2 | 3,000 |
+| traces | 5,835 | 1 | 3,000 |
+
+**Current pipeline state (NOT ingested yet):**
+
+| Layer | Min Block | Max Block | Row Count |
+|-------|-----------|-----------|-----------|
+| RAW blocks | 28,386,883 | 28,454,968 | 68,086 |
+| RAW transactions | 28,386,883 | 28,454,968 | 169,937 |
+| RAW events | 28,386,883 | 28,454,968 | 448,571 |
+| RAW traces | 28,424,475 | 28,454,968 | 2 |
+| Gold blocks | 28,386,883 | 28,422,799 | 35,917 |
+| Gold transactions | 28,386,883 | 28,422,591 | 86,535 |
+| Gold events | 28,386,883 | 28,422,886 | 217,732 |
+| Gold traces | — | — | 0 |
+
+**Action Required:** `--full-refresh` on all layers to ingest full history including genesis blocks.
+
+### New Findings
+
+#### 1. [HIGH] `withdrawals_root` missing from RAW blocks
+
+The Linea blocks parquet contains `withdrawals_root` (verified via LATERAL FLATTEN). It is populated for 4,649,949 blocks starting at block 24,826,778. The RAW model does not extract this field.
+
+**Fix:** Add `parquet_raw:withdrawals_root::varchar(16777216) as withdrawals_root` to `raw_linea_blocks.sql`. Pack into `additional_chain_metadata.consensus` in Bronze (alongside `difficulty`, `sha3_uncles`).
+
+#### 2. [MEDIUM] RAW traces missing `merge_exclude_columns`
+
+All other RAW models have `merge_exclude_columns` to prevent overwriting immutable columns on incremental merge. `raw_linea_traces.sql` omits this config.
+
+**Fix:** Add `merge_exclude_columns=["id", "ingested_at"]` to the traces config block.
+
+#### 3. [LOW] Gold traces empty (0 rows)
+
+RAW traces has only 2 rows; Gold traces has 0. The traces pipeline had issues during the initial limited test run. Will resolve on full-refresh.
+
+### RAW vs Upstream Parquet Key Validation
+
+| Dataset | Parquet Keys | RAW Extracts | Match |
+|---------|-------------|-------------|-------|
+| Blocks | 20 | 19 | **MISMATCH** — missing `withdrawals_root` |
+| Transactions | 27 | 27 | MATCH |
+| Events/Logs | 10 | 10 | MATCH |
+| Traces | 18 | 18 | MATCH |
+
+### Warehouse Status (Updated)
+
+| Warehouse | Size | Created | Status |
+|-----------|------|---------|--------|
+| NEXTGEN_LINEA_SMALL | Small | 2026-03-03 | Exists (suspended) |
+| NEXTGEN_LINEA_XL | X-Large | 2026-03-03 | Exists (suspended) |
+
+### Updated Recommendations
+
+1. **Add `withdrawals_root` to RAW blocks + Bronze `additional_chain_metadata.consensus`**
+2. **Add `merge_exclude_columns` to RAW traces**
+3. **Enable models** (`+enabled: true` in `dbt_project.yml` and `evm_chains_config.sql`)
+4. **Run `--full-refresh`** on all RAW/Bronze/Silver/Gold to ingest full block history (0 to current)
+5. Verify Gold traces populates correctly after full-refresh
+
+*Validated 2026-03-04 during PR #3223 review.*

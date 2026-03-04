@@ -16,6 +16,7 @@
 --
 -- Receipt conversions now happen directly in bronze_linea_transactions.
 -- Silver transactions is also deprecated.
+-- Stubbed in PR #3220.
 -- ============================================================================
 
 select null as deprecated
