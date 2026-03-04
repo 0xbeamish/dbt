@@ -1,0 +1,16 @@
+groups:
+- name: tether
+  owner:
+    name: Artemis
+    email: eng@artemis.xyz
+
+models:
+- name: minipay_registered_addresses
+  columns:
+  - name: account
+    tests:
+    - unique
+    - not_null
+  - name: first_tx
+    tests:
+    - not_null

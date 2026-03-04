@@ -1,9 +1,9 @@
 # Fix: `minipay_registered_addresses` Iceberg Sync
 
-**Date:** 2026-02-23
+**Date:** 2026-02-23 (updated 2026-02-25)
 **Priority:** Medium
-**Status:** Not started
-**Assigned to:** TBD
+**Status:** In progress — [dbt#3172](https://github.com/anthropics/dbt/pull/3172) (SQL model fix), [gokustats#5138](https://github.com/anthropics/gokustats-back-end/pull/5138) (Iceberg sync fix)
+**Assigned to:** Chris
 **Related:** `plasma_transfers_standard_data_gap_incident.md`, `tether_delivery_suite_testing_guide.md`
 
 ---
@@ -12,17 +12,29 @@
 
 The `minipay_registered_addresses` table in Tether's Databricks Iceberg share is **frozen** — it was populated once when the Iceberg table was created (CTAS) and has never been synced since. Tether is seeing stale data with duplicates and missing accounts.
 
-**Current state (as of 2026-02-23):**
+**Current state (as of 2026-02-25):**
 
 | Metric | Snowflake (source of truth) | Iceberg (what Tether sees) |
 |--------|---:|---:|
-| Total rows | 13,639,702 | 13,889,360 |
-| Distinct accounts | 13,613,739 | 13,099,039 |
-| Latest `first_tx` | 2026-02-23 04:34:49 | **2026-02-05 04:29:55** |
-| Accounts with duplicates | 17,651 | **216,484** |
-| Total duplicate rows | 43,614 | **1,006,805** |
+| Total rows | 13,766,026 | 13,889,360 |
+| Distinct accounts | 13,728,476 | 13,099,039 |
+| Latest `first_tx` | 2026-02-25 | **2026-02-05 04:29:55** |
+| Accounts with duplicates | 21,082 | **216,484** |
+| Total duplicate rows | 37,550 | **1,006,805** |
 
-Iceberg has **249K extra rows** (stale duplicates), **514K fewer distinct accounts** (new registrations never synced), and its most recent data is from **Feb 5** — 18 days behind.
+Iceberg has **123K extra rows** (stale duplicates), **629K fewer distinct accounts** (new registrations never synced), and its most recent data is from **Feb 5** — 20 days behind.
+
+---
+
+## Incident Timeline
+
+| Date | Event |
+|------|-------|
+| **Feb 2025** | Tether requests a query for MiniPay registered addresses on Celo |
+| **Mar 2025** | Table created in Snowflake and Iceberg share; Tether confirms daily updates working |
+| **Early Apr 2025** | Tether reports the table is frozen — latest data stuck at 2025-03-03. Iceberg sync bug (Bug 1) has been silently failing since creation |
+| **Nov 2025** | Tether reports the Iceberg table is empty after Databricks migration. Table was re-created via CTAS, picking up a snapshot with duplicates |
+| **Feb 2026** | Investigation reveals both bugs: (1) Iceberg sync never fires due to constant `TO_TIMESTAMP_NTZ(0)` incremental key, (2) dbt model creates duplicates due to composite `unique_key`. Fixes opened in dbt#3172 and gokustats#5138 |
 
 ---
 
@@ -101,23 +113,66 @@ WHERE
 GROUP BY 1
 ```
 
-**The issue:** `unique_key=["account", "first_tx"]` treats `(account, first_tx)` as a composite key. This means:
+**The issue:** `unique_key=["account", "first_tx"]` treats `(account, first_tx)` as a composite key. The `MIN(block_timestamp)` in the SELECT is computed **only within the 7-day incremental window**, not across all time. This means a different window can produce a different `first_tx` for the same account, and the composite key treats each one as a distinct row.
 
-- If an account re-registers (calls the contract again), the incremental window picks up a new `MIN(block_timestamp)` for that 7-day window
-- Since the new `(account, new_first_tx)` pair doesn't match the existing `(account, old_first_tx)` pair, dbt MERGE inserts it as a new row instead of updating
-- Result: same account appears multiple times with different `first_tx` values
+#### How one re-registration creates the first duplicate
 
-**Proof:** Snowflake has 25,963 excess rows (13,639,702 total - 13,613,739 distinct accounts). Example:
+Take account `0x9611...0132`. It originally registered on **2025-11-18**, so the table has:
+
+```
+(0x9611...0132, 2025-11-18 12:27:33)
+```
+
+The account calls the registration function again on **2026-02-13**. The next incremental run's 7-day window covers roughly Feb 6–now. Within that window the only trace for this account is Feb 13, so `MIN(block_timestamp) = 2026-02-13 05:50:51`.
+
+dbt MERGE looks for `(0x9611...0132, 2026-02-13 05:50:51)` in the target. No match — the existing row has `first_tx = 2025-11-18`. So it **INSERTs**:
+
+```
+(0x9611...0132, 2025-11-18 12:27:33)   ← original
+(0x9611...0132, 2026-02-13 05:50:51)   ← duplicate
+```
+
+#### How the sliding window compounds duplicates
+
+The account calls the contract again on Feb 14 and Feb 15. For a few days the window still includes the Feb 13 trace, so `MIN` stays `2026-02-13` and the MERGE matches the second row — no new duplicate yet.
+
+But the window slides forward. Once it starts at **Feb 14** (i.e., `max(first_tx)` across the table has advanced enough), the Feb 13 trace falls out:
+
+```sql
+MIN(block_timestamp) = 2026-02-14 06:20:44   -- Feb 13 no longer in window
+```
+
+MERGE looks for `(0x9611...0132, 2026-02-14 06:20:44)` — no match against either existing row → INSERT. Same thing happens when Feb 14 falls out → `MIN` becomes Feb 15 → another INSERT. Each time the window slides past a re-registration trace, a new duplicate materializes:
 
 ```
 account                                     | first_tx
-0x961120132e77e3903a5fc200f3f977bd5e190132   | 2025-11-18 12:27:33
-0x961120132e77e3903a5fc200f3f977bd5e190132   | 2026-02-13 05:50:51   ← duplicate
-0x961120132e77e3903a5fc200f3f977bd5e190132   | 2026-02-14 06:20:44   ← duplicate
-0x961120132e77e3903a5fc200f3f977bd5e190132   | 2026-02-15 16:27:30   ← duplicate
+0x961120132e77e3903a5fc200f3f977bd5e190132   | 2025-11-18 12:27:33   ← original
+0x961120132e77e3903a5fc200f3f977bd5e190132   | 2026-02-13 05:50:51   ← duplicate (window included Feb 13)
+0x961120132e77e3903a5fc200f3f977bd5e190132   | 2026-02-14 06:20:44   ← duplicate (window slid past Feb 13)
+0x961120132e77e3903a5fc200f3f977bd5e190132   | 2026-02-15 16:27:30   ← duplicate (window slid past Feb 14)
 ```
 
-The table should have exactly 1 row per account with the **earliest** `first_tx`.
+#### Why it compounds over time
+
+The duplicate count grew from ~25,963 (Feb 23) to ~37,550 (Feb 25) — **12K new duplicates in 2 days**. This is because:
+
+1. ~14% of accounts have re-registered at least once (16M traces → 13.7M distinct accounts)
+2. Every incremental run slides the window forward
+3. Each slide can create new duplicates for any account whose re-registration traces straddle the window boundary
+4. Old duplicates are never cleaned up — the window only looks at recent data
+
+#### Two conditions required
+
+Both must be true for a duplicate to appear:
+
+1. **Composite unique_key** — `["account", "first_tx"]` means a different `first_tx` is a different key, so dbt treats it as a new row
+2. **Re-registration within the incremental window** — the account must have called the contract again recently enough that the 7-day window picks up the trace, and then the `MIN` shifts as the window slides
+
+Accounts that registered once and never called the contract again are unaffected — their `MIN(block_timestamp)` is the same regardless of the window.
+
+#### The fix
+
+`unique_key="account"` makes dbt MERGE match on account alone. Re-registrations still produce a different windowed `MIN(block_timestamp)`, but the MERGE finds the existing row by account and UPDATEs `first_tx` instead of inserting. The full-refresh after merging recomputes the true global `MIN` for every account, eliminating all 37,550 existing duplicates. The table should have exactly 1 row per account with the **earliest** `first_tx`.
 
 ---
 
@@ -127,11 +182,31 @@ The model reads from `fact_celo_traces` (Celo blockchain trace data) and extract
 
 1. **Source:** `PC_DBT_DB.PROD.FACT_CELO_TRACES` — all Celo trace-level data
 2. **Filter:** Traces where `from_address` = `0xc245ed03ed53cf862a274a76dcd94549ce1e0401` (MiniPay factory contract) and `input` starts with `0xb71aae46` (specific function selector) and `status = 1` (successful)
-3. **Extract:** The wallet address is parsed from the trace input data: `'0x' || substr(input, 163, 40)`
+3. **Extract:** The wallet address is parsed from the trace input data: `lower('0x' || substr(input, 163, 40))`
 4. **Aggregate:** `MIN(block_timestamp)` gives the first registration time per account
 5. **Incremental:** 7-day lookback from `MAX(first_tx)`, grouped by account
 
 **The model runs in the closed-source Dagster dbt project** (`artemis_snowflake_closed_source`), NOT in the open-source `~/dbt` project. It runs on the `SMALL` warehouse via `SERVICE_DAGSTER`.
+
+---
+
+## Upstream Data Reconciliation
+
+To verify the model is complete and correct, we compared against the upstream source (`fact_celo_traces`) directly:
+
+| Metric | Value |
+|--------|------:|
+| Matching traces (factory contract + function selector + status=1) | 16,040,552 |
+| Distinct accounts from traces | 13,728,476 |
+| Distinct accounts in `minipay_registered_addresses` | 13,728,476 |
+| Re-registration rate (traces / distinct accounts - 1) | ~14% |
+| Duplicate rows in model (total - distinct) | 37,550 |
+
+**Key findings:**
+- The **distinct account count matches perfectly** between the upstream traces and the model — no accounts are missing or fabricated
+- The 16M traces → 13.7M distinct accounts gap represents ~14% of accounts calling the registration function more than once (re-registrations)
+- The 37,550 duplicate rows in the model are purely an artifact of the compound `unique_key` bug — the dbt MERGE inserts a new row when re-registration produces a different `MIN(block_timestamp)` within the 7-day incremental window
+- After a full-refresh with `unique_key="account"`, the model will have exactly 13,728,476 rows (one per account)
 
 ---
 
@@ -148,10 +223,13 @@ The model reads from `fact_celo_traces` (Celo blockchain trace data) and extract
 {{config(materialized="incremental", snowflake_warehouse="STANDARD_8D737A18", unique_key=["account", "first_tx"])}}
 
 -- AFTER:
-{{config(materialized="incremental", snowflake_warehouse="STANDARD_8D737A18", unique_key="account")}}
+{{config(materialized="incremental", incremental_strategy="merge", snowflake_warehouse="STANDARD_8D737A18", unique_key="account", merge_exclude_columns=["first_tx"])}}
 ```
 
-With `unique_key="account"`, the dbt MERGE will match on `account` alone. When an incremental run finds an account that already exists, it will UPDATE the `first_tx` rather than inserting a new row. Since the SELECT uses `MIN(block_timestamp)`, the update will keep the earliest timestamp.
+Three changes work together:
+- `unique_key="account"` — MERGE matches on account alone, so re-registrations update instead of insert
+- `merge_exclude_columns=["first_tx"]` — prevents the MERGE UPDATE from overwriting the historical `first_tx` with the windowed `MIN(block_timestamp)`. Without this, a re-registration within the 7-day window would regress `first_tx` to the window's MIN
+- `lower()` on the extracted address — defensive hex normalization (ABI-encoded calldata can contain mixed-case hex depending on the provider)
 
 **After merging, run a full-refresh to deduplicate:**
 
@@ -279,31 +357,31 @@ FROM ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1."tether"."minipay_registered_add
 ## Execution Order
 
 ```
-Step 1: Fix dbt model unique_key (PR in gokustats-back-end)
+Step 1: Merge dbt#3172 (SQL model fix — unique_key + merge_exclude_columns + lower() + ref())
          ↓
-Step 2: Merge PR, run: dbt run -s minipay_registered_addresses --full-refresh
+Step 2: Run: dbt run -s minipay_registered_addresses --full-refresh
          ↓
-Step 3: Verify Snowflake is clean (0 duplicates, total = distinct)
+Step 3: Verify Snowflake is clean (0 duplicates, total = distinct = ~13.7M)
          ↓
-Step 4: Fix Iceberg sync config (PR in gokustats-back-end — can be same PR as Step 1)
+Step 4: Merge gokustats#5138 (Iceberg sync fix — incremental_key + join_keys)
          ↓
-Step 5: Merge, then one-time Iceberg wipe+reload (Option A or B above)
+Step 5: One-time Iceberg wipe+reload (Option A or B above)
          ↓
 Step 6: Verify Snowflake ↔ Iceberg parity
          ↓
 Step 7: Wait for next scheduled sync (4 hours), verify it works
 ```
 
-Steps 1 and 4 can be in the same PR since they're both in `gokustats-back-end`. The full-refresh (Step 2) and Iceberg repair (Step 5) are runtime operations done after merging.
+The fixes are in **two repos** — dbt#3172 must merge first (Steps 1-3) before gokustats#5138 (Steps 4-5), because the Iceberg sync will inherit whatever state Snowflake is in.
 
 ---
 
 ## Files to Change
 
-| File | Change | Repo |
-|------|--------|------|
-| `artemis_dagster/dbt_transform/snowflake/models/projects/standard_8d737a18/minipay_registered_addresses.sql` | Change `unique_key=["account", "first_tx"]` to `unique_key="account"` | `gokustats-back-end` |
-| `artemis_dagster/extract_load/misc_sources/snowflake_to_databricks_share/snowflake_to_databricks_share.py` (lines 315-322) | Change `incremental_key="TO_TIMESTAMP_NTZ(0)"` to `incremental_key="first_tx"`, change `join_keys=["account", "first_tx"]` to `join_keys=["account"]` | `gokustats-back-end` |
+| File | Change | Repo / PR |
+|------|--------|-----------|
+| `models/staging/standard_8d737a18/minipay_registered_addresses.sql` | Change `unique_key` to `"account"`, add `merge_exclude_columns=["first_tx"]`, add `lower()` on address, use `ref()` instead of `source()` | `dbt` / [#3172](https://github.com/anthropics/dbt/pull/3172) |
+| `artemis_dagster/extract_load/misc_sources/snowflake_to_databricks_share/snowflake_to_databricks_share.py` (lines 315-322) | Change `incremental_key="TO_TIMESTAMP_NTZ(0)"` to `incremental_key="first_tx"`, change `join_keys=["account", "first_tx"]` to `join_keys=["account"]` | `gokustats-back-end` / [#5138](https://github.com/anthropics/gokustats-back-end/pull/5138) |
 
 ---
 
@@ -327,7 +405,7 @@ SELECT
   COUNT(*) AS total_rows,
   COUNT(DISTINCT account) AS distinct_accounts
 FROM PC_DBT_DB.PROD.MINIPAY_REGISTERED_ADDRESSES;
--- Expected: total_rows = distinct_accounts (should be ~13.6M)
+-- Expected: total_rows = distinct_accounts (should be ~13.7M)
 
 -- V3: Data range is sensible
 SELECT
@@ -335,7 +413,7 @@ SELECT
   MAX(first_tx) AS latest,
   COUNT(*) AS total
 FROM PC_DBT_DB.PROD.MINIPAY_REGISTERED_ADDRESSES;
--- Expected: earliest ~2023-08-29, latest ~today, total ~13.6M
+-- Expected: earliest ~2023-08-29, latest ~today, total ~13.7M
 ```
 
 ### After Step 5 (Iceberg repair):
@@ -384,9 +462,9 @@ FROM ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1."tether"."minipay_registered_add
 - **What is MiniPay?** A mobile wallet on the Celo blockchain. The `minipay_registered_addresses` table tracks every wallet that has ever registered with the MiniPay factory contract (`0xc245ed03ed53cf862a274a76dcd94549ce1e0401`).
 - **Who uses this data?** Tether accesses it via their Databricks Iceberg share. It's one of 16 tables in the Tether delivery suite.
 - **Why does Tether care?** MiniPay is a major USDT distribution channel on Celo. Registered address counts are a key growth metric.
-- **Risk of this fix:** Low. The table is small (~14M rows, ~394 MB), the fix is straightforward (unique key + incremental key), and the full-refresh + Iceberg reload are well-understood operations used successfully for the Plasma incident on Feb 23.
+- **Risk of this fix:** Low. The table is small (~13.7M rows, ~394 MB), the fix is straightforward (unique key + incremental key), and the full-refresh + Iceberg reload are well-understood operations used successfully for the Plasma incident on Feb 23.
 - **The original code comment was misleading:** Line 321 says `# Setting incremental_key to TO_TIMESTAMP_NTZ(0) so that we can do a full refresh every time` — the author intended a full refresh, but the DELETE+INSERT pattern requires the incremental key to be >= the cutoff date. A constant from 1970 will never satisfy that condition. The fix addresses the *intent* of the original code.
 
 ---
 
-*Created 2026-02-23. See `tether_delivery_suite_testing_guide.md` for the broader testing plan and `plasma_transfers_standard_data_gap_incident.md` for the related Plasma incident.*
+*Created 2026-02-23, updated 2026-02-25. See `tether_delivery_suite_testing_guide.md` for the broader testing plan and `plasma_transfers_standard_data_gap_incident.md` for the related Plasma incident.*
