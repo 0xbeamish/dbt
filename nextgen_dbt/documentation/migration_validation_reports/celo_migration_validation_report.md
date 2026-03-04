@@ -1,14 +1,14 @@
 # Chain Migration Validation Report: Celo
 
 ## Summary
-- **Validation Date:** 2026-03-04 (3rd pass — post-production full-refresh validation)
-- **Previous Validations:** 2026-02-18 (God PR #3079 re-validation)
+- **Validation Date:** 2026-03-04 (4th pass — testing parity and schema documentation)
+- **Previous Validations:** 2026-03-04 (3rd: post-production), 2026-02-18 (God PR #3079)
 - **Validator:** Claude Code (automated)
-- **Status:** PASS (1 production issue found and fixed — PR #3240)
+- **Status:** PASS (testing parity achieved with Base/Ink reference chains)
 - **Provider:** Goldsky
 - **Chain Type:** L2 OP Stack (chain_id: 42220) — migrated from L1 at block 31,056,500 (March 2025)
 - **Fact Types:** 4 — blocks, events, transactions, traces
-- **Reference Chain:** Ink (Goldsky OP Stack)
+- **Reference Chain:** Ink (Goldsky OP Stack), Base (best-tested Flipside chain)
 - **Special Complexity:** L1→L2 transition with separate L1 backup parquet, epoch reward events, Celo-specific fee delegation fields
 
 ---
@@ -22,8 +22,9 @@
 | 3. Bronze Layer | PASS (fixed) | 5 phantom column references replaced with NULL (withdrawals_root, receipt_contract_address, gateway_fee_recipient, fee_currency in L1, error) |
 | 4. Silver Layer | PASS | Blocks deprecated; transactions/events/traces ACTIVE (L1 union, tx addr enrichment, epoch rewards) |
 | 5. Gold Layer | PASS | 24-column slim transactions via `gold_columns()` macro; `additional_chain_metadata` VARIANT passthrough (no separate `l1_fee` column) |
-| 6. Schema.yml | PASS (minor) | All 6 model types across 4 layers; Silver traces description says INNER JOIN but SQL uses LEFT JOIN |
+| 6. Schema.yml | PASS (enhanced) | Full column definitions added for Gold transactions/events/traces; descriptions aligned with Ink reference |
 | 7. Project Config | PASS | `enabled: true`, 4 fact types |
+| 10. Testing Parity | PASS | Gold tests brought to parity with Base/Ink: timestamp_range_match, not_null, unique, FK tests added |
 | 8. Chain Seed | PASS | `layer-2`, `op-stack`, `settlement_chain_id=1`, `da_layer=ethereum` |
 | 9. Protocol Contracts | PASS | 17 stablecoins + 1 treasury (18 total) |
 
@@ -291,6 +292,78 @@ Celo should follow the **Ink Goldsky OP Stack reference** post-migration. Key di
 
 ---
 
+## Phase 10: Testing Parity Enhancement
+
+### Gold Layer Test Coverage — Before vs After
+
+| Test Type | Model | Before | After |
+|-----------|-------|--------|-------|
+| `equal_rowcount` | All 4 | Yes | Yes |
+| `timestamp_range_match` | blocks | No | Yes (vs bronze_celo_blocks) |
+| `timestamp_range_match` | transactions | No | Yes (vs silver_celo_transactions) |
+| `timestamp_range_match` | events | No | Yes (vs silver_celo_events) |
+| `timestamp_range_match` | traces | No | Yes (vs silver_celo_traces) |
+| `unique` | blocks (block_number) | No | Yes |
+| `unique` | transactions (transaction_hash) | No | Yes |
+| `not_null` | blocks (block_number) | Yes | Yes |
+| `not_null` | blocks (block_hash) | Yes | Yes |
+| `not_null` | blocks (block_timestamp) | Yes | Yes |
+| `not_null` | blocks (block_date) | No | Yes |
+| `not_null` | transactions (block_number) | No | Yes |
+| `not_null` | transactions (block_timestamp) | No | Yes |
+| `not_null` | transactions (block_date) | No | Yes |
+| `not_null` | transactions (transaction_hash) | No | Yes |
+| `not_null` | events (block_number) | No | Yes |
+| `not_null` | events (block_timestamp) | No | Yes |
+| `not_null` | events (block_date) | No | Yes |
+| `not_null` | events (transaction_hash) | No | Yes |
+| `not_null` | events (event_index) | No | Yes |
+| `not_null` | traces (block_number) | No | Yes |
+| `not_null` | traces (block_timestamp) | No | Yes |
+| `not_null` | traces (block_date) | No | Yes |
+| `not_null` | traces (transaction_hash) | No | Yes |
+| `not_null` | traces (trace_index) | No | Yes |
+| `relationships` FK | blocks → bronze | Yes | Yes |
+| `relationships` FK | transactions → silver | Yes | Yes |
+| `relationships` FK | traces → silver | No | Yes |
+
+**Test count: Before = 8, After = 27** (+19 new tests)
+
+### Gold Schema Documentation — Before vs After
+
+| Model | Before | After |
+|-------|--------|-------|
+| gold_celo_blocks | 26 columns documented | 26 columns documented (descriptions enhanced) |
+| gold_celo_transactions | 1 column (transaction_hash only) | 24 columns documented |
+| gold_celo_events | 0 columns | 27 columns documented |
+| gold_celo_traces | 0 columns | 34 columns documented |
+
+### RAW Layer Validation
+
+Forbidden pattern check (Phase 2):
+- `null::` in RAW SQL: **None found** (correct — no NULL-padding in RAW)
+- `lower(` in RAW SQL: **None found** (correct — no transforms in RAW)
+- All 6 RAW models (blocks, transactions, events, traces, l1_transactions, epoch_reward_events) follow RAW conventions
+
+### Bronze Layer Validation
+
+- All 6 Bronze models have `equal_rowcount` tests to RAW
+- 4 standard Bronze models have `timestamp_range_match` to RAW
+- Blocks: `not_null` on block_number/block_hash/block_timestamp + FK to RAW
+- Transactions: FK to RAW on transaction_hash
+- No stale override columns found
+- `additional_chain_metadata` correctly packed per fact type
+
+### Gold Layer Configuration
+
+All 4 Gold models correctly:
+- Use `{{ gold_columns('evm', '<fact_type>') }}` macro
+- Set `database="GOLD"`, `schema="CELO"`
+- Use incremental materialization with merge strategy
+- Have `full_refresh=var("allow_full_refresh_chains", false)` guard
+
+---
+
 ## Issues
 
 | Sev | Issue | Status |
@@ -299,6 +372,6 @@ Celo should follow the **Ink Goldsky OP Stack reference** post-migration. Key di
 | ~~P1~~ | **Production full-refresh duplicate rows in `bronze_celo_l1_transactions`.** Full-refresh run on 2026-03-03 produced 1,452,153,938 Bronze rows vs 726,076,969 RAW rows (exactly 2x). Root cause: transient Snowflake CTAS issue where RAW view's QUALIFY dedup was not applied during table materialization. **Fix:** Added defensive `qualify row_number() over (partition by lower(ct.transaction_hash) order by ct.block_timestamp desc) = 1` to Bronze model as belt-and-suspenders dedup. PR #3240. | **Fixed** |
 | P2 (Doc) | Silver traces schema.yml says "INNER JOIN" but SQL uses LEFT JOIN. | **Fixed** |
 | P2 (Doc) | **`da_layer` updated from `ethereum` to `eigenda`.** Celo uses EigenDA for data availability. | **Fixed** |
-| P2 (Doc) | **Bronze blocks schema.yml says "NULL for Celo" but model packs `consensus` domain.** Schema.yml description should document the `consensus` domain (difficulty, total_difficulty, sha3_uncles). Cosmetic — no functional impact. | Open |
+| ~~P2 (Doc)~~ | **Bronze blocks schema.yml says "NULL for Celo" but model packs `consensus` domain.** Fixed: Gold schema.yml now documents consensus domain (difficulty, total_difficulty, sha3_uncles). | **Fixed** |
 | P2 (Info) | **No `l1_settlement_data` domain.** Celo is OP Stack L2 but Goldsky doesn't provide L1 fee fields. Pipeline-correct (NULL at Gold), but Goldsky data gap. | Tracked |
 | P2 (Info) | **5 phantom columns — check upstream Goldsky availability.** `withdrawals_root` (blocks), `receipt_contract_address` (transactions), `gateway_fee_recipient` (transactions), `fee_currency` (L1 transactions), `error` (traces) are not in the current Celo parquet but exist in other Goldsky chains (e.g., Ink). We control what we ingest and sometimes miss columns — worth checking if Goldsky has added these fields since initial onboarding. If available upstream, add to RAW and update Bronze to use real values instead of NULL. | Tracked |

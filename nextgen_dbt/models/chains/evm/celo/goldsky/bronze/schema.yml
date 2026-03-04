@@ -94,7 +94,7 @@ models:
         description: "Goldsky internal ID from RAW layer (source lineage tracking)"
         data_type: varchar(16777216)
       - name: additional_chain_metadata
-        description: "Chain-specific metadata (null for Celo - no additional fields beyond universal block header)"
+        description: "Chain-specific metadata VARIANT. Packs consensus domain (difficulty, total_difficulty, sha3_uncles) from Celo L1 history."
         data_type: variant
       - name: block_burn
         description: "Block burn amount (gas_used * base_fee_per_gas)"

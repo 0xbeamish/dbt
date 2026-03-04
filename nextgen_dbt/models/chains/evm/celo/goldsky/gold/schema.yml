@@ -3,10 +3,12 @@ version: 2
 models:
   # ============================================================================
   # GOLD LAYER - Final production data with data flow validation tests
+  # Test coverage: equal_rowcount + timestamp_range_match + not_null + unique + FK
+  # Reference: Base (best-tested), Ink (Goldsky reference)
   # ============================================================================
 
   - name: gold_celo_blocks
-    description: "GOLD layer for Celo blocks - canonical 41-column schema with NULL-padding at Gold level, ready for EVM unified layer stacking"
+    description: "GOLD layer for Celo blocks - canonical 26-column schema via gold_columns('evm', 'blocks'), ready for EVM unified layer stacking"
     config:
       materialized: incremental
       database: GOLD
@@ -16,12 +18,17 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_celo_blocks')
           name: gold_blocks_rowcount_matches_bronze
+      - timestamp_range_match:
+          upstream_model: ref('bronze_celo_blocks')
+          name: gold_blocks_timestamp_range_matches_upstream
     columns:
       # Block Identity (4)
       - name: block_number
-        description: "Block number"
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
         tests:
+          - unique:
+              name: gold_blocks_block_number_unique
           - not_null:
               name: gold_blocks_block_number_not_null
           - relationships:
@@ -29,98 +36,102 @@ models:
               field: block_number
               name: gold_blocks_fk_to_bronze
       - name: block_hash
-        description: "Block hash (hex string)"
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
         data_type: varchar(16777216)
         tests:
           - not_null:
               name: gold_blocks_block_hash_not_null
       - name: block_timestamp
-        description: "UTC timestamp when block was produced"
+        description: "UTC timestamp when the block was produced by validators/miners"
         data_type: timestamp_ntz
         tests:
           - not_null:
               name: gold_blocks_block_timestamp_not_null
       - name: block_date
-        description: "Date extracted from block_timestamp (for clustering)"
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
+        tests:
+          - not_null:
+              name: gold_blocks_block_date_not_null
       # Block Metrics (2)
       - name: transaction_count
-        description: "Number of transactions in block"
+        description: "Number of transactions included in this block"
         data_type: number(38,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
       # Block Producer (1)
       - name: miner
-        description: "Address of block producer (lowercased)"
+        description: "Address of the block producer (normalized to lowercase)"
         data_type: varchar(16777216)
-      # Block Header Fields (3)
+      # Block Header Fields (2)
       - name: extra_data
-        description: "Extra data included by block producer"
+        description: "Extra data field included by the block producer"
         data_type: varchar(16777216)
       - name: parent_hash
-        description: "Hash of parent block"
+        description: "Hash of the parent block"
         data_type: varchar(16777216)
-      # Gas Economics (5)
-      - name: gas_used
-        description: "Total gas used in block"
-        data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas allowed in block"
-        data_type: number(38,0)
-      - name: base_fee_per_gas
-        description: "EIP-1559 base fee per gas"
-        data_type: number(38,0)
+      # State Proofs / Header (4)
+      - name: logs_bloom
+        description: "Bloom filter for logs in this block"
+        data_type: varchar(16777216)
       - name: nonce
         description: "Block nonce"
         data_type: number(38,0)
-      # State Proofs (4)
+      # Gas Economics (3)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in this block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed in this block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "EIP-1559 base fee per gas unit in Wei"
+        data_type: number(38,0)
+      # State Proofs (3)
       - name: receipts_root
-        description: "Root hash of receipts trie (NULL-padded - not available for Celo)"
-        data_type: varchar
+        description: "Root hash of the receipts trie - NULL-padded (not available in Celo parquet)"
+        data_type: varchar(16777216)
       - name: state_root
-        description: "Root hash of state trie"
+        description: "Root hash of the state trie after this block"
         data_type: varchar(16777216)
       - name: transactions_root
-        description: "Root hash of transactions trie"
+        description: "Root hash of the transactions trie for this block"
         data_type: varchar(16777216)
-      - name: logs_bloom
-        description: "Bloom filter for logs"
-        data_type: varchar(16777216)
-      # Chain-Specific Metadata (1)
-      - name: additional_chain_metadata
-        description: "Chain-specific metadata (null for Celo - no additional fields)"
-        data_type: variant
       # Computed Metrics (1)
       - name: block_burn
-        description: "Block burn amount (gas_used * base_fee_per_gas)"
+        description: "ETH burned in this block (gas_used * base_fee_per_gas)"
         data_type: number(38,0)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata. Celo packs consensus domain (difficulty, total_difficulty, sha3_uncles)."
+        data_type: variant
       # Chain Metadata (4)
       - name: artemis_chain_id
-        description: "Artemis surrogate chain ID"
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: number(38,0)
       - name: chain
-        description: "Chain name (celo)"
-        data_type: varchar
+        description: "Chain name for filtering - always 'celo'"
+        data_type: varchar(16777216)
       - name: vm_type
-        description: "VM type from chain metadata"
-        data_type: varchar
+        description: "Chain-defined VM type from dimension table - always 'evm' for Celo"
+        data_type: varchar(16777216)
       - name: source_system
-        description: "Source system identifier (goldsky)"
-        data_type: varchar
+        description: "Source system identifier - always 'goldsky' for this table"
+        data_type: varchar(16777216)
       # Pipeline Metadata (3)
       - name: ingested_at
-        description: "Timestamp when record was first ingested"
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz
       - name: updated_at
-        description: "Timestamp when record was last updated"
+        description: "Timestamp when the record was last updated (updates on every write)"
         data_type: timestamp_ntz
       - name: source_row_hash
-        description: "MD5 hash of mutable fields for change detection"
-        data_type: varchar
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
 
   - name: gold_celo_transactions
-    description: "GOLD layer for Celo transactions - production-grade transactions ready for EVM unified layer stacking (from Silver: main Goldsky + L1 backup)"
+    description: "GOLD layer for Celo transactions - consumer-facing slim schema (24 columns) via gold_columns('evm', 'transactions'), from Silver (main Goldsky + L1 backup union)"
     config:
       materialized: incremental
       database: GOLD
@@ -130,16 +141,103 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_celo_transactions')
           name: gold_transactions_rowcount_matches_silver
+      - timestamp_range_match:
+          upstream_model: ref('silver_celo_transactions')
+          name: gold_transactions_timestamp_range_matches_upstream
     columns:
-      - name: transaction_hash
+      # Core (15 cols)
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
         tests:
+          - not_null
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+        tests:
+          - not_null
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
+        data_type: varchar(16777216)
+        tests:
+          - unique
+          - not_null
           - relationships:
               to: ref('silver_celo_transactions')
               field: transaction_hash
               name: gold_transactions_fk_to_silver
+      - name: from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes / 10 hex chars) of the called method, extracted from input data"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei). Converted from Wei (divided by 1e18)"
+        data_type: float
+      - name: tx_fee
+        description: "Total fee paid for transaction execution in native token units"
+        data_type: float
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit in Wei (from receipt_effective_gas_price)"
+        data_type: float
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: chain
+        description: "Chain name for filtering - always 'celo'"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: number(38,0)
+      # Extended (5 cols)
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718) - converted from Goldsky hex/decimal string format"
+        data_type: number(38,0)
+      - name: gas_price
+        description: "Price per gas unit in Wei (converted from hex via goldsky_hex_to_number)"
+        data_type: float
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of transaction value in Wei preserving exact precision (converted from hex via goldsky_hex_to_number)"
+        data_type: varchar(16777216)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata. Celo packs chain_specific_fees domain (gateway_fee, fee_currency). L1 settlement data not yet available from Goldsky."
+        data_type: variant
+      # Transaction calldata (1)
+      - name: input_data
+        description: "Encoded data sent with the transaction, containing function calls and parameters"
+        data_type: varchar(16777216)
+      # Operational (2)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
 
   - name: gold_celo_events
-    description: "GOLD layer for Celo events - production-grade events ready for EVM unified layer stacking"
+    description: "GOLD layer for Celo events - production-grade events (27 columns) via gold_columns('evm', 'events'), from Silver (tx address enrichment + epoch rewards union)"
     config:
       materialized: incremental
       database: GOLD
@@ -149,9 +247,104 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_celo_events')
           name: gold_events_rowcount_matches_silver
+      - timestamp_range_match:
+          upstream_model: ref('silver_celo_events')
+          name: gold_events_timestamp_range_matches_upstream
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+        tests:
+          - not_null
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array containing all indexed parameters of the event"
+        data_type: variant
+      - name: topic_0
+        description: "Event signature hash - keccak256 of the event declaration"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization"
+        data_type: boolean
+      - name: origin_function_signature
+        description: "Function signature - NULL (not provided by Goldsky) - schema alignment only"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success - enriched in Silver via transactions join"
+        data_type: boolean
+      - name: topic_data
+        description: "Concatenation of topic_1, topic_2, topic_3 hex values (without 0x prefix) for efficient lookups"
+        data_type: varchar(16777216)
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase) - enriched in Silver via join to transactions"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase) - enriched in Silver via join to transactions"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata - NULL for Celo (no chain-specific event fields)"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: number(38,0)
+      - name: chain
+        description: "Chain name for filtering - always 'celo'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Celo"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - 'goldsky' for standard events, 'epoch_rewards' for synthetic epoch reward events"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
 
   - name: gold_celo_traces
-    description: "GOLD layer for Celo traces - production-grade traces ready for EVM unified layer stacking"
+    description: "GOLD layer for Celo traces - production-grade traces (34 columns) via gold_columns('evm', 'traces'), from Silver (tx address enrichment)"
     config:
       materialized: incremental
       database: GOLD
@@ -161,3 +354,123 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_celo_traces')
           name: gold_traces_rowcount_matches_silver
+      - timestamp_range_match:
+          upstream_model: ref('silver_celo_traces')
+          name: gold_traces_timestamp_range_matches_upstream
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+        tests:
+          - not_null
+      - name: transaction_hash
+        description: "Transaction hash that produced this trace (normalized to lowercase)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+          - relationships:
+              to: ref('silver_celo_traces')
+              field: transaction_hash
+              name: gold_traces_fk_to_silver
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+        data_type: number(38,0)
+      - name: trace_index
+        description: "Sequential position of this trace within its transaction"
+        data_type: number(19,0)
+        tests:
+          - not_null
+      - name: from_address
+        description: "Sender address of this trace call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Recipient address of this trace call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Input data for this trace call as hex string"
+        data_type: varchar(16777216)
+      - name: output
+        description: "Output data returned from this trace call as hex string"
+        data_type: varchar(16777216)
+      - name: type
+        description: "Trace type (coalesce of trace_type, call_type)"
+        data_type: varchar(16777216)
+      - name: identifier
+        description: "Position in the call tree as bracketed string (e.g., '[0,1,0]')"
+        data_type: varchar(16777216)
+      - name: sub_traces
+        description: "Number of child traces spawned by this trace"
+        data_type: number(38,0)
+      - name: value
+        description: "Value transferred in native token units (converted from Wei, divided by 1e18)"
+        data_type: float
+      - name: value_precise_raw
+        description: "Value in Wei as numeric for downstream comparisons"
+        data_type: number(38,0)
+      - name: value_precise
+        description: "Value in native token units as string for precision"
+        data_type: varchar(16777216)
+      - name: value_hex
+        description: "Original hex value if provided by source, otherwise NULL"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas provided for this trace"
+        data_type: number(38,0)
+      - name: gas_used
+        description: "Gas consumed by this trace"
+        data_type: number(38,0)
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase) - enriched in Silver via join to transactions"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase) - enriched in Silver via join to transactions"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature - NULL (not provided by Goldsky) - schema alignment only"
+        data_type: varchar(16777216)
+      - name: trace_succeeded
+        description: "Boolean indicating if this trace executed successfully"
+        data_type: boolean
+      - name: error_reason
+        description: "Error message if this trace reverted - NULL (not in Celo Goldsky parquet)"
+        data_type: varchar(16777216)
+      - name: revert_reason
+        description: "Revert reason - NULL (not provided by Goldsky)"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Transaction success status - enriched in Silver via join to transactions"
+        data_type: boolean
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields - NULL for Celo traces"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: number(38,0)
+      - name: chain
+        description: "Chain name for filtering - always 'celo'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table - always 'evm' for Celo"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'goldsky' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
