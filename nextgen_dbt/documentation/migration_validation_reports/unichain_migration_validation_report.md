@@ -7,7 +7,7 @@
 - **Status:** PASS (P2 documentation issues fixed, 1 P2 cosmetic remaining)
 - **Provider:** Goldsky | **Chain Type:** L2 (OP Stack) | **Chain ID:** 130
 - **Reference Chain:** Ink (Goldsky OP Stack)
-- **Warehouses:** `NEXTGEN_UNICHAIN_SMALL` and `NEXTGEN_UNICHAIN_XL` created (2026-03-03)
+- **Warehouses:** `NEXTGEN_UNICHAIN_MEDIUM` and `NEXTGEN_UNICHAIN_2XL` (upsized from SMALL/XL, 2026-03-04)
 
 ## Phase Results
 
@@ -168,7 +168,7 @@ PASS.
 | `materialized="incremental"` | PASS | PASS | PASS | PASS |
 | `incremental_strategy="merge"` | PASS | PASS | PASS | PASS |
 | `cluster_by=["block_date"]` | PASS | PASS | PASS | PASS |
-| `snowflake_warehouse='NEXTGEN_UNICHAIN_SMALL'` | PASS | PASS | PASS | PASS |
+| `snowflake_warehouse='NEXTGEN_UNICHAIN_MEDIUM'` | PASS | PASS | PASS | PASS |
 | `pre_hook=[dynamic_warehouse_prehook(...)]` | PASS | PASS | PASS | PASS |
 
 ### Gold Transactions — 24-Column Schema

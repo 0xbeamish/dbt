@@ -281,7 +281,7 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Unichain
 
 **Report:** [`unichain_migration_validation_report.md`](unichain_migration_validation_report.md)
-**Status:** PASS (re-validated 2026-03-03, doc P2s fixed, warehouses created)
+**Status:** PASS (re-validated 2026-03-03, doc P2s fixed, warehouses upsized MEDIUM/2XL 2026-03-04)
 
 | Sev | Issue |
 |-----|-------|

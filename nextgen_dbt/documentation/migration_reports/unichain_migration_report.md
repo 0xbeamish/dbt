@@ -84,7 +84,7 @@ Events:       RAW -> Bronze -> Silver (tx join)   -> Gold (from Silver)
 - **Gas values:** Already in Wei (no Gwei conversion needed, unlike Flipside)
 
 ### Warehouse Configuration
-- Uses `NEXTGEN_UNICHAIN_SMALL` / `NEXTGEN_UNICHAIN_XL` (chain-specific)
+- Uses `NEXTGEN_UNICHAIN_MEDIUM` / `NEXTGEN_UNICHAIN_2XL` (chain-specific, upsized from SMALL/XL)
 - **NOTE:** These warehouses need to be created before running models
 
 ## Validation Results
@@ -124,8 +124,8 @@ The following models exist in legacy but are NOT part of this core migration:
 # After merging, run from ~/dbt/nextgen_dbt:
 
 # 1. Create warehouses (if they don't exist - run manually in Snowflake):
-# CREATE WAREHOUSE NEXTGEN_UNICHAIN_XL WITH WAREHOUSE_SIZE = 'XLARGE' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
-# CREATE WAREHOUSE NEXTGEN_UNICHAIN_SMALL WITH WAREHOUSE_SIZE = 'SMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+# CREATE WAREHOUSE NEXTGEN_UNICHAIN_2XL WITH WAREHOUSE_SIZE = 'X2LARGE' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+# CREATE WAREHOUSE NEXTGEN_UNICHAIN_MEDIUM WITH WAREHOUSE_SIZE = 'MEDIUM' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
 
 # 2. Load seeds
 dbt seed --select chains_seed protocol_contracts_seed protocols_seed
