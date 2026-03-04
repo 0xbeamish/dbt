@@ -1,7 +1,7 @@
 {{
     config(
         materialized='incremental',
-        unique_key=['chain', 'transaction_hash', 'event_index'],
+        unique_key=['chain', 'tx_hash', 'event_index'],
         incremental_strategy='merge',
         snowflake_warehouse='FLUID',
     )

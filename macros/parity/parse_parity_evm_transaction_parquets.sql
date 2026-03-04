@@ -36,16 +36,16 @@ with
     ), evm_transactions as (
         select
             parquet_raw:"chain"::string as chain
-            , parquet_raw:"block_number"::number as block_number
+            , TRY_TO_NUMBER(parquet_raw:"block_number"::string, 38, 0) as block_number
             , parquet_raw:"tx_hash"::string as txn_hash
             , parquet_raw:"receiver"::string as receiver 
             , parquet_raw:"sender"::string as sender 
             , parquet_raw:"date"::date as date
-            , to_timestamp(parquet_raw:"timestamp"::int/1000) as timestamp
+            , to_timestamp(TRY_TO_NUMBER(parquet_raw:"timestamp"::string, 38, 0)/1000) as timestamp
             , parquet_raw:"timestamp" as timestamp_raw
-            , parquet_raw:"fee_paid"::number  as fee_paid
-            , parquet_raw:"gas_used"::number  as gas_used
-            , parquet_raw:"gas_price"::number as gas_price
+            , TRY_TO_NUMBER(parquet_raw:"fee_paid"::string, 38, 0) as fee_paid
+            , TRY_TO_NUMBER(parquet_raw:"gas_used"::string, 38, 0) as gas_used
+            , TRY_TO_NUMBER(parquet_raw:"gas_price"::string, 38, 0) as gas_price
             , parquet_raw
         from {{ source("PROD_LANDING", 'raw_'~ chain ~ '_evm_transactions_fees_parquet') }} 
     )
