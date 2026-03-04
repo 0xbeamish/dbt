@@ -22,7 +22,7 @@ where 1=1
             case
                 when dayofweek(sysdate()) = 0
                 then dateadd('day', -14, sysdate())
-                else dateadd('day', -1, sysdate())
+                else dateadd('day', -3, sysdate())
             end
         {% endif %}
     )

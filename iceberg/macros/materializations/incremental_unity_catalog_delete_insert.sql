@@ -16,7 +16,7 @@
 
     Delete strategy (when backfill_date is not set):
     - Sunday: delete last 14 days (self-heal)
-    - Other days: delete last 1 day
+    - Other days: delete last 3 days
 #}
 
 {% materialization incremental_unity_catalog_delete_insert, adapter='snowflake' %}
@@ -136,7 +136,7 @@
         {% set dest_columns = columns %}
         {% set dest_cols_csv = get_quoted_csv(dest_columns | map(attribute='name')) %}
 
-        {# Delete rows based on cutoff: use backfill_date if provided, otherwise Sunday = 7 days back, other days = 1 day back #}
+        {# Delete rows based on cutoff: use backfill_date if provided, otherwise Sunday = 14 days back, other days = 3 days back #}
         {% call statement('delete_old_rows') %}
             delete from {{ target_relation_quoted }}
             where "{{ incremental_key }}" >= (
@@ -146,7 +146,7 @@
                     case
                         when dayofweek(sysdate()) = 0
                         then dateadd('day', -14, sysdate())
-                        else dateadd('day', -1, sysdate())
+                        else dateadd('day', -3, sysdate())
                     end
                 {% endif %}
             )

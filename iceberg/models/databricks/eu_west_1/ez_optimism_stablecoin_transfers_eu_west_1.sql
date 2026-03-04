@@ -1,0 +1,29 @@
+{{
+    config(
+        materialized='incremental_unity_catalog_delete_insert',
+        alias='ez_optimism_stablecoin_transfers',
+        database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_WEST_1",
+        schema="prod",
+        snowflake_warehouse='MEDIUM',
+        incremental_key='DATE',
+        partition_by="date",
+    )
+}}
+
+{% set backfill_date = var('backfill_date', none) %}
+
+select * from optimism.prod_raw.ez_stablecoin_transfers
+where 1=1
+{% if is_incremental_unity_catalog() %}
+    and "DATE" >= (
+        {% if backfill_date %}
+            '{{ backfill_date }}'::date
+        {% else %}
+            case
+                when dayofweek(sysdate()) = 0
+                then dateadd('day', -14, sysdate())
+                else dateadd('day', -3, sysdate())
+            end
+        {% endif %}
+    )
+{% endif %}
