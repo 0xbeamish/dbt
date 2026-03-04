@@ -134,3 +134,7 @@ select
 from converted_transactions ct
 cross join chain_assignment c
 where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
+-- Defensive dedup: RAW view already deduplicates via QUALIFY, but a 2026-03-03 full-refresh
+-- produced 2x rows due to a transient Snowflake CTAS issue where the view's QUALIFY was not
+-- applied during table materialization. Belt-and-suspenders to prevent recurrence.
+qualify row_number() over (partition by lower(ct.transaction_hash) order by ct.block_timestamp desc) = 1

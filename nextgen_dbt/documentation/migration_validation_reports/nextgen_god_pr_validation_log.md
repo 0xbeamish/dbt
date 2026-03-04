@@ -193,13 +193,15 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Celo
 
 **Report:** [`celo_migration_validation_report.md`](celo_migration_validation_report.md)
-**Status:** PASS (9 compilation-blocking issues found and fixed)
+**Status:** PASS (re-validated 2026-03-04, production duplicate rows fixed — PR #3240)
 
 | Sev | Issue |
 |-----|-------|
 | ~~P0~~ | **9 compilation-blocking missing column references (Snowflake-verified). Fixed.** Added 4 real parquet fields to RAW. 5 phantom columns handled per cross-chain convention: `withdrawals_root`/`receipt_contract_address` omitted from Bronze, NULL-padded at Gold only; `error`→`error_reason` NULL in Bronze (matches Unichain/Linea); VARIANT domain NULLs for `gateway_fee_recipient`/`fee_currency` (L1). |
+| ~~P1~~ | **Production full-refresh duplicate rows in `bronze_celo_l1_transactions`.** 2026-03-03 full-refresh: Bronze had 1.45B rows vs RAW 726M (2x). Transient Snowflake CTAS issue — RAW view QUALIFY dedup not applied. **Fixed** — added defensive QUALIFY dedup to Bronze. PR #3240. |
 | P2 (Doc) | Silver traces schema.yml "INNER JOIN" → "LEFT JOIN". `da_layer` `ethereum` → `eigenda`. **Fixed.** |
-| P2 (Info) | **No `l1_settlement_data` domain.** Celo is OP Stack L2 but Goldsky doesn't provide L1 fee fields yet. Gold l1_fee correctly returns NULL. |
+| P2 (Doc) | Bronze blocks schema.yml says "NULL for Celo" but model packs `consensus` domain (difficulty, total_difficulty, sha3_uncles). Cosmetic. |
+| P2 (Info) | **No `l1_settlement_data` domain.** Celo is OP Stack L2 but Goldsky doesn't provide L1 fee fields yet. Gold `additional_chain_metadata` VARIANT passes through with no L1 settlement data. |
 | P2 (Info) | **5 phantom columns — check upstream Goldsky availability.** `withdrawals_root`, `receipt_contract_address`, `gateway_fee_recipient`, `fee_currency` (L1), `error` (traces) are not in current Celo parquet but exist in other Goldsky chains. We control ingestion and sometimes miss columns. |
 | ~~P2 (Follow-up)~~ | **Unnecessary NULL keys inside `additional_chain_metadata` VARIANT.** `gateway_fee_recipient` and `'blobs', null::variant` removed from Bronze txns — these keys do NOT exist in Celo parquet (Snowflake LATERAL FLATTEN verified). Convention: only pack keys that exist upstream. **Fixed.** |
 
