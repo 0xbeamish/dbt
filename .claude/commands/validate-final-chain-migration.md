@@ -1,8 +1,8 @@
-# Validate Final Chain Migration (God PR Review)
+# Validate Final Chain Migration
 
-Final-pass validation of a chain's NextGen migration on the `akhil/nextgen-god-branch` (PR #3079). Focused on the post-refactor state: `additional_chain_metadata` VARIANT pattern, no override columns, slim Gold schemas.
+Final-pass validation of a chain's NextGen migration. Focused on the current architecture: `additional_chain_metadata` VARIANT pattern, no override columns, slim Gold schemas via `gold_columns` macro.
 
-**Context:** This is a re-validation pass. Prior validation reports may exist but reference the OLD pattern (override columns, individual L1 fee columns). This command produces an updated report reflecting the CURRENT architecture.
+**Context:** Prior validation reports may reference older patterns (override columns, individual L1 fee columns). This command produces a report reflecting the CURRENT architecture.
 
 **Target audience:** Advanced data/software engineer familiar with medallion architecture and the `additional_chain_metadata` domain convention.
 
@@ -12,9 +12,8 @@ Final-pass validation of a chain's NextGen migration on the `akhil/nextgen-god-b
 
 - **Validation log:** `nextgen_dbt/documentation/migration_validation_reports/nextgen_god_pr_validation_log.md`
 - **Domain conventions:** `nextgen_dbt/documentation/analyses/PR_3079_REVIEW_ANALYSIS.md` (Section 2)
-- **Optimism reference report:** `nextgen_dbt/documentation/migration_validation_reports/optimism_migration_validation_report.md` (includes projects layer classification)
-- **Linea reference report:** `nextgen_dbt/documentation/migration_validation_reports/linea_migration_validation_report.md`
-- **Reference implementations:** Ethereum (Flipside), Ink (Goldsky OP Stack), Kaia (Dune), Linea (Goldsky ZK)
+- **Existing reports:** See `nextgen_dbt/documentation/migration_validation_reports/` for chain-specific reports
+- **Reference implementations:** See Step 0.3 below
 
 ---
 
@@ -46,18 +45,33 @@ If a report exists, note what it flagged. Many old reports flag missing override
 
 ### Step 0.3: Identify Reference Chain
 
-Pick the right reference implementation for comparison:
+Pick the right reference implementation for comparison. Discover available chains by provider:
 
-| Provider | Chain Type | Reference Chain |
-|----------|-----------|-----------------|
+```bash
+# List all chains by provider
+ls -d nextgen_dbt/models/chains/evm/*/flipside/ 2>/dev/null
+ls -d nextgen_dbt/models/chains/evm/*/goldsky/ 2>/dev/null
+ls -d nextgen_dbt/models/chains/evm/*/dune/ 2>/dev/null
+
+# Check which fact types a reference chain has
+ls nextgen_dbt/models/chains/evm/<reference>/<provider>/gold/
+
+# Check chain config for architecture details (L1/L2, stack type)
+grep -A10 "'<chain>'" nextgen_dbt/macros/config/evm_chains_config.sql
+```
+
+**Suggested starting points** (verify against actual implementations — these may evolve):
+
+| Provider | Chain Type | Suggested Reference |
+|----------|-----------|---------------------|
 | Flipside | L1 | Ethereum |
 | Flipside | L2 (OP Stack) | Optimism |
-| Flipside | L2 (Arbitrum) | Arbitrum |
 | Goldsky | L1 | Berachain or Story |
 | Goldsky | L2 (OP Stack) | Ink |
 | Goldsky | L2 (ZK) | Linea |
-| Goldsky | L2 (ZKsync) | Abstract |
 | Dune | L1 | Kaia |
+
+For chain types not listed, find the closest match by provider + architecture in `evm_chains_config.sql`.
 
 ---
 
@@ -197,24 +211,33 @@ This is the main focus of this validation pass.
 
 2. **If packed, which domains are present?**
 
-   Expected domains by chain type and fact type:
+   Rather than relying on a hardcoded expectation table (which drifts as new chains are onboarded), **check the reference chain's Bronze implementation directly:**
 
-   | Chain Type | Fact Type | Expected Domains |
-   |-----------|-----------|-----------------|
-   | L1 | transactions | `null` OR `blobs` (if EIP-4844) OR `chain_specific_fees` (if non-standard fees) |
-   | L1 | blocks | `null` OR `consensus` (if chain has difficulty/total_difficulty/sha3_uncles/withdrawals_root) |
-   | L2 (any) | blocks | `consensus` (difficulty, total_difficulty, sha3_uncles, withdrawals_root — even if empty/zero, pack if fields exist in parquet) |
-   | Any | events/traces | `null` |
-   | L2 (OP Stack) | transactions | `l1_settlement_data` (REQUIRED), optionally `blobs`, `l1_to_l2_deposits_data` |
-   | L2 (ZK rollup) | transactions | `null` (Goldsky doesn't provide ZK proof costs) or chain-specific |
-   | L2 (ZKsync) | transactions | `l1_settlement_data` (if available from provider) |
-   | L2 (Arbitrum) | transactions | `l1_settlement_data` + `chain_specific_fees` |
-   | Any | events (Silver) | `decoded_event_data` (if chain has pre-decoded events, e.g., Tempo TIP-20) |
+   ```bash
+   # Find what the reference chain packs for each fact type
+   grep -A10 "additional_chain_metadata" nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/bronze_<reference>_transactions.sql
+   grep -A10 "additional_chain_metadata" nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/bronze_<reference>_blocks.sql
+   ```
+
+   **General principles:**
+   - L2 transactions should pack `l1_settlement_data` if the provider exposes L1 fee fields
+   - Blocks may pack `consensus` (difficulty, withdrawals, etc.) and/or `blobs` domains
+   - Events and traces are typically `null` unless the chain has special patterns (e.g., pre-decoded events)
+   - Compare the chain under review against its reference — every difference must be explained
 
 3. **If `l1_settlement_data` is packed, verify ALL available L1 fee fields are included:**
-   - `l1_fee` (total L1 data posting fee) — **MUST be present for L2s if available from provider**
-   - `l1_gas_used`, `l1_gas_price`, `l1_fee_scalar` (pre-Ecotone)
-   - `l1_blob_base_fee`, `l1_blob_base_fee_scalar`, `l1_base_fee_scalar` (post-Ecotone, OP Stack)
+
+   Don't rely on a hardcoded field list — providers add new fields over time (e.g., post-protocol-upgrade). Instead:
+
+   ```bash
+   # Check what L1 fee fields the reference chain packs
+   grep -B2 -A10 "l1_settlement_data" nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/bronze_<reference>_transactions.sql
+
+   # For Goldsky: discover available L1 fee fields in the parquet
+   # SELECT DISTINCT f.key FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_TRANSACTIONS_PARQUET, LATERAL FLATTEN(input => parquet_raw) f WHERE f.key ILIKE '%l1%' ORDER BY f.key;
+   ```
+
+   The chain under review should include at minimum `l1_fee` (total L1 data posting fee) if the provider exposes it. Any L1 fee fields present in the reference but missing here → flag as P0.
 
 4. **If `null`, verify this is correct:**
    - Is the chain an L1? → `null` is correct
@@ -252,15 +275,20 @@ Any matches = STALE CODE from pre-refactor. Must be removed.
 grep -l "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
 ```
 
-**Expected patterns by provider:**
+**Do NOT rely on a hardcoded provider-to-Silver-status table** — Silver status varies by chain even within the same provider (e.g., genesis stitching, L1→L2 transitions, separate receipts). Instead, check the actual state:
 
-| Provider | blocks | transactions | events | traces |
-|----------|--------|-------------|--------|--------|
-| Flipside | Deprecated | Deprecated | Deprecated | Deprecated |
-| Goldsky | Deprecated | Active (if separate receipts) OR Deprecated | Active (tx addr enrichment) | Active (tx addr enrichment) |
-| Dune | Deprecated | Deprecated | Deprecated | Deprecated |
+```bash
+# Check which Silver models are disabled for this chain
+grep -l "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
 
-**Exception:** Ethereum Silver is active for genesis tack-in UNIONs.
+# Check which Silver models are active (no enabled=false)
+grep -L "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
+
+# Compare against reference chain
+grep -l "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<reference>/<provider>/silver/*.sql
+```
+
+**If Silver is active, document WHY** (tx address enrichment, genesis UNION, receipt join, L1→L2 transition stitch, etc.). If Silver is disabled but the reference chain's Silver is active, verify that the chain doesn't need the same enrichment.
 
 ### Step 4.2: Active Silver — Verify `additional_chain_metadata` Passthrough
 
@@ -306,7 +334,7 @@ grep "additional_chain_metadata" nextgen_dbt/models/chains/evm/<chain>/*/gold/go
 
 **Expected:** The `gold_columns('evm', 'transactions')` macro handles this — it outputs `additional_chain_metadata` as a VARIANT passthrough. L1 fee extraction (if needed) happens downstream in the unified layer or analytics models, not in per-chain Gold.
 
-> **Note:** Prior to 2026-02-19, Gold transactions unpacked `l1_fee` as a separate column. This was changed globally — `additional_chain_metadata` is now passed through as VARIANT in all Gold models.
+> **Note:** `additional_chain_metadata` is passed through as VARIANT in all Gold models. L1 fee extraction happens downstream, not in per-chain Gold.
 
 ### Step 5.3: Gold Events/Traces/Blocks — `additional_chain_metadata` Passthrough
 
@@ -330,7 +358,7 @@ Gold should NOT have:
 2. Compile the Gold model: `dbt compile -s gold_<chain>_<asset>` and inspect the compiled SQL
 3. Verify the compiled output matches the macro definition exactly
 
-**Current column counts** (verify these haven't changed): blocks=26, transactions=24, events=25, traces=22.
+**Do not rely on hardcoded column counts.** Always verify against the macro directly — it is the single source of truth and evolves over time.
 
 ---
 
@@ -440,23 +468,5 @@ Add a section for this chain with:
 | P0 | Breaks downstream consumers or causes silent data loss | Must fix before merge |
 | P1 | Data gap or inconsistency that affects analytics accuracy | Should fix before merge |
 | P2 | Informational / provider limitation / future improvement | Document and track |
-
----
-
-## Quick Reference: What Changed in the God PR
-
-| Before (old pattern) | After (current) |
-|---------------------|-----------------|
-| `has_override` / `override_event_type` / `override_decoded_log` columns on events | `additional_chain_metadata:decoded_event_data` domain (Silver enrichment) |
-| Individual L1 fee columns (`l1_fee`, `l1_gas_used`, etc.) at Bronze | Packed into `additional_chain_metadata:l1_settlement_data` domain |
-| Individual blob columns at Bronze | Packed into `additional_chain_metadata:blobs` domain |
-| Chain-specific fee columns at Bronze | Packed into `additional_chain_metadata:chain_specific_fees` domain |
-| Silver deprecated for most chains | Silver deprecated for Flipside/Dune; active for Goldsky (tx addr enrichment) |
-| Gold had 30+ columns for transactions | Gold slim: 24 columns, `additional_chain_metadata` passed through as VARIANT |
-
-### Known Global Issues (don't re-flag per chain)
-
-- `fact_evm_events.sql` references stale override columns — unified models disabled, fix tracked
-- `fact_evm_decoded_events.sql` disabled — depends on unified layer fix
 
 ARGUMENTS: $ARGUMENTS

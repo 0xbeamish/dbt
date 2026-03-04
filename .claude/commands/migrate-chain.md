@@ -22,7 +22,7 @@ Confirm with the user:
 
 Follow **Phase 0** of the migration guide:
 - [ ] Create Snowflake warehouses (`NEXTGEN_{CHAIN}_SMALL`, `NEXTGEN_{CHAIN}_XL`)
-- [ ] Add row to `chains_seed.csv` (see `DIM_CHAINS_SETUP.md` for 25-field reference)
+- [ ] Add row to `chains_seed.csv` (see `DIM_CHAINS_SETUP.md` for field reference)
 - [ ] Add entry to `macros/config/evm_chains_config.sql` (set `enabled: false`)
 - [ ] Add directory config to `dbt_project.yml` with `+group: {chain}`
 - [ ] Add group to `models/_groups.yml`
@@ -47,7 +47,7 @@ Follow **Phases 1–4** of the migration guide. For each layer:
   -- Discover all column keys
   SELECT DISTINCT f.key FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_{ASSET}_PARQUET, LATERAL FLATTEN(input => parquet_raw) f ORDER BY f.key;
   -- Check native VARIANT types (INTEGER vs VARCHAR matters for casting)
-  SELECT parquet_raw:number, typeof(parquet_raw:number), parquet_raw:gas_used, typeof(parquet_raw:gas_used) FROM ... LIMIT 5;
+  SELECT parquet_raw:number, typeof(parquet_raw:number), parquet_raw:gas_used, typeof(parquet_raw:gas_used) FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_{ASSET}_PARQUET LIMIT 5;
   ```
 
 ### Bronze (Phase 2)
@@ -99,18 +99,31 @@ Use `/make-pr` to create the pull request.
 
 ## Reference Chains
 
-Pick the closest reference implementation to mirror:
+Pick the closest reference implementation to mirror. Discover available chains by provider:
 
-| Provider | Chain Type | Reference Chain |
-|----------|-----------|-----------------|
+```bash
+# List all chains by provider
+ls -d nextgen_dbt/models/chains/evm/*/flipside/ nextgen_dbt/models/chains/evm/*/goldsky/ nextgen_dbt/models/chains/evm/*/dune/ 2>/dev/null
+
+# Check which fact types a reference chain has
+ls nextgen_dbt/models/chains/evm/<reference>/<provider>/gold/
+
+# Check chain config for architecture details (L1/L2, stack type)
+grep -A10 "'<chain>'" nextgen_dbt/macros/config/evm_chains_config.sql
+```
+
+**Suggested starting points** (verify against actual implementations — these may evolve):
+
+| Provider | Chain Type | Suggested Reference |
+|----------|-----------|---------------------|
 | Flipside | L1 | Ethereum |
 | Flipside | L2 (OP Stack) | Optimism |
-| Flipside | L2 (Arbitrum) | Arbitrum |
 | Goldsky | L1 | Berachain or Story |
 | Goldsky | L2 (OP Stack) | Ink |
 | Goldsky | L2 (ZK) | Linea |
-| Goldsky | L2 (ZKsync) | Abstract |
 | Dune | L1 | Kaia |
+
+For chain types not listed, find the closest match by provider + architecture in `evm_chains_config.sql`.
 
 All reference implementations live in `nextgen_dbt/models/chains/evm/<chain>/<provider>/`.
 
@@ -120,6 +133,6 @@ All reference implementations live in `nextgen_dbt/models/chains/evm/<chain>/<pr
 |------|---------|
 | `documentation/agents/CHAIN_MIGRATION_GUIDE.md` | Master implementation reference (all providers) |
 | `documentation/agents/CHAIN_EVALUATION_PROMPT.md` | Pre-implementation legacy analysis |
-| `documentation/agents/DIM_CHAINS_SETUP.md` | Chain seed field reference (25 fields) |
+| `documentation/agents/DIM_CHAINS_SETUP.md` | Chain seed field reference |
 | `macros/config/gold_schema.sql` | Gold column definitions |
 | `macros/sql_operations/build_evm_union_all_sql.sql` | Union macro |
