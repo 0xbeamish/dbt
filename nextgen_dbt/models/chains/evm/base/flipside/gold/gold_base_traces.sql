@@ -9,7 +9,6 @@
         build_date_pred_filter(lookback_days, 'block_date')
     ],
     merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
-    cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_BASE_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BASE_MEDIUM', 'NEXTGEN_BASE_3XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -23,7 +22,7 @@
 -- Column schema: gold_columns('evm', 'traces') — see macros/config/gold_schema.sql
 --
 -- Column notes (Flipside):
---   block_date: Carried forward from Bronze for clustering and optimized joins
+--   block_date: Carried forward from Bronze (no cluster_by — 134B rows makes clustering too slow on full-refresh)
 --   transaction_hash, transaction_index: Standardized naming (from Bronze)
 --   identifier: Mapped from trace_address in Bronze
 --   origin_function_signature: Flipside provides (has data)
