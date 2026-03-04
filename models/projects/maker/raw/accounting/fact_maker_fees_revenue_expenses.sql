@@ -73,7 +73,7 @@ select
     ) as token_incentives,
     sum(
         case
-            when account_id like '316%'  -- Direct Expenses
+            when account_id like '316%' and account_id <> '31640'  -- Direct Expenses (excl. Sky Staking Rewards, tracked via fact_maker_sky_token_incentives)
             then -sum_value
         end
     ) as direct_expenses,
@@ -87,7 +87,8 @@ select
         end
     ) as operating_expenses,
     -- total_expenses includes:
-    --   316%: Direct Expenses (DSR/SSR interest paid to savers, liquidation costs, Sky staking rewards)
+    --   316%: Direct Expenses (DSR/SSR interest paid to savers, liquidation costs)
+    --         Excludes 31640 (Sky Staking Rewards) — tracked via fact_maker_sky_token_incentives
     --   317%: Indirect Expenses (core unit/workforce compensation, the largest category)
     --   321%: MKR Token Expenses (MKR pause proxy transactions)
     --   331%: DS Pause Proxy (treasury flows, vest creates/yanks)
@@ -95,7 +96,7 @@ select
     -- Note: ez_maker_metrics adds Sky token incentives on top of total_expenses
     sum(
         case
-            when (account_id like '316%'  -- Direct Expenses
+            when ((account_id like '316%' and account_id <> '31640')  -- Direct Expenses (excl. Sky Staking Rewards)
                 or account_id like '317%'  -- Indirect Expenses
                 or account_id like '321%'  -- MKR Token Expenses
                 or account_id like '331%'  -- DS Pause Proxy
