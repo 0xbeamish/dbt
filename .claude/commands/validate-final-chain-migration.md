@@ -150,6 +150,22 @@ Any matches = FAIL.
 
 For Goldsky chains, verify that every `parquet_raw:key` in the RAW model corresponds to a key that actually exists in the parquet. Check for documented phantom column removals (like Linea's `reward_type`, `error`, `trace_id`).
 
+**Verification queries:**
+```sql
+-- List all keys in the parquet (run per asset type: blocks, transactions, logs)
+SELECT DISTINCT f.key
+FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_{ASSET}_PARQUET,
+     LATERAL FLATTEN(input => parquet_raw) f
+ORDER BY f.key;
+
+-- Check native VARIANT types (INTEGER vs VARCHAR affects RAW casting)
+SELECT parquet_raw:{key}, typeof(parquet_raw:{key})
+FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_{ASSET}_PARQUET
+LIMIT 5;
+```
+
+Every `parquet_raw:key` in the RAW SQL must appear in the `LATERAL FLATTEN` output. Any key in the parquet NOT extracted should be documented as intentionally omitted (with reason).
+
 ### Step 2.3: Cross-Provider RAW Comparison
 
 Compare RAW column set against the reference chain for the same provider. Every difference must be explainable (chain-specific fields, phantom column removal, etc.).
@@ -186,7 +202,9 @@ This is the main focus of this validation pass.
    | Chain Type | Fact Type | Expected Domains |
    |-----------|-----------|-----------------|
    | L1 | transactions | `null` OR `blobs` (if EIP-4844) OR `chain_specific_fees` (if non-standard fees) |
-   | L1 | blocks/events/traces | `null` |
+   | L1 | blocks | `null` OR `consensus` (if chain has difficulty/total_difficulty/sha3_uncles/withdrawals_root) |
+   | L2 (any) | blocks | `consensus` (difficulty, total_difficulty, sha3_uncles, withdrawals_root — even if empty/zero, pack if fields exist in parquet) |
+   | Any | events/traces | `null` |
    | L2 (OP Stack) | transactions | `l1_settlement_data` (REQUIRED), optionally `blobs`, `l1_to_l2_deposits_data` |
    | L2 (ZK rollup) | transactions | `null` (Goldsky doesn't provide ZK proof costs) or chain-specific |
    | L2 (ZKsync) | transactions | `l1_settlement_data` (if available from provider) |
@@ -278,17 +296,17 @@ All Gold models must have:
 - `snowflake_warehouse='NEXTGEN_<CHAIN>_SMALL'`
 - `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_<CHAIN>_SMALL', 'NEXTGEN_<CHAIN>_XL')]`
 
-### Step 5.2: Gold Transactions — `l1_fee` Extraction
+### Step 5.2: Gold Transactions — `additional_chain_metadata` Passthrough
 
-**Verify Gold transactions extract l1_fee from additional_chain_metadata:**
+**Verify Gold transactions pass through `additional_chain_metadata` as a VARIANT column (not unpacked):**
 
 ```bash
-grep "l1_fee" nextgen_dbt/models/chains/evm/<chain>/*/gold/gold_<chain>_transactions.sql
+grep "additional_chain_metadata" nextgen_dbt/models/chains/evm/<chain>/*/gold/gold_<chain>_transactions.sql
 ```
 
-**Expected:** `additional_chain_metadata:l1_settlement_data:l1_fee::float as l1_fee`
+**Expected:** The `gold_columns('evm', 'transactions')` macro handles this — it outputs `additional_chain_metadata` as a VARIANT passthrough. L1 fee extraction (if needed) happens downstream in the unified layer or analytics models, not in per-chain Gold.
 
-This should be present in ALL Gold transaction models regardless of chain type. For L1 chains and L2s without L1 fee data, it correctly returns NULL.
+> **Note:** Prior to 2026-02-19, Gold transactions unpacked `l1_fee` as a separate column. This was changed globally — `additional_chain_metadata` is now passed through as VARIANT in all Gold models.
 
 ### Step 5.3: Gold Events/Traces/Blocks — `additional_chain_metadata` Passthrough
 
@@ -304,20 +322,15 @@ Gold should NOT have:
 - `has_override`, `override_event_type`, `override_decoded_log` (replaced by `additional_chain_metadata`)
 - `builder_entity`, `builder_category` as separate columns in transactions (only in blocks)
 
-### Step 5.5: Gold Transactions — 24-Column Schema Check
+### Step 5.5: Gold Schema Check — Verify Against `gold_columns` Macro
 
-Verify Gold transactions outputs exactly this column set (order matters for UNION ALL):
+**Do NOT hardcode expected column lists in this skill.** The `gold_columns('evm', '<fact_type>')` macro is the single source of truth and may evolve. Instead:
 
-```
-block_number, block_timestamp, block_date, transaction_hash,
-from_address, to_address, origin_function_signature, value,
-tx_fee, tx_succeeded, gas_used, effective_gas_price,
-transaction_index, chain, artemis_chain_id,
-tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
-l1_fee,
-input_data,
-ingested_at, source_row_hash
-```
+1. Read the current macro output: `grep -A50 "'blocks'" nextgen_dbt/macros/config/gold_schema.sql` (repeat for transactions, events, traces)
+2. Compile the Gold model: `dbt compile -s gold_<chain>_<asset>` and inspect the compiled SQL
+3. Verify the compiled output matches the macro definition exactly
+
+**Current column counts** (verify these haven't changed): blocks=26, transactions=24, events=25, traces=22.
 
 ---
 
@@ -439,7 +452,7 @@ Add a section for this chain with:
 | Individual blob columns at Bronze | Packed into `additional_chain_metadata:blobs` domain |
 | Chain-specific fee columns at Bronze | Packed into `additional_chain_metadata:chain_specific_fees` domain |
 | Silver deprecated for most chains | Silver deprecated for Flipside/Dune; active for Goldsky (tx addr enrichment) |
-| Gold had 30+ columns for transactions | Gold slim: 24 columns, `l1_fee` selectively unpacked |
+| Gold had 30+ columns for transactions | Gold slim: 24 columns, `additional_chain_metadata` passed through as VARIANT |
 
 ### Known Global Issues (don't re-flag per chain)
 

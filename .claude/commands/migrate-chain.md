@@ -12,7 +12,10 @@ Add or migrate a blockchain to the nextgen medallion architecture in `nextgen_db
 Confirm with the user:
 1. **Chain name** (e.g., base, zksync, sonic)
 2. **Provider** (flipside, dune, goldsky)
-3. **New chain or legacy migration?** (skip legacy analysis if new)
+3. **Migration type:**
+   - **New chain** — full setup from scratch (all steps)
+   - **Legacy migration** — migrating from `models/staging/<chain>/` (includes legacy analysis)
+   - **Adding fact types** — chain already exists in nextgen, adding new asset types (e.g., adding blocks to a chain that only has events + transactions). Skip Step 2 prerequisites (already done). Check `evm_chains_config.sql` for current `fact_types` and add the new ones.
 4. **Asset types** (blocks, transactions, events, traces — most chains need all 4)
 
 ## Step 2: Prerequisites
@@ -39,6 +42,13 @@ Follow **Phases 1–4** of the migration guide. For each layer:
 ### RAW (Phase 1)
 - Extract AS-IS from source. Type cast only. No renames, no LOWER().
 - Provider-specific extraction patterns in guide.
+- **Goldsky parquet discovery:** Before writing RAW, query the parquet to discover available columns and their native types:
+  ```sql
+  -- Discover all column keys
+  SELECT DISTINCT f.key FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_{ASSET}_PARQUET, LATERAL FLATTEN(input => parquet_raw) f ORDER BY f.key;
+  -- Check native VARIANT types (INTEGER vs VARCHAR matters for casting)
+  SELECT parquet_raw:number, typeof(parquet_raw:number), parquet_raw:gas_used, typeof(parquet_raw:gas_used) FROM ... LIMIT 5;
+  ```
 
 ### Bronze (Phase 2)
 - ALL transformations: address normalization, hex conversions, timestamps, chain metadata, row hashing
@@ -86,6 +96,23 @@ dbt test --select group:{chain} --vars '{"run_legacy_comparison": true}'
 Use `/make-pr` to create the pull request.
 
 ---
+
+## Reference Chains
+
+Pick the closest reference implementation to mirror:
+
+| Provider | Chain Type | Reference Chain |
+|----------|-----------|-----------------|
+| Flipside | L1 | Ethereum |
+| Flipside | L2 (OP Stack) | Optimism |
+| Flipside | L2 (Arbitrum) | Arbitrum |
+| Goldsky | L1 | Berachain or Story |
+| Goldsky | L2 (OP Stack) | Ink |
+| Goldsky | L2 (ZK) | Linea |
+| Goldsky | L2 (ZKsync) | Abstract |
+| Dune | L1 | Kaia |
+
+All reference implementations live in `nextgen_dbt/models/chains/evm/<chain>/<provider>/`.
 
 ## Reference Files
 
