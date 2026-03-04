@@ -73,7 +73,7 @@ models:
         data_type: varchar(16777216)
       # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
-        description: "Chain-specific metadata as VARIANT (NULL for Optimism - no chain-specific block fields)"
+        description: "VARIANT containing non-universal block fields packed into two domains: blobs (blob_gas_used, excess_blob_gas) and consensus (difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root)"
         data_type: variant
       # Computed Metrics (1)
       - name: block_burn

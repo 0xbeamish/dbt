@@ -24,6 +24,13 @@ models:
       merge_exclude_columns: ["transaction_hash", "event_index", "ingested_at"]
       database: SILVER
       schema: OPTIMISM
+    tests:
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 24
+          config:
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain (0 for genesis events)"
@@ -37,6 +44,8 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (synthetic for genesis events)"
         data_type: varchar(16777216)
+        tests:
+          - not_null
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
@@ -46,6 +55,8 @@ models:
       - name: contract_address
         description: "Smart contract address that emitted this event (normalized to lowercase)"
         data_type: varchar(16777216)
+        tests:
+          - not_null
       - name: topics
         description: "Array containing all indexed parameters of the event"
         data_type: variant
@@ -88,12 +99,16 @@ models:
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships"
         data_type: varchar(16777216)
+        tests:
+          - not_null
       - name: chain
         description: "Chain name for filtering - always 'optimism'"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type - always 'evm' for Optimism"
         data_type: varchar(16777216)
+        tests:
+          - not_null
       - name: additional_chain_metadata
         description: "VARIANT containing chain-specific event metadata. For genesis transfers, contains decoded_event_data with pre-computed decoded Transfer structures enabling UDF bypass in downstream decoding. NULL for regular events."
         data_type: variant

@@ -31,7 +31,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | base | traces | Flipside | `BASE_FLIPSIDE.CORE.FACT_TRACES` | 134.0B | MEDIUM | 3XL | block_date | Active |
 | bsc | traces | Flipside | `BSC_FLIPSIDE.CORE.FACT_TRACES` | 113.6B | MEDIUM | 3XL | **NONE** | Active |
 | polygon | traces | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_TRACES` | 78.9B | LARGE | 3XL | block_date | Active |
-| optimism | traces | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_TRACES` | 51.5B | SMALL | XL | block_date | Active |
+| optimism | traces | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_TRACES` | 51.6B | MEDIUM | 2XL | block_date | Active |
 | bsc | events | Flipside | `BSC_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 44.5B | MEDIUM | 2XL | block_date | Active |
 | polygon | events | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 39.0B | MEDIUM | 2XL | block_date | Active |
 | arbitrum | traces | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_TRACES` | 38.8B | MEDIUM | 2XL | **NONE** | Active |
@@ -159,7 +159,7 @@ Source rows > 10B are candidates for MEDIUM/2XL+ (currently arbitrum, bsc, polyg
 | base | traces | 134.0B | MEDIUM/3XL | Already upsized |
 | bsc | traces | 113.6B | MEDIUM/3XL | Already upsized |
 | polygon | traces | 78.9B | LARGE/3XL | Already upsized |
-| optimism | traces | 51.5B | SMALL/XL | **Consider upsizing** |
+| optimism | traces | 51.6B | MEDIUM/2XL | Upsized (was SMALL/XL) |
 | bsc | events | 44.5B | MEDIUM/2XL | Already upsized |
 | polygon | events | 39.0B | MEDIUM/2XL | Already upsized |
 | arbitrum | traces | 38.8B | MEDIUM/2XL | Already upsized |

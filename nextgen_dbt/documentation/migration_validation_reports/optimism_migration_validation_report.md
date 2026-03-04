@@ -1,9 +1,9 @@
-# Optimism — NextGen Migration Validation Report
+# Optimism -- NextGen Migration Validation Report
 
 **Chain:** Optimism (OP Stack L2)
 **Provider:** Flipside
 **PR:** #3079 (`akhil/nextgen-god-branch`)
-**Validated:** 2026-02-18 (re-validated for `additional_chain_metadata` refactor)
+**Validated:** 2026-02-18 (initial) | 2026-03-04 (re-validated, post-refactor)
 **Status:** PASS
 
 ---
@@ -12,23 +12,131 @@
 
 | Phase | Area | Status | Notes |
 |-------|------|--------|-------|
-| 0 | Orientation | PASS | Flipside L2 OP Stack, 4 layers (RAW/Bronze/Silver/Gold) |
-| 1 | Legacy Completeness & Data Gaps | PASS | 4 core models migrated; ~40 staging + 25 projects models traced — all derivations, no true data gaps (genesis already handled) |
-| 2 | RAW Layer | PASS | No forbidden patterns (no `null::`, `lower()`, `::date as`, `md5`) |
-| 3 | Bronze Layer | PASS | `additional_chain_metadata` correctly packs `l1_settlement_data` + `l1_to_l2_deposits_data` |
+| 0 | Orientation | PASS | Flipside L2 OP Stack, 4 fact types, 28 model files (4 RAW + 4 RAW genesis + 8 Bronze + 4 Silver + 4 Gold + 4 schema.yml) |
+| 1 | Legacy Completeness & Data Gaps | PASS | ~55 legacy staging models traced -- all derivations, no true data gaps (genesis already handled) |
+| 2 | RAW Layer | PASS | No forbidden patterns (no `null::`, `lower()`, `::date as`, `md5`, `concat_ws`) |
+| 3 | Bronze Layer | PASS | `additional_chain_metadata` correctly packs `l1_settlement_data` + `l1_to_l2_deposits_data` on transactions; `blobs` + `consensus` on blocks |
 | 4 | Silver Layer | PASS | 3 deprecated, events ACTIVE for genesis UNION |
-| 5 | Gold Layer | PASS | 24-column transactions, correct `l1_fee` extraction |
-| 6 | Schema.yml | PASS (P2 docs) | 4 stale `override_decoded_log` references in descriptions |
-| 7 | Project Config | PASS | Enabled, all 4 fact types, seeds correct |
-| 8 | Cross-Chain | PASS | Correct OP Stack reference implementation |
+| 5 | Gold Layer | PASS | All 4 models use `gold_columns()` macro; 24-col transactions, 26-col blocks, 27-col events, 34-col traces |
+| 6 | Schema.yml | PASS (P2 docs) | Bronze blocks schema.yml has 11 phantom columns; Gold blocks/events `additional_chain_metadata` description says NULL but model packs data |
+| 7 | Project Config | PASS | Implicitly enabled (no `+enabled: false`), all 4 layer configs present |
+| 8 | Cross-Chain | PASS | Matches Base (Flipside OP Stack) pattern for `additional_chain_metadata` domains |
 
 ---
 
-## `additional_chain_metadata` Assessment
+## Phase 0: Orientation
 
-### Bronze Transactions — `l1_settlement_data` + `l1_to_l2_deposits_data`
+- **Provider:** Flipside (imported database `OPTIMISM_FLIPSIDE`)
+- **Chain type:** Layer-2, OP Stack, settlement on Ethereum
+- **Chain ID:** 10
+- **Fact types:** blocks, events, traces, transactions (all 4)
+- **Architecture:** RAW -> Bronze -> Silver (events only, ACTIVE; others deprecated) -> Gold
+- **Special patterns:** 4 genesis stablecoin transfer models (DAI, USDC.e, USDT, sUSD) for regenesis event (2021-11-11)
+- **Reference chains:** Base (Flipside OP Stack), Ink (Goldsky OP Stack)
 
-Optimism is the **canonical Flipside OP Stack reference**. Two domains packed:
+---
+
+## Phase 1: Legacy Completeness & Data Gap Assessment
+
+### Conclusion: No true data gaps. All legacy models are derivations.
+
+**Legacy model count:** ~55 staging models + project models traced. Every legacy model traces back to Flipside sources already captured in nextgen Gold.
+
+| Legacy Source | What It Really Is | Nextgen Equivalent |
+|---------------|-------------------|-------------------|
+| `source('*_FLIPSIDE', 'fact_event_logs')` | Raw event logs | `GOLD.OPTIMISM.FACT_EVENTS` |
+| `source('*_FLIPSIDE', 'ez_decoded_event_logs')` | Decoded `fact_event_logs` | Gold events + ABI decode |
+| `source('*_FLIPSIDE', 'ez_native_transfers')` | Filtered `fact_traces` (value > 0) | `GOLD.OPTIMISM.FACT_TRACES` |
+| `source('*_FLIPSIDE', 'ez_token_transfers')` | Decoded Transfer events from `fact_event_logs` | Gold events + Transfer decode |
+| `source('*_FLIPSIDE', 'fact_transactions')` | Raw transactions | `GOLD.OPTIMISM.FACT_TRANSACTIONS` |
+| Hardcoded VALUES / Seeds | External/manual data | Seed CSVs |
+
+### Legacy categorization
+
+| Category | Models | Where in Nextgen |
+|----------|--------|-----------------|
+| **Token/stablecoin/native transfers** | `fact_optimism_token_transfers`, `native_transfers`, `stablecoin_transfers`, `filtered_token_transfers` | **Decoded events / trace-derived layer** (post-Gold) |
+| **Decoded events** | `fact_optimism_decoded_events` | **Unified decoded events model** (planned) |
+| **Bridge, DEX, revenue** | `fact_optimism_bridge_*`, `daily_dex_volumes`, `revenue_share` | **Decoded events layer** |
+| **Supply/tokenomics** | 10 models in `projects/raw/supply_metrics/` | **Seed CSVs** + **decoded events** |
+| **Metrics/analytics** | `ez_optimism_metrics*`, retention, stablecoin rollups, P2P | **Analytics/metrics layer** |
+| **Cross-chain** | `fact_optimism_l1_data_cost` | **Superseded** -- nextgen has per-tx `l1_fee` natively |
+| **Wallet dimensions** | `dim_optimism_wallet_*` | Separate modeling concern |
+
+### Dependency chain for metrics parity
+
+```
+Gold events/traces (COMPLETE)
+  -> Decoded events layer (PLANNED -- blocked on unified layer fix)
+       |-> Token transfers (stablecoin, ERC-20, native)
+       |-> Bridge events
+       |-> DEX swap events
+       |-> Mints/burns
+       -> Revenue vault transfers
+            -> Analytics/metrics layer
+                 |-> ez_optimism_metrics (master)
+                 |-> Stablecoin metrics
+                 |-> Supply metrics (+ seed CSVs)
+                 -> All other ez_* models
+```
+
+The bottleneck is the **decoded events layer**, not the core pipeline.
+
+---
+
+## Phase 2: RAW Layer Validation
+
+### Step 2.1: Forbidden Pattern Scan
+
+| Pattern | Found | Status |
+|---------|-------|--------|
+| `null::` (NULL-padding) | None | PASS |
+| `lower()` (address normalization) | None | PASS |
+| `::date as` (date derivation) | None | PASS |
+| `md5()` / `concat_ws()` (hashing) | None | PASS |
+
+RAW layer is pure extraction + type casting. No transformations.
+
+### Step 2.2: RAW Model Inventory
+
+| Model | Source | Unique Key | Materialized |
+|-------|--------|-----------|--------------|
+| `raw_optimism_blocks` | `OPTIMISM_FLIPSIDE.fact_blocks` | `block_number` | incremental |
+| `raw_optimism_transactions` | `OPTIMISM_FLIPSIDE.fact_transactions` | `tx_hash` | incremental |
+| `raw_optimism_events` | `OPTIMISM_FLIPSIDE.fact_event_logs` | `[tx_hash, event_index]` | incremental |
+| `raw_optimism_traces` | `OPTIMISM_FLIPSIDE.fact_traces` | `[tx_hash, trace_index]` | incremental |
+| `raw_optimism_genesis_dai_transfers` | `OPTIMISM_GENESIS_LANDING` | N/A | table |
+| `raw_optimism_genesis_usdce_transfers` | `OPTIMISM_GENESIS_LANDING` | N/A | table |
+| `raw_optimism_genesis_usdt_transfers` | `OPTIMISM_GENESIS_LANDING` | N/A | table |
+| `raw_optimism_genesis_susd_transfers` | `OPTIMISM_GENESIS_LANDING` | N/A | table |
+
+### Step 2.3: RAW Transactions -- L2-Specific Columns
+
+Optimism RAW transactions correctly extracts 13 OP Stack-specific columns not found in L1 chains:
+- L1 settlement: `l1_fee`, `l1_fee_precise_raw`, `l1_fee_precise`, `l1_fee_scalar`, `l1_gas_used`, `l1_gas_price`, `l1_base_fee_scalar`, `l1_blob_base_fee`, `l1_blob_base_fee_scalar` (9 fields)
+- L1->L2 deposits: `mint`, `mint_precise_raw`, `mint_precise`, `source_hash` (4 fields)
+
+---
+
+## Phase 3: Bronze Layer Validation
+
+### Step 3.1: Standard Transformation Checklist
+
+| Transformation | Blocks | Transactions | Events | Traces |
+|----------------|--------|-------------|--------|--------|
+| `lower()` on addresses | miner | from_address, to_address | contract_address, tx_from_address, tx_to_address | from_address, to_address, tx_from_address, tx_to_address |
+| `block_date` computed | Yes | Yes | Yes | Yes |
+| Chain metadata cross join | Yes | Yes | Yes | Yes |
+| `source_row_hash` (md5) | Yes | Yes | Yes | Yes |
+| `additional_chain_metadata` | blobs + consensus | l1_settlement_data + l1_to_l2_deposits_data | null::variant | null::variant |
+| Column renames | tx_count -> transaction_count | tx_hash -> transaction_hash, tx_position -> transaction_index | tx_hash -> transaction_hash, tx_position -> transaction_index, origin_from/to -> tx_from/to_address | tx_hash -> transaction_hash, tx_position -> transaction_index, origin_from/to -> tx_from/to_address, trace_address -> identifier |
+| Gas price conversion | N/A | Gwei -> Wei (* 1e9) | N/A | N/A |
+| `topic_data` computed | N/A | N/A | Yes | N/A |
+| `source_unique_id` | fact_blocks_id | fact_transactions_id | fact_event_logs_id | fact_traces_id |
+
+### Step 3.2: `additional_chain_metadata` Deep Dive
+
+**Bronze Transactions** -- 2 domains, 13 fields:
 
 ```sql
 object_construct_keep_null(
@@ -52,15 +160,34 @@ object_construct_keep_null(
 )
 ```
 
-All 9 L1 settlement fields + 4 deposit fields correctly packed. This matches the full set available from Flipside for OP Stack chains.
+Matches Base (Flipside OP Stack) exactly -- same 2 domains, same 13 fields, same key names.
 
-### Bronze Blocks / Events / Traces — `null::variant`
+**Bronze Blocks** -- 2 domains:
 
-Correct. No chain-specific metadata for these fact types.
+```sql
+object_construct_keep_null(
+    'blobs', object_construct_keep_null(
+        'blob_gas_used', rb.blob_gas_used,
+        'excess_blob_gas', rb.excess_blob_gas
+    ),
+    'consensus', object_construct_keep_null(
+        'difficulty', rb.difficulty,
+        'total_difficulty', rb.total_difficulty,
+        'mix_hash', rb.mix_hash,
+        'sha3_uncles', rb.sha3_uncles,
+        'uncle_blocks', rb.uncle_blocks,
+        'parent_beacon_block_root', rb.parent_beacon_block_root,
+        'withdrawals', rb.withdrawals,
+        'withdrawals_root', rb.withdrawals_root
+    )
+)
+```
 
-### Bronze Genesis Events — `decoded_event_data`
+Matches Base blocks pattern. Note: Most consensus fields will be NULL/0 for Optimism (OP Stack doesn't have PoW/uncle blocks/withdrawals), but packing is correct per convention (pack if present in source).
 
-4 genesis stablecoin models (DAI, USDC.e, USDT, sUSD) correctly pack pre-computed decoded Transfer structures into `additional_chain_metadata:decoded_event_data`:
+**Bronze Events / Traces** -- `null::variant`. Correct -- no chain-specific event or trace data.
+
+**Bronze Genesis Events** -- `decoded_event_data` domain:
 
 ```sql
 object_construct_keep_null(
@@ -75,52 +202,144 @@ object_construct_keep_null(
 )
 ```
 
-This is the **UNION ALL tack-in pattern**: Bronze builds `additional_chain_metadata` directly as part of a complete synthetic event row. Silver UNIONs these with regular events. No intermediate columns, no repacking. This is the reference implementation for pre-decoded event data — Tempo's TIP-20 LEFT JOIN enrichment pattern was aligned to match this approach (2026-02-19).
+This is the UNION ALL tack-in pattern -- Bronze builds complete synthetic event rows with pre-decoded structures. Silver UNIONs with regular events. Reference implementation for pre-decoded data.
 
-### Hash Validation
+### Step 3.3: Verify No Stale Override Columns
 
-`additional_chain_metadata` is NOT in `source_row_hash`. Hash uses underlying L1 fee fields directly (`l1_fee`, `l1_fee_precise_raw`, `l1_gas_used`, `l1_gas_price`). Correct — avoids serializing VARIANT.
+Searched all model files and schema.yml for `override_decoded_log`, `has_override`, `override_event_type`. Only found in comments explaining the migration from old to new pattern. No functional references to old override columns. **PASS.**
+
+### Step 3.4: Hash Validation
+
+`additional_chain_metadata` is NOT in `source_row_hash`. Hash uses underlying fields directly. Correct -- avoids serializing VARIANT.
+
+**Minor inconsistency vs Base:** Optimism's transactions hash includes 18 fields (adds `l1_fee_precise_raw` but omits `l1_fee_scalar`, `l1_base_fee_scalar`, `l1_blob_base_fee`, `l1_blob_base_fee_scalar`, `mint`, `source_hash`). Base's hash includes 23 fields covering all L1+deposit fields. This means Optimism's hash won't detect changes to scalar/blob/deposit fields. See P2 finding below.
 
 ---
 
-## Silver Layer Status
+## Phase 4: Silver Layer Validation
 
 | Model | Status | Justification |
 |-------|--------|---------------|
 | Blocks | Deprecated (`enabled=false`) | No enrichment needed; Gold reads from Bronze |
 | Transactions | Deprecated (`enabled=false`) | No genesis txns (unlike Ethereum); Gold reads from Bronze |
-| **Events** | **ACTIVE** | UNIONs bronze_optimism_events with 4 genesis stablecoin transfer models (~178,916 synthetic Transfer events for DAI, USDC.e, USDT, sUSD). Only included on `--full-refresh`. |
+| **Events** | **ACTIVE** | UNIONs `bronze_optimism_events` with 4 genesis stablecoin transfer models (~178,916 synthetic Transfer events). Only included on `--full-refresh`. |
 | Traces | Deprecated (`enabled=false`) | No enrichment needed; Gold reads from Bronze |
 
-Silver events correctly carries `additional_chain_metadata` through as passthrough (line 93).
+Silver events correctly:
+- Passes through all columns including `additional_chain_metadata` (line 93)
+- Uses `{% if not is_incremental() %}` to conditionally UNION genesis data only on full refresh
+- Applies `build_hash_based_filter` for incremental change detection
+- Has `cluster_by=["block_date"]`
 
 ---
 
-## Gold Layer — 24-Column Transaction Schema
+## Phase 5: Gold Layer Validation
 
-Verified column set matches expected standard:
+### Step 5.1: Configuration Check
 
-```
-block_number, block_timestamp, block_date, transaction_hash,
-from_address, to_address, origin_function_signature, value,
-tx_fee, tx_succeeded, gas_used, effective_gas_price,
-transaction_index, chain, artemis_chain_id,
-tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
-l1_fee,           -- additional_chain_metadata:l1_settlement_data:l1_fee::float
-input_data,
-ingested_at, source_row_hash
-```
+| Model | Warehouse | cluster_by | Unique Key | Source |
+|-------|-----------|------------|-----------|--------|
+| `gold_optimism_blocks` | `NEXTGEN_OPTIMISM_SMALL` / `NEXTGEN_OPTIMISM_XL` | `block_date` | `block_number` | Bronze |
+| `gold_optimism_transactions` | `NEXTGEN_OPTIMISM_SMALL` / `NEXTGEN_OPTIMISM_XL` | `block_date` | `transaction_hash` | Bronze |
+| `gold_optimism_events` | `NEXTGEN_OPTIMISM_SMALL` / `NEXTGEN_OPTIMISM_XL` | `block_date` | `[transaction_hash, event_index]` | Silver |
+| `gold_optimism_traces` | `NEXTGEN_OPTIMISM_SMALL` / `NEXTGEN_OPTIMISM_XL` | `block_date` | `[transaction_hash, trace_index]` | Bronze |
 
-`l1_fee` correctly extracted: `additional_chain_metadata:l1_settlement_data:l1_fee::float as l1_fee` — **populated** for Optimism (OP Stack provides `l1_fee` as a separate receipt field).
+All Gold models use `{{ gold_columns('evm', '<fact_type>') }}` macro. All use `full_refresh=var("allow_full_refresh_chains", false)`.
 
-Gold configuration correct:
-- `cluster_by=["block_date"]`
-- `snowflake_warehouse='NEXTGEN_OPTIMISM_SMALL'`
-- `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_OPTIMISM_SMALL', 'NEXTGEN_OPTIMISM_XL')]`
+### Step 5.2: Gold Column Counts
+
+| Fact Type | Expected | Actual | Status |
+|-----------|----------|--------|--------|
+| Transactions | 24 | 24 | PASS |
+| Blocks | 26 | 26 | PASS |
+| Events | 27 | 27 | PASS |
+| Traces | 34 | 34 | PASS |
+
+### Step 5.3: `additional_chain_metadata` Passthrough
+
+- **Transactions:** VARIANT passes through from Bronze. Downstream can extract `l1_fee` via `additional_chain_metadata:l1_settlement_data:l1_fee::float`.
+- **Blocks:** VARIANT passes through from Bronze with `blobs` + `consensus` domains.
+- **Events:** VARIANT passes through from Silver (NULL for regular events, `decoded_event_data` for genesis).
+- **Traces:** VARIANT is `null::variant` -- correct passthrough.
+
+### Step 5.4: No Stale Columns
+
+Gold models use `gold_columns()` macro exclusively -- no hardcoded column lists. No `l1_fee` as promoted column. No override columns. **PASS.**
+
+### Step 5.5: Gold Tests
+
+All 4 Gold models have `dbt_utils.equal_rowcount` tests comparing to their upstream source (Bronze or Silver). **PASS.**
 
 ---
 
-## L1 Fee Handling — OP Stack vs Arbitrum/Linea Comparison
+## Phase 6: Schema.yml Validation
+
+### Step 6.1: File Existence
+
+| Layer | schema.yml | Status |
+|-------|-----------|--------|
+| RAW | `raw/schema.yml` + `raw/optimism_sources.yml` | Present |
+| Bronze | `bronze/schema.yml` | Present |
+| Silver | `silver/schema.yml` | Present |
+| Gold | `gold/schema.yml` | Present |
+
+### Step 6.2: Schema.yml Issues
+
+**Bronze blocks schema.yml has 11 phantom columns** (P2): `network`, `mix_hash`, `blob_gas_used`, `excess_blob_gas`, `difficulty`, `sha3_uncles`, `uncle_blocks`, `parent_beacon_block_root`, `withdrawals`, `withdrawals_root`, `total_difficulty`. These fields are packed into `additional_chain_metadata` VARIANT in the SQL but still listed as top-level columns in schema.yml. SQL outputs 27 columns; schema.yml documents 38.
+
+**Bronze blocks `additional_chain_metadata` description says "NULL for Optimism"** (P2): Model packs `blobs` + `consensus` domains but description says "NULL for Optimism - no chain-specific block fields".
+
+**Gold blocks `additional_chain_metadata` description says "NULL for Optimism"** (P2): Same issue -- model passes through packed VARIANT from Bronze but description says "NULL for Optimism - no chain-specific block fields".
+
+**Bronze transactions `additional_chain_metadata` description** (P2): Description correctly documents the 2 domains and 13 fields. Good.
+
+### Step 6.3: Stale Override References
+
+No `override_decoded_log`, `has_override`, or `override_event_type` references found in any schema.yml. Previously flagged references have been cleaned up. **PASS.**
+
+---
+
+## Phase 7: Project Config + Seeds
+
+### dbt_project.yml
+
+- Optimism is implicitly enabled (no `+enabled: false`)
+- All 4 layers configured: RAW/Bronze/Silver/Gold with correct database/schema mappings
+- Group set to `optimism`
+- No `fact_types` variable used (all models present in filesystem)
+
+### Seeds
+
+| Seed | Status | Details |
+|------|--------|---------|
+| `chains_seed.csv` | PASS | `optimism,evm,eip155,10,...,layer-2,...,op-stack,ethereum` |
+| `protocol_contracts_seed.csv` | PASS | 14 contracts: 10 stablecoins (USDC, USDC.e, DAI, USDT, FRAX, DOLA, crvUSD, sUSD, BUIDL, WTGXX, SBC, USDGLO) + WETH + OP token + canonical bridge |
+| `protocols_seed.csv` | PASS | All 14 protocol codes verified present: circle, dai, tether, frax, inverse, curve, synthetix, blackrock, wisdomtree, wrapped_eth, optimism, brale, usdglo |
+
+---
+
+## Phase 8: Cross-Chain Consistency
+
+### vs Base (Flipside OP Stack L2)
+
+| Aspect | Optimism | Base | Match |
+|--------|----------|------|-------|
+| Provider | Flipside | Flipside | Yes |
+| RAW L1 fee columns | 13 fields | 13 fields | Yes |
+| Bronze `l1_settlement_data` domain | 9 fields | 9 fields | Yes |
+| Bronze `l1_to_l2_deposits_data` domain | 4 fields | 4 fields | Yes |
+| Bronze blocks `additional_chain_metadata` | blobs + consensus | blobs + consensus | Yes |
+| Gold `gold_columns()` usage | All 4 models | All 4 models | Yes |
+| Silver events ACTIVE | Yes (genesis UNION) | No (no genesis) | Expected difference |
+| Hash fields (transactions) | 18 fields | 23 fields | **Inconsistency** (see P2) |
+
+### vs Ink/Worldchain/Soneium (Goldsky OP Stack L2)
+
+Key difference is provider (Flipside vs Goldsky). Goldsky chains extract from parquet; Flipside from imported database. Domain structure (`l1_settlement_data` + `l1_to_l2_deposits_data`) is consistent across all OP Stack chains. Goldsky chains additionally have `blobs` domain on transactions; Optimism Flipside does not (Flipside doesn't expose blob transaction fields for Optimism).
+
+---
+
+## L1 Fee Handling -- OP Stack vs Arbitrum/Linea Comparison
 
 Optimism is the **canonical case** for OP Stack L1 fee handling:
 
@@ -130,92 +349,11 @@ Optimism is the **canonical case** for OP Stack L1 fee handling:
 | Arbitrum (Nitro) | Embedded L1 cost | L2 + L1 combined | NULL | `tx_fee` |
 | Linea (ZK) | Embedded in gas price | L2 + L1 combined | NULL | `tx_fee` |
 
-Flipside provides all 9 L1 settlement fields for Optimism. The cross-chain query pattern `tx_fee + COALESCE(l1_fee, 0)` gives correct totals for all architectures.
+Flipside provides all 9 L1 settlement fields for Optimism. The cross-chain query pattern `tx_fee + COALESCE(additional_chain_metadata:l1_settlement_data:l1_fee::float, 0)` gives correct totals for all architectures.
 
-### Legacy `fact_optimism_l1_data_cost.sql` — Superseded
+### Legacy `fact_optimism_l1_data_cost.sql` -- Superseded
 
-Legacy model queries Ethereum L1 txns to 6 batch poster contracts:
-- `0x4BF681894abEc828B212C906082B444Ceb2f6cf6`
-- `0x5E4e65926BA27467555EB562121fac00D24E9dD2`
-- `0xFF00000000000000000000000000000000000010`
-- `0xbe5dab4a2e9cd0f27300db4ab94bee3a233aeb19`
-- `0xd2e67b6a032f0a9b1f569e63ad6c38f7342c2e00`
-- `0xe969c2724d2448f1d1a6189d3e2aa1f37d5998c1`
-
-Unlike Arbitrum (where L1 cost is only available via this cross-chain observation), Optimism nextgen has per-tx `l1_fee` natively from receipts. The legacy L1 data cost model is an aggregate approximation; nextgen is per-tx precision. **Improvement over legacy.**
-
----
-
-## Issues Found
-
-| Sev | Issue | Details |
-|-----|-------|---------|
-| ~~P2 (Doc)~~ | Gold transactions `l1_fee` comment imprecision | **Resolved 2026-02-19**: `l1_fee` dropped as promoted column. Gold now passes through `additional_chain_metadata` VARIANT. See [l1_fee analysis](l1_fee_gold_schema_analysis.md). |
-| ~~P2 (Doc)~~ | Gold transactions schema.yml `l1_fee` description | **Resolved 2026-02-19**: Column removed from Gold schema. |
-| P2 (Doc) | 4 stale `override_decoded_log` references in schema.yml | RAW schema.yml line 347, Bronze schema.yml lines 350, 354, 397. Code correctly uses `additional_chain_metadata:decoded_event_data` but descriptions still reference old pattern. Part of broader `override_decoded_log` cleanup tracked cross-codebase. |
-| P2 (Doc) | Bronze transactions `additional_chain_metadata` schema.yml uses flat `l1.` prefix | Description uses `l1.l1_fee` format instead of documenting domain structure (`l1_settlement_data.l1_fee`). |
-
----
-
-## Legacy Models: Data Gap vs. Derivation Assessment
-
-### Conclusion: No true data gaps. All legacy models are derivations.
-
-Every legacy staging and projects model for Optimism traces back to Flipside sources that are **already captured** in the nextgen Gold layer. The only true data gap — genesis stablecoin balances — is already handled (stitched into Silver events).
-
-**Evidence:** Each legacy model's ultimate source was traced:
-
-| Legacy Source | What It Really Is | Nextgen Equivalent |
-|---------------|-------------------|-------------------|
-| `source('*_FLIPSIDE', 'fact_event_logs')` | Raw event logs | `GOLD.OPTIMISM.FACT_EVENTS` |
-| `source('*_FLIPSIDE', 'ez_decoded_event_logs')` | Decoded `fact_event_logs` | Gold events + ABI decode |
-| `source('*_FLIPSIDE', 'ez_native_transfers')` | Filtered `fact_traces` (value > 0) | `GOLD.OPTIMISM.FACT_TRACES` |
-| `source('*_FLIPSIDE', 'ez_token_transfers')` | Decoded Transfer events from `fact_event_logs` | Gold events + Transfer decode |
-| Hardcoded VALUES | External/manual data | Seed CSVs |
-
-### What this means for nextgen architecture
-
-**Nothing needs to be stitched into the core pipeline (RAW/Bronze/Silver/Gold).** The 4-model pipeline is complete. All legacy specialty models sit properly as late-stage derivations:
-
-| Category | Models | Where in Nextgen |
-|----------|--------|-----------------|
-| **Token/stablecoin/native transfers** | `fact_optimism_token_transfers`, `native_transfers`, `stablecoin_transfers` | **Decoded events / trace-derived layer** (post-Gold). Data is in Gold events/traces — needs decoding + contract filtering. |
-| **Decoded events** | `fact_optimism_decoded_events` | **Unified decoded events model** (already planned, currently disabled). |
-| **Bridge, DEX, revenue** | `fact_optimism_bridge_*`, `daily_dex_volumes`, `revenue_share` | **Decoded events layer** — filter/decode specific contract events from Gold. Revenue share is cross-chain (reads Base, Ethereum, Unichain events). |
-| **Supply/tokenomics** | 10 models in `projects/raw/supply_metrics/` | **Seed CSVs** (hardcoded schedules) + **decoded events** (mints/burns, grants from Gold events). Self-contained DAG. |
-| **Metrics/analytics** | `ez_optimism_metrics*`, retention, stablecoin rollups, P2P, etc. | **Analytics/metrics layer** — rebuild on top of decoded events + seeds using shared macros. |
-| **Cross-chain** | `fact_optimism_l1_data_cost` | **Superseded** — nextgen has per-tx `l1_fee` natively. |
-| **Wallet dimensions** | `dim_optimism_wallet_*` | Separate modeling concern (heuristic-based classification). |
-
-### Dependency chain for metrics parity
-
-```
-Gold events/traces (COMPLETE)
-  └→ Decoded events layer (PLANNED — blocked on unified layer fix)
-       ├→ Token transfers (stablecoin, ERC-20, native)
-       ├→ Bridge events
-       ├→ DEX swap events
-       ├→ Mints/burns
-       └→ Revenue vault transfers
-            └→ Analytics/metrics layer
-                 ├→ ez_optimism_metrics (master)
-                 ├→ Stablecoin metrics
-                 ├→ Supply metrics (+ seed CSVs)
-                 └→ All other ez_* models
-```
-
-The bottleneck is the **decoded events layer**, not the core pipeline.
-
----
-
-## Seeds Validation
-
-| Seed | Status |
-|------|--------|
-| `chains_seed.csv` | PASS — `optimism,evm,eip155,10,...,layer-2,...,op-stack,ethereum` |
-| `protocol_contracts_seed.csv` | PASS — 14 contracts (stablecoins, WETH, OP token, canonical bridge) |
-| `protocols_seed.csv` | PASS — All 13 protocol codes verified present |
-| `dbt_project.yml` | PASS — `enabled: true`, `fact_types: [blocks, events, traces, transactions]` |
+Legacy model queries Ethereum L1 txns to 6 batch poster contracts. Nextgen has per-tx `l1_fee` natively from receipts. **Improvement over legacy** (per-tx precision vs aggregate approximation).
 
 ---
 
@@ -238,6 +376,21 @@ Optimism has a unique **genesis transfer** pattern (similar to Ethereum's genesi
 
 ---
 
+## Issues Found
+
+| Sev | Issue | Details | Status |
+|-----|-------|---------|--------|
+| P2 (Doc) | Bronze blocks schema.yml has 11 phantom columns | `network`, `mix_hash`, `blob_gas_used`, `excess_blob_gas`, `difficulty`, `sha3_uncles`, `uncle_blocks`, `parent_beacon_block_root`, `withdrawals`, `withdrawals_root`, `total_difficulty` listed as top-level but packed into `additional_chain_metadata` in SQL. SQL outputs 27 columns; schema.yml documents 38. | Open |
+| P2 (Doc) | Bronze blocks `additional_chain_metadata` description says "NULL" | Model packs `blobs` + `consensus` domains but schema.yml line says "NULL for Optimism - no chain-specific block fields". Should describe the 2-domain structure. | Open |
+| P2 (Doc) | Gold blocks `additional_chain_metadata` description says "NULL" | Same issue -- VARIANT passes through from Bronze with data but description says NULL. | Open |
+| P2 (Info) | Transactions hash field count inconsistency vs Base | Optimism hash has 18 fields; Base has 23. Optimism omits `l1_fee_scalar`, `l1_base_fee_scalar`, `l1_blob_base_fee`, `l1_blob_base_fee_scalar`, `mint`, `source_hash` from hash. Changes to these fields won't trigger incremental updates. Part of global hash audit (tracked in validation log). | Open |
+| ~~P2 (Doc)~~ | Gold transactions `l1_fee` comment imprecision | **Resolved 2026-02-19**: `l1_fee` dropped as promoted column. Gold passes through `additional_chain_metadata` VARIANT. | Resolved |
+| ~~P2 (Doc)~~ | Gold transactions schema.yml `l1_fee` description | **Resolved 2026-02-19**: Column removed from Gold schema. | Resolved |
+| ~~P2 (Doc)~~ | 4 stale `override_decoded_log` references in schema.yml | **Resolved**: No override references remain in any model or schema.yml file. | Resolved |
+| ~~P2 (Doc)~~ | Bronze transactions `additional_chain_metadata` schema.yml flat prefix | **Resolved**: Description now correctly documents domain structure. | Resolved |
+
+---
+
 ## Verdict
 
-**PASS.** Optimism is the canonical Flipside OP Stack L2 reference implementation. Clean architecture with proper `additional_chain_metadata` domain packing for both L1 settlement data and L1→L2 deposit data. Genesis transfer models correctly use the VARIANT `decoded_event_data` domain (replacing old `override_decoded_log` columns). Only P2 documentation items flagged. No data gaps in core pipeline — `l1_fee` is natively available from receipts (improvement over legacy's Ethereum L1 observation approach).
+**PASS.** Optimism is the canonical Flipside OP Stack L2 reference implementation. Clean architecture with proper `additional_chain_metadata` domain packing for both L1 settlement data (9 fields) and L1-to-L2 deposit data (4 fields). Genesis transfer models correctly use the VARIANT `decoded_event_data` domain (replacing old `override_decoded_log` columns). Bronze blocks correctly pack `blobs` + `consensus` domains matching the Base reference. All Gold models use `gold_columns()` macro with correct column counts (24/26/27/34). Only P2 documentation items remain: Bronze/Gold blocks schema.yml `additional_chain_metadata` descriptions say "NULL" but model packs real data, and Bronze blocks schema.yml has 11 phantom columns from the pre-refactor schema. No data gaps in core pipeline -- `l1_fee` is natively available from receipts (improvement over legacy's Ethereum L1 observation approach).

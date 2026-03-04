@@ -41,15 +41,18 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Optimism
 
 **Report:** [`optimism_migration_validation_report.md`](optimism_migration_validation_report.md)
-**Status:** PASS
+**Status:** PASS (re-validated 2026-03-04)
 
 | Sev | Issue |
 |-----|-------|
-| P2 (Info) | **No true data gaps.** All ~40 staging + 25 projects legacy models traced — all derivations. Only genesis stablecoin transfers (already stitched in Silver) were a true gap. Bottleneck for metrics parity is decoded events layer. |
-| P2 (Doc) | Gold transactions comment says "NULL for L1 chains" — should note also NULL for Arbitrum Nitro/Linea ZK L2s. **Fixed.** |
-| P2 (Doc) | 4 stale `override_decoded_log` references in RAW/Bronze schema.yml. **Fixed.** |
-| P2 (Doc) | Bronze `additional_chain_metadata` schema.yml used flat `l1.` prefix instead of domain structure. **Fixed.** |
+| P2 (Doc) | **Bronze blocks schema.yml has 11 phantom columns.** `network`, `mix_hash`, `blob_gas_used`, `excess_blob_gas`, `difficulty`, `sha3_uncles`, `uncle_blocks`, `parent_beacon_block_root`, `withdrawals`, `withdrawals_root`, `total_difficulty` listed as top-level but packed into `additional_chain_metadata` VARIANT. SQL outputs 27 columns; schema.yml documents 38. |
+| P2 (Doc) | **Bronze + Gold blocks `additional_chain_metadata` description says "NULL".** Model packs `blobs` + `consensus` domains but descriptions say "NULL for Optimism - no chain-specific block fields". |
+| P2 (Info) | **Transactions hash field count inconsistency vs Base.** Optimism hash has 18 fields; Base has 23. Optimism omits `l1_fee_scalar`, `l1_base_fee_scalar`, `l1_blob_base_fee`, `l1_blob_base_fee_scalar`, `mint`, `source_hash`. Part of global hash audit (tracked in Global Issues). |
+| P2 (Info) | **No true data gaps.** All ~55 legacy models traced — all derivations. Genesis stablecoin transfers already stitched in Silver. Bottleneck for metrics parity is decoded events layer. |
 | P2 (Info) | Legacy `fact_optimism_l1_data_cost.sql` **superseded** — nextgen has per-tx `l1_fee` natively from OP Stack receipts. |
+| ~~P2 (Doc)~~ | Gold transactions comment says "NULL for L1 chains" — should note also NULL for Arbitrum Nitro/Linea ZK L2s. **Fixed.** |
+| ~~P2 (Doc)~~ | 4 stale `override_decoded_log` references in RAW/Bronze schema.yml. **Fixed.** |
+| ~~P2 (Doc)~~ | Bronze `additional_chain_metadata` schema.yml used flat `l1.` prefix instead of domain structure. **Fixed.** |
 
 ## Berachain
 

@@ -10,6 +10,13 @@ models:
       merge_exclude_columns: ["block_number", "ingested_at"]
       database: BRONZE
       schema: OPTIMISM
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_optimism_blocks')
+          name: bronze_blocks_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_optimism_blocks')
+          name: bronze_blocks_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -23,9 +30,6 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "Network identifier within the blockchain (e.g., 'mainnet', 'testnet')"
-        data_type: varchar(16)
       - name: transaction_count
         description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
@@ -34,9 +38,6 @@ models:
         data_type: number(38,0)
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: mix_hash
-        description: "256-bit hash used in consensus process"
         data_type: varchar(16777216)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
@@ -53,21 +54,6 @@ models:
       - name: base_fee_per_gas
         description: "Base fee per gas unit in wei (EIP-1559)"
         data_type: number(38,0)
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions - typically NULL for OPTIMISM"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas above target - typically NULL for OPTIMISM"
-        data_type: number(38,0)
-      - name: difficulty
-        description: "Mining difficulty at block production time"
-        data_type: number(38,0)
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list"
-        data_type: varchar(16777216)
-      - name: uncle_blocks
-        description: "Array of uncle block headers"
-        data_type: variant
       - name: nonce
         description: "Proof-of-Authority nonce value for OPTIMISM consensus"
         data_type: number(38,0)
@@ -83,24 +69,15 @@ models:
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
         data_type: varchar(16777216)
-      - name: parent_beacon_block_root
-        description: "Typically NULL for OPTIMISM (no Beacon Chain)"
-        data_type: varchar(16777216)
-      - name: withdrawals
-        description: "Typically NULL for OPTIMISM (no staking withdrawals)"
-        data_type: variant
-      - name: withdrawals_root
-        description: "Typically NULL for OPTIMISM (no staking withdrawals)"
-        data_type: varchar(16777216)
-      - name: total_difficulty
-        description: "Cumulative difficulty of the chain up to this block"
-        data_type: number(38,0)
       - name: source_unique_id
         description: "Unique identifier from the source system (Flipside fact_blocks_id)"
         data_type: varchar(32)
       - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata (NULL for Optimism - no chain-specific block fields)"
+        description: "VARIANT containing non-universal block fields packed into two domains: blobs (blob_gas_used, excess_blob_gas) and consensus (difficulty, total_difficulty, mix_hash, sha3_uncles, uncle_blocks, parent_beacon_block_root, withdrawals, withdrawals_root)"
         data_type: variant
+      - name: block_burn
+        description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
+        data_type: number(38,0)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -110,9 +87,6 @@ models:
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
         data_type: varchar(16777216)
-      - name: block_burn
-        description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
-        data_type: number(38,0)
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
@@ -135,6 +109,13 @@ models:
       merge_exclude_columns: ["transaction_hash", "ingested_at"]
       database: BRONZE
       schema: OPTIMISM
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_optimism_transactions')
+          name: bronze_transactions_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_optimism_transactions')
+          name: bronze_transactions_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -260,6 +241,13 @@ models:
       merge_exclude_columns: ["transaction_hash", "event_index", "ingested_at"]
       database: BRONZE
       schema: OPTIMISM
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_optimism_events')
+          name: bronze_events_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_optimism_events')
+          name: bronze_events_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -727,6 +715,13 @@ models:
       merge_exclude_columns: ["transaction_hash", "trace_index", "ingested_at"]
       database: BRONZE
       schema: OPTIMISM
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('raw_optimism_traces')
+          name: bronze_traces_rowcount_matches_raw
+      - timestamp_range_match:
+          upstream_model: ref('raw_optimism_traces')
+          name: bronze_traces_timestamp_range_matches_raw
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
