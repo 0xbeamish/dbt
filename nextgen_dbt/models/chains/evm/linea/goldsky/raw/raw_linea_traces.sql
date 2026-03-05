@@ -69,7 +69,13 @@ with source_data as (
 )
 select *
 from source_data
-where {{ build_date_cte_filter(
+-- Defensive: Goldsky sent 767K stub trace records for Linea (blocks 23.4M-23.6M, Sept 18-21 2025)
+-- containing only id + transaction_hash with all other fields NULL. Each stub had a matching
+-- complete record with the same id. This was observed for Linea only (no other Goldsky chain affected).
+-- Filter ensures stubs don't enter the pipeline, especially on --full-refresh where the date
+-- filter becomes 1=1 and can't implicitly exclude NULLs.
+where block_timestamp is not null
+    and {{ build_date_cte_filter(
     date_column='block_timestamp',
     lookback_days=lookback_days
 ) }}
