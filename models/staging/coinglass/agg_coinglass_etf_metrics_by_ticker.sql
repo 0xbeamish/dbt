@@ -57,6 +57,9 @@ with prices as (
 -- Blend: flow data for flows, history_by_issuer for holdings/AUM
 -- IMPORTANT: etf_flows must always come from flow_history (actual investor flows).
 -- net_assets_change_24h_usd includes price appreciation, not just flows.
+-- Keep issuer and flow holdings SEPARATE so issuer data can be forward-filled
+-- independently. Some tickers have very sparse issuer data (e.g. FBTC: 3 days
+-- in 2026), causing sawtooth AUM jumps when coalesced directly with flow data.
 , combined as (
     select
         coalesce(h.date, f.date) as date
@@ -66,10 +69,11 @@ with prices as (
         , f.flow_native as etf_flows_native
         , f.flow_usd as etf_flows
         , f.cumulative_flow_usd as etf_cumulative_flow
-        -- Holdings: prefer history_by_issuer (direct issuer-reported holdings)
-        , coalesce(h.holdings_native, f.cumulative_holdings_native) as etf_aum_native
-        -- Raw AUM: use net_assets from history if available, else holdings * price
-        , coalesce(h.net_assets_usd, f.cumulative_holdings_native * f.flow_price_usd) as raw_etf_aum
+        -- Keep issuer and flow holdings separate for independent forward-fill
+        , h.holdings_native as issuer_holdings_native
+        , h.net_assets_usd as issuer_aum_usd
+        , f.cumulative_holdings_native as flow_holdings_native
+        , f.flow_price_usd
         -- Premium/discount to NAV (API returns %, convert to decimal: 1% = 0.01)
         , h.premium_discount_percent / 100 as etf_premium_discount_to_nav
         -- Volume: daily trading volume in USD
@@ -98,6 +102,9 @@ with prices as (
 )
 
 -- Forward-fill holdings on non-trading days
+-- Issuer holdings are forward-filled independently so sparse issuer data
+-- (e.g. FBTC with only 3 reports in 2026) carries forward correctly instead
+-- of falling back to divergent flow-based cumulative holdings.
 , with_forward_fill as (
     select
         ds.date
@@ -106,17 +113,26 @@ with prices as (
         , combined.etf_flows_native
         , combined.etf_flows
         , combined.etf_cumulative_flow
-        -- Forward-fill native holdings from last trading day
+        -- Forward-fill issuer-reported native holdings independently
+        , last_value(combined.issuer_holdings_native ignore nulls) over (
+            partition by ds.asset, ds.ticker
+            order by ds.date
+            rows between unbounded preceding and current row
+        ) as ff_issuer_holdings_native
+        -- Keep raw issuer AUM (only valid on exact reporting days, not forward-filled
+        -- because the USD value would go stale as prices change)
+        , combined.issuer_aum_usd
+        -- Forward-fill flow-based holdings for non-trading days
         , coalesce(
-            combined.etf_aum_native,
-            last_value(combined.etf_aum_native ignore nulls) over (
+            combined.flow_holdings_native,
+            last_value(combined.flow_holdings_native ignore nulls) over (
                 partition by ds.asset, ds.ticker
                 order by ds.date
                 rows between unbounded preceding and current row
             )
-        ) as etf_aum_native
+        ) as ff_flow_holdings_native
+        , combined.flow_price_usd
         , prices.price_usd
-        , combined.raw_etf_aum
         -- Forward-fill premium/discount from last trading day
         , coalesce(
             combined.etf_premium_discount_to_nav,
@@ -144,9 +160,17 @@ select
     , etf_flows_native
     , etf_flows
     , etf_cumulative_flow
-    , etf_aum_native
-    -- On trading days use reported AUM, on non-trading days use forward-filled holdings * daily price
-    , coalesce(raw_etf_aum, etf_aum_native * price_usd) as etf_aum
+    -- Prefer forward-filled issuer holdings, fall back to flow-based
+    , coalesce(ff_issuer_holdings_native, ff_flow_holdings_native) as etf_aum_native
+    -- AUM: prefer issuer AUM on exact reporting days, else best holdings * daily price
+    -- 1. Issuer reporting day: use net_assets_usd (exact NAV from issuer)
+    -- 2. Between reports: forward-filled issuer holdings * daily price
+    -- 3. No issuer data: flow-based holdings * daily price
+    , coalesce(
+        issuer_aum_usd,
+        ff_issuer_holdings_native * price_usd,
+        ff_flow_holdings_native * price_usd
+    ) as etf_aum
     , etf_premium_discount_to_nav
     , etf_spot_volume
 from with_forward_fill
