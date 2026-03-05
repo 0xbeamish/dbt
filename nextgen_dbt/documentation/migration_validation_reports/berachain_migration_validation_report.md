@@ -2,10 +2,10 @@
 
 **Chain:** Berachain (L1, PoL consensus)
 **Provider:** Goldsky
-**PR:** #3079 (`akhil/nextgen-god-branch`)
-**Validated:** 2026-02-18 (re-validated for `additional_chain_metadata` refactor)
-**Prior validation:** 2026-02-03 (initial), 2026-02-10 (re-validation), 2026-02-11 (override columns)
-**Status:** PASS (validation) · DISABLED (models `enabled: false` — not yet deployed to production)
+**PR:** #3215 (`feat/enable-berachain`) — enablement PR; models from #3079
+**Validated:** 2026-03-04 (re-validated for enablement PR #3215, merged with main)
+**Prior validation:** 2026-02-03 (initial), 2026-02-10, 2026-02-11, 2026-02-18
+**Status:** PASS — models `enabled: true` in `dbt_project.yml`; `enabled: false` in `evm_chains_config` (unified model)
 
 ---
 
@@ -16,12 +16,12 @@
 | 0 | Orientation | PASS | Goldsky L1, 4 layers (RAW/Bronze/Silver/Gold), 3 fact types (no traces) |
 | 1 | Legacy Completeness & Data Gaps | PASS | 3 core models migrated (blocks new); 5 specialty models traced — all derivations, no true data gaps |
 | 2 | RAW Layer | PASS | No forbidden patterns (no `null::`, `lower()`, `::date as`, `md5`) |
-| 3 | Bronze Layer | PASS | `additional_chain_metadata` correctly packs `l1_settlement_data` + `blobs` on transactions; `null` on blocks/events |
+| 3 | Bronze Layer | PASS | `additional_chain_metadata` correctly packs `l1_settlement_data` + `blobs` on transactions; `consensus` + `blobs` on blocks; `null` on events |
 | 4 | Silver Layer | PASS | Blocks/txns deprecated; events ACTIVE for tx address enrichment (Goldsky limitation) |
-| 5 | Gold Layer | PASS | 24-column transactions, correct `l1_fee` extraction, all configs correct |
+| 5 | Gold Layer | PASS | 24-column transactions via `gold_columns()` macro, `additional_chain_metadata` VARIANT passthrough, all configs correct |
 | 6 | Schema.yml | PASS | Bronze transactions `additional_chain_metadata` column docs added |
-| 7 | Project Config | PASS | Enabled, 3 fact types (no traces), seeds correct |
-| 8 | Cross-Chain | PASS (P2 info) | Story Goldsky L1 omits `l1_settlement_data` domain — Berachain includes it (more explicit) |
+| 7 | Project Config | PASS | `dbt_project.yml` `enabled: true`, `evm_chains_config` `fact_types: [blocks, events, transactions]`, seeds correct |
+| 8 | Cross-Chain | PASS | Story Goldsky L1 pattern matches (both pack `l1_settlement_data` + `blobs` per convention) |
 
 ---
 
@@ -46,11 +46,15 @@ object_construct_keep_null(
 )
 ```
 
-Note: Story (the other Goldsky L1 reference) omits `l1_settlement_data` and only packs `blobs`. Both approaches produce correct NULL at Gold extraction. Berachain's is more explicit/defensive.
+Per convention (pack if key exists in parquet), all Goldsky chains now pack `l1_settlement_data` + `blobs`. Story updated to match.
 
-### Bronze Blocks / Events — `null::variant`
+### Bronze Blocks — `consensus` + `blobs`
 
-Correct. No chain-specific metadata for these fact types.
+Correct. Packs `difficulty`, `sha3_uncles`, `withdrawals`, `withdrawals_root` into `consensus` domain, and `blob_gas_used`, `excess_blob_gas` into `blobs` domain.
+
+### Bronze Events — `null::variant`
+
+Correct. No chain-specific metadata for events.
 
 ### Hash Validation
 
@@ -79,25 +83,28 @@ Silver events correctly:
 
 ## Gold Layer — 24-Column Transaction Schema
 
-Verified column set matches expected standard:
+Verified column set matches `gold_schema.sql` (`gold_columns('evm', 'transactions')`):
 
 ```
-block_number, block_timestamp, block_date, transaction_hash,
+block_number, block_timestamp, block_date, transaction_hash,        -- Core (15)
 from_address, to_address, origin_function_signature, value,
 tx_fee, tx_succeeded, gas_used, effective_gas_price,
 transaction_index, chain, artemis_chain_id,
-tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas, value_precise_raw,
-l1_fee,           -- additional_chain_metadata:l1_settlement_data:l1_fee::float (NULL for L1)
-input_data,
-ingested_at, source_row_hash
+tx_type, gas_price, max_fee_per_gas, max_priority_fee_per_gas,      -- Extended (5)
+value_precise_raw,
+additional_chain_metadata,   -- VARIANT passthrough (l1_settlement_data + blobs domains)
+input_data,                  -- Calldata
+ingested_at, source_row_hash -- Operational (2)
 ```
+
+Consumers access L1 fee via: `additional_chain_metadata:l1_settlement_data:l1_fee::float` (NULL for Berachain L1).
 
 Gold configuration correct:
 - `cluster_by=["block_date"]`
 - `snowflake_warehouse='NEXTGEN_BERACHAIN_SMALL'`
 - `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BERACHAIN_SMALL', 'NEXTGEN_BERACHAIN_XL')]`
 
-Gold blocks passes through `additional_chain_metadata` (line 72). Gold events passes through (line 55).
+All Gold models use `gold_columns()` macro — blocks (26 cols), events (27 cols), transactions (24 cols). All pass through `additional_chain_metadata` VARIANT.
 
 ---
 
@@ -147,9 +154,10 @@ The bottleneck is the **decoded events layer**, not the core pipeline.
 
 | Sev | Issue | Details |
 |-----|-------|---------|
-| P2 (Doc) | Bronze transactions schema.yml missing `additional_chain_metadata` column docs | Events schema.yml documents it (line 106-107), but transactions — the model that actually packs `l1_settlement_data` + `blobs` domains — had no column-level documentation for this field. **Fixed.** |
-| P2 (Info) | Goldsky L1 `l1_settlement_data` packing inconsistency | Berachain packs all 5 L1 fee fields (as NULLs) into `l1_settlement_data`. Story omits the domain entirely. Both produce correct NULL at Gold. Berachain's approach is more defensive. |
+| ~~P2 (Doc)~~ | ~~Bronze transactions schema.yml missing `additional_chain_metadata` column docs~~ | **Fixed** (2026-02-18). |
+| ~~P2 (Info)~~ | ~~Goldsky L1 `l1_settlement_data` packing inconsistency~~ | **Resolved.** Convention established: pack if key exists in parquet. Story updated to match. All Goldsky L1 chains now consistent. |
 | P2 (Info) | No true data gaps | All 5 legacy specialty models are derivations of data already in Gold. No tack-in files, no genesis data. |
+| P2 (Doc) | Gold transactions column 21 stale in prior report | Listed `l1_fee` but `gold_schema.sql` outputs `additional_chain_metadata` (VARIANT). **Fixed** (2026-03-04). |
 
 ---
 
@@ -160,19 +168,20 @@ The bottleneck is the **decoded events layer**, not the core pipeline.
 | `chains_seed.csv` | PASS — `berachain,evm,eip155,80094,...,layer-1,...,berachain-bera` |
 | `protocol_contracts_seed.csv` | PASS — 6 contracts (BGT, WBERA, HONEY, USDC.e, WETH, WBTC) |
 | `protocols_seed.csv` | PASS — All 4 protocol codes verified present (`berachain`, `stargate`, `wrapped_eth`, `wbtc`) |
-| `dbt_project.yml` | PASS — `enabled: true`, `fact_types: [blocks, events, transactions]` (no traces) |
+| `dbt_project.yml` | PASS — `+enabled: true` (PR #3215); `evm_chains_config` `fact_types: [blocks, events, transactions]` (no traces) |
 
 ---
 
 ## Prior Validation History
 
-This report supersedes the 2026-02-03/02-10/02-11 validation. Key changes since:
-- Override columns (`has_override`, `override_event_type`, `override_decoded_log`) replaced by `additional_chain_metadata` pattern
-- Individual L1 fee columns in Bronze replaced by domain-packed VARIANT
-- No stale override column references found in current code
+- 2026-02-03: Initial validation
+- 2026-02-10: Re-validation
+- 2026-02-11: Override column audit
+- 2026-02-18: Re-validated for `additional_chain_metadata` refactor
+- 2026-03-04: Re-validated for enablement PR #3215. Fixed Gold column 21 (`l1_fee` → `additional_chain_metadata`). Updated Bronze blocks metadata assessment (packs `consensus` + `blobs`, not null). All Goldsky L1 `l1_settlement_data` inconsistency resolved.
 
 ---
 
 ## Verdict
 
-**PASS.** Clean Goldsky L1 implementation with proper `additional_chain_metadata` domain packing. Berachain goes further than Story (the other Goldsky L1) by explicitly packing `l1_settlement_data` with NULL values for schema consistency — a defensive choice. Silver events correctly enriches with tx addresses via LEFT JOIN (Goldsky limitation). All legacy models are derivations with no true data gaps. Only P2 documentation items flagged.
+**PASS.** Clean Goldsky L1 implementation with proper `additional_chain_metadata` domain packing. All Goldsky chains now consistently pack `l1_settlement_data` + `blobs` per convention (pack if key exists in upstream parquet). Silver events correctly enriches with tx addresses via LEFT JOIN (Goldsky limitation). All Gold models use `gold_columns()` macro for schema consistency. All legacy models are derivations with no true data gaps. Ready for Dagster deployment (PR #3215).

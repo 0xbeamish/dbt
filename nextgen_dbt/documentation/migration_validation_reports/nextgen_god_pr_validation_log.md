@@ -57,13 +57,14 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Berachain
 
 **Report:** [`berachain_migration_validation_report.md`](berachain_migration_validation_report.md)
-**Status:** PASS (validation) · DISABLED (models `enabled: false` — not yet deployed to production)
+**Status:** PASS — `enabled: true` (PR #3215); `evm_chains_config` `enabled: false` (unified model)
 
 | Sev | Issue |
 |-----|-------|
 | P2 (Info) | **No true data gaps.** All 5 legacy specialty models (decoded events, token transfers, DEX volumes, metrics, supply) are derivations of data already in Gold. No tack-in files, no genesis data. |
-| P2 (Doc) | Bronze transactions schema.yml missing `additional_chain_metadata` column documentation (events has it). **Fixed.** |
-| ~~P2 (Info)~~ | ~~**Goldsky L1 `l1_settlement_data` inconsistency.**~~ Resolved. Convention established: pack if key exists in parquet. Berachain correctly packs; Story updated to match. All Goldsky L1 chains now consistent. |
+| ~~P2 (Doc)~~ | ~~Bronze transactions schema.yml missing `additional_chain_metadata` column documentation.~~ **Fixed.** |
+| ~~P2 (Doc)~~ | ~~Gold transactions column 21 listed `l1_fee` in report.~~ `gold_schema.sql` outputs `additional_chain_metadata` (VARIANT). **Fixed** (2026-03-04). |
+| ~~P2 (Info)~~ | ~~**Goldsky L1 `l1_settlement_data` inconsistency.**~~ Resolved. Convention established: pack if key exists in parquet. All Goldsky L1 chains now consistent. |
 
 ## Avalanche
 

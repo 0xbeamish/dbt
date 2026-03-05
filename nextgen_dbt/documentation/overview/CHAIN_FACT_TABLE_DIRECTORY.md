@@ -48,7 +48,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | sonic | traces | Dune | `ZKSYNC_DUNE.SONIC.TRACES` | 7.4B | SMALL | XL | block_date | Active |
 | worldchain | events | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_LOGS_PARQUET` | 7.0B | SMALL | XL | block_date | Active |
 | arbitrum | events | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 6.9B | MEDIUM | 2XL | block_date | Active |
-| berachain | events | Goldsky | `LANDING_DB...RAW_BERACHAIN_LOGS_PARQUET` | 6.8B | SMALL | XL | block_date | Disabled |
+| berachain | events | Goldsky | `LANDING_DB...RAW_BERACHAIN_LOGS_PARQUET` | 6.8B | SMALL | XL | block_date | Active |
 | optimism | events | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 6.7B | SMALL | XL | block_date | Active |
 | polygon | transactions | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 6.6B | SMALL | XL | block_date | Active |
 | ethereum | events | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 6.4B | SMALL | XL | block_date | Active |
@@ -67,7 +67,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | linea | events | Goldsky | `LANDING_DB...RAW_LINEA_LOGS_PARQUET` | 1.5B | SMALL | XL | block_date | Active |
 | abstract | events | Goldsky | `LANDING_DB...RAW_ABSTRACT_LOGS_PARQUET` | 1.2B | SMALL | XL | block_date | Active |
 | sonic | events | Dune | `ZKSYNC_DUNE.SONIC.LOGS` | 1.2B | SMALL | XL | block_date | Active |
-| berachain | transactions | Goldsky | `LANDING_DB...RAW_BERACHAIN_TRANSACTIONS_PARQUET` | 1.2B | SMALL | XL | block_date | Disabled |
+| berachain | transactions | Goldsky | `LANDING_DB...RAW_BERACHAIN_TRANSACTIONS_PARQUET` | 1.2B | SMALL | XL | block_date | Active |
 | celo | transactions | Goldsky | `LANDING_DB...RAW_CELO_TRANSACTIONS_PARQUET` | 1.2B | SMALL | XL | block_date | Active |
 | soneium | events | Goldsky | `LANDING_DB...RAW_SONEIUM_LOGS_PARQUET` | 1.1B | SMALL | XL | block_date | Active |
 | avalanche | transactions | Flipside | `AVALANCHE_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 1.1B | SMALL | XL | block_date | Active |
@@ -99,7 +99,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | bsc | blocks | Flipside | `BSC_FLIPSIDE.CORE.FACT_BLOCKS` | 84.3M | SMALL | XL | block_date | Active |
 | polygon | blocks | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_BLOCKS` | 83.7M | SMALL | XL | block_date | Active |
 | avalanche | blocks | Flipside | `AVALANCHE_FLIPSIDE.CORE.FACT_BLOCKS` | 79.4M | SMALL | XL | block_date | Active |
-| berachain | blocks | Goldsky | `LANDING_DB...RAW_BERACHAIN_BLOCKS_PARQUET` | 78.4M | SMALL | XL | block_date | Disabled |
+| berachain | blocks | Goldsky | `LANDING_DB...RAW_BERACHAIN_BLOCKS_PARQUET` | 78.4M | SMALL | XL | block_date | Active |
 | celo | blocks | Goldsky | `LANDING_DB...RAW_CELO_BLOCKS_PARQUET` | 66.3M | SMALL | XL | block_date | Active |
 | sonic | blocks | Dune | `ZKSYNC_DUNE.SONIC.BLOCKS` | 64.2M | SMALL | XL | block_date | Active |
 | monad | blocks | Dune | `ZKSYNC_DUNE.MONAD.BLOCKS` | 58.7M | SMALL | XL | block_date | Active |
@@ -135,6 +135,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | **arbitrum** | Yes | Yes | Active |
 | **avalanche** | Yes | Yes | Active |
 | **base** | Yes | Yes | Active |
+| **berachain** | Yes | Yes | Active |
 | **bsc** | Yes | Yes | Active |
 | **celo** | Yes | Yes | Active |
 | **codex** | Yes | Yes | Active |

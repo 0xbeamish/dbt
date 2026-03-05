@@ -106,13 +106,95 @@ models:
       schema: BERACHAIN
     columns:
       - name: transaction_hash
+        description: "Unique transaction hash from Goldsky parquet"
+        data_type: varchar(16777216)
         tests:
           - not_null:
               name: raw_transactions_tx_hash_not_null
+      - name: nonce
+        description: "Sender account nonce as string from Goldsky parquet"
+        data_type: varchar(16777216)
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+        data_type: varchar(16777216)
+      - name: block_number
+        description: "Block number containing this transaction"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Transaction sender address (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Transaction recipient address (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Transaction value as string from Goldsky parquet (may be large numbers)"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas limit set by sender as string"
+        data_type: varchar(16777216)
+      - name: gas_price
+        description: "Gas price as string from Goldsky parquet"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Transaction input data (calldata)"
+        data_type: varchar(16777216)
+      - name: max_fee_per_gas
+        description: "EIP-1559 max fee per gas as string (may be empty string)"
+        data_type: varchar(16777216)
+      - name: max_priority_fee_per_gas
+        description: "EIP-1559 max priority fee per gas as string (may be empty string)"
+        data_type: varchar(16777216)
+      - name: transaction_type
+        description: "Transaction envelope type as string from Goldsky parquet"
+        data_type: varchar(16777216)
       - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
+        data_type: timestamp_ntz
         tests:
           - not_null:
               name: raw_transactions_block_timestamp_not_null
+      - name: receipt_cumulative_gas_used
+        description: "Cumulative gas used up to this transaction in the block (string)"
+        data_type: varchar(16777216)
+      - name: receipt_gas_used
+        description: "Gas used by this transaction (from receipt, string)"
+        data_type: varchar(16777216)
+      - name: receipt_status
+        description: "Transaction success status from receipt (1=success, 0=failure)"
+        data_type: varchar(16777216)
+      - name: receipt_effective_gas_price
+        description: "Actual gas price paid from receipt (string)"
+        data_type: varchar(16777216)
+      - name: max_fee_per_blob_gas
+        description: "EIP-4844 max fee per blob gas as string (may be empty)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_fee
+        description: "L1 data posting fee from receipt (always NULL for Berachain L1)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_gas_used
+        description: "L1 gas used from receipt (always NULL for Berachain L1)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_gas_price
+        description: "L1 gas price from receipt (always NULL for Berachain L1)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_fee_scalar
+        description: "L1 fee scalar from receipt (always NULL for Berachain L1)"
+        data_type: varchar(16777216)
+      - name: receipt_l1_blob_base_fee
+        description: "L1 blob base fee from receipt (always NULL for Berachain L1)"
+        data_type: varchar(16777216)
+      - name: id
+        description: "Goldsky-assigned unique identifier for the parquet row"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
 
   - name: raw_berachain_events
     description: "RAW layer for Berachain events - extracted from Goldsky parquet source"
@@ -121,11 +203,45 @@ models:
       database: RAW
       schema: BERACHAIN
     columns:
-      - name: transaction_hash
-        tests:
-          - not_null:
-              name: raw_events_tx_hash_not_null
+      - name: block_hash
+        description: "Hash of the block containing this event"
+        data_type: varchar(16777216)
+      - name: block_number
+        description: "Block number containing this event"
+        data_type: number(38,0)
       - name: block_timestamp
+        description: "UTC timestamp when the block was produced"
+        data_type: timestamp_ntz
         tests:
           - not_null:
               name: raw_events_block_timestamp_not_null
+      - name: contract_address
+        description: "Smart contract address that emitted this event (not lowercased in RAW)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: id
+        description: "Goldsky-assigned unique identifier for the parquet row"
+        data_type: varchar(16777216)
+      - name: log_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+        data_type: number(38,0)
+      - name: topics
+        description: "Comma-separated list of indexed event parameter hashes from Goldsky parquet"
+        data_type: varchar(16777216)
+      - name: transaction_hash
+        description: "Hash of the transaction that emitted this event"
+        data_type: varchar(16777216)
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+        data_type: number(38,0)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz

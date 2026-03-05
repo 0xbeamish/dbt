@@ -35,12 +35,9 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      - name: network
-        description: "NULL - not provided by Goldsky"
-        data_type: varchar(7)
-      - name: tx_count
+      - name: transaction_count
         description: "Number of transactions included in the block"
-        data_type: number(18,0)
+        data_type: number(38,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
@@ -80,6 +77,12 @@ models:
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (native token burned in block)"
         data_type: number(38,0)
+      - name: additional_chain_metadata
+        description: >
+          VARIANT containing non-universal block fields packed by domain.
+          Berachain packs: consensus (difficulty, sha3_uncles, withdrawals, withdrawals_root),
+          blobs (blob_gas_used, excess_blob_gas).
+        data_type: variant
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
