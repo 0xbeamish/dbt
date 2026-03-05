@@ -1,12 +1,9 @@
 {{
     config(
-        materialized="incremental",
-        unique_key=["unique_id"],
-        incremental_strategy="merge",
-        cluster_by=["cik", "event_date"],
+        materialized="table",
         database="GOLD",
         schema="EQUITIES",
-        warehouse="EQUITIES_L",
+        snowflake_warehouse="EQUITIES_L",
         tags=["nextgen_equities", "ai_agent_enabled"]
     )
 }}
@@ -58,9 +55,7 @@ with transcripts as (
         ingested_at,
         updated_at
     from {{ ref('gold_capiq_transcripts') }}
-    {% if is_incremental() %}
-    where event_date >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
-    {% endif %}
+    where fiscal_period is not null
 ),
 
 filings as (
@@ -81,9 +76,6 @@ filings as (
         ingested_at,
         updated_at
     from {{ ref('gold_cybersyn_sec_filings') }}
-    {% if is_incremental() %}
-    where event_date >= dateadd(day, -{{ var('lookback_days', 30) }}, current_date())
-    {% endif %}
 ),
 
 unified as (
@@ -92,13 +84,13 @@ unified as (
     select * from filings
 ),
 
--- Deduplicate rows with identical text chunks from the same source (saves API calls, keeps most recent)
+-- Deduplicate rows with identical text chunks within the same company/period/source
 deduped as (
     select *
     from unified
     qualify row_number() over (
-        partition by source_system, md5(text_chunk)
-        order by event_date desc, ingested_at desc
+        partition by source_system, cik, fiscal_period, context_tag, attribution_name, chunk_sequence, md5(coalesce(text_chunk, ''))
+        order by ingested_at desc
     ) = 1
 )
 
@@ -201,9 +193,3 @@ Text to analyze:
     updated_at
 
 from deduped
-
-{% if is_incremental() %}
-WHERE unique_id not in (
-    select unique_id from {{ this }}
-)
-{% endif %}
