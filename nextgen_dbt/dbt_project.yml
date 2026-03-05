@@ -280,9 +280,8 @@ models:
               +database: GOLD
               +schema: POLYGON
               +materialized: incremental
-        # Berachain via Goldsky — DISABLED: Models not yet deployed to production.
         berachain:
-          +enabled: false
+          +enabled: true
           +group: berachain
           goldsky:
             raw:
