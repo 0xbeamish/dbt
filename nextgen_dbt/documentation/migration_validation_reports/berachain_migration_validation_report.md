@@ -3,8 +3,8 @@
 **Chain:** Berachain (L1, PoL consensus)
 **Provider:** Goldsky
 **PR:** #3215 (`feat/enable-berachain`) — enablement PR; models from #3079
-**Validated:** 2026-03-04 (re-validated for enablement PR #3215, merged with main)
-**Prior validation:** 2026-02-03 (initial), 2026-02-10, 2026-02-11, 2026-02-18
+**Validated:** 2026-03-05 (final re-validation on latest main, post-merge of #3215 + #3259)
+**Prior validation:** 2026-02-03 (initial), 2026-02-10, 2026-02-11, 2026-02-18, 2026-03-04
 **Status:** PASS — models `enabled: true` in `dbt_project.yml`; `enabled: false` in `evm_chains_config` (unified model)
 
 ---
@@ -179,6 +179,7 @@ The bottleneck is the **decoded events layer**, not the core pipeline.
 - 2026-02-11: Override column audit
 - 2026-02-18: Re-validated for `additional_chain_metadata` refactor
 - 2026-03-04: Re-validated for enablement PR #3215. Fixed Gold column 21 (`l1_fee` → `additional_chain_metadata`). Updated Bronze blocks metadata assessment (packs `consensus` + `blobs`, not null). All Goldsky L1 `l1_settlement_data` inconsistency resolved.
+- 2026-03-05: Final re-validation on latest main (post-merge of #3215 + #3259 schema/doc updates). All 8 phases PASS. No changes to model SQL since last validation. Schema.yml fully documented across all layers. Cross-chain comparison with Story confirms consistent `additional_chain_metadata` packing.
 
 ---
 

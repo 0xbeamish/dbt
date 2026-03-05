@@ -57,7 +57,7 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 ## Berachain
 
 **Report:** [`berachain_migration_validation_report.md`](berachain_migration_validation_report.md)
-**Status:** PASS — `enabled: true` (PR #3215); `evm_chains_config` `enabled: false` (unified model)
+**Status:** PASS — `enabled: true` (PR #3215, merged); final re-validation 2026-03-05 on latest main (post #3259)
 
 | Sev | Issue |
 |-----|-------|
