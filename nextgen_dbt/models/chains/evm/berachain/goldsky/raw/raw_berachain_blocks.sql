@@ -25,8 +25,8 @@
 -- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
 --
--- NOTE: Berachain parquet uses 'number' and 'hash' (not 'block_number', 'block_hash')
--- Aliased to block_number/block_hash for pipeline consistency (same as Ink blocks pattern)
+-- NOTE: Berachain parquet uses standard 'block_number' and 'block_hash' field names
+-- (unlike Ink/Unichain which use 'number'/'hash')
 
 
 -- Column order matches Goldsky parquet structure
@@ -37,9 +37,9 @@
 -- This avoids redundant JSON extraction and allows use of date_based_incremental_filter macro
 with source_data as (
     select
-        -- Core identifiers (parquet uses 'number' and 'hash', aliased for pipeline consistency)
-        parquet_raw:number::number(38,0) as block_number,
-        parquet_raw:hash::varchar(16777216) as block_hash,
+        -- Core identifiers (Berachain uses standard 'block_number'/'block_hash' field names)
+        parquet_raw:block_number::number(38,0) as block_number,
+        parquet_raw:block_hash::varchar(16777216) as block_hash,
         parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
         parquet_raw:id::varchar(16777216) as id,  -- Goldsky internal ID
         -- Block metadata
@@ -73,9 +73,11 @@ with source_data as (
 )
 select *
 from source_data
-where {{ build_date_cte_filter(
+-- Defensive: Goldsky can send stub rows with NULL block_timestamp (e.g., genesis block placeholder).
+-- On --full-refresh the date filter becomes 1=1, so stubs must be explicitly excluded.
+where block_timestamp is not null
+    and {{ build_date_cte_filter(
     date_column='block_timestamp',
     lookback_days=lookback_days
 ) }}
--- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 qualify row_number() over (partition by block_number order by block_timestamp desc) = 1
