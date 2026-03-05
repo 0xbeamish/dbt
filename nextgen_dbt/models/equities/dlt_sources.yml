@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: DLT_FINANCIAL_EXTRACTION
+    description: "Artemis extracted financial metrics from investor presentations"
+    database: DLT_LANDING
+    schema: raw_financial_extraction
+    tables:
+      - name: financial_metrics
+  - name: DLT_MEMO_SECTIONS
+    description: "Memo sections written by data-svc"
+    database: DLT_LANDING
+    schema: RAW_MEMO_SECTIONS
+    tables:
+      - name: CORE_MEMO_SECTIONS
+      
