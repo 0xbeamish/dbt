@@ -28,7 +28,10 @@
 with raw_l1_transactions as (
     select * from {{ ref("raw_celo_l1_transactions") }}
     {% if is_incremental() %}
-        where transaction_hash not in (select transaction_hash from {{ this }})
+        -- Static L1 data: RAW table filters block_number > 31056500 on incremental,
+        -- which prunes all partitions (L1 ends at that block). No new rows will exist.
+        -- No-op here avoids the expensive NOT IN scan against the full target table.
+        where 1 = 0
     {% endif %}
 ),
 

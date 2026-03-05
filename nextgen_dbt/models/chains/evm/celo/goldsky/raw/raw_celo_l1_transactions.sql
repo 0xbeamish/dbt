@@ -1,16 +1,25 @@
 {{ config(
     alias="fact_l1_transactions",
-    materialized="view",
+    materialized="incremental",
+    unique_key="transaction_hash",
+    incremental_strategy="merge",
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="CELO",
     group="celo"
 ) }}
 
--- RAW layer: View over historical Celo L1 transactions parquet (blocks < 31,056,500)
+-- RAW layer: Incremental table over historical Celo L1 transactions parquet (blocks < 31,056,500)
 -- Goldsky had data quality issues with gas_price/fee_currency in early versions
 -- This L1 backup parquet contains corrected transaction rows
--- Static data: materialized as view (same pattern as Ethereum genesis)
+--
+-- STATIC DATA: L1 blocks are immutable (pre-OP Stack migration at block 31,056,500).
+-- On incremental runs, WHERE 1=0 makes this a no-op — no source scan, no merge.
+-- Full-refresh loads all rows from the L1 backup parquet.
+-- Previously materialized as a view, which caused every downstream test to re-scan
+-- the full 827M-row parquet source (~24-60 min per test, ~2.6 hours total per run).
 --
 -- RAW layer rules:
 -- - No renames: Keep original field names from source
@@ -53,4 +62,9 @@ with source_data as (
 
 select *
 from source_data
+{% if is_incremental() %}
+    -- L1 chain ends at block 31,056,500 (Celo OP Stack migration, March 26 2025).
+    -- All source rows are below this cutoff, so this filter prunes every partition.
+    where block_number > 31056500
+{% endif %}
 qualify row_number() over (partition by transaction_hash order by block_timestamp desc) = 1
