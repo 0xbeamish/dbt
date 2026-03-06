@@ -562,7 +562,6 @@ models:
       - *non_sybil_users
       - *returning_users
       - *sybil_users
-      - *tvl
     tests:
       - not_null:
           column_name: date

@@ -117,7 +117,6 @@ select
     (dau - low_sleep_users) as high_sleep_users,
     sybil_users,
     (dau - sybil_users) as non_sybil_users,
-    tvl.tvl
 from agg_data
 left join
     new_users
@@ -133,7 +132,3 @@ left join
     monthly_users
     on equal_null(agg_data.app, monthly_users.app)
     and date_trunc('month', agg_data.raw_date) = monthly_users.month_date
-left join
-    {{ ref('fact_solana_application_tvl')}} as tvl
-    on equal_null(agg_data.app, tvl.app)
-    and agg_data.raw_date = tvl.date
