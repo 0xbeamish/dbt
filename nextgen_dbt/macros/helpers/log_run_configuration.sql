@@ -55,7 +55,7 @@
     {{ log("  lookback_days:  " ~ (explicit_lookback if explicit_lookback is not none else "not set"), info=true) }}
     {{ log("  full_refresh:   " ~ full_refresh_flag, info=true) }}
     {{ log("  debug_logging:  " ~ debug_logging, info=true) }}
-    {{ log("  override_wh:    " ~ (override_wh if override_wh is not none else "not set"), info=true) }}
+    {{ log("  override_warehouse: " ~ (override_wh if override_wh is not none else "not set"), info=true) }}
     {{ log("------------------------------------------------------------", info=true) }}
     {{ log("  Effective lookback: " ~ effective_lookback, info=true) }}
 
