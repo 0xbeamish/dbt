@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: silver_va_estimates
+    description: >
+      Silver layer: Visible Alpha consensus estimates.
+      Combines standardized (SD) and company-specific (CD) consensus data
+      from Visible Alpha into a unified schema compatible with Capital IQ estimates.
+    columns:
+      - name: unique_id
+        description: "MD5 hash of va_sd/va_cd prefix + vacompanyid + parameterid + period"
+        tests:
+          - unique
+          - not_null
+      - name: cik
+        description: "SEC CIK identifier (FK to company dimension)"
+        tests:
+          - not_null
+      - name: metric_standardized
+        description: "VA parameter name as-is (e.g., 'Total revenue', 'EPS Diluted')"
+        tests:
+          - not_null
+      - name: value_mean
+        description: "Consensus mean value (raw units, not scaled)"
+        tests:
+          - not_null
+      - name: data_source
+        description: "Always 'visible_alpha' for both SD and CD metrics"
+        tests:
+          - accepted_values:
+              values: ['visible_alpha']

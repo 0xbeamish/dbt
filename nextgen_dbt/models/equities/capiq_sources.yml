@@ -55,6 +55,7 @@ sources:
       - name: VASCALE
       - name: VAUNIT
       - name: VACONSENSUSSDLATEST
+      - name: VACONSENSUSCDLATEST
       # Segment tables
       - name: CIQSEGMENT
       - name: CIQSEGCOLLECTIONASRPTDDATA
