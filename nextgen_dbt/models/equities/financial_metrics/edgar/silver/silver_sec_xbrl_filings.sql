@@ -39,6 +39,8 @@
          d. Point-in-time statements (BS, SE): Q4 = FY value (copy, no subtraction)
          - Ratios/percentages (unit=pure) are not derived
       7. is_derived flag to distinguish derived values from as-reported
+         derivation_method classifies the calculation type (e.g. q4_flow_subtraction)
+         derivation_inputs captures the component values as VARIANT JSON for traceability
 
     Source: bronze_sec_xbrl_filings
 */
@@ -245,7 +247,9 @@ standardized as (
 reported as (
     select
         *,
-        false as is_derived
+        false as is_derived,
+        null::varchar as derivation_method,
+        null::variant as derivation_inputs
     from standardized
     where fiscal_period in ('FY', 'Q1', 'Q2', 'Q3', 'Q4')
     qualify row_number() over (
@@ -329,7 +333,12 @@ ytd_q2_derived as (
         ytd.is_amendment,
         ytd.source_system,
         ytd.ingested_at,
-        true as is_derived
+        true as is_derived,
+        'ytd_to_q2' as derivation_method,
+        object_construct(
+            'ytd_q2', ytd.value,
+            'q1', q1.value
+        ) as derivation_inputs
     from standardized ytd
     inner join ytd_pool q1
         on ytd.cik = q1.cik
@@ -404,7 +413,22 @@ ytd_q3_derived as (
         ytd.is_amendment,
         ytd.source_system,
         ytd.ingested_at,
-        true as is_derived
+        true as is_derived,
+        case
+            when ytd_q2.value is not null then 'ytd_to_q3'
+            else 'ytd_to_q3_fallback'
+        end as derivation_method,
+        case
+            when ytd_q2.value is not null then object_construct(
+                'ytd_q3', ytd.value,
+                'ytd_q2', ytd_q2.value
+            )
+            else object_construct(
+                'ytd_q3', ytd.value,
+                'q1', q1.value,
+                'q2', q2.value
+            )
+        end as derivation_inputs
     from standardized ytd
     left join ytd_pool ytd_q2
         on ytd.cik = ytd_q2.cik
@@ -566,7 +590,14 @@ q4_derived as (
         fy.is_amendment,
         fy.source_system,
         fy.ingested_at,
-        true as is_derived
+        true as is_derived,
+        'q4_flow_subtraction' as derivation_method,
+        object_construct(
+            'fy', fy.value,
+            'q1', qs.q1_value,
+            'q2', qs.q2_value,
+            'q3', qs.q3_value
+        ) as derivation_inputs
     from deduped fy
     inner join quarterly_sums qs
         on fy.cik = qs.cik
@@ -654,7 +685,15 @@ q4_waso_derived as (
         fy.is_amendment,
         fy.source_system,
         fy.ingested_at,
-        true as is_derived
+        true as is_derived,
+        'q4_waso_weighted' as derivation_method,
+        object_construct(
+            'formula', '4*fy - q1 - q2 - q3',
+            'fy', fy.value,
+            'q1', qs.q1_value,
+            'q2', qs.q2_value,
+            'q3', qs.q3_value
+        ) as derivation_inputs
     from deduped fy
     inner join waso_quarterly_sums qs
         on fy.cik = qs.cik
@@ -778,7 +817,14 @@ q4_eps_derived as (
         eps_fy.is_amendment,
         eps_fy.source_system,
         eps_fy.ingested_at,
-        true as is_derived
+        true as is_derived,
+        'q4_eps_division' as derivation_method,
+        object_construct(
+            'numerator_concept', ecm.numerator_concept_name,
+            'numerator_value', num.value,
+            'denominator_concept', ecm.denominator_concept_name,
+            'denominator_value', denom.value
+        ) as derivation_inputs
     from deduped eps_fy
     inner join eps_component_map ecm
         on eps_fy.concept_name = ecm.eps_concept_name
@@ -860,7 +906,11 @@ q4_bs_derived as (
         fy.is_amendment,
         fy.source_system,
         fy.ingested_at,
-        true as is_derived
+        true as is_derived,
+        'q4_point_in_time' as derivation_method,
+        object_construct(
+            'fy', fy.value
+        ) as derivation_inputs
     from deduped fy
     where fy.fiscal_period = 'FY'
       and fy.statement_type in ('BS', 'SE')
@@ -917,6 +967,8 @@ final as (
         balance,
         is_gaap,
         is_derived,
+        derivation_method,
+        derivation_inputs,
         is_amendment,
         form_type,
         primary_document_url,
