@@ -1,5 +1,15 @@
 models:
   - name: dexs_quote_assets
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - DATE_DAY
+            - CHAIN_NAME
+            - CHAIN_ID
+            - EXCHANGE_NAME
+            - QUOTE_ASSET
+          config:
+            where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
     columns:
       - name: DATE_DAY
         tests:
@@ -9,6 +19,10 @@ models:
       - name: CHAIN_NAME
         tests:
           - not_null:
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - accepted_values:
+              values: ['ethereum', 'base', 'arbitrum', 'bsc', 'solana']
               config:
                 where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: CHAIN_ID
@@ -24,6 +38,10 @@ models:
       - name: QUOTE_ASSET
         tests:
           - not_null:
+              config:
+                where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
+          - accepted_values:
+              values: ['USDT', 'Quote assets for USDT', 'USDC', 'WBTC', 'WETH', 'SOL', 'Other stablecoins', 'Other crypto']
               config:
                 where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: QUOTE_VOLUME_USD
