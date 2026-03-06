@@ -7,7 +7,7 @@ models:
       fact rows. One row per (filing, concept, context, statement role).
 
     config:
-      tags: ['equities', 'financial_metrics', 'edgar', 'bronze']
+      tags: ['nextgen_equities']
 
     columns:
       - name: fact_id
@@ -22,7 +22,7 @@ models:
       deduplication, YTD-to-standalone quarter conversion, and Q4/WASO/EPS derivation.
 
     config:
-      tags: ['equities', 'financial_metrics', 'edgar', 'silver']
+      tags: ['nextgen_equities']
 
     columns:
       - name: unique_id
@@ -38,11 +38,73 @@ models:
       promotion and final deduplication.
 
     config:
-      tags: ['equities', 'financial_metrics', 'edgar', 'gold']
+      tags: ['nextgen_equities']
 
     columns:
       - name: unique_id
         description: Unique row identifier (MD5 of source, cik, concept, fiscal_year, fiscal_period, statement_type, currency)
+        tests:
+          - unique
+          - not_null
+
+  - name: bronze_sec_xbrl_dimensional_facts
+    description: |
+      Bronze layer: dimensional XBRL facts with flattened dimension axes.
+      One row per (filing, concept, context, role, dimension_axis).
+      Covers Statement, Disclosure, Schedule, and Document categories.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: fact_id
+        description: Unique row identifier (MD5 of accession_number, concept, context_ref, dimension_axis)
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_sec_xbrl_dimensional_facts
+    description: |
+      Silver layer: standardized dimensional metrics with fiscal period
+      derivation and deduplication. No YTD/Q4 derivation in v1.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of edgar_dim, cik, concept, fiscal_year, fiscal_period, currency, dimension_axis, dimension_member or typed_member_value)
+        tests:
+          - unique
+          - not_null
+
+  - name: gold_sec_xbrl_dimensional_facts
+    description: |
+      Gold layer: dimensional financial metrics in EAV format with
+      frontend-friendly column names and dimension_hash for multi-dim grouping.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (same as silver unique_id)
+        tests:
+          - unique
+          - not_null
+
+  - name: gold_sec_xbrl_hypercube_structure
+    description: |
+      Gold layer: hypercube dimensional structure from definition linkbase.
+      Resolves the full chain from table→hypercube→axis→domain→member
+      for frontend discovery of available dimensional breakdowns per filing.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: structure_id
+        description: Unique row identifier (MD5 of accession_number, role_uri, table_concept, hypercube_concept, axis_concept, member_concept)
         tests:
           - unique
           - not_null
