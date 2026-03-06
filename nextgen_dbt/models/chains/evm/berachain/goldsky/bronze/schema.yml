@@ -25,7 +25,7 @@ models:
         tests:
           - relationships:
               to: ref('raw_berachain_blocks')
-              field: number
+              field: block_number
               name: bronze_blocks_fk_to_raw
       - name: block_hash
         description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
