@@ -43,7 +43,7 @@ with source_data as (
         token_address::varchar(16777216) as token_address,
         symbol::varchar(16777216) as symbol,
         name::varchar(16777216) as name,
-        source_value::number(38,0) as source_value,
+        try_to_number(source_value::varchar, 38, 0) as source_value,
         value::float as value,
         type::varchar(8) as type,
         transaction_info_result::varchar(16777216) as transaction_info_result,
