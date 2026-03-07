@@ -1,380 +1,232 @@
-{# --------------------------------------------------------------------------
-   dexs_quote_assets.sql
-   ---------------------------------------------------------------------------
-   Aggregates DEX swap volume by (date, chain, exchange, quote_asset) across
-   5 chains and 7 data sources. Used in the Tether delivery suite to provide
-   USDT market-share context on decentralized exchanges.
-
-   Upstream sources:
-     - Flipside ez_dex_swaps (Base, Ethereum, Arbitrum, BSC, Solana)
-         Pre-enriched DEX swap data with token symbols and USD pricing.
-         EVM columns: symbol_in, symbol_out, amount_in_usd, amount_out_usd
-         Solana columns: swap_from_symbol, swap_to_symbol, swap_from_amount_usd, swap_to_amount_usd
-         NOTE: Flipside leaves USD amounts NULL when it lacks a price for the
-         token (common for memecoins, new tokens, obscure LPs). NULL rates
-         range from ~38% (Ethereum) to ~66% (Solana) per side.
-     - fact_pumpswap_trades (ref)
-         Artemis-built Solana Pumpswap DEX trades. Same column pattern as
-         Solana Flipside but with decoded on-chain data + Flipside hourly prices.
-     - fact_pumpfun_trades_full_history (ref)
-         Artemis-built Solana Pump.fun bonding-curve trades (legacy + decoded).
-
-   Downstream consumers:
-     - Terminal table — consumed directly via Snowflake by the Tether data
-       team and Bloomberg integration. No downstream dbt refs.
-   -------------------------------------------------------------------------- #}
-
 {{
     config(
         materialized="incremental",
-        incremental_strategy="merge",
-        snowflake_warehouse="STANDARD_8D737A18",
+        snowflake_warehouse="ANALYTICS_XL",
         unique_key=["date_day", "chain_name", "chain_id", "exchange_name", "quote_asset"]
     )
 }}
 
-{# ---------------------------------------------------------------------------
-   Quote Asset Classification
-   ---------------------------------------------------------------------------
-   Classifies the "from" token into a quote-asset bucket. Priority order:
-     1. USDT — checked on BOTH sides (symbol_in AND symbol_out) to separate
-        "USDT is the quote" vs "what quote assets are used to buy/sell USDT"
-     2. USDC
-     3. BTC variants (WBTC, BTC, cbBTC)
-     4. ETH variants (WETH, ETH)
-     5. SOL variants (SOL, WSOL, and major liquid staking tokens)
-     6. Other stablecoins (curated list of smaller USD-pegged assets)
-     7. Everything else → 'Other crypto'
+with all_dex as (
 
-   NOTE: Classification is direction-dependent — only inspects the "from"
-   symbol (except USDT). A swap ETH→USDC = "WETH", but USDC→ETH = "USDC".
-   See enhancement plan for bidirectional classification discussion.
-   -------------------------------------------------------------------------- #}
+SELECT
+    block_timestamp::date as date_day,
+    'base' as chain,
+    platform as dex,
+    CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN symbol_in IN ('USDC') THEN 'USDC'
+      WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
+    count(distinct tx_hash) as trades
+  FROM {{ source('BASE_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  --Filter out High volume MEV address: 0xf14149bde6f7e2573f38aceda6220d7dfff66592
+  where origin_from_address not in ('0xf14149bde6f7e2573f38aceda6220d7dfff66592')
+  and abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
 
-{# ---------------------------------------------------------------------------
-   Outlier Filter — |log10(amount_in_usd) - log10(amount_out_usd)| < 2
-   ---------------------------------------------------------------------------
-   Rejects swaps where the two USD sides differ by more than 100x (2 orders
-   of magnitude). This removes trades with stale/missing Flipside price data
-   where one side is wildly mispriced (e.g. $0.01 in vs $50,000 out).
+  union all
 
-   NULL-guard: Flipside leaves USD amounts NULL when it has no price for a
-   token — this is common across ALL chains (38-66% of swaps have at least
-   one NULL side). The filter is only applied when BOTH USD amounts are
-   present; single-sided-price swaps pass through untouched since the log
-   ratio is meaningless with a missing side.
+  SELECT
+    block_timestamp::date as date_day,
+    'ethereum' as chain,
+    platform as dex,
+    CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN symbol_in IN ('USDC') THEN 'USDC'
+      WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
+    count(distinct tx_hash) as trades
+  FROM {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
 
-   Edge cases within the log formula:
-     - NULLIF(x, 0): prevents log(0) which is undefined
-     - COALESCE(..., 1): maps zero → log10(1) = 0
-     - ABS() on inner values: guards against negative USD amounts
-   -------------------------------------------------------------------------- #}
+  union all
 
-{# ---------------------------------------------------------------------------
-   Incremental Strategy — 3-day lookback
-   ---------------------------------------------------------------------------
-   On incremental runs: block_timestamp >= max(date_day) - 3 days.
-   The 3-day overlap handles late-arriving Flipside data (prices and newly
-   decoded swaps can backfill up to ~48h after the block timestamp).
-   -------------------------------------------------------------------------- #}
+  SELECT
+    block_timestamp::date as date_day,
+    'arbitrum' as chain,
+        platform as dex,
+    CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN symbol_in IN ('USDC') THEN 'USDC'
+      WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
+    count(distinct tx_hash) as trades
+  FROM {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
 
-WITH all_dex AS (
 
-    {# ── Base (Flipside) ───────────────────────────────────────────────── #}
-    SELECT
-        block_timestamp::DATE AS date_day,
-        'base' AS chain,
-        platform AS dex,
-        CASE
-            WHEN symbol_in = 'USDT' THEN 'USDT'
-            WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
-            WHEN symbol_in = 'USDC' THEN 'USDC'
-            WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') THEN 'WBTC'
-            WHEN symbol_in IN ('WETH', 'ETH') THEN 'WETH'
-            WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') THEN 'SOL'
-            WHEN symbol_in IN ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') THEN 'Other stablecoins'
-            ELSE 'Other crypto'
-        END AS quote_asset,
-        SUM(COALESCE(amount_out_usd, amount_in_usd)) AS volume,
-        COUNT(DISTINCT tx_hash) AS trades
-    FROM {{ source('BASE_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-    WHERE
-        {# Exclude known high-volume MEV bot on Base #}
-        origin_from_address NOT IN ('0xf14149bde6f7e2573f38aceda6220d7dfff66592')
-        {# Outlier filter: only when both USD sides are present (NULL = no Flipside price) #}
-        AND (
-            amount_in_usd IS NULL
-            OR amount_out_usd IS NULL
-            OR ABS(
-                LN(ABS(COALESCE(NULLIF(amount_in_usd, 0), 1))) / LN(10)
-                - LN(ABS(COALESCE(NULLIF(amount_out_usd, 0), 1))) / LN(10)
-            ) < 2
-        )
-        {% if is_incremental() %}
-            AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date_day)) FROM {{ this }})
-        {% endif %}
-    GROUP BY 1, 2, 3, 4
-    {# Drops groups where all swaps are unpriced (both USD sides NULL); these contribute no useful volume #}
-    HAVING volume IS NOT NULL
 
-    UNION ALL
+  union all
 
-    {# ── Ethereum (Flipside) ───────────────────────────────────────────── #}
-    SELECT
-        block_timestamp::DATE AS date_day,
-        'ethereum' AS chain,
-        platform AS dex,
-        CASE
-            WHEN symbol_in = 'USDT' THEN 'USDT'
-            WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
-            WHEN symbol_in = 'USDC' THEN 'USDC'
-            WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') THEN 'WBTC'
-            WHEN symbol_in IN ('WETH', 'ETH') THEN 'WETH'
-            WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') THEN 'SOL'
-            WHEN symbol_in IN ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') THEN 'Other stablecoins'
-            ELSE 'Other crypto'
-        END AS quote_asset,
-        SUM(COALESCE(amount_out_usd, amount_in_usd)) AS volume,
-        COUNT(DISTINCT tx_hash) AS trades
-    FROM {{ source('ETHEREUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-    WHERE
-        {# Outlier filter: only when both USD sides are present #}
-        (
-            amount_in_usd IS NULL
-            OR amount_out_usd IS NULL
-            OR ABS(
-                LN(ABS(COALESCE(NULLIF(amount_in_usd, 0), 1))) / LN(10)
-                - LN(ABS(COALESCE(NULLIF(amount_out_usd, 0), 1))) / LN(10)
-            ) < 2
-        )
-        {% if is_incremental() %}
-            AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date_day)) FROM {{ this }})
-        {% endif %}
-    GROUP BY 1, 2, 3, 4
-    {# Drops groups where all swaps are unpriced (both USD sides NULL); these contribute no useful volume #}
-    HAVING volume IS NOT NULL
+  SELECT
+    block_timestamp::date as date_day,
+    'bsc' as chain,
+    platform as dex,
+    CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN symbol_in = 'USDT' THEN 'USDT'
+      WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN symbol_in IN ('USDC') THEN 'USDC'
+      WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
+      WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(amount_out_usd, amount_in_usd)) as volume,
+    count(distinct tx_hash) as trades
+  FROM {{ source('BSC_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  where abs(
+        ln(abs(coalesce(nullif(amount_in_usd, 0), 1))) / ln(10)
+        - ln(abs(coalesce(nullif(amount_out_usd, 0), 1))) / ln(10)
+    )
+    < 2
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
 
-    UNION ALL
+  union all
 
-    {# ── Arbitrum (Flipside) ───────────────────────────────────────────── #}
-    SELECT
-        block_timestamp::DATE AS date_day,
-        'arbitrum' AS chain,
-        platform AS dex,
-        CASE
-            WHEN symbol_in = 'USDT' THEN 'USDT'
-            WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
-            WHEN symbol_in = 'USDC' THEN 'USDC'
-            WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') THEN 'WBTC'
-            WHEN symbol_in IN ('WETH', 'ETH') THEN 'WETH'
-            WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') THEN 'SOL'
-            WHEN symbol_in IN ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') THEN 'Other stablecoins'
-            ELSE 'Other crypto'
-        END AS quote_asset,
-        SUM(COALESCE(amount_out_usd, amount_in_usd)) AS volume,
-        COUNT(DISTINCT tx_hash) AS trades
-    FROM {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-    WHERE
-        {# Outlier filter: only when both USD sides are present #}
-        (
-            amount_in_usd IS NULL
-            OR amount_out_usd IS NULL
-            OR ABS(
-                LN(ABS(COALESCE(NULLIF(amount_in_usd, 0), 1))) / LN(10)
-                - LN(ABS(COALESCE(NULLIF(amount_out_usd, 0), 1))) / LN(10)
-            ) < 2
-        )
-        {% if is_incremental() %}
-            AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date_day)) FROM {{ this }})
-        {% endif %}
-    GROUP BY 1, 2, 3, 4
-    {# Drops groups where all swaps are unpriced (both USD sides NULL); these contribute no useful volume #}
-    HAVING volume IS NOT NULL
-
-    UNION ALL
-
-    {# ── BSC (Flipside) ────────────────────────────────────────────────── #}
-    SELECT
-        block_timestamp::DATE AS date_day,
-        'bsc' AS chain,
-        platform AS dex,
-        CASE
-            WHEN symbol_in = 'USDT' THEN 'USDT'
-            WHEN symbol_out = 'USDT' THEN 'Quote assets for USDT'
-            WHEN symbol_in = 'USDC' THEN 'USDC'
-            WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') THEN 'WBTC'
-            WHEN symbol_in IN ('WETH', 'ETH') THEN 'WETH'
-            WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') THEN 'SOL'
-            WHEN symbol_in IN ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') THEN 'Other stablecoins'
-            ELSE 'Other crypto'
-        END AS quote_asset,
-        SUM(COALESCE(amount_out_usd, amount_in_usd)) AS volume,
-        COUNT(DISTINCT tx_hash) AS trades
-    FROM {{ source('BSC_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-    WHERE
-        {# Outlier filter: only when both USD sides are present #}
-        (
-            amount_in_usd IS NULL
-            OR amount_out_usd IS NULL
-            OR ABS(
-                LN(ABS(COALESCE(NULLIF(amount_in_usd, 0), 1))) / LN(10)
-                - LN(ABS(COALESCE(NULLIF(amount_out_usd, 0), 1))) / LN(10)
-            ) < 2
-        )
-        {% if is_incremental() %}
-            AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date_day)) FROM {{ this }})
-        {% endif %}
-    GROUP BY 1, 2, 3, 4
-    {# Drops groups where all swaps are unpriced (both USD sides NULL); these contribute no useful volume #}
-    HAVING volume IS NOT NULL
-
-    UNION ALL
-
-    {# ── Solana (Flipside) — excludes pumpswap/pump.fun (pulled separately below)
-       UPPER() applied for consistency with pumpswap/pump.fun sources #}
-    SELECT
-        block_timestamp::DATE AS date_day,
-        'solana' AS chain,
-        swap_program AS dex,
-        CASE
-            WHEN UPPER(swap_from_symbol) = 'USDT' THEN 'USDT'
-            WHEN UPPER(swap_to_symbol) = 'USDT' THEN 'Quote assets for USDT'
-            WHEN UPPER(swap_from_symbol) = 'USDC' THEN 'USDC'
-            WHEN UPPER(swap_from_symbol) IN ('WBTC', 'BTC', 'CBBTC') THEN 'WBTC'
-            WHEN UPPER(swap_from_symbol) IN ('WETH', 'ETH') THEN 'WETH'
-            WHEN UPPER(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') THEN 'SOL'
-            WHEN UPPER(swap_from_symbol) IN ('USDE', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'SUSD', 'USDY') THEN 'Other stablecoins'
-            ELSE 'Other crypto'
-        END AS quote_asset,
-        SUM(COALESCE(swap_from_amount_usd, swap_to_amount_usd)) AS volume,
-        COUNT(DISTINCT tx_id) AS trades
-    FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
-    WHERE
-        {# Pumpswap and pump.fun pulled from Artemis models below to avoid
-           non-deterministic row selection in Flipside's QUALIFY clause #}
-        swap_program NOT IN ('pumpswap', 'pump.fun')
-        {# Outlier filter: only when both USD sides are present #}
-        AND (
-            swap_from_amount_usd IS NULL
-            OR swap_to_amount_usd IS NULL
-            OR ABS(
-                LN(ABS(COALESCE(NULLIF(swap_from_amount_usd, 0), 1))) / LN(10)
-                - LN(ABS(COALESCE(NULLIF(swap_to_amount_usd, 0), 1))) / LN(10)
-            ) < 2
-        )
-        {% if is_incremental() %}
-            AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date_day)) FROM {{ this }})
-        {% endif %}
-    GROUP BY 1, 2, 3, 4
-    {# Drops groups where all swaps are unpriced (both USD sides NULL); these contribute no useful volume #}
-    HAVING volume IS NOT NULL
-
-    UNION ALL
-
-    {# ── Solana / Pumpswap (Artemis ref) ───────────────────────────────── #}
-    SELECT
-        block_timestamp::DATE AS date_day,
-        'solana' AS chain,
-        'pumpswap' AS dex,
-        CASE
-            WHEN UPPER(swap_from_symbol) = 'USDT' THEN 'USDT'
-            WHEN UPPER(swap_to_symbol) = 'USDT' THEN 'Quote assets for USDT'
-            WHEN UPPER(swap_from_symbol) = 'USDC' THEN 'USDC'
-            WHEN UPPER(swap_from_symbol) IN ('WBTC', 'BTC', 'CBBTC') THEN 'WBTC'
-            WHEN UPPER(swap_from_symbol) IN ('WETH', 'ETH') THEN 'WETH'
-            WHEN UPPER(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') THEN 'SOL'
-            WHEN UPPER(swap_from_symbol) IN ('USDE', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'SUSD', 'USDY') THEN 'Other stablecoins'
-            ELSE 'Other crypto'
-        END AS quote_asset,
-        SUM(COALESCE(swap_from_amount_usd, swap_to_amount_usd)) AS volume,
-        COUNT(DISTINCT tx_id) AS trades
-    FROM {{ ref('fact_pumpswap_trades') }}
-    WHERE
-        {# fee column is USD — filters out trades with protocol fees > $100 #}
-        fee < 100
-        {# Outlier filter: only when both USD sides are present #}
-        AND (
-            swap_from_amount_usd IS NULL
-            OR swap_to_amount_usd IS NULL
-            OR ABS(
-                LN(ABS(COALESCE(NULLIF(swap_from_amount_usd, 0), 1))) / LN(10)
-                - LN(ABS(COALESCE(NULLIF(swap_to_amount_usd, 0), 1))) / LN(10)
-            ) < 2
-        )
-        {% if is_incremental() %}
-            AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date_day)) FROM {{ this }})
-        {% endif %}
-    GROUP BY 1, 2, 3, 4
-    {# Drops groups where all swaps are unpriced (both USD sides NULL); these contribute no useful volume #}
-    HAVING volume IS NOT NULL
-
-    UNION ALL
-
-    {# ── Solana / Pump.fun (Artemis ref) ───────────────────────────────── #}
-    SELECT
-        block_timestamp::DATE AS date_day,
-        'solana' AS chain,
-        'pump.fun' AS dex,
-        CASE
-            WHEN UPPER(swap_from_symbol) = 'USDT' THEN 'USDT'
-            WHEN UPPER(swap_to_symbol) = 'USDT' THEN 'Quote assets for USDT'
-            WHEN UPPER(swap_from_symbol) = 'USDC' THEN 'USDC'
-            WHEN UPPER(swap_from_symbol) IN ('WBTC', 'BTC', 'CBBTC') THEN 'WBTC'
-            WHEN UPPER(swap_from_symbol) IN ('WETH', 'ETH') THEN 'WETH'
-            WHEN UPPER(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') THEN 'SOL'
-            WHEN UPPER(swap_from_symbol) IN ('USDE', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'SUSD', 'USDY') THEN 'Other stablecoins'
-            ELSE 'Other crypto'
-        END AS quote_asset,
-        SUM(COALESCE(swap_from_amount_usd, swap_to_amount_usd)) AS volume,
-        COUNT(DISTINCT tx_id) AS trades
-    FROM {{ ref('fact_pumpfun_trades_full_history') }}
-    WHERE
-        {# Outlier filter: only when both USD sides are present #}
-        (
-            swap_from_amount_usd IS NULL
-            OR swap_to_amount_usd IS NULL
-            OR ABS(
-                LN(ABS(COALESCE(NULLIF(swap_from_amount_usd, 0), 1))) / LN(10)
-                - LN(ABS(COALESCE(NULLIF(swap_to_amount_usd, 0), 1))) / LN(10)
-            ) < 2
-        )
-        {% if is_incremental() %}
-            AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date_day)) FROM {{ this }})
-        {% endif %}
-    GROUP BY 1, 2, 3, 4
-    {# Drops groups where all swaps are unpriced (both USD sides NULL); these contribute no useful volume #}
-    HAVING volume IS NOT NULL
+  SELECT
+    block_timestamp::date as date_day,
+    'solana' as chain,
+    swap_program as dex,
+    CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN swap_from_symbol = 'USDT' THEN 'USDT'
+      WHEN swap_to_symbol = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN swap_from_symbol IN ('USDC') THEN 'USDC'
+      WHEN swap_from_symbol IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN swap_from_symbol IN ('WETH', 'ETH') then 'WETH'
+      WHEN swap_from_symbol IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when swap_from_symbol in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
+    count(distinct tx_id) as trades
+  FROM {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
+  -- Exclude pumpswap and pump.fun: these are pulled separately from fact_pumpswap_trades and fact_pumpfun_trades_full_history to avoid non-deterministic row selection in the QUALIFY clause
+  where swap_program <> 'pumpswap' AND swap_program <> 'pump.fun'
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
+  union all
+  select
+    block_timestamp::date as date_day,
+    'solana' as chain,
+    'pumpswap' as dex,
+     CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN upper(swap_from_symbol) = 'USDT' THEN 'USDT'
+      WHEN upper(swap_to_symbol) = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN upper(swap_from_symbol) IN ('USDC') THEN 'USDC'
+      WHEN upper(swap_from_symbol) IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN upper(swap_from_symbol) IN ('WETH', 'ETH') then 'WETH'
+      WHEN upper(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when upper(swap_from_symbol) in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
+    count(distinct tx_id) as trades
+  FROM {{ ref('fact_pumpswap_trades') }}
+  where fee < 100
+  {% if is_incremental() %}
+    and block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
+  having quote_asset is not null and volume is not null
+    union all
+  select
+    block_timestamp::date as date_day,
+    'solana' as chain,
+    'pump.fun' as dex,
+     CASE
+      -- First identify USDT quote pairs (where USDT is being priced in something else)
+      WHEN upper(swap_from_symbol) = 'USDT' THEN 'USDT'
+      WHEN upper(swap_to_symbol) = 'USDT' THEN 'Quote assets for USDT'
+      -- Then handle other major assets
+      WHEN upper(swap_from_symbol) IN ('USDC') THEN 'USDC'
+      WHEN upper(swap_from_symbol) IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
+      WHEN upper(swap_from_symbol) IN ('WETH', 'ETH') then 'WETH'
+      WHEN upper(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      when upper(swap_from_symbol) in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
+      ELSE 'Other crypto'
+    END as quote_asset,
+    sum(coalesce(swap_from_amount_usd, swap_to_amount_usd)) as volume,
+    count(distinct tx_id) as trades
+  FROM {{ ref('fact_pumpfun_trades_full_history') }}
+  {% if is_incremental() %}
+    where block_timestamp >= (select DATEADD('day', -3, max(date_day)) from {{ this }})
+  {% endif %}
+  group by 1,2,3,4
+  having quote_asset is not null and volume is not null
 )
 
-{# ---------------------------------------------------------------------------
-   Final SELECT
-   ---------------------------------------------------------------------------
-   - Chain ID mapping: ethereum=1, bsc=56, base=8453, arbitrum=42161, solana=900
-     (900 is an internal convention — Solana has no EVM chain ID)
-   - Volume cap ($10B): no legitimate (date, chain, exchange, quote_asset) row
-     should exceed this; rows above are erroneous price data
-   - QUALIFY dedup: keeps 1 row per unique key combination, preferring the
-     row with the highest volume. This is a safety net against UNION ALL edge
-     cases producing near-duplicates (e.g. overlapping exchange names across
-     sources); the GROUP BY should prevent within-source duplicates.
-   -------------------------------------------------------------------------- #}
-SELECT
-    date_day,
-    chain AS chain_name,
-    CASE
-        WHEN chain = 'ethereum' THEN 1
-        WHEN chain = 'bsc' THEN 56
-        WHEN chain = 'base' THEN 8453
-        WHEN chain = 'arbitrum' THEN 42161
-        WHEN chain = 'solana' THEN 900
-    END AS chain_id,
-    dex AS exchange_name,
-    quote_asset,
-    volume AS quote_volume_usd,
-    trades
-FROM all_dex
-WHERE volume < 10000000000
-QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY date_day, chain_name, chain_id, exchange_name, quote_asset
-    ORDER BY volume DESC
-) = 1
+select
+    date_day
+    , chain as chain_name
+    , case when chain like 'ethereum' then 1
+        when chain like 'bsc' then 56
+        when chain like 'base' then 8453
+        when chain like 'arbitrum' then 42161
+        when chain like 'solana' then 900
+    end as chain_id
+    , dex as exchange_name
+    , quote_asset
+    , volume as quote_volume_usd
+    , trades
+from all_dex
+where volume < 10000000000
+QUALIFY ROW_NUMBER() OVER (PARTITION BY date_day, chain_name, chain_id, exchange_name, quote_asset ORDER BY date_day DESC) = 1

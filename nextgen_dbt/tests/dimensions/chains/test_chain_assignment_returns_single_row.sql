@@ -8,7 +8,7 @@
 -- the cross join would drop all rows (0) or duplicate them (2+).
 -- This test ensures exactly 1 current row exists per registered EVM chain.
 
-{% set evm_chains = var('evm_chains', []) %}
+{% set evm_chains = evm_chains_config() %}
 
 with chain_counts as (
     select
@@ -36,11 +36,12 @@ bad_counts as (
     {% do registered_chains.append(chain_config.name) %}
 {% endfor %}
 
+{% if registered_chains | length > 0 %}
 missing_chains as (
     select
         chain_name.value::varchar as chain,
         0 as row_count,
-        'Registered in dbt_project.yml but missing from gold_chains_metadata' as failure_reason
+        'Registered in evm_chains_config but missing from gold_chains_metadata' as failure_reason
     from (
         select column1 as value from values
         {% for chain in registered_chains %}
@@ -56,3 +57,13 @@ missing_chains as (
 select * from bad_counts
 union all
 select * from missing_chains
+{% else %}
+missing_chains as (
+    select null::varchar as chain, null::number as row_count, null::varchar as failure_reason
+    where false
+)
+
+select * from bad_counts
+union all
+select * from missing_chains
+{% endif %}

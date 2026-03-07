@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         incremental_strategy="merge",
-        snowflake_warehouse="STANDARD_8D737A18",
+        snowflake_warehouse="ANALYTICS_XL",
         unique_key=["date_day", "chain_name", "chain_id", "exchange_name", "symbol_in", "symbol_out"]
     )
 }}
