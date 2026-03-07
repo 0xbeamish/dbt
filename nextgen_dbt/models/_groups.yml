@@ -141,6 +141,10 @@ groups:
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz
+  - name: tron
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
   - name: unichain
     owner:
       name: Chris

@@ -1,0 +1,107 @@
+version: 2
+
+models:
+  - name: silver_tron_blocks
+    description: "Silver DISABLED — Gold reads from Bronze directly (no enrichment needed)"
+    config:
+      enabled: false
+
+  - name: silver_tron_transactions
+    description: "Silver DISABLED — Gold reads from Bronze directly (no enrichment needed)"
+    config:
+      enabled: false
+
+  - name: silver_tron_events
+    description: "Silver Tron events — maps bronze_tron_token_transfers to standard events schema, enriches with tx addresses from bronze_tron_transactions. Tron has no base events table from SonarX, so token transfers ARE the events. For TRC20: constructs synthetic EVM-compatible topics (Transfer event signature + padded addresses). For TRC10/TRC721/Internal: NULL topics."
+    tests:
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('bronze_tron_token_transfers')
+      - timestamp_range_match:
+          upstream_model: ref('bronze_tron_token_transfers')
+          timestamp_column: block_timestamp
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp of the event"
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Transaction hash (normalized to lowercase)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Event index within the transaction (from SonarX log_index)"
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Token contract address in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array of indexed event parameters — synthetic for TRC20 (Transfer signature + padded addresses), NULL for other types"
+        data_type: variant
+      - name: topic_0
+        description: "ERC20 Transfer event signature (0xddf252ad...) for TRC20; NULL for TRC10/TRC721/Internal"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "First indexed parameter — left-padded sender address for TRC20; NULL for others"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "Second indexed parameter — left-padded recipient address for TRC20; NULL for others"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "Third indexed parameter — NULL for all Tron transfer types"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters — NULL (decoded data in additional_chain_metadata)"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Boolean flag for chain reorganization removal — always false for Tron events"
+        data_type: boolean
+      - name: origin_function_signature
+        description: "4-byte function selector (0x + 8 hex chars) from parameter_value:data for TriggerSmartContract; NULL for other tx types — enriched from bronze_tron_transactions"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success — enriched from bronze_tron_transactions"
+        data_type: boolean
+      - name: topic_data
+        description: "Concatenation of topic_1 and topic_2 without 0x prefix for TRC20; NULL for others"
+        data_type: varchar(16777216)
+      - name: tx_from_address
+        description: "Transaction sender address in EVM 0x format (enriched from bronze_tron_transactions)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address in EVM 0x format (enriched from bronze_tron_transactions)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT with decoded_event_data (event_type, decoded_log) and tron_transfer_metadata (block_hash, internal_transaction_index, transaction_info_result, T-prefix addresses) — passthrough from Bronze"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar
+      - name: chain
+        description: "Chain identifier — always 'tron'"
+        data_type: varchar
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table — 'evm' for Tron"
+        data_type: varchar
+      - name: source_system
+        description: "Data source identifier — always 'sonarx'"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested (never changes)"
+        data_type: timestamp_ntz
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields including tx address enrichment for incremental change detection"
+        data_type: varchar(32)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz

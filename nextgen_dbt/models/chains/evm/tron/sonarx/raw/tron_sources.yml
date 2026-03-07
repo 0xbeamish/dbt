@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: SONARX_TRON
+    database: SONARX_TRON
+    schema: TRON_SHARE
+    description: "SonarX (Sonarverse) data share for Tron blockchain"
+    tables:
+      - name: BLOCKS
+        description: "Tron blocks with DPoS consensus data (witness, energy, bandwidth)"
+      - name: TRANSACTIONS
+        description: "Tron transactions with dual-format addresses (EVM 0x and TRX T-prefix)"
+      - name: TOKEN_TRANSFERS
+        description: "Pre-decoded Tron token transfers (TRC20, TRC10, TRC721, Internal)"

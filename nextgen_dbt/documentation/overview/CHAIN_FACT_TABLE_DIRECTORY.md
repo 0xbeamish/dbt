@@ -41,6 +41,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | base | events | Flipside | `BASE_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 21.7B | MEDIUM | 2XL | block_date | Active |
 | ethereum | traces | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_TRACES` | 16.1B | SMALL | XL | block_date | Active |
 | plasma | traces | Goldsky | `LANDING_DB...RAW_PLASMA_TRACES_PARQUET` | 14.7B | MEDIUM | 2XL | block_date | Active |
+| tron | transactions | SonarX | `SONARX_TRON.TRON_SHARE.TRANSACTIONS` | 13.0B | MEDIUM | 2XL | block_date | Disabled |
 | bsc | transactions | Flipside | `BSC_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 11.7B | SMALL | XL | block_date | Active |
 | ink | traces | Goldsky | `LANDING_DB...RAW_INK_TRACES_PARQUET` | 10.9B | SMALL | XL | block_date | Active |
 | avalanche | traces | Flipside | `AVALANCHE_FLIPSIDE.CORE.FACT_TRACES` | 10.4B | SMALL | XL | block_date | Active |
@@ -55,6 +56,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | celo | events | Goldsky | `LANDING_DB...RAW_CELO_LOGS_PARQUET` | 5.9B | SMALL | XL | block_date | Active |
 | base | transactions | Flipside | `BASE_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 5.8B | SMALL | XL | block_date | Active |
 | sei | traces | Dune | `ZKSYNC_DUNE.SEI.TRACES` | 5.3B | SMALL | XL | block_date | Active |
+| tron | events | SonarX | `SONARX_TRON.TRON_SHARE.TOKEN_TRANSFERS` | 4.8B | MEDIUM | XL | block_date | Disabled |
 | kaia | events | Dune | `ZKSYNC_DUNE.KAIA.LOGS` | 4.0B | SMALL | XL | block_date | Active |
 | ethereum | transactions | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 3.3B | SMALL | XL | block_date | Active |
 | monad | traces | Dune | `ZKSYNC_DUNE.MONAD.TRACES` | 3.1B | SMALL | XL | block_date | Active |
@@ -98,6 +100,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | sei | blocks | Dune | `ZKSYNC_DUNE.SEI.BLOCKS` | 117.0M | SMALL | XL | block_date | Active |
 | bsc | blocks | Flipside | `BSC_FLIPSIDE.CORE.FACT_BLOCKS` | 84.3M | SMALL | XL | block_date | Active |
 | polygon | blocks | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_BLOCKS` | 83.7M | SMALL | XL | block_date | Active |
+| tron | blocks | SonarX | `SONARX_TRON.TRON_SHARE.BLOCKS` | 80.7M | MEDIUM | XL | block_date | Disabled |
 | avalanche | blocks | Flipside | `AVALANCHE_FLIPSIDE.CORE.FACT_BLOCKS` | 79.4M | SMALL | XL | block_date | Active |
 | berachain | blocks | Goldsky | `LANDING_DB...RAW_BERACHAIN_BLOCKS_PARQUET` | 78.4M | SMALL | XL | block_date | Active |
 | celo | blocks | Goldsky | `LANDING_DB...RAW_CELO_BLOCKS_PARQUET` | 66.3M | SMALL | XL | block_date | Active |
@@ -207,6 +210,12 @@ All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 - **Chains**: kaia, monad, sei, sonic
 - **Notes**: Shared `zksync_dune` database with chain-specific schemas.
 
+### SonarX (1 chain)
+
+- **Source pattern**: `SONARX_TRON.TRON_SHARE.{BLOCKS,TRANSACTIONS,TOKEN_TRANSFERS}`
+- **Chains**: tron
+- **Notes**: Imported Sonarverse data share. No events/logs table — TOKEN_TRANSFERS serves as events source via Silver mapping. No traces.
+
 ---
 
 ## Anomalies
@@ -217,4 +226,5 @@ All gold models use `dynamic_warehouse_prehook(small, large)` as a `pre_hook`:
 4. **Soneium** — missing blocks and traces source parquets (only events + transactions)
 5. **Plume** — no traces (only blocks, events, transactions at Gold)
 6. **Linea transactions** — only 903K source rows (anomalously low vs 1.5B events); likely a data issue
+7. **Tron** — first SonarX provider chain; no traces, no base events table (token transfers serve as events via Silver mapping)
 7. **All chains now have `dbt_project.yml` entries** — bsc, polygon, avalanche, worldchain, plume, plasma were added in PR #3198

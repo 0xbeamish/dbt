@@ -268,6 +268,31 @@ Flagged items from chain-by-chain validation. Each entry points to the relevant 
 | ~~P2~~ | **2 missing stablecoin contracts** (LVUSD, suUSD). **Fixed** — added to protocol_contracts_seed. |
 | P2 (Info) | **No true data gaps.** All 19 legacy models traced — all derivations. Bottleneck for metrics parity is decoded events layer, not core pipeline. `LOGS_DECODED` table available in Dune source for future use. |
 
+## Tron
+
+**Report:** [`tron_migration_validation_report.md`](tron_migration_validation_report.md)
+**Status:** PASS (re-validated 2026-03-06; address audit + atomic units fix applied; deployment ready)
+
+| Sev | Issue |
+|-----|-------|
+| ~~P1~~ | **RAW `source_value` type mismatch.** Changed to `::float` to match upstream SonarX type. **Fixed.** |
+| ~~P1~~ | **~25 transaction + ~5 token_transfer source columns dropped at Bronze.** All packed into `additional_chain_metadata`: 7 transaction domains (`tron_transaction_data`, `tron_receipt`, `tron_addresses`, `tron_execution`, `tron_staking`, `tron_assets`, `tron_reference`) + `tron_transfer_metadata` for token transfers. **Fixed.** |
+| ~~P1~~ | **TRC10/Internal numeric TokenId leaking into `contract_address`.** SonarX `evm_token_address` contains numeric TokenIds (not hex) for TRC10 (1.13B rows) and Internal (11.9M rows). Old coalesce produced junk contract addresses. Fixed with hex-only filter: `case when evm_token_address like '0x%'`. TRC10 → NULL (correct, no EVM contract), Internal → falls through to valid `evm_contract_address`. Native IDs preserved in `decoded_log.trx_token_address`. **Fixed.** |
+| ~~P1~~ | **`decoded_log.value` using human-readable units.** Was `rt.value` (divided by decimals), should be `rt.source_value` (atomic units) per Tempo/Optimism convention. Human-readable kept as `value_human`. Dead-end `amount_raw`/`amount` top-level Bronze columns removed from Tron+Tempo. **Fixed.** |
+| ~~P2~~ | **`raw_data_hex` in transactions `source_row_hash`.** Removed from hash. **Fixed.** |
+| ~~P2~~ | **`block_burn` float truncation.** Added `round()` before cast. **Fixed.** |
+| ~~P2~~ | **`transactions_count::number(9,0)` in RAW blocks.** Changed to `number(38,0)`. **Fixed.** |
+| P2 | **Unified fee layer `is_gas_fee` incompatibility.** `fact_evm_transactions` uses gas-based check — FALSE for all Tron txns. TODO comment added to `fact_evm_transactions.sql`. Must fix before enabling Tron in unified layer. Out of scope for this PR. |
+| ~~P2~~ | **TRC20 topic NULL sender/recipient.** Added coalesce to zero-address for mint/burn. **Fixed.** |
+| ~~P2~~ | **Redundant `lower()` in Silver events.** Removed. **Fixed.** |
+| ~~P2~~ | **`receipt_contract_address` NULL-padded for all txns.** Now correctly populated for `CreateSmartContract` transactions (evm_contract_address = deployed contract). Validated via Tron protocol research. **Fixed.** |
+| P2 (Info) | **First SonarX provider chain.** SONARX_TRON.TRON_SHARE is an imported Sonarverse data share — not Flipside/Dune/Goldsky. Three source tables: BLOCKS (16 cols), TRANSACTIONS (56 cols), TOKEN_TRANSFERS (24 cols). All columns verified via INFORMATION_SCHEMA. |
+| P2 (Info) | **No base events table.** SonarX provides no events/logs table. Token transfers ARE the events — `bronze_tron_token_transfers` flows through `silver_tron_events` (Tempo TIP-20 pattern) to `gold_tron_events`. |
+| P2 (Info) | **No traces.** SonarX does not provide traces for Tron. `fact_types` correctly lists only `['blocks', 'events', 'transactions']`. |
+| P2 (Info) | **No true data gaps.** All 28 legacy models traced — all derivations of transaction/token transfer data already in Gold. 1 hardcoded USDT genesis transfer (block 8418439) is token analytics concern, not core pipeline. |
+| P2 (Info) | **5 stablecoin contracts + WLFI protocol added.** USDC, USDT, TUSD, USDD, USD1 in protocol_contracts_seed. WLFI (World Liberty Financial) added to protocols_seed. |
+| P2 (Info) | **Metadata bucketing validated via Tron protocol research.** All NULL-padded Gold columns confirmed correct: `contract_type` ≠ EVM `tx_type` (operation classification vs encoding format), Energy ≠ gas (different economic model), `fee_limit` ≠ `gas_limit` (denominated in sun, not gas units), `nonce` NULL (Tron uses TAPOS replay protection via ref_block_bytes/hash). |
+
 ## Soneium
 
 **Report:** [`soneium_migration_validation_report.md`](soneium_migration_validation_report.md)

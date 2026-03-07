@@ -23,6 +23,7 @@ gnosis,evm,eip155,100,eip155:100,XDAI,18,layer-1,smart-contracts,xdai,25,XDAI,18
 celo,evm,eip155,42220,eip155:42220,CELO,18,layer-2,smart-contracts,celo,14,CELO,18,celo,1,op-stack,eigenda,Celo,https://celoscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
 monad,evm,eip155,143,eip155:143,MON,18,layer-1,smart-contracts,monad,,MON,18,monad,,,,Monad,https://monadvision.com,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala
 plume,evm,eip155,98866,eip155:98866,PLUME,18,layer-2,smart-contracts,plume,,PLUME,18,plume,1,arbitrum-nitro,dac,Plume,https://explorer.plume.org,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
+tron,evm,eip155,728126428,eip155:728126428,TRX,6,layer-1,smart-contracts,tron,,TRX,6,tron,,,,Tron,https://tronscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration
 base,evm,eip155,8453,eip155:8453,ETH,18,layer-2,smart-contracts,ethereum,30,ETH,18,ethereum,1,op-stack,ethereum,Base,https://basescan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala
 zksync,evm,eip155,324,eip155:324,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,zkSync Era,https://era.zksync.network,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala
 sonic,evm,eip155,146,eip155:146,S,18,layer-1,smart-contracts,sonic-3,,S,18,sonic-3,,,,Sonic,https://sonicscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala

@@ -49,9 +49,6 @@ select
     lower(ct.contract_address)::varchar(16777216) as contract_address,
     lower(ct.sender)::varchar(16777216) as sender,
     lower(ct.recipient)::varchar(16777216) as recipient,
-    -- Amount: raw string and converted number
-    ct.amount::varchar(16777216) as amount_raw,  -- Keep original string for precision
-    ct.amount_converted as amount,  -- Converted to number
     -- Pre-decoded transfer data packed into additional_chain_metadata (matches Optimism genesis pattern)
     -- decoded_log keys: from, to, value (matches decode_evm_event_log_v5 output for Transfer signature)
     -- Silver consumes via COALESCE(tip20.additional_chain_metadata, e.additional_chain_metadata)

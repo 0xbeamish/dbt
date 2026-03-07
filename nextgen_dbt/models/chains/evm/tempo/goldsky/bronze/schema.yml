@@ -50,22 +50,16 @@ models:
         description: "Maximum gas allowed for all transactions in this block (converted from hex string)"
       - name: base_fee_per_gas
         description: "Base fee per gas unit in Wei (EIP-1559, converted from hex string)"
-      - name: difficulty
-        description: "Block difficulty value (converted from hex string)"
-      - name: total_difficulty
-        description: "Cumulative difficulty of all blocks up to and including this block (converted from hex string)"
-      - name: sha3_uncles
-        description: "Keccak-256 hash of uncle blocks list"
-      - name: nonce
-        description: "Block nonce value (converted from hex string)"
+      - name: receipts_root
+        description: "Merkle root of transaction receipts — NULL for Tempo"
       - name: state_root
         description: "Merkle root of the entire blockchain state after executing this block"
       - name: transactions_root
         description: "Merkle root of all transactions in the block"
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
-      - name: withdrawals_root
-        description: "Merkle root of all withdrawals"
+      - name: nonce
+        description: "Block nonce value (converted from hex string)"
       - name: source_unique_id
         description: "Unique identifier from the source system (Goldsky block id)"
       - name: additional_chain_metadata
@@ -331,11 +325,6 @@ models:
       - name: recipient
         description: "Address receiving the tokens (normalized to lowercase)"
         data_type: varchar(16777216)
-      - name: amount_raw
-        description: "Original transfer amount as string for precision"
-        data_type: varchar(16777216)
-      - name: amount
-        description: "Transfer amount converted to number via goldsky_hex_to_number"
       - name: additional_chain_metadata
         description: "Pre-built additional_chain_metadata VARIANT with decoded_event_data domain (event_type='tip20_transfer', decoded_log={from, to, value}). Silver consumes via COALESCE."
         data_type: variant

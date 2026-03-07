@@ -602,6 +602,26 @@ models:
               +database: GOLD
               +schema: TEMPO
               +materialized: incremental
+        # Tron via SonarX
+        tron:
+          +group: tron
+          sonarx:
+            raw:
+              +database: RAW
+              +schema: TRON
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: TRON
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: TRON
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: TRON
+              +materialized: incremental
         # Base via Flipside
         base:
           +group: base

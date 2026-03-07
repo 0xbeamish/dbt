@@ -1,0 +1,347 @@
+version: 2
+
+models:
+  - name: raw_tron_blocks
+    description: "RAW extraction of Tron blocks from SonarX TRON_SHARE.BLOCKS — type casting only, no transforms. SonarX provides DATETIME as timestamp_ntz(3) and TIMESTAMP as Unix epoch ms. WITNESS_ADDRESS is Tron T-prefix format."
+    columns:
+      - name: block_number
+        description: "Sequential block number on Tron (from genesis)"
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: timestamp
+        description: "Unix epoch timestamp in milliseconds (raw SonarX format)"
+        data_type: number(38,0)
+      - name: datetime
+        description: "UTC timestamp when the block was produced (SonarX DATETIME column, cast to timestamp_ntz)"
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_hash
+        description: "Hash of the block"
+        data_type: varchar(16777216)
+      - name: version
+        description: "Tron protocol version at the time of block production"
+        data_type: number(38,0)
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      - name: tx_trie_root
+        description: "Merkle root of all transactions in the block"
+        data_type: varchar(16777216)
+      - name: witness_address
+        description: "Tron T-prefix address of the Super Representative that produced this block"
+        data_type: varchar(16777216)
+      - name: witness_signature
+        description: "Signature of the Super Representative that produced this block"
+        data_type: varchar(16777216)
+      - name: trx_burned
+        description: "Total TRX burned by transactions in the block (in TRX units, pre-calculated by SonarX)"
+        data_type: float
+      - name: bandwidth_consumption
+        description: "Total bandwidth consumed by transactions in the block"
+        data_type: float
+      - name: energy_consumption
+        description: "Total energy consumed by smart contract executions in the block"
+        data_type: number(38,0)
+      - name: transactions_count
+        description: "Number of transactions in the block"
+        data_type: number(38,0)
+      - name: is_reorg
+        description: "Whether this block was involved in a chain reorganization"
+        data_type: boolean
+      - name: date_created
+        description: "SonarX audit column — timestamp when the record was first created in SonarX"
+        data_type: timestamp_ntz
+      - name: date_updated
+        description: "SonarX audit column — timestamp when the record was last updated in SonarX"
+        data_type: timestamp_ntz
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_number
+
+  - name: raw_tron_transactions
+    description: "RAW extraction of Tron transactions from SonarX TRON_SHARE.TRANSACTIONS — type casting only, no transforms. SonarX provides both EVM (0x) and TRX (T-prefix) format addresses. VARIANT columns kept as-is."
+    columns:
+      - name: block_number
+        description: "Block number containing this transaction"
+        data_type: number(38,0)
+      - name: timestamp
+        description: "Unix epoch timestamp in milliseconds (raw SonarX format)"
+        data_type: number(38,0)
+      - name: datetime
+        description: "UTC timestamp of the transaction (SonarX DATETIME column, cast to timestamp_ntz)"
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Unique hash identifier for the transaction"
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+      - name: contract_type
+        description: "Tron contract type (TransferContract, TriggerSmartContract, DelegateResourceContract, etc.)"
+        data_type: varchar(16777216)
+      - name: evm_owner_address
+        description: "Transaction sender in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_owner_address
+        description: "Transaction sender in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_contract_address
+        description: "Contract address in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_contract_address
+        description: "Contract address in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_receiver_address
+        description: "Transaction receiver in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_receiver_address
+        description: "Transaction receiver in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_from_address
+        description: "Transaction sender (from) in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_from_address
+        description: "Transaction sender (from) in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_to_address
+        description: "Transaction recipient (to) in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_to_address
+        description: "Transaction recipient (to) in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_contract_creator_address
+        description: "Contract creator in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_contract_creator_address
+        description: "Contract creator in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_account_address
+        description: "Account address in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: info_contract_result
+        description: "Contract execution result details (VARIANT)"
+        data_type: variant
+      - name: info_result
+        description: "Transaction result status (e.g., 'SUCCESS', 'FAILED')"
+        data_type: varchar(16777216)
+      - name: info_result_message
+        description: "Detailed result message if transaction failed"
+        data_type: varchar(16777216)
+      - name: source_value
+        description: "Transfer value in SUN (smallest unit, 1 TRX = 1e6 SUN)"
+        data_type: number(38,0)
+      - name: value
+        description: "Transfer value in TRX (pre-calculated by SonarX, already divided by 1e6)"
+        data_type: float
+      - name: usd_value
+        description: "USD value of the transfer (SonarX enrichment)"
+        data_type: float
+      - name: source_fee
+        description: "Transaction fee in SUN (smallest unit)"
+        data_type: number(38,0)
+      - name: fee
+        description: "Transaction fee in TRX (pre-calculated by SonarX)"
+        data_type: float
+      - name: usd_fee
+        description: "USD value of the transaction fee (SonarX enrichment)"
+        data_type: float
+      - name: price_fee
+        description: "Fee price used for USD calculation"
+        data_type: float
+      - name: fee_limit
+        description: "Maximum fee the sender is willing to pay (in TRX)"
+        data_type: float
+      - name: source_fee_limit
+        description: "Maximum fee limit in SUN"
+        data_type: number(38,0)
+      - name: receipt
+        description: "Transaction receipt details (VARIANT — energy usage, bandwidth, etc.)"
+        data_type: variant
+      - name: expiration
+        description: "Transaction expiration timestamp"
+        data_type: number(38,0)
+      - name: ref_block_bytes
+        description: "Reference block bytes for transaction validation"
+        data_type: varchar(16777216)
+      - name: ref_block_hash
+        description: "Reference block hash for transaction validation"
+        data_type: varchar(16777216)
+      - name: transaction_timestamp
+        description: "Transaction-level timestamp (Unix epoch)"
+        data_type: number(38,0)
+      - name: type_url
+        description: "Protobuf type URL for the transaction contract"
+        data_type: varchar(16777216)
+      - name: signature
+        description: "Transaction signature(s) (VARIANT array)"
+        data_type: variant
+      - name: ret
+        description: "Transaction return data (VARIANT)"
+        data_type: variant
+      - name: raw_data_hex
+        description: "Hex-encoded raw transaction data"
+        data_type: varchar(16777216)
+      - name: parameter_value
+        description: "Contract call parameter values (VARIANT)"
+        data_type: variant
+      - name: permission_id
+        description: "Permission ID used for the transaction"
+        data_type: number(38,0)
+      - name: scripts
+        description: "Transaction scripts (VARIANT)"
+        data_type: variant
+      - name: ref_block_num
+        description: "Reference block number for transaction validation"
+        data_type: number(38,0)
+      - name: data
+        description: "Arbitrary data attached to the transaction"
+        data_type: varchar(16777216)
+      - name: withdraw_amount
+        description: "Amount withdrawn in staking/resource operations (VARIANT)"
+        data_type: variant
+      - name: withdraw_expire_amount
+        description: "Expired withdrawal amount (VARIANT)"
+        data_type: variant
+      - name: unfreeze_amount
+        description: "Amount unfrozen from resource staking (VARIANT)"
+        data_type: variant
+      - name: exchange_received_amount
+        description: "Amount received in exchange operations (VARIANT)"
+        data_type: variant
+      - name: cancel_unfreezev2_amount
+        description: "Amount from cancelled unfreeze v2 operations (VARIANT)"
+        data_type: variant
+      - name: asset_name_hex
+        description: "Hex-encoded asset name for TRC10 token operations"
+        data_type: varchar(16777216)
+      - name: token_address
+        description: "Token contract address (Tron T-prefix format) for token operations"
+        data_type: varchar(16777216)
+      - name: asset_issue_id
+        description: "TRC10 asset issue identifier"
+        data_type: varchar(16777216)
+      - name: date_created
+        description: "SonarX audit column — timestamp when the record was first created in SonarX"
+        data_type: timestamp_ntz
+      - name: date_updated
+        description: "SonarX audit column — timestamp when the record was last updated in SonarX"
+        data_type: timestamp_ntz
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - transaction_hash
+
+  - name: raw_tron_token_transfers
+    description: "RAW extraction of Tron token transfers from SonarX TRON_SHARE.TOKEN_TRANSFERS — type casting only, no transforms. SonarX provides both EVM (0x) and TRX (T-prefix) addresses. TYPE indicates TRC20, TRC10, TRC721, or Internal."
+    columns:
+      - name: block_number
+        description: "Block number containing this transfer"
+        data_type: number(38,0)
+      - name: timestamp
+        description: "Unix epoch timestamp in milliseconds (raw SonarX format)"
+        data_type: number(38,0)
+      - name: datetime
+        description: "UTC timestamp of the transfer (SonarX DATETIME column, cast to timestamp_ntz)"
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_hash
+        description: "Hash of the block containing this transfer"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of the parent transaction within its block"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Transaction hash containing this transfer"
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+      - name: log_index
+        description: "Log index of the transfer within the transaction"
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: internal_transaction_index
+        description: "Index for internal transaction transfers"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Transfer sender address in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Transfer recipient address in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_from_address
+        description: "Transfer sender address in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: trx_to_address
+        description: "Transfer recipient address in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_contract_address
+        description: "Token contract address in EVM 0x format"
+        data_type: varchar(16777216)
+      - name: trx_contract_address
+        description: "Token contract address in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: evm_token_address
+        description: "Token address in EVM 0x format (may differ from contract_address)"
+        data_type: varchar(16777216)
+      - name: token_address
+        description: "Token address in Tron T-prefix format"
+        data_type: varchar(16777216)
+      - name: symbol
+        description: "Token symbol (e.g., USDT, TRX)"
+        data_type: varchar(16777216)
+      - name: name
+        description: "Token name (e.g., Tether USD)"
+        data_type: varchar(16777216)
+      - name: source_value
+        description: "Transfer amount in raw token units (smallest denomination). SonarX upstream type is FLOAT — cast to number(38,0) at RAW to prevent float64 precision loss for 18-decimal tokens (>2^53 atomic units). Note: precision may already be degraded at source."
+        data_type: number(38,0)
+      - name: value
+        description: "Transfer amount in human-readable token units (pre-calculated by SonarX)"
+        data_type: float
+      - name: type
+        description: "Transfer type: TRC20, TRC10, TRC721, or Internal"
+        data_type: varchar(8)
+      - name: transaction_info_result
+        description: "Parent transaction result status (e.g., 'SUCCESS')"
+        data_type: varchar(16777216)
+      - name: date_created
+        description: "SonarX audit column — timestamp when the record was first created in SonarX"
+        data_type: timestamp_ntz
+      - name: date_updated
+        description: "SonarX audit column — timestamp when the record was last updated in SonarX"
+        data_type: timestamp_ntz
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - transaction_hash
+            - log_index
