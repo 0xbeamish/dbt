@@ -345,3 +345,4 @@ models:
           combination_of_columns:
             - transaction_hash
             - log_index
+            - internal_transaction_index

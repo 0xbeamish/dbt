@@ -3,12 +3,12 @@
 {{ config(
     alias="fact_token_transfers",
     materialized="incremental",
-    unique_key=["transaction_hash", "log_index"],
+    unique_key=["transaction_hash", "log_index", "internal_transaction_index"],
     incremental_strategy="merge",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'datetime')
     ],
-    merge_exclude_columns=["transaction_hash", "log_index", "ingested_at"],
+    merge_exclude_columns=["transaction_hash", "log_index", "internal_transaction_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_TRON_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TRON_MEDIUM', 'NEXTGEN_TRON_XL')],
     database="RAW",

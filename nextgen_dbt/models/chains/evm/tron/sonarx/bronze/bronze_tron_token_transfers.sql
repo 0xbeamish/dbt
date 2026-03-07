@@ -44,7 +44,17 @@ select
     rt.datetime::date as block_date,
     lower(rt.transaction_hash)::varchar(16777216) as transaction_hash,
     rt.transaction_index::number(38,0) as transaction_index,
-    rt.log_index::number(38,0) as event_index,
+    {# event_index: SonarX assigns log_index = -999 (sentinel) to ALL Internal transfers within a tx.
+       This means (transaction_hash, log_index) is NOT unique — multiple Internal transfers per tx collide.
+       internal_transaction_index differentiates them, but its values (0, 1, 2, ...) overlap with
+       log_index values of TRC20/TRC721 events in the same tx, so direct substitution also collides.
+       Solution: offset Internal indices into negative space (-1000 - idx) to separate the two namespaces.
+       The raw internal_transaction_index is preserved in additional_chain_metadata.tron_transfer_metadata. #}
+    case
+        when rt.type = 'Internal'
+        then (-1000 - coalesce(rt.internal_transaction_index, 0))
+        else rt.log_index
+    end::number(38,0) as event_index,
     {# EVM contract address: For TRC20/TRC721, evm_token_address is a valid 0x hex address.
        For TRC10/Internal, evm_token_address is a NUMERIC TokenId (e.g., '1005074'), NOT a hex address.
        SonarX sets evm_token_address = token_address for non-EVM token types.
