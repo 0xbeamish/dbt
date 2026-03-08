@@ -15,6 +15,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_worldchain_transactions')
           name: bronze_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_WORLDCHAIN_XL
       - timestamp_range_match:
           upstream_model: ref('raw_worldchain_transactions')
           name: bronze_transactions_timestamp_range_matches_raw
@@ -36,6 +38,8 @@ models:
               to: ref('raw_worldchain_transactions')
               field: transaction_hash
               name: bronze_transactions_fk_to_raw
+              config:
+                snowflake_warehouse: NEXTGEN_WORLDCHAIN_XL
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -137,6 +141,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_worldchain_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_WORLDCHAIN_2XL
       - timestamp_range_match:
           upstream_model: ref('raw_worldchain_events')
           name: bronze_events_timestamp_range_matches_raw
@@ -204,6 +210,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_worldchain_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_WORLDCHAIN_3XL
       - timestamp_range_match:
           upstream_model: ref('raw_worldchain_traces')
           name: bronze_traces_timestamp_range_matches_raw

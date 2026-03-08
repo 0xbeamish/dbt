@@ -16,6 +16,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_worldchain_transactions')
           name: gold_transactions_rowcount_matches_bronze
+          config:
+            snowflake_warehouse: NEXTGEN_WORLDCHAIN_XL
       # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
@@ -37,6 +39,8 @@ models:
               to: ref('bronze_worldchain_transactions')
               field: transaction_hash
               name: gold_transactions_fk_to_bronze
+              config:
+                snowflake_warehouse: NEXTGEN_WORLDCHAIN_XL
 
   - name: gold_worldchain_events
     description: "GOLD layer for World Chain events - production-grade events ready for EVM unified layer stacking"
@@ -49,6 +53,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_worldchain_events')
           name: gold_events_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_WORLDCHAIN_2XL
       # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
@@ -128,6 +134,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_worldchain_traces')
           name: gold_traces_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_WORLDCHAIN_3XL
       # No legacy comparison - worldchain traces are new (no legacy fact_worldchain_traces exists)
     columns:
       - name: block_number
