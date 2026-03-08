@@ -252,6 +252,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - transaction_hash
+          config:
+            snowflake_warehouse: NEXTGEN_TRON_2XL
 
   - name: raw_tron_token_transfers
     description: "RAW extraction of Tron token transfers from SonarX TRON_SHARE.TOKEN_TRANSFERS — type casting only, no transforms. SonarX provides both EVM (0x) and TRX (T-prefix) addresses. TYPE indicates TRC20, TRC10, TRC721, or Internal."
@@ -346,3 +348,5 @@ models:
             - transaction_hash
             - log_index
             - internal_transaction_index
+          config:
+            snowflake_warehouse: NEXTGEN_TRON_XL

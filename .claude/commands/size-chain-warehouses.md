@@ -1,6 +1,8 @@
 # Size Chain Warehouses
 
-Analyze source row counts, compare against production heuristics, recommend warehouse sizes, and optionally apply changes + create a PR. Covers all nextgen EVM chain fact types (blocks, events, transactions, traces).
+Analyze source row counts, compare against production heuristics, recommend warehouse sizes for both **models and tests**, and optionally apply changes + create a PR. Covers all nextgen EVM chain fact types (blocks, events, transactions, traces).
+
+**Accepts optional Dagster/dbt build log** — when provided, parses test durations to identify bottlenecks precisely. Without a log, uses row count heuristics.
 
 **Two modes:**
 1. **Code changes (default):** Queries row counts, reads current configs, recommends sizes, applies code changes, creates PR
@@ -338,6 +340,130 @@ If spillage is detected:
 
 ---
 
+## Step 5.5: Analyze Test Warehouse Sizing
+
+### Background
+
+**Tests scan the full materialized table regardless of incremental vs full-refresh.** dbt tests are separate nodes — they don't inherit the model's `pre_hook` (which switches to the burst warehouse). Tests run on the model's `snowflake_warehouse` config value (the incremental warehouse), which is often undersized for scanning billions of rows.
+
+On a 13B row table, a uniqueness test (`GROUP BY` + `HAVING COUNT(*) > 1`) on MEDIUM took 5.3 hours. On 2XL it would take ~20 minutes.
+
+### Step 5.5.1: Parse Dagster Log (if provided)
+
+If the user provided a Dagster/dbt build log (via `--log` argument or pasted), parse it to extract test durations:
+
+**Pattern to extract:**
+```
+N of M PASS <test_name> ... [PASS in <duration>s]
+N of M FAIL <test_name> ... [FAIL <count> in <duration>s]
+```
+
+Build a table of test durations sorted by elapsed time descending:
+
+| Test | Model | Duration | Status |
+|------|-------|----------|--------|
+| unique_combination_of_columns_raw_<chain>_transactions | RAW transactions | 19141s (5.3h) | PASS |
+| unique_combination_of_columns_raw_<chain>_token_transfers | RAW token_transfers | 7010s (1.9h) | PASS |
+| equal_rowcount_bronze_<chain>_token_transfers | Bronze token_transfers | 2385s (40m) | PASS |
+| ... | ... | ... | ... |
+
+**Flag any test taking >10 minutes** as a candidate for a warehouse override.
+
+### Step 5.5.2: Query Test Performance from Snowflake (if no log)
+
+If no Dagster log is available, query Snowflake for recent test queries:
+
+```sql
+SELECT
+    query_id,
+    SUBSTR(query_text, 1, 200) as query_preview,
+    warehouse_name,
+    warehouse_size,
+    ROUND(total_elapsed_time / 1000, 0) as elapsed_seconds,
+    ROUND(bytes_scanned / 1e9, 1) as gb_scanned,
+    execution_status
+FROM snowflake.account_usage.query_history
+WHERE warehouse_name LIKE 'NEXTGEN_<CHAIN>_%'
+  AND query_type = 'SELECT'
+  AND (query_text ILIKE '%group by%having%count%'
+       OR query_text ILIKE '%count(*)%from%count(*)%')
+  AND start_time >= DATEADD('day', -7, CURRENT_TIMESTAMP())
+ORDER BY total_elapsed_time DESC
+LIMIT 20;
+```
+
+### Step 5.5.3: Read Current Test Warehouse Configs
+
+Check all schema.yml files for existing test warehouse overrides:
+
+```bash
+grep -A2 "snowflake_warehouse" nextgen_dbt/models/chains/evm/<chain>/<provider>/*/schema.yml
+```
+
+Most tests will have NO override (they inherit the model's `snowflake_warehouse`). Record which tests already have overrides and which don't.
+
+### Step 5.5.4: Apply Test Warehouse Heuristics
+
+Based on the **table row count that the test scans** (not the source row count — the materialized target table), recommend test warehouse overrides:
+
+| Table Rows | Test Warehouse Override | Rationale |
+|-----------|------------------------|-----------|
+| <500M | None (use model default) | Tests complete in <2 min on MEDIUM |
+| 500M-5B | XL | Uniqueness/rowcount tests need more compute |
+| 5B-20B | 2XL | Large scan; MEDIUM would take hours |
+| 20B+ | 3XL | Extreme scale; prevent test timeouts |
+
+**Which tests get overrides:**
+- `dbt_utils.unique_combination_of_columns` — scans full table with GROUP BY (most expensive)
+- `dbt_utils.equal_rowcount` — two COUNT(*) queries across full tables
+- `unique` (column-level) — scans full table
+
+**Which tests DON'T need overrides:**
+- `not_null` — single column scan, fast even on MEDIUM
+- `timestamp_range_match` — MIN/MAX aggregation, fast
+- `accepted_values` — typically on small dimension tables
+
+### Step 5.5.5: Build Test Sizing Report
+
+| Test | Model | Table Rows | Current WH | Recommended WH | Override Needed? |
+|------|-------|-----------|-----------|---------------|-----------------|
+| unique_combination (transaction_hash) | RAW transactions | 13B | MEDIUM | 2XL | **YES** |
+| equal_rowcount (vs RAW) | Bronze transactions | 13B | MEDIUM | 2XL | **YES** |
+| unique_combination (tx_hash, log_index, ...) | RAW token_transfers | 4.8B | MEDIUM | XL | **YES** |
+| equal_rowcount (vs RAW) | Bronze token_transfers | 4.8B | MEDIUM | XL | **YES** |
+| not_null (block_number) | RAW blocks | 80M | MEDIUM | MEDIUM | No |
+
+### Step 5.5.6: Apply Test Warehouse Overrides
+
+For each test that needs an override, edit the schema.yml to add `config: snowflake_warehouse:`:
+
+```yaml
+tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+        - transaction_hash
+      config:
+        snowflake_warehouse: NEXTGEN_<CHAIN>_2XL
+```
+
+**Important:** The override warehouse must exist (verified in Step 8). Test warehouse overrides share the same pool as model warehouses — no additional warehouses need to be created.
+
+Include test warehouse changes in the same PR as model warehouse changes (Step 11).
+
+### Step 5.5.7: Verify No `cluster_by` on Silver
+
+While analyzing tests, also check that `cluster_by` only appears at the Gold layer:
+
+```bash
+grep "cluster_by" nextgen_dbt/models/chains/evm/<chain>/<provider>/*/silver_*.sql
+grep "cluster_by" nextgen_dbt/models/chains/evm/<chain>/<provider>/*/raw_*.sql
+grep "cluster_by" nextgen_dbt/models/chains/evm/<chain>/<provider>/*/bronze_*.sql
+```
+
+Any `cluster_by` on RAW, Bronze, or Silver is incorrect and should be flagged for removal.
+
+---
+
 ## Step 6: Read Directory Document
 
 ### Step 6.1: Read Current Directory
@@ -510,9 +636,17 @@ Flag all gaps as informational — these are recommendations, not blockers for w
 
 ---
 
-## Step 10: Present Findings
+## Step 10: Present Findings & Save Report
 
 ### Step 10.1: Summary Report
+
+Generate the report content below, then **both** display it to the user and write it to:
+
+```
+nextgen_dbt/documentation/warehouse_sizing_reports/<chain>_warehouse_sizing_report.md
+```
+
+If the file already exists, overwrite it with the latest analysis. Create the directory if it doesn't exist.
 
 Present a comprehensive summary:
 
@@ -568,6 +702,17 @@ Present a comprehensive summary:
 | bronze_<chain>_traces | 3XL | 4685s | 16.0 | 0 | SUCCESS | None |
 
 [Flag critical findings: cluster_by-induced spillage, failed queries, undersized warehouses]
+
+### Test Warehouse Overrides
+
+[Table from Step 5.5.5 — only show tests that need overrides]
+
+| Test | Model | Table Rows | Current WH | Recommended WH |
+|------|-------|-----------|-----------|---------------|
+| unique_combination (transaction_hash) | RAW transactions | 13B | MEDIUM | 2XL |
+| equal_rowcount (vs RAW) | Bronze transactions | 13B | MEDIUM | 2XL |
+
+[If Dagster log was provided, include observed durations]
 
 ### Config Alignment
 
@@ -651,6 +796,22 @@ pre_hook=[dynamic_warehouse_prehook('NEXTGEN_<CHAIN>_<NEW_INCR>', 'NEXTGEN_<CHAI
 ```
 
 Use the Edit tool for each file. Verify both values are updated in lockstep.
+
+### Step 11.2b: Apply Test Warehouse Overrides
+
+For each test identified in Step 5.5.5 as needing an override, edit the corresponding schema.yml:
+
+```yaml
+# Add config block to expensive tests
+tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+        - transaction_hash
+      config:
+        snowflake_warehouse: NEXTGEN_<CHAIN>_<SIZE>
+```
+
+Apply overrides to ALL layers (RAW, Bronze, Silver, Gold) for consistency.
 
 ### Step 11.3: Verify Post-Edit Alignment
 
@@ -811,6 +972,17 @@ Report the PR URL to the user.
 | 25-50B | MEDIUM | 2XL | polygon events (39.0B), arbitrum traces (38.8B), bsc events (44.5B) |
 | 50-80B | LARGE | 3XL | polygon traces (78.9B), optimism traces (51.5B) |
 | 80B+ | MEDIUM | 3XL | bsc traces (113.6B) |
+
+### Test Warehouse Heuristic Table
+
+| Table Rows | Test WH Override | Applies To |
+|-----------|-----------------|------------|
+| <500M | None (model default) | Tests complete in <2 min on MEDIUM |
+| 500M-5B | XL | uniqueness, equal_rowcount |
+| 5B-20B | 2XL | uniqueness, equal_rowcount |
+| 20B+ | 3XL | uniqueness, equal_rowcount |
+
+**Override via schema.yml `config:` block on individual tests.** Only needed for expensive scan tests (uniqueness, equal_rowcount). Lightweight tests (not_null, timestamp_range_match) don't need overrides.
 
 ### Reference Chains by Provider
 

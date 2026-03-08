@@ -98,6 +98,8 @@ models:
     tests:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_tron_transactions')
+          config:
+            snowflake_warehouse: NEXTGEN_TRON_2XL
       - timestamp_range_match:
           upstream_model: ref('raw_tron_transactions')
           timestamp_column: block_timestamp
@@ -211,6 +213,8 @@ models:
     tests:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_tron_token_transfers')
+          config:
+            snowflake_warehouse: NEXTGEN_TRON_XL
       - timestamp_range_match:
           upstream_model: ref('raw_tron_token_transfers')
           timestamp_column: block_timestamp

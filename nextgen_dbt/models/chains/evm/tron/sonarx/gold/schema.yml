@@ -68,6 +68,8 @@ models:
     tests:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_tron_transactions')
+          config:
+            snowflake_warehouse: NEXTGEN_TRON_2XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -126,6 +128,8 @@ models:
     tests:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_tron_events')
+          config:
+            snowflake_warehouse: NEXTGEN_TRON_XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
