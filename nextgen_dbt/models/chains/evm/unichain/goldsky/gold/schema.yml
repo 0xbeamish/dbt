@@ -380,6 +380,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_unichain_traces')
           name: gold_traces_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_UNICHAIN_XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -398,6 +400,8 @@ models:
               to: ref('silver_unichain_traces')
               field: transaction_hash
               name: gold_traces_fk_to_silver
+              config:
+                snowflake_warehouse: NEXTGEN_UNICHAIN_XL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)
