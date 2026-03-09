@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse="STABLECOIN_APY_SMALL") }}
 
 {% set protocol_list = ['raydium', 'kamino', 'save', 'orca', 'drift', 'vaults_fyi', 'pendle', 'morpho', 'susdf'
 ] %}

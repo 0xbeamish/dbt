@@ -1,5 +1,5 @@
 {{ config(
-    materialized="table"
+    materialized="table", snowflake_warehouse="STABLECOIN_APY_SMALL"
 ) }}
 
 with latest_per_group as (

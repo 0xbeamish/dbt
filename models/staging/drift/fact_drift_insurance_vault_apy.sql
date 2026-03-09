@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse="STABLECOIN_APY_SMALL") }}
 
 with base_if as (
   select
