@@ -1,4 +1,10 @@
-{{ config(snowflake_warehouse="HELIUM") }}
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="HELIUM",
+        unique_key="date"
+    )
+}}
 with events as(
     SELECT
         *
@@ -11,8 +17,9 @@ with events as(
          GET_PATH(inner_instruction, 'instructions[5]:parsed:info:amount') IS NOT NULL OR
          GET_PATH(inner_instruction, 'instructions[7]:parsed:info:amount') IS NOT NULL
          )
-    ORDER BY
-      block_timestamp DESC
+    {% if is_incremental() %}
+    AND block_timestamp::date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
 ),
 all_burns AS(
     SELECT

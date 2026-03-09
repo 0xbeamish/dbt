@@ -1,4 +1,10 @@
-{{ config(snowflake_warehouse="HELIUM") }}
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="HELIUM",
+        unique_key="date"
+    )
+}}
 with program as
 (
    SELECT
@@ -8,7 +14,9 @@ with program as
     WHERE
      program_id = 'credMBJhYFzfn7NxBMdU4aUqFggAjgztaCcv2Fo6fPT'
      AND SUCCEEDED = 'TRUE'
-    order by 1 desc
+     {% if is_incremental() %}
+     AND block_timestamp::date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+     {% endif %}
 )
 SELECT
   date(block_timestamp) as date,

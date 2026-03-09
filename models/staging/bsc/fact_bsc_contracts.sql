@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="date") }}
+{{ config(materialized="incremental", snowflake_warehouse="BSC", unique_key="date") }}
 
 select
     'bsc' as chain,
