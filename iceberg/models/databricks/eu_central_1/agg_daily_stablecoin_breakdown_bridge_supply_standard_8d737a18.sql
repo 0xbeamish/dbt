@@ -1,0 +1,29 @@
+{{
+    config(
+        materialized='incremental_unity_catalog_delete_insert',
+        alias='agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18',
+        database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1",
+        schema="tether",
+        snowflake_warehouse='MEDIUM',
+        incremental_key="DATE",
+        partition_by="DATE",
+    )
+}}
+
+{% set backfill_date = var('backfill_date', none) %}
+
+select * from PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_BREAKDOWN_BRIDGE_SUPPLY_STANDARD_8D737A18
+where 1=1
+{% if is_incremental_unity_catalog() %}
+    and date >= (
+        {% if backfill_date %}
+            '{{ backfill_date }}'::date
+        {% else %}
+            case
+                when dayofweek(sysdate()) = 0
+                then dateadd('day', -14, sysdate())
+                else dateadd('day', -3, sysdate())
+            end
+        {% endif %}
+    )
+{% endif %}
