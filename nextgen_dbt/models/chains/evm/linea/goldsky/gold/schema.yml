@@ -195,6 +195,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_linea_events')
           name: gold_events_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_LINEA_XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

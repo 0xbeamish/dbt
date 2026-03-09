@@ -247,6 +247,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_linea_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_LINEA_XL
       - timestamp_range_match:
           upstream_model: ref('raw_linea_events')
           name: bronze_events_timestamp_range_matches_raw

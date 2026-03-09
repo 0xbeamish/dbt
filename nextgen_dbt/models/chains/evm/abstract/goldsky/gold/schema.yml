@@ -134,6 +134,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_abstract_events')
           name: gold_events_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_ABSTRACT_XL
       # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']

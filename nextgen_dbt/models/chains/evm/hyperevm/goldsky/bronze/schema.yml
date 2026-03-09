@@ -251,6 +251,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_hyperevm_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_HYPEREVM_XL
       - timestamp_range_match:
           upstream_model: ref('raw_hyperevm_traces')
           name: bronze_traces_timestamp_range_matches_raw

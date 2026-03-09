@@ -275,6 +275,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_hyperevm_traces')
           name: gold_traces_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_HYPEREVM_XL
       # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']

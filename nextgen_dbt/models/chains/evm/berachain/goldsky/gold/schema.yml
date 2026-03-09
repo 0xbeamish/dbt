@@ -225,6 +225,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_berachain_events')
           name: gold_events_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_BERACHAIN_XL
       # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
