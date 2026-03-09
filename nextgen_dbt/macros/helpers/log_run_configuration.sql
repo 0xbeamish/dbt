@@ -35,6 +35,7 @@
     {%- set allow_fr_registries = var('allow_full_refresh_registries', false) -%}
     {%- set allow_fr_observability = var('allow_full_refresh_observability', false) -%}
     {%- set allow_fr_chains = var('allow_full_refresh_chains', false) -%}
+    {%- set allow_fr_evm_unified = var('allow_full_refresh_evm_unified', false) -%}
 
     {#- Determine effective lookback for display -#}
     {%- if explicit_lookback is not none -%}
@@ -66,7 +67,8 @@
         {{ log("    allow_full_refresh_dimensions:    " ~ allow_fr_dimensions ~ (" (UNLOCKED)" if allow_fr_dimensions else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_registries:    " ~ allow_fr_registries ~ (" (UNLOCKED)" if allow_fr_registries else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_observability: " ~ allow_fr_observability ~ (" (UNLOCKED)" if allow_fr_observability else " (protected)"), info=true) }}
-        {{ log("    allow_full_refresh_chains:       " ~ allow_fr_chains ~ (" (UNLOCKED)" if allow_fr_chains else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_chains:        " ~ allow_fr_chains ~ (" (UNLOCKED)" if allow_fr_chains else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_evm_unified:   " ~ allow_fr_evm_unified ~ (" (UNLOCKED)" if allow_fr_evm_unified else " (protected)"), info=true) }}
     {%- endif -%}
 
     {{ log("============================================================", info=true) }}
