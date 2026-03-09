@@ -119,7 +119,9 @@ models:
         data_type: varchar(16777216)
         tests:
           - not_null
-          - unique
+          - unique:
+              config:
+                snowflake_warehouse: NEXTGEN_TRON_2XL
       - name: from_address
         description: "Transaction initiator in EVM 0x format — COALESCE(evm_from_address, evm_owner_address), normalized to lowercase"
         data_type: varchar(16777216)

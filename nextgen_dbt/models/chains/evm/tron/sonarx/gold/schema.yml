@@ -81,7 +81,9 @@ models:
         description: "Unique transaction hash (normalized to lowercase)"
         tests:
           - not_null
-          - unique
+          - unique:
+              config:
+                snowflake_warehouse: NEXTGEN_TRON_2XL
       - name: from_address
         description: "Transaction initiator in EVM 0x format (normalized to lowercase)"
       - name: to_address
