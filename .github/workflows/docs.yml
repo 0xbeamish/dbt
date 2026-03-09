@@ -55,26 +55,27 @@ jobs:
           git diff
           mkdir -p generated_dbt_docs
           mv "target/index.html" "target/manifest.json" "target/catalog.json" "target/partial_parse.msgpack" generated_dbt_docs
-          
+
       - name: Upload manifest artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: manifest-${{ matrix.project }}
           path: ${{ matrix.project-path }}/generated_dbt_docs/manifest.json
-        
+
       - name: Setup private repos
         if: failure() && steps.generateDocs.outcome == 'failure'
         uses: ./.github/actions/setup-private-repos
         with:
           app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
           private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
-          
+
       - name: Resolve Slack user ID
         id: resolveSlackUser
         if: failure() && steps.generateDocs.outcome == 'failure'
         env:
           ACTOR: ${{ github.actor }}
+        working-directory: ${{ matrix.project-path }}
         run: |
           if [ "${{ matrix.project-path }}" = "." ]; then
             . ./venv-artemis/bin/activate
