@@ -141,6 +141,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_celo_transactions')
           name: gold_transactions_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_CELO_XL
       - timestamp_range_match:
           upstream_model: ref('silver_celo_transactions')
           name: gold_transactions_timestamp_range_matches_upstream
@@ -165,12 +167,16 @@ models:
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
         tests:
-          - unique
+          - unique:
+              config:
+                snowflake_warehouse: NEXTGEN_CELO_XL
           - not_null
           - relationships:
               to: ref('silver_celo_transactions')
               field: transaction_hash
               name: gold_transactions_fk_to_silver
+              config:
+                snowflake_warehouse: NEXTGEN_CELO_XL
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -247,6 +253,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_celo_events')
           name: gold_events_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_CELO_XL
       - timestamp_range_match:
           upstream_model: ref('silver_celo_events')
           name: gold_events_timestamp_range_matches_upstream
@@ -354,6 +362,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_celo_traces')
           name: gold_traces_rowcount_matches_silver
+          config:
+            snowflake_warehouse: NEXTGEN_CELO_3XL
       - timestamp_range_match:
           upstream_model: ref('silver_celo_traces')
           name: gold_traces_timestamp_range_matches_upstream
@@ -382,6 +392,8 @@ models:
               to: ref('silver_celo_traces')
               field: transaction_hash
               name: gold_traces_fk_to_silver
+              config:
+                snowflake_warehouse: NEXTGEN_CELO_3XL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)

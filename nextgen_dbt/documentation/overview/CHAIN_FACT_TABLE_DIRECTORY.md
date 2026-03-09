@@ -37,7 +37,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | arbitrum | traces | Flipside | `ARBITRUM_FLIPSIDE.CORE.FACT_TRACES` | 38.8B | MEDIUM | 2XL | **NONE** | Active |
 | worldchain | traces | Goldsky | `LANDING_DB...RAW_WORLDCHAIN_TRACES_PARQUET` | 31.0B | LARGE | 3XL | **NONE** | Active |
 | kaia | traces | Dune | `ZKSYNC_DUNE.KAIA.TRACES` | 25.5B | SMALL | XL | block_date | Active |
-| celo | traces | Goldsky | `LANDING_DB...RAW_CELO_TRACES_PARQUET` | 22.9B | MEDIUM | 2XL | block_date | Active |
+| celo | traces | Goldsky | `LANDING_DB...RAW_CELO_TRACES_PARQUET` | 23.0B | LARGE | 3XL | block_date | Active |
 | base | events | Flipside | `BASE_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 21.7B | MEDIUM | 2XL | block_date | Active |
 | ethereum | traces | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_TRACES` | 16.1B | SMALL | XL | block_date | Active |
 | plasma | traces | Goldsky | `LANDING_DB...RAW_PLASMA_TRACES_PARQUET` | 14.7B | MEDIUM | 2XL | block_date | Active |
@@ -53,7 +53,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | optimism | events | Flipside | `OPTIMISM_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 6.8B | SMALL | XL | block_date | Active |
 | polygon | transactions | Flipside | `POLYGON_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 6.6B | SMALL | XL | block_date | Active |
 | ethereum | events | Flipside | `ETHEREUM_FLIPSIDE.CORE.FACT_EVENT_LOGS` | 6.4B | SMALL | XL | block_date | Active |
-| celo | events | Goldsky | `LANDING_DB...RAW_CELO_LOGS_PARQUET` | 5.9B | SMALL | XL | block_date | Active |
+| celo | events | Goldsky | `LANDING_DB...RAW_CELO_LOGS_PARQUET` | 6.0B | SMALL | XL | block_date | Active |
 | base | transactions | Flipside | `BASE_FLIPSIDE.CORE.FACT_TRANSACTIONS` | 5.8B | SMALL | XL | block_date | Active |
 | sei | traces | Dune | `ZKSYNC_DUNE.SEI.TRACES` | 5.3B | SMALL | XL | block_date | Active |
 | tron | events | SonarX | `SONARX_TRON.TRON_SHARE.TOKEN_TRANSFERS` | 4.8B | MEDIUM | XL | block_date | Disabled |
@@ -103,7 +103,7 @@ All warehouse names follow `NEXTGEN_{CHAIN}_{SIZE}`.
 | tron | blocks | SonarX | `SONARX_TRON.TRON_SHARE.BLOCKS` | 80.7M | MEDIUM | XL | block_date | Disabled |
 | avalanche | blocks | Flipside | `AVALANCHE_FLIPSIDE.CORE.FACT_BLOCKS` | 79.4M | SMALL | XL | block_date | Active |
 | berachain | blocks | Goldsky | `LANDING_DB...RAW_BERACHAIN_BLOCKS_PARQUET` | 78.4M | SMALL | XL | block_date | Active |
-| celo | blocks | Goldsky | `LANDING_DB...RAW_CELO_BLOCKS_PARQUET` | 66.3M | SMALL | XL | block_date | Active |
+| celo | blocks | Goldsky | `LANDING_DB...RAW_CELO_BLOCKS_PARQUET` | 66.6M | SMALL | XL | block_date | Active |
 | sonic | blocks | Dune | `ZKSYNC_DUNE.SONIC.BLOCKS` | 64.2M | SMALL | XL | block_date | Active |
 | monad | blocks | Dune | `ZKSYNC_DUNE.MONAD.BLOCKS` | 58.7M | SMALL | XL | block_date | Active |
 | linea | blocks | Goldsky | `LANDING_DB...RAW_LINEA_BLOCKS_PARQUET` | 54.2M | SMALL | XL | block_date | Active |
@@ -172,7 +172,7 @@ Source rows > 10B are candidates for MEDIUM/2XL+ (currently arbitrum, bsc, polyg
 | worldchain | traces | 31.0B | LARGE/3XL | Upsized: MEDIUM failed incremental MERGE (PR #3258) |
 | base | events | 21.7B | MEDIUM/2XL | Already upsized |
 | kaia | traces | 25.5B | SMALL/XL | **Consider upsizing** |
-| celo | traces | 22.9B | MEDIUM/2XL | Already upsized |
+| celo | traces | 23.0B | LARGE/3XL | Upsized from MEDIUM/2XL due to 15-17 TB spillage on full-refresh |
 | ethereum | traces | 16.1B | SMALL/XL | **Consider upsizing** |
 | plasma | traces | 14.7B | MEDIUM/2XL | Already upsized |
 | bsc | transactions | 11.7B | SMALL/XL | **Consider upsizing** |

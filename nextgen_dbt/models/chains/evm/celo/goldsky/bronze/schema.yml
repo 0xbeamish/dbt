@@ -141,6 +141,8 @@ models:
               to: ref('raw_celo_transactions')
               field: transaction_hash
               name: bronze_transactions_fk_to_raw
+              config:
+                snowflake_warehouse: NEXTGEN_CELO_XL
 
   - name: bronze_celo_events
     description: "BRONZE layer for Celo events - normalized with topics parsed"
@@ -187,6 +189,8 @@ models:
               to: ref('raw_celo_l1_transactions')
               field: transaction_hash
               name: bronze_l1_transactions_fk_to_raw
+              config:
+                snowflake_warehouse: NEXTGEN_CELO_XL
 
   - name: bronze_celo_epoch_reward_events
     description: "BRONZE layer for Celo epoch reward events - schema-aligned with bronze_celo_events"
