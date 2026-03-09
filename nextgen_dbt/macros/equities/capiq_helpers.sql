@@ -75,6 +75,35 @@ end)
 {% endmacro %}
 
 
+{% macro normalize_concept_name(col) %}
+{#
+    Normalize a financial metric name for fuzzy dedup between EDGAR and IR extract.
+    Steps:
+    1. Remove parenthetical qualifiers: "(Loss)", "(Gain)", etc.
+    2. Replace hyphens/slashes with spaces: "Long-Term" → "Long Term"
+    3. Lowercase
+    4. Remove noise words that don't change semantic meaning
+    5. Collapse whitespace and trim
+    Examples:
+    - "Repayments of Long-Term Debt" → "repayments long term debt"
+    - "Repayments of term debt"      → "repayments term debt"
+    - "Total Revenue"                → "revenue"
+    - "Net Income (Loss)"           → "net income"
+    - "Long-Term Debt"              → "long term debt"
+    - "Short-Term Debt"             → "short term debt"
+#}
+trim(regexp_replace(
+    regexp_replace(
+        lower(
+            regexp_replace(
+                regexp_replace({{ col }}, '\\([^)]*\\)', ''),
+                '[-/]', ' ')
+        ),
+        '\\b(total|and|of|the|other)\\b', ''),
+    '\\s+', ' '))
+{% endmacro %}
+
+
 {% macro derive_statement_type(metric_name_col, default_type='OTHER') %}
 case
     when lower({{ metric_name_col }}) like '%revenue%' then 'IS'

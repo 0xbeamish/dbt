@@ -7,6 +7,18 @@ sources:
     schema: raw_financial_extraction
     tables:
       - name: financial_metrics
+  - name: DLT_METRIC_STANDARDIZATION
+    description: "Standardized metric identities with normalized names and classifications"
+    database: DLT_LANDING
+    schema: metric_standardization
+    tables:
+      - name: metric_identities
+  - name: SILVER_SEC_EDGAR
+    description: "Silver SEC EDGAR XBRL filings from Cybersyn"
+    database: SILVER
+    schema: SEC_EDGAR
+    tables:
+      - name: SILVER_SEC_XBRL_FILINGS
   - name: DLT_MEMO_SECTIONS
     description: "Memo sections written by data-svc"
     database: DLT_LANDING
