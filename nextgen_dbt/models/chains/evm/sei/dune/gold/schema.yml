@@ -119,6 +119,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_sei_transactions')
           name: gold_transactions_rowcount_matches_bronze
+          config:
+            snowflake_warehouse: NEXTGEN_SEI_XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -133,7 +135,9 @@ models:
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
         tests:
-          - unique
+          - unique:
+              config:
+                snowflake_warehouse: NEXTGEN_SEI_XL
           - not_null
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
@@ -210,6 +214,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_sei_events')
           name: gold_events_rowcount_matches_bronze
+          config:
+            snowflake_warehouse: NEXTGEN_SEI_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -315,6 +321,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_sei_traces')
           name: gold_traces_rowcount_matches_bronze
+          config:
+            snowflake_warehouse: NEXTGEN_SEI_2XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

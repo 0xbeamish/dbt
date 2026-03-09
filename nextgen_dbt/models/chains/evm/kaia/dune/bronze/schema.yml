@@ -115,6 +115,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_kaia_transactions')
           name: bronze_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_KAIA_XL
       - timestamp_range_match:
           upstream_model: ref('raw_kaia_transactions')
           timestamp_column: block_date
@@ -237,6 +239,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_kaia_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_KAIA_XL
       - timestamp_range_match:
           upstream_model: ref('raw_kaia_events')
           timestamp_column: block_date
@@ -341,6 +345,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_kaia_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_KAIA_3XL
       - timestamp_range_match:
           upstream_model: ref('raw_kaia_traces')
           timestamp_column: block_date

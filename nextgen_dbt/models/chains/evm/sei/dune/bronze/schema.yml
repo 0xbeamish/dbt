@@ -112,6 +112,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_sei_transactions')
           name: bronze_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_SEI_XL
       - timestamp_range_match:
           upstream_model: ref('raw_sei_transactions')
           timestamp_column: block_date
@@ -234,6 +236,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_sei_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_SEI_XL
       - timestamp_range_match:
           upstream_model: ref('raw_sei_events')
           timestamp_column: block_date
@@ -338,6 +342,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_sei_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_SEI_2XL
       - timestamp_range_match:
           upstream_model: ref('raw_sei_traces')
           timestamp_column: block_date

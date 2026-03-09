@@ -237,6 +237,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_zksync_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_ZKSYNC_XL
       - timestamp_range_match:
           upstream_model: ref('raw_zksync_events')
           timestamp_column: block_date
@@ -341,6 +343,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_zksync_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_ZKSYNC_3XL
       - timestamp_range_match:
           upstream_model: ref('raw_zksync_traces')
           timestamp_column: block_date

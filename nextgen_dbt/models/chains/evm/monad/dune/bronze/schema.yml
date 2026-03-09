@@ -246,6 +246,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_monad_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_MONAD_XL
       - timestamp_range_match:
           upstream_model: ref('raw_monad_events')
           timestamp_column: block_date
@@ -350,6 +352,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_monad_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_MONAD_XL
       - timestamp_range_match:
           upstream_model: ref('raw_monad_traces')
           timestamp_column: block_date

@@ -237,6 +237,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_sonic_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_SONIC_XL
       - timestamp_range_match:
           upstream_model: ref('raw_sonic_events')
           timestamp_column: block_date
@@ -341,6 +343,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_sonic_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_SONIC_2XL
       - timestamp_range_match:
           upstream_model: ref('raw_sonic_traces')
           timestamp_column: block_date

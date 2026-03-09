@@ -316,6 +316,8 @@ models:
           combination_of_columns:
             - transaction_hash
             - event_index
+          config:
+            snowflake_warehouse: NEXTGEN_SONIC_XL
       - dbt_utils.recency:
           datepart: hour
           field: block_timestamp
@@ -435,6 +437,8 @@ models:
           combination_of_columns:
             - transaction_hash
             - trace_index
+          config:
+            snowflake_warehouse: NEXTGEN_SONIC_2XL
       - dbt_utils.recency:
           datepart: hour
           field: block_timestamp
