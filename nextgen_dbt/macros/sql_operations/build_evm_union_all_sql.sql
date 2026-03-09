@@ -23,7 +23,8 @@
         ✅ Gracefully handles cold start
         ✅ No seed file dependency
         ✅ Supports forced chain reprocessing
-        ✅ Supports per-chain enabled/disabled toggle
+        ✅ Supports per-chain and per-fact-type enablement via 'enabled_facts' list
+        ✅ Validates enabled_facts ⊆ available_facts at compile time
 
         Args:
             fact_type: Type of fact table ('blocks', 'events', 'traces', 'transactions')
@@ -46,22 +47,33 @@
         {{ exceptions.raise_compiler_error("No EVM chains configured in vars.evm_chains") }}
     {% endif %}
 
-    {#- Filter out disabled chains (enabled defaults to true if not specified) -#}
-    {%- set enabled_chains = [] -%}
-    {%- set disabled_chain_names = [] -%}
+    {#- Validate: enabled_facts must be a subset of available_facts -#}
     {% for chain in evm_chains %}
-        {%- if chain.get('enabled', true) -%}
-            {%- do enabled_chains.append(chain) -%}
+        {%- set available = chain.get('available_facts', []) -%}
+        {%- for f in chain.get('enabled_facts', []) -%}
+            {%- if f not in available -%}
+                {{ exceptions.raise_compiler_error("evm_chains_config: chain '" ~ chain.name ~ "' has '" ~ f ~ "' in enabled_facts but not in available_facts") }}
+            {%- endif -%}
+        {%- endfor -%}
+    {% endfor %}
+
+    {#- Filter chains: include only those with this fact_type in their 'enabled_facts' list -#}
+    {%- set active_chains = [] -%}
+    {%- set inactive_chain_names = [] -%}
+    {% for chain in evm_chains %}
+        {%- set chain_facts = chain.get('enabled_facts', []) -%}
+        {%- if fact_type in chain_facts -%}
+            {%- do active_chains.append(chain) -%}
         {%- else -%}
-            {%- do disabled_chain_names.append(chain.name) -%}
+            {%- do inactive_chain_names.append(chain.name) -%}
         {%- endif -%}
     {% endfor %}
-    {%- set enabled_chain_names = enabled_chains | map(attribute='name') | list -%}
-    {% if enabled_chain_names|length > 0 %}
-        {{ log("INFO [" ~ fact_type ~ "]: Enabled chains: " ~ enabled_chain_names|join(", "), info=true) }}
+    {%- set active_chain_names = active_chains | map(attribute='name') | list -%}
+    {% if active_chain_names|length > 0 %}
+        {{ log("INFO [" ~ fact_type ~ "]: Active chains: " ~ active_chain_names|join(", "), info=true) }}
     {% endif %}
-    {% if disabled_chain_names|length > 0 %}
-        {{ log("INFO [" ~ fact_type ~ "]: Disabled chains (skipped): " ~ disabled_chain_names|join(", "), info=true) }}
+    {% if inactive_chain_names|length > 0 %}
+        {{ log("INFO [" ~ fact_type ~ "]: Inactive chains (skipped): " ~ inactive_chain_names|join(", "), info=true) }}
     {% endif %}
 
     {#- Query TARGET TABLE directly to detect new vs existing chains -#}
@@ -105,24 +117,15 @@
         {% endfor %}
     {% endif %}
 
-    {%- set chains_with_fact_type = [] -%}
-    {% for chain in enabled_chains %}
-        {#- Check if this chain supports the requested fact type -#}
-        {%- set supported_fact_types = chain.get('fact_types', ['blocks', 'events', 'traces', 'transactions']) -%}
-        {%- if fact_type in supported_fact_types -%}
-            {%- do chains_with_fact_type.append(chain) -%}
-        {%- endif -%}
-    {% endfor %}
-
-    {% if chains_with_fact_type|length == 0 %}
-        {{ exceptions.raise_compiler_error("No chains configured with fact_type '" ~ fact_type ~ "' in vars.evm_chains") }}
+    {% if active_chains|length == 0 %}
+        {{ exceptions.raise_compiler_error("No chains configured with fact_type '" ~ fact_type ~ "' in evm_chains_config") }}
     {% endif %}
 
     {#- Log summary of new chains for visibility -#}
     {% if is_incremental() and execute %}
         {%- set new_chain_names = [] -%}
         {%- set incremental_chain_names = [] -%}
-        {% for chain in chains_with_fact_type %}
+        {% for chain in active_chains %}
             {%- set chain_name_lower = chain.name | lower -%}
             {%- set is_forced = chain_name_lower in forced_chain_names -%}
             {% if chain_name_lower not in existing_chains %}
@@ -139,7 +142,7 @@
         {% endif %}
     {% endif %}
 
-    {% for chain in chains_with_fact_type %}
+    {% for chain in active_chains %}
         {%- set table_alias = "g" ~ fact_type[0] ~ "_" ~ chain.name -%}
         {%- set model_name = chain.model_ref ~ "_" ~ fact_type -%}
         {%- set chain_name_lower = chain.name | lower -%}

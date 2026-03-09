@@ -4,11 +4,13 @@
     Each chain entry defines:
       - name: Chain identifier (used in filtering and logging)
       - model_ref: dbt model prefix (e.g., 'gold_ethereum' → ref('gold_ethereum_blocks'))
-      - enabled: Whether to include in UNION ALL (false = skipped with log message)
-      - fact_types: Which fact tables this chain supports
+      - available_facts: Which Gold models exist for this chain (structural truth)
+      - enabled_facts: Which fact types are active in unified tables (operational toggle)
 
-    To add a new chain: add an entry below. No SQL edits needed.
-    To enable/disable a chain: toggle the 'enabled' flag.
+    To add a new chain: add an entry with enabled_facts: []. No SQL edits needed.
+    To enable a chain: move fact types from available_facts into enabled_facts.
+    To disable a chain: set enabled_facts: [].
+    enabled_facts must be a subset of available_facts.
 
     Related: macros/sql_operations/build_evm_union_all_sql.sql (the consumer)
     Related: macros/config/gold_schema.sql (column definitions)
@@ -16,34 +18,34 @@
 
 {% macro evm_chains_config() %}
   {% set chains = [
-    {'name': 'ethereum', 'model_ref': 'gold_ethereum', 'enabled': true, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'kaia', 'model_ref': 'gold_kaia', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'abstract', 'model_ref': 'gold_abstract', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'plasma', 'model_ref': 'gold_plasma', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'hyperevm', 'model_ref': 'gold_hyperevm', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'bsc', 'model_ref': 'gold_bsc', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'polygon', 'model_ref': 'gold_polygon', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'linea', 'model_ref': 'gold_linea', 'enabled': true, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'soneium', 'model_ref': 'gold_soneium', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'worldchain', 'model_ref': 'gold_worldchain', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'avalanche', 'model_ref': 'gold_avalanche', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'optimism', 'model_ref': 'gold_optimism', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'arbitrum', 'model_ref': 'gold_arbitrum', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'sei', 'model_ref': 'gold_sei', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'berachain', 'model_ref': 'gold_berachain', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'story', 'model_ref': 'gold_story', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'unichain', 'model_ref': 'gold_unichain', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions', 'traces']},
-    {'name': 'ink', 'model_ref': 'gold_ink', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions', 'traces']},
-    {'name': 'codex', 'model_ref': 'gold_codex', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions', 'traces']},
-    {'name': 'gnosis', 'model_ref': 'gold_gnosis', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'celo', 'model_ref': 'gold_celo', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'monad', 'model_ref': 'gold_monad', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'tempo', 'model_ref': 'gold_tempo', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'plume', 'model_ref': 'gold_plume', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'tron', 'model_ref': 'gold_tron', 'enabled': false, 'fact_types': ['blocks', 'events', 'transactions']},
-    {'name': 'base', 'model_ref': 'gold_base', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'zksync', 'model_ref': 'gold_zksync', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']},
-    {'name': 'sonic', 'model_ref': 'gold_sonic', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']}
+    {'name': 'ethereum',   'model_ref': 'gold_ethereum',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'traces', 'transactions']},
+    {'name': 'linea',      'model_ref': 'gold_linea',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'traces', 'transactions']},
+    {'name': 'abstract',   'model_ref': 'gold_abstract',   'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['events']},
+    {'name': 'codex',      'model_ref': 'gold_codex',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['events']},
+    {'name': 'ink',        'model_ref': 'gold_ink',        'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['events']},
+    {'name': 'plume',      'model_ref': 'gold_plume',      'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['events']},
+    {'name': 'soneium',    'model_ref': 'gold_soneium',    'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['events']},
+    {'name': 'story',      'model_ref': 'gold_story',      'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['events']},
+    {'name': 'unichain',   'model_ref': 'gold_unichain',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['events']},
+    {'name': 'arbitrum',   'model_ref': 'gold_arbitrum',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'avalanche',  'model_ref': 'gold_avalanche',  'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'base',       'model_ref': 'gold_base',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'berachain',  'model_ref': 'gold_berachain',  'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': []},
+    {'name': 'bsc',        'model_ref': 'gold_bsc',        'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'celo',       'model_ref': 'gold_celo',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'gnosis',     'model_ref': 'gold_gnosis',     'available_facts': [],                                               'enabled_facts': []},
+    {'name': 'hyperevm',   'model_ref': 'gold_hyperevm',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'kaia',       'model_ref': 'gold_kaia',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'monad',      'model_ref': 'gold_monad',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'optimism',   'model_ref': 'gold_optimism',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'plasma',     'model_ref': 'gold_plasma',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'polygon',    'model_ref': 'gold_polygon',    'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'sei',        'model_ref': 'gold_sei',        'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'sonic',      'model_ref': 'gold_sonic',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'tempo',      'model_ref': 'gold_tempo',      'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': []},
+    {'name': 'tron',       'model_ref': 'gold_tron',       'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': []},
+    {'name': 'worldchain', 'model_ref': 'gold_worldchain', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'zksync',     'model_ref': 'gold_zksync',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []}
   ] %}
   {{ return(chains) }}
 {% endmacro %}
