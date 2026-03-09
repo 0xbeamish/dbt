@@ -128,6 +128,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_polygon_transactions')
           name: bronze_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_POLYGON_2XL
       - timestamp_range_match:
           upstream_model: ref('raw_polygon_transactions')
           name: bronze_transactions_timestamp_range_matches_raw
@@ -260,6 +262,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_polygon_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_POLYGON_3XL
       - timestamp_range_match:
           upstream_model: ref('raw_polygon_events')
           name: bronze_events_timestamp_range_matches_raw
@@ -362,6 +366,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_polygon_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_POLYGON_3XL
       - timestamp_range_match:
           upstream_model: ref('raw_polygon_traces')
           name: bronze_traces_timestamp_range_matches_raw

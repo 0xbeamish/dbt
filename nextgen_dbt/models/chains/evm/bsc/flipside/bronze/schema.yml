@@ -149,6 +149,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_bsc_transactions')
           name: bronze_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_BSC_2XL
       - timestamp_range_match:
           upstream_model: ref('raw_bsc_transactions')
           name: bronze_transactions_timestamp_range_matches_raw
@@ -281,6 +283,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_bsc_events')
           name: bronze_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_BSC_3XL
       - timestamp_range_match:
           upstream_model: ref('raw_bsc_events')
           name: bronze_events_timestamp_range_matches_raw
@@ -383,6 +387,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('raw_bsc_traces')
           name: bronze_traces_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_BSC_3XL
       - timestamp_range_match:
           upstream_model: ref('raw_bsc_traces')
           name: bronze_traces_timestamp_range_matches_raw

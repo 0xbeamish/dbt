@@ -115,6 +115,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_optimism_transactions')
           name: gold_transactions_rowcount_matches_upstream
+          config:
+            snowflake_warehouse: NEXTGEN_OPTIMISM_XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -201,6 +203,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('silver_optimism_events')
           name: gold_events_rowcount_matches_upstream
+          config:
+            snowflake_warehouse: NEXTGEN_OPTIMISM_2XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -296,6 +300,8 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_optimism_traces')
           name: gold_traces_rowcount_matches_upstream
+          config:
+            snowflake_warehouse: NEXTGEN_OPTIMISM_3XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
