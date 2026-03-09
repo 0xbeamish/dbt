@@ -107,7 +107,8 @@
         {% call statement('main') %}
             insert into {{ target_relation_quoted }} ({{ dest_cols_csv }})
             select {{ dest_cols_csv }}
-            from {{ tmp_relation }}
+            from {{ tmp_relation }};
+            drop table if exists {{ tmp_relation }}
         {% endcall %}
 
     {% elif full_refresh_mode %}
@@ -126,7 +127,8 @@
         {% call statement('main') %}
             insert into {{ target_relation_quoted }} ({{ dest_cols_csv }})
             select {{ dest_cols_csv }}
-            from {{ tmp_relation }}
+            from {{ tmp_relation }};
+            drop table if exists {{ tmp_relation }}
         {% endcall %}
 
     {% else %}
@@ -152,19 +154,15 @@
             )
         {% endcall %}
 
-        {# Insert new data from tmp table #}
+        {# Insert new data from tmp table, then drop tmp in same statement to avoid race condition #}
         {% call statement('main') %}
             insert into {{ target_relation_quoted }} ({{ dest_cols_csv }})
             select {{ dest_cols_csv }}
-            from {{ tmp_relation }}
+            from {{ tmp_relation }};
+            drop table if exists {{ tmp_relation }}
         {% endcall %}
 
     {% endif %}
-
-    {# -- Step 4: Cleanup tmp table -- #}
-    {% call statement('cleanup') %}
-        drop table if exists {{ tmp_relation }}
-    {% endcall %}
 
     {{ run_hooks(post_hooks) }}
 
