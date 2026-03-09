@@ -12,7 +12,7 @@
 
 WITH raw_pools AS (
     SELECT
-        SOURCE_JSON,
+        PARSE_JSON(SOURCE_JSON) AS SOURCE_JSON,
         EXTRACTION_DATE
     FROM {{ source("PROD_LANDING", "RAW_SUNSWAP_V3_POOLS") }}
     -- Get the most recent extraction

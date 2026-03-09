@@ -26,18 +26,7 @@ with
         from {{ ref("dim_all_addresses_labeled_silver") }} as contract
         where chain = 'near'
     ),
-    prices as (
-        select date as price_date, shifted_token_price_usd as price
-        from pc_dbt_db.prod.fact_coingecko_token_date_adjusted_gold
-        where coingecko_id = 'near'
-        union
-        select dateadd('day', -1, date) as price_date, token_current_price as price
-        from pc_dbt_db.prod.fact_coingecko_token_realtime_data
-        where token_id = 'near'
-    ),
-    collapsed_prices as (
-        select price_date, max(price) as price from prices group by price_date
-    ),
+    prices as ({{ get_coingecko_price_with_latest("near") }}),
     near_transactions as (
         select
             tx_hash
@@ -51,7 +40,7 @@ with
             , 'near' as chain
             , case when (tx:"actions"[0]:"Transfer":"deposit" / pow(10, 24) > .02) then 'EOA' end as category
         from {{ source('NEAR_FLIPSIDE', 'fact_transactions') }} as t
-        left join collapsed_prices on raw_date = collapsed_prices.price_date
+        left join prices on raw_date = prices.date
         where
             raw_date < to_date(sysdate())
             -- inserted_timestamp < to_date(sysdate())
