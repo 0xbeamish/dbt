@@ -33,9 +33,9 @@ models:
 
   - name: gold_sec_xbrl_filings
     description: |
-      Gold layer: projection view over silver that maps columns to the schema
-      contract expected by fact_equities_financial_metrics. Includes CI→IS
-      promotion and final deduplication.
+      Gold layer: pure passthrough view over silver_sec_xbrl_filings.
+      All transformation logic (CI→IS promotion, deduplication) has been
+      moved to fact_equities_financial_statements.
 
     config:
       tags: ['nextgen_equities']
