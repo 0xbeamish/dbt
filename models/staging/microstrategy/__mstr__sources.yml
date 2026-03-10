@@ -1,0 +1,6 @@
+sources:
+  - name: dlt_landing
+    database: dlt_landing
+    schema: raw_dat_treasury
+    tables:
+      - name: raw_dat_treasury

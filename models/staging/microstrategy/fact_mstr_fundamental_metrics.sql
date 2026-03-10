@@ -1,19 +1,49 @@
 {{ config(materialized="table", snowflake_warehouse='microstrategy', tags=["dat_fundamental_metrics"]) }}
 
-with source_data as (
+with datadump_data as (
     select
         date::date as report_date,
         convertible_debt,
-        convertible_debt_shares,
+        convertible_debt_shares as datadump_convertible_debt_shares,
         non_convertible_debt,
         warrants as eq_warrants,
         warrant_shares as eq_warrant_shares,
-        equity_awards as eq_equity_awards,
+        equity_awards as datadump_equity_awards,
         num_of_shares,
+        num_of_tokens as datadump_tokens,
+        latest_cash as datadump_cash,
+        strk_shares_converted as datadump_strk_shares_converted
+    from {{ ref('mstr_datadump') }}
+)
+, scraper_data as (
+    select
+        date::date as report_date,
         num_of_tokens,
         latest_cash,
-        strk_shares_converted
-    from {{ ref('mstr_datadump') }}
+        strk_convert_shares,
+        convertible_debt_shares,
+        options_outstanding + rsu_psu_unvested as equity_awards
+    from {{ source('dlt_landing', 'raw_dat_treasury') }}
+    where lower(ticker) = lower('MSTR')
+      and num_of_tokens is not null
+      and num_of_tokens > 0
+    qualify row_number() over (partition by date::date order by scraped_at desc) = 1
+)
+, source_data as (
+    select
+        coalesce(d.report_date, s.report_date) as report_date,
+        d.convertible_debt,
+        coalesce(s.convertible_debt_shares, d.datadump_convertible_debt_shares) as convertible_debt_shares,
+        d.non_convertible_debt,
+        d.eq_warrants,
+        d.eq_warrant_shares,
+        coalesce(s.equity_awards, d.datadump_equity_awards) as eq_equity_awards,
+        d.num_of_shares,
+        coalesce(s.num_of_tokens, d.datadump_tokens) as num_of_tokens,
+        coalesce(s.latest_cash, d.datadump_cash) as latest_cash,
+        coalesce(s.strk_convert_shares, d.datadump_strk_shares_converted) as strk_shares_converted
+    from datadump_data d
+    left join scraper_data s on d.report_date = s.report_date
 )
 , share_price_volume as (
     {{get_equity_data_with_latest('MSTR')}}
