@@ -1,5 +1,24 @@
 {% macro build_dat_metrics(ticker, coingecko_id, use_intrinio_fallback=false) %}
+
+{%- set dlt_landing_tickers = ['sbet', 'bmnr'] -%}
+
 with source_data as (
+{% if ticker | lower in dlt_landing_tickers %}
+    select
+        date::date as report_date,
+        null::float as convertible_debt,
+        convertible_debt_shares,
+        null::float as non_convertible_debt,
+        null::float as eq_warrants,
+        null::float as eq_warrant_shares,
+        diluted_num_of_shares as num_of_shares,
+        num_of_tokens,
+        latest_cash,
+        coalesce(options_outstanding, 0) + coalesce(rsu_psu_unvested, 0) as eq_equity_awards
+    from {{ source('dlt_landing', 'raw_dat_treasury') }}
+    where lower(ticker) = lower('{{ ticker }}')
+    qualify row_number() over (partition by date::date order by scraped_at desc) = 1
+{% else %}
     select
         date::date as report_date,
         convertible_debt,
@@ -12,11 +31,10 @@ with source_data as (
         latest_cash,
         equity_awards as eq_equity_awards
     from {{ ref(ticker ~ '_datadump') }}
+{% endif %}
 )
 , share_price_volume as (
     {% if use_intrinio_fallback %}
-    {# Intrinio bridge: GOLD_EQUITIES (Massive) doesn't yet have '{{ ticker }}' coverage. #}
-    {# TODO: remove use_intrinio_fallback=true once Massive pipeline includes this ticker. #}
     {{ get_intrinio_equity_data_with_latest(ticker) }}
     {% else %}
     {{ get_equity_data_with_latest(ticker) }}
