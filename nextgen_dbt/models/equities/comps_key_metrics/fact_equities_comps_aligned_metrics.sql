@@ -21,7 +21,4 @@ select
     sort_order,
     created_at
 from {{ source('DLT_COMPS_PIPELINE', 'RAW_ARTEMIS_COMPS_ALIGNED_METRICS') }}
-qualify row_number() over (
-    partition by upper(ticker), segment_label, concept_name
-    order by created_at desc
-) = 1
+qualify created_at = max(created_at) over (partition by upper(ticker))
