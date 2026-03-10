@@ -84,17 +84,21 @@ va_cd_params as (
 ),
 
 -- Company mapping: VA company -> CIK
+-- INNER JOIN to dim_equity_companies eliminates wrong CIKs when
+-- CIQSYMBOL maps one company to multiple CIKs (e.g. Alphabet, Broadcom).
 va_companies as (
     select
         vc.vacompanyid,
         vc.companyid,
         vc.fiscalyearendmonth,
         vc.basecurrency,
-        try_cast(sym.symbolvalue as integer) as cik
+        dim.cik
     from {{ source('SPGLOBAL_XPRESSFEED', 'VACOMPANY') }} vc
-    left join {{ source('SPGLOBAL_XPRESSFEED', 'CIQSYMBOL') }} sym
+    inner join {{ source('SPGLOBAL_XPRESSFEED', 'CIQSYMBOL') }} sym
         on vc.companyid = sym.relatedcompanyid
         and sym.symboltypeid = 21
+    inner join {{ ref('dim_equity_companies') }} dim
+        on try_cast(sym.symbolvalue as integer) = dim.cik
 ),
 
 -- Scale reference
