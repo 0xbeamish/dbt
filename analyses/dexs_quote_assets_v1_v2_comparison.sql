@@ -494,3 +494,144 @@ FULL OUTER JOIN (
 ) v2 ON v1.date_day = v2.date_day
 ORDER BY date_day DESC
 LIMIT 365;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 15. PROOF: NULL-GUARD EFFECT (BSC)
+--     Shows raw BSC swaps where one USD side is NULL and the other is not.
+--     These are the swaps v1 was rejecting and v2 now includes.
+--     The old filter evaluated: |log10(COALESCE(NULL,1)) - log10(amount)| < 2
+--     which becomes |0 - log10(amount)| < 2, rejecting any swap > $100.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+SELECT
+    block_timestamp::DATE AS date_day,
+    platform,
+    symbol_in,
+    symbol_out,
+    amount_in_usd,
+    amount_out_usd,
+    COALESCE(amount_out_usd, amount_in_usd) AS volume_used,
+    CASE
+        WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 'one_side_null'
+        ELSE 'both_priced'
+    END AS pricing_status,
+    -- Old filter result (v1): NULL treated as log10(1)=0
+    CASE
+        WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN
+            ABS(
+                LN(ABS(COALESCE(NULLIF(amount_in_usd, 0), 1))) / LN(10)
+                - LN(ABS(COALESCE(NULLIF(amount_out_usd, 0), 1))) / LN(10)
+            )
+        ELSE NULL
+    END AS old_filter_log_ratio,
+    CASE
+        WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN
+            CASE
+                WHEN ABS(
+                    LN(ABS(COALESCE(NULLIF(amount_in_usd, 0), 1))) / LN(10)
+                    - LN(ABS(COALESCE(NULLIF(amount_out_usd, 0), 1))) / LN(10)
+                ) < 2 THEN 'PASS'
+                ELSE 'REJECT'
+            END
+        ELSE 'N/A (both priced)'
+    END AS v1_filter_verdict
+FROM BSC_FLIPSIDE.DEFI.EZ_DEX_SWAPS
+WHERE block_timestamp::DATE = '2025-12-27'
+  AND platform = 'pancakeswap-v2'
+  AND (amount_in_usd IS NULL OR amount_out_usd IS NULL)
+  AND COALESCE(amount_out_usd, amount_in_usd) > 100
+ORDER BY COALESCE(amount_out_usd, amount_in_usd) DESC
+LIMIT 50;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 16. PROOF: SOLANA OUTLIER FILTER EFFECT
+--     Shows raw Solana swaps that fail the log-ratio outlier check.
+--     v1 had NO outlier filter on Solana — these inflated volumes.
+--     v2 now filters them out (|log10(in) - log10(out)| >= 2 means >100x ratio).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+SELECT
+    block_timestamp::DATE AS date_day,
+    swap_program,
+    swap_from_symbol,
+    swap_to_symbol,
+    swap_from_amount_usd,
+    swap_to_amount_usd,
+    COALESCE(swap_from_amount_usd, swap_to_amount_usd) AS volume_used,
+    ABS(
+        LN(ABS(COALESCE(NULLIF(swap_from_amount_usd, 0), 1))) / LN(10)
+        - LN(ABS(COALESCE(NULLIF(swap_to_amount_usd, 0), 1))) / LN(10)
+    ) AS log_ratio,
+    swap_from_amount_usd / NULLIF(swap_to_amount_usd, 0) AS usd_ratio
+FROM SOLANA_FLIPSIDE.DEFI.EZ_DEX_SWAPS
+WHERE block_timestamp::DATE = '2024-04-11'
+  AND swap_program = 'Raydium Liquidity Pool V4'
+  AND swap_from_amount_usd IS NOT NULL
+  AND swap_to_amount_usd IS NOT NULL
+  AND ABS(
+      LN(ABS(COALESCE(NULLIF(swap_from_amount_usd, 0), 1))) / LN(10)
+      - LN(ABS(COALESCE(NULLIF(swap_to_amount_usd, 0), 1))) / LN(10)
+  ) >= 2
+ORDER BY COALESCE(swap_from_amount_usd, swap_to_amount_usd) DESC
+LIMIT 50;
+
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 17. PROOF: "OTHER CRYPTO" NULL RATE BY CHAIN
+--     Shows what % of swaps have NULL USD on at least one side,
+--     broken down by chain. Explains why BSC/Base saw the biggest gains.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- BSC
+SELECT
+    'bsc' AS chain,
+    COUNT(*) AS total_swaps,
+    SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) AS null_usd_swaps,
+    ROUND(100.0 * SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS null_pct,
+    SUM(CASE WHEN amount_in_usd IS NULL AND amount_out_usd IS NULL THEN 1 ELSE 0 END) AS both_null,
+    SUM(CASE WHEN (amount_in_usd IS NULL) != (amount_out_usd IS NULL) THEN 1 ELSE 0 END) AS one_side_null
+FROM BSC_FLIPSIDE.DEFI.EZ_DEX_SWAPS
+WHERE block_timestamp >= '2025-12-01' AND block_timestamp < '2026-01-01'
+
+UNION ALL
+
+-- Base
+SELECT
+    'base' AS chain,
+    COUNT(*) AS total_swaps,
+    SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) AS null_usd_swaps,
+    ROUND(100.0 * SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS null_pct,
+    SUM(CASE WHEN amount_in_usd IS NULL AND amount_out_usd IS NULL THEN 1 ELSE 0 END) AS both_null,
+    SUM(CASE WHEN (amount_in_usd IS NULL) != (amount_out_usd IS NULL) THEN 1 ELSE 0 END) AS one_side_null
+FROM BASE_FLIPSIDE.DEFI.EZ_DEX_SWAPS
+WHERE block_timestamp >= '2025-12-01' AND block_timestamp < '2026-01-01'
+
+UNION ALL
+
+-- Ethereum
+SELECT
+    'ethereum' AS chain,
+    COUNT(*) AS total_swaps,
+    SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) AS null_usd_swaps,
+    ROUND(100.0 * SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS null_pct,
+    SUM(CASE WHEN amount_in_usd IS NULL AND amount_out_usd IS NULL THEN 1 ELSE 0 END) AS both_null,
+    SUM(CASE WHEN (amount_in_usd IS NULL) != (amount_out_usd IS NULL) THEN 1 ELSE 0 END) AS one_side_null
+FROM ETHEREUM_FLIPSIDE.DEFI.EZ_DEX_SWAPS
+WHERE block_timestamp >= '2025-12-01' AND block_timestamp < '2026-01-01'
+
+UNION ALL
+
+-- Arbitrum
+SELECT
+    'arbitrum' AS chain,
+    COUNT(*) AS total_swaps,
+    SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) AS null_usd_swaps,
+    ROUND(100.0 * SUM(CASE WHEN amount_in_usd IS NULL OR amount_out_usd IS NULL THEN 1 ELSE 0 END) / COUNT(*), 2) AS null_pct,
+    SUM(CASE WHEN amount_in_usd IS NULL AND amount_out_usd IS NULL THEN 1 ELSE 0 END) AS both_null,
+    SUM(CASE WHEN (amount_in_usd IS NULL) != (amount_out_usd IS NULL) THEN 1 ELSE 0 END) AS one_side_null
+FROM ARBITRUM_FLIPSIDE.DEFI.EZ_DEX_SWAPS
+WHERE block_timestamp >= '2025-12-01' AND block_timestamp < '2026-01-01'
+
+ORDER BY null_pct DESC;
