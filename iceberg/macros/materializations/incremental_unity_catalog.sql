@@ -98,8 +98,7 @@
         {% call statement('main') %}
             insert into {{ target_relation_quoted }} ({{ dest_cols_csv }})
             select {{ dest_cols_csv }}
-            from {{ tmp_relation }};
-            drop table if exists {{ tmp_relation }}
+            from {{ tmp_relation }}
         {% endcall %}
 
     {% elif full_refresh_mode %}
@@ -118,8 +117,7 @@
         {% call statement('main') %}
             insert into {{ target_relation_quoted }} ({{ dest_cols_csv }})
             select {{ dest_cols_csv }}
-            from {{ tmp_relation }};
-            drop table if exists {{ tmp_relation }}
+            from {{ tmp_relation }}
         {% endcall %}
 
     {% else %}
@@ -134,8 +132,7 @@
             {% call statement('main') %}
                 insert into {{ target_relation_quoted }} ({{ dest_cols_csv }})
                 select {{ dest_cols_csv }}
-                from {{ tmp_relation }};
-                drop table if exists {{ tmp_relation }}
+                from {{ tmp_relation }}
             {% endcall %}
 
         {% else %}
@@ -168,13 +165,17 @@
                     {{ update_columns | join(', ') }}
                 when not matched then insert
                     ({{ insert_cols | join(', ') }})
-                    values ({{ insert_vals | join(', ') }});
-                drop table if exists {{ tmp_relation }}
+                    values ({{ insert_vals | join(', ') }})
             {% endcall %}
 
         {% endif %}
 
     {% endif %}
+
+    {# -- Cleanup: Drop tmp table after INSERT/MERGE completes -- #}
+    {% call statement('cleanup') %}
+        drop table if exists {{ tmp_relation }}
+    {% endcall %}
 
     {{ run_hooks(post_hooks) }}
 
