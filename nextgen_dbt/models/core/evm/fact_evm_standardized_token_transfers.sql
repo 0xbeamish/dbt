@@ -12,7 +12,7 @@
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    cluster_by=["artemis_chain_id", "block_date"],
+    post_hook=["{{ set_clustering_key(['artemis_chain_id', 'block_date']) }}"],
     snowflake_warehouse=warehouse_size,
     database="CORE",
     schema="EVM",

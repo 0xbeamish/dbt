@@ -10,11 +10,16 @@
   in the background by incrementally reorganizing micro-partitions — no
   global sort needed.
 
-  Usage in model config:
+  Usage in model config (string-wrapped to defer {{ this }} resolution to execution time):
     {{ config(
-        post_hook=[set_clustering_key(['artemis_chain_id', 'block_date'])],
+        post_hook=["{{ set_clustering_key(['artemis_chain_id', 'block_date']) }}"],
         ...
     ) }}
+
+  IMPORTANT: Must use string-wrapped syntax (quotes + double curly braces).
+  Bare macro calls like post_hook=[set_clustering_key(...)] evaluate at parse time,
+  causing {{ this }} to resolve to profile defaults instead of model config.
+  See: https://github.com/dbt-labs/dbt-core/issues/10148
 
   Replaces:
     {{ config(
