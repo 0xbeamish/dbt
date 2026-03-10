@@ -78,6 +78,19 @@ capiq_companies as (
     from {{ source('SPGLOBAL_XPRESSFEED', 'CIQCOMPANY') }} c
     left join cik_mapping cm
         on c.companyid = cm.companyid
+    {# Dedup to one row per CIK: many CIKs map to multiple companyids
+       (e.g., HIMS shares CIK 1773751 with its former SPAC Oaktree Acquisition Corp).
+       Prefer Operating companies over Acquired/Inactive, then newest companyid. #}
+    qualify row_number() over (
+        partition by cm.cik
+        order by
+            case c.companystatustypeid
+                when 1 then 1  -- Operating
+                when 2 then 2  -- Operating Subsidiary
+                else 99
+            end,
+            c.companyid desc
+    ) = 1
 ),
 
 -- Get primary US trading item (ticker/exchange) for each company
