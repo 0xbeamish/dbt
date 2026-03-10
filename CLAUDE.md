@@ -36,8 +36,6 @@ cd ~/dbt/nextgen_dbt && source syncenv && dbt compile -s <model>
 source syncenv
 ```
 
-When prompted "Would you like to drop your dev schema?", answer **"n"** to persist your dev schema.
-
 ## Snowflake Context
 
 | Environment | Database | Schema |
@@ -230,3 +228,17 @@ When suggesting dbt commands for fixes:
 dbt run -s fact_holyheld_transfers --full-refresh
 dbt run -s +ez_holyheld_metrics
 ```
+
+## Dev Schema Cleanup
+
+If you are working with a human (not being called by another agent), consider asking near the end of a session — particularly if dbt commands were run — whether they'd like to clean up their dev schema. Something like:
+
+> "Would you like me to clean up your dev schema before we wrap up?"
+
+If they say yes, run:
+
+```bash
+cd ~/dbt && source .env.local && python dbt_scripts/clean_dev_schema.py
+```
+
+This is a nice-to-have, not a strict requirement. Don't worry about doing it every single time.
