@@ -13,3 +13,5 @@ sources:
         description: "Historical daily stock price data from Massive pipeline"
       - name: RAW_MASSIVE_TICKER_EVENTS
         description: "Ticker change events from Massive pipeline, tracking IPOs and ticker renames"
+      - name: RAW_MASSIVE_TICKER_OVERVIEW
+        description: "Ticker overview data including company branding/icons from Massive pipeline"

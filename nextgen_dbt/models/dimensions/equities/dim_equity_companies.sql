@@ -229,6 +229,18 @@ dlt_profiles as (
         partition by upper(ticker)
         order by updated_at desc
     ) = 1
+),
+
+ticker_branding as (
+    select
+        upper(ticker) as ticker,
+        try_cast(cik as integer) as cik,
+        branding_icon_url
+    from {{ source('MASSIVE_PIPELINE', 'RAW_MASSIVE_TICKER_OVERVIEW') }}
+    qualify row_number() over (
+        partition by upper(ticker), try_cast(cik as integer)
+        order by load_timestamp desc
+    ) = 1
 )
 
 select
@@ -264,6 +276,8 @@ select
     coalesce(nullif(sc.state_of_incorporation, ''), ce.incorporation_state_abbr) as state_of_incorporation,
     coalesce(nullif(sc.business_phone, ''), ce.officephonevalue) as business_phone,
 
+    tb.branding_icon_url,
+
     dp.profile_business_model,
     dp.profile_growth_narrative,
     dp.profile_competitive_position,
@@ -279,3 +293,7 @@ left join capiq_enriched ce
 
 left join dlt_profiles dp
     on upper(sc.ticker) = dp.ticker
+
+left join ticker_branding tb
+    on upper(sc.ticker) = tb.ticker
+    and sc.cik = tb.cik
