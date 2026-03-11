@@ -7,10 +7,10 @@ This document tracks the progressive enablement of all EVM chains into the NextG
 **Approach:** Two-axis rollout — chains are tiered by `FACT_EVENTS` row count (small first), and fact types are progressively expanded (events → blocks + transactions → traces). Traces require case-by-case evaluation against legacy usage before enablement.
 
 **Current state (as of 2026-03-10):**
-- **11 chains** enabled for events (Ethereum, Linea + 7 Day 1 chains + HyperEVM, Tempo, Monad from Day 2)
-- Ethereum and Linea fully enabled across all four fact types
-- Day 1 chains (7) adding blocks + transactions (this PR)
-- Post_hook `{{ this }}` resolution bug fixed (PR #3310) — all unified models now use string-wrapped syntax
+- **15 chains** enabled for events (9 Day 1 verified + 3 Day 2 verified + 3 Day 3 pending build)
+- **12 chains** enabled for blocks + transactions (9 Day 1 verified + 3 Day 2 pending + 3 Day 3 pending)
+- Ethereum and Linea fully enabled across all four fact types (including traces)
+- Post_hook `{{ this }}` resolution bug fixed (PR #3310)
 - Gnosis blocked pending Gold model completion
 
 ---
@@ -26,22 +26,25 @@ This document tracks the progressive enablement of all EVM chains into the NextG
 - N/A = No Gold model exists for this chain/fact type
 - :x: = Blocked
 
-### Already Enabled (Verified)
+### Already Enabled
 
 | Chain | Tier | Events Rows | Events | Transactions | Blocks | Traces | Notes |
 |-------|------|-------------|--------|--------------|--------|--------|-------|
-| Ethereum | Large | 6,391,893,944 | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | Reference implementation |
-| Linea | Medium | 787,069,724 | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | |
-| Abstract | Medium | 1,117,484,156 | :white_check_mark: | :hourglass: | :hourglass: | N/A | Day 1 events verified; blocks+txns pending build |
-| Codex | Small | 50,429 | :white_check_mark: | :hourglass: | :hourglass: | -- | Day 1 events verified; blocks+txns pending build; traces available |
-| Ink | Small | 241,062,291 | :white_check_mark: | :hourglass: | :hourglass: | -- | Day 1 events verified; blocks+txns pending build; traces available |
-| Plume | Small | 207,652,812 | :white_check_mark: | :hourglass: | :hourglass: | N/A | Day 1 events verified; blocks+txns pending build |
-| Soneium | Medium | 1,150,945,991 | :white_check_mark: | :hourglass: | :hourglass: | N/A | Day 1 events verified; blocks+txns pending build |
-| Story | Small | 132,951,494 | :white_check_mark: | :hourglass: | :hourglass: | N/A | Day 1 events verified; blocks+txns pending build |
-| Unichain | Small | 413,406,275 | :white_check_mark: | :hourglass: | :hourglass: | -- | Day 1 events verified; blocks+txns pending build; traces available |
-| HyperEVM | Small | 465,891,940 | :hourglass: | -- | -- | -- | Day 2 events enabled (PR #3310); pending build |
-| Monad | Medium | 671,942,363 | :hourglass: | -- | -- | -- | Day 2 events enabled (PR #3310); pending build |
-| Tempo | Small | 167,061 | :hourglass: | -- | -- | N/A | Day 2 events enabled (PR #3310); pending build |
+| Ethereum | Large | 6,397,699,067 | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | Reference implementation |
+| Linea | Medium | 787,653,823 | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | Txns low (1.26M) — Goldsky ingestion issue |
+| Abstract | Medium | 1,119,672,047 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
+| Codex | Small | 50,436 | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | Day 1; all verified; traces available |
+| Ink | Small | 242,060,550 | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | Day 1; all verified; traces available |
+| Plume | Small | 207,878,565 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
+| Soneium | Medium | 1,154,119,269 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
+| Story | Small | 132,970,260 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
+| Unichain | Small | 414,634,118 | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | Day 1; all verified; traces available |
+| HyperEVM | Small | 467,404,316 | :white_check_mark: | :hourglass: | :hourglass: | -- | Day 2 events verified; blocks+txns pending (this PR) |
+| Monad | Medium | 678,771,998 | :white_check_mark: | :hourglass: | :hourglass: | -- | Day 2 events verified; blocks+txns pending (this PR) |
+| Tempo | Small | 170,465 | :white_check_mark: | :hourglass: | :hourglass: | N/A | Day 2 events verified; blocks+txns pending (this PR) |
+| Avalanche | Medium | 2,855,483,946 | :hourglass: | :hourglass: | :hourglass: | -- | Day 3 (this PR); all 3 fact types pending build |
+| Sei | Medium | 1,617,964,397 | :hourglass: | :hourglass: | :hourglass: | -- | Day 3 (this PR); all 3 fact types pending build |
+| Sonic | Medium | 1,220,492,815 | :hourglass: | :hourglass: | :hourglass: | -- | Day 3 (this PR); all 3 fact types pending build |
 
 ### Large Tier (5B+ events rows) — Not Yet Enabled
 
@@ -55,17 +58,14 @@ This document tracks the progressive enablement of all EVM chains into the NextG
 | Optimism | Large | 6,806,047,633 | -- | -- | -- | -- | |
 | Celo | Large | 5,707,784,959 | -- | -- | -- | -- | |
 
-### Medium Tier (500M-5B events rows) — Not Yet Enabled
+### Medium Tier — Not Yet Enabled
 
 | Chain | Tier | Events Rows | Events | Transactions | Blocks | Traces | Notes |
 |-------|------|-------------|--------|--------------|--------|--------|-------|
 | Tron | Medium | 4,818,454,637 | -- | -- | -- | N/A | No traces Gold table |
 | Kaia | Medium | 3,988,146,927 | -- | -- | -- | -- | |
 | ZkSync | Medium | 3,066,849,650 | -- | -- | -- | -- | |
-| Avalanche | Medium | 2,846,817,792 | -- | -- | -- | -- | |
 | Berachain | Medium | 2,470,469,594 | -- | -- | -- | N/A | Traces deferred |
-| Sei | Medium | 1,614,052,934 | -- | -- | -- | -- | |
-| Sonic | Medium | 1,219,227,845 | -- | -- | -- | -- | |
 | Plasma | Medium | 864,924,217 | -- | -- | -- | -- | |
 
 ### Blocked
@@ -79,42 +79,36 @@ This document tracks the progressive enablement of all EVM chains into the NextG
 ## Rollout History
 
 ### Day 1 - Sunday, Mar 9 :white_check_mark:
-**Batch:** 7 Small + low-Medium chains — events only
+**Batch:** 7 Small + low-Medium chains — events, then blocks + transactions
 - Codex, Ink, Plume, Story, Unichain (Small); Abstract, Soneium (Medium)
 - Also full-refreshed Ethereum + Linea (existing chains)
-- **Total events rows added:** ~3,263,551,608
-- **Result:** All 9 chains verified at 100% row match against Gold tables
+- **Events:** ~3,263M rows — all verified at 100% Gold match
+- **Blocks:** ~232.6M rows — all verified at 100% Gold match (PR #3312)
+- **Transactions:** ~1,656.9M rows — all verified at 100% Gold match (PR #3312)
 - Dagster incremental ran successfully at 7am UTC (~6 min)
 
 ### Day 2 - Monday, Mar 10 :white_check_mark:
-**Batch:** Remaining Small/Medium chains — events only
-- HyperEVM, Tempo, Monad
-- **Total events rows added:** ~1,138,001,364
+**Batch:** HyperEVM, Tempo, Monad — events only
+- **Events:** ~1,146M rows — all verified at 100% Gold match
 - **PR:** #3310 (merged) — also fixed post_hook `{{ this }}` resolution bug across 7 model files
-- **Pending:** Dagster deploy + initial build for these 3 chains
 
-### Day 2 (follow-up) - Monday, Mar 10 :hourglass:
-**Batch:** Blocks + transactions for Day 1 chains
-- Abstract, Codex, Ink, Plume, Soneium, Story, Unichain
-- **Estimated rows:** ~232.6M blocks + ~1,656.9M transactions
-- **Traces intentionally excluded** — requires case-by-case legacy usage evaluation
-- Chains with traces available but not enabled: Codex, Ink, Unichain
+### Day 3 - Monday, Mar 10 (ahead of schedule) :hourglass:
+**Batch:** Sonic, Sei, Avalanche — events + blocks + transactions
+- Also: blocks + transactions for Day 2 chains (HyperEVM, Monad, Tempo)
+- **New events:** ~5,694M rows (Avalanche 2,855M + Sei 1,618M + Sonic 1,220M)
+- **New blocks:** ~361M rows (Day 3 chains 263M + Day 2 chains 98M)
+- **New transactions:** ~2,399M rows (Day 3 chains 2,067M + Day 2 chains 333M)
+- **Pending:** PR merge + Dagster build
 
 ---
 
 ## Upcoming Rollout Plan
 
-### Day 3 - Tuesday, Mar 11
-**Events batch:** Medium chains — lower half
-- Sonic, Sei, Avalanche
-- **Total events rows:** ~5,680,098,571
-- **Also:** blocks + transactions for Day 2 chains (HyperEVM, Monad, Tempo) if Day 2 verified
-
 ### Day 4 - Wednesday, Mar 12
 **Events batch:** Medium chains — upper half
 - ZkSync, Kaia
 - **Total events rows:** ~7,054,996,577
-- **Also:** blocks + transactions scale-out for verified chains
+- **Also:** blocks + transactions for these chains
 
 ### Day 5 - Thursday, Mar 13
 **Events batch:** Large chains — lower half
@@ -133,9 +127,9 @@ This document tracks the progressive enablement of all EVM chains into the NextG
 - May need warehouse upsizing for initial full-refresh catch-up
 
 ### Pending Validation (slotted when validated)
-- Berachain (Medium, 2.5B events) — slot into Day 3 or Day 4
+- Berachain (Medium, 2.5B events) — slot into Day 4
 - Optimism (Large, 6.8B events) — slot into Day 5
-- Plasma (Medium, 865M events) — slot into Day 3
+- Plasma (Medium, 865M events) — slot into Day 4
 - Tron (Medium, 4.8B events) — slot into Day 4
 - Worldchain (Large, 7.0B events) — slot into Day 6
 
@@ -151,7 +145,8 @@ Traces are the largest and most expensive fact type. Enablement requires:
 Chains with traces available (Gold model exists) but not yet enabled:
 - Codex, Ink, Unichain (Day 1 chains)
 - HyperEVM, Monad (Day 2 chains)
-- All Large/Medium tier chains with traces in `available_facts`
+- Avalanche, Sei, Sonic (Day 3 chains)
+- All Large tier chains
 
 ---
 
@@ -172,11 +167,7 @@ Run these after each batch to confirm successful enablement.
 ### 1. Row count comparison per chain (events)
 
 ```sql
--- Compare unified table row counts against individual Gold tables
--- Run after each batch to verify completeness
-SELECT
-    chain,
-    COUNT(*) AS unified_row_count
+SELECT chain, COUNT(*) AS unified_row_count
 FROM GOLD.EVM.FACT_EVENTS
 GROUP BY chain
 ORDER BY unified_row_count DESC
@@ -186,13 +177,7 @@ LIMIT 50;
 ### 2. Check for duplicates
 
 ```sql
--- Check for duplicate rows in unified events table for a specific chain
-SELECT
-    chain,
-    block_number,
-    event_index,
-    tx_hash,
-    COUNT(*) AS cnt
+SELECT chain, block_number, event_index, tx_hash, COUNT(*) AS cnt
 FROM GOLD.EVM.FACT_EVENTS
 WHERE chain = '<CHAIN_NAME>'
 GROUP BY chain, block_number, event_index, tx_hash
@@ -203,10 +188,7 @@ LIMIT 100;
 ### 3. Freshness check
 
 ```sql
--- Verify each chain's most recent block_timestamp in unified table
-SELECT
-    chain,
-    MAX(block_timestamp) AS latest_timestamp,
+SELECT chain, MAX(block_timestamp) AS latest_timestamp,
     DATEDIFF('hour', MAX(block_timestamp), CURRENT_TIMESTAMP()) AS hours_behind
 FROM GOLD.EVM.FACT_EVENTS
 GROUP BY chain
@@ -217,20 +199,13 @@ LIMIT 50;
 ### 4. Per-batch row count validation
 
 ```sql
--- Compare unified vs Gold source for a specific chain
--- Replace <CHAIN> with the chain name (e.g., 'unichain')
 WITH gold AS (
-    SELECT COUNT(*) AS gold_count
-    FROM GOLD.<CHAIN>.FACT_EVENTS  -- adjust table name per chain
+    SELECT COUNT(*) AS gold_count FROM GOLD.<CHAIN>.FACT_EVENTS
 ),
 unified AS (
-    SELECT COUNT(*) AS unified_count
-    FROM GOLD.EVM.FACT_EVENTS
-    WHERE chain = '<CHAIN>'
+    SELECT COUNT(*) AS unified_count FROM GOLD.EVM.FACT_EVENTS WHERE chain = '<CHAIN>'
 )
-SELECT
-    gold.gold_count,
-    unified.unified_count,
+SELECT gold.gold_count, unified.unified_count,
     gold.gold_count - unified.unified_count AS row_difference,
     ROUND((unified.unified_count / NULLIF(gold.gold_count, 0)) * 100, 4) AS pct_coverage
 FROM gold, unified
@@ -240,30 +215,17 @@ LIMIT 1;
 ### 5. Cross-fact-type completeness check
 
 ```sql
--- Verify all enabled fact types have data for newly enabled chains
-SELECT
-    'events' AS fact_type, chain, COUNT(*) AS row_count
-FROM GOLD.EVM.FACT_EVENTS
-WHERE chain IN ('<CHAIN1>', '<CHAIN2>')
-GROUP BY chain
+SELECT 'events' AS fact_type, chain, COUNT(*) AS row_count
+FROM GOLD.EVM.FACT_EVENTS WHERE chain IN ('<CHAIN1>', '<CHAIN2>') GROUP BY chain
 UNION ALL
-SELECT
-    'transactions', chain, COUNT(*)
-FROM GOLD.EVM.FACT_TRANSACTIONS
-WHERE chain IN ('<CHAIN1>', '<CHAIN2>')
-GROUP BY chain
+SELECT 'transactions', chain, COUNT(*)
+FROM GOLD.EVM.FACT_TRANSACTIONS WHERE chain IN ('<CHAIN1>', '<CHAIN2>') GROUP BY chain
 UNION ALL
-SELECT
-    'blocks', chain, COUNT(*)
-FROM GOLD.EVM.FACT_BLOCKS
-WHERE chain IN ('<CHAIN1>', '<CHAIN2>')
-GROUP BY chain
+SELECT 'blocks', chain, COUNT(*)
+FROM GOLD.EVM.FACT_BLOCKS WHERE chain IN ('<CHAIN1>', '<CHAIN2>') GROUP BY chain
 UNION ALL
-SELECT
-    'traces', chain, COUNT(*)
-FROM GOLD.EVM.FACT_TRACES
-WHERE chain IN ('<CHAIN1>', '<CHAIN2>')
-GROUP BY chain
+SELECT 'traces', chain, COUNT(*)
+FROM GOLD.EVM.FACT_TRACES WHERE chain IN ('<CHAIN1>', '<CHAIN2>') GROUP BY chain
 ORDER BY chain, fact_type
 LIMIT 100;
 ```
@@ -275,10 +237,10 @@ LIMIT 100;
 | Metric | Value |
 |--------|-------|
 | Total chains | 28 |
-| Enabled for events | 12 (2 existing + 7 Day 1 + 3 Day 2) |
-| Enabled for blocks + transactions | 2 existing + 7 pending build |
+| Enabled for events | 15 (9 verified + 3 verified + 3 pending) |
+| Enabled for blocks + transactions | 12 (9 verified + 3 pending + 3 pending) |
 | Enabled for traces | 2 (Ethereum, Linea only) |
-| Not yet enabled | 15 |
+| Not yet enabled | 12 |
 | Blocked | 1 (Gnosis) |
 | Total FACT_EVENTS rows (all chains) | ~155,817,167,392 |
-| Currently in unified events | ~10,580,515,032 (9 Day 1 chains + ~1.1B Day 2 pending) |
+| Currently in unified events (verified) | ~11,726,346,567 |
