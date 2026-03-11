@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: DECODING
+    schema: PROD
+    database: PC_DBT_DB
+    description: "Legacy decoding tables from the production database"
+    tables:
+      - name: dim_events_silver
+        description: "Legacy event signature lookup table with event ABIs and topic_zero hashes. Contains ~311K rows of event signatures extracted from contract ABIs."

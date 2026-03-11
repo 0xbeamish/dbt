@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: bronze_address_labels
+    description: "Bronze layer for address labels with artemis_chain_id resolved via JOIN to chains dimension. Deduplicates by source_priority when multiple sources label the same address."
+    columns:
+      - name: artemis_address_label_id
+        description: "Immutable surrogate key: artemis_chain_id:address (generated via JOIN). Allows multiple observations for SCD Type 2 tracking."
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Foreign key to chains.artemis_chain_id"
+        tests:
+          - not_null
+      - name: address
+        description: "Address (normalized to lowercase)"
+        tests:
+          - not_null
+      - name: source_system
+        description: "Which source provided this label"
+        tests:
+          - not_null

@@ -1,7 +1,8 @@
 {% macro build_evm_union_all_sql(
     fact_type,
     lookback_days=none,
-    force_full_chains=[]
+    fully_backfill_chains=[],
+    only_run_chains=[]
 ) %}
     {#-
         CONFIG-DRIVEN UNION ALL GENERATOR - With Direct Target Table Inspection
@@ -22,14 +23,15 @@
         ✅ Fast (metadata-only scan on clustered chain column)
         ✅ Gracefully handles cold start
         ✅ No seed file dependency
-        ✅ Supports forced chain reprocessing
+        ✅ Supports backfill chain reprocessing
         ✅ Supports per-chain and per-fact-type enablement via 'enabled_facts' list
         ✅ Validates enabled_facts ⊆ available_facts at compile time
 
         Args:
             fact_type: Type of fact table ('blocks', 'events', 'traces', 'transactions')
             lookback_days: Number of days to look back (default: uses get_lookback_days())
-            force_full_chains: List of chain names to force full reprocessing (default: uses var('force_full_chains'))
+            fully_backfill_chains: List of chain names to force full reprocessing (default: uses var('fully_backfill_chains'))
+            only_run_chains: When non-empty, ONLY listed chains are included (default: uses var('only_run_chains'))
 
         Returns:
             SQL UNION ALL statements with explicit is_incremental checks for each chain
@@ -41,7 +43,9 @@
     -#}
     {% set evm_chains = evm_chains_config() %}
     {% set actual_lookback_days = lookback_days if lookback_days is not none else get_lookback_days() %}
-    {% set actual_force_chains = force_full_chains if force_full_chains|length > 0 else var('force_full_chains', []) %}
+    {#- Resolve parameter-vs-var fallback, then normalize to lowercase -#}
+    {% set backfill_chains = (fully_backfill_chains if fully_backfill_chains|length > 0 else var('fully_backfill_chains', [])) | map('lower') | list %}
+    {% set only_chains = (only_run_chains if only_run_chains|length > 0 else var('only_run_chains', [])) | map('lower') | list %}
 
     {% if evm_chains|length == 0 %}
         {{ exceptions.raise_compiler_error("No EVM chains configured in vars.evm_chains") }}
@@ -74,6 +78,37 @@
     {% endif %}
     {% if inactive_chain_names|length > 0 %}
         {{ log("INFO [" ~ fact_type ~ "]: Inactive chains (skipped): " ~ inactive_chain_names|join(", "), info=true) }}
+    {% endif %}
+
+    {#- Apply only_run_chains filter: when set, restrict to ONLY listed chains -#}
+    {% if only_chains|length > 0 %}
+        {%- set excluded_by_only_run = [] -%}
+        {%- set unknown_only_run = [] -%}
+        {%- set filtered_active_chains = [] -%}
+        {%- set active_lower_names = active_chains | map(attribute='name') | map('lower') | list -%}
+        {% for chain in active_chains %}
+            {%- if chain.name | lower in only_chains -%}
+                {%- do filtered_active_chains.append(chain) -%}
+            {%- else -%}
+                {%- do excluded_by_only_run.append(chain.name) -%}
+            {%- endif -%}
+        {% endfor %}
+        {% for name in only_chains %}
+            {%- if name not in active_lower_names -%}
+                {%- do unknown_only_run.append(name) -%}
+            {%- endif -%}
+        {% endfor %}
+        {% if excluded_by_only_run|length > 0 %}
+            {{ log("INFO [" ~ fact_type ~ "]: Chains excluded by only_run_chains: " ~ excluded_by_only_run|join(", "), info=true) }}
+        {% endif %}
+        {% if unknown_only_run|length > 0 %}
+            {{ log("WARNING [" ~ fact_type ~ "]: only_run_chains contains chains not enabled for this fact type: " ~ unknown_only_run|join(", "), info=true) }}
+        {% endif %}
+        {%- set active_chains = filtered_active_chains -%}
+        {%- set active_chain_names = active_chains | map(attribute='name') | list -%}
+        {% if active_chain_names|length > 0 %}
+            {{ log("INFO [" ~ fact_type ~ "]: Running ONLY these chains: " ~ active_chain_names|join(", "), info=true) }}
+        {% endif %}
     {% endif %}
 
     {#- Query TARGET TABLE directly to detect new vs existing chains -#}
@@ -109,14 +144,6 @@
         {% endif %}
     {% endif %}
 
-    {#- Normalize forced chain names to lowercase for comparison -#}
-    {% set forced_chain_names = [] %}
-    {% if actual_force_chains|length > 0 %}
-        {% for chain_name in actual_force_chains %}
-            {% do forced_chain_names.append(chain_name | lower) %}
-        {% endfor %}
-    {% endif %}
-
     {% if active_chains|length == 0 %}
         {{ exceptions.raise_compiler_error("No chains configured with fact_type '" ~ fact_type ~ "' in evm_chains_config") }}
     {% endif %}
@@ -127,11 +154,11 @@
         {%- set incremental_chain_names = [] -%}
         {% for chain in active_chains %}
             {%- set chain_name_lower = chain.name | lower -%}
-            {%- set is_forced = chain_name_lower in forced_chain_names -%}
+            {%- set is_backfill = chain_name_lower in backfill_chains -%}
             {% if chain_name_lower not in existing_chains %}
-                {%- do new_chain_names.append(chain.name ~ (" (FORCED)" if is_forced else "")) -%}
+                {%- do new_chain_names.append(chain.name ~ (" (BACKFILL)" if is_backfill else "")) -%}
             {% else %}
-                {%- do incremental_chain_names.append(chain.name ~ (" (FORCED)" if is_forced else "")) -%}
+                {%- do incremental_chain_names.append(chain.name ~ (" (BACKFILL)" if is_backfill else "")) -%}
             {% endif %}
         {% endfor %}
         {% if new_chain_names|length > 0 %}
@@ -148,27 +175,27 @@
         {%- set chain_name_lower = chain.name | lower -%}
 
         {%- set is_new_chain = chain_name_lower not in existing_chains -%}
-        {%- set is_forced_chain = chain_name_lower in forced_chain_names -%}
+        {%- set is_backfill_chain = chain_name_lower in backfill_chains -%}
 
-        -- {{ chain.name | upper }}: {{ model_name }}{% if is_new_chain %} (NEW CHAIN - not in target){% endif %}{% if is_forced_chain %} (FORCED){% endif %}
+        -- {{ chain.name | upper }}: {{ model_name }}{% if is_new_chain %} (NEW CHAIN - not in target){% endif %}{% if is_backfill_chain %} (BACKFILL){% endif %}
 
         select
             *,
             {#- Add observability column to track how this row was loaded -#}
             {% if not is_incremental() %}
             'FULL_REFRESH' as _dbt_load_type
-            {% elif is_new_chain and is_forced_chain %}
-            'NEW_CHAIN_FORCED' as _dbt_load_type
+            {% elif is_new_chain and is_backfill_chain %}
+            'NEW_CHAIN_BACKFILL' as _dbt_load_type
             {% elif is_new_chain %}
             'NEW_CHAIN' as _dbt_load_type
-            {% elif is_forced_chain %}
-            'FORCED_FULL' as _dbt_load_type
+            {% elif is_backfill_chain %}
+            'BACKFILL' as _dbt_load_type
             {% else %}
             'INCREMENTAL' as _dbt_load_type
             {% endif %}
         from {{ ref(model_name) }} {{ table_alias }}
-        {% if is_new_chain or is_forced_chain %}
-        where 1=1  -- New chain or forced: full load (all historical data)
+        {% if is_new_chain or is_backfill_chain %}
+        where 1=1  -- New chain or backfill: full load (all historical data)
         {% else %}
         where {{ build_chain_date_cte_filter(actual_lookback_days, [], table_alias) }}  -- Returns date filter or 1=1 if lookback_days is none
         {% endif %}

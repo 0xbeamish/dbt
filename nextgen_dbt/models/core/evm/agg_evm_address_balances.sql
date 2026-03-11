@@ -7,6 +7,7 @@
 
 
 {{ config(
+    enabled=false,
     alias="address_balances",
     materialized="incremental",
     unique_key=["address", "contract_address", "block_date", "artemis_chain_id"],

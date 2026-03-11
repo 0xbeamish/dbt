@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: gold_events_metadata
+    description: "Gold layer: Published event metadata dimension with SCD Type 2 tracking. Contains event signatures from ABIs with effective_start_ts serving as registered_at. Used by decoded_events via INNER JOIN (is_current=true) to gate which events can be decoded."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_current_events
+          combination_of_columns:
+            - artemis_event_id
+          config:
+            where: "is_current = true"
+            severity: error
+    columns:
+      - name: artemis_event_id
+        description: "Immutable surrogate key: hash of (topic_zero, indexed_topic_count)"
+        tests:
+          - not_null
+      - name: event_name
+        description: "Event name from ABI (e.g., Transfer, Approval, Swap)"
+      - name: event_info
+        description: "Full ABI JSON (VARIANT) — required by decode UDF"
+      - name: topic_zero
+        description: "Keccak256 hash of event signature"
+        tests:
+          - not_null
+      - name: indexed_topic_count
+        description: "Number of indexed parameters in the event"
+        tests:
+          - not_null
+      - name: is_token_transfer
+        description: "Whether this event signature represents a token transfer (Transfer, Issue, Redeem)"
+        tests:
+          - not_null
+      - name: is_approval
+        description: "Whether this event signature represents a token approval (Approval, ApprovalForAll)"
+        tests:
+          - not_null
+      - name: is_swap
+        description: "Whether this event signature represents a swap (Swap)"
+        tests:
+          - not_null
+      - name: effective_start_ts
+        description: "When event was first registered in the dimension (= registered_at)"
+        tests:
+          - not_null
+      - name: is_current
+        description: "Whether this is the current/active version"
+        tests:
+          - not_null
+      - name: change_id
+        description: "Unique identifier for this SCD2 version"
+        tests:
+          - not_null
+          - unique

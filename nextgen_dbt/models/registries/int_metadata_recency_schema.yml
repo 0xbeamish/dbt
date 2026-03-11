@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: int_metadata_recency
+    description: |
+      Tracks how current each consuming model is with respect to upstream dimensions.
+      Each row is a consumer-dimension pair with the timestamp the consumer has synced
+      through. New dimension entries (effective_start_ts > synced_through_ts) trigger
+      full historical processing in the consumer.
+
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - dimension_name
+            - consumer_model
+
+    columns:
+      - name: dimension_name
+        description: "Name of the upstream dimension (e.g., 'events_metadata')"
+        tests:
+          - not_null
+
+      - name: consumer_model
+        description: "Name of the downstream model that consumes this dimension (e.g., 'decoded_events')"
+        tests:
+          - not_null
+
+      - name: synced_through_ts
+        description: "Max effective_start_ts from the dimension that has been consumed. Everything registered before this has been processed."
+        tests:
+          - not_null
+
+      - name: last_synced_at
+        description: "Wall clock time when the consumer last synced (post-hook ran)"
+        tests:
+          - not_null

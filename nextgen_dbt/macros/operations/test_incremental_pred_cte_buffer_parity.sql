@@ -1,4 +1,4 @@
-{% macro test_incremental_pred_cte_buffer_parity(lookback_days=3, force_full_chains=[], force_full_events=[]) %}
+{% macro test_incremental_pred_cte_buffer_parity(lookback_days=3, fully_backfill_chains=[], fully_backfill_events=[], only_run_chains=[]) %}
     {#-
         Test to verify SAFETY BUFFER pattern between PREDICATE and CTE filter macros.
 
@@ -14,11 +14,14 @@
             # Custom lookback days
             dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 7}'
 
-            # With forced chains
-            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "force_full_chains": ["ethereum"]}'
+            # With backfill chains
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "fully_backfill_chains": ["ethereum"]}'
 
-            # With forced chains and events
-            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "force_full_chains": ["ethereum"], "force_full_events": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]}'
+            # With only_run_chains (partition pruning)
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "only_run_chains": ["ethereum", "kaia"]}'
+
+            # With backfill chains and events
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "fully_backfill_chains": ["ethereum"], "fully_backfill_events": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]}'
     -#}
 
     {% if execute %}
@@ -29,8 +32,9 @@
         {{ log("", info=true) }}
         {{ log("INPUTS:", info=true) }}
         {{ log("  lookback_days: " ~ lookback_days, info=true) }}
-        {{ log("  force_full_chains: " ~ (force_full_chains|tojson if force_full_chains|length > 0 else "[]"), info=true) }}
-        {{ log("  force_full_events: " ~ (force_full_events|tojson if force_full_events|length > 0 else "[]"), info=true) }}
+        {{ log("  fully_backfill_chains: " ~ (fully_backfill_chains|tojson if fully_backfill_chains|length > 0 else "[]"), info=true) }}
+        {{ log("  only_run_chains: " ~ (only_run_chains|tojson if only_run_chains|length > 0 else "[] (all enabled chains)"), info=true) }}
+        {{ log("  fully_backfill_events: " ~ (fully_backfill_events|tojson if fully_backfill_events|length > 0 else "[]"), info=true) }}
         {{ log("", info=true) }}
         {{ log("EXPECTED BUFFERS:", info=true) }}
         {{ log("  Predicate (target): -" ~ (lookback_days + 1) ~ " days (lookback + 1)", info=true) }}
@@ -46,8 +50,8 @@
         {{ log("", info=true) }}
         
         {# Call ACTUAL macros #}
-        {% set pred_result = build_chain_date_pred_filter(lookback_days, force_full_chains) %}
-        {% set cte_result = build_chain_date_cte_filter(lookback_days, force_full_chains) %}
+        {% set pred_result = build_chain_date_pred_filter(lookback_days, fully_backfill_chains, only_run_chains) %}
+        {% set cte_result = build_chain_date_cte_filter(lookback_days, fully_backfill_chains) %}
         
         {{ log("PREDICATE (build_chain_date_pred_filter):", info=true) }}
         {{ log("  " ~ pred_result, info=true) }}
@@ -62,26 +66,26 @@
         {% set cte_expected = "-" ~ lookback_days %}
         {% set pred_has_correct_buffer = pred_expected in pred_result %}
         {% set cte_has_correct_buffer = cte_expected in cte_result and pred_expected not in cte_result %}
-        {% set pred_has_forced = "chain IN" in pred_result if force_full_chains|length > 0 else true %}
-        {% set cte_has_forced = "chain IN" in cte_result if force_full_chains|length > 0 else true %}
+        {% set pred_has_backfill = "chain IN" in pred_result if fully_backfill_chains|length > 0 else true %}
+        {% set cte_has_backfill = "chain IN" in cte_result if fully_backfill_chains|length > 0 else true %}
         
         {{ log("SAFETY BUFFER VERIFICATION:", info=true) }}
         {{ log("  Predicate buffer (" ~ pred_expected ~ " days):", info=true) }}
         {{ log("    " ~ ("✅" if pred_has_correct_buffer else "❌"), info=true) }}
         {{ log("  CTE filter buffer (" ~ cte_expected ~ " days):", info=true) }}
         {{ log("    " ~ ("✅" if cte_has_correct_buffer else "❌"), info=true) }}
-        {% if force_full_chains|length > 0 %}
-        {{ log("  Forced chain clause (direct chain name filter):", info=true) }}
-        {{ log("    PRED: " ~ ("✅" if pred_has_forced else "❌"), info=true) }}
-        {{ log("    CTE:  " ~ ("✅" if cte_has_forced else "❌"), info=true) }}
+        {% if fully_backfill_chains|length > 0 %}
+        {{ log("  Backfill chain clause (direct chain name filter):", info=true) }}
+        {{ log("    PRED: " ~ ("✅" if pred_has_backfill else "❌"), info=true) }}
+        {{ log("    CTE:  " ~ ("✅" if cte_has_backfill else "❌"), info=true) }}
         {% endif %}
         {{ log("", info=true) }}
         
         {# Check safety buffer pattern #}
-        {% set test_passed = pred_has_correct_buffer and cte_has_correct_buffer and pred_has_forced and cte_has_forced %}
+        {% set test_passed = pred_has_correct_buffer and cte_has_correct_buffer and pred_has_backfill and cte_has_backfill %}
         {% if test_passed %}
             {{ log("✅ SAFETY BUFFER: Predicate is 1 day wider than CTE filter", info=true) }}
-            {% if force_full_chains|length > 0 %}
+            {% if fully_backfill_chains|length > 0 %}
             {{ log("  NOTE: Both use direct chain name filtering (no ID mapping needed)", info=true) }}
             {% endif %}
             {% do results.append({"test": "chain_date", "passed": true}) %}
@@ -97,8 +101,8 @@
         {{ log("", info=true) }}
         
         {# Call ACTUAL macros with events #}
-        {% set event_pred_result = build_chain_event_date_pred_filter(lookback_days, force_full_chains, force_full_events) %}
-        {% set event_cte_result = build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events) %}
+        {% set event_pred_result = build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains, fully_backfill_events) %}
+        {% set event_cte_result = build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_events) %}
         
         {{ log("PREDICATE (build_chain_event_date_pred_filter):", info=true) }}
         {{ log("  " ~ event_pred_result, info=true) }}
@@ -111,23 +115,23 @@
         {# Verify safety buffer pattern #}
         {% set event_pred_has_correct_buffer = pred_expected in event_pred_result %}
         {% set event_cte_has_correct_buffer = cte_expected in event_cte_result and pred_expected not in event_cte_result %}
-        {% set event_pred_has_chains = "chain IN" in event_pred_result if force_full_chains|length > 0 else true %}
-        {% set event_cte_has_chains = "chain IN" in event_cte_result if force_full_chains|length > 0 else true %}
-        {% set event_pred_has_topics = "topic_0 IN" in event_pred_result if force_full_events|length > 0 else true %}
-        {% set event_cte_has_topics = "topic_0 IN" in event_cte_result if force_full_events|length > 0 else true %}
+        {% set event_pred_has_chains = "chain IN" in event_pred_result if fully_backfill_chains|length > 0 else true %}
+        {% set event_cte_has_chains = "chain IN" in event_cte_result if fully_backfill_chains|length > 0 else true %}
+        {% set event_pred_has_topics = "topic_0 IN" in event_pred_result if fully_backfill_events|length > 0 else true %}
+        {% set event_cte_has_topics = "topic_0 IN" in event_cte_result if fully_backfill_events|length > 0 else true %}
         
         {{ log("SAFETY BUFFER VERIFICATION:", info=true) }}
         {{ log("  Predicate buffer (" ~ pred_expected ~ " days):", info=true) }}
         {{ log("    " ~ ("✅" if event_pred_has_correct_buffer else "❌"), info=true) }}
         {{ log("  CTE filter buffer (" ~ cte_expected ~ " days):", info=true) }}
         {{ log("    " ~ ("✅" if event_cte_has_correct_buffer else "❌"), info=true) }}
-        {% if force_full_chains|length > 0 %}
-        {{ log("  Forced chain clause:", info=true) }}
+        {% if fully_backfill_chains|length > 0 %}
+        {{ log("  Backfill chain clause:", info=true) }}
         {{ log("    PRED: " ~ ("✅" if event_pred_has_chains else "❌"), info=true) }}
         {{ log("    CTE:  " ~ ("✅" if event_cte_has_chains else "❌"), info=true) }}
         {% endif %}
-        {% if force_full_events|length > 0 %}
-        {{ log("  Forced event clause:", info=true) }}
+        {% if fully_backfill_events|length > 0 %}
+        {{ log("  Backfill event clause:", info=true) }}
         {{ log("    PRED: " ~ ("✅" if event_pred_has_topics else "❌"), info=true) }}
         {{ log("    CTE:  " ~ ("✅" if event_cte_has_topics else "❌"), info=true) }}
         {% endif %}
@@ -194,20 +198,20 @@
         {{ log("", info=true) }}
         
         {{ log("=" * 80, info=true) }}
-        {{ log("TEST 4: Forced Chain Name Resolution", info=true) }}
+        {{ log("TEST 4: Backfill Chain Name Resolution", info=true) }}
         {{ log("=" * 80, info=true) }}
         {{ log("", info=true) }}
         
-        {% if force_full_chains|length > 0 %}
+        {% if fully_backfill_chains|length > 0 %}
             {{ log("Chain Names (direct filtering on 'chain' column):", info=true) }}
-            {% for chain in force_full_chains %}
+            {% for chain in fully_backfill_chains %}
                 {{ log("  " ~ chain, info=true) }}
             {% endfor %}
             {{ log("", info=true) }}
             
             {# Verify chain names are in predicate output #}
             {% set all_chains_found = true %}
-            {% for chain in force_full_chains %}
+            {% for chain in fully_backfill_chains %}
                 {% if chain|lower in pred_result|lower %}
                     {{ log("✅ Chain name '" ~ chain ~ "' found in predicate output", info=true) }}
                 {% else %}
@@ -217,11 +221,61 @@
             {% endfor %}
             {% do results.append({"test": "chain_name_resolution", "passed": all_chains_found}) %}
         {% else %}
-            {{ log("(No forced chains specified - skipping chain name resolution test)", info=true) }}
+            {{ log("(No backfill chains specified - skipping chain name resolution test)", info=true) }}
             {% do results.append({"test": "chain_name_resolution", "passed": true}) %}
         {% endif %}
         {{ log("", info=true) }}
-        
+
+        {{ log("=" * 80, info=true) }}
+        {{ log("TEST 5: only_run_chains Partition Pruning", info=true) }}
+        {{ log("=" * 80, info=true) }}
+        {{ log("", info=true) }}
+
+        {% if only_run_chains|length > 0 %}
+            {# Verify predicate contains AND chain IN (...) for partition pruning #}
+            {% set has_chain_in_clause = "chain IN" in pred_result %}
+            {% set all_only_chains_found = true %}
+            {% for chain in only_run_chains %}
+                {% if chain|lower not in pred_result|lower %}
+                    {% set all_only_chains_found = false %}
+                {% endif %}
+            {% endfor %}
+
+            {{ log("Predicate output:", info=true) }}
+            {{ log("  " ~ pred_result, info=true) }}
+            {{ log("", info=true) }}
+            {{ log("Partition pruning clause (AND chain IN (...)):", info=true) }}
+            {{ log("  " ~ ("✅ Present" if has_chain_in_clause else "❌ Missing"), info=true) }}
+            {{ log("Chain names in clause:", info=true) }}
+            {% for chain in only_run_chains %}
+                {% set found = chain|lower in pred_result|lower %}
+                {{ log("  " ~ chain ~ ": " ~ ("✅" if found else "❌"), info=true) }}
+            {% endfor %}
+            {{ log("", info=true) }}
+
+            {% set only_run_test_passed = has_chain_in_clause and all_only_chains_found %}
+            {% if only_run_test_passed %}
+                {{ log("✅ PARTITION PRUNING: Predicate includes AND chain IN (...) clause", info=true) }}
+                {% do results.append({"test": "only_run_chains", "passed": true}) %}
+            {% else %}
+                {{ log("❌ PARTITION PRUNING: Missing or incomplete chain IN clause", info=true) }}
+                {% do results.append({"test": "only_run_chains", "passed": false}) %}
+            {% endif %}
+        {% else %}
+            {{ log("(No only_run_chains specified - skipping partition pruning test)", info=true) }}
+
+            {# Verify predicate does NOT contain spurious chain IN clause #}
+            {# Note: backfill chains also produce 'chain IN' clauses, so only check when no backfill chains either #}
+            {% if fully_backfill_chains|length == 0 %}
+                {% set no_spurious = "chain IN" not in pred_result %}
+                {{ log("  No chain IN clause in predicate: " ~ ("✅ correct" if no_spurious else "❌ unexpected clause found"), info=true) }}
+                {% do results.append({"test": "only_run_chains", "passed": no_spurious}) %}
+            {% else %}
+                {% do results.append({"test": "only_run_chains", "passed": true}) %}
+            {% endif %}
+        {% endif %}
+        {{ log("", info=true) }}
+
         {{ log("=" * 80, info=true) }}
         {{ log("SUMMARY", info=true) }}
         {{ log("=" * 80, info=true) }}
@@ -270,7 +324,7 @@
         {{ log("", info=true) }}
         {{ log("Why This Matters:", info=true) }}
         {{ log("  - Source records at day boundary can find matching target rows", info=true) }}
-        {{ log("  - Both must include forced chain/event clauses for reprocessing", info=true) }}
+        {{ log("  - Both must include backfill chain/event clauses for reprocessing", info=true) }}
         {{ log("  - Predictable, prescriptive behavior using sysdate()", info=true) }}
         {{ log("", info=true) }}
         {{ log("New Chain Detection:", info=true) }}
@@ -294,11 +348,17 @@
         {{ log("# Custom lookback", info=true) }}
         {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 7}'", info=true) }}
         {{ log("", info=true) }}
-        {{ log("# With forced chains", info=true) }}
-        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"force_full_chains\": [\"ethereum\"]}'", info=true) }}
+        {{ log("# With backfill chains", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"fully_backfill_chains\": [\"ethereum\"]}'", info=true) }}
         {{ log("", info=true) }}
-        {{ log("# With forced events (Transfer topic)", info=true) }}
-        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"force_full_events\": [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\"]}'", info=true) }}
+        {{ log("# With only_run_chains (partition pruning)", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"only_run_chains\": [\"ethereum\", \"kaia\"]}'", info=true) }}
+        {{ log("", info=true) }}
+        {{ log("# With backfill events (Transfer topic)", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"fully_backfill_events\": [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\"]}'", info=true) }}
+        {{ log("", info=true) }}
+        {{ log("# Combo: only_run_chains + backfill", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"only_run_chains\": [\"ethereum\", \"kaia\"], \"fully_backfill_chains\": [\"ethereum\"]}'", info=true) }}
         {{ log("", info=true) }}
         
     {% endif %}

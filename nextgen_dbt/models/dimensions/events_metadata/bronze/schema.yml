@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: bronze_events_metadata
+    description: "Bronze layer: Event metadata with surrogate keys and snapshot timestamps. Captures every upstream observation for SCD2 processing in Silver."
+    columns:
+      - name: artemis_event_id
+        description: "Immutable surrogate key: hash of (topic_zero, indexed_topic_count)"
+        tests:
+          - not_null
+      - name: event_name
+        description: "Event name from ABI"
+        tests:
+          - not_null
+      - name: topic_zero
+        description: "Keccak256 hash of event signature"
+        tests:
+          - not_null
+      - name: indexed_topic_count
+        description: "Number of indexed parameters"
+        tests:
+          - not_null
+      - name: source_system
+        description: "Source system identifier"
+        tests:
+          - not_null
+      - name: observed_at
+        description: "When this snapshot was captured"
+        tests:
+          - not_null

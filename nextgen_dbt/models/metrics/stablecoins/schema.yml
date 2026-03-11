@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: agg_daily_stablecoin_metrics
+    description: |
+      Daily stablecoin metrics aggregated from labeled token transfers.
+
+      Grain: (block_date, chain, contract, symbol, from_category, from_app, to_category, to_app, transfer_type)
+
+      Incremental MERGE on metric_hash. value_hash detects when metric values change
+      (e.g., due to label updates in upstream vw_evm_token_transfers_labeled).
+
+      For logic changes (new categorization rules): use --full-refresh.
+
+      Downstream: All vw_stablecoin_breakdown_* views read from this table.
+    columns:
+      - name: metric_hash
+        description: "Unique key: hash of all grain dimensions"
+        tests:
+          - not_null
+          - unique
+      - name: block_date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: token_symbol
+        tests:
+          - not_null
+      - name: labeled_transfer_type
+        tests:
+          - not_null
+      - name: transfer_volume_usd
+        tests:
+          - not_null
+      - name: transfer_count
+        tests:
+          - not_null
+      - name: computed_at
+        description: "When this metric row was last computed"
+        tests:
+          - not_null
+
+  - name: vw_stablecoin_breakdown_chain
+    description: "Breakdown by chain: daily stablecoin metrics aggregated across all categories/applications per chain."
+
+  - name: vw_stablecoin_breakdown_symbol
+    description: "Breakdown by token symbol: daily stablecoin metrics per token."
+
+  - name: vw_stablecoin_breakdown_category
+    description: "Breakdown by category: daily stablecoin metrics grouped by from/to category."
+
+  - name: vw_stablecoin_breakdown_application
+    description: "Breakdown by application: daily stablecoin metrics grouped by from/to application."
+
+  - name: vw_stablecoin_breakdown_transfer_type
+    description: "Breakdown by transfer type: daily stablecoin metrics per labeled_transfer_type (p2p, cex_deposit, etc.)."

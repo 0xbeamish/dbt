@@ -1,7 +1,7 @@
-{% macro build_chain_date_cte_filter(lookback_days, force_full_chains=[], table_alias=none) %}
+{% macro build_chain_date_cte_filter(lookback_days, fully_backfill_chains=[], table_alias=none) %}
     {#-
         Builds WHERE clause filter for CTEs querying EVM fact tables with date-based incremental logic.
-        Handles standard lookback window plus forced chain reprocessing.
+        Handles standard lookback window plus backfill chain reprocessing.
 
         CTE filters use exact lookback_days (no buffer) while predicate uses +1 buffer.
         This ensures predicate opens a slightly wider window for safe MERGE matching.
@@ -11,7 +11,7 @@
 
         Args:
             lookback_days: Number of days to look back (exact, no buffer added), or none for all data
-            force_full_chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
+            fully_backfill_chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
             table_alias: Optional table alias prefix (e.g., "gb" → "gb.block_date")
 
         Returns:
@@ -25,13 +25,13 @@
             -- With table alias:
             where {{ build_chain_date_cte_filter(lookback_days, [], 'gb') }}
 
-            -- With forced chains:
+            -- With backfill chains:
             where {{ build_chain_date_cte_filter(lookback_days, ["ethereum", "kaia"]) }}
 
-        Example Output (lookback_days=3, no forced, no alias):
+        Example Output (lookback_days=3, no backfill, no alias):
             block_date >= dateadd(day, -3, sysdate()::date)
 
-        Example Output (lookback_days=3, forced chains=["ethereum"], alias='gb'):
+        Example Output (lookback_days=3, backfill chains=["ethereum"], alias='gb'):
             gb.block_date >= dateadd(day, -3, sysdate()::date)
             OR gb.chain IN ('ethereum')
 
@@ -48,8 +48,8 @@
     {%- else -%}
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
     {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
-    {% if force_full_chains|length > 0 %}
-    OR {{ prefix }}chain IN ({{ "'" ~ (force_full_chains | map('lower') | list | join("', '")) ~ "'" }})
+    {% if fully_backfill_chains|length > 0 %}
+    OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
     {% endif %}
     {%- endif -%}
 {% endmacro %}

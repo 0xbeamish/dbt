@@ -1,32 +1,52 @@
 version: 2
 
 models:
-  - name: fact_evm_enriched_token_transfers
+  - name: fact_evm_token_transfers
     description: |
-      EVM token transfers enriched with pricing data.
-      
-      Tier 3 of the token transfer pipeline - adds pricing enrichment to classified transfers.
-      Joins to daily_token_prices_by_chain to add amount_usd, price_usd, decimals, and symbol.
+      Unified EVM token transfers with standardization, classification, and pricing.
+
+      Reads directly from decoded_events and applies standardization (Transfer/Issue/Redeem),
+      mint/burn detection, protocol contract classification, and pricing enrichment in a
+      single materialization pass. Address labels are NOT materialized here — resolved at
+      query time via labeled views.
     columns:
-      - name: price_usd
-        description: "Token price in USD. 0 if no price found (unpriced token)"
-        tests:
-          - not_null:
-              config:
-                severity: warn
-                warn_if: ">= 1"
-                error_if: ">= 1000000"  # Error only if massive number of nulls
-          # Custom test: warn if too many zero prices (indicates pricing join issue)
+      - name: transaction_hash
+        description: "Transaction hash"
+      - name: event_index
+        description: "Event log index within the transaction"
+      - name: artemis_chain_id
+        description: "Artemis chain identifier"
     tests:
-      - dbt_utils.expression_is_true:
-          # Warn if more than 50% of rows have zero price (indicates join issue)
-          expression: "sum(case when price_usd = 0 then 1 else 0 end)::float / nullif(count(*), 0) < 0.5"
+      - unique:
+          column_name: "transaction_hash || '-' || event_index || '-' || artemis_chain_id"
           config:
             severity: warn
-            description: "More than 50% of token transfers have zero price - check pricing join"
+
+  - name: vw_evm_token_transfers_labeled
+    description: |
+      Current-truth labeled token transfers (VIEW).
+
+      Joins fact_evm_token_transfers to gold_address_labels (is_current=true) for both
+      FROM and TO addresses. Always reflects the latest labels with zero maintenance.
+    columns:
+      - name: labeled_transfer_type
+        description: "Transaction-level category: mint, burn, cex_deposit, cex_withdrawal, cex_internal, bridge_transfer, defi_deposit, defi_withdrawal, defi_internal, p2p, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized"
+
+  - name: vw_evm_token_transfers_asof
+    description: |
+      Point-in-time labeled token transfers (VIEW).
+
+      Uses SCD2 temporal join to gold_address_labels for label reconstruction at any
+      past system time. Set session variable `as_of_ts` to query historical label state.
+
+  - name: vw_evm_labeled_address_balances
+    description: |
+      Address balances with current labels applied (VIEW).
+
+      Joins agg_evm_address_balances to gold_address_labels (is_current=true).
 
   - name: fact_evm_native_transfers
     description: |
       EVM native token transfers (ETH, KLAY, etc.) enriched with pricing data.
-      
+
       Extracts native transfers from traces and transactions, then enriches with pricing.

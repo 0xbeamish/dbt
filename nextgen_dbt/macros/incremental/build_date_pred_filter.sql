@@ -4,7 +4,7 @@
         Uses dbt_internal_dest alias required for incremental_predicates config.
 
         This is a simplified version of build_chain_date_pred_filter without
-        forced chain logic. Use for simple raw/bronze/silver/gold models.
+        backfill chain logic. Use for simple raw/bronze/silver/gold models.
 
         When lookback_days is none (from get_lookback_days() on --full-refresh),
         returns 1=1 to scan all target data.

@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: raw_address_labels
+    description: "Raw view: Union of all address label sources with type casting. Each source tagged with source_system and source_priority (lower = higher priority)."
+    columns:
+      - name: address
+        description: "Address to label"
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name"
+        tests:
+          - not_null
+      - name: vm_type
+        description: "Virtual machine type"
+        tests:
+          - not_null
+      - name: source_system
+        description: "Which source provided this label (seed, foxxed, protocol_derived, external_dune, external_flipside)"
+        tests:
+          - not_null
+      - name: source_priority
+        description: "Priority ranking (1 = highest priority). Used for dedup when multiple sources label the same address."
+        tests:
+          - not_null

@@ -5,6 +5,7 @@
 {%- set warehouse_size = 'NEXTGEN_EVM_MEDIUM' if (target_relation is not none and not flags.FULL_REFRESH) else 'NEXTGEN_EVM_2XL' -%}
 
 {{ config(
+    enabled=false,
     alias="address_credits",
     materialized="incremental",
     unique_key=["transaction_hash", "event_index", "trace_index", "artemis_chain_id", "address", "contract_address"],

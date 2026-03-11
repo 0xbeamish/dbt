@@ -14,10 +14,10 @@
 
         Usage:
             -- In CASE statement:
-            when e.topic_0 in ({{ get_forced_event_topics_sql(force_full_events) }}) then 'FORCED_EVENT'
+            when e.topic_0 in ({{ get_forced_event_topics_sql(fully_backfill_events) }}) then 'FORCED_EVENT'
 
             -- In WHERE clause:
-            OR topic_0 IN ({{ get_forced_event_topics_sql(force_full_events) }})
+            OR topic_0 IN ({{ get_forced_event_topics_sql(fully_backfill_events) }})
 
         Example Output (when event_topic_list = ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]):
             '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'

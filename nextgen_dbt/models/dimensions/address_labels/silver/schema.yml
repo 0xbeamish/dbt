@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: silver_address_labels
+    description: "Silver layer for address labels with SCD Type 2 change tracking. Tracks system time (when we learned a label), not valid time. Default query uses is_current=true for retroactive labeling."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_address_label_id
+            - effective_start_ts
+    columns:
+      - name: change_id
+        description: "Unique identifier for this version of the label"
+        tests:
+          - not_null
+          - unique
+      - name: address_label_sk
+        description: "Surrogate key for this label version"
+        tests:
+          - not_null
+      - name: artemis_address_label_id
+        description: "Immutable surrogate key: artemis_chain_id:address"
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Foreign key to chains"
+        tests:
+          - not_null
+      - name: address
+        description: "Address (lowercase)"
+        tests:
+          - not_null
+      - name: effective_start_ts
+        description: "When system learned this label version (system time)"
+        tests:
+          - not_null
+      - name: effective_end_ts
+        description: "When superseded by new version (9999-12-31 = current)"
+        tests:
+          - not_null
+      - name: is_current
+        description: "Whether this is the current/latest version"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 hash of mutable label attributes for change detection"
+        tests:
+          - not_null

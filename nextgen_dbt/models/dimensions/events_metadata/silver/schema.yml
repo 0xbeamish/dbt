@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: silver_events_metadata
+    description: "Silver layer: SCD Type 2 event metadata with full historical tracking. effective_start_ts serves as registered_at (when the event was first added to the dimension)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_event_id
+            - effective_start_ts
+    columns:
+      - name: change_id
+        description: "Unique identifier for this SCD2 version"
+        tests:
+          - not_null
+          - unique
+      - name: event_metadata_sk
+        description: "Version-specific surrogate key"
+        tests:
+          - not_null
+      - name: artemis_event_id
+        description: "Immutable surrogate key: hash of (topic_zero, indexed_topic_count)"
+        tests:
+          - not_null
+      - name: event_name
+        description: "Event name from ABI"
+        tests:
+          - not_null
+      - name: topic_zero
+        description: "Keccak256 hash of event signature"
+        tests:
+          - not_null
+      - name: indexed_topic_count
+        description: "Number of indexed parameters"
+        tests:
+          - not_null
+      - name: effective_start_ts
+        description: "When this version became effective (= registered_at for first version)"
+        tests:
+          - not_null
+      - name: effective_end_ts
+        description: "When superseded by new version (9999-12-31 = current)"
+        tests:
+          - not_null
+      - name: is_current
+        description: "Whether this is the current/latest version"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 hash of mutable attributes for change detection"
+        tests:
+          - not_null

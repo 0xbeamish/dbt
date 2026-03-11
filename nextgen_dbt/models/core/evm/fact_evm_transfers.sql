@@ -21,8 +21,8 @@ group="core"
 
 -- GOLD.UNIFIED: EVM transfers (token + native)
 -- Union of token transfers and native transfers for single unified view
--- Operates on processed transfer tables (fact_evm_enriched_token_transfers, fact_evm_native_transfers)
--- Token transfers use 3-tier architecture: standardized → classified → enriched
+-- Operates on processed transfer tables (fact_evm_token_transfers, fact_evm_native_transfers)
+-- Token transfers use unified architecture: standardized → token_transfers (classification + pricing)
 -- Phase 1: EVM only
 --
 -- NOTE: Legacy filtering removed - This model processes ALL transfers across all EVM chains
@@ -35,11 +35,11 @@ group="core"
 --   - Impact: Simpler logic, no subset filtering needed, full coverage of all transfers
 
 -- GOLD.UNIFIED: EVM transfers (token + native)
--- Clean UNION ALL - schemas aligned upstream in fact_evm_enriched_token_transfers and fact_evm_native_transfers
+-- Clean UNION ALL - schemas aligned upstream in fact_evm_token_transfers and fact_evm_native_transfers
 -- Both tables now include: event_index, trace_index, token_symbol, transfer_type, source_row_hash for union compatibility
 --
 -- INCREMENTAL STRATEGY: Hash-based incremental loading (propagates hash from upstream)
---   - Upstream models (fact_evm_enriched_token_transfers, fact_evm_native_transfers) provide source_row_hash
+--   - Upstream models (fact_evm_token_transfers, fact_evm_native_transfers) provide source_row_hash
 --   - Uses hash-based filtering to skip unchanged records
 --   - Chain-aware logic handled upstream (new chains get full load)
 --
@@ -52,8 +52,8 @@ group="core"
 
 
 with unified_transfers as (
-    -- Reference: outputs/evm/fact_evm_enriched_token_transfers.sql (3-tier architecture)
-    select * from {{ ref("fact_evm_enriched_token_transfers") }} tt
+    -- Reference: outputs/evm/fact_evm_token_transfers.sql (unified classification + pricing)
+    select * from {{ ref("fact_evm_token_transfers") }} tt
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
 
     union all

@@ -1,14 +1,15 @@
 -- depends_on: {{ ref('gold_chains_metadata') }}
 
 {% set lookback_days = get_lookback_days() %}
-{% set force_full_chains = var('force_full_chains', []) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set only_run_chains = var('only_run_chains', []) %}
 
 {{ config(
     alias="fact_traces",
     materialized="incremental",
     unique_key=["transaction_hash", "trace_index", "artemis_chain_id"],
     incremental_strategy="merge",
-    incremental_predicates=[build_chain_date_pred_filter(lookback_days, force_full_chains)],
+    incremental_predicates=[build_chain_date_pred_filter(lookback_days, fully_backfill_chains, only_run_chains)],
     merge_exclude_columns=["transaction_hash", "trace_index", "artemis_chain_id", "ingested_at"],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
@@ -38,7 +39,7 @@
 --   - Existing chains (in registry): Hash-based incremental (only changed records in lookback window)
 --   - Prevents "time-bomb" bug where inactive chains trigger accidental full loads
 --   - Incremental predicates optimize MERGE performance (98%+ scan reduction)
---   - Force chains support: Manual override for specific chain reprocessing
+--   - Backfill chains support: Manual override for specific chain reprocessing
 --
 -- CLUSTERING: Optimized for cross-chain queries
 --   - Clustered by artemis_chain_id, block_date
@@ -48,11 +49,12 @@
 with unified_traces as (
     -- CONFIG-DRIVEN UNION ALL: Chains defined in dbt_project.yml vars.evm_chains
     -- To add new chain: Update dbt_project.yml (no SQL edits needed)
-    -- Macro handles registry lookup, new chain detection, and forced chain logic
+    -- Macro handles registry lookup, new chain detection, and backfill chain logic
     {{ build_evm_union_all_sql(
         'traces',
         lookback_days=lookback_days,
-        force_full_chains=force_full_chains
+        fully_backfill_chains=fully_backfill_chains,
+        only_run_chains=only_run_chains
     ) }}
 )
 

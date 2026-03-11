@@ -1,0 +1,124 @@
+version: 2
+
+models:
+  - name: gold_address_labels
+    description: |
+      Gold layer: Unified address label registry with full historical tracking (SCD Type 2).
+
+      Contains categorical labels for blockchain addresses: application (uniswap, binance),
+      category (defi, cex, bridge), sub-category (market_maker, lending), and wallet type.
+
+      SCD2 tracks SYSTEM TIME (when we learned a label), enabling:
+      - Retroactive labeling: WHERE is_current = true → all history gets latest label
+      - Point-in-time audit: WHERE effective_start_ts <= @ts → what we knew at a past point
+
+      Clustered on [artemis_chain_id, address] for fast join performance with transfer tables.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_current_address_labels
+          combination_of_columns:
+            - artemis_address_label_id
+          config:
+            where: "is_current = true"
+            severity: error
+            error_if: ">= 1"
+            warn_if: ">= 1"
+          meta:
+            description: "Ensures only one current version exists per artemis_address_label_id. Critical for SCD Type 2 integrity."
+    columns:
+      - name: artemis_address_label_id
+        description: "Immutable surrogate key: artemis_chain_id:address. Use for JOINs."
+        tests:
+          - not_null
+
+      - name: artemis_chain_id
+        description: "Foreign key to chains.artemis_chain_id"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('gold_chains_metadata')
+              field: artemis_chain_id
+              where: "is_current = true"
+
+      - name: chain
+        description: "Chain name"
+        tests:
+          - not_null
+
+      - name: vm_type
+        description: "Virtual machine type"
+        tests:
+          - not_null
+
+      - name: address
+        description: "Address (lowercase normalized)"
+        tests:
+          - not_null
+
+      - name: artemis_application_id
+        description: "Application identifier (e.g., 'uniswap', 'aave', 'binance')"
+
+      - name: artemis_category_id
+        description: "Category identifier (e.g., 'defi', 'cex', 'bridge', 'market_maker')"
+
+      - name: artemis_sub_category_id
+        description: "Sub-category identifier (e.g., 'lending', 'dex', 'derivatives')"
+
+      - name: is_wallet
+        description: "Whether this is a wallet (EOA) vs contract"
+
+      - name: name
+        description: "Full name of the entity"
+
+      - name: friendly_name
+        description: "Display-friendly name"
+
+      - name: icon
+        description: "Icon URL"
+
+      - name: change_id
+        description: "Unique identifier for this label version"
+        tests:
+          - not_null
+          - unique
+
+      - name: address_label_sk
+        description: "Version-specific surrogate key"
+        tests:
+          - not_null
+
+      - name: source_system
+        description: "Source: seed, foxxed, protocol_derived, external_dune, external_flipside"
+
+      - name: source_priority
+        description: "Priority ranking (1 = highest)"
+
+      - name: effective_start_ts
+        description: "When system learned this label version (system time)"
+        tests:
+          - not_null
+
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 = current)"
+        tests:
+          - not_null
+
+      - name: is_current
+        description: "Whether this is the current/active version"
+        tests:
+          - not_null
+
+      - name: ingested_at
+        description: "When this record was ingested"
+        tests:
+          - not_null
+
+      - name: updated_at
+        description: "When this record was last updated"
+        tests:
+          - not_null
+
+      - name: attribute_hash
+        description: "Hash of mutable attributes for change detection"
+        tests:
+          - not_null

@@ -13,6 +13,9 @@
             - full_refresh: Whether --full-refresh flag is set
             - debug_logging: Whether verbose per-model logging is enabled
             - override_warehouse: Force a specific warehouse for all models
+            - fully_backfill_chains: Force full history load for specific chains
+            - fully_backfill_events: Force full history load for specific event topic_0s
+            - only_run_chains: Restrict run to specific chains only
             - allow_full_refresh_*: Protection overrides for critical tables
 
         Usage:
@@ -57,8 +60,16 @@
     {{ log("  full_refresh:   " ~ full_refresh_flag, info=true) }}
     {{ log("  debug_logging:  " ~ debug_logging, info=true) }}
     {{ log("  override_warehouse: " ~ (override_wh if override_wh is not none else "not set"), info=true) }}
+    {#- Chain/event-level override vars -#}
+    {%- set backfill_chains = var('fully_backfill_chains', []) -%}
+    {%- set backfill_events = var('fully_backfill_events', []) -%}
+    {%- set only_chains = var('only_run_chains', []) -%}
+
     {{ log("------------------------------------------------------------", info=true) }}
     {{ log("  Effective lookback: " ~ effective_lookback, info=true) }}
+    {{ log("  fully_backfill_chains: " ~ (backfill_chains|join(", ") if backfill_chains|length > 0 else "not set"), info=true) }}
+    {{ log("  fully_backfill_events: " ~ (backfill_events|join(", ") if backfill_events|length > 0 else "not set"), info=true) }}
+    {{ log("  only_run_chains:       " ~ (only_chains|join(", ") if only_chains|length > 0 else "not set (all enabled chains)"), info=true) }}
 
     {#- Only show protection status if full_refresh is active -#}
     {%- if full_refresh_flag -%}

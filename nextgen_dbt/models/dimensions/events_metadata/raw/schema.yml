@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: raw_events_metadata
+    description: "Raw view: Passthrough from legacy dim_events_silver. Source for the events metadata SCD2 pipeline."
+    columns:
+      - name: event_name
+        description: "Event name from ABI (e.g., Transfer, Approval)"
+        tests:
+          - not_null
+      - name: topic_zero
+        description: "Keccak256 hash of event signature"
+        tests:
+          - not_null
+      - name: indexed_topic_count
+        description: "Number of indexed parameters in the event"
+        tests:
+          - not_null
+      - name: source
+        description: "Origin of the ABI (artemis or external)"
+        tests:
+          - not_null

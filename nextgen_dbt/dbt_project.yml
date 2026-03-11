@@ -114,6 +114,41 @@ models:
         +database: GOLD
         +schema: EQUITIES
         +materialized: table
+      address_labels:
+        +enabled: false
+        raw:
+          +database: RAW
+          +schema: ADDRESS_LABELS
+          +materialized: view
+        bronze:
+          +database: BRONZE
+          +schema: ADDRESS_LABELS
+          +materialized: incremental
+        silver:
+          +database: SILVER
+          +schema: ADDRESS_LABELS
+          +materialized: incremental
+        gold:
+          +database: GOLD
+          +schema: ADDRESS_LABELS
+          +materialized: incremental
+      events_metadata:
+        raw:
+          +database: RAW
+          +schema: EVENTS_METADATA
+          +materialized: view
+        bronze:
+          +database: BRONZE
+          +schema: EVENTS_METADATA
+          +materialized: incremental
+        silver:
+          +database: SILVER
+          +schema: EVENTS_METADATA
+          +materialized: incremental
+        gold:
+          +database: GOLD
+          +schema: EVENTS_METADATA
+          +materialized: view
 
     # =============================================================================
     # CHAINS - Per-chain raw blockchain data (organized by VM type and vendor)
@@ -702,6 +737,17 @@ models:
         +materialized: incremental
 
     # =============================================================================
+    # METRICS - Aggregated metric tables
+    # =============================================================================
+    metrics:
+      +group: metrics
+      stablecoins:
+        +enabled: false
+        +database: CORE
+        +schema: METRICS
+        +materialized: incremental
+
+    # =============================================================================
     # REGISTRIES - Lightweight lookup tables for incremental logic
     # =============================================================================
     registries:
@@ -797,8 +843,11 @@ vars:
   # NOTE: lookback_days default is handled by get_lookback_days() macro (default: 3 days)
   # Override with: --vars '{"lookback_days": 5}'
   # Full refresh (all data): --full-refresh (macro returns none, filters become 1=1)
-  # Force full chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
-  force_full_chains: []
+  # Backfill chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
+  fully_backfill_chains: []
+  # Only run chains: When non-empty, restricts unified EVM runs to ONLY these chains.
+  # All other enabled chains are excluded entirely. Default [] = all enabled chains.
+  only_run_chains: []
 
   # Legacy comparison tests - disabled by default
   # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'
@@ -829,6 +878,11 @@ seeds:
     protocol_contracts_seed:
       +database: RAW
       +schema: PROTOCOLS_METADATA
+
+    # Address labels seed
+    address_labels_seed:
+      +database: RAW
+      +schema: ADDRESS_LABELS
 
     # Chain metadata
     chains_seed:
