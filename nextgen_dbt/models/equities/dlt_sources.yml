@@ -25,4 +25,15 @@ sources:
     schema: RAW_MEMO_SECTIONS
     tables:
       - name: CORE_MEMO_SECTIONS
-      
+  - name: DLT_METRIC_RECONCILIATION
+    description: "Metric reconciliation results mapping IR extraction names to CapIQ/VA vendor names"
+    database: DLT_LANDING
+    schema: METRIC_RECONCILIATION
+    tables:
+      - name: METRIC_RECONCILIATION_RESULTS
+  - name: ARTEMIS_MAPPINGS
+    description: "Raw metric name to metric_key mapping registry seeded from all sources"
+    database: DLT_LANDING
+    schema: ARTEMIS_MAPPINGS
+    tables:
+      - name: INTERNAL_EQUITY_DATA_MAPPINGS

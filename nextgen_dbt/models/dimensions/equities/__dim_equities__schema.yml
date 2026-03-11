@@ -99,6 +99,25 @@ models:
       - name: description
         description: "Detailed description of what the metric measures"
 
+  - name: dim_equity_metric_mappings
+    description: >
+      Consolidated metric name mappings from all sources. Maps original vendor/extraction
+      metric names to canonical Artemis metric keys with friendly names and units.
+      Unions vendor_metric_mapping_seed, comps_metric_mappings, and metric_reconciliation_results.
+    columns:
+      - name: original_metric_name
+        description: "Metric name as reported by the vendor or extraction pipeline"
+      - name: metric_key
+        description: "Artemis canonical metric identifier (snake_case)"
+      - name: metric_friendly_name
+        description: "Human-readable display name from dim_equity_metrics"
+      - name: unit
+        description: "Unit of measurement (currency, percentage, nominal)"
+      - name: mapping_source
+        description: "Origin of this mapping (spglobal_capiq, visible_alpha, ir_extract, comps_pipeline, metric_reconciliation)"
+      - name: ticker
+        description: "Company ticker if this is a company-specific mapping (null = global)"
+
   - name: dim_equity_vendor_translations
     description: >
       Unified vendor metric mapping layer. Translates vendor-specific financial data identifiers

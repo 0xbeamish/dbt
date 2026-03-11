@@ -12,69 +12,68 @@
 /*
     SILVER layer: Non-GAAP Financial Metrics
 
-    Reads from DLT_LANDING.metric_standardization.metric_identities,
-    deduplicates on metric_id, applies scale factors, and maps to the
-    32-column schema matching SILVER.SEC_EDGAR.SILVER_SEC_XBRL_FILINGS
+    Reads directly from DLT_LANDING.raw_financial_extraction.financial_metrics,
+    deduplicates per ticker on latest extraction date, applies scale factors,
+    and maps to the 32-column schema matching SILVER.SEC_EDGAR.SILVER_SEC_XBRL_FILINGS
     for cross-source compatibility.
 
     XBRL-specific columns are NULLed. SOURCE_SYSTEM = 'ir_extract'.
 */
 
-with source as (
-    select
-        *,
-        row_number() over (
-            partition by metric_id
-            order by standardized_at desc, _dlt_load_id desc
-        ) as _dedup_rn
-    from {{ source('DLT_METRIC_STANDARDIZATION', 'metric_identities') }}
+with latest_dates as (
+    select ticker, max(extraction_timestamp::date) as latest_date
+    from {{ source('DLT_FINANCIAL_EXTRACTION', 'financial_metrics') }}
+    where ticker not in ('UNKNOWN', 'Unknown')
+      and ticker not like 'EQ-%'
+    group by ticker
 ),
 
-deduped_source as (
-    select * from source
-    where _dedup_rn = 1
+source as (
+    select m.*
+    from {{ source('DLT_FINANCIAL_EXTRACTION', 'financial_metrics') }} m
+    join latest_dates ld
+        on m.ticker = ld.ticker
+        and m.extraction_timestamp::date = ld.latest_date
+    where m.ticker not in ('UNKNOWN', 'Unknown')
+      and m.ticker not like 'EQ-%'
 ),
 
 scaled as (
     select
-        metric_id,
+        md5(ticker || '|' || metric_name_raw || '|' || coalesce(fiscal_year::varchar, '') || '|' || coalesce(fiscal_quarter::varchar, '') || '|' || coalesce(value, '')) as metric_id,
         company_name,
         upper(ticker) as ticker,
         metric_name_raw,
-        metric_name_normalized,
-        metric_class,
-        description,
-        value::float as value,
+        try_cast(value as float) as value,
         scale,
-        currency,
+        value_unit,
 
         -- Computed absolute value: apply scale factor
         case
             when lower(scale) in ('percentage', 'percent')
-                then value::float / 100.0
+                then try_cast(value as float) / 100.0
             when lower(scale) in ('basis_points', 'bps')
-                then value::float / 10000.0
+                then try_cast(value as float) / 10000.0
             when lower(scale) in ('ratio', 'per_share', 'per share')
-                then value::float
+                then try_cast(value as float)
             when lower(scale) in ('billions', 'billion')
-                then value::float * 1e9
+                then try_cast(value as float) * 1e9
             when lower(scale) in ('millions', 'million')
-                then value::float * 1e6
+                then try_cast(value as float) * 1e6
             when lower(scale) in ('thousands', 'thousand')
-                then value::float * 1e3
-            else value::float
+                then try_cast(value as float) * 1e3
+            else try_cast(value as float)
         end as value_absolute,
 
         period_type,
         fiscal_year,
         fiscal_quarter,
-        period_end_date,
-        source_document,
+        document_name,
         source_page,
-        document_published,
-        standardized_at
+        extraction_timestamp
 
-    from deduped_source
+    from source
+    where try_cast(value as float) is not null
 ),
 
 mapped as (
@@ -99,29 +98,29 @@ mapped as (
             else 'FY'
         end as fiscal_period,
         null::date as period_start_date,
-        period_end_date,
+        null::date as period_end_date,
         null::date as filing_date,
-        document_published as report_date,
+        null::date as report_date,
 
         -- Metric identification
         null::varchar as concept,
-        metric_name_normalized as concept_name,
-        metric_name_normalized as label,
+        metric_name_raw as concept_name,
+        metric_name_raw as label,
         metric_name_raw as terse_label,
 
         -- Value (normalized to absolute)
         value_absolute as value,
-        coalesce(nullif(trim(currency), ''), 'USD') as currency,
+        coalesce(nullif(trim(value_unit), ''), 'USD') as currency,
 
         -- Statement classification
         null::varchar as statement_type,
-        description as statement_description,
+        null::varchar as statement_description,
         source_page::float as presentation_order,
         null::varchar as parent_concept,
         null::varchar as balance,
 
         -- Flags
-        metric_class = 'gaap' as is_gaap,
+        false as is_gaap,
         false as is_derived,
         false as is_amendment,
 
@@ -134,14 +133,14 @@ mapped as (
         -- Source tracking
         source_page as source_line,
         'ir_extract' as source_system,
-        standardized_at as ingested_at
+        extraction_timestamp as ingested_at
 
     from scaled
 )
 
 /*
     Dedup: multiple extractions can produce the same metric for the same period.
-    Keep one row per normalized metric name + ticker + fiscal_year + fiscal_period.
+    Keep one row per raw metric name + ticker + fiscal_year + fiscal_period.
     Prefer rows with more complete fiscal info.
 */
 select * from mapped
@@ -152,7 +151,5 @@ qualify row_number() over (
         fiscal_year,
         fiscal_period
     order by
-        case when period_end_date is not null then 0 else 1 end,
-        case when report_date is not null then 0 else 1 end,
         ingested_at desc
 ) = 1

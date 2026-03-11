@@ -43,8 +43,7 @@ models:
       the concept to specific CapIQ metrics for each comp company.
 
       This table answers "what to measure?" — use it with fact_equities_comps_curated
-      (which answers "who are the comps?") to define a complete comp table. Use
-      fact_equities_comps_metric_mappings if you need the granular CapIQ metric lookups.
+      (which answers "who are the comps?") to define a complete comp table.
 
       Deduped per (ticker, segment_label, concept_name) keeping the most recent run.
     columns:
