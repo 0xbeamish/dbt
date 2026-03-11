@@ -30,22 +30,22 @@
     {'name': 'arbitrum',   'model_ref': 'gold_arbitrum',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
     {'name': 'avalanche',  'model_ref': 'gold_avalanche',  'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'base',       'model_ref': 'gold_base',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
-    {'name': 'berachain',  'model_ref': 'gold_berachain',  'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': []},
+    {'name': 'berachain',  'model_ref': 'gold_berachain',  'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'bsc',        'model_ref': 'gold_bsc',        'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
     {'name': 'celo',       'model_ref': 'gold_celo',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
     {'name': 'gnosis',     'model_ref': 'gold_gnosis',     'available_facts': [],                                               'enabled_facts': []},
     {'name': 'hyperevm',   'model_ref': 'gold_hyperevm',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
-    {'name': 'kaia',       'model_ref': 'gold_kaia',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'kaia',       'model_ref': 'gold_kaia',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'monad',      'model_ref': 'gold_monad',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'optimism',   'model_ref': 'gold_optimism',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
-    {'name': 'plasma',     'model_ref': 'gold_plasma',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
+    {'name': 'plasma',     'model_ref': 'gold_plasma',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'polygon',    'model_ref': 'gold_polygon',    'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
     {'name': 'sei',        'model_ref': 'gold_sei',        'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'sonic',      'model_ref': 'gold_sonic',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'tempo',      'model_ref': 'gold_tempo',      'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
-    {'name': 'tron',       'model_ref': 'gold_tron',       'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': []},
+    {'name': 'tron',       'model_ref': 'gold_tron',       'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'worldchain', 'model_ref': 'gold_worldchain', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []},
-    {'name': 'zksync',     'model_ref': 'gold_zksync',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []}
+    {'name': 'zksync',     'model_ref': 'gold_zksync',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']}
   ] %}
   {{ return(chains) }}
 {% endmacro %}

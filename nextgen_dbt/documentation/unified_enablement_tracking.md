@@ -7,146 +7,213 @@ This document tracks the progressive enablement of all EVM chains into the NextG
 **Approach:** Two-axis rollout — chains are tiered by `FACT_EVENTS` row count (small first), and fact types are progressively expanded (events → blocks + transactions → traces). Traces require case-by-case evaluation against legacy usage before enablement.
 
 **Current state (as of 2026-03-10):**
-- **15 chains** enabled for events (9 Day 1 verified + 3 Day 2 verified + 3 Day 3 pending build)
-- **12 chains** enabled for blocks + transactions (9 Day 1 verified + 3 Day 2 pending + 3 Day 3 pending)
-- Ethereum and Linea fully enabled across all four fact types (including traces)
-- Post_hook `{{ this }}` resolution bug fixed (PR #3310)
-- Gnosis blocked pending Gold model completion
+- **12 chains** verified for events (9 Day 1 + 3 Day 2) — all at 100% Gold match
+- **9 chains** verified for blocks + transactions (Day 1) — all at 100% Gold match
+- **3 PRs queued** to enable all remaining chains (Days 3-5+), completing the events + blocks + transactions rollout
+- After full merge chain: **27/28 chains** enabled (only Gnosis blocked)
+- Traces not yet started — separate rollout phase
 
 ---
 
 ## Enablement Tracking Table
 
-**Column meaning:** Each fact type column shows the chain's **unified table enablement status** (whether data flows into `GOLD.EVM.FACT_*`). This is distinct from Gold model availability, which is tracked in `evm_chains_config.sql` via the `available_facts` field.
-
 **Status legend:**
 - :white_check_mark: = Enabled and verified in unified tables
-- :hourglass: = Enabled in config, pending initial build
+- :hourglass: = Enabled in config, pending build
 - -- = Not yet enabled in unified tables
 - N/A = No Gold model exists for this chain/fact type
 - :x: = Blocked
 
-### Already Enabled
+### Verified (events + blocks + transactions confirmed)
 
-| Chain | Tier | Events Rows | Events | Transactions | Blocks | Traces | Notes |
-|-------|------|-------------|--------|--------------|--------|--------|-------|
-| Ethereum | Large | 6,397,699,067 | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | Reference implementation |
-| Linea | Medium | 787,653,823 | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | Txns low (1.26M) — Goldsky ingestion issue |
-| Abstract | Medium | 1,119,672,047 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
-| Codex | Small | 50,436 | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | Day 1; all verified; traces available |
-| Ink | Small | 242,060,550 | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | Day 1; all verified; traces available |
-| Plume | Small | 207,878,565 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
-| Soneium | Medium | 1,154,119,269 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
-| Story | Small | 132,970,260 | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | Day 1; all verified |
-| Unichain | Small | 414,634,118 | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | Day 1; all verified; traces available |
-| HyperEVM | Small | 467,404,316 | :white_check_mark: | :hourglass: | :hourglass: | -- | Day 2 events verified; blocks+txns pending (this PR) |
-| Monad | Medium | 678,771,998 | :white_check_mark: | :hourglass: | :hourglass: | -- | Day 2 events verified; blocks+txns pending (this PR) |
-| Tempo | Small | 170,465 | :white_check_mark: | :hourglass: | :hourglass: | N/A | Day 2 events verified; blocks+txns pending (this PR) |
-| Avalanche | Medium | 2,855,483,946 | :hourglass: | :hourglass: | :hourglass: | -- | Day 3 (this PR); all 3 fact types pending build |
-| Sei | Medium | 1,617,964,397 | :hourglass: | :hourglass: | :hourglass: | -- | Day 3 (this PR); all 3 fact types pending build |
-| Sonic | Medium | 1,220,492,815 | :hourglass: | :hourglass: | :hourglass: | -- | Day 3 (this PR); all 3 fact types pending build |
+| Chain | Events | Blocks | Transactions | Traces | Events Rows | Notes |
+|-------|--------|--------|--------------|--------|-------------|-------|
+| Ethereum | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | 6,398M | Reference implementation |
+| Linea | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | 788M | Txns low (1.26M) — Goldsky ingestion issue |
+| Abstract | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | 1,120M | Day 1 |
+| Codex | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | 50K | Day 1 |
+| Ink | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | 242M | Day 1 |
+| Plume | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | 208M | Day 1 |
+| Soneium | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | 1,154M | Day 1 |
+| Story | :white_check_mark: | :white_check_mark: | :white_check_mark: | N/A | 133M | Day 1 |
+| Unichain | :white_check_mark: | :white_check_mark: | :white_check_mark: | -- | 415M | Day 1 |
 
-### Large Tier (5B+ events rows) — Not Yet Enabled
+### Verified (events only — blocks/txns pending in PR #3315)
 
-| Chain | Tier | Events Rows | Events | Transactions | Blocks | Traces | Notes |
-|-------|------|-------------|--------|--------------|--------|--------|-------|
-| BSC | Large | 44,830,089,985 | -- | -- | -- | -- | Largest chain by events volume |
-| Polygon | Large | 39,944,185,672 | -- | -- | -- | -- | |
-| Base | Large | 21,905,184,767 | -- | -- | -- | -- | |
-| Worldchain | Large | 7,038,319,207 | -- | -- | -- | -- | |
-| Arbitrum | Large | 6,936,274,663 | -- | -- | -- | -- | |
-| Optimism | Large | 6,806,047,633 | -- | -- | -- | -- | |
-| Celo | Large | 5,707,784,959 | -- | -- | -- | -- | |
+| Chain | Events | Blocks | Transactions | Traces | Events Rows | Notes |
+|-------|--------|--------|--------------|--------|-------------|-------|
+| HyperEVM | :white_check_mark: | :hourglass: | :hourglass: | -- | 467M | Day 2; blocks/txns in PR #3315 |
+| Monad | :white_check_mark: | :hourglass: | :hourglass: | -- | 679M | Day 2; blocks/txns in PR #3315 |
+| Tempo | :white_check_mark: | :hourglass: | :hourglass: | N/A | 170K | Day 2; blocks/txns in PR #3315 |
 
-### Medium Tier — Not Yet Enabled
+### PR #3315 — Day 3 (events + blocks + transactions)
 
-| Chain | Tier | Events Rows | Events | Transactions | Blocks | Traces | Notes |
-|-------|------|-------------|--------|--------------|--------|--------|-------|
-| Tron | Medium | 4,818,454,637 | -- | -- | -- | N/A | No traces Gold table |
-| Kaia | Medium | 3,988,146,927 | -- | -- | -- | -- | |
-| ZkSync | Medium | 3,066,849,650 | -- | -- | -- | -- | |
-| Berachain | Medium | 2,470,469,594 | -- | -- | -- | N/A | Traces deferred |
-| Plasma | Medium | 864,924,217 | -- | -- | -- | -- | |
+| Chain | Events | Blocks | Transactions | Traces | Events Rows | Notes |
+|-------|--------|--------|--------------|--------|-------------|-------|
+| Avalanche | :hourglass: | :hourglass: | :hourglass: | -- | 2,855M | |
+| Sei | :hourglass: | :hourglass: | :hourglass: | -- | 1,618M | |
+| Sonic | :hourglass: | :hourglass: | :hourglass: | -- | 1,220M | |
+
+### PR #3316 — Day 4 (events + blocks + transactions)
+
+| Chain | Events | Blocks | Transactions | Traces | Events Rows | Notes |
+|-------|--------|--------|--------------|--------|-------------|-------|
+| Tron | :hourglass: | :hourglass: | :hourglass: | N/A | 4,818M | 13B txns — largest single backfill |
+| Kaia | :hourglass: | :hourglass: | :hourglass: | -- | 3,989M | |
+| ZkSync | :hourglass: | :hourglass: | :hourglass: | -- | 3,067M | |
+| Berachain | :hourglass: | :hourglass: | :hourglass: | N/A | 2,470M | |
+| Plasma | :hourglass: | :hourglass: | :hourglass: | -- | 865M | |
+
+### PR #3317 — Day 5+ (events + blocks + transactions)
+
+| Chain | Events | Blocks | Transactions | Traces | Events Rows | Notes |
+|-------|--------|--------|--------------|--------|-------------|-------|
+| BSC | :hourglass: | :hourglass: | :hourglass: | -- | 44,892M | Largest chain by events |
+| Polygon | :hourglass: | :hourglass: | :hourglass: | -- | 40,080M | |
+| Base | :hourglass: | :hourglass: | :hourglass: | -- | 22,002M | |
+| Worldchain | :hourglass: | :hourglass: | :hourglass: | -- | 7,050M | |
+| Arbitrum | :hourglass: | :hourglass: | :hourglass: | -- | 6,948M | |
+| Optimism | :hourglass: | :hourglass: | :hourglass: | -- | 6,820M | |
+| Celo | :hourglass: | :hourglass: | :hourglass: | -- | 5,720M | |
 
 ### Blocked
 
-| Chain | Tier | Events Rows | Events | Transactions | Blocks | Traces | Notes |
-|-------|------|-------------|--------|--------------|--------|--------|-------|
-| Gnosis | - | 0 | :x: | :x: | :x: | :x: | BLOCKED - needs Gold build first |
+| Chain | Events | Blocks | Transactions | Traces | Notes |
+|-------|--------|--------|--------------|--------|-------|
+| Gnosis | :x: | :x: | :x: | :x: | No Gold models exist |
+
+---
+
+## Merge Order & Estimated Backfill
+
+| PR | Chains | Events | Blocks | Transactions | Total |
+|----|--------|--------|--------|--------------|-------|
+| #3315 (Day 3) | 6 (3 new + 3 blocks/txns) | 5,694M | 361M | 2,399M | ~8.5B |
+| #3316 (Day 4) | 5 | 15,209M | 394M | 16,789M | ~32.4B |
+| #3317 (Day 5+) | 7 | 133,512M | 888M | 29,694M | ~164.1B |
+
+Merge sequentially. Each PR touches different lines in `evm_chains_config.sql` — no conflicts expected.
 
 ---
 
 ## Rollout History
 
-### Day 1 - Sunday, Mar 9 :white_check_mark:
-**Batch:** 7 Small + low-Medium chains — events, then blocks + transactions
-- Codex, Ink, Plume, Story, Unichain (Small); Abstract, Soneium (Medium)
-- Also full-refreshed Ethereum + Linea (existing chains)
-- **Events:** ~3,263M rows — all verified at 100% Gold match
-- **Blocks:** ~232.6M rows — all verified at 100% Gold match (PR #3312)
-- **Transactions:** ~1,656.9M rows — all verified at 100% Gold match (PR #3312)
-- Dagster incremental ran successfully at 7am UTC (~6 min)
+### Day 1 — Sunday, Mar 9 :white_check_mark:
+- **Chains:** Abstract, Codex, Ink, Plume, Soneium, Story, Unichain (+ Ethereum, Linea full-refreshed)
+- **Fact types:** Events first, then blocks + transactions (PR #3312)
+- **Result:** All 9 chains verified at 100% Gold match across all 3 fact types
+- Dagster incremental caught up at 7am UTC (~6 min)
 
-### Day 2 - Monday, Mar 10 :white_check_mark:
-**Batch:** HyperEVM, Tempo, Monad — events only
-- **Events:** ~1,146M rows — all verified at 100% Gold match
-- **PR:** #3310 (merged) — also fixed post_hook `{{ this }}` resolution bug across 7 model files
+### Day 2 — Monday, Mar 10 :white_check_mark:
+- **Chains:** HyperEVM, Monad, Tempo — events only
+- **PR:** #3310 (merged) — also fixed post_hook `{{ this }}` resolution bug
+- **Result:** All 3 chains verified at 100% Gold match for events
+- Blocks + transactions queued in PR #3315
 
-### Day 3 - Monday, Mar 10 (ahead of schedule) :hourglass:
-**Batch:** Sonic, Sei, Avalanche — events + blocks + transactions
-- Also: blocks + transactions for Day 2 chains (HyperEVM, Monad, Tempo)
-- **New events:** ~5,694M rows (Avalanche 2,855M + Sei 1,618M + Sonic 1,220M)
-- **New blocks:** ~361M rows (Day 3 chains 263M + Day 2 chains 98M)
-- **New transactions:** ~2,399M rows (Day 3 chains 2,067M + Day 2 chains 333M)
-- **Pending:** PR merge + Dagster build
+### Day 3 — Monday, Mar 10 (ahead of schedule) :hourglass:
+- **PR #3315:** Sonic, Sei, Avalanche (events + blocks + txns) + Day 2 blocks/txns
+- **PR #3316:** ZkSync, Kaia, Berachain, Plasma, Tron (events + blocks + txns)
+- **PR #3317:** Arbitrum, Base, BSC, Celo, Optimism, Polygon, Worldchain (events + blocks + txns)
+- All 3 PRs queued, ready to merge sequentially
 
 ---
 
-## Upcoming Rollout Plan
+## Traces Rollout (Future Phase)
 
-### Day 4 - Wednesday, Mar 12
-**Events batch:** Medium chains — upper half
-- ZkSync, Kaia
-- **Total events rows:** ~7,054,996,577
-- **Also:** blocks + transactions for these chains
+Traces are the largest fact type — often 10-50x events volume. Total traces across all chains with Gold models: **~750B+ rows**. This requires a dedicated rollout strategy.
 
-### Day 5 - Thursday, Mar 13
-**Events batch:** Large chains — lower half
-- Celo, Arbitrum
-- **Total events rows:** ~12,644,059,622
+### Traces volume by chain (Gold row counts)
 
-### Day 6 - Friday, Mar 14
-**Events batch:** Large chains — upper half
-- Base
-- **Total events rows:** ~21,905,184,767
+| Chain | Traces Rows | Ratio to Events |
+|-------|-------------|-----------------|
+| Base | 135,444M | 6.2x |
+| BSC | 114,788M | 2.6x |
+| Polygon | 80,736M | 2.0x |
+| Optimism | 52,086M | 7.6x |
+| ZkSync | 48,448M | 15.8x |
+| Arbitrum | 39,170M | 5.6x |
+| Worldchain | 31,295M | 4.4x |
+| Kaia | 25,482M | 6.4x |
+| Celo | 20,796M | 3.6x |
+| Plasma | 13,660M | 15.8x |
+| Avalanche | 10,592M | 3.7x |
+| Sonic | 7,443M | 6.1x |
+| Sei | 5,359M | 3.3x |
+| Ethereum | (already enabled) | -- |
+| Linea | (already enabled) | -- |
 
-### Day 7+ - Saturday, Mar 15+
-**Events batch:** Largest chains
-- Polygon, BSC
-- **Total events rows:** ~84,774,275,657
-- May need warehouse upsizing for initial full-refresh catch-up
+Chains without traces Gold models: Abstract, Berachain, Plume, Soneium, Story, Tempo, Tron.
 
-### Pending Validation (slotted when validated)
-- Berachain (Medium, 2.5B events) — slot into Day 4
-- Optimism (Large, 6.8B events) — slot into Day 5
-- Plasma (Medium, 865M events) — slot into Day 4
-- Tron (Medium, 4.8B events) — slot into Day 4
-- Worldchain (Large, 7.0B events) — slot into Day 6
+### Downstream Consumer Analysis
 
----
+Two categories of traces consumers exist:
 
-## Traces Enablement Strategy
+**1. NextGen unified consumer:**
+- `fact_evm_native_transfers` — reads from unified `fact_evm_traces` to detect native token transfers (ETH, MATIC, AVAX, etc.) across all chains. This is the primary driver — without traces, native transfer analytics are incomplete for that chain.
 
-Traces are the largest and most expensive fact type. Enablement requires:
-1. **Proven downstream use case** — verify legacy code actually consumes traces for this chain
-2. **Gold model quality** — ensure trace data is complete and correct
-3. **Warehouse sizing** — traces tables can be 10x events volume
+**2. Legacy consumers** (read from Flipside/Goldsky source tables directly, NOT the unified layer):
 
-Chains with traces available (Gold model exists) but not yet enabled:
-- Codex, Ink, Unichain (Day 1 chains)
-- HyperEVM, Monad (Day 2 chains)
-- Avalanche, Sei, Sonic (Day 3 chains)
-- All Large tier chains
+| Chain | # Models | Protocols & Use Cases |
+|-------|----------|----------------------|
+| Ethereum | 7 | Maker (4: liquidation accounting, vest create/yank, gem join addresses), Rocketpool (smoothing pool fees), Liquity V1 (TVL via native transfers), Staking deposits (depositor identification), Across V1 (bridge L1 token lookup) |
+| Arbitrum | 2 | GMX V2 (market-to-underlying token mapping via trace input decoding), Robinhood (factory CREATE2 token deployments) |
+| Base | 2 | Aerodrome (swap fee decoding from CLFactory traces), Contract deployments (Artemis Wrapped aggregate) |
+| Avalanche | 1 | GMX V2 (market-to-underlying token mapping) |
+| BSC | 1 | Four Meme (daily token graduation count from factory traces) |
+| Celo | 2 | MiniPay registered addresses (Tether/Iceberg — registerAccount() trace decoding), EZ traces view |
+
+**Chains with zero legacy trace consumers:** Optimism, Polygon, Worldchain, Kaia, ZkSync, Plasma, Sonic, Sei, HyperEVM, Monad, Ink, Unichain, Codex.
+
+**Key insight:** Legacy models consume chain-specific Flipside source tables directly. When these protocols migrate to NextGen, they'll need traces in the unified layer. Meanwhile, `fact_evm_native_transfers` needs traces for every chain regardless of legacy consumers.
+
+### Recommended Traces Strategy
+
+**Priority axis 1 — Native transfers (all chains):** Every chain needs traces in unified for `fact_evm_native_transfers` to work. This is volume-driven — tier by traces row count.
+
+**Priority axis 2 — Legacy protocol migration (6 chains):** Ethereum, Arbitrum, Base, Avalanche, BSC, Celo have legacy protocol models that will need traces when migrated. These chains should be prioritized within their volume tier.
+
+**Tier 1 — Small traces (< 10B rows) — Enable first:**
+
+| Chain | Traces Rows | Legacy Consumers | Priority |
+|-------|-------------|------------------|----------|
+| Sei | 5,359M | None | Native transfers only |
+| Sonic | 7,443M | None | Native transfers only |
+| Ink | (in Gold) | None | Native transfers only |
+| Codex | (in Gold) | None | Native transfers only |
+| Unichain | (in Gold) | None | Native transfers only |
+| HyperEVM | (in Gold) | None | Native transfers only |
+| Monad | (in Gold) | None | Native transfers only |
+
+**Tier 2 — Medium traces (10-30B rows):**
+
+| Chain | Traces Rows | Legacy Consumers | Priority |
+|-------|-------------|------------------|----------|
+| Avalanche | 10,592M | GMX V2 (1 model) | **Higher** — protocol migration |
+| Plasma | 13,660M | None | Native transfers only |
+| Celo | 20,796M | MiniPay, EZ view (2 models) | **Higher** — protocol migration |
+| Kaia | 25,482M | None | Native transfers only |
+
+**Tier 3 — Large traces (30B+ rows):**
+
+| Chain | Traces Rows | Legacy Consumers | Priority |
+|-------|-------------|------------------|----------|
+| Arbitrum | 39,170M | GMX V2, Robinhood (2 models) | **Higher** — protocol migration |
+| ZkSync | 48,448M | None | Native transfers only |
+| Optimism | 52,086M | None | Native transfers only |
+| Polygon | 80,736M | None | Native transfers only |
+| BSC | 114,788M | Four Meme (1 model) | Protocol migration |
+| Base | 135,444M | Aerodrome, contract deploy (2 models) | **Higher** — protocol migration |
+
+**Ethereum:** Already enabled — 7 legacy consumers (Maker, Rocketpool, Liquity, Across, staking) will migrate against unified layer.
+
+**N/A for traces:** Abstract, Berachain, Plume, Soneium, Story, Tempo, Tron (no traces Gold models).
+
+### Operational Considerations
+
+- **Warehouse sizing:** Traces MERGE is significantly heavier than events. Plan for 2XL or 4XL warehouses for initial backfills, especially Tier 3.
+- **Separate Dagster schedule:** Traces backfills should not block the events/blocks/transactions incremental cadence. Consider a separate job group or manual trigger.
+- **Base (135B) + BSC (115B) alone are ~250B rows** — may need dedicated overnight runs, one chain at a time.
+- **Tier 1 is low-risk, high-value:** Small chains can be batch-enabled quickly and validate the traces unified pipeline at scale before tackling the big ones.
 
 ---
 
@@ -155,64 +222,38 @@ Chains with traces available (Gold model exists) but not yet enabled:
 ### Post_hook `{{ this }}` Resolution Bug (PR #3310)
 - **Issue:** Bare macro calls in `post_hook=[set_clustering_key(...)]` evaluate `{{ this }}` at parse time, resolving to profile defaults (`PC_DBT_DB.PROD`) instead of model config (`GOLD.EVM`)
 - **Fix:** Changed to string-wrapped syntax `post_hook=["{{ set_clustering_key(...) }}"]` across 7 files
-- **Affected models:** fact_evm_blocks, fact_evm_events, fact_evm_traces, fact_evm_transactions, fact_evm_decoded_events, fact_evm_standardized_token_transfers, fact_evm_token_transfers
 - **Root cause:** dbt-core issues #3985, #7237, #10148
+
+### Linea Transactions Ingestion Gap
+- Gold table has only 1.26M transactions despite 788M events and 29.6M blocks
+- Verified consistent through all layers (Landing → RAW → Bronze → Gold → Unified)
+- Root cause: Goldsky ingestion pipe under-delivering for Linea transactions
+- Not a dbt issue — requires data engineering investigation
 
 ---
 
 ## Verification Queries
 
-Run these after each batch to confirm successful enablement.
-
-### 1. Row count comparison per chain (events)
+### Row count by chain (any fact type)
 
 ```sql
-SELECT chain, COUNT(*) AS unified_row_count
-FROM GOLD.EVM.FACT_EVENTS
+SELECT chain, COUNT(*) AS row_count
+FROM GOLD.EVM.FACT_<TYPE>
 GROUP BY chain
-ORDER BY unified_row_count DESC
+ORDER BY row_count DESC
 LIMIT 50;
 ```
 
-### 2. Check for duplicates
+### Gold vs unified comparison
 
 ```sql
-SELECT chain, block_number, event_index, tx_hash, COUNT(*) AS cnt
-FROM GOLD.EVM.FACT_EVENTS
-WHERE chain = '<CHAIN_NAME>'
-GROUP BY chain, block_number, event_index, tx_hash
-HAVING cnt > 1
-LIMIT 100;
+SELECT 'gold' AS src, COUNT(*) AS cnt FROM GOLD.<CHAIN>.FACT_<TYPE>
+UNION ALL
+SELECT 'unified', COUNT(*) FROM GOLD.EVM.FACT_<TYPE> WHERE chain = '<chain>'
+LIMIT 10;
 ```
 
-### 3. Freshness check
-
-```sql
-SELECT chain, MAX(block_timestamp) AS latest_timestamp,
-    DATEDIFF('hour', MAX(block_timestamp), CURRENT_TIMESTAMP()) AS hours_behind
-FROM GOLD.EVM.FACT_EVENTS
-GROUP BY chain
-ORDER BY hours_behind DESC
-LIMIT 50;
-```
-
-### 4. Per-batch row count validation
-
-```sql
-WITH gold AS (
-    SELECT COUNT(*) AS gold_count FROM GOLD.<CHAIN>.FACT_EVENTS
-),
-unified AS (
-    SELECT COUNT(*) AS unified_count FROM GOLD.EVM.FACT_EVENTS WHERE chain = '<CHAIN>'
-)
-SELECT gold.gold_count, unified.unified_count,
-    gold.gold_count - unified.unified_count AS row_difference,
-    ROUND((unified.unified_count / NULLIF(gold.gold_count, 0)) * 100, 4) AS pct_coverage
-FROM gold, unified
-LIMIT 1;
-```
-
-### 5. Cross-fact-type completeness check
+### Cross-fact-type completeness
 
 ```sql
 SELECT 'events' AS fact_type, chain, COUNT(*) AS row_count
@@ -223,9 +264,6 @@ FROM GOLD.EVM.FACT_TRANSACTIONS WHERE chain IN ('<CHAIN1>', '<CHAIN2>') GROUP BY
 UNION ALL
 SELECT 'blocks', chain, COUNT(*)
 FROM GOLD.EVM.FACT_BLOCKS WHERE chain IN ('<CHAIN1>', '<CHAIN2>') GROUP BY chain
-UNION ALL
-SELECT 'traces', chain, COUNT(*)
-FROM GOLD.EVM.FACT_TRACES WHERE chain IN ('<CHAIN1>', '<CHAIN2>') GROUP BY chain
 ORDER BY chain, fact_type
 LIMIT 100;
 ```
@@ -237,10 +275,8 @@ LIMIT 100;
 | Metric | Value |
 |--------|-------|
 | Total chains | 28 |
-| Enabled for events | 15 (9 verified + 3 verified + 3 pending) |
-| Enabled for blocks + transactions | 12 (9 verified + 3 pending + 3 pending) |
-| Enabled for traces | 2 (Ethereum, Linea only) |
-| Not yet enabled | 12 |
-| Blocked | 1 (Gnosis) |
-| Total FACT_EVENTS rows (all chains) | ~155,817,167,392 |
-| Currently in unified events (verified) | ~11,726,346,567 |
+| Enabled for events + blocks + txns | 12 verified + 15 pending (3 PRs) |
+| Enabled for traces | 2 (Ethereum, Linea) |
+| Blocked | 1 (Gnosis — no Gold models) |
+| Total events rows (all chains) | ~155.8B |
+| Total traces rows (all chains) | ~750B+ |
