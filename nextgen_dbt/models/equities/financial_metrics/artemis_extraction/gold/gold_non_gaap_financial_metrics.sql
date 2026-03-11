@@ -12,7 +12,7 @@
     GOLD layer: Non-GAAP Financial Metrics
 
     Passthrough view over Silver layer. Exists so that
-    fact_equities_internal_data can ref gold-layer models from both
+    fact_equities_internal_financial_metrics can ref gold-layer models from both
     EDGAR and Artemis extraction pipelines.
 
     Source: silver_non_gaap_financial_metrics
