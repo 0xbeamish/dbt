@@ -47,6 +47,12 @@ sources:
       - name: tokens
       - name: universe
 
+  - name: RAW_HL_DAILY_OI_FUNDING
+    schema: RAW_HL_DAILY_OI_FUNDING
+    database: DLT_LANDING
+    tables:
+      - name: RAW_HL_DAILY_OI_FUNDING
+
   - name: PC_DBT_DB
     schema: PROD
     database: PC_DBT_DB

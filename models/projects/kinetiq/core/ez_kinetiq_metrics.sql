@@ -97,6 +97,7 @@ select
     pm.perp_dau,
     pm.perp_txns,
     pm.perp_fees,
+    pm.perp_fees * 0.5 as perp_revenue,
     pm.perp_volume,
     pm.open_interest,
 
