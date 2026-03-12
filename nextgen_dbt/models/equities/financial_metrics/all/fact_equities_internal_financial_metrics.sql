@@ -16,13 +16,19 @@
     2. GOLD.NON_GAAP.gold_non_gaap_financial_metrics (source_system = 'ir_extract')
 */
 
-with xbrl as (
+with dim_companies as (
+    select
+        ticker,
+        cik,
+        company_name
+    from {{ ref('dim_equity_companies') }}
+),
+
+xbrl as (
     select
         unique_id,
         accession_number,
-        cik,
         ticker,
-        company_name,
         fiscal_year,
         fiscal_period,
         period_start_date,
@@ -57,9 +63,7 @@ ir_extract as (
     select
         unique_id,
         accession_number,
-        cik,
         ticker,
-        company_name,
         fiscal_year,
         fiscal_period,
         period_start_date,
@@ -128,9 +132,7 @@ ir_extract_upgraded as (
     select
         ir.unique_id,
         ir.accession_number,
-        ir.cik,
         ir.ticker,
-        ir.company_name,
         ir.fiscal_year,
         coalesce(ir.fiscal_period, xb.fiscal_period) as fiscal_period,
         ir.period_start_date,
@@ -213,9 +215,9 @@ deduped as (
 select
     d.unique_id,
     d.accession_number,
-    d.cik,
+    dc.cik,
     d.ticker,
-    d.company_name,
+    dc.company_name,
     d.fiscal_year,
     d.fiscal_period,
     d.period_start_date,
@@ -247,6 +249,8 @@ select
     d.source_system,
     d.ingested_at
 from deduped d
+left join dim_companies dc
+    on d.ticker = dc.ticker
 left join best_ticker_mappings tm
     on lower(d.label) = tm.raw_name_lower
     and d.ticker = tm.ticker
