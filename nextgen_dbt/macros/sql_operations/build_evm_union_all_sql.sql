@@ -125,7 +125,7 @@
         {%- if only_chains|length > 0 -%}
             {#- only_run_chains filtered out all chains for this fact type — skip gracefully -#}
             {% if execute %}{{ log("INFO [" ~ fact_type ~ "]: No active chains — skipping with no-op query.", info=true) }}{% endif %}
-            {{ return("SELECT NULL AS skip_reason WHERE 1=0") }}
+            {{ return("SELECT * FROM " ~ this ~ " WHERE 1=0") }}
         {%- else -%}
             {{ exceptions.raise_compiler_error("No chains configured with fact_type '" ~ fact_type ~ "' in evm_chains_config") }}
         {%- endif -%}
