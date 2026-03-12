@@ -50,7 +50,7 @@ WITH facilitators AS (
         {% endif %}
     {% endif %}
 )
--- OPTIMIZATION: Join events to transactions early to filter by facilitator before joining transfers
+-- Include all x402 events, label unknown facilitators as 'other'
 , events_with_facilitators AS (
     SELECT
         te.tx_hash
@@ -58,14 +58,14 @@ WITH facilitators AS (
         , te.topics
         , te.event_index
         , t.facilitator_address
-        , f.facilitator_name
+        , COALESCE(f.facilitator_name, 'other') AS facilitator_name
     FROM token_events te
     INNER JOIN transactions t
         ON te.tx_hash = t.tx_hash
-    INNER JOIN facilitators f
+    LEFT JOIN facilitators f
         ON t.facilitator_address = f.facilitator_address
 )
--- OPTIMIZATION: Join transfers only for events that have valid facilitators
+-- Join transfers for all x402 events
 , events_with_transfers AS (
     SELECT
         ewf.tx_hash

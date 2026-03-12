@@ -26,7 +26,6 @@ WITH server_url_stats AS (
         COUNT(DISTINCT buyer_address) AS unique_buyers
     FROM {{ ref('fact_x402_all_txns') }}
     WHERE server_url IS NOT NULL
-        AND facilitator_name != 'other'  -- Exclude unlabeled facilitators
         AND date >= DATEADD('day', -30, CURRENT_DATE())
         AND date < CURRENT_DATE()
     GROUP BY 

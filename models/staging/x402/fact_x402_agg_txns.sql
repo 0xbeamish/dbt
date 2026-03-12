@@ -25,7 +25,7 @@ select
     , SUM(CASE WHEN fraud_flag = 0 THEN amount_usd ELSE 0 END) AS real_volume
     , SUM(CASE WHEN fraud_flag = 1 THEN amount_usd ELSE 0 END) AS gamed_volume
 from {{ ref('fact_x402_all_txns') }}
-where facilitator_name != 'other'  -- Exclude unlabeled facilitators
+where 1=1
     {% if is_incremental() %}
         AND date >= (select max(date) from {{ this }})
     {% endif %}
