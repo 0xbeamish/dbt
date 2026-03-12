@@ -74,6 +74,46 @@
     {{ log("  fully_backfill_events: " ~ (backfill_events|join(", ") if backfill_events|length > 0 else "not set"), info=true) }}
     {{ log("  only_run_chains:       " ~ (only_chains|join(", ") if only_chains|length > 0 else "not set (all enabled chains)"), info=true) }}
 
+    {#- EVM chain summary: compute active chains per fact type from config -#}
+    {%- set evm_chains = evm_chains_config() -%}
+    {%- set fact_types = ['blocks', 'events', 'traces', 'transactions'] -%}
+    {%- set only_chains_lower = only_chains | map('lower') | list -%}
+    {%- if evm_chains|length > 0 -%}
+        {{ log("------------------------------------------------------------", info=true) }}
+        {{ log("EVM CHAIN SUMMARY", info=true) }}
+        {%- for ft in fact_types -%}
+            {%- set ft_chains = [] -%}
+            {%- for chain in evm_chains -%}
+                {%- if ft in chain.get('enabled_facts', []) -%}
+                    {%- do ft_chains.append(chain.name) -%}
+                {%- endif -%}
+            {%- endfor -%}
+            {%- set ft_chains_lower = ft_chains | map('lower') | list -%}
+            {%- set pad = " " * (13 - ft|length) -%}
+            {%- if only_chains_lower|length > 0 -%}
+                {%- set filtered = [] -%}
+                {%- set not_enabled = [] -%}
+                {%- for name in only_chains_lower -%}
+                    {%- if name in ft_chains_lower -%}
+                        {%- do filtered.append(name) -%}
+                    {%- else -%}
+                        {%- do not_enabled.append(name) -%}
+                    {%- endif -%}
+                {%- endfor -%}
+                {%- if filtered|length > 0 -%}
+                    {{ log("  " ~ ft ~ ":" ~ pad ~ filtered|length ~ " chains (" ~ filtered|join(", ") ~ ")", info=true) }}
+                    {%- if not_enabled|length > 0 -%}
+                        {{ log("    WARNING: " ~ not_enabled|join(", ") ~ " not enabled for " ~ ft, info=true) }}
+                    {%- endif -%}
+                {%- else -%}
+                    {{ log("  " ~ ft ~ ":" ~ pad ~ "0 chains — skipped (" ~ not_enabled|join(", ") ~ " not enabled for " ~ ft ~ ")", info=true) }}
+                {%- endif -%}
+            {%- else -%}
+                {{ log("  " ~ ft ~ ":" ~ pad ~ ft_chains|length ~ " chains", info=true) }}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endif -%}
+
     {#- Only show protection status if full_refresh is active -#}
     {%- if full_refresh_flag -%}
         {{ log("------------------------------------------------------------", info=true) }}

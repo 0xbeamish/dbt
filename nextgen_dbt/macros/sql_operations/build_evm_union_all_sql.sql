@@ -72,13 +72,6 @@
             {%- do inactive_chain_names.append(chain.name) -%}
         {%- endif -%}
     {% endfor %}
-    {%- set active_chain_names = active_chains | map(attribute='name') | list -%}
-    {% if active_chain_names|length > 0 %}
-        {{ log("INFO [" ~ fact_type ~ "]: Active chains: " ~ active_chain_names|join(", "), info=true) }}
-    {% endif %}
-    {% if inactive_chain_names|length > 0 %}
-        {{ log("INFO [" ~ fact_type ~ "]: Inactive chains (skipped): " ~ inactive_chain_names|join(", "), info=true) }}
-    {% endif %}
 
     {#- Apply only_run_chains filter: when set, restrict to ONLY listed chains -#}
     {% if only_chains|length > 0 %}
@@ -98,17 +91,7 @@
                 {%- do unknown_only_run.append(name) -%}
             {%- endif -%}
         {% endfor %}
-        {% if excluded_by_only_run|length > 0 %}
-            {{ log("INFO [" ~ fact_type ~ "]: Chains excluded by only_run_chains: " ~ excluded_by_only_run|join(", "), info=true) }}
-        {% endif %}
-        {% if unknown_only_run|length > 0 %}
-            {{ log("WARNING [" ~ fact_type ~ "]: only_run_chains contains chains not enabled for this fact type: " ~ unknown_only_run|join(", "), info=true) }}
-        {% endif %}
         {%- set active_chains = filtered_active_chains -%}
-        {%- set active_chain_names = active_chains | map(attribute='name') | list -%}
-        {% if active_chain_names|length > 0 %}
-            {{ log("INFO [" ~ fact_type ~ "]: Running ONLY these chains: " ~ active_chain_names|join(", "), info=true) }}
-        {% endif %}
     {% endif %}
 
     {#- Query TARGET TABLE directly to detect new vs existing chains -#}
@@ -134,45 +117,60 @@
             {% set existing_chain_results = run_query(existing_chains_query) %}
             {% if existing_chain_results | length > 0 %}
                 {% set existing_chains = existing_chain_results.columns[0].values() %}
-                {{ log("INFO: Found " ~ existing_chains|length ~ " existing chains in target table for " ~ fact_type ~ ": " ~ existing_chains|join(", "), info=true) }}
-            {% else %}
-                {{ log("INFO: No existing chains found in target. All chains will use FULL LOAD (cold start behavior).", info=true) }}
             {% endif %}
-        {% else %}
-            {#- chain column doesn't exist yet (migration case) - full reload needed -#}
-            {{ log("INFO: 'chain' column not found in target table. All chains will use FULL LOAD (migration mode).", info=true) }}
         {% endif %}
     {% endif %}
 
     {% if active_chains|length == 0 %}
         {%- if only_chains|length > 0 -%}
             {#- only_run_chains filtered out all chains for this fact type — skip gracefully -#}
-            {{ log("INFO [" ~ fact_type ~ "]: No matching chains after only_run_chains filter. Skipping with no-op query.", info=true) }}
+            {% if execute %}{{ log("INFO [" ~ fact_type ~ "]: No active chains — skipping with no-op query.", info=true) }}{% endif %}
             {{ return("SELECT NULL AS skip_reason WHERE 1=0") }}
         {%- else -%}
             {{ exceptions.raise_compiler_error("No chains configured with fact_type '" ~ fact_type ~ "' in evm_chains_config") }}
         {%- endif -%}
     {% endif %}
 
-    {#- Log summary of new chains for visibility -#}
+    {#- Log compact summary: one line per fact type during execution -#}
     {% if is_incremental() and execute %}
-        {%- set new_chain_names = [] -%}
-        {%- set incremental_chain_names = [] -%}
+        {%- set new_chains_list = [] -%}
+        {%- set inc_chains_list = [] -%}
+        {%- set backfill_list = [] -%}
         {% for chain in active_chains %}
             {%- set chain_name_lower = chain.name | lower -%}
             {%- set is_backfill = chain_name_lower in backfill_chains -%}
             {% if chain_name_lower not in existing_chains %}
-                {%- do new_chain_names.append(chain.name ~ (" (BACKFILL)" if is_backfill else "")) -%}
+                {%- do new_chains_list.append(chain.name) -%}
             {% else %}
-                {%- do incremental_chain_names.append(chain.name ~ (" (BACKFILL)" if is_backfill else "")) -%}
+                {%- do inc_chains_list.append(chain.name) -%}
             {% endif %}
+            {%- if is_backfill -%}
+                {%- do backfill_list.append(chain.name) -%}
+            {%- endif -%}
         {% endfor %}
-        {% if new_chain_names|length > 0 %}
-            {{ log("INFO: NEW chains (full load): " ~ new_chain_names|join(", "), info=true) }}
-        {% endif %}
-        {% if incremental_chain_names|length > 0 %}
-            {{ log("INFO: Incremental chains (lookback=" ~ actual_lookback_days ~ " days): " ~ incremental_chain_names|join(", "), info=true) }}
-        {% endif %}
+        {%- set total = active_chains|length -%}
+        {%- set n_new = new_chains_list|length -%}
+        {%- set n_inc = inc_chains_list|length -%}
+        {%- set parts = [] -%}
+        {%- if n_new > 0 -%}
+            {%- if n_new == total and total > 5 -%}
+                {%- do parts.append(n_new ~ " new (cold start)") -%}
+            {%- else -%}
+                {%- do parts.append(n_new ~ " new (" ~ new_chains_list|join(", ") ~ ")") -%}
+            {%- endif -%}
+        {%- else -%}
+            {%- do parts.append("0 new") -%}
+        {%- endif -%}
+        {%- if n_inc > 0 -%}
+            {%- do parts.append(n_inc ~ " incremental") -%}
+        {%- else -%}
+            {%- do parts.append("0 incremental") -%}
+        {%- endif -%}
+        {%- set backfill_suffix = "" -%}
+        {%- if backfill_list|length > 0 -%}
+            {%- set backfill_suffix = " (backfill: " ~ backfill_list|join(", ") ~ ")" -%}
+        {%- endif -%}
+        {{ log("INFO [" ~ fact_type ~ "]: " ~ total ~ " chains — " ~ parts|join(", ") ~ backfill_suffix, info=true) }}
     {% endif %}
 
     {% for chain in active_chains %}
