@@ -145,7 +145,13 @@
     {% endif %}
 
     {% if active_chains|length == 0 %}
-        {{ exceptions.raise_compiler_error("No chains configured with fact_type '" ~ fact_type ~ "' in evm_chains_config") }}
+        {%- if only_chains|length > 0 -%}
+            {#- only_run_chains filtered out all chains for this fact type — skip gracefully -#}
+            {{ log("INFO [" ~ fact_type ~ "]: No matching chains after only_run_chains filter. Skipping with no-op query.", info=true) }}
+            {{ return("SELECT NULL AS skip_reason WHERE 1=0") }}
+        {%- else -%}
+            {{ exceptions.raise_compiler_error("No chains configured with fact_type '" ~ fact_type ~ "' in evm_chains_config") }}
+        {%- endif -%}
     {% endif %}
 
     {#- Log summary of new chains for visibility -#}
