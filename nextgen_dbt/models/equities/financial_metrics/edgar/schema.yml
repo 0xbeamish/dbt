@@ -1,6 +1,284 @@
 version: 2
 
 models:
+  - name: stg_facts
+    description: |
+      Staging layer: deduplicated XBRL facts joined with filing metadata.
+      One row per (accession_number, concept, context_ref).
+      Base for all downstream EDGAR models.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: fact_id
+        description: Unique row identifier (MD5 of accession_number, concept, context_ref)
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_presentation
+    description: |
+      Staging layer: presentation linkbase relationships joined with
+      statement role metadata. One row per
+      (accession_number, child_concept, role_uri, parent_concept).
+      Standalone building block — not joined to facts.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: presentation_id
+        description: Unique row identifier (MD5 of accession_number, child_concept, role_uri, parent_concept)
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_definitions
+    description: |
+      Staging layer: definition linkbase relationships.
+      One row per (accession_number, role_uri, from_concept, to_concept, relationship_type).
+      Standalone building block — not joined to facts or presentation.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: definition_id
+        description: Unique row identifier (MD5 of accession_number, role_uri, from_concept, to_concept, relationship_type)
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_facts_base
+    description: |
+      Silver base layer: enriched XBRL facts with fiscal period classification,
+      presentation context, currency, and derivation_class.
+      All facts preserved — no filters. Downstream derivation models filter as needed.
+      One row per (accession_number, concept, context_ref, role_uri).
+      Cross-filing dedup (restatements) handled by downstream models.
+      Period end_date corrected from XBRL exclusive to inclusive for duration periods.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of accession_number, concept, context_ref, role_uri)
+        tests:
+          - unique
+          - not_null
+      - name: context_ref
+        description: XBRL context reference — identifies the entity, period, and dimensional qualifiers for this fact. Filing-local identifier.
+        tests:
+          - not_null
+      - name: fiscal_year
+        description: Derived fiscal year from period dates + fiscal_year_end. Null fiscal_year indicates broken source data.
+        tests:
+          - not_null
+
+  - name: silver_facts_deduped
+    description: |
+      Silver dedup layer: one authoritative value per business fact.
+      Cross-filing dedup — latest filing wins (restatements).
+      All facts preserved including non-numeric, nil, and OTHER periods.
+      Presentation context (role_uri, parent_concept, etc.) dropped here,
+      re-joined in gold via winning accession_number.
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        tests:
+          - unique
+          - not_null
+      - name: dimension_key
+        description: Filing-independent dimension identity. MD5 hash of sorted axis=member pairs, or 'undimensioned' for facts without dimensions.
+        tests:
+          - not_null
+
+  - name: silver_derived_ytd
+    description: |
+      Silver derivation layer: YTD-to-standalone quarterly conversion.
+      Derives standalone Q2 (YTD_Q2 - Q1) and Q3 (YTD_Q3 - YTD_Q2) for
+      flow derivation class facts. Only produces rows where the standalone
+      quarter is not already reported in silver_facts_deduped.
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Derivation source — always 'derived_ytd' for this model
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['derived_ytd']
+
+  - name: silver_derived_q4
+    description: |
+      Silver derivation layer: Q4 derivation from annual and quarterly data.
+      Derives Q4 for three classes: flow (FY - Q1 - Q2 - Q3),
+      waso (4*FY - Q1 - Q2 - Q3), point_in_time (copy FY value).
+      Only produces rows where Q4 is not already reported.
+      Sources from silver_facts_deduped and silver_derived_ytd.
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Derivation source — always 'derived_q4' for this model
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['derived_q4']
+
+  - name: silver_derived_eps
+    description: |
+      Silver derivation layer: Q4 EPS from net income and weighted average shares.
+      Derives EarningsPerShareBasic and EarningsPerShareDiluted where not reported.
+      Only produces Q4 rows. Sources from silver_facts_q4_ytd.
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Derivation source — always 'derived_eps' for this model
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['derived_eps']
+
+  - name: silver_artemis_calculations
+    description: |
+      Silver derivation layer: Artemis custom margin calculations.
+      Derives GrossMargin, OperatingMargin, and NetMargin as ratios.
+      Sources from silver_facts_q4_ytd. Undimensioned only.
+      One row per (cik, concept, fiscal_year, fiscal_period).
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, dimension_key)
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Derivation source — always 'derived_calc' for this model
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['derived_calc']
+
+  - name: silver_facts_q4_ytd
+    description: |
+      Silver intermediate layer: reported facts + period derivations.
+      Pure union of silver_facts_deduped, silver_derived_ytd, and silver_derived_q4.
+      Consumed by silver_facts_final which adds cross-concept derivations (EPS).
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Origin of the row — reported, derived_ytd, or derived_q4
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['reported', 'derived_ytd', 'derived_q4']
+
+  - name: silver_facts_final
+    description: |
+      Silver final layer: all facts including cross-concept derivations.
+      Union of silver_facts_q4_ytd + derived EPS + Artemis calculations.
+      Single entry point for gold layer consumption.
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: unique_id
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Origin of the row — reported, derived_ytd, derived_q4, derived_eps, or derived_calc
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['reported', 'derived_ytd', 'derived_q4', 'derived_eps', 'derived_calc']
+
+  - name: silver_presentation_tree
+    description: |
+      Silver layer: recursive presentation tree walk producing globally-sorted,
+      depth-annotated nodes for each financial statement in each filing.
+      One row per (accession_number, role_uri, concept, parent_concept).
+      Backbone for gold-layer financial statement reconstruction.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: tree_node_id
+        description: Unique row identifier (MD5 of accession_number, role_uri, concept, parent_concept)
+        tests:
+          - unique
+          - not_null
+      - name: statement_type
+        description: Classified statement type from stg_presentation anchor logic
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['income_statement', 'balance_sheet', 'cash_flow']
+      - name: depth
+        description: Tree depth — root's direct children are 0, max expected ~6
+        tests:
+          - not_null
+      - name: sort_path
+        description: Global sort key for rendering order (zero-padded path)
+        tests:
+          - not_null
+
   - name: bronze_sec_xbrl_filings
     description: |
       Bronze layer: joins SEC EDGAR XBRL source tables into enriched, relational
@@ -108,3 +386,69 @@ models:
         tests:
           - unique
           - not_null
+
+  - name: gold_representative_filings
+    description: >
+      Maps each (cik, fiscal_year, fiscal_period) to the representative
+      accession_number whose presentation tree is used for statement rendering.
+      Picks the original 10-K/10-Q filing (earliest filing_date) that has
+      a classified presentation tree.
+    columns:
+      - name: cik
+        description: SEC Central Index Key
+      - name: ticker
+        description: Stock ticker symbol
+      - name: company_name
+        description: Company name
+      - name: fiscal_year
+        description: Fiscal year
+      - name: fiscal_period
+        description: "FY, Q1, Q2, Q3"
+      - name: accession_number
+        description: Representative filing accession number
+      - name: form_type
+        description: "10-K or 10-Q"
+      - name: filing_date
+        description: Date the filing was submitted to SEC
+
+  - name: gold_statement_tree
+    description: >
+      Rendering scaffold for financial statement reconstruction.
+      One row per line item position on a statement, ordered by sort_path.
+      Includes abstract headers, real line items, and injected derived
+      metrics (margins). Labels resolved from XBRL label linkbase.
+    columns:
+      - name: tree_row_id
+        description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)"
+      - name: cik
+        description: SEC Central Index Key
+      - name: statement_type
+        description: "income_statement, balance_sheet, or cash_flow"
+      - name: concept
+        description: "XBRL concept QName or artemis:* derived concept"
+      - name: label
+        description: "Human-readable label from XBRL label linkbase"
+      - name: row_type
+        description: "header, line_item, or derived_metric"
+      - name: sort_path
+        description: "Lexicographic sort key for rendering order"
+
+  - name: gold_edgar_financial_statements
+    description: >
+      API-facing model for rendered financial statements. Each row is a
+      line item on a financial statement (IS, BS, CF) with fact values
+      attached. Query by (cik, fiscal_year, fiscal_period, statement_type)
+      and ORDER BY sort_path for rendering.
+    columns:
+      - name: statement_row_id
+        description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)"
+      - name: cik
+        description: SEC Central Index Key
+      - name: statement_type
+        description: "income_statement, balance_sheet, or cash_flow"
+      - name: row_type
+        description: "header, line_item, line_item_missing, or derived_metric"
+      - name: numeric_value
+        description: "Fact value (null for headers and missing line items)"
+      - name: sort_path
+        description: "Lexicographic sort key for rendering order"

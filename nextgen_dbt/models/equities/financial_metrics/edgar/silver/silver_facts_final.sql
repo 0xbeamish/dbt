@@ -1,0 +1,67 @@
+{{
+    config(
+        materialized="view",
+        database="SILVER",
+        schema="SEC_EDGAR",
+        tags=["nextgen_equities"]
+    )
+}}
+
+{#
+    Silver final layer: all facts including cross-concept derivations
+
+    Union of:
+      - silver_facts_q4_ytd (reported + YTD + Q4 period derivations)
+      - silver_derived_eps (Q4 EPS from net income / shares)
+      - silver_artemis_calculations (margin ratios from revenue + income)
+
+    Single entry point for gold layer consumption.
+
+    Grain: one row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+#}
+
+{% set cols %}
+    unique_id,
+    accession_number,
+    cik,
+    ticker,
+    company_name,
+    form_type,
+    filing_date,
+    report_date,
+    fiscal_year_end,
+    primary_document_url,
+    concept,
+    concept_name,
+    label,
+    terse_label,
+    value,
+    numeric_value,
+    unit_ref,
+    decimals,
+    is_numeric,
+    is_nil,
+    period_type,
+    period_start_date,
+    period_end_date,
+    period_instant,
+    period_months,
+    fiscal_year,
+    fiscal_quarter_number,
+    fiscal_period,
+    currency,
+    dimensions,
+    dimension_key,
+    derivation_class,
+    html_anchor_id,
+    source_line,
+    source_file,
+    ingested_at,
+    source
+{% endset %}
+
+select {{ cols }} from {{ ref('silver_facts_q4_ytd') }}
+union all
+select {{ cols }} from {{ ref('silver_derived_eps') }}
+union all
+select {{ cols }} from {{ ref('silver_artemis_calculations') }}

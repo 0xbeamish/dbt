@@ -5,6 +5,9 @@ dbt_packages/
 dbt_internal_packages/
 logs/
 
+### Superpowers ###
+docs/superpowers/
+
 ### Python ###
 # Byte-compiled / optimized / DLL files
 __pycache__/

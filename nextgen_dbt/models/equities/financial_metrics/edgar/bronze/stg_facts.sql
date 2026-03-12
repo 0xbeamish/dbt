@@ -1,0 +1,130 @@
+{{
+    config(
+        materialized="incremental",
+        unique_key=["fact_id"],
+        incremental_strategy="merge",
+        cluster_by=["cik"],
+        database="BRONZE",
+        snowflake_warehouse="EQUITIES_L",
+        schema="SEC_EDGAR",
+        tags=["nextgen_equities"]
+    )
+}}
+
+{#
+    Staging layer: SEC EDGAR XBRL Facts
+
+    Joins raw facts to filing metadata and deduplicates to one row per
+    (accession_number, concept, context_ref). This is the shared base for
+    all downstream EDGAR models.
+
+    The dimensions VARIANT array is preserved here and flattened in
+    stg_fact_dimensions.
+
+    Sources: DLT_LANDING.raw_sec_xbrl_filings (facts, filing_metadata)
+#}
+
+with filing_metadata as (
+    select
+        fm.accession_number,
+        fm.cik,
+        fm.ticker,
+        fm.company_name,
+        fm.form_type,
+        try_cast(fm.filing_date as date) as filing_date,
+        try_cast(fm.report_date as date) as report_date,
+        fm.fiscal_year_end,
+        fm.primary_document_url,
+        fm.extraction_timestamp
+    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_filing_metadata') }} fm
+    where fm.form_type in (
+        '10-K', '10-K/A', '20-F', '20-F/A',
+        '10-Q', '10-Q/A'
+    )
+    {% if is_incremental() %}
+        and fm.extraction_timestamp > (
+            select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
+            from {{ this }}
+        )
+    {% endif %}
+),
+
+facts as (
+    select
+        f.accession_number,
+        f.concept,
+        f.concept_name,
+        f.context_ref,
+        f.label,
+        f.terse_label,
+        f.value,
+        f.unit_ref,
+        f.decimals,
+        f.data_type,
+        f.period_type,
+        f.period_start_date,
+        f.period_end_date,
+        f.period_instant,
+        f.dimensions,
+        f.is_numeric,
+        f.is_nil,
+        f.html_anchor_id,
+        f.source_line,
+        f.source_file
+    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_facts') }} f
+    {% if is_incremental() %}
+    where f.accession_number in (select accession_number from filing_metadata)
+    {% endif %}
+),
+
+enriched as (
+    select
+        md5(
+            coalesce(f.accession_number, '') || '|'
+            || coalesce(f.concept, '') || '|'
+            || coalesce(f.context_ref, '')
+        ) as fact_id,
+
+        f.accession_number,
+        fm.cik,
+        fm.ticker,
+        fm.company_name,
+        fm.form_type,
+        fm.filing_date,
+        fm.report_date,
+        fm.fiscal_year_end,
+        fm.primary_document_url,
+
+        f.context_ref,
+        f.concept,
+        f.concept_name,
+        f.label,
+        f.terse_label,
+        f.value,
+        f.unit_ref,
+        f.is_numeric,
+        f.is_nil,
+        f.decimals,
+        f.data_type,
+        f.period_type,
+        f.period_start_date,
+        f.period_end_date,
+        f.period_instant,
+        f.dimensions,
+        f.html_anchor_id,
+        f.source_line,
+        f.source_file,
+
+        fm.extraction_timestamp as ingested_at
+
+    from facts f
+    inner join filing_metadata fm
+        on f.accession_number = fm.accession_number
+)
+
+select *
+from enriched
+qualify row_number() over (
+    partition by accession_number, concept, context_ref
+    order by ingested_at desc
+) = 1
