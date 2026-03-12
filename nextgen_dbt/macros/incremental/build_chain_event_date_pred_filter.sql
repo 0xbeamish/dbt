@@ -68,7 +68,7 @@
 
         {# Add backfill event topics if specified #}
         {%- if fully_backfill_events|length > 0 -%}
-            {%- do clauses.append(prefix ~ "topic_0 IN ('" ~ (fully_backfill_events|join("','")) ~ "')") -%}
+            {%- do clauses.append(prefix ~ "topic_0 IN (" ~ get_forced_event_topics_sql(fully_backfill_events) ~ ")") -%}
         {%- endif -%}
 
         {# Return single string - DO NOT print output in config context #}

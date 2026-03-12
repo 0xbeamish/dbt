@@ -32,7 +32,27 @@
 --   - vw_evm_token_transfers_labeled (current labels)
 --   - vw_evm_token_transfers_asof (SCD2 temporal labels)
 
-with token_transfers_raw as (
+with downstream_hashes as (
+    -- Cache existing hashes from target for change detection
+    {% if is_incremental() %}
+        select
+            transaction_hash,
+            event_index,
+            artemis_chain_id,
+            source_row_hash as existing_hash
+        from {{ this }}
+        where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    {% else %}
+        select
+            null::varchar as transaction_hash,
+            null::number as event_index,
+            null::varchar as artemis_chain_id,
+            null::varchar as existing_hash
+        where false
+    {% endif %}
+),
+
+token_transfers_raw as (
     -- Extract token transfers from decoded events
     -- Filters by is_token_transfer flag (from gold_events_metadata via decoded_events)
     -- data != '0x' still needed: signature-level flag can't capture empty log data
@@ -269,6 +289,23 @@ final_transfers as (
         on ct.block_date = p.date
         and lower(ct.contract_address) = lower(p.contract_address)
         and ct.artemis_chain_id = p.artemis_chain_id
+),
+
+filtered_transfers as (
+    -- Hash dedup: only emit rows with new/changed final hash
+    select ft.*
+    from final_transfers ft
+    left join downstream_hashes dh
+        on ft.transaction_hash = dh.transaction_hash
+        and ft.event_index = dh.event_index
+        and ft.artemis_chain_id = dh.artemis_chain_id
+    where
+        {% if not is_incremental() %}
+            1=1
+        {% else %}
+            dh.existing_hash is null
+            or ft.source_row_hash != dh.existing_hash
+        {% endif %}
 )
 
-select * from final_transfers
+select * from filtered_transfers

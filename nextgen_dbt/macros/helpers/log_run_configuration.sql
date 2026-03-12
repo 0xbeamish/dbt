@@ -13,6 +13,7 @@
             - full_refresh: Whether --full-refresh flag is set
             - debug_logging: Whether verbose per-model logging is enabled
             - override_warehouse: Force a specific warehouse for all models
+            - decode_udf_version: UDF version used in decoded_events hash computation
             - fully_backfill_chains: Force full history load for specific chains
             - fully_backfill_events: Force full history load for specific event topic_0s
             - only_run_chains: Restrict run to specific chains only
@@ -60,6 +61,8 @@
     {{ log("  full_refresh:   " ~ full_refresh_flag, info=true) }}
     {{ log("  debug_logging:  " ~ debug_logging, info=true) }}
     {{ log("  override_warehouse: " ~ (override_wh if override_wh is not none else "not set"), info=true) }}
+    {%- set udf_version = var('decode_udf_version', 'v5.0') %}
+    {{ log("  decode_udf_version: " ~ udf_version, info=true) }}
     {#- Chain/event-level override vars -#}
     {%- set backfill_chains = var('fully_backfill_chains', []) -%}
     {%- set backfill_events = var('fully_backfill_events', []) -%}

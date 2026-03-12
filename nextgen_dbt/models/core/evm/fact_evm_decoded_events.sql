@@ -213,7 +213,7 @@ filtered_decoded_events as (
 )
 
 select
-    *,
+    * exclude (_udf_result),
     current_timestamp() as processed_at,
     '{{ invocation_id }}' as dbt_invocation_id
 from filtered_decoded_events
