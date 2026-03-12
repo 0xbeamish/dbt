@@ -20,23 +20,36 @@ Add a new blockchain to the x402 wash trading detection pipeline.
 
 The x402 pipeline detects wash trading (self-payments and funded buyer-seller pairs) for the x402 AI payment protocol. Each chain requires:
 
-1. **6 new model files** (fact table + 5 intermediate tables)
-2. **Updates to 3 union models** (addresses, funded_pairs, all_txns)
-3. **Facilitator seed data**
-4. **DEV testing** then **PROD deployment**
+1. **1 fact table model** using the `fact_x402_evm_txns` macro (for EVM chains)
+2. **5 intermediate models** (token prices + wash trading detection)
+3. **Updates to 3 union models** (addresses, funded_pairs, all_txns)
+4. **Facilitator seed data**
+5. **DEV testing** then **PROD deployment**
 
 ---
 
-## Step 1: Create Model Files
+## Step 1: Determine Chain Type
 
-### 1.1 Determine Data Source
+| Chain Type | Detection Method | Macro |
+|------------|------------------|-------|
+| **EVM** | AuthorizationUsed events | Use `fact_x402_evm_txns` macro |
+| **Solana** | Facilitator signers | No macro - custom logic |
+
+**For EVM chains**, proceed with this guide. For Solana-like chains, copy from `models/staging/x402/solana/` and adapt manually.
+
+---
+
+## Step 2: Create Fact Table Model (EVM Chains)
+
+### 2.1 Determine Data Source
 
 | Source Type | Example Chains | Source Pattern |
 |-------------|----------------|----------------|
-| Flipside | arbitrum, avalanche, bsc, base, polygon | `{{ source('<CHAIN>_FLIPSIDE', 'table') }}` |
-| Dune | sei | `{{ source('sei_dune', 'table') }}` |
+| Flipside ref | base | `'type': 'ref', 'name': 'fact_base_events'` |
+| Flipside source | arbitrum, avalanche, bsc | `'type': 'source', 'name': ['CHAIN_FLIPSIDE', 'table']` |
+| Dune | sei | `'type': 'source', 'name': ['sei_dune', 'table']` |
 
-### 1.2 Find Chain Launch Date
+### 2.2 Find Chain Launch Date
 
 Search for the first AuthorizationUsed event (x402 signature):
 ```sql
@@ -45,16 +58,73 @@ FROM <SOURCE>.fact_event_logs
 WHERE topics[0]::STRING = '0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5'
 ```
 
-### 1.3 Create Model Files
+### 2.3 Create Fact Table Model
 
-Copy from an existing EVM chain (e.g., arbitrum) and modify:
+Create `models/staging/x402/<chain>/fact_x402_<chain>_txns.sql`:
+
+```sql
+{{
+    config(
+        materialized="incremental",
+        unique_key=["tx_hash", "event_index"],
+        snowflake_warehouse="X402_SM",
+        database="X402",
+        schema="PROD_CORE"
+    )
+}}
+
+{# Use 'type': 'ref' for Base, 'type': 'source' for other chains #}
+{{ fact_x402_evm_txns(
+    chain='<chain>',
+    facilitator_chains=['<chain>'],
+    launch_date='<YYYY-MM-DD>',
+    events_config={
+        'type': 'source',
+        'name': ['<CHAIN>_FLIPSIDE', 'fact_event_logs'],
+        'tx_hash_col': 'tx_hash',
+        'topic_filter_col': "topics[0]::STRING"
+    },
+    transactions_config={
+        'type': 'source',
+        'name': ['<CHAIN>_FLIPSIDE', 'fact_transactions']
+    },
+    token_transfers_config={
+        'type': 'source',
+        'name': ['<CHAIN>_FLIPSIDE', 'ez_token_transfers'],
+        'amount_col': 'amount'
+    },
+    token_prices_model='int_x402_token_prices_<chain>',
+    token_metadata_config={
+        'type': 'source',
+        'name': ['<CHAIN>_FLIPSIDE', 'dim_contracts']
+    }
+) }}
+```
+
+### 2.4 Reference Existing Chain Configs
+
+Copy configuration patterns from existing chains:
+
+| Chain | Config Pattern | Special Notes |
+|-------|----------------|---------------|
+| **Base** | `models/staging/x402/base/` | Uses `ref()` for events/transactions |
+| **Arbitrum** | `models/staging/x402/arbitrum/` | Standard Flipside source |
+| **Polygon** | `models/staging/x402/polygon/` | Facilitator filter includes `['polygon', 'base']` |
+| **BSC** | `models/staging/x402/bsc/` | Standard Flipside source |
+| **Avalanche** | `models/staging/x402/avalanche/` | Standard Flipside source |
+| **Sei** | `models/staging/x402/sei/` | Dune source for transactions; events from `fact_sei_events` |
+
+See `macros/x402/fact_x402_evm_txns.sql` for full macro documentation.
+
+---
+
+## Step 3: Create Intermediate Models
+
+Copy from an existing EVM chain (e.g., arbitrum) and modify chain name:
 
 ```
-models/staging/x402/<chain>/
-  fact_x402_<chain>_txns.sql           # Core transaction extraction
-
 models/staging/x402/
-  int_x402_token_prices_<chain>.sql    # Token price lookups (coingecko)
+  int_x402_token_prices_<chain>.sql    # Token price lookups
   int_x402_relevant_transfers_<chain>.sql  # Filter stablecoin transfers
   int_x402_seller_outflows_<chain>.sql     # Seller transfer aggregation
   int_x402_buyer_inflows_<chain>.sql       # Buyer transfer aggregation
@@ -67,16 +137,11 @@ models/staging/x402/
 - Set correct launch date in date filters
 - Update warehouse config if needed
 
-### 1.4 Reference Templates
-
-**Flipside EVM chains:** Use `models/staging/x402/arbitrum/` as template
-**Dune chains:** Use `models/staging/x402/sei/` as template
-
 ---
 
-## Step 2: Update Union Models
+## Step 4: Update Union Models
 
-### 2.1 int_x402_addresses.sql
+### 4.1 int_x402_addresses.sql
 
 Add CTE and UNION for the new chain:
 
@@ -92,7 +157,7 @@ UNION ALL
 SELECT address, chain FROM <chain>_addresses
 ```
 
-### 2.2 int_x402_funded_pairs.sql
+### 4.2 int_x402_funded_pairs.sql
 
 Add UNION ALL for the new chain:
 
@@ -103,7 +168,7 @@ SELECT buyer_address, seller_address, chain, date, funding_depth
 FROM {{ ref('int_x402_funded_pairs_<chain>') }}
 ```
 
-### 2.3 fact_x402_all_txns.sql
+### 4.3 fact_x402_all_txns.sql
 
 Add full CTE chain for the new chain (copy pattern from existing chains):
 - `<chain>_deduped`
@@ -116,9 +181,9 @@ And add to final UNION ALL.
 
 ---
 
-## Step 3: Add Facilitators
+## Step 5: Add Facilitators
 
-### 3.1 Find Facilitators
+### 5.1 Find Facilitators
 
 Query for addresses that have sent x402 transactions:
 ```sql
@@ -131,7 +196,7 @@ WHERE EXISTS (
 )
 ```
 
-### 3.2 Update Seed File
+### 5.2 Update Seed File
 
 Add facilitators to `seeds/dim_x402_manual_facilitators.csv`:
 ```csv
@@ -141,9 +206,9 @@ facilitator_name,facilitator_address,chain
 
 ---
 
-## Step 4: Test in DEV
+## Step 6: Test in DEV
 
-### 4.1 Build Pipeline in Order
+### 6.1 Build Pipeline in Order
 
 ```bash
 cd ~/dbt && source syncenv  # Answer 'n' to drop schema
@@ -171,38 +236,38 @@ dbt run -s int_x402_funded_pairs --full-refresh
 dbt run -s fact_x402_all_txns --vars '{"backfill_chains": ["<chain>"]}'
 ```
 
-### 4.2 Verify DEV Results
+### 6.2 Verify DEV Results
 
 ```sql
 -- Check fact table
 SELECT COUNT(*) as txns, SUM(amount_usd) as volume
-FROM DEV.DEV_LUCAS.fact_x402_<chain>_txns;
+FROM DEV.DEV_<USERNAME>.fact_x402_<chain>_txns;
 
 -- Check wash trading detection
 SELECT COUNT(*) as funded_pairs
-FROM DEV.DEV_LUCAS.int_x402_funded_pairs_<chain>;
+FROM DEV.DEV_<USERNAME>.int_x402_funded_pairs_<chain>;
 
 -- Check aggregated table
 SELECT chain, COUNT(*) as txns, SUM(amount_usd) as volume
-FROM DEV.DEV_LUCAS.fact_x402_all_txns
+FROM DEV.DEV_<USERNAME>.fact_x402_all_txns
 WHERE chain = '<chain>'
 GROUP BY chain;
 ```
 
 ---
 
-## Step 5: Deploy to PROD
+## Step 7: Deploy to PROD
 
 **Important:** Never run `--target prod` commands directly. Provide for manual execution.
 
-### 5.1 Merge PR First
+### 7.1 Merge PR First
 
 ```bash
 gh pr create --title "feat(x402): add <chain> support" --body "..."
 # After review, merge the PR
 ```
 
-### 5.2 PROD Deployment Commands
+### 7.2 PROD Deployment Commands
 
 ```bash
 cd ~/dbt && source syncenv
@@ -233,47 +298,30 @@ dbt run -s fact_x402_all_txns --target prod --vars '{"backfill_chains": ["<chain
 dbt run -s fact_x402_agg_txns fact_x402_server_leaderboard_daily ez_x402_metrics_by_version ez_x402_metrics_by_category ez_x402_metrics_by_chain ez_x402_metrics --target prod --full-refresh
 ```
 
-### 5.3 Verify PROD Results
+### 7.3 Verify PROD Results
 
 ```sql
 -- Check all chains in aggregated table
 SELECT chain, COUNT(*) as txns, SUM(amount_usd) as volume
 FROM PC_DBT_DB.PROD.fact_x402_all_txns
 GROUP BY chain
-ORDER BY txns DESC;
+ORDER BY txns DESC
+LIMIT 20;
 
--- Check fraud detection
+-- Check fraud detection for new chain
 SELECT chain,
     COUNT(*) as total_txns,
     SUM(CASE WHEN fraud_flag = 1 THEN 1 ELSE 0 END) as fraud_txns,
-    ROUND(100.0 * SUM(CASE WHEN fraud_flag = 1 THEN 1 ELSE 0 END) / COUNT(*), 2) as fraud_pct
+    ROUND(100.0 * SUM(CASE WHEN fraud_flag = 1 THEN 1 ELSE 0 END) / COUNT(*), 2) as percent_gamed_txns
 FROM PC_DBT_DB.PROD.fact_x402_all_txns
 WHERE chain = '<chain>'
 GROUP BY chain;
 
 -- Check metrics table
 SELECT chain, SUM(txns) as total_txns, SUM(volume) as total_volume
-FROM X402.PROD_CORE.EZ_METRICS_BY_CHAIN
+FROM X402.PROD_CORE.EZ_X402_METRICS_BY_CHAIN
 WHERE chain = '<chain>'
 GROUP BY chain;
-```
-
----
-
-## Adding Multiple Chains at Once
-
-When adding multiple chains simultaneously, you can batch commands:
-
-```bash
-# Phase 2-3: Token prices & fact tables (parallel)
-dbt run -s int_x402_token_prices_<chain1> int_x402_token_prices_<chain2> --target prod --full-refresh
-dbt run -s fact_x402_<chain1>_txns fact_x402_<chain2>_txns --target prod --vars '{"backfill_date": "<earliest_launch>"}' --full-refresh
-
-# Phase 5: All intermediate models (parallel)
-dbt run -s int_x402_relevant_transfers_<chain1> int_x402_relevant_transfers_<chain2> int_x402_seller_outflows_<chain1> int_x402_buyer_inflows_<chain1> ... --target prod --vars '{"backfill_start_date": "<earliest_launch>", "backfill_end_date": "<today>"}'
-
-# Phase 7: Selective backfill for multiple chains
-dbt run -s fact_x402_all_txns --target prod --vars '{"backfill_chains": ["<chain1>", "<chain2>"]}'
 ```
 
 ---
@@ -307,13 +355,12 @@ dbt run -s fact_x402_all_txns --target prod --vars '{"backfill_chains": ["<chain
 
 ---
 
-## Related Files
+## Related Documentation
 
-- `models/staging/x402/` - All x402 models
-- `seeds/dim_x402_manual_facilitators.csv` - Facilitator registry
-- `models/projects/x402/core/` - Downstream metrics models
+- `models/staging/x402/README.md` - Full x402 technical documentation
+- `macros/x402/fact_x402_evm_txns.sql` - EVM chain macro with inline docs
 
 ## Related Commands
 
 - `/dbt-build` - Build individual models
-- `/snowflake-query` - Run ad-hoc Snowflake queries (managed via claudefather repo if missing)
+- `/snowflake-query` - Run ad-hoc Snowflake queries
