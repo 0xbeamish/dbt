@@ -11,9 +11,12 @@
 /*
     Unified internal financial data: SEC XBRL filings + Artemis IR extractions.
 
-    Combines two gold-layer sources with identical 32-column schema:
-    1. GOLD.SEC_EDGAR.gold_sec_xbrl_filings (source_system varies)
+    Combines two sources into a single fact table:
+    1. SILVER.SEC_EDGAR.silver_sec_xbrl_filings  (source_system = 'sec_edgar')
     2. GOLD.NON_GAAP.gold_non_gaap_financial_metrics (source_system = 'ir_extract')
+
+    IR extract rows inherit period_start_date / period_end_date from XBRL
+    when a matching (ticker, fiscal_year, fiscal_period) exists.
 */
 
 with dim_companies as (
@@ -38,7 +41,6 @@ xbrl as (
         concept,
         concept_name,
         label,
-        terse_label,
         value,
         currency,
         statement_type,
@@ -59,62 +61,78 @@ xbrl as (
     from {{ ref('silver_sec_xbrl_filings') }}
 ),
 
-ir_extract as (
+xbrl_periods as (
     select
-        unique_id,
-        accession_number,
         ticker,
         fiscal_year,
         fiscal_period,
         period_start_date,
-        period_end_date,
-        filing_date,
-        report_date,
-        concept,
-        concept_name,
-        label,
-        terse_label,
-        value,
-        currency,
-        statement_type,
-        statement_description,
-        presentation_order,
-        parent_concept,
-        balance,
-        is_gaap,
-        is_derived,
-        is_amendment,
-        form_type,
-        primary_document_url,
-        xbrl_instance_url,
-        html_anchor_id,
-        source_line,
-        source_system,
-        ingested_at
-    from {{ ref('gold_non_gaap_financial_metrics') }}
+        period_end_date
+    from xbrl
+    where period_start_date is not null
+      and period_end_date is not null
+    qualify row_number() over (
+        partition by ticker, fiscal_year, fiscal_period
+        order by filing_date desc
+    ) = 1
+),
+
+ir_extract as (
+    select
+        ir.unique_id,
+        ir.accession_number,
+        ir.ticker,
+        ir.fiscal_year,
+        ir.fiscal_period,
+        xp.period_start_date,
+        xp.period_end_date,
+        ir.filing_date,
+        ir.report_date,
+        ir.concept,
+        ir.concept_name,
+        ir.label,
+        ir.value,
+        ir.currency,
+        ir.statement_type,
+        ir.statement_description,
+        null as presentation_order, {# IR extracts have no statement ordering #}
+        ir.parent_concept,
+        ir.balance,
+        ir.is_gaap,
+        ir.is_derived,
+        ir.is_amendment,
+        'InvestorPresentation' as form_type, {# all IR extracts come from investor presentations #}
+        ir.primary_document_url,
+        ir.xbrl_instance_url,
+        ir.html_anchor_id,
+        ir.source_line,
+        ir.source_system,
+        ir.ingested_at
+    from {{ ref('gold_non_gaap_financial_metrics') }} ir
+    left join xbrl_periods xp
+        on ir.ticker = xp.ticker
+        and ir.fiscal_year = xp.fiscal_year
+        and ir.fiscal_period = xp.fiscal_period
 ),
 
 /*
-    Metric mappings from the live mapping registry.
-    Maps raw metric names to canonical metric_keys.
+    Metric mappings from dim_internal_equity_data_mappings (already deduped).
     Ticker-specific mappings take priority over global (NULL ticker).
 */
-metric_mappings as (
+best_ticker_mappings as (
     select
         lower(raw_metric_name) as raw_name_lower,
         metric_key,
-        ticker,
-        row_number() over (
-            partition by lower(raw_metric_name), coalesce(ticker, '')
-            order by confidence desc, created_at desc
-        ) as rn
-    from {{ source('ARTEMIS_MAPPINGS', 'INTERNAL_EQUITY_DATA_MAPPINGS') }}
-),
-best_ticker_mappings as (
-    select * from metric_mappings where rn = 1 and ticker is not null
+        ticker
+    from {{ ref('dim_internal_equity_data_mappings') }}
+    where ticker is not null
 ),
 best_global_mappings as (
-    select * from metric_mappings where rn = 1 and ticker is null
+    select
+        lower(raw_metric_name) as raw_name_lower,
+        metric_key
+    from {{ ref('dim_internal_equity_data_mappings') }}
+    where ticker is null
 ),
 
 /*
@@ -142,7 +160,6 @@ ir_extract_upgraded as (
         ir.concept,
         ir.concept_name,
         ir.label,
-        ir.terse_label,
         coalesce(xb.value, ir.value) as value,
         ir.currency,
         ir.statement_type,
@@ -225,14 +242,10 @@ select
     d.filing_date,
     d.report_date,
     d.concept,
-    d.concept_name,
-    coalesce(tm.metric_key, gm.metric_key, lower(regexp_replace(trim(d.concept_name), '[^a-zA-Z0-9]+', '_'))) as metric_name,
-    coalesce(tm.metric_key, gm.metric_key, lower(regexp_replace(trim(d.label), '[^a-zA-Z0-9]+', '_'))) as artemis_metric,
-    (tm.metric_key is not null or gm.metric_key is not null) as has_universe_mapping,
+    coalesce(tm.metric_key, gm.metric_key) as artemis_metric,
     d.label,
-    d.terse_label,
     d.value,
-    d.currency,
+    d.currency as unit,
     d.statement_type,
     d.statement_description,
     d.presentation_order,

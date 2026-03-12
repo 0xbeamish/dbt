@@ -74,6 +74,8 @@ scaled as (
 
     from source
     where try_cast(value as float) is not null
+      and fiscal_year is not null
+      and fiscal_quarter is not null
 ),
 
 mapped as (
@@ -106,7 +108,6 @@ mapped as (
         null::varchar as concept,
         metric_name_raw as concept_name,
         metric_name_raw as label,
-        metric_name_raw as terse_label,
 
         -- Value (normalized to absolute)
         value_absolute as value,
