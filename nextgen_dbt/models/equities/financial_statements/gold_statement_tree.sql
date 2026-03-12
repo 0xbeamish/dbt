@@ -5,7 +5,7 @@
         incremental_strategy="delete+insert",
         cluster_by=["cik", "fiscal_year"],
         database="GOLD",
-        snowflake_warehouse="EQUITIES_L",
+        snowflake_warehouse="EQUITIES_S",
         schema="SEC_EDGAR",
         tags=["nextgen_equities"]
     )

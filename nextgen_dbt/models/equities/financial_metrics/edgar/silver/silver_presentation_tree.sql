@@ -5,7 +5,7 @@
         incremental_strategy="merge",
         cluster_by=["accession_number"],
         database="SILVER",
-        snowflake_warehouse="EQUITIES_L",
+        snowflake_warehouse="EQUITIES_XS",
         schema="SEC_EDGAR",
         tags=["nextgen_equities"]
     )

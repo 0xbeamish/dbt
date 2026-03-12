@@ -5,7 +5,7 @@
         incremental_strategy="merge",
         cluster_by=["cik"],
         database="BRONZE",
-        snowflake_warehouse="EQUITIES_L",
+        snowflake_warehouse="EQUITIES_XS",
         schema="SEC_EDGAR",
         tags=["nextgen_equities"]
     )

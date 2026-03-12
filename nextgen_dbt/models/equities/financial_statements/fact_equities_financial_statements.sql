@@ -5,7 +5,7 @@
         incremental_strategy="merge",
         cluster_by=["cik", "fiscal_year"],
         database="GOLD",
-        snowflake_warehouse="EQUITIES_L",
+        snowflake_warehouse="EQUITIES_S",
         schema="EQUITIES",
         tags=["nextgen_equities", "ai_agent_enabled"]
     )
