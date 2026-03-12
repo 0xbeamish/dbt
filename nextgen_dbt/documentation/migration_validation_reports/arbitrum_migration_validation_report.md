@@ -482,3 +482,39 @@ The bottleneck is the **decoded events layer**, not the core pipeline. Timeboost
 *Re-validated 2026-02-18 by `/validate-final-chain-migration arbitrum` — P0 l1_fee issue resolved (architectural difference, not bug). Web-verified against official docs: [Arbitrum Gas](https://docs.arbitrum.io/arbos/gas), [Arbitrum RPC](https://docs.arbitrum.io/build-decentralized-apps/arbitrum-vs-ethereum/rpc-methods), [OP Stack Fees](https://docs.optimism.io/op-stack/transactions/fees)*
 
 *Deep fee review 2026-02-19 — Treasury formula clarified (Snowflake alias resolution), ArbOS system address gap identified, batch poster seed entries recommended, override columns schema mismatch flagged, tx_fee unit documentation added. Recommendation: all fee decomposition belongs in analytics layer, not medallion.*
+
+---
+
+## Known Issue: Flipside Source Duplicate tx_hash (2026-03-12)
+
+**Status:** OPEN — Flipside confirmed duplicate row can be deleted
+**Severity:** P1 (blocks backfill operations)
+
+**Finding:** `ARBITRUM_FLIPSIDE.CORE.FACT_TRANSACTIONS` contains at least one duplicate `tx_hash`:
+- Hash: `0xf135954c7b2a17c094f917fff69aa215fa9af86443e55f167e701e39afa5ff0f`
+- Block 15,458,948 and Block 15,458,950 (same timestamp: `2022-06-23T03:31:06`)
+- Same `from_address`, `to_address`, `tx_fee` — identical except `block_number`
+
+**Impact:** During backfill (`fully_backfill_chains: [arbitrum]`), both rows enter the same MERGE batch, triggering Snowflake error 100090. Normal incremental loads may silently accumulate duplicates when rows arrive in different batches.
+
+**Investigation query (requires MEDIUM+ warehouse):**
+
+```sql
+SELECT
+    tx_hash,
+    COUNT(*) AS row_count,
+    COUNT(DISTINCT block_number) AS distinct_blocks,
+    MIN(block_number) AS min_block,
+    MAX(block_number) AS max_block,
+    MIN(block_timestamp) AS min_ts,
+    MAX(block_timestamp) AS max_ts
+FROM ARBITRUM_FLIPSIDE.CORE.FACT_TRANSACTIONS
+GROUP BY tx_hash
+HAVING COUNT(*) > 1
+ORDER BY row_count DESC
+LIMIT 20;
+```
+
+**Resolution:** Flipside confirmed the duplicate is a source data issue. The erroneous row will be deleted from Flipside source. No QUALIFY dedup added to our RAW layer — adding dedup would mask future source issues and requires knowing which `block_number` is canonical.
+
+**Follow-up:** Deploy `- unique:` test on `transaction_hash` across all Gold transaction models to detect future occurrences. See `documentation/analyses/evm_unique_key_investigation.md` for the full deployment plan.
