@@ -4,7 +4,7 @@
         incremental_strategy="merge",
         unique_key=["date", "from_address"],
         cluster_by=["date"],
-        snowflake_warehouse="ANALYTICS_MED",
+        snowflake_warehouse="BITCOIN",
     )
 }}
 
