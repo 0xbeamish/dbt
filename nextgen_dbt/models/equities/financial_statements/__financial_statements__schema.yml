@@ -99,10 +99,17 @@ models:
 
   - name: gold_statement_tree
     description: >
-      Rendering scaffold for financial statement reconstruction.
-      One row per line item position on a statement, ordered by sort_path.
-      Includes abstract headers, real line items, and injected derived
-      metrics (margins). Labels resolved from XBRL label linkbase.
+      Rendering scaffold for financial statement reconstruction using a
+      reference tree approach. One reference filing per company (latest 10-K,
+      fallback to latest 10-Q) defines the canonical tree structure, which is
+      stamped onto all available periods via cross-join.
+
+      sort_path, label, depth, and other tree-structure columns are invariant
+      across periods for a given cik. accession_number refers to the reference
+      filing, not the period's own filing.
+
+      Incremental runs only add new periods. Reference tree changes require
+      --full-refresh.
     columns:
       - name: tree_row_id
         description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)"
@@ -116,11 +123,13 @@ models:
       - name: concept
         description: "XBRL concept QName or artemis:* derived concept"
       - name: label
-        description: "Human-readable label from XBRL label linkbase"
+        description: "Human-readable label from reference filing's XBRL label linkbase"
       - name: row_type
         description: "header, line_item, or derived_metric"
       - name: sort_path
-        description: "Lexicographic sort key for rendering order"
+        description: "Lexicographic sort key for rendering order (invariant across periods)"
+      - name: accession_number
+        description: "Reference filing accession number (not the period's own filing)"
 
   - name: fact_equities_financial_statements
     description: >

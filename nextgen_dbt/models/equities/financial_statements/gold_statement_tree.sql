@@ -12,31 +12,52 @@
 }}
 
 /*
-    Gold layer: Statement Tree
+    Gold layer: Statement Tree (Reference Tree approach)
 
-    Rendering scaffold for financial statement reconstruction. Joins
-    silver_presentation_tree to gold_representative_filings to produce
-    the ordered line items for each (cik, fiscal_year, fiscal_period, statement_type).
+    Uses a single reference filing per company (latest 10-K, fallback to
+    latest 10-Q) as the canonical presentation scaffold for ALL periods.
+    Cross-joins the reference tree with all available periods from
+    gold_representative_filings to produce aligned rows across years.
 
     Includes:
       - Label resolution from raw_sec_xbrl_labels (preferred → standard fallback)
       - Derived metric injection (margins after anchor concepts)
       - row_type classification (header, line_item, derived_metric)
 
-    Incremental: delete+insert by (cik, fiscal_year, fiscal_period) with
-    3-day trigger window. Recomputes full groups when triggered.
+    Incremental: delete+insert by (cik, fiscal_year, fiscal_period).
+    Incremental runs only add new periods. Reference tree changes
+    require --full-refresh.
 
     Grain: one row per (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)
+    Note: sort_path, label, depth are invariant across periods for a given cik.
+    accession_number refers to the reference filing, not the period's filing.
+
     Source: ref('silver_presentation_tree'), ref('gold_representative_filings'),
             source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_labels')
 */
 
-with representative as (
-    select *
-    from {{ ref('gold_representative_filings') }}
+with all_representative_filings as (
+    select * from {{ ref('gold_representative_filings') }}
 ),
 
-tree_raw as (
+reference_filing as (
+    select
+        cik,
+        ticker,
+        company_name,
+        accession_number
+    from all_representative_filings
+    where form_type in ('10-K', '10-Q')
+    qualify row_number() over (
+        partition by cik
+        order by fiscal_year desc,
+                 case when form_type = '10-K' then 0 else 1 end,
+                 case when fiscal_period = 'FY' then 0 else 1 end,
+                 fiscal_period desc
+    ) = 1
+),
+
+ref_tree_raw as (
     select
         t.accession_number,
         t.role_uri,
@@ -52,18 +73,10 @@ tree_raw as (
         t.ingested_at,
         r.cik,
         r.ticker,
-        r.company_name,
-        r.fiscal_year,
-        r.fiscal_period
+        r.company_name
     from {{ ref('silver_presentation_tree') }} t
-    inner join representative r
+    inner join reference_filing r
         on t.accession_number = r.accession_number
-    {% if is_incremental() %}
-    where t.ingested_at > (
-        select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
-        from {{ this }}
-    )
-    {% endif %}
 ),
 
 /* Label resolution: preferred label role → standard fallback */
@@ -75,7 +88,7 @@ preferred_labels as (
         label_text
     from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_labels') }}
     where language = 'en-US'
-      and accession_number in (select distinct accession_number from tree_raw)
+      and accession_number in (select distinct accession_number from ref_tree_raw)
 ),
 
 /* Terse labels (separate join) */
@@ -103,7 +116,7 @@ tree_with_labels as (
         t.*,
         coalesce(pl.label_text, sl.standard_label) as label,
         tl.terse_label
-    from tree_raw t
+    from ref_tree_raw t
     left join preferred_labels pl
         on t.accession_number = pl.accession_number
         and t.concept = pl.concept_qname
@@ -119,7 +132,7 @@ tree_with_labels as (
 /* Find anchor concepts for derived metric injection */
 anchors as (
     select
-        cik, fiscal_year, fiscal_period,
+        cik,
         concept, sort_path, depth, statement_description,
         accession_number, role_uri, ingested_at,
         ticker, company_name
@@ -138,8 +151,6 @@ injected_metrics as (
         a.cik,
         a.ticker,
         a.company_name,
-        a.fiscal_year,
-        a.fiscal_period,
         a.accession_number,
         a.role_uri,
         'income_statement' as statement_type,
@@ -168,10 +179,10 @@ injected_metrics as (
         on a.concept = derived.anchor
 ),
 
-/* Union tree rows with injected metrics */
-combined as (
+/* Union tree rows with injected metrics — this is the reference tree scaffold */
+ref_tree as (
     select
-        cik, ticker, company_name, fiscal_year, fiscal_period,
+        cik, ticker, company_name,
         accession_number, role_uri, statement_type, statement_description,
         concept, parent_concept, label, terse_label,
         depth, sort_path, is_abstract, presentation_order,
@@ -185,13 +196,37 @@ combined as (
     union all
 
     select
-        cik, ticker, company_name, fiscal_year, fiscal_period,
+        cik, ticker, company_name,
         accession_number, role_uri, statement_type, statement_description,
         concept, parent_concept, label, terse_label,
         depth, sort_path, is_abstract, presentation_order,
         preferred_label_role, ingested_at,
         'derived_metric' as row_type
     from injected_metrics
+),
+
+/* All periods each company has filings for */
+available_periods as (
+    select distinct cik, fiscal_year, fiscal_period
+    from all_representative_filings f
+    {% if is_incremental() %}
+    where not exists (
+        select 1 from {{ this }} e
+        where e.cik = f.cik
+          and e.fiscal_year = f.fiscal_year
+          and e.fiscal_period = f.fiscal_period
+    )
+    {% endif %}
+),
+
+/* Cross-join: stamp reference tree onto every available period */
+stamped as (
+    select
+        p.fiscal_year,
+        p.fiscal_period,
+        t.*
+    from ref_tree t
+    inner join available_periods p on t.cik = p.cik
 )
 
 select
@@ -222,4 +257,4 @@ select
     row_type,
     preferred_label_role,
     ingested_at
-from combined
+from stamped
