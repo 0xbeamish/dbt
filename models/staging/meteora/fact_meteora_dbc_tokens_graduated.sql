@@ -1,6 +1,7 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["date", "migrated_token"],
         snowflake_warehouse="METEORA",
     )
 }}
@@ -18,3 +19,8 @@ AND s.value::STRING IN (
   'DeQ8dPv6ReZNQ45NfiWwS5CchWpB2BVq1QMyNV8L2uSW'
 )
 AND migrated_token IS NOT NULL
+{% if is_incremental() %}
+    AND block_timestamp::date > (select dateadd('day', -3, max(date)) from {{ this }})
+{% else %}
+    AND block_timestamp::date >= '2025-04-25'
+{% endif %}
