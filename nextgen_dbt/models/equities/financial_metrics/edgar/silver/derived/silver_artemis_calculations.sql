@@ -14,13 +14,20 @@
 {#
     Silver derivation layer: Artemis custom calculations
 
-    Derives margin ratios from reported/derived facts:
+    Derives margin ratios and custom metrics from reported/derived facts:
       - artemis:GrossMargin = GrossProfit / Revenue
       - artemis:OperatingMargin = OperatingIncomeLoss / Revenue
       - artemis:NetMargin = NetIncomeLoss / Revenue
+      - artemis:EBITDA = OperatingIncomeLoss + D&A
+      - artemis:EBITDAMargin = EBITDA / Revenue
 
     Revenue resolution: prefers us-gaap:Revenues when available,
     falls back to us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax.
+
+    D&A resolution waterfall:
+      1. us-gaap:DepreciationDepletionAndAmortization (preferred)
+      2. us-gaap:DepreciationAndAmortization (fallback)
+      3. us-gaap:Depreciation + us-gaap:AmortizationOfIntangibleAssets (sum fallback)
 
     Only produces rows where both numerator and denominator are present
     and denominator is non-zero.
@@ -41,7 +48,11 @@ with base as (
           'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax',
           'us-gaap:GrossProfit',
           'us-gaap:OperatingIncomeLoss',
-          'us-gaap:NetIncomeLoss'
+          'us-gaap:NetIncomeLoss',
+          'us-gaap:DepreciationDepletionAndAmortization',
+          'us-gaap:DepreciationAndAmortization',
+          'us-gaap:Depreciation',
+          'us-gaap:AmortizationOfIntangibleAssets'
       )
       and dimension_key = 'undimensioned'
       and is_numeric = true
@@ -91,42 +102,62 @@ pivoted as (
         max(case when concept = 'us-gaap:OperatingIncomeLoss' then numeric_value end) as operating_income,
         max(case when concept = 'us-gaap:NetIncomeLoss' then numeric_value end) as net_income,
 
-        {# -- Metadata from revenue row (prefer Revenues concept) -- #}
+        {# -- D&A: waterfall resolution for EBITDA -- #}
+        coalesce(
+            max(case when concept = 'us-gaap:DepreciationDepletionAndAmortization' then numeric_value end),
+            max(case when concept = 'us-gaap:DepreciationAndAmortization' then numeric_value end),
+            nullif(
+                coalesce(max(case when concept = 'us-gaap:Depreciation' then numeric_value end), 0)
+                + coalesce(max(case when concept = 'us-gaap:AmortizationOfIntangibleAssets' then numeric_value end), 0),
+                0
+            )
+        ) as depreciation_and_amortization,
+
+        {# -- Metadata: prefer Revenues, fall back to RevenueFromContract, then OperatingIncomeLoss -- #}
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then ticker end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then ticker end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then ticker end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then ticker end)
         ) as ticker,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then company_name end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then company_name end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then company_name end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then company_name end)
         ) as company_name,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then fiscal_year_end end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then fiscal_year_end end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then fiscal_year_end end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then fiscal_year_end end)
         ) as fiscal_year_end,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_type end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_type end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_type end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_type end)
         ) as period_type,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_start_date end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_start_date end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_start_date end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_start_date end)
         ) as period_start_date,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_end_date end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_end_date end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_end_date end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_end_date end)
         ) as period_end_date,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_months end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_months end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_months end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_months end)
         ) as period_months,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then fiscal_quarter_number end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then fiscal_quarter_number end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then fiscal_quarter_number end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then fiscal_quarter_number end)
         ) as fiscal_quarter_number,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then ingested_at end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then ingested_at end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then ingested_at end),
+            max(case when concept = 'us-gaap:OperatingIncomeLoss' then ingested_at end)
         ) as ingested_at
 
     from components
@@ -162,6 +193,29 @@ derived as (
         'Net Margin' as derived_terse_label
     from pivoted
     where net_income is not null and revenue is not null and revenue != 0
+
+    union all
+
+    select *, operating_income + depreciation_and_amortization as derived_value,
+        'artemis:EBITDA' as derived_concept,
+        'EBITDA' as derived_concept_name,
+        'EBITDA' as derived_label,
+        'EBITDA' as derived_terse_label
+    from pivoted
+    where operating_income is not null
+      and depreciation_and_amortization is not null and depreciation_and_amortization > 0
+
+    union all
+
+    select *, (operating_income + depreciation_and_amortization) / revenue as derived_value,
+        'artemis:EBITDAMargin' as derived_concept,
+        'EBITDAMargin' as derived_concept_name,
+        'EBITDA Margin' as derived_label,
+        'EBITDA Margin' as derived_terse_label
+    from pivoted
+    where operating_income is not null
+      and depreciation_and_amortization is not null and depreciation_and_amortization > 0
+      and revenue is not null and revenue != 0
 ),
 
 final as (
@@ -190,7 +244,7 @@ final as (
         derived_terse_label as terse_label,
         cast(derived_value as varchar) as value,
         derived_value as numeric_value,
-        'pure' as unit_ref,
+        case when derived_concept = 'artemis:EBITDA' then 'USD' else 'pure' end as unit_ref,
         null::varchar as decimals,
         true as is_numeric,
         false as is_nil,
@@ -203,7 +257,7 @@ final as (
         fiscal_year,
         fiscal_quarter_number,
         fiscal_period,
-        null::varchar as currency,
+        case when derived_concept = 'artemis:EBITDA' then 'USD' else null end::varchar as currency,
 
         null::variant as dimensions,
         'undimensioned' as dimension_key,

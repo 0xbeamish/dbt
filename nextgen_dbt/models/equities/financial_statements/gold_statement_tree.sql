@@ -179,6 +179,32 @@ injected_metrics as (
         on a.concept = derived.anchor
 ),
 
+/* EBITDA metrics: anchored to OperatingIncomeLoss but positioned at bottom of IS */
+ebitda_injection as (
+    select
+        a.cik, a.ticker, a.company_name,
+        a.accession_number, a.role_uri,
+        'income_statement' as statement_type,
+        a.statement_description,
+        derived.concept,
+        null::varchar as parent_concept,
+        derived.label,
+        derived.terse_label,
+        0 as depth,
+        derived.sort_path,
+        false as is_abstract,
+        null::integer as presentation_order,
+        null::varchar as preferred_label_role,
+        a.ingested_at
+    from anchors a
+    cross join (
+        select 'artemis:EBITDA' as concept, 'EBITDA' as label, 'EBITDA' as terse_label, 'zzz.EBITDA' as sort_path
+        union all
+        select 'artemis:EBITDAMargin', 'EBITDA Margin', 'EBITDA Margin', 'zzz.EBITDAMargin'
+    ) derived
+    where a.concept = 'us-gaap:OperatingIncomeLoss'
+),
+
 /* Union tree rows with injected metrics — this is the reference tree scaffold */
 ref_tree as (
     select
@@ -203,6 +229,17 @@ ref_tree as (
         preferred_label_role, ingested_at,
         'derived_metric' as row_type
     from injected_metrics
+
+    union all
+
+    select
+        cik, ticker, company_name,
+        accession_number, role_uri, statement_type, statement_description,
+        concept, parent_concept, label, terse_label,
+        depth, sort_path, is_abstract, presentation_order,
+        preferred_label_role, ingested_at,
+        'derived_metric' as row_type
+    from ebitda_injection
 ),
 
 /* All periods each company has filings for */
