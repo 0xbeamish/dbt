@@ -117,6 +117,17 @@ models:
           name: gold_transactions_rowcount_matches_upstream
           config:
             snowflake_warehouse: NEXTGEN_BSC_2XL
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_bsc_transactions_v2
+          unique_key: [transaction_hash]
+          include_columns: [transaction_hash, from_address, tx_fee, block_timestamp]
+          column_mappings:
+            transaction_hash: tx_hash
+          aggregate_columns: [tx_fee]
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -205,6 +216,17 @@ models:
           name: gold_events_rowcount_matches_upstream
           config:
             snowflake_warehouse: NEXTGEN_BSC_3XL
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_bsc_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topics, topic_0, data, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

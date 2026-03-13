@@ -70,6 +70,19 @@ models:
           compare_model: ref('bronze_tron_transactions')
           config:
             snowflake_warehouse: NEXTGEN_TRON_2XL
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_tron_transactions_v2
+          unique_key: [transaction_hash]
+          include_columns: [transaction_hash, tx_fee, block_timestamp]
+          column_mappings:
+            transaction_hash: tx_hash
+          join_override: "'0x' || n.transaction_hash = l.tx_hash"
+          aggregate_columns: [tx_fee]
+          numeric_columns: [tx_fee]
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

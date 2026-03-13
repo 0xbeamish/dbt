@@ -113,6 +113,19 @@ models:
           name: gold_transactions_rowcount_matches_bronze
           config:
             snowflake_warehouse: NEXTGEN_SONEIUM_XL
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_soneium_transactions
+          unique_key: [transaction_hash]
+          include_columns: [gas_used, input_data, from_address, to_address, block_timestamp]
+          column_mappings:
+            gas_used: receipt_gas_used
+            input_data: input
+          aggregate_columns: [gas_used]
+          numeric_columns: [gas_used]
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -182,6 +195,18 @@ models:
           name: gold_events_rowcount_matches_silver
           config:
             snowflake_warehouse: NEXTGEN_SONEIUM_XL
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_soneium_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topic_0, data]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          numeric_columns: []
+          timestamp_columns: []
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

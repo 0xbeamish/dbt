@@ -119,6 +119,21 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_monad_transactions')
           name: gold_transactions_rowcount_matches_bronze
+      - compare_to_legacy:
+          # NOTE: Legacy fact_monad_transactions_v2 is an enriched/classified table
+          # (has APP, CATEGORY, etc.) — only contains transactions to known contracts.
+          # Nextgen gold captures ALL transactions, so new will have more rows.
+          # Legacy has GAS column (not TX_FEE), and FROM_ADDRESS + BLOCK_TIMESTAMP overlap.
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_monad_transactions_v2
+          unique_key: [transaction_hash]
+          include_columns: [transaction_hash, from_address, block_timestamp]
+          column_mappings:
+            transaction_hash: tx_hash
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -212,6 +227,17 @@ models:
           name: gold_events_rowcount_matches_bronze
           config:
             snowflake_warehouse: NEXTGEN_MONAD_XL
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_monad_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topics, topic_0, data, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

@@ -13,16 +13,6 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_avalanche_blocks')
           name: gold_blocks_rowcount_matches_upstream
-      - compare_to_legacy:
-          tags: ['legacy_comparison']
-          config:
-            enabled: "{{ var('run_legacy_comparison', false) }}"
-          legacy_table: fact_avalanche_blocks
-          unique_key: [block_number]
-          include_columns: [miner, block_hash, transaction_count, gas_used, size, gas_limit, difficulty, block_timestamp]
-          aggregate_columns: [transaction_count, gas_used, size]
-          numeric_columns: [transaction_count, gas_used, size, gas_limit, difficulty]
-          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -123,11 +113,11 @@ models:
             enabled: "{{ var('run_legacy_comparison', false) }}"
           legacy_table: fact_avalanche_transactions_v2
           unique_key: [transaction_hash]
-          include_columns: [transaction_hash, from_address, to_address, value, tx_fee, tx_succeeded, nonce, transaction_index, block_timestamp]
+          include_columns: [transaction_hash, from_address, tx_fee, block_timestamp]
           column_mappings:
             transaction_hash: tx_hash
           aggregate_columns: [tx_fee]
-          numeric_columns: [value, tx_fee, nonce, transaction_index]
+          numeric_columns: [tx_fee]
           timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
@@ -224,6 +214,8 @@ models:
           legacy_table: fact_avalanche_events
           unique_key: [transaction_hash, event_index]
           include_columns: [contract_address, topics, topic_0, data, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
     columns:

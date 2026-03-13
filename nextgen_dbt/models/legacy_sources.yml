@@ -68,4 +68,100 @@ sources:
         description: "Legacy Polygon transactions table"
       - name: fact_polygon_events
         description: "Legacy Polygon events table"
+      # Sonic
+      - name: fact_sonic_transactions
+        description: "Legacy Sonic transactions table"
+      - name: fact_sonic_events
+        description: "Legacy Sonic events table"
+      # Base
+      - name: fact_base_transactions_v2
+        description: "Legacy Base transactions table"
+      - name: fact_base_events
+        description: "Legacy Base events table"
+      # Unichain
+      - name: fact_unichain_transactions
+        description: "Legacy Unichain transactions table"
+      - name: fact_unichain_events
+        description: "Legacy Unichain events table"
+      # ZkSync
+      - name: fact_zksync_transactions
+        description: "Legacy ZkSync transactions table"
+      - name: fact_zksync_events
+        description: "Legacy ZkSync events table"
+      # Celo
+      - name: fact_celo_transactions_v2
+        description: "Legacy Celo transactions table"
+      - name: fact_celo_events
+        description: "Legacy Celo events table"
+      # Soneium
+      - name: fact_soneium_transactions
+        description: "Legacy Soneium transactions table"
+      - name: fact_soneium_events
+        description: "Legacy Soneium events table"
+      # Optimism
+      - name: fact_optimism_transactions_v2
+        description: "Legacy Optimism transactions table"
+      - name: fact_optimism_events
+        description: "Legacy Optimism events table"
+      # Linea
+      - name: fact_linea_transactions
+        description: "Legacy Linea transactions table"
+      - name: fact_linea_events
+        description: "Legacy Linea events table"
+      # Tron
+      - name: fact_tron_transactions_v2
+        description: "Legacy Tron transactions table"
+      # Berachain
+      - name: fact_berachain_transactions
+        description: "Legacy Berachain transactions table"
+      - name: fact_berachain_events
+        description: "Legacy Berachain events table"
+      # Worldchain
+      - name: fact_worldchain_transactions
+        description: "Legacy Worldchain transactions table"
+      - name: fact_worldchain_events
+        description: "Legacy Worldchain events table"
+      # Ink
+      - name: fact_ink_transactions
+        description: "Legacy Ink transactions table"
+      - name: fact_ink_events
+        description: "Legacy Ink events table"
+      # Arbitrum
+      - name: fact_arbitrum_transactions_v2
+        description: "Legacy Arbitrum transactions table (enriched)"
+      - name: fact_arbitrum_events
+        description: "Legacy Arbitrum events table"
+      # Monad
+      - name: fact_monad_transactions_v2
+        description: "Legacy Monad transactions table (enriched)"
+      - name: fact_monad_events
+        description: "Legacy Monad events table"
+      # BSC
+      - name: fact_bsc_transactions_v2
+        description: "Legacy BSC transactions table (enriched)"
+      - name: fact_bsc_events
+        description: "Legacy BSC events table"
+      # Sei
+      - name: fact_sei_transactions_v2
+        description: "Legacy Sei transactions table (enriched)"
+      - name: fact_sei_events
+        description: "Legacy Sei events table"
+      # Plume
+      - name: fact_plume_transactions
+        description: "Legacy Plume transactions table"
+      - name: fact_plume_events
+        description: "Legacy Plume events table"
+      # Codex
+      - name: fact_codex_transactions
+        description: "Legacy Codex transactions table"
+      - name: fact_codex_events
+        description: "Legacy Codex events table"
+      # Story
+      - name: fact_story_blocks
+        description: "Legacy Story blocks table"
+      - name: fact_story_transactions
+        description: "Legacy Story transactions table"
+      # Gnosis
+      - name: fact_gnosis_blocks
+        description: "Legacy Gnosis blocks table"
       # Add more legacy tables as needed for validation tests

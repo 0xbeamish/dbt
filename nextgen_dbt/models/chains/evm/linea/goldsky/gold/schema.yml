@@ -100,6 +100,20 @@ models:
       - dbt_utils.equal_rowcount:
           compare_model: ref('bronze_linea_transactions')
           name: gold_transactions_rowcount_matches_bronze
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_linea_transactions
+          unique_key: [transaction_hash]
+          include_columns: [gas_used, input_data, from_address, to_address]
+          column_mappings:
+            transaction_hash: hash
+            gas_used: gas_used
+            input_data: input
+          aggregate_columns: [gas_used]
+          numeric_columns: [gas_used]
+          timestamp_columns: []
     columns:
       # Core (15)
       - name: block_number
@@ -197,6 +211,17 @@ models:
           name: gold_events_rowcount_matches_silver
           config:
             snowflake_warehouse: NEXTGEN_LINEA_XL
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_linea_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topics, topic_0, data, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

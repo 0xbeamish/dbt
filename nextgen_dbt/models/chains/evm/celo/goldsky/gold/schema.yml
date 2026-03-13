@@ -146,6 +146,18 @@ models:
       - timestamp_range_match:
           upstream_model: ref('silver_celo_transactions')
           name: gold_transactions_timestamp_range_matches_upstream
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_celo_transactions_v2
+          unique_key: [transaction_hash]
+          include_columns: [transaction_hash, from_address, tx_fee, block_timestamp]
+          column_mappings:
+            transaction_hash: tx_hash
+          aggregate_columns: [tx_fee]
+          numeric_columns: [tx_fee]
+          timestamp_columns: [block_timestamp]
     columns:
       # Core (15 cols)
       - name: block_number
@@ -258,6 +270,17 @@ models:
       - timestamp_range_match:
           upstream_model: ref('silver_celo_events')
           name: gold_events_timestamp_range_matches_upstream
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_celo_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topics, topic_0, data, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
