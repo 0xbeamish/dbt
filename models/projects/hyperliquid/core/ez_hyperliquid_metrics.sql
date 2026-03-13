@@ -35,9 +35,9 @@ with perp_volume_data as (
     group by date, chain
 )
 , daily_transactions_data as (
-    select date, sum(trades) as trades, chain
-    from {{ ref("fact_hyperliquid_daily_transactions") }}
-    group by date, chain
+    select date, count(*) as trades, 'hyperliquid' as chain
+    from {{ ref("fact_hyperliquid_perp_trades") }}
+    group by date
 )
 , fees_data as (
     select date, chain, trading_fees as trading_fees, spot_fees as spot_fees, perp_fees as perp_fees

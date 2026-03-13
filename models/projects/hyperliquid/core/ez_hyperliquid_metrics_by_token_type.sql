@@ -57,8 +57,9 @@ with
         from {{ ref('fact_hyperliquid_open_interest') }}
     )
     , daily_transactions_data as (
-        select date, trades, token
-        from {{ ref('fact_hyperliquid_daily_transactions') }}
+        select date, count(*) as trades, base_asset as token
+        from {{ ref('fact_hyperliquid_perp_trades') }}
+        group by date, base_asset
     )
     , perp_dau_data as (
         select date, total_unique_traders, token
