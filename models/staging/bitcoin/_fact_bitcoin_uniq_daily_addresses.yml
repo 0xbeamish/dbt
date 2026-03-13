@@ -1,0 +1,18 @@
+models:
+- name: fact_bitcoin_uniq_daily_addresses
+  tests:
+  - dbt_expectations.expect_table_row_count_to_be_between:
+      min_value: 1
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns: [DATE, FROM_ADDRESS]
+  columns:
+  - name: DATE
+    tests:
+    - not_null
+    - dbt_expectations.expect_row_values_to_have_recent_data:
+        datepart: day
+        interval: 3
+        severity: warn
+  - name: FROM_ADDRESS
+    tests:
+    - not_null

@@ -108,21 +108,31 @@
             from {{ ref("fact_stride_uniq_daily_senders") }}
         ),
     {% elif chain == 'bitcoin' %}
-        distinct_dates as (
-            select distinct
-                block_timestamp::date as raw_date
-            from {{ source('BITCOIN_FLIPSIDE', 'fact_transactions') }}
+        {#
+            Bitcoin uses a pre-deduplicated intermediate table (fact_bitcoin_uniq_daily_addresses)
+            with unique_key=["date", "from_address"], so no `select distinct` needed here.
+            Read it once, then derive both CTEs from it.
+        #}
+        {% if is_incremental() %}
+        max_existing_date as (
+            select max(date) as max_date from {{ this }}
+        ),
+        {% endif %}
+        distinct_dates_for_rolling_active_address as (
+            select
+                date as raw_date,
+                from_address
+            from {{ ref("fact_bitcoin_uniq_daily_addresses") }}
             {% if is_incremental() %}
-                where raw_date > (select dateadd('day', -1, max(date)) from {{ this }})
+                where date >= (select dateadd('day', -30, max_date) from max_existing_date)
             {% endif %}
         ),
-        distinct_dates_for_rolling_active_address as (
-            select distinct
-                block_timestamp::date as raw_date
-                , value:scriptPubKey:address::string as from_address
-            from {{ source('BITCOIN_FLIPSIDE', 'fact_transactions') }},
-            lateral flatten(input => outputs)
-            where from_address is not null
+        distinct_dates as (
+            select distinct raw_date
+            from distinct_dates_for_rolling_active_address
+            {% if is_incremental() %}
+                where raw_date > (select dateadd('day', -1, max_date) from max_existing_date)
+            {% endif %}
         ),
     {% elif chain == 'gnosis' %}
         distinct_dates as (
