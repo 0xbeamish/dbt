@@ -106,6 +106,9 @@ models:
     columns:
       - name: tree_row_id
         description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)"
+        tests:
+          - unique
+          - not_null
       - name: cik
         description: SEC Central Index Key
       - name: statement_type
@@ -128,6 +131,9 @@ models:
     columns:
       - name: statement_row_id
         description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)"
+        tests:
+          - unique
+          - not_null
       - name: cik
         description: "SEC Central Index Key"
       - name: ticker

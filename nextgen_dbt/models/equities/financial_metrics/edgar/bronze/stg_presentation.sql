@@ -119,6 +119,8 @@ role_anchors as (
         max(case when child_concept = 'us-gaap:ComprehensiveIncomeNetOfTax' then 1 else 0 end) as has_ci_anchor
     from enriched
     where category = 'Statement'
+      and statement_description not ilike '%parenthetical%'
+      and statement_description not ilike '%, Parent%'
     group by accession_number, role_uri
 ),
 
