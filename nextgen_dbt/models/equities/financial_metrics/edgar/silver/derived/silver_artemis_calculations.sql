@@ -20,14 +20,27 @@
       - artemis:NetMargin = NetIncomeLoss / Revenue
       - artemis:EBITDA = OperatingIncomeLoss + D&A
       - artemis:EBITDAMargin = EBITDA / Revenue
+      - artemis:FCF = OCF - CapEx
+      - artemis:FCFMargin = FCF / Revenue
 
-    Revenue resolution: prefers us-gaap:Revenues when available,
-    falls back to us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax.
+    Revenue resolution:
+      1. us-gaap:Revenues (preferred)
+      2. us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      3. us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax
 
     D&A resolution waterfall:
       1. us-gaap:DepreciationDepletionAndAmortization (preferred)
       2. us-gaap:DepreciationAndAmortization (fallback)
       3. us-gaap:Depreciation + us-gaap:AmortizationOfIntangibleAssets (sum fallback)
+
+    OCF resolution waterfall:
+      1. us-gaap:NetCashProvidedByUsedInOperatingActivities (preferred)
+      2. us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations (fallback)
+
+    CapEx resolution waterfall:
+      1. us-gaap:PaymentsToAcquirePropertyPlantAndEquipment (preferred)
+      2. us-gaap:PaymentsToAcquireProductiveAssets (fallback)
+      3. us-gaap:PaymentsForCapitalImprovements (fallback)
 
     Only produces rows where both numerator and denominator are present
     and denominator is non-zero.
@@ -46,13 +59,19 @@ with base as (
     where concept in (
           'us-gaap:Revenues',
           'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax',
+          'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax',
           'us-gaap:GrossProfit',
           'us-gaap:OperatingIncomeLoss',
           'us-gaap:NetIncomeLoss',
           'us-gaap:DepreciationDepletionAndAmortization',
           'us-gaap:DepreciationAndAmortization',
           'us-gaap:Depreciation',
-          'us-gaap:AmortizationOfIntangibleAssets'
+          'us-gaap:AmortizationOfIntangibleAssets',
+          'us-gaap:NetCashProvidedByUsedInOperatingActivities',
+          'us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations',
+          'us-gaap:PaymentsToAcquirePropertyPlantAndEquipment',
+          'us-gaap:PaymentsToAcquireProductiveAssets',
+          'us-gaap:PaymentsForCapitalImprovements'
       )
       and dimension_key = 'undimensioned'
       and is_numeric = true
@@ -95,7 +114,8 @@ pivoted as (
         {# -- Revenue: prefer Revenues, fall back to RevenueFromContract -- #}
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then numeric_value end),
-            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then numeric_value end)
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then numeric_value end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then numeric_value end)
         ) as revenue,
 
         max(case when concept = 'us-gaap:GrossProfit' then numeric_value end) as gross_profit,
@@ -113,50 +133,72 @@ pivoted as (
             )
         ) as depreciation_and_amortization,
 
+        {# -- OCF: waterfall resolution for FCF -- #}
+        coalesce(
+            max(case when concept = 'us-gaap:NetCashProvidedByUsedInOperatingActivities' then numeric_value end),
+            max(case when concept = 'us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' then numeric_value end)
+        ) as ocf,
+
+        {# -- CapEx: waterfall resolution for FCF (reported as positive in XBRL; FCF = OCF - CapEx) -- #}
+        coalesce(
+            max(case when concept = 'us-gaap:PaymentsToAcquirePropertyPlantAndEquipment' then numeric_value end),
+            max(case when concept = 'us-gaap:PaymentsToAcquireProductiveAssets' then numeric_value end),
+            max(case when concept = 'us-gaap:PaymentsForCapitalImprovements' then numeric_value end)
+        ) as capex,
+
         {# -- Metadata: prefer Revenues, fall back to RevenueFromContract, then OperatingIncomeLoss -- #}
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then ticker end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then ticker end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then ticker end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then ticker end)
         ) as ticker,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then company_name end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then company_name end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then company_name end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then company_name end)
         ) as company_name,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then fiscal_year_end end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then fiscal_year_end end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then fiscal_year_end end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then fiscal_year_end end)
         ) as fiscal_year_end,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_type end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_type end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then period_type end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_type end)
         ) as period_type,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_start_date end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_start_date end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then period_start_date end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_start_date end)
         ) as period_start_date,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_end_date end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_end_date end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then period_end_date end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_end_date end)
         ) as period_end_date,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then period_months end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then period_months end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then period_months end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then period_months end)
         ) as period_months,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then fiscal_quarter_number end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then fiscal_quarter_number end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then fiscal_quarter_number end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then fiscal_quarter_number end)
         ) as fiscal_quarter_number,
         coalesce(
             max(case when concept = 'us-gaap:Revenues' then ingested_at end),
             max(case when concept = 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then ingested_at end),
+            max(case when concept = 'us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax' then ingested_at end),
             max(case when concept = 'us-gaap:OperatingIncomeLoss' then ingested_at end)
         ) as ingested_at
 
@@ -216,6 +258,29 @@ derived as (
     where operating_income is not null
       and depreciation_and_amortization is not null and depreciation_and_amortization > 0
       and revenue is not null and revenue != 0
+
+    union all
+
+    select *, ocf - capex as derived_value,
+        'artemis:FCF' as derived_concept,
+        'FCF' as derived_concept_name,
+        'Free Cash Flow' as derived_label,
+        'Free Cash Flow' as derived_terse_label
+    from pivoted
+    where ocf is not null
+      and capex is not null and capex >= 0
+
+    union all
+
+    select *, (ocf - capex) / revenue as derived_value,
+        'artemis:FCFMargin' as derived_concept,
+        'FCFMargin' as derived_concept_name,
+        'FCF Margin' as derived_label,
+        'FCF Margin' as derived_terse_label
+    from pivoted
+    where ocf is not null
+      and capex is not null and capex >= 0
+      and revenue is not null and revenue != 0
 ),
 
 final as (
@@ -244,7 +309,7 @@ final as (
         derived_terse_label as terse_label,
         cast(derived_value as varchar) as value,
         derived_value as numeric_value,
-        case when derived_concept = 'artemis:EBITDA' then 'USD' else 'pure' end as unit_ref,
+        case when derived_concept in ('artemis:EBITDA', 'artemis:FCF') then 'USD' else 'pure' end as unit_ref,
         null::varchar as decimals,
         true as is_numeric,
         false as is_nil,
@@ -257,7 +322,7 @@ final as (
         fiscal_year,
         fiscal_quarter_number,
         fiscal_period,
-        case when derived_concept = 'artemis:EBITDA' then 'USD' else null end::varchar as currency,
+        case when derived_concept in ('artemis:EBITDA', 'artemis:FCF') then 'USD' else null end::varchar as currency,
 
         null::variant as dimensions,
         'undimensioned' as dimension_key,

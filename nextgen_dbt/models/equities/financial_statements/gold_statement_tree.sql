@@ -201,6 +201,10 @@ ebitda_injection as (
         select 'artemis:EBITDA' as concept, 'EBITDA' as label, 'EBITDA' as terse_label, 'zzz.EBITDA' as sort_path
         union all
         select 'artemis:EBITDAMargin', 'EBITDA Margin', 'EBITDA Margin', 'zzz.EBITDAMargin'
+        union all
+        select 'artemis:FCF', 'Free Cash Flow', 'Free Cash Flow', 'zzz.FCF'
+        union all
+        select 'artemis:FCFMargin', 'FCF Margin', 'FCF Margin', 'zzz.FCFMargin'
     ) derived
     where a.concept = 'us-gaap:OperatingIncomeLoss'
 ),
