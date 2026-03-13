@@ -23,6 +23,14 @@
     Unknown facilitators are labeled as 'other'.
 
     ----------------------------------------------------------------------------
+    OPTIMIZATION NOTES (March 2026)
+    ----------------------------------------------------------------------------
+
+    Key optimization: The incremental cutoff date is computed ONCE in a CTE
+    and reused across all source table filters. This avoids 4 separate
+    correlated subqueries to the target table.
+
+    ----------------------------------------------------------------------------
     OUTPUT SCHEMA
     ----------------------------------------------------------------------------
 
@@ -218,14 +226,43 @@
 {% set facilitator_chain_filter = "'" ~ facilitator_chains | join("', '") ~ "'" %}
 
 {# =========================================================================
-   SQL QUERY
+   SQL QUERY - OPTIMIZED VERSION
+
+   Key optimization: Compute incremental cutoff ONCE in a CTE and reuse it
+   across all source table filters. This eliminates 4 separate correlated
+   subqueries to the target table.
    ========================================================================= #}
+
+{% if is_incremental() %}
+-- ============================================================================
+-- CTE 0: INCREMENTAL_CUTOFF
+-- Compute the incremental date cutoff ONCE to avoid repeated subqueries
+-- ============================================================================
+WITH incremental_cutoff AS (
+    SELECT
+        {% if var('backfill_date', none) %}
+            '{{ var("backfill_date") }}'::timestamp AS cutoff_ts,
+            '{{ var("backfill_date") }}'::date AS cutoff_date
+        {% else %}
+            DATEADD('day', -3, MAX(date)::timestamp) AS cutoff_ts,
+            DATEADD('day', -3, MAX(date)) AS cutoff_date
+        {% endif %}
+    FROM {{ this }}
+)
+{% else %}
+-- Full refresh: use launch date as cutoff
+WITH incremental_cutoff AS (
+    SELECT
+        '{{ launch_date }}'::timestamp AS cutoff_ts,
+        '{{ launch_date }}'::date AS cutoff_date
+)
+{% endif %}
 
 -- ============================================================================
 -- CTE 1: FACILITATORS
 -- Pre-filter known facilitators for this chain to enable efficient joins
 -- ============================================================================
-WITH facilitators AS (
+, facilitators AS (
     SELECT
         facilitator_name
         , LOWER(facilitator_address) AS facilitator_address
@@ -244,15 +281,10 @@ WITH facilitators AS (
         , e.block_timestamp
         , e.event_index
     FROM {{ events_table }} e
+    CROSS JOIN incremental_cutoff ic
     WHERE e.{{ events_topic_filter_col }} {{ events_topic_filter_op }} '0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5'
         AND DATE(e.block_timestamp) >= '{{ launch_date }}'
-        {% if is_incremental() %}
-            {% if var('backfill_date', none) %}
-                AND e.block_timestamp >= '{{ var("backfill_date") }}'::timestamp
-            {% else %}
-                AND e.block_timestamp > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
-            {% endif %}
-        {% endif %}
+        AND e.block_timestamp >= ic.cutoff_ts
 )
 
 -- ============================================================================
@@ -262,17 +294,12 @@ WITH facilitators AS (
 -- ============================================================================
 , transactions AS (
     SELECT
-        {{ txn_tx_hash_col }} AS tx_hash
-        , LOWER({{ txn_from_address_col }}) AS facilitator_address
-    FROM {{ transactions_table }}
-    WHERE DATE({{ txn_block_timestamp_col }}) >= '{{ launch_date }}'
-        {% if is_incremental() %}
-            {% if var('backfill_date', none) %}
-                AND {{ txn_block_timestamp_col }} >= '{{ var("backfill_date") }}'::timestamp
-            {% else %}
-                AND {{ txn_block_timestamp_col }} > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
-            {% endif %}
-        {% endif %}
+        t.{{ txn_tx_hash_col }} AS tx_hash
+        , LOWER(t.{{ txn_from_address_col }}) AS facilitator_address
+    FROM {{ transactions_table }} t
+    CROSS JOIN incremental_cutoff ic
+    WHERE DATE(t.{{ txn_block_timestamp_col }}) >= '{{ launch_date }}'
+        AND t.{{ txn_block_timestamp_col }} >= ic.cutoff_ts
 )
 
 -- ============================================================================
@@ -317,14 +344,9 @@ WITH facilitators AS (
     FROM events_with_facilitators ewf
     INNER JOIN {{ token_transfers_table }} tt
         ON ewf.tx_hash = tt.{{ tt_tx_hash_col }}
+    CROSS JOIN incremental_cutoff ic
     WHERE DATE(tt.{{ tt_block_timestamp_col }}) >= '{{ launch_date }}'
-        {% if is_incremental() %}
-            {% if var('backfill_date', none) %}
-                AND tt.{{ tt_block_timestamp_col }} >= '{{ var("backfill_date") }}'::timestamp
-            {% else %}
-                AND tt.{{ tt_block_timestamp_col }} > (SELECT DATEADD('day', -3, MAX(date)::timestamp) FROM {{ this }})
-            {% endif %}
-        {% endif %}
+        AND tt.{{ tt_block_timestamp_col }} >= ic.cutoff_ts
         AND tt.contract_address IS NOT NULL
         AND tt.{{ tt_amount_col }} IS NOT NULL
         AND tt.{{ tt_amount_col }} > 0
@@ -343,13 +365,7 @@ WITH facilitators AS (
         symbol,
         price
     FROM {{ ref(token_prices_model) }}
-    {% if is_incremental() %}
-        {% if var('backfill_date', none) %}
-            WHERE date >= '{{ var("backfill_date") }}'::date
-        {% else %}
-            WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
-        {% endif %}
-    {% endif %}
+    WHERE date >= (SELECT cutoff_date FROM incremental_cutoff)
 )
 
 -- ============================================================================
