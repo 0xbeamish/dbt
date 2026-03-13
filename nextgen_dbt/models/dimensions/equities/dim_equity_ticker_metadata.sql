@@ -18,7 +18,7 @@ with ticker_changes as (
         event_ticker as ticker,
         event_date as valid_from,
         dateadd('day', -1, lead(event_date) over (
-            partition by composite_figi order by event_date
+            partition by coalesce(nullif(composite_figi, ''), cik, current_ticker) order by event_date
         )) as valid_to
     from {{ source('MASSIVE_PIPELINE', 'RAW_MASSIVE_TICKER_EVENTS') }}
     where event_type = 'ticker_change'
