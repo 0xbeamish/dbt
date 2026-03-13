@@ -14,9 +14,17 @@ with msol_holders as (
     and contains(instruction:accounts, 'Anv3XE7e5saNdm16MU6bniYS59Mpv7DzQXHAhxJUmAKW')
     and address is not null
     {% if is_incremental() %}
-        and block_timestamp >= (select dateadd('day', -1, max(last_updated)) from {{ this }})
+        and block_timestamp >= (
+            select greatest(
+                dateadd('day', -1, max(last_updated)),
+                dateadd('day', -3, current_date)
+            )
+            from {{ this }}
+        )
     {% endif %}
     union
+    -- These addresses are always included so that max(last_updated) advances
+    -- on every run, keeping the incremental lookback window current.
     select address
     from (values
             ('Du3Ysj1wKbxPKkuPPnvzQLQh8oMSVifs3jGZjJWXFmHN'), -- marinade reserve PDA
@@ -32,5 +40,5 @@ select
     null as is_token,
     null as is_fungible,
     'lst_pool' as type,
-    TO_TIMESTAMP_NTZ('2025-08-29 17:00:00') as last_updated
+    SYSDATE() as last_updated
 from msol_holders
