@@ -17,7 +17,7 @@ with native_stake as (
         )
     and address is not null
     {% if is_incremental() %}
-        and block_timestamp >= (select dateadd('day', -1, max(last_updated)) from {{ this }})
+        and block_timestamp >= (select greatest(dateadd('day', -1, max(last_updated)), dateadd('day', -3, current_timestamp())) from {{ this }})
     {% endif %}
 )
 
@@ -29,5 +29,5 @@ select
     null as is_token,
     null as is_fungible,
     'native_staking_pool' as type,
-    TO_TIMESTAMP_NTZ('2025-09-08 10:00:00') as last_updated
+    sysdate() as last_updated
 from native_stake
