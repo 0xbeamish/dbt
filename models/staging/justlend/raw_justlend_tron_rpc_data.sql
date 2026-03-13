@@ -93,7 +93,7 @@ with_base58 AS (
     FROM deduplicated
 ),
 
--- Join with CoinGecko token map to get coingecko_id
+-- Join with CoinGecko token map to get coingecko_id and symbol
 with_coingecko_id AS (
     SELECT
         d.*,
@@ -102,7 +102,11 @@ with_coingecko_id AS (
             WHEN d.underlying_token = 'native_token' THEN 'tron'
             -- Map via base58 address
             ELSE cg.coingecko_token_id
-        END as coingecko_id
+        END as coingecko_id,
+        CASE
+            WHEN d.underlying_token = 'native_token' THEN 'TRX'
+            ELSE UPPER(cg.symbol)
+        END as token_symbol
     FROM with_base58 d
     LEFT JOIN {{ ref('dim_coingecko_token_map') }} cg
         ON LOWER(d.base58_address) = LOWER(cg.contract_address)
@@ -128,7 +132,7 @@ final AS (
         category,
         chain,
         app,
-        underlying_token,
+        COALESCE(token_symbol, underlying_token) as underlying_token,
         -- Use extracted price if available, otherwise CoinGecko price
         COALESCE(underlying_token_price, coingecko_price) as underlying_token_price,
         stable_borrows,

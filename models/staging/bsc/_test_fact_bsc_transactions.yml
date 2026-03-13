@@ -5,7 +5,7 @@ models:
     tests:
     - dbt_expectations.expect_column_to_exist
     - dbt_expectations.expect_column_values_to_not_be_null:
-        row_condition: "raw_date >= DATEADD('day', -2, to_date(sysdate())) and raw_date < to_date(sysdate())" # (Optional)
+        row_condition: "raw_date >= DATEADD('day', -3, to_date(sysdate())) and raw_date < DATEADD('day', -1, to_date(sysdate()))" # D-1 excluded: GAS_USD may be NULL until CoinGecko prices land; backfilled on next run via 3-day lookback
   - name: RAW_DATE
     tests:
     - not_null

@@ -35,7 +35,16 @@ with
         from pc_dbt_db.prod.fact_coingecko_token_realtime_data
         where token_id = 'binancecoin'
     ),
-    collapsed_prices as (select date, max(price) as price from prices group by date),
+    collapsed_prices as (
+        select
+            date,
+            coalesce(
+                max(price),
+                lag(max(price)) ignore nulls over (order by date)
+            ) as price
+        from prices
+        group by date
+    ),
     balances as (
         select address, date, balance_usd, native_token_balance, stablecoin_balance
         from {{ ref("fact_bsc_daily_balances") }}
