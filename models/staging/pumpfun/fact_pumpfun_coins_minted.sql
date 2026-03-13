@@ -1,7 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="PUMPFUN",
+        incremental_strategy="merge",
+        unique_key=["date", "mint_address", "deployer"]
     )
 }}
 
@@ -17,4 +19,7 @@ FROM {{ source("SOLANA_FLIPSIDE", "fact_events") }} f,
 WHERE f.program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
     AND instr.value:parsed:type::string IN ('mintTo')
     AND f.succeeded = TRUE
-    AND total_supply > 5000000000000 
+    AND total_supply > 5000000000000
+    {% if is_incremental() %}
+        AND f.block_timestamp::date > (select dateadd(day, -3, max(date)) from {{ this }})
+    {% endif %}
