@@ -1,8 +1,5 @@
 {% set lookback_days = get_lookback_days() %}
-
-{# Warehouse selection must be outside config() to avoid recursion #}
-{%- set target_relation = adapter.get_relation(database='CORE', schema='EVM', identifier='token_transfers') -%}
-{%- set warehouse_size = 'NEXTGEN_EVM_MEDIUM' if (target_relation is not none and not flags.FULL_REFRESH) else 'NEXTGEN_EVM_2XL' -%}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 
 {{ config(
     alias="token_transfers",
@@ -10,10 +7,11 @@
     unique_key=["transaction_hash", "event_index", "artemis_chain_id"],
     incremental_strategy="merge",
     incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
+        build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains)
     ],
     post_hook=["{{ set_clustering_key(['artemis_chain_id', 'block_date']) }}"],
-    snowflake_warehouse=warehouse_size,
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_MEDIUM', 'NEXTGEN_EVM_2XL')],
+    snowflake_warehouse='NEXTGEN_EVM_MEDIUM',
     database="CORE",
     schema="EVM",
     group="core"
@@ -41,7 +39,7 @@ with downstream_hashes as (
             artemis_chain_id,
             source_row_hash as existing_hash
         from {{ this }}
-        where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        where {{ build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains) }}
     {% else %}
         select
             null::varchar as transaction_hash,
@@ -69,6 +67,7 @@ token_transfers_raw as (
         tx_from_address,
         decoded_log,
         artemis_chain_id,
+        chain,
         vm_type,
         source_system,
         ingested_at,
@@ -101,7 +100,7 @@ token_transfers_raw as (
     from {{ ref("fact_evm_decoded_events") }} de
     where de.is_token_transfer = true
         and de.data != '0x'
-        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        and {{ build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, detect_new_chains=true) }}
 ),
 
 standardized_transfers as (
@@ -131,6 +130,7 @@ standardized_transfers as (
         ) as is_burn,
 
         artemis_chain_id,
+        chain,
         vm_type,
         source_system,
         ingested_at,
@@ -266,6 +266,7 @@ final_transfers as (
         -- METADATA
         ct.event_name,
         ct.artemis_chain_id,
+        ct.chain,
         ct.vm_type,
         ct.source_system,
         ct.ingested_at,
