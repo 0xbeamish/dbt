@@ -63,4 +63,4 @@ from {{ ref('fact_asst_fundamental_metrics') }}
 left join sata_data using(date)
 where true
     and dayofweek(date) not in (0, 6)  -- Exclude Saturday (6) and Sunday (0)
-{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=14) }}

@@ -375,4 +375,4 @@ select
     , circulating_supply_native
 from all_dats_with_weekends
 where date < to_date(sysdate())  -- Always exclude today to avoid incomplete data
-{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=2) }}
+{{ ez_metrics_incremental('date', backfill_date, custom_healing_days=14) }}
