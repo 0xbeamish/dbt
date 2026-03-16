@@ -5,3 +5,10 @@ sources:
     tables:
       - name: raw_tron_erc20_transfer_logs
       - name: raw_tron_erc20_transfer_decoded_logs
+
+  - name: TRON_SONARX
+    schema: tron_share
+    database: sonarx_tron
+    tables:
+      - name: transactions
+      - name: blocks

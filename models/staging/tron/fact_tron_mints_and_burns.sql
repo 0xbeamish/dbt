@@ -22,7 +22,7 @@ with block_rewards_classified AS (
         WHEN b.block_number < 59200000 THEN 160
         ELSE 128
       END AS voting_rewards
-  FROM sonarx_tron.tron_share.blocks b
+  FROM {{ source('TRON_SONARX', 'blocks') }} b
   {% if is_incremental() %}
       where b.datetime::date >= (select dateadd('day', -3, max(date)) from {{ this }})
   {% endif %}
@@ -36,7 +36,7 @@ with block_rewards_classified AS (
   SELECT
       DATE_TRUNC('day', datetime) AS date,
       SUM(trx_burned) AS burned_trx
-  FROM sonarx_tron.tron_share.blocks
+  FROM {{ source('TRON_SONARX', 'blocks') }}
   {% if is_incremental() %}
       where datetime::date >= (select dateadd('day', -3, max(date)) from {{ this }})
   {% endif %}

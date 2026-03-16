@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: dim_tron_foundation_team_wallets
+    description: "Dimension table of TRON foundation and team wallet addresses. Intentionally non-incremental to avoid corrupting cumulative history in downstream models."
+    columns:
+      - name: address
+        description: "TRON wallet address"
+        tests:
+          - not_null
+          - unique
+      - name: wallet_type
+        description: "Classification: 'foundation' or 'team'"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['foundation', 'team']
+      - name: discovered_at
+        description: "Timestamp when the address was first discovered receiving funds"
+        tests:
+          - not_null
+
+  - name: agg_tron_daily_block_metrics
+    description: "Daily block metrics including rewards and burned TRX (incremental)"
+    columns:
+      - name: date
+        description: "Date of the block metrics"
+        tests:
+          - not_null
+          - unique
+      - name: daily_rewards
+        description: "Total block and voting rewards for the day"
+        tests:
+          - not_null
+      - name: daily_burned_trx
+        description: "Total TRX burned on this day"
+        tests:
+          - not_null
+      - name: max_block_number
+        description: "Highest block number on this day"
+        tests:
+          - not_null
+
+  - name: agg_tron_daily_wallet_flows
+    description: "Daily net flows for foundation and team wallets (incremental, 2 scans)"
+    columns:
+      - name: date
+        description: "Date of the flows"
+        tests:
+          - not_null
+          - unique
+      - name: foundation_net_flow
+        description: "Net TRX flow for foundation wallets (inflows - outflows)"
+        tests:
+          - not_null
+      - name: team_net_flow
+        description: "Net TRX flow for team wallets (inflows - outflows)"
+        tests:
+          - not_null
+
+  - name: fact_tron_issued_supply_and_float
+    description: "Daily TRON issued supply and float metrics with cumulative calculations. Must remain materialized=table due to UNBOUNDED PRECEDING window functions."
+    columns:
+      - name: date
+        description: "Date of the metrics"
+        tests:
+          - not_null
+          - unique
+      - name: max_supply_to_date
+        description: "Cumulative max supply (genesis + block rewards)"
+        tests:
+          - not_null
+      - name: uncreated_tokens
+        description: "Tokens not yet created (hardcoded to 0)"
+      - name: total_supply
+        description: "Total supply (equals max_supply_to_date since uncreated_tokens is always 0)"
+        tests:
+          - not_null
+      - name: cumulative_burned_trx
+        description: "Cumulative TRX burned to date"
+        tests:
+          - not_null
+      - name: foundation_wallet_balance
+        description: "Cumulative net flow of foundation wallets"
+        tests:
+          - not_null
+      - name: issued_supply
+        description: "Supply after burns and foundation holdings"
+        tests:
+          - not_null
+      - name: team_vesting_balance
+        description: "Cumulative net flow of team vesting wallets"
+        tests:
+          - not_null
+      - name: floating_supply
+        description: "Circulating supply (issued - team vesting)"
+        tests:
+          - not_null
+      - name: coingecko_circulating_supply
+        description: "CoinGecko reported circulating supply for comparison"
