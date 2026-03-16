@@ -371,6 +371,103 @@ models:
           - unique
           - not_null
 
+  - name: silver_definitions_tree
+    description: |
+      Silver layer: denormalized definition linkbase tree. Walks the XBRL
+      hypercube chain (all → hypercube-dimension → dimension-domain →
+      domain-member) with recursive member resolution. Structural only —
+      no labels or role descriptions.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: structure_id
+        description: "MD5 unique key: (accession_number, role_uri, hypercube_concept, axis_concept, member_concept)"
+        tests:
+          - unique
+          - not_null
+      - name: accession_number
+        description: "SEC filing accession number"
+        tests:
+          - not_null
+      - name: role_uri
+        description: "XBRL role URI for the disclosure context"
+        tests:
+          - not_null
+      - name: hypercube_concept
+        description: "Hypercube table concept QName"
+        tests:
+          - not_null
+      - name: axis_concept
+        description: "Dimension axis concept QName"
+        tests:
+          - not_null
+      - name: member_concept
+        description: "Dimension member concept QName"
+        tests:
+          - not_null
+      - name: member_depth
+        description: "Nesting depth in the member hierarchy (1 = direct child of domain)"
+
+  - name: gold_definitions_tree
+    description: |
+      Gold layer: enriched definition linkbase tree. Adds human-readable
+      labels (axis, member, hypercube) and role descriptions on top of
+      silver_definitions_tree. Join target for dimensional fact models.
+
+    config:
+      tags: ['nextgen_equities']
+
+    columns:
+      - name: structure_id
+        description: "MD5 unique key: (accession_number, role_uri, hypercube_concept, axis_concept, member_concept)"
+        tests:
+          - unique
+          - not_null
+      - name: accession_number
+        description: "SEC filing accession number"
+        tests:
+          - not_null
+      - name: role_uri
+        description: "XBRL role URI for the disclosure context"
+        tests:
+          - not_null
+      - name: role_description
+        description: "Human-readable role description from statement roles"
+      - name: table_concept
+        description: "XBRL table concept that owns the hypercube"
+      - name: hypercube_concept
+        description: "Hypercube table concept QName"
+        tests:
+          - not_null
+      - name: hypercube_label
+        description: "Human-readable hypercube label from XBRL label linkbase"
+      - name: axis_concept
+        description: "Dimension axis concept QName"
+        tests:
+          - not_null
+      - name: axis_label
+        description: "Human-readable axis label from XBRL label linkbase"
+      - name: axis_order
+        description: "Ordering of axis within the hypercube"
+      - name: domain_concept
+        description: "Domain concept for the axis"
+      - name: member_concept
+        description: "Dimension member concept QName"
+        tests:
+          - not_null
+      - name: member_label
+        description: "Human-readable member label from XBRL label linkbase"
+      - name: member_parent_concept
+        description: "Parent concept in the member hierarchy (domain or parent member)"
+      - name: member_order
+        description: "Ordering of member within its parent"
+      - name: member_depth
+        description: "Nesting depth in the member hierarchy (1 = direct child of domain)"
+      - name: ingested_at
+        description: "Timestamp when the record was last ingested"
+
   - name: gold_sec_xbrl_hypercube_structure
     description: |
       Gold layer: hypercube dimensional structure from definition linkbase.

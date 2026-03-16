@@ -219,6 +219,89 @@ models:
       - name: ingested_at
         description: "Timestamp when the record was last ingested"
 
+  - name: fact_equities_dimensional_breakdowns
+    description: >
+      API-facing model for dimensional facts from EDGAR XBRL filings.
+      One row per company per period per concept per dimension axis/member
+      per disclosure role. Properly scoped to hypercube context via the
+      definition linkbase. Use axis_category and metric_category for
+      headline breakdowns (e.g. WHERE metric_category = 'revenue'
+      AND axis_category = 'segment'). Note: the same fact value may
+      appear in multiple rows if it belongs to multiple disclosure
+      roles — filter by role_uri or use DISTINCT to collapse.
+    columns:
+      - name: breakdown_id
+        description: "MD5 unique key: (cik, fiscal_year, fiscal_period, concept, dimension_axis, dimension_member, role_uri)"
+        tests:
+          - unique
+          - not_null
+      - name: cik
+        description: "SEC Central Index Key"
+        tests:
+          - not_null
+      - name: ticker
+        description: "Stock ticker symbol"
+      - name: company_name
+        description: "Company name from SEC filings"
+      - name: fiscal_year
+        description: "Fiscal year of the reported statement"
+        tests:
+          - not_null
+      - name: fiscal_period
+        description: "Fiscal period (FY, Q1, Q2, Q3, Q4)"
+        tests:
+          - not_null
+      - name: concept
+        description: "XBRL concept QName (e.g. us-gaap:Revenues)"
+        tests:
+          - not_null
+      - name: label
+        description: "Human-readable concept label"
+      - name: dimension_axis
+        description: "Dimension axis QName (e.g. us-gaap:StatementBusinessSegmentsAxis)"
+        tests:
+          - not_null
+      - name: dimension_axis_label
+        description: "Human-readable axis name from definition linkbase (null for filings without definition linkbase)"
+      - name: dimension_member
+        description: "Dimension member QName (e.g. aapl:AmericasSegmentMember)"
+        tests:
+          - not_null
+      - name: dimension_member_label
+        description: "Human-readable member name (e.g. Americas Segment [Member])"
+      - name: role_uri
+        description: "XBRL role URI identifying the disclosure context (null for filings without definition linkbase)"
+      - name: role_description
+        description: "Human-readable role description"
+      - name: hypercube_concept
+        description: "Hypercube table concept (e.g. us-gaap:DisaggregationOfRevenueTable)"
+      - name: axis_category
+        description: "Classification: segment, geography, product, customer, consolidation, or null"
+      - name: metric_category
+        description: "Classification: revenue, operating_income, net_income, gross_profit, cost_of_revenue, assets, or null"
+      - name: numeric_value
+        description: "Parsed numeric fact value"
+      - name: value
+        description: "Raw XBRL fact value as string"
+      - name: unit_ref
+        description: "XBRL unit reference (e.g. iso4217:USD)"
+      - name: currency
+        description: "ISO currency code extracted from unit_ref"
+      - name: decimals
+        description: "XBRL decimals attribute indicating precision"
+      - name: period_start_date
+        description: "Start date of the reporting period"
+      - name: period_end_date
+        description: "End date of the reporting period"
+      - name: period_instant
+        description: "Instant date for point-in-time facts (balance sheet)"
+      - name: filing_date
+        description: "Date the filing was submitted to SEC"
+      - name: source
+        description: "Origin of the fact (reported, derived_ytd, etc.)"
+      - name: ingested_at
+        description: "Timestamp when the record was last ingested"
+
   - name: fact_equities_ratios
     description: >
       API-facing model for financial ratios derived from EDGAR XBRL data.
