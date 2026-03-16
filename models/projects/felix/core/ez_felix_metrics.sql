@@ -46,6 +46,7 @@ SELECT
     , aggregated.perp_txns AS perp_txns
     , aggregated.perp_fees AS perp_fees
     -- Market Deployers earn 50% of the trading fees
+    , aggregated.perp_fees * 0.5 AS perp_revenue
     , aggregated.perp_fees * 0.5 AS revenue
     , aggregated.perp_volume AS perp_volume
     , aggregated.open_interest AS open_interest

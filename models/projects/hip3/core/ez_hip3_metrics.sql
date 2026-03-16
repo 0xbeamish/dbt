@@ -39,6 +39,7 @@ select
     , hip3_metrics.perp_txns
     , hip3_metrics.perp_dau
     , hip3_metrics.perp_fees
+    , hip3_metrics.perp_fees * 0.5 as perp_revenue
     , hip3_metrics.perp_volume
     , hip3_metrics.open_interest
 
