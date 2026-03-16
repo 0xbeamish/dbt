@@ -106,7 +106,7 @@ joined as (
             || coalesce(t.fiscal_period, '') || '|'
             || coalesce(t.statement_type, '') || '|'
             || coalesce(t.concept, '') || '|'
-            || coalesce(t.sort_path, '')
+            || coalesce(t.xbrl_sort_path, '')
         ) as statement_row_id,
 
         t.cik,
@@ -121,11 +121,14 @@ joined as (
         t.terse_label,
         t.depth,
         t.sort_path,
+        t.xbrl_sort_path,
         case
             when t.row_type = 'line_item' and f.numeric_value is null then 'line_item_missing'
             else t.row_type
         end as row_type,
         t.preferred_label_role,
+        t.is_total,
+        t.group_concept,
 
         f.numeric_value,
         f.value,

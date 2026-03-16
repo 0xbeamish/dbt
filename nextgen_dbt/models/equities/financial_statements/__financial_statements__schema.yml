@@ -104,15 +104,16 @@ models:
       fallback to latest 10-Q) defines the canonical tree structure, which is
       stamped onto all available periods via cross-join.
 
-      sort_path, label, depth, and other tree-structure columns are invariant
-      across periods for a given cik. accession_number refers to the reference
-      filing, not the period's own filing.
+      xbrl_sort_path, label, depth, and other tree-structure columns are invariant
+      across periods for a given cik. sort_path includes totals-first promotion
+      and may differ from xbrl_sort_path for promoted totals. accession_number
+      refers to the reference filing, not the period's own filing.
 
       Incremental runs only add new periods. Reference tree changes require
       --full-refresh.
     columns:
       - name: tree_row_id
-        description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)"
+        description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, xbrl_sort_path)"
         tests:
           - unique
           - not_null
@@ -127,7 +128,15 @@ models:
       - name: row_type
         description: "header, line_item, or derived_metric"
       - name: sort_path
-        description: "Lexicographic sort key for rendering order (invariant across periods)"
+        description: "Totals-first sort key for UI rendering. Promoted totals use .- prefix (Tier 1) or .-- prefix (Tier 2) to sort before children. ORDER BY this for display."
+      - name: xbrl_sort_path
+        description: "Original XBRL presentation order (totals after children). Preserved for traceability."
+      - name: is_total
+        description: "True if this line_item is a subtotal/total (detected via XBRL calculation linkbase)"
+        tests:
+          - not_null
+      - name: group_concept
+        description: "Concept of the curated section total this row rolls up to (for expand/collapse grouping). Null for items outside curated sections."
       - name: accession_number
         description: "Reference filing accession number (not the period's own filing)"
 
@@ -139,7 +148,7 @@ models:
       and ORDER BY sort_path for rendering.
     columns:
       - name: statement_row_id
-        description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)"
+        description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, xbrl_sort_path)"
         tests:
           - unique
           - not_null
@@ -166,7 +175,13 @@ models:
       - name: depth
         description: "Nesting depth in the presentation tree (0 = top-level)"
       - name: sort_path
-        description: "Lexicographic sort key for rendering order (zero-padded path)"
+        description: "Totals-first sort key for UI rendering. Promoted totals use .- prefix (Tier 1) or .-- prefix (Tier 2) to sort before children. ORDER BY this for display."
+      - name: xbrl_sort_path
+        description: "Original XBRL presentation order (totals after children). Preserved for traceability."
+      - name: is_total
+        description: "True if this line item is a subtotal/total row. Use with group_concept for expand/collapse UI."
+      - name: group_concept
+        description: "Concept of the curated section total this row rolls up to. Frontend groups children by matching group_concept to a total's concept."
       - name: row_type
         description: "Row classification: header, line_item, line_item_missing, or derived_metric"
       - name: preferred_label_role

@@ -23,13 +23,16 @@
       - Label resolution from raw_sec_xbrl_labels (preferred → standard fallback)
       - Derived metric injection (margins after anchor concepts)
       - row_type classification (header, line_item, derived_metric)
+      - Totals-first display: is_total, group_concept from calc linkbase
+      - sort_path reordering: Tier-1 totals use .- prefix, Tier-2 anchored to first Tier-1 child (.-- prefix)
+      - xbrl_sort_path preserves original XBRL presentation order for traceability
 
     Incremental: delete+insert by (cik, fiscal_year, fiscal_period).
     Incremental runs only add new periods. Reference tree changes
     require --full-refresh.
 
     Grain: one row per (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)
-    Note: sort_path, label, depth are invariant across periods for a given cik.
+    Note: sort_path, xbrl_sort_path, label, depth are invariant across periods for a given cik.
     accession_number refers to the reference filing, not the period's filing.
 
     Source: ref('silver_presentation_tree'), ref('gold_representative_filings'),
@@ -246,6 +249,189 @@ ref_tree as (
     from ebitda_injection
 ),
 
+/* Calculation linkbase: explicit total → component relationships */
+calc_relationships as (
+    select
+        accession_number,
+        role_uri,
+        total_concept,
+        component_concept
+    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_calculation_relationships') }}
+    where accession_number in (select distinct accession_number from ref_tree_raw)
+),
+
+/* is_total: any concept that has components summing into it (full linkbase) */
+calc_totals as (
+    select distinct accession_number, role_uri, total_concept
+    from calc_relationships
+),
+
+/* group_concept: curated list of major section totals with priority tiebreaker.
+   Tier 1 = most specific subtotals, Tier 2 = mid-level, Tier 3 = grand totals.
+   QUALIFY picks the most specific total when a component has multiple matches.
+   SYNC: curated list + priority CASE must match assert_calc_linkbase_no_component_fanout.sql */
+calc_groups as (
+    select accession_number, role_uri, component_concept, total_concept
+    from calc_relationships
+    where total_concept in (
+        'us-gaap:AssetsCurrent',
+        'us-gaap:AssetsNoncurrent',
+        'us-gaap:LiabilitiesCurrent',
+        'us-gaap:LiabilitiesNoncurrent',
+        'us-gaap:StockholdersEquity',
+        'us-gaap:Revenues',
+        'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax',
+        'us-gaap:OperatingExpenses',
+        'us-gaap:CostsAndExpenses',
+        'us-gaap:NetCashProvidedByUsedInOperatingActivities',
+        'us-gaap:NetCashProvidedByUsedInInvestingActivities',
+        'us-gaap:NetCashProvidedByUsedInFinancingActivities',
+        'us-gaap:Liabilities',
+        'us-gaap:Assets',
+        'us-gaap:LiabilitiesAndStockholdersEquity'
+    )
+    qualify row_number() over (
+        partition by accession_number, role_uri, component_concept
+        order by case total_concept
+            when 'us-gaap:AssetsCurrent' then 1
+            when 'us-gaap:AssetsNoncurrent' then 1
+            when 'us-gaap:LiabilitiesCurrent' then 1
+            when 'us-gaap:LiabilitiesNoncurrent' then 1
+            when 'us-gaap:StockholdersEquity' then 1
+            when 'us-gaap:Revenues' then 1
+            when 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax' then 1
+            when 'us-gaap:OperatingExpenses' then 1
+            when 'us-gaap:CostsAndExpenses' then 1
+            when 'us-gaap:NetCashProvidedByUsedInOperatingActivities' then 1
+            when 'us-gaap:NetCashProvidedByUsedInInvestingActivities' then 1
+            when 'us-gaap:NetCashProvidedByUsedInFinancingActivities' then 1
+            when 'us-gaap:Liabilities' then 2
+            when 'us-gaap:Assets' then 2
+            when 'us-gaap:LiabilitiesAndStockholdersEquity' then 3
+            else 4
+        end
+    ) = 1
+),
+
+/* Promotion tiers: which concepts get sort_path reordered and at what priority.
+   Tier 1 = leaf subtotals (promoted via .- prefix on last sort_path segment)
+   Tier 2 = mid-level BS totals (anchored to first Tier-1 child's position via .-- prefix)
+   SYNC: concept list is a subset of calc_groups above (excludes Tier 3) */
+promotion_tiers as (
+    select concept, tier
+    from (values
+        ('us-gaap:AssetsCurrent',                                          1),
+        ('us-gaap:AssetsNoncurrent',                                       1),
+        ('us-gaap:LiabilitiesCurrent',                                     1),
+        ('us-gaap:LiabilitiesNoncurrent',                                  1),
+        ('us-gaap:StockholdersEquity',                                     1),
+        ('us-gaap:Revenues',                                               1),
+        ('us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax',    1),
+        ('us-gaap:OperatingExpenses',                                      1),
+        ('us-gaap:CostsAndExpenses',                                       1),
+        ('us-gaap:NetCashProvidedByUsedInOperatingActivities',             1),
+        ('us-gaap:NetCashProvidedByUsedInInvestingActivities',             1),
+        ('us-gaap:NetCashProvidedByUsedInFinancingActivities',             1),
+        ('us-gaap:Assets',                                                 2),
+        ('us-gaap:Liabilities',                                            2)
+    ) as t(concept, tier)
+),
+
+/* Tier-1 promoted positions: prefix last sort_path segment with -
+   e.g. 001.002.006 → 001.002.-006 (sorts before 001.002.000) */
+tier1_promoted as (
+    select
+        t.accession_number,
+        t.role_uri,
+        t.concept,
+        regexp_replace(t.sort_path, '\\.([0-9]+)$', '.-\\1') as promoted_sort_path
+    from ref_tree t
+    inner join calc_groups cg_as_parent
+        on t.accession_number = cg_as_parent.accession_number
+        and t.role_uri = cg_as_parent.role_uri
+        and t.concept = cg_as_parent.total_concept
+    inner join promotion_tiers pt
+        on t.concept = pt.concept
+    where pt.tier = 1
+      and t.row_type = 'line_item'
+    qualify row_number() over (
+        partition by t.accession_number, t.role_uri, t.concept
+        order by t.sort_path
+    ) = 1
+),
+
+/* Tier-2 anchored positions: find min Tier-1 child's promoted sort_path,
+   replace .- with .-- so Tier-2 parent sorts before its Tier-1 children.
+   e.g. AssetsCurrent at 001.002.-003 → Assets at 001.002.--003 */
+tier2_anchors as (
+    select
+        cg.accession_number,
+        cg.role_uri,
+        cg.total_concept,
+        regexp_replace(min(t1.promoted_sort_path), '\\.-([0-9]+)$', '.--\\1') as promoted_sort_path
+    from calc_groups cg
+    inner join promotion_tiers pt
+        on cg.total_concept = pt.concept
+        and pt.tier = 2
+    inner join tier1_promoted t1
+        on cg.accession_number = t1.accession_number
+        and cg.role_uri = t1.role_uri
+        and cg.component_concept = t1.concept
+    group by 1, 2, 3
+),
+
+/* Enrich tree with totals-first display metadata from calculation linkbase.
+   calc_totals: concept IS a total (has components) → is_total = true
+   calc_groups: concept belongs to a curated section total → group_concept
+   tier1/tier2: promoted totals get reordered sort_path */
+ref_tree_enriched as (
+    select
+        t.cik, t.ticker, t.company_name,
+        t.accession_number, t.role_uri, t.statement_type, t.statement_description,
+        t.concept, t.parent_concept, t.label, t.terse_label,
+        t.depth, t.is_abstract, t.presentation_order,
+        t.preferred_label_role, t.ingested_at, t.row_type,
+        case
+            when t.row_type = 'line_item'
+             and ct.total_concept is not null
+            then true
+            else false
+        end as is_total,
+        /* A row can be both is_total=true AND have a non-null group_concept
+           (e.g. AssetsCurrent is a total with components, but also a component of Assets).
+           Both columns are independently correct. */
+        case
+            when t.row_type in ('line_item', 'derived_metric')
+            then cg.total_concept
+            else null
+        end as group_concept,
+        t.sort_path as xbrl_sort_path,
+        case
+            when t1.promoted_sort_path is not null
+            then t1.promoted_sort_path
+            when t2.promoted_sort_path is not null
+            then t2.promoted_sort_path
+            else t.sort_path
+        end as sort_path
+    from ref_tree t
+    left join calc_totals ct
+        on t.accession_number = ct.accession_number
+        and t.role_uri = ct.role_uri
+        and t.concept = ct.total_concept
+    left join calc_groups cg
+        on t.accession_number = cg.accession_number
+        and t.role_uri = cg.role_uri
+        and t.concept = cg.component_concept
+    left join tier1_promoted t1
+        on t.accession_number = t1.accession_number
+        and t.role_uri = t1.role_uri
+        and t.concept = t1.concept
+    left join tier2_anchors t2
+        on t.accession_number = t2.accession_number
+        and t.role_uri = t2.role_uri
+        and t.concept = t2.total_concept
+),
+
 /* All periods each company has filings for */
 available_periods as (
     select distinct cik, fiscal_year, fiscal_period
@@ -266,7 +452,7 @@ stamped as (
         p.fiscal_year,
         p.fiscal_period,
         t.*
-    from ref_tree t
+    from ref_tree_enriched t
     inner join available_periods p on t.cik = p.cik
 )
 
@@ -277,7 +463,7 @@ select
         || coalesce(fiscal_period, '') || '|'
         || coalesce(statement_type, '') || '|'
         || coalesce(concept, '') || '|'
-        || coalesce(sort_path, '')
+        || coalesce(xbrl_sort_path, '')
     ) as tree_row_id,
     cik,
     ticker,
@@ -294,8 +480,11 @@ select
     terse_label,
     depth,
     sort_path,
+    xbrl_sort_path,
     is_abstract,
     row_type,
+    is_total,
+    group_concept,
     preferred_label_role,
     ingested_at
 from stamped
