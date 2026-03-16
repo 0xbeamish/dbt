@@ -248,6 +248,8 @@ models:
         description: "Human-readable label (e.g. Gross Margin)"
       - name: numeric_value
         description: "Decimal ratio value (0.46 = 46%)"
+      - name: unit_ref
+        description: "XBRL unit reference (always 'pure' for ratios)"
       - name: period_start_date
         description: "Start date of the reporting period"
       - name: period_end_date

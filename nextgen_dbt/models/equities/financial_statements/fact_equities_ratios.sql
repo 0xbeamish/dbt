@@ -90,6 +90,7 @@ final as (
         concept,
         label,
         numeric_value,
+        unit_ref,
         period_start_date,
         period_end_date,
         source,
