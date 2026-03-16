@@ -1,0 +1,6 @@
+models:
+  - name: dim_all_externally_labeled_addresses
+    columns:
+      - name: address
+        tests:
+          - not_null

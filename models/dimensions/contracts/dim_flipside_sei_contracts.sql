@@ -13,3 +13,4 @@ select
     sub_category,
     last_updated
 from pc_dbt_db.prod.dim_flipside_sei_contracts
+where address is not null
