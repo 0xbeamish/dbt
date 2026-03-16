@@ -28,7 +28,15 @@ WITH
             date
             , SUM(borrows_usd) as outstanding_supply
             , SUM(supply_usd) as net_deposits
-            , net_deposits - outstanding_supply as tvl
+            -- Tokens with no deposits but active borrows (e.g. GHO, which is minted/borrowed
+            -- as a CDP stablecoin, not supplied by depositors) would produce negative TVL.
+            -- Floor these to 0 so they don't drag down the aggregate.
+            , SUM(
+                CASE
+                    WHEN coalesce(supply_usd, 0) <= 0 AND coalesce(borrows_usd, 0) > 0 THEN 0
+                    ELSE coalesce(supply_usd, 0) - coalesce(borrows_usd, 0)
+                END
+            ) as tvl
             , SUM(deposit_revenue) as supply_side_deposit_revenue
             , SUM(interest_rate_fees) as interest_rate_fees
             , SUM(reserve_factor_revenue) as reserve_factor_revenue

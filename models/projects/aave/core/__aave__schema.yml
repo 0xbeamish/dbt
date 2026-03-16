@@ -378,6 +378,58 @@ models:
           column_name: token
           description: "Ensures that the token column is not null for by_token tables"
           severity: error
+  - name: ez_aave_metrics_by_token_type
+    description: "This table stores metrics for the AAVE protocol broken down by token type (ETH, BTC, Stablecoins, RWA, GHO, Others)"
+    columns:
+      - *lending_deposits
+      - *lending_loans
+      - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token_type
+          description: "Ensures that the token_type column is not null for by_token_type tables"
+          severity: error
+  - name: ez_aave_metrics_by_version
+    description: "This table stores metrics for the AAVE protocol broken down by version (V2, V3, Horizon)"
+    columns:
+      - *lending_deposits
+      - *lending_loans
+      - name: net_interest_margin
+        description: "The ratio of reserve factor revenue to total interest rate fees, representing the protocol's net interest margin per version"
+      - *tvl
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 2 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: version
+          description: "Ensures that the version column is not null for by_version tables"
+          severity: error
   - name: ez_aave_metrics_by_chain
     description: "This table stores metrics for the AAVE protocol"
     columns:
