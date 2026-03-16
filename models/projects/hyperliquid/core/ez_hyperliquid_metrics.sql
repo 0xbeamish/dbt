@@ -25,9 +25,18 @@ with perp_volume_data as (
     group by date, chain
 )
 , hip3_data as (
-    select date, sum(volume) as perp_volume, sum(fees) as hip3_perp_fees
+    select
+        date,
+        sum(volume) as perp_volume,
+        sum(fees) as hip3_perp_fees,
+        sum(perp_txns) as hip3_perp_txns,
+        sum(open_interest) as hip3_open_interest
     from {{ ref("fact_hyperliquid_hip3_metrics") }}
     group by date
+)
+, hip3_dau_data as (
+    select date, native_only_dau, hip3_dau
+    from {{ ref("fact_hyperliquid_dau_breakdown") }}
 )
 , unique_traders_data as (
     select date, max(total_unique_traders) as unique_traders, chain
@@ -150,6 +159,7 @@ with perp_volume_data as (
     {{ custom_date_spine(ctes_list=[
             'perp_volume_data'
             , 'hip3_data'
+            , 'hip3_dau_data'
             , 'unique_traders_data'
             , 'daily_transactions_data'
             , 'fees_data'
@@ -195,6 +205,8 @@ select
     , perp_volume_data.perp_volume
     , hip3_data.perp_volume as hip3_perp_volume
     , perp_volume_data.perp_volume - coalesce(hip3_data.perp_volume, 0) as perp_volume_excluding_hip3
+    , coalesce(hip3_dau_data.native_only_dau, unique_traders_data.unique_traders, 0) as perp_dau_excluding_hip3
+    , coalesce(daily_transactions_data.trades, 0) - coalesce(hip3_data.hip3_perp_txns, 0) as perp_txns_excluding_hip3
     , spot_trading_volume_data.spot_trading_volume as spot_volume
     , chain_spot_volume_data.chain_spot_volume as chain_spot_volume
     , chain_spot_volume_data.chain_spot_volume_adjusted as chain_spot_volume_adjusted
@@ -211,6 +223,7 @@ select
     -- Fee Data
     , hip3_data.hip3_perp_fees as hip3_perp_fees
     , nullif(coalesce(fees_data.perp_fees, 0) + coalesce(hip3_data.hip3_perp_fees, 0), 0) as perp_fees
+    , nullif(coalesce(fees_data.perp_fees, 0), 0) as perp_fees_excluding_hip3
     , fees_data.spot_fees
     , auction_fees_data.auction_fees
     , hyperevm_data.hyperevm_burns_native * market_metrics.price as chain_fees -- A portion of HyperEVM fees are burned
@@ -246,6 +259,7 @@ select
 
     -- Bespoke Metrics
     , COALESCE(open_interest_data.open_interest, oi_and_funding_data.open_interest) as open_interest
+    , COALESCE(open_interest_data.open_interest, oi_and_funding_data.open_interest) - coalesce(hip3_data.hip3_open_interest, 0) as open_interest_excluding_hip3
     , new_users_data.new_users as new_users
     , revenue / dau as average_revenue_per_user
     , revenue / volume as take_rate
@@ -278,6 +292,7 @@ left join liquidation_data using(date)
 left join chain_spot_volume_data using(date)
 left join protocol_datahub_data using(date)
 left join hip3_data using(date)
+left join hip3_dau_data using(date)
 where true
 -- 7-day healing window: Hyperliquid's daily_trades_by_coin API can be delayed, causing NULL perp_txns
 {{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=7) }}
