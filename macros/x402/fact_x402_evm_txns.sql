@@ -239,15 +239,16 @@
 -- Compute the incremental date cutoff ONCE to avoid repeated subqueries
 -- ============================================================================
 WITH incremental_cutoff AS (
+    {% if var('backfill_date', none) %}
     SELECT
-        {% if var('backfill_date', none) %}
-            '{{ var("backfill_date") }}'::timestamp AS cutoff_ts,
-            '{{ var("backfill_date") }}'::date AS cutoff_date
-        {% else %}
-            DATEADD('day', -3, MAX(date)::timestamp) AS cutoff_ts,
-            DATEADD('day', -3, MAX(date)) AS cutoff_date
-        {% endif %}
+        '{{ var("backfill_date") }}'::timestamp AS cutoff_ts,
+        '{{ var("backfill_date") }}'::date AS cutoff_date
+    {% else %}
+    SELECT
+        DATEADD('day', -3, MAX(date)::timestamp) AS cutoff_ts,
+        DATEADD('day', -3, MAX(date)) AS cutoff_date
     FROM {{ this }}
+    {% endif %}
 )
 {% else %}
 -- Full refresh: use launch date as cutoff
