@@ -1,4 +1,9 @@
-{{ config(materialized="table", snowflake_warehouse="VENUS") }}
+{{ config(
+    materialized="incremental",
+    unique_key="date",
+    incremental_strategy="merge",
+    snowflake_warehouse="VENUS"
+) }}
 
 
 with venus_token_incentives as (
@@ -21,6 +26,9 @@ with venus_token_incentives as (
                 '0xf43966308d84af1ec3d58da914435282bb6272d5b4141349bf22588eb2054d25',
                 '0x6c4fe697bea7278c871d526395fa13e1d65dcde49d9008ee628f55f4250fd523'
                 )
+    {% if is_incremental() %}
+    AND tt.block_timestamp >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
     group by date
 )
 

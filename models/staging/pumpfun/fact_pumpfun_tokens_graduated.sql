@@ -1,6 +1,8 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["date", "mint_address"],
+        incremental_strategy="merge",
         snowflake_warehouse="PUMPFUN",
     )
 }}
@@ -14,3 +16,6 @@ FROM {{ source("SOLANA_FLIPSIDE", "fact_events") }} f,
 WHERE f.program_id = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
     AND instr.value:parsed:type::string IN ('burn')
     AND f.succeeded = TRUE
+    {% if is_incremental() %}
+    AND f.block_timestamp >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}

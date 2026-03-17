@@ -1,6 +1,8 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key="date",
+        incremental_strategy="merge",
         snowflake_warehouse="FOUR_MEME",
     )
 }}
@@ -43,6 +45,9 @@ native AS (
     FROM {{ source("BSC_FLIPSIDE", "ez_native_transfers") }}
     WHERE lower(to_address) IN (SELECT address FROM four_meme_fee_receivers)
         AND lower(from_address) IN (SELECT address FROM four_meme_factories)
+        {% if is_incremental() %}
+        AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+        {% endif %}
     GROUP BY 1, 2
 ),
 
@@ -55,6 +60,9 @@ erc20 AS (
     FROM {{ source("BSC_FLIPSIDE", "ez_token_transfers") }}
     WHERE lower(to_address) IN (SELECT address FROM four_meme_fee_receivers)
         AND lower(from_address) IN (SELECT address FROM four_meme_factories)
+        {% if is_incremental() %}
+        AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+        {% endif %}
     GROUP BY 1, 2
 ),
 

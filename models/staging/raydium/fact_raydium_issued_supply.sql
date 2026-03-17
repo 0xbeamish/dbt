@@ -1,35 +1,13 @@
 {{
     config(
         materialized="table",
-        unique_key="date",
         snowflake_warehouse="RAYDIUM",
     )
 }}
 
-WITH latest_per_day AS (
-  SELECT
-    BLOCK_TIMESTAMP::date AS date,
-    LOWER(ACCOUNT_ADDRESS) AS account_address,
-    BALANCE::float AS balance,
-    ROW_NUMBER() OVER (
-      PARTITION BY LOWER(ACCOUNT_ADDRESS), BLOCK_TIMESTAMP::date
-      ORDER BY BLOCK_TIMESTAMP DESC
-    ) AS rn
-  FROM {{ source("SOLANA_FLIPSIDE", "fact_token_balances") }}
-  WHERE LOWER(MINT) = LOWER('4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R')
-    AND LOWER(ACCOUNT_ADDRESS) IN (
-      LOWER('fArUAncZwVbMimiWv5cPUfFsapdLd8QMXZE4VXqFagR'), -- mining reserve
-      LOWER('DmKR61BQk5zJTNCK9rrt8fM8HrDH6DSdE3Rt7sXKoAKb') -- partnership
-    )
-),
-
-daily_balances AS (
-  SELECT
-    date,
-    account_address,
-    balance
-  FROM latest_per_day
-  WHERE rn = 1
+WITH daily_balances AS (
+  SELECT date, account_address, balance
+  FROM {{ ref('fact_raydium_issued_supply_balances') }}
 ),
 
 dates AS (
@@ -61,7 +39,7 @@ SELECT
   date,
   /* Issued Supply = 555,000,000 - uncreated - foundation */
   555000000
-    - COALESCE(uncreated_ff, 0)                 
+    - COALESCE(uncreated_ff, 0)
     - COALESCE(partnership_fund_ff, 0)
     AS issued_supply
 FROM forward_filled
