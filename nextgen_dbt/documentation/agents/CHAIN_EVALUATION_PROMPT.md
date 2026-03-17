@@ -154,10 +154,8 @@ nextgen_dbt/models/chains/evm/{reference_chain}/{provider}/
 
 ### 2.3 Review Provider-Specific Migration Guide
 
-**Read the appropriate guide** (do NOT copy entire guide into evaluation):
-- **Dune**: `nextgen_dbt/documentation/agents/DUNE_CHAIN_MIGRATION_GUIDE.md`
-- **Goldsky**: `nextgen_dbt/documentation/agents/GOLDSKY_CHAIN_MIGRATION_GUIDE.md`
-- **Flipside**: Use Ethereum implementation as reference (no separate guide)
+**Read the consolidated migration guide** (do NOT copy entire guide into evaluation):
+- **All providers**: `nextgen_dbt/documentation/agents/CHAIN_MIGRATION_GUIDE.md` (covers Dune, Flipside, Goldsky, and SonarX patterns)
 
 **Extract Key Patterns**:
 - Data format differences (hex formats, gas price units, timestamp timezones)

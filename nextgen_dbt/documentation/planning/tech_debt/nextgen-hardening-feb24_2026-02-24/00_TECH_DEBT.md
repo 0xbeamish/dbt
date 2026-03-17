@@ -66,16 +66,18 @@ Before the debt — areas the scan found clean:
 
 ## Prioritized Remediation Order
 
-| Phase | PR | Items Addressed | Risk | Effort | Parallel-Safe With |
-|-------|-----|----------------|------|--------|-------------------|
-| 1 | Config fixes + hardcoded ref migration | TD-01, TD-02, TD-03, TD-15 | Low | Small | Phase 6, 7, 8 |
-| 2 | Create `chain_assignment` macro | TD-08 | Low | Medium | Phase 6, 7, 8 |
-| 3 | Create row hash macros | TD-09 | Medium | Medium | Phase 6, 7, 8 |
-| 4 | Create provider-specific topic/gas macros | TD-10 | Low | Medium | Phase 6, 7, 8 |
-| 5 | RAW layer + Optimism config standardization | TD-06, TD-13 | Medium | Medium | Phase 6, 7, 8 |
-| 6 | Source freshness + unique key tests | TD-04, TD-05 | Low | Medium | Phase 1, 2, 3, 4, 5 |
-| 7 | Chain test expansion | TD-14 | Low | Medium | Phase 1, 2, 3, 4, 5 |
-| 8 | Pricing consolidation + cleanup | TD-12, TD-17, TD-18, TD-19 | High | Large | Must follow Phase 1 |
+> **Status as of 2026-03-16**: ~30% complete. Phases 1 (partial) and 7 (mostly) are done. Phases 2-6 and 8 are pending.
+
+| Phase | PR | Items Addressed | Risk | Effort | Status |
+|-------|-----|----------------|------|--------|--------|
+| 1 | Config fixes + hardcoded ref migration | TD-01, TD-02, TD-03, TD-15 | Low | Small | 🔧 IN PROGRESS (TD-01 done, TD-03 still has 2 hardcoded refs) |
+| 2 | Create `chain_assignment` macro | TD-08 | Low | Medium | 📋 PENDING |
+| 3 | Create row hash macros | TD-09 | Medium | Medium | 📋 PENDING |
+| 4 | Create provider-specific topic/gas macros | TD-10 | Low | Medium | 📋 PENDING |
+| 5 | RAW layer + Optimism config standardization | TD-06, TD-13 | Medium | Medium | 📋 PENDING |
+| 6 | Source freshness + unique key tests | TD-04, TD-05 | Low | Medium | 📋 PENDING (0 source freshness checks, unique tests minimal) |
+| 7 | Chain test expansion | TD-14 | Low | Medium | ✅ COMPLETED (compare_to_legacy tests across 27 chains) |
+| 8 | Pricing consolidation + cleanup | TD-12, TD-17, TD-18, TD-19 | High | Large | 📋 PENDING |
 
 ---
 

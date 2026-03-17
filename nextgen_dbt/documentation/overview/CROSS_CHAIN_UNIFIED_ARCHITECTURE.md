@@ -41,10 +41,9 @@ graph TD
         D_EVT[fact_evm_decoded_events<br/>UDF + dimension join]
     end
 
-    subgraph TRANSFERS["TRANSFER PIPELINE: Progressive Enrichment"]
-        T_STD[fact_evm_standardized_token_transfers<br/>Event normalization]
-        T_CLS[fact_evm_classified_token_transfers<br/>Address classification]
-        T_ENR[fact_evm_enriched_token_transfers<br/>Pricing enrichment]
+    subgraph TRANSFERS["TRANSFER PIPELINE"]
+        T_TOK[fact_evm_token_transfers<br/>ERC-20 transfers with pricing]
+        T_NAT[fact_evm_native_transfers<br/>Native token transfers]
     end
 
     subgraph COMBINED["COMBINED TRANSFERS"]
@@ -70,11 +69,10 @@ graph TD
     G_ABS_TRC --> U_TRC
 
     U_EVT --> D_EVT
-    D_EVT --> T_STD
-    T_STD --> T_CLS
-    T_CLS --> T_ENR
-    T_ENR --> C_ALL
-    U_TRC -.native transfers.-> C_ALL
+    D_EVT --> T_TOK
+    T_TOK --> C_ALL
+    U_TRC --> T_NAT
+    T_NAT --> C_ALL
 
     C_ALL --> B_CR
     C_ALL --> B_DB
@@ -142,28 +140,20 @@ where {{ build_chain_date_cte_filter(...) }}
 3. Chain auto-detected by `build_chain_date_cte_filter` (full load on first run)
 4. No changes to existing chains required
 
-### 3. Progressive Enrichment (3-Tier Transfer Pipeline)
+### 3. Transfer Pipeline
 
-**Tier 1: Standardized**
-- Event type normalization (Transfer/Issue/Redeem)
-- Mint/burn detection
-- Amount extraction
-- **Hash:** Upstream + standardization logic
-- **Volatility:** LOW (rarely changes)
+**Token Transfers** (`fact_evm_token_transfers`):
+- Extract Transfer events from decoded events
+- Join to pricing dimension for USD values
+- Token metadata enrichment (symbol, decimals)
+- **Hash:** Upstream + pricing enrichment
+- **Volatility:** HIGH (daily price updates)
 
-**Tier 2: Classified**
-- Address classification (treasury/bridge/reserve)
-- Transfer classification (mint/burn/bridge_flow/reserve_flow)
-- Supply impact flags
-- **Hash:** Tier 1 hash + classification
-- **Volatility:** MEDIUM (monthly dimension updates)
-
-**Tier 3: Enriched**
-- Pricing enrichment (daily token prices)
-- Token metadata (symbol, decimals)
-- Amount calculations (native, USD)
-- **Hash:** Tier 2 hash + pricing
-- **Volatility:** HIGH (daily updates)
+**Native Transfers** (`fact_evm_native_transfers`):
+- Extract native value transfers from traces
+- Include gas fee transfers
+- Native token pricing via chain metadata
+- **Volatility:** HIGH (daily price updates)
 
 ### 4. Bulk Processing Benefits
 
@@ -181,27 +171,20 @@ All chains processed together enables:
 ```
 Pricing dimension updated
   ↓
-enriched_token_transfers reprocessed (Tier 3 only)
+fact_evm_token_transfers reprocessed (pricing enrichment)
   ↓
 fact_evm_transfers reprocessed
   ↓
 credits/debits/balances reprocessed
-
-✅ standardized_token_transfers UNCHANGED
-✅ classified_token_transfers UNCHANGED
 ```
 
-### Classification Update (Monthly)
+### Protocol Contracts Update (Monthly)
 ```
 Protocol contracts dimension updated
   ↓
-classified_token_transfers reprocessed (Tier 2)
-  ↓
-enriched_token_transfers reprocessed (Tier 3)
+fact_evm_token_transfers reprocessed (classification)
   ↓
 fact_evm_transfers → balances reprocessed
-
-✅ standardized_token_transfers UNCHANGED
 ```
 
 ### New Chain Added (Horizontal Scaling)
@@ -219,10 +202,10 @@ fact_evm_transfers → balances reprocessed
 5. No changes to existing ethereum/kaia/abstract processing
 ```
 
-**Current chains:** 25 EVM chains across 3 providers (Goldsky, Flipside, Dune)
+**Current chains:** 29 EVM chains across 4 providers (Goldsky, Flipside, Dune, SonarX)
 **Cost per new chain:** Medallion pipeline + 1 UNION ALL line per unified model
 
-> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is currently `+enabled: false` in `dbt_project.yml` pending override column migration to `additional_chain_metadata`.
+> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is `+enabled: true` in `dbt_project.yml`. The Core layer (`models/core/evm/`) is currently `+enabled: false`.
 
 ---
 
@@ -266,9 +249,9 @@ where contract_address in (
 ## Related Documentation
 
 - **Medallion Architecture:** See `MEDALLION_ARCHITECTURE.md`
-- **Transfer Pipeline Details:** See `../analyses/transfers/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md`
-- **3-Tier Implementation:** See `../analyses/transfers/3_TIER_ARCHITECTURE_IMPLEMENTATION.md`
+- **Transfer Pipeline Details:** See `SCHEMA_REFERENCE.md` for Core layer table schemas
+- **Design Decisions:** See `DESIGN_DECISIONS.md` for architectural rationale
 
 ---
 
-**Last Updated:** 2026-01-12
+**Last Updated:** 2026-03-16

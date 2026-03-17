@@ -120,7 +120,7 @@ source_row_hash           VARCHAR
 
 ---
 
-### 2. Token Transfer Pipeline (standardized → classified → enriched)
+### 2. fact_evm_token_transfers
 
 **Unique Key:** `["transaction_hash", "event_index", "artemis_chain_id"]`
 
@@ -239,12 +239,12 @@ source_row_hash           VARCHAR
 
 **Schema:**
 ```sql
--- Same columns as fact_evm_classified_token_transfers and fact_evm_native_transfers
+-- Same columns as fact_evm_token_transfers and fact_evm_native_transfers
 -- Simple UNION ALL of both tables
 ```
 
 **Notes:**
-- `UNION ALL of fact_evm_classified_token_transfers and fact_evm_native_transfers`
+- `UNION ALL of fact_evm_token_transfers and fact_evm_native_transfers`
 - Both source tables must have identical schemas
 - `transfer_type` distinguishes 'token' vs 'native'
 - See DESIGN_DECISIONS.md for rationale on separate models vs unified approach

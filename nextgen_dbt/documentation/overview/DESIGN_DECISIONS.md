@@ -279,11 +279,12 @@ events_with_hash as (
 - **No Code Changes:** Adding new chains requires no filter updates (just UNION ALL)
 - **Chain Independence:** Each chain's filtering is evaluated independently
 
-**Production Validation** (25-chain, 3-provider pattern):
-- **Goldsky** (12 chains): abstract, berachain, celo, hyperevm, ink, linea, plasma, soneium, story, tempo, unichain, worldchain
-- **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis, optimism, polygon
+**Production Validation** (29-chain, 4-provider pattern):
+- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story, tempo, unichain, worldchain
+- **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis (disabled), optimism, polygon
 - **Dune** (5 chains): kaia, monad, sei, sonic, zksync
-- All 25 chains use identical Gold schemas despite different providers
+- **SonarX** (1 chain): tron
+- All 29 chains use identical Gold schemas despite different providers
 - All chains achieve 1% typical change rate (90-95% efficiency)
 
 ---
@@ -552,7 +553,7 @@ SELECT
 
 ### Production Validation
 
-**3 Providers, 25 Chains, Identical Schemas:**
+**4 Providers, 29 Chains, Identical Schemas:**
 
 | Chain (example) | Provider | L1/L2 | Gas Unit (Source) | Gas Unit (Bronze) | Gold Schema |
 |-------|----------|-------|-------------------|-------------------|-------------|
@@ -560,7 +561,7 @@ SELECT
 | **Kaia** | Dune | L1 | Wei (hex) | Wei (decimal) | Standard |
 | **Abstract** | Goldsky | L2 | Wei (string) | Wei (string) | Standard + l1_fee |
 
-**Key Finding**: Despite 3 different providers with different formats, all 25 chains produce bit-identical Gold schemas (except L2 fields which are NULL for L1 chains).
+**Key Finding**: Despite 4 different providers with different formats, all 29 chains produce bit-identical Gold schemas (except L2 fields which are NULL for L1 chains).
 
 ---
 
@@ -570,12 +571,10 @@ SELECT
 
 **Problem:** How should we model transfers given that token transfers and native transfers come from different sources with different pricing logic?
 
-**Solution:** Maintain separate models in a 3-tier pipeline:
-- `fact_evm_standardized_token_transfers` - Extracts and normalizes Transfer events
-- `fact_evm_classified_token_transfers` - Adds address classification (treasury/bridge/reserve)
-- `fact_evm_enriched_token_transfers` - Adds pricing enrichment (daily token prices)
+**Solution:** Maintain separate models for token and native transfers:
+- `fact_evm_token_transfers` - Extracts Transfer events, adds pricing enrichment
 - `fact_evm_native_transfers` - Extracts from traces + transactions (3 sources)
-- `fact_evm_transfers` - UNION ALL of enriched token + native transfers
+- `fact_evm_transfers` - UNION ALL of token + native transfers
 
 **Alternative Considered:**
 Single unified model with CASE statements to handle both transfer types in one query.

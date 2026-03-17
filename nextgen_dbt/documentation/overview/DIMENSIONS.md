@@ -114,7 +114,7 @@ where effective_start_ts <= '2024-01-01'
 - **Pricing**: Joins via `coingecko_id` for native token prices
 - **Filtering**: Uses `is_active` to exclude inactive chains
 
-**Production Examples** (22 EVM chains across 3 providers -- Goldsky, Flipside, Dune):
+**Production Examples** (29 EVM chains across 4 providers — Goldsky, Flipside, Dune, SonarX):
 
 | Chain | Provider | artemis_chain_id | native_token_symbol | coingecko_id | L1/L2 |
 |-------|----------|------------------|---------------------|--------------|-------|
@@ -735,5 +735,4 @@ having missing_days > 0
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) - Overall system architecture
 - PROCESS_FLOW.md - Data flow through layers (archived to `../archive/overview/PROCESS_FLOW.md`)
-- [EXTERNAL_DEPENDENCIES.md](../planning/EXTERNAL_DEPENDENCIES.md) - External dimension migration plan
-- [UNIQUE_KEY_FIXES_COMPLETED.md](../models/core/evm/agents/roadmaps/UNIQUE_KEY_FIXES_COMPLETED.md) - Unique key optimization details
+- [CHAIN_MIGRATION_GUIDE.md](../agents/CHAIN_MIGRATION_GUIDE.md) - Guide for adding new chains (includes dimension setup)

@@ -33,8 +33,9 @@ nextgen_dbt/
 │   │   │   ├── gnosis/            # Gnosis chain (L1, Flipside)
 │   │   │   ├── optimism/          # Optimism chain (L2, Flipside)
 │   │   │   ├── polygon/           # Polygon chain (L2, Flipside)
-│   │   │   ├── ...                # + 10 more chains (25 total)
-│   │   │   └── _all/              # EVM unified tables (currently +enabled: false)
+│   │   │   ├── tron/              # Tron chain (L1, SonarX)
+│   │   │   ├── ...                # + 13 more chains (29 total, 28 enabled)
+│   │   │   └── _all/              # EVM unified tables (+enabled: true)
 │   │   │       ├── fact_evm_blocks.sql
 │   │   │       ├── fact_evm_events.sql
 │   │   │       ├── fact_evm_transactions.sql
@@ -42,17 +43,18 @@ nextgen_dbt/
 │   │   ├── movevm/                # MoveVM chains (future, placeholder only)
 │   │   │   └── PLACEHOLDER.md
 │   │
-│   ├── core/                      # Core processed tables
+│   ├── core/                      # Core processed tables (currently +enabled: false)
 │   │   └── evm/                   # EVM-specific core tables
 │   │       ├── fact_evm_decoded_events.sql
-│   │       ├── fact_evm_standardized_token_transfers.sql
-│   │       ├── fact_evm_classified_token_transfers.sql
-│   │       ├── fact_evm_enriched_token_transfers.sql
+│   │       ├── fact_evm_token_transfers.sql
 │   │       ├── fact_evm_native_transfers.sql
 │   │       ├── fact_evm_transfers.sql
 │   │       ├── fact_evm_address_credits.sql
 │   │       ├── fact_evm_address_debits.sql
-│   │       └── agg_evm_address_balances.sql
+│   │       ├── agg_evm_address_balances.sql
+│   │       ├── vw_evm_labeled_address_balances.sql
+│   │       ├── vw_evm_token_transfers_asof.sql
+│   │       └── vw_evm_token_transfers_labeled.sql
 │   │
 │   └── dimensions/                # Shared dimension tables
 │       ├── chains/                # Chain metadata (SCD Type 2)
@@ -179,7 +181,7 @@ nextgen_dbt/
 ### Unified Layer (chains/{vm}/_all/)
 **Location:** `models/chains/{vm}/_all/`
 
-> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is currently `+enabled: false` in `dbt_project.yml` pending override column migration to `additional_chain_metadata`.
+> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is `+enabled: true` in `dbt_project.yml`. The Core layer (`models/core/evm/`) is currently `+enabled: false`.
 **Database/Schema:** `GOLD.{VM}` (e.g., `GOLD.EVM`)
 **Purpose:** Cross-chain union within a VM type
 
@@ -229,14 +231,15 @@ The `build_evm_union_all_sql` macro handles:
 
 **Models:**
 1. **fact_evm_decoded_events** - Event logs decoded via UDF, joined to `dim_events_silver`
-2. **fact_evm_enriched_token_transfers** - ERC-20 transfers with token metadata
-3. **fact_evm_standardized_token_transfers** - Standardized token transfer format
-4. **fact_evm_classified_token_transfers** - Token transfers with classification
-5. **fact_evm_native_transfers** - Native token transfers (from traces, transactions, gas fees)
-6. **fact_evm_transfers** - UNION of token + native transfers
-7. **fact_evm_address_credits** - Inbound transfers by address
-8. **fact_evm_address_debits** - Outbound transfers by address
-9. **agg_evm_address_balances** - Running balances via window functions
+2. **fact_evm_token_transfers** - ERC-20 token transfers with pricing
+3. **fact_evm_native_transfers** - Native token transfers (from traces, transactions, gas fees)
+4. **fact_evm_transfers** - UNION of token + native transfers
+5. **fact_evm_address_credits** - Inbound transfers by address
+6. **fact_evm_address_debits** - Outbound transfers by address
+7. **agg_evm_address_balances** - Running balances via window functions
+8. **vw_evm_labeled_address_balances** - Labeled balance view
+9. **vw_evm_token_transfers_asof** - Point-in-time token transfer view
+10. **vw_evm_token_transfers_labeled** - Labeled token transfer view
 
 **Key Features:**
 - ✅ **Two-stage filtering:** Upstream hash → Enrichment hash
@@ -341,10 +344,11 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 
 **Time estimate:** 2-4 hours
 
-**Proven Pattern:** Successfully implemented for 25 EVM chains across 3 providers:
-- **Goldsky** (12 chains): abstract, berachain, celo, hyperevm, ink, linea, plasma, soneium, story, tempo, unichain, worldchain
-- **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis, optimism, polygon
+**Proven Pattern:** Successfully implemented for 29 EVM chains across 4 providers (28 enabled, 1 disabled):
+- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story, tempo, unichain, worldchain
+- **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis (disabled), optimism, polygon
 - **Dune** (5 chains): kaia, monad, sei, sonic, zksync
+- **SonarX** (1 chain): tron
 
 **Steps:**
 1. Add chain to `seeds/chains_seed.csv`
@@ -393,7 +397,7 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 - Skips 90-95% of rows (unchanged records, 1% typical change rate)
 - Reduces merge key comparison overhead
 - Faster merges via smaller working sets
-- **Proven across 3 providers:** Flipside, Dune, Goldsky (25 EVM chains)
+- **Proven across 4 providers:** Flipside, Dune, Goldsky, SonarX (29 EVM chains)
 
 ### 3. Address Normalization
 - 3-5x faster joins (lowercase at Bronze)

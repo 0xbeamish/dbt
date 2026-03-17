@@ -121,8 +121,7 @@ Query the dimension table (replace `<chain>` with your chain name):
 ```sql
 select
     chain,
-            artemis_chain_id,
-    chain,
+    artemis_chain_id,
     vm_type,
     chain_id_format,
     chain_id_number,
@@ -181,7 +180,7 @@ chain_assignment as (
 - Check that seed file was saved correctly
 - Verify `dbt seed` ran without errors
 - Check that `dbt run` completed successfully
-- Query `BRONZE.CHAINS_METADATA.chains` to see if entry is there
+- Query `GOLD.CHAINS_METADATA.chains` to see if entry is there
 
 ### Multiple Rows with `is_current = true`
 

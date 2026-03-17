@@ -7,10 +7,10 @@
 
 ## 1. Background: The Unified EVM Pipeline
 
-Our dbt project processes 27+ EVM chains through a layered architecture:
+Our dbt project processes 29 EVM chains (28 enabled) through a layered architecture:
 
 ```
-per-chain Gold models (27)
+per-chain Gold models (28 enabled, 1 disabled)
         ↓
 fact_evm_events (_all layer — UNION ALL)
         ↓
@@ -27,7 +27,7 @@ The chain registry lives in `macros/config/evm_chains_config.sql`. Each chain de
 
 ## 2. The Bootstrap Problem
 
-Daily incrementals work great once a chain is established — a 3-day lookback window handles late-arriving data efficiently. The pain is the **initial load**: getting all 27 chains through all three layers for the first time.
+Daily incrementals work great once a chain is established — a 3-day lookback window handles late-arriving data efficiently. The pain is the **initial load**: getting all 28 chains through all three layers for the first time.
 
 Each chain needs to flow through:
 1. `fact_evm_events` — UNION ALL of all Gold models (delete+insert)
@@ -290,7 +290,7 @@ Each partition = one chain. Dagster UI shows per-chain status, retries, and hist
 
 | File | Role |
 |------|------|
-| `macros/config/evm_chains_config.sql` | Chain registry — 27 chains with enabled fact types |
+| `macros/config/evm_chains_config.sql` | Chain registry — 29 chains (28 enabled) with enabled fact types |
 | `macros/sql_operations/build_evm_union_all_sql.sql` | UNION ALL generator with chain filtering and new chain detection |
 | `macros/incremental/build_chain_date_pred_filter.sql` | DELETE predicate scoped by chain + date (for `_all` layer) |
 | `macros/incremental/build_chain_date_cte_filter.sql` | Source CTE filter with lookback window (for `_all` layer) |
