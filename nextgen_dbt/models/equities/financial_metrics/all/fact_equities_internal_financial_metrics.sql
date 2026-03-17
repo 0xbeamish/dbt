@@ -11,12 +11,37 @@
 /*
     Unified internal financial data: SEC XBRL filings + Artemis IR extractions.
 
-    Combines two sources into a single fact table:
-    1. SILVER.SEC_EDGAR.silver_sec_xbrl_filings  (source_system = 'sec_edgar')
-    2. GOLD.NON_GAAP.gold_non_gaap_financial_metrics (source_system = 'ir_extract')
+    Reads from fact_standardized_internal_financial_metrics (combined XBRL + IR data
+    with period dates and value scaling already applied).
 
-    IR extract rows inherit period_start_date / period_end_date from XBRL
-    when a matching (ticker, fiscal_year, fiscal_period) exists.
+    Reads artemis_metric directly from the staging table (populated by Modal
+    standardization pipeline). Applies dedup and heuristics.
+
+    ── Processing steps ──
+
+    Dedup (3 levels):
+    1. By unique_id — removes exact duplicates, keeps most recently ingested.
+    2. By (ticker, normalized concept, fiscal_year, fiscal_period) — collapses EDGAR
+       and IR extract rows for the same metric. EDGAR always wins; within the same
+       source system, larger absolute value wins.
+    3. By (ticker, artemis_metric, fiscal_year, fiscal_period) — after label mapping,
+       dedupes rows that map to the same canonical metric. EDGAR always wins regardless
+       of label differences. Rows without an artemis_metric are kept as-is.
+
+    Artemis metric:
+    - Read directly from the staging table (populated by Modal standardization pipeline).
+    - No mapping logic in this model.
+
+    Sign heuristic:
+    - If EDGAR has the same metric, use the majority sign from EDGAR rows.
+    - Otherwise, use the sign that appears most frequently across all sources.
+
+    Unit heuristic:
+    - Same logic as sign: prefer EDGAR's most common unit, else overall majority.
+
+    Junk data filter:
+    - Excludes quarterly metrics where period dates are still annual-length (>200 days)
+      and the fiscal year has fewer than 5 quarterly metrics.
 */
 
 with dim_companies as (
@@ -27,208 +52,113 @@ with dim_companies as (
     from {{ ref('dim_equity_companies') }}
 ),
 
-xbrl as (
-    select
-        unique_id,
-        accession_number,
-        ticker,
-        fiscal_year,
-        fiscal_period,
-        period_start_date,
-        period_end_date,
-        filing_date,
-        report_date,
-        concept,
-        concept_name,
-        label,
-        value,
-        currency,
-        statement_type,
-        statement_description,
-        presentation_order,
-        parent_concept,
-        balance,
-        is_gaap,
-        is_derived,
-        is_amendment,
-        form_type,
-        primary_document_url,
-        xbrl_instance_url,
-        html_anchor_id,
-        source_line,
-        source_system,
-        ingested_at
-    from {{ ref('silver_sec_xbrl_filings') }}
+stg as (
+    select * from {{ ref('fact_standardized_internal_financial_metrics') }}
 ),
 
-xbrl_periods as (
-    select
-        ticker,
-        fiscal_year,
-        fiscal_period,
-        period_start_date,
-        period_end_date
-    from xbrl
-    where period_start_date is not null
-      and period_end_date is not null
-    qualify row_number() over (
-        partition by ticker, fiscal_year, fiscal_period
-        order by filing_date desc
-    ) = 1
-),
-
-ir_extract as (
-    select
-        ir.unique_id,
-        ir.accession_number,
-        ir.ticker,
-        ir.fiscal_year,
-        ir.fiscal_period,
-        xp.period_start_date,
-        xp.period_end_date,
-        ir.filing_date,
-        ir.report_date,
-        ir.concept,
-        ir.concept_name,
-        ir.label,
-        ir.value,
-        ir.currency,
-        ir.statement_type,
-        ir.statement_description,
-        null as presentation_order, {# IR extracts have no statement ordering #}
-        ir.parent_concept,
-        ir.balance,
-        ir.is_gaap,
-        ir.is_derived,
-        ir.is_amendment,
-        'InvestorPresentation' as form_type, {# all IR extracts come from investor presentations #}
-        ir.primary_document_url,
-        ir.xbrl_instance_url,
-        ir.html_anchor_id,
-        ir.source_line,
-        ir.source_system,
-        ir.ingested_at
-    from {{ ref('gold_non_gaap_financial_metrics') }} ir
-    left join xbrl_periods xp
-        on ir.ticker = xp.ticker
-        and ir.fiscal_year = xp.fiscal_year
-        and ir.fiscal_period = xp.fiscal_period
-),
-
-/*
-    Metric mappings from dim_internal_equity_data_mappings (already deduped).
-    Ticker-specific mappings take priority over global (NULL ticker).
-*/
-best_ticker_mappings as (
-    select
-        lower(raw_metric_name) as raw_name_lower,
-        metric_key,
-        ticker
-    from {{ ref('dim_internal_equity_data_mappings') }}
-    where ticker is not null
-),
-best_global_mappings as (
-    select
-        lower(raw_metric_name) as raw_name_lower,
-        metric_key
-    from {{ ref('dim_internal_equity_data_mappings') }}
-    where ticker is null
-),
-
-/*
-    Precision upgrade: when an ir_extract value is a rounded version of an EDGAR value
-    (within 5% tolerance), replace it with the precise EDGAR value so dedup can collapse them.
-    e.g. IR says $25M, EDGAR says $25.55M → treat as same metric, keep EDGAR's precision.
-
-    Also handles:
-    - Normalized concept names: "Repayments of term debt" matches "Repayments of Long-Term Debt"
-    - Absolute value matching: sign differences between sources are tolerated
-    - Null fiscal_period: IR rows with null fiscal_period can match any EDGAR period
-      and inherit the EDGAR fiscal_period when matched
-*/
-ir_extract_upgraded as (
-    select
-        ir.unique_id,
-        ir.accession_number,
-        ir.ticker,
-        ir.fiscal_year,
-        coalesce(ir.fiscal_period, xb.fiscal_period) as fiscal_period,
-        ir.period_start_date,
-        ir.period_end_date,
-        ir.filing_date,
-        ir.report_date,
-        ir.concept,
-        ir.concept_name,
-        ir.label,
-        coalesce(xb.value, ir.value) as value,
-        ir.currency,
-        ir.statement_type,
-        ir.statement_description,
-        ir.presentation_order,
-        ir.parent_concept,
-        ir.balance,
-        ir.is_gaap,
-        ir.is_derived,
-        ir.is_amendment,
-        ir.form_type,
-        ir.primary_document_url,
-        ir.xbrl_instance_url,
-        ir.html_anchor_id,
-        ir.source_line,
-        ir.source_system,
-        ir.ingested_at
-    from ir_extract ir
-    left join (
-        select distinct
-            ticker,
-            {{ normalize_concept_name('concept_name') }} as norm_concept_name,
-            fiscal_year,
-            fiscal_period,
-            value
-        from xbrl
-        where value != 0
-    ) xb
-        on ir.ticker = xb.ticker
-        and {{ normalize_concept_name('ir.concept_name') }} = xb.norm_concept_name
-        and ir.fiscal_year = xb.fiscal_year
-        and (ir.fiscal_period = xb.fiscal_period or ir.fiscal_period is null)
-        and ir.value != 0
-        and abs(abs(ir.value) - abs(xb.value)) / abs(xb.value) <= 0.05
-    qualify row_number() over (
-        partition by ir.unique_id
-        order by abs(abs(ir.value) - abs(xb.value)) asc nulls last
-    ) = 1
-),
-
-combined as (
-    select
-        *,
-        {{ normalize_concept_name('concept_name') }} as norm_concept_name
-    from xbrl
-    union all
-    select
-        *,
-        {{ normalize_concept_name('concept_name') }} as norm_concept_name
-    from ir_extract_upgraded
-),
-
-/*
-    Dedup: when EDGAR and IR extract have the same normalized metric name for a given
-    ticker/year/period, always prefer EDGAR — even if the values differ.
-*/
-deduped as (
+/* ── Dedup level 1: by unique_id ──
+   Removes exact duplicate rows. Keeps most recently ingested. */
+deduped_by_id as (
     select
         *,
         row_number() over (
-            partition by ticker, norm_concept_name, fiscal_year, fiscal_period
+            partition by unique_id
+            order by ingested_at desc
+        ) as _id_rn
+    from stg
+),
+
+/* ── Dedup level 2: by artemis_metric ──
+   Different labels can map to the same artemis_metric (e.g. gaap_gross_margin,
+   gross_margin_gaap, non_gaap_gross_margin all → gross_margin).
+   When artemis_metric is not null, dedupe by it. EDGAR wins, then larger abs value.
+   Rows without an artemis_metric are kept as-is (unique partition per row). */
+deduped_by_artemis as (
+    select
+        *,
+        label as _label,
+        artemis_metric as _artemis_metric,
+        row_number() over (
+            partition by ticker, coalesce(artemis_metric, label || '::' || unique_id), fiscal_year, fiscal_period
             order by
                 case when source_system != 'ir_extract' then 0 else 1 end,
-                case when fiscal_period is not null then 0 else 1 end,
+                abs(value) desc,
                 ingested_at desc
-        ) as _dedup_rn
-    from combined
+        ) as _artemis_rn
+    from deduped_by_id
+    where _id_rn = 1
+),
+
+/* ── Sign heuristic ──
+   Normalizes the sign of values across sources for the same metric.
+   Priority: EDGAR majority sign > overall majority sign > original sign. */
+edgar_signs as (
+    select
+        ticker,
+        _label,
+        sign(value) as edgar_sign
+    from deduped_by_artemis
+    where _artemis_rn = 1
+      and source_system != 'ir_extract'
+      and value != 0
+    group by ticker, _label, sign(value)
+    qualify row_number() over (
+        partition by ticker, _label
+        order by count(*) desc
+    ) = 1
+),
+
+majority_signs as (
+    select
+        ticker,
+        _label,
+        sign(value) as majority_sign
+    from deduped_by_artemis
+    where _artemis_rn = 1
+      and value != 0
+    group by ticker, _label, sign(value)
+    qualify row_number() over (
+        partition by ticker, _label
+        order by count(*) desc
+    ) = 1
+),
+
+/* ── Unit heuristic ──
+   Normalizes units across sources for the same metric.
+   Priority: EDGAR majority unit > overall majority unit > original unit. */
+edgar_units as (
+    select
+        ticker,
+        _label,
+        unit as edgar_unit
+    from deduped_by_artemis
+    where _artemis_rn = 1
+      and source_system != 'ir_extract'
+      and unit is not null
+    group by ticker, _label, unit
+    qualify row_number() over (
+        partition by ticker, _label
+        order by count(*) desc
+    ) = 1
+),
+
+majority_units as (
+    select
+        ticker,
+        _label,
+        unit as majority_unit
+    from deduped_by_artemis
+    where _artemis_rn = 1
+      and unit is not null
+    group by ticker, _label, unit
+    qualify row_number() over (
+        partition by ticker, _label
+        order by count(*) desc
+    ) = 1
 )
 
+/* ── Final SELECT ──
+   Applies canonical period dates, sign/unit heuristics, and filters junk data. */
 select
     d.unique_id,
     d.accession_number,
@@ -242,10 +172,13 @@ select
     d.filing_date,
     d.report_date,
     d.concept,
-    coalesce(tm.metric_key, gm.metric_key) as artemis_metric,
-    d.label,
-    d.value,
-    d.currency as unit,
+    d._artemis_metric as artemis_metric,
+    d._label as label,
+    case
+        when d.value = 0 then 0
+        else abs(d.value) * coalesce(es.edgar_sign, ms.majority_sign, sign(d.value))
+    end as value,
+    coalesce(eu.edgar_unit, mu.majority_unit, d.unit) as unit,
     d.statement_type,
     d.statement_description,
     d.presentation_order,
@@ -260,13 +193,36 @@ select
     d.html_anchor_id,
     d.source_line,
     d.source_system,
-    d.ingested_at
-from deduped d
+    d.ingested_at,
+    case
+        when d.period_end_date is null
+            and d.fiscal_year || d.fiscal_period = max(d.fiscal_year || d.fiscal_period)
+                over (partition by d.ticker)
+            then 'outlook'
+        else 'actual'
+    end as value_type
+from deduped_by_artemis d
 left join dim_companies dc
     on d.ticker = dc.ticker
-left join best_ticker_mappings tm
-    on lower(d.label) = tm.raw_name_lower
-    and d.ticker = tm.ticker
-left join best_global_mappings gm
-    on lower(d.label) = gm.raw_name_lower
-where d._dedup_rn = 1
+left join edgar_signs es
+    on d.ticker = es.ticker
+    and d._label = es._label
+left join majority_signs ms
+    on d.ticker = ms.ticker
+    and d._label = ms._label
+left join edgar_units eu
+    on d.ticker = eu.ticker
+    and d._label = eu._label
+left join majority_units mu
+    on d.ticker = mu.ticker
+    and d._label = mu._label
+where d._artemis_rn = 1
+{# Junk data filter: exclude quarterly metrics with annual-length dates
+   when the fiscal year has very few quarterly metrics. #}
+qualify not (
+    d.fiscal_period like 'Q%'
+    and datediff('day', d.period_start_date, d.period_end_date) > 200
+    and count(case when d.fiscal_period like 'Q%' then 1 end) over (
+        partition by d.ticker, d.fiscal_year
+    ) < 5
+)

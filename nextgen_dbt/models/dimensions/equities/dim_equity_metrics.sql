@@ -12,10 +12,12 @@
     Gold Equity Metrics Dimension
 
     Canonical list of all equity metrics with their metadata.
-    This is the single source of truth for metric definitions.
+    Ticker column included for downstream use — populated by the Modal pipeline,
+    not by dbt.
 
     Schema:
     - metric_key: Artemis canonical metric identifier (snake_case)
+    - ticker: Equity ticker (populated externally by Modal pipeline)
     - metric_friendly_name: Human-readable display name
     - unit: Unit of measurement (currency, percentage, nominal)
     - description: Optional description of the metric
@@ -23,6 +25,7 @@
 
 select
     metric_key,
+    null::varchar as ticker,
     metric_friendly_name,
     unit,
     description

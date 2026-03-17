@@ -31,6 +31,12 @@ sources:
     schema: METRIC_RECONCILIATION
     tables:
       - name: METRIC_RECONCILIATION_RESULTS
+  - name: DLT_PRIVATE_COMPANY_EXTRACTION
+    description: "Private company financial metrics extracted by Artemis"
+    database: DLT_LANDING
+    schema: PRIVATE_COMPANY_EXTRACTION
+    tables:
+      - name: RAW_METRICS
   - name: ARTEMIS_MAPPINGS
     description: "Raw metric name to metric_key mapping registry seeded from all sources"
     database: DLT_LANDING

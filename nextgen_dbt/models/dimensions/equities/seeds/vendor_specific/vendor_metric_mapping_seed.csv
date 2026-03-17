@@ -172,7 +172,7 @@ commercial_cloud_gross_margin,gross margin - commercial cloud,visible_alpha,MSFT
 m365_copilot_revenue,revenue - microsoft 365 copilot,visible_alpha,MSFT
 m365_copilot_seats,seat - microsoft 365 copilot,visible_alpha,MSFT
 intelligent_cloud_operating_income,intelligent cloud - business segments - operating income,spglobal_capiq,MSFT
-capex,capital expenditures,visible_alpha,MSFT
+capex,capital expenditures,visible_alpha,
 copilot_revenue,revenue - microsoft 365 copilot,visible_alpha,MSFT
 comission_per_million,average transaction fee per million - transaction fees,visible_alpha,MKTX
 information_services_revenue,information services,visible_alpha,MKTX
@@ -408,9 +408,6 @@ change_in_accounts_payable,increase (decrease) in accounts payable,spglobal_capi
 cash_from_operations,cash from operations,spglobal_capiq,
 cash_from_operations,net cash from operating activities,spglobal_capiq,
 cash_from_operations,cash flows from operating activities,spglobal_capiq,
-capital_expenditure,capital expenditure,spglobal_capiq,
-capital_expenditure,capital expenditures,spglobal_capiq,
-capital_expenditure,purchases of property and equipment,spglobal_capiq,
 acquisitions,acquisitions,spglobal_capiq,
 acquisitions,acquisition of businesses,spglobal_capiq,
 cash_from_investing,cash from investing,spglobal_capiq,
@@ -439,7 +436,6 @@ income_before_tax,pretax_income,ir_extract,
 basic_shares_outstanding,basic_share_count,ir_extract,
 basic_eps,gaap_basic_eps,ir_extract,
 total_assets,total_asset,ir_extract,
-general_and_administrative_expenses,general_and_administrative_expense,ir_extract,
 cash_from_operations,operating_cash_flow,ir_extract,
 total_liabilities,total_liability,ir_extract,
 r_and_d_expenses,research_and_development_expense,ir_extract,
