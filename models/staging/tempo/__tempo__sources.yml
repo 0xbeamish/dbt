@@ -1,0 +1,13 @@
+sources:
+  - name: GOLD_TEMPO
+    schema: TEMPO
+    database: GOLD
+    tables:
+      - name: FACT_TRANSACTIONS
+      - name: FACT_BLOCKS
+      - name: FACT_EVENTS
+  - name: BRONZE_TEMPO
+    schema: TEMPO
+    database: BRONZE
+    tables:
+      - name: FACT_TIP20_TRANSFERS
