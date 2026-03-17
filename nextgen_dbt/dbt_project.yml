@@ -582,7 +582,7 @@ models:
         # Warehouse sizing: SMALL/XL (all <10B). Warehouses exist. Needs Dagster job + schedule.
         # Gnosis via Flipside — Source: GNOSIS_FLIPSIDE (8B traces, 7.2B events, 342M txns, 45M blocks).
         gnosis:
-          +enabled: true
+          +enabled: false
           +group: gnosis
           flipside:
             raw:

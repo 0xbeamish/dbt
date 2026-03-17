@@ -24,9 +24,13 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
+        tests:
+          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
+        tests:
+          - not_null
       # Block Metrics (2)
       - name: transaction_count
         description: "Number of transactions included in the block (renamed from tx_count)"
@@ -136,9 +140,13 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
+        tests:
+          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
+        tests:
+          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
@@ -235,9 +243,13 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
+        tests:
+          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
+        tests:
+          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
@@ -332,9 +344,13 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
+        tests:
+          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
+        tests:
+          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
