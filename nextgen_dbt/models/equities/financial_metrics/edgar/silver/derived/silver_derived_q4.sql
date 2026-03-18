@@ -148,7 +148,13 @@ pivoted as (
         max(case when fiscal_period = 'FY' then unit_ref end) as fy_unit_ref,
         max(case when fiscal_period = 'FY' then decimals end) as fy_decimals,
         max(case when fiscal_period = 'FY' then dimensions end) as fy_dimensions,
-        max(case when fiscal_period = 'FY' then ingested_at end) as fy_ingested_at
+        max(case when fiscal_period = 'FY' then ingested_at end) as fy_ingested_at,
+
+        {# -- Stability flags for derivation gate -- #}
+        max(case when fiscal_period = 'Q1' then case when is_unstable then 1 else 0 end end) as q1_unstable,
+        max(case when fiscal_period = 'Q2' then case when is_unstable then 1 else 0 end end) as q2_unstable,
+        max(case when fiscal_period = 'Q3' then case when is_unstable then 1 else 0 end end) as q3_unstable,
+        max(case when fiscal_period = 'FY' then case when is_unstable then 1 else 0 end end) as fy_unstable
 
     from components
     where fiscal_period in ('Q1', 'Q2', 'Q3', 'Q4', 'FY')
@@ -168,6 +174,14 @@ derive_flow as (
       and q2_value is not null
       and q3_value is not null
       and q4_exists is null
+      {# -- Stability gate: block when inputs have mixed instability.
+           All-unstable (=4) is allowed because if all inputs changed together,
+           the new values likely reflect the same restated scope (e.g., post-spinoff),
+           so the subtraction remains coherent. -- #}
+      and (
+          coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0) = 0
+          or coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0) = 4
+      )
 ),
 
 {# -- Derive Q4 for waso class: 4*FY - Q1 - Q2 - Q3 -- #}
@@ -183,6 +197,14 @@ derive_waso as (
       and q2_value is not null
       and q3_value is not null
       and q4_exists is null
+      {# -- Stability gate: block when inputs have mixed instability.
+           All-unstable (=4) is allowed because if all inputs changed together,
+           the new values likely reflect the same restated scope (e.g., post-spinoff),
+           so the subtraction remains coherent. -- #}
+      and (
+          coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0) = 0
+          or coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0) = 4
+      )
 ),
 
 {# -- Derive Q4 for point_in_time class: copy FY value -- #}
@@ -195,6 +217,8 @@ derive_point_in_time as (
     where fy_derivation_class = 'point_in_time'
       and fy_value is not null
       and q4_exists is null
+      {# -- Stability gate: point_in_time only uses FY -- #}
+      and coalesce(fy_unstable, 0) = 0
 ),
 
 {# -- Union all three derivation classes -- #}
@@ -228,6 +252,7 @@ final as (
         null::varchar as primary_document_url,
 
         concept,
+        null::varchar as reference_tree_concept,
         concept_name,
         fy_label as label,
         fy_terse_label as terse_label,
@@ -270,6 +295,15 @@ final as (
         null::integer as source_line,
         null::varchar as source_file,
         fy_ingested_at as ingested_at,
+
+        {# -- Derived rows inherit worst-case instability from inputs.
+             point_in_time: gate already filtered fy_unstable > 0, so always false here.
+             flow/waso: gate ensures either all stable (=0) or all unstable (=4),
+             so this flags rows where all inputs were coherently restated. -- #}
+        case
+            when derived_class = 'point_in_time' then false
+            else (coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0)) > 0
+        end as is_unstable,
 
         'derived_q4' as source
 

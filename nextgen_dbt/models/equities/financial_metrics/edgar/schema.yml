@@ -104,6 +104,13 @@ models:
         description: Filing-independent dimension identity. MD5 hash of sorted axis=member pairs, or 'undimensioned' for facts without dimensions.
         tests:
           - not_null
+      - name: is_unstable
+        description: >
+          TRUE when this fact's value changed between its two most recent filings.
+          Stable by default — FALSE when only one filing exists or when the latest
+          two filings agree. Derivation models use this to gate input coherence.
+        tests:
+          - not_null
 
   - name: silver_derived_ytd
     description: |

@@ -15,8 +15,8 @@
     Silver base layer: SEC EDGAR XBRL Facts
 
     Enriches stg_facts with presentation context, fiscal period classification,
-    currency extraction, and derivation_class. All facts preserved — no filters.
-    Downstream derivation models (YTD, Q4) filter and operate on this base.
+    currency extraction, derivation_class, and dimension_key. All facts preserved
+    — no filters. Downstream derivation models (YTD, Q4) filter and operate on this base.
 
     Grain: one row per (accession_number, concept, context_ref, role_uri)
     Dedup: within-filing only — collapses presentation parent fan-out to lowest
@@ -244,7 +244,17 @@ classified as (
                 and unit_ref not ilike '%pure%'
             then 'flow'
             else null
-        end as derivation_class
+        end as derivation_class,
+
+        {# -- Dimension key: stable hash of dimensional attributes for cross-filing matching.
+              Computed here so downstream models (dedup, stability, derivation) can use it. -- #}
+        case
+            when dimensions is null or array_size(dimensions) = 0
+            then 'undimensioned'
+            else md5(array_to_string(array_sort(
+                transform(dimensions, d -> d:axis::string || '=' || d:member::string)
+            ), '|'))
+        end as dimension_key
 
     from with_periods
 ),
@@ -298,6 +308,7 @@ final as (
         statement_description,
 
         dimensions,
+        dimension_key,
         derivation_class,
         html_anchor_id,
         source_line,

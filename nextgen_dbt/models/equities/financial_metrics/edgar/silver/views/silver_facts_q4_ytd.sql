@@ -36,6 +36,7 @@
     fiscal_year_end,
     primary_document_url,
     concept,
+    reference_tree_concept,
     concept_name,
     label,
     terse_label,
@@ -61,6 +62,7 @@
     source_line,
     source_file,
     ingested_at,
+    is_unstable,
     source
 {% endset %}
 

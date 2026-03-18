@@ -165,6 +165,7 @@ final as (
         null::varchar as primary_document_url,
 
         derived_concept as concept,
+        null::varchar as reference_tree_concept,
         derived_concept_name as concept_name,
         derived_label as label,
         derived_terse_label as terse_label,
@@ -192,6 +193,7 @@ final as (
         null::integer as source_line,
         null::varchar as source_file,
         ingested_at,
+        false as is_unstable,
 
         'derived_eps' as source
 

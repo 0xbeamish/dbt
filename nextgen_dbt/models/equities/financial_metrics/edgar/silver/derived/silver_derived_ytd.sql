@@ -107,6 +107,11 @@ pivoted as (
         max(case when fiscal_period = 'YTD_Q2' then numeric_value end) as ytd_q2_value,
         max(case when fiscal_period = 'YTD_Q3' then numeric_value end) as ytd_q3_value,
 
+        {# -- Stability flags for derivation gate -- #}
+        max(case when fiscal_period = 'Q1' then case when is_unstable then 1 else 0 end end) as q1_unstable,
+        max(case when fiscal_period = 'YTD_Q2' then case when is_unstable then 1 else 0 end end) as ytd_q2_unstable,
+        max(case when fiscal_period = 'YTD_Q3' then case when is_unstable then 1 else 0 end end) as ytd_q3_unstable,
+
         {# -- Period dates for deriving start/end -- #}
         max(case when fiscal_period = 'Q1' then period_end_date end) as q1_period_end_date,
         max(case when fiscal_period = 'YTD_Q2' then period_end_date end) as ytd_q2_period_end_date,
@@ -160,11 +165,14 @@ derive_q2 as (
         ytd_q2_unit_ref as unit_ref,
         ytd_q2_decimals as decimals,
         ytd_q2_dimensions as dimensions,
-        ytd_q2_ingested_at as ingested_at
+        ytd_q2_ingested_at as ingested_at,
+        case when coalesce(q1_unstable, 0) + coalesce(ytd_q2_unstable, 0) > 0 then true else false end as is_unstable
     from pivoted
     where q1_value is not null
       and ytd_q2_value is not null
       and q2_exists is null
+      {# -- Stability gate: block when inputs have mixed instability -- #}
+      and coalesce(q1_unstable, 0) + coalesce(ytd_q2_unstable, 0) in (0, 2)
 ),
 
 {# -- Derive Q3 standalone where ready and not already reported -- #}
@@ -190,11 +198,14 @@ derive_q3 as (
         ytd_q3_unit_ref as unit_ref,
         ytd_q3_decimals as decimals,
         ytd_q3_dimensions as dimensions,
-        ytd_q3_ingested_at as ingested_at
+        ytd_q3_ingested_at as ingested_at,
+        case when coalesce(ytd_q2_unstable, 0) + coalesce(ytd_q3_unstable, 0) > 0 then true else false end as is_unstable
     from pivoted
     where ytd_q2_value is not null
       and ytd_q3_value is not null
       and q3_exists is null
+      {# -- Stability gate: block when inputs have mixed instability -- #}
+      and coalesce(ytd_q2_unstable, 0) + coalesce(ytd_q3_unstable, 0) in (0, 2)
 ),
 
 {# -- Union Q2 and Q3 derived rows -- #}
@@ -226,6 +237,7 @@ final as (
         null::varchar as primary_document_url,
 
         concept,
+        null::varchar as reference_tree_concept,
         concept_name,
         label,
         terse_label,
@@ -253,6 +265,7 @@ final as (
         null::integer as source_line,
         null::varchar as source_file,
         ingested_at,
+        is_unstable,
 
         'derived_ytd' as source
 
