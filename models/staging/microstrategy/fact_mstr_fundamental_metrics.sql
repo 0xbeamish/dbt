@@ -43,7 +43,7 @@ with datadump_data as (
         coalesce(s.latest_cash, d.datadump_cash) as latest_cash,
         coalesce(s.strk_convert_shares, d.datadump_strk_shares_converted) as strk_shares_converted
     from datadump_data d
-    left join scraper_data s on d.report_date = s.report_date
+    full outer join scraper_data s on d.report_date = s.report_date
 )
 , share_price_volume as (
     {{get_equity_data_with_latest('MSTR')}}

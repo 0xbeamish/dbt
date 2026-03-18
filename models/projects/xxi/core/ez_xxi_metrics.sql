@@ -31,6 +31,7 @@ select
     , eq_num_of_tokens
     , eq_num_of_shares
     , share_price
+    , share_price as price
     , eq_token_price
     , eq_share_volume
     , eq_historical_volatility

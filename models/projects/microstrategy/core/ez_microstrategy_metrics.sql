@@ -37,10 +37,12 @@ strf_data as (
 select
     date
     , share_price
+    , share_price as price
     , eq_num_of_tokens
     , eq_nav
     , eq_share_volume
     , coalesce(eq_convertible_debt, 0) + coalesce(eq_non_convertible_debt, 0) as eq_debt
+    , eq_ev
     , eq_market_cap
     , coalesce((coalesce(eq_convertible_debt, 0) + coalesce(eq_non_convertible_debt, 0)) / nullif(eq_nav, 0), 0) as eq_debt_by_nav
     , eq_m_nav
