@@ -3,7 +3,7 @@
         materialized="incremental",
         unique_key="unique_id",
         database="RESULTS",
-        schema="core",
+        schema="EZ_METRICS",
         snowflake_warehouse="STABLECOIN_V2_LG_2",
         on_schema_change="append_new_columns",
         cluster_by=["date", "artemis_application_id"],
