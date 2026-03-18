@@ -27,6 +27,7 @@ select
 from {{ ref('fact_x402_all_txns') }}
 where 1=1
     {% if is_incremental() %}
-        AND date >= (select max(date) from {{ this }})
+        {# Reprocess last 3 days to catch upstream self-healing corrections #}
+        AND date >= (select max(date) - interval '3 days' from {{ this }})
     {% endif %}
 group by 1, 2, 3, 4, 5, 6, 7, 8

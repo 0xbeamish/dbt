@@ -91,8 +91,8 @@ WITH categories AS (
                     -- Backfill from specified date
                     AND date >= '{{ var("backfill_date") }}'::DATE
                 {% else %}
-                    -- Reprocess previous 5 days to catch late-arriving data
-                    AND date >= DATEADD('day', -5, CURRENT_DATE())
+                    -- Reprocess previous 3 days to catch late-arriving data
+                    AND date >= DATEADD('day', -3, CURRENT_DATE())
                 {% endif %}
             {% endif %}
             {# If chain is in backfill_chains, no date filter = full refresh for this chain #}
@@ -231,8 +231,8 @@ SELECT
                     -- Backfill from specified date
                     AND date >= '{{ var("backfill_date") }}'::DATE
                 {% else %}
-                    -- Reprocess previous 5 days to catch late-arriving data
-                    AND date >= DATEADD('day', -5, CURRENT_DATE())
+                    -- Reprocess previous 3 days to catch late-arriving data
+                    AND date >= DATEADD('day', -3, CURRENT_DATE())
                 {% endif %}
             {% endif %}
             {# If chain is in backfill_chains, no date filter = full refresh for this chain #}
@@ -372,8 +372,8 @@ SELECT
                     -- Backfill from specified date
                     AND date >= '{{ var("backfill_date") }}'::DATE
                 {% else %}
-                    -- Reprocess previous 5 days to catch late-arriving data
-                    AND date >= DATEADD('day', -5, CURRENT_DATE())
+                    -- Reprocess previous 3 days to catch late-arriving data
+                    AND date >= DATEADD('day', -3, CURRENT_DATE())
                 {% endif %}
             {% endif %}
             {# If chain is in backfill_chains, no date filter = full refresh for this chain #}
@@ -516,7 +516,7 @@ SELECT
                 {% if var('backfill_date', none) %}
                     AND date >= '{{ var("backfill_date") }}'::DATE
                 {% else %}
-                    AND date >= DATEADD('day', -5, CURRENT_DATE())
+                    AND date >= DATEADD('day', -3, CURRENT_DATE())
                 {% endif %}
             {% endif %}
         {% endif %}
@@ -655,7 +655,7 @@ SELECT
                 {% if var('backfill_date', none) %}
                     AND date >= '{{ var("backfill_date") }}'::DATE
                 {% else %}
-                    AND date >= DATEADD('day', -5, CURRENT_DATE())
+                    AND date >= DATEADD('day', -3, CURRENT_DATE())
                 {% endif %}
             {% endif %}
         {% endif %}
@@ -794,7 +794,7 @@ SELECT
                 {% if var('backfill_date', none) %}
                     AND date >= '{{ var("backfill_date") }}'::DATE
                 {% else %}
-                    AND date >= DATEADD('day', -5, CURRENT_DATE())
+                    AND date >= DATEADD('day', -3, CURRENT_DATE())
                 {% endif %}
             {% endif %}
         {% endif %}
@@ -933,7 +933,7 @@ SELECT
                 {% if var('backfill_date', none) %}
                     AND date >= '{{ var("backfill_date") }}'::DATE
                 {% else %}
-                    AND date >= DATEADD('day', -5, CURRENT_DATE())
+                    AND date >= DATEADD('day', -3, CURRENT_DATE())
                 {% endif %}
             {% endif %}
         {% endif %}
