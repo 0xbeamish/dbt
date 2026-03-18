@@ -9,28 +9,19 @@
 }}
 
 /*
-    Unified internal financial data: SEC XBRL filings + Artemis IR extractions.
+    Unified internal financial data: XBRL + IR extractions + private company.
 
-    Reads from fact_standardized_internal_financial_metrics (combined XBRL + IR data
-    with period dates and value scaling already applied).
-
-    Reads artemis_metric directly from the staging table (populated by Modal
-    standardization pipeline). Applies dedup and heuristics.
+    Reads from the Modal-standardized landing table, which contains
+    XBRL + IR extract + private company data with artemis_metric mappings
+    already applied.
 
     ── Processing steps ──
 
-    Dedup (3 levels):
+    Dedup (2 levels):
     1. By unique_id — removes exact duplicates, keeps most recently ingested.
-    2. By (ticker, normalized concept, fiscal_year, fiscal_period) — collapses EDGAR
-       and IR extract rows for the same metric. EDGAR always wins; within the same
-       source system, larger absolute value wins.
-    3. By (ticker, artemis_metric, fiscal_year, fiscal_period) — after label mapping,
+    2. By (ticker, artemis_metric, fiscal_year, fiscal_period) — after label mapping,
        dedupes rows that map to the same canonical metric. EDGAR always wins regardless
        of label differences. Rows without an artemis_metric are kept as-is.
-
-    Artemis metric:
-    - Read directly from the staging table (populated by Modal standardization pipeline).
-    - No mapping logic in this model.
 
     Sign heuristic:
     - If EDGAR has the same metric, use the majority sign from EDGAR rows.
@@ -42,6 +33,8 @@
     Junk data filter:
     - Excludes quarterly metrics where period dates are still annual-length (>200 days)
       and the fiscal year has fewer than 5 quarterly metrics.
+
+    Source: DLT_LANDING.METRIC_STANDARDIZATION.FINANCIAL_METRICS_POST_STANDARDIZATION
 */
 
 with dim_companies as (
@@ -53,7 +46,7 @@ with dim_companies as (
 ),
 
 stg as (
-    select * from {{ ref('fact_standardized_internal_financial_metrics') }}
+    select * from {{ source('DLT_METRIC_STANDARDIZATION', 'FINANCIAL_METRICS_POST_STANDARDIZATION') }}
 ),
 
 /* ── Dedup level 1: by unique_id ──
@@ -158,13 +151,13 @@ majority_units as (
 )
 
 /* ── Final SELECT ──
-   Applies canonical period dates, sign/unit heuristics, and filters junk data. */
+   Applies sign/unit heuristics, company enrichment, value_type, and filters junk data. */
 select
     d.unique_id,
     d.accession_number,
-    dc.cik,
+    coalesce(d.cik, dc.cik) as cik,
     d.ticker,
-    dc.company_name,
+    coalesce(d.company_name, dc.company_name) as company_name,
     d.fiscal_year,
     d.fiscal_period,
     d.period_start_date,

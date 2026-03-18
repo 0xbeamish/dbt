@@ -25,7 +25,9 @@ with xbrl as (
     select
         unique_id,
         accession_number,
+        cik,
         ticker,
+        company_name,
         fiscal_year,
         fiscal_period,
         period_start_date,
@@ -35,30 +37,32 @@ with xbrl as (
         concept,
         concept_name,
         label,
-        value,
-        currency,
-        statement_type,
-        statement_description,
-        presentation_order,
-        parent_concept,
-        balance,
-        is_gaap,
-        is_derived,
-        is_amendment,
-        form_type,
+        numeric_value as value,
+        is_numeric,
+        unit_ref as currency,
+        period_type,
+        null::varchar as statement_type,
+        null::varchar as statement_description,
+        null::float as presentation_order,
+        null::varchar as parent_concept,
+        null::varchar as balance,
+        null::boolean as is_gaap,
+        null::boolean as is_derived,
+        null::boolean as is_amendment,
+        'edgar_' || form_type as form_type,
         primary_document_url,
-        xbrl_instance_url,
+        null::varchar as xbrl_instance_url,
         html_anchor_id,
         source_line,
-        source_system,
+        'sec_edgar' as source_system,
         ingested_at
-    from {{ ref('silver_sec_xbrl_filings') }}
+    from {{ ref('silver_facts_final') }}
 ),
 
 /*
     Canonical period dates per (ticker, fiscal_year, fiscal_period).
     Prefers durations closest to ~95 days for quarters, ~365 days for annual.
-    Excludes point-in-time rows (start = end).
+    Excludes point-in-time rows (period_type = 'instant').
 */
 xbrl_periods_raw as (
     select
@@ -68,9 +72,9 @@ xbrl_periods_raw as (
         period_start_date,
         period_end_date
     from xbrl
-    where period_start_date is not null
+    where period_type = 'duration'
+      and period_start_date is not null
       and period_end_date is not null
-      and period_start_date != period_end_date
     qualify row_number() over (
         partition by ticker, fiscal_year, fiscal_period
         order by
@@ -244,7 +248,7 @@ ir_extract_upgraded as (
 ),
 
 /*
-    Fix point-in-time XBRL dates: balance sheet items report start = end (instant).
+    Fix point-in-time XBRL dates: balance sheet items report period_type = 'instant'.
     Replace these with the canonical period dates so all metrics in a quarter share
     the same date range.
 */
@@ -252,16 +256,18 @@ xbrl_dated as (
     select
         x.unique_id,
         x.accession_number,
+        x.cik,
         x.ticker,
+        x.company_name,
         x.fiscal_year,
         x.fiscal_period,
         case
-            when x.period_start_date = x.period_end_date
+            when x.period_type = 'instant'
             then coalesce(xp.period_start_date, x.period_start_date)
             else x.period_start_date
         end as period_start_date,
         case
-            when x.period_start_date = x.period_end_date
+            when x.period_type = 'instant'
             then coalesce(xp.period_end_date, x.period_end_date)
             else x.period_end_date
         end as period_end_date,
@@ -271,7 +277,9 @@ xbrl_dated as (
         x.concept_name,
         x.label,
         x.value,
+        x.is_numeric,
         x.currency,
+        x.period_type,
         x.statement_type,
         x.statement_description,
         x.presentation_order,
@@ -297,9 +305,9 @@ xbrl_dated as (
 select
     unique_id,
     accession_number,
-    null::integer as cik,
+    cik,
     ticker,
-    null::varchar as company_name,
+    company_name,
     fiscal_year,
     fiscal_period,
     period_start_date,
@@ -310,7 +318,9 @@ select
     null::varchar as artemis_metric,
     label,
     value,
+    is_numeric,
     currency as unit,
+    period_type,
     statement_type,
     statement_description,
     presentation_order,
@@ -349,7 +359,9 @@ select
     null::varchar as artemis_metric,
     label,
     value,
+    null::boolean as is_numeric,
     currency as unit,
+    null::varchar as period_type,
     statement_type,
     statement_description,
     presentation_order,
@@ -388,7 +400,9 @@ select
     null::varchar as artemis_metric,
     label,
     value,
+    null::boolean as is_numeric,
     currency as unit,
+    null::varchar as period_type,
     statement_type,
     statement_description,
     presentation_order,

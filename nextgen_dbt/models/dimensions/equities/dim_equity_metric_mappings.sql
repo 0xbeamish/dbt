@@ -1,6 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="merge",
+        unique_key="mapping_id",
+        on_schema_change="append_new_columns",
         database="GOLD",
         schema="EQUITIES",
         tags=["nextgen_equities", "ai_agent_enabled"],
@@ -43,6 +46,7 @@ deduped as (
 )
 
 select
+    md5(lower(d.original_metric_name) || '||' || d.metric_key || '||' || coalesce(d.ticker, '')) as mapping_id,
     d.original_metric_name,
     d.metric_key,
     gem.metric_friendly_name,

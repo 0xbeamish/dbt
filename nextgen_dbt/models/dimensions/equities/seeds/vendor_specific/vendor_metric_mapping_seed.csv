@@ -1,26 +1,26 @@
 metric_key,original_metric_name,source,company_ticker
-total_revenues,total revenues,spglobal_capiq,
-total_revenues,total revenue,spglobal_capiq,
-total_revenues_pct_chg,total revenues %chg,spglobal_capiq,
-total_revenues_pct_chg,total revenues % chg,spglobal_capiq,
-total_revenues_pct_chg,total revenue %chg,spglobal_capiq,
-total_revenues_pct_chg,revenue growth,spglobal_capiq,
-cost_of_sales,cost of sales,spglobal_capiq,
-cost_of_sales,cost of goods sold,spglobal_capiq,
-cost_of_sales,cost of goods sold total,spglobal_capiq,
-cost_of_sales,cost of revenue,spglobal_capiq,
-cost_of_sales,cogs,spglobal_capiq,
+total_revenue,total revenues,spglobal_capiq,
+total_revenue,total revenue,spglobal_capiq,
+total_revenue_pct_chg,total revenues %chg,spglobal_capiq,
+total_revenue_pct_chg,total revenues % chg,spglobal_capiq,
+total_revenue_pct_chg,total revenue %chg,spglobal_capiq,
+total_revenue_pct_chg,revenue growth,spglobal_capiq,
+cost_of_goods_sold,cost of sales,spglobal_capiq,
+cost_of_goods_sold,cost of goods sold,spglobal_capiq,
+cost_of_goods_sold,cost of goods sold total,spglobal_capiq,
+cost_of_goods_sold,cost of revenue,spglobal_capiq,
+cost_of_goods_sold,cogs,spglobal_capiq,
 gross_profit,gross profit,spglobal_capiq,
 gross_profit,gross income,spglobal_capiq,
 gross_profit_margin,gross profit margin,spglobal_capiq,
 gross_profit_margin,gross margin,spglobal_capiq,
-sga_expenses,selling general & administrative expenses,spglobal_capiq,
-sga_expenses,selling general and administrative expenses,spglobal_capiq,
-sga_expenses,selling general & admin expenses total,spglobal_capiq,
-sga_expenses,selling general & admin expenses,spglobal_capiq,
-sga_expenses,sg&a,spglobal_capiq,
-sga_expenses,sg&a expenses,spglobal_capiq,
-sga_expenses,sga,spglobal_capiq,
+selling_general_and_admin_expenses,selling general & administrative expenses,spglobal_capiq,
+selling_general_and_admin_expenses,selling general and administrative expenses,spglobal_capiq,
+selling_general_and_admin_expenses,selling general & admin expenses total,spglobal_capiq,
+selling_general_and_admin_expenses,selling general & admin expenses,spglobal_capiq,
+selling_general_and_admin_expenses,sg&a,spglobal_capiq,
+selling_general_and_admin_expenses,sg&a expenses,spglobal_capiq,
+selling_general_and_admin_expenses,sga,spglobal_capiq,
 rd_expenses,research & development expenses,spglobal_capiq,
 rd_expenses,research and development expenses,spglobal_capiq,
 rd_expenses,research & development,spglobal_capiq,
@@ -142,7 +142,7 @@ servicing_portfolio_upb,ending servicing portfolio balance,visible_alpha,RKT
 purchase_market_share,rocket market share,visible_alpha,RKT
 tpv_branded,tpv - branded,visible_alpha,PYPL
 tpv_venmo,tpv - venmo,visible_alpha,PYPL
-total_tpv,total payment volume (tpv),visible_alpha,PYPL
+total_payment_volume,total payment volume (tpv),visible_alpha,PYPL
 transaction_margin_pct,transaction margin,visible_alpha,PYPL
 active_accounts_consumer,active customer accounts - consumer,visible_alpha,PYPL
 active_accounts_merchant,active customer accounts - merchant,visible_alpha,PYPL
@@ -158,7 +158,7 @@ compute_revenue,revenue - compute,visible_alpha,NVDA
 active_customers,active customers,visible_alpha,NU
 credit_portfolio_interest_earning,interest earning portfolio (iep),visible_alpha,NU
 efficiency_ratio,efficiency ratio,visible_alpha,NU
-subscription_related_revenue,subscription related revenue,visible_alpha,NDAQ
+subscription_revenue,subscription related revenue,visible_alpha,NDAQ
 market_data,market data,visible_alpha,NDAQ
 technology_solutions_revenue,technology solutions - business segments - revenue,spglobal_capiq,NDAQ
 financial_technology_revenue,financial technology - business segments - revenue,spglobal_capiq,NDAQ
@@ -174,11 +174,11 @@ m365_copilot_seats,seat - microsoft 365 copilot,visible_alpha,MSFT
 intelligent_cloud_operating_income,intelligent cloud - business segments - operating income,spglobal_capiq,MSFT
 capex,capital expenditures,visible_alpha,
 copilot_revenue,revenue - microsoft 365 copilot,visible_alpha,MSFT
-comission_per_million,average transaction fee per million - transaction fees,visible_alpha,MKTX
+commission_per_million,average transaction fee per million - transaction fees,visible_alpha,MKTX
 information_services_revenue,information services,visible_alpha,MKTX
 free_cash_flow,free cash flow,visible_alpha,MKTX
 gmv,gmv,visible_alpha,MELI
-tpv,tpv,visible_alpha,MELI
+total_payment_volume,total_payment_volume,visible_alpha,MELI
 credit_portfolio,credit portfolio,visible_alpha,MELI
 commerce_take_rate,take rate - commerce,visible_alpha,MELI
 fintech_take_rate,fintech take rate,visible_alpha,MELI
@@ -223,7 +223,7 @@ assets_on_platform,assets on platform,visible_alpha,GEMI
 staking_aum,staking balance,visible_alpha,GEMI
 trading_volume,total volume,visible_alpha,FRGE
 net_take_rate,net take rate,visible_alpha,FRGE
-custody_assets,assets under custody,visible_alpha,FRGE
+auc,assets under custody,visible_alpha,FRGE
 placement_fees,placement fees,visible_alpha,FRGE
 total_revenue,total revenues,spglobal_capiq,FRGE
 funded_accounts,funded accounts,visible_alpha,ETOR
@@ -249,7 +249,7 @@ consumer_loan_volume,consumer loan marketplace - volume,visible_alpha,FIGR
 branded_volume,figure branded - volume,visible_alpha,FIGR
 average_take_rate,average take rate,visible_alpha,FIGR
 partner_volume,partner branded - volume,visible_alpha,FIGR
-active_members,active members (m#),visible_alpha,CHYM
+active_customers,active members (m#),visible_alpha,CHYM
 total_revenue_platform,total revenue - platform,visible_alpha,CHYM
 total_purchase_volume_payment,total purchase volume - payment,visible_alpha,CHYM
 take_rate,take rate - payment,visible_alpha,CHYM
@@ -272,7 +272,7 @@ revenue_per_contract,revenue per contract - options,visible_alpha,CBOE
 total_volume_index_options,total volume - index options,visible_alpha,CBOE
 gmv,gmv,visible_alpha,AFRM
 rltc,revenue less transaction costs,visible_alpha,AFRM
-active_consumers,active consumers,visible_alpha,AFRM
+active_customers,active consumers,visible_alpha,AFRM
 transactions_per_consumer,transaction per active consumer,visible_alpha,AFRM
 take_rate,take rate,visible_alpha,AFRM
 processed_volume,total processed volume,visible_alpha,ADYEY
@@ -294,7 +294,7 @@ gross_profit,gross profit,visible_alpha,LSE
 operating_ebitda,ebitda - operating,visible_alpha,LSE
 total_future_revenue,total future revenue,visible_alpha,ICE
 net_cash_equities_options,"cash equities & options, net",visible_alpha,ICE
-total_revenues_less_transaction_expenses_exchanges,total revenues less transaction expenses - exchanges,visible_alpha,ICE
+total_revenue_less_transaction_expenses_exchanges,total revenues less transaction expenses - exchanges,visible_alpha,ICE
 total_revenue_fids,total revenue - fids,visible_alpha,ICE
 total_mortgage_technology_revenues,total mortgage technology revenues,visible_alpha,ICE
 total_revenue,total revenue,visible_alpha,CME

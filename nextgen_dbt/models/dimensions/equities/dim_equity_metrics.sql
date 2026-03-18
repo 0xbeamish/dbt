@@ -1,6 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="merge",
+        unique_key="metric_key",
+        on_schema_change="append_new_columns",
         database="GOLD",
         schema="EQUITIES",
         tags=["nextgen_equities", "ai_agent_enabled"],
