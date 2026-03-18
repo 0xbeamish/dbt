@@ -43,3 +43,9 @@ sources:
     schema: ARTEMIS_MAPPINGS
     tables:
       - name: INTERNAL_EQUITY_DATA_MAPPINGS
+  - name: EQUITIES_ESTIMATE_METRIC_MAPPING
+    description: "Mapping from estimate metric names to canonical artemis_metric identifiers"
+    database: DLT_LANDING
+    schema: EQUITIES_ESTIMATE_METRIC_MAPPING
+    tables:
+      - name: EQUITIES_ESTIMATE_METRIC_MAPPING

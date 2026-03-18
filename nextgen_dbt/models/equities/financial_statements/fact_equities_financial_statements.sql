@@ -98,6 +98,22 @@ facts_deduped as (
     ) = 1
 ),
 
+/* Distinct concept → artemis_metric mapping from internal financial metrics.
+   Qualify ensures 1:1 mapping per concept to prevent row fan-out. */
+metric_labels as (
+    select
+        lower(concept) as concept_lower,
+        artemis_metric,
+        count(*) as freq
+    from {{ ref('fact_equities_internal_financial_metrics') }}
+    where artemis_metric is not null
+    group by 1, 2
+    qualify row_number() over (
+        partition by concept_lower
+        order by freq desc
+    ) = 1
+),
+
 joined as (
     select
         md5(
@@ -146,6 +162,8 @@ joined as (
         f.filing_date,
         f.report_date,
 
+        ml.artemis_metric,
+
         greatest(t.ingested_at, coalesce(f.ingested_at, t.ingested_at)) as ingested_at
 
     from tree t
@@ -154,6 +172,8 @@ joined as (
         and t.concept = f.concept
         and t.fiscal_year = f.fiscal_year
         and t.fiscal_period = f.fiscal_period
+    left join metric_labels ml
+        on lower(t.concept) = ml.concept_lower
 )
 
 select * from joined
