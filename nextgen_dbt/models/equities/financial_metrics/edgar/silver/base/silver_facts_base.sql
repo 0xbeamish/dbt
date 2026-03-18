@@ -26,7 +26,8 @@
       - period_end_date: XBRL exclusive end date adjusted to inclusive (-1 day) for duration periods
       - fiscal_ref_date: instant periods with day=1 adjusted back one day
 
-    Sources: ref('stg_facts'), ref('stg_presentation')
+    Sources: ref('stg_facts'), ref('stg_presentation'),
+             source('EDGAR_SEEDS', 'EDGAR_SEED_CONCEPT_ALIASES')
 #}
 
 with stg_facts as (
@@ -46,6 +47,14 @@ stg_presentation as (
     {% if is_incremental() %}
     where accession_number in (select distinct accession_number from stg_facts)
     {% endif %}
+),
+
+{# -- Concept aliases: maps orphan concepts to reference tree concepts.
+     This is a static seed — changes to the seed table require --full-refresh
+     to backfill existing facts. Incremental runs only process new ingestions. -- #}
+concept_aliases as (
+    select cik, orphan_concept, reference_concept
+    from {{ source('EDGAR_SEEDS', 'EDGAR_SEED_CONCEPT_ALIASES') }}
 ),
 
 {# -- Join facts to presentation context.
@@ -93,12 +102,17 @@ with_presentation as (
         p.parent_concept,
         p.presentation_order,
         p.category,
-        p.statement_description
+        p.statement_description,
+
+        coalesce(a.reference_concept, f.concept) as reference_tree_concept
 
     from stg_facts f
     left join stg_presentation p
         on f.accession_number = p.accession_number
         and f.concept = p.child_concept
+    left join concept_aliases a
+        on f.cik = a.cik
+        and f.concept = a.orphan_concept
 ),
 
 {# -- Fiscal period classification.
@@ -255,6 +269,7 @@ final as (
         primary_document_url,
 
         concept,
+        reference_tree_concept,
         concept_name,
         context_ref,
         label,

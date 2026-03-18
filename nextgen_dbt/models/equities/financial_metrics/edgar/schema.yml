@@ -72,6 +72,11 @@ models:
         description: XBRL context reference — identifies the entity, period, and dimensional qualifiers for this fact. Filing-local identifier.
         tests:
           - not_null
+      - name: reference_tree_concept
+        description: >
+          Canonical concept name for tree matching. Equals reference_concept from
+          the alias seed when an alias exists, otherwise falls back to concept.
+          Requires --full-refresh to backfill if the seed table is updated.
       - name: fiscal_year
         description: Derived fiscal year from period dates + fiscal_year_end. Null fiscal_year indicates broken source data.
         tests:
