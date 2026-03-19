@@ -50,6 +50,7 @@ with dim_companies as (
         cik,
         company_name
     from {{ ref('dim_equity_companies') }}
+    where price_only = false
 ),
 
 stg as (
