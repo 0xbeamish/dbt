@@ -12,10 +12,12 @@
 }}
 
 /*
-    Consolidated metric name mappings from vendor seeds.
+    Consolidated metric name mappings from vendor seeds + Modal pipeline.
 
     Maps original vendor metric names to canonical Artemis metric keys
-    with friendly names and units.
+    with friendly names and units. Unions:
+      1. vendor_metric_mapping_seed — hand-curated vendor mappings
+      2. UNIVERSE_EQUITY_MAPPINGS — Modal pipeline mappings
 */
 
 with vendor_mappings as (
@@ -27,13 +29,30 @@ with vendor_mappings as (
     from {{ ref('vendor_metric_mapping_seed') }}
 ),
 
+modal_mappings as (
+    select
+        original_metric_name,
+        metric_key,
+        mapping_source,
+        ticker
+    from {{ source('DLT_METRIC_STANDARDIZATION', 'UNIVERSE_EQUITY_MAPPINGS') }}
+    where original_metric_name is not null
+      and metric_key is not null
+),
+
+all_mappings as (
+    select * from vendor_mappings
+    union all
+    select * from modal_mappings
+),
+
 deduped as (
     select
         original_metric_name,
         metric_key,
         mapping_source,
         ticker
-    from vendor_mappings
+    from all_mappings
     qualify row_number() over (
         partition by lower(original_metric_name), metric_key, coalesce(ticker, '')
         order by

@@ -14,6 +14,8 @@ sources:
     tables:
       - name: metric_identities
       - name: FINANCIAL_METRICS_POST_STANDARDIZATION
+      - name: UNIVERSE_EQUITY_METRICS
+      - name: UNIVERSE_EQUITY_MAPPINGS
   - name: SILVER_SEC_EDGAR
     description: "Silver SEC EDGAR XBRL filings from Cybersyn"
     database: SILVER

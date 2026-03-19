@@ -25,6 +25,7 @@ with latest_dates as (
     from {{ source('DLT_FINANCIAL_EXTRACTION', 'financial_metrics') }}
     where ticker not in ('UNKNOWN', 'Unknown')
       and ticker not like 'EQ-%'
+      and source_pipeline = 'financial_metric_extractor'
     group by ticker, document_name
 ),
 
@@ -37,6 +38,7 @@ source_raw as (
         and m.extraction_timestamp::date = ld.latest_date
     where m.ticker not in ('UNKNOWN', 'Unknown')
       and m.ticker not like 'EQ-%'
+      and m.source_pipeline = 'financial_metric_extractor'
 ),
 
 {# For duplicate extractions of the same metric+value+document+page,
@@ -52,6 +54,7 @@ majority_scales as (
     from {{ source('DLT_FINANCIAL_EXTRACTION', 'financial_metrics') }}
     where ticker not in ('UNKNOWN', 'Unknown')
       and ticker not like 'EQ-%'
+      and source_pipeline = 'financial_metric_extractor'
     group by metric_name_raw, value, document_name, source_page, scale
     qualify row_number() over (
         partition by metric_name_raw, value, document_name, source_page

@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         incremental_strategy="merge",
-        unique_key="metric_key",
+        unique_key=["metric_key", "ticker"],
         on_schema_change="append_new_columns",
         database="GOLD",
         schema="EQUITIES",
@@ -33,3 +33,14 @@ select
     unit,
     description
 from {{ ref('artemis_equity_metrics_seed') }}
+
+union all
+
+select
+    metric_key,
+    ticker,
+    metric_friendly_name,
+    unit,
+    description
+from {{ source('DLT_METRIC_STANDARDIZATION', 'UNIVERSE_EQUITY_METRICS') }}
+where ticker is not null

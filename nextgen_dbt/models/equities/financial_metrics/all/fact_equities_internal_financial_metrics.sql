@@ -185,9 +185,9 @@ majority_units as (
 select
     d.unique_id,
     d.accession_number,
-    coalesce(d.cik, dc.cik) as cik,
+    coalesce(dc.cik, d.cik) as cik,
     d.ticker,
-    coalesce(d.company_name, dc.company_name) as company_name,
+    coalesce(dc.company_name, d.company_name) as company_name,
     d.fiscal_year,
     d.fiscal_period,
     d.period_start_date,
