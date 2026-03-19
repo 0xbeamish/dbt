@@ -1,0 +1,65 @@
+version: 2
+
+sources:
+  - name: TEMPO_BRONZE
+    database: BRONZE
+    schema: TEMPO
+    description: "Tempo chain bronze-layer tables (from nextgen_dbt Goldsky pipeline)"
+    tables:
+      - name: FACT_TRANSACTIONS
+        description: "Bronze Tempo transactions (all types, with tx_type, from/to, value, fees)"
+      - name: FACT_TIP20_TRANSFERS
+        description: "Bronze TIP-20 token transfers (sender, recipient, amount in additional_chain_metadata)"
+      - name: FACT_EVENTS
+        description: "Bronze Tempo event logs (topic_0..3, data, contract_address)"
+
+models:
+  - name: fact_mpp_txns
+    description: "MPP charge transactions identified by TransferWithMemo events on TIP-20 contracts, with fraud detection"
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null
+          - unique
+      - name: block_date
+        tests:
+          - not_null
+      - name: payer
+        tests:
+          - not_null
+      - name: amount_usd
+        description: "Payment amount in USD (TIP-20 raw amount / 1e6, 6 decimal stablecoin)"
+
+  - name: fact_mpp_sessions
+    description: "MPP session events from TempoStreamChannel escrow contract (0x33b901018174DDabE4841042ab76ba85D4e24f25)"
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null
+      - name: event_index
+        tests:
+          - not_null
+      - name: block_date
+        tests:
+          - not_null
+      - name: event_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['channel_opened', 'settled', 'channel_closed', 'close_requested']
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['transaction_hash', 'event_index']
+
+  - name: fact_mpp_funded_pairs
+    description: "Server-funded-payer detection for fraud flagging. 14-day rolling window, pruned via post_hook."
+    columns:
+      - name: server_address
+        tests:
+          - not_null
+      - name: payer_address
+        tests:
+          - not_null
+      - name: funding_date
+        tests:
+          - not_null
