@@ -135,7 +135,8 @@ pivoted as (
         max(case when fiscal_period = 'YTD_Q2' then dimensions end) as ytd_q2_dimensions,
         max(case when fiscal_period = 'YTD_Q3' then dimensions end) as ytd_q3_dimensions,
         max(case when fiscal_period = 'YTD_Q2' then ingested_at end) as ytd_q2_ingested_at,
-        max(case when fiscal_period = 'YTD_Q3' then ingested_at end) as ytd_q3_ingested_at
+        max(case when fiscal_period = 'YTD_Q3' then ingested_at end) as ytd_q3_ingested_at,
+        max(reference_tree_concept) as reference_tree_concept
 
     from components
     where fiscal_period in ('Q1', 'Q2', 'Q3', 'YTD_Q2', 'YTD_Q3')
@@ -151,6 +152,7 @@ derive_q2 as (
         fiscal_year,
         currency,
         dimension_key,
+        reference_tree_concept,
         'Q2' as fiscal_period,
         2 as fiscal_quarter_number,
         ytd_q2_value - q1_value as numeric_value,
@@ -184,6 +186,7 @@ derive_q3 as (
         fiscal_year,
         currency,
         dimension_key,
+        reference_tree_concept,
         'Q3' as fiscal_period,
         3 as fiscal_quarter_number,
         ytd_q3_value - ytd_q2_value as numeric_value,
@@ -237,7 +240,7 @@ final as (
         null::varchar as primary_document_url,
 
         concept,
-        null::varchar as reference_tree_concept,
+        reference_tree_concept,
         concept_name,
         label,
         terse_label,

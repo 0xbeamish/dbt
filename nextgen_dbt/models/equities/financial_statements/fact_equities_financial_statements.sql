@@ -85,13 +85,13 @@ all_facts as (
 ),
 {% endif %}
 
-/* Dedup facts: one row per (cik, concept, fiscal_year, fiscal_period)
-   to handle multi-currency edge cases. Prefer USD. */
+/* Dedup facts: one row per (cik, reference_tree_concept, fiscal_year, fiscal_period)
+   to handle multi-currency edge cases and alias collisions. Prefer USD. */
 facts_deduped as (
     select *
     from all_facts
     qualify row_number() over (
-        partition by cik, concept, fiscal_year, fiscal_period
+        partition by cik, reference_tree_concept, fiscal_year, fiscal_period
         order by
             case when currency = 'USD' then 0 else 1 end,
             filing_date desc
@@ -169,7 +169,7 @@ joined as (
     from tree t
     left join facts_deduped f
         on t.cik = f.cik
-        and t.concept = f.concept
+        and t.concept = f.reference_tree_concept
         and t.fiscal_year = f.fiscal_year
         and t.fiscal_period = f.fiscal_period
     left join metric_labels ml

@@ -154,7 +154,9 @@ pivoted as (
         max(case when fiscal_period = 'Q1' then case when is_unstable then 1 else 0 end end) as q1_unstable,
         max(case when fiscal_period = 'Q2' then case when is_unstable then 1 else 0 end end) as q2_unstable,
         max(case when fiscal_period = 'Q3' then case when is_unstable then 1 else 0 end end) as q3_unstable,
-        max(case when fiscal_period = 'FY' then case when is_unstable then 1 else 0 end end) as fy_unstable
+        max(case when fiscal_period = 'FY' then case when is_unstable then 1 else 0 end end) as fy_unstable,
+
+        max(reference_tree_concept) as reference_tree_concept
 
     from components
     where fiscal_period in ('Q1', 'Q2', 'Q3', 'Q4', 'FY')
@@ -252,7 +254,7 @@ final as (
         null::varchar as primary_document_url,
 
         concept,
-        null::varchar as reference_tree_concept,
+        reference_tree_concept,
         concept_name,
         fy_label as label,
         fy_terse_label as terse_label,
