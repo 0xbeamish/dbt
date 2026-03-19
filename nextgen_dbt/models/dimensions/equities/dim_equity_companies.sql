@@ -46,7 +46,8 @@ with seed_companies as (
         business_zip,
         business_phone,
         country_code,
-        year_founded
+        year_founded,
+        lower(trim(price_only)) = 'true' as price_only
     from {{ ref('artemis_equity_companies_seed') }}
 ),
 
@@ -284,7 +285,9 @@ select
     dp.profile_risk_factors,
     dp.profile_ownership,
     dp.profile_comparability_tags,
-    dp.profile_data_quality
+    dp.profile_data_quality,
+
+    sc.price_only
 
 from seed_companies sc
 
