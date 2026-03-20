@@ -98,10 +98,12 @@ concept_aliases as (
 ),
 
 /* Dedup facts: one row per (cik, concept, fiscal_year, fiscal_period)
-   to handle multi-currency edge cases. Prefer USD. */
+   to handle multi-currency edge cases. Prefer USD.
+   Filters out nil facts (is_nil=TRUE with no value) so they don't block alias fallback. */
 facts_deduped as (
     select *
     from all_facts
+    where not is_nil
     qualify row_number() over (
         partition by cik, concept, fiscal_year, fiscal_period
         order by
