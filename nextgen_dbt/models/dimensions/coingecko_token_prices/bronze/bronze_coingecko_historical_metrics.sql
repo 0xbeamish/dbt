@@ -30,11 +30,12 @@
 -- INCREMENTAL PROCESSING:
 --   - Joins all bronze tables (prices, market_caps, volumes, circulating_supply) on (coingecko_id, date)
 --   - Applies business logic filters (e.g., filter out 'x0' token, null prices)
---   - Date-based filter: date >= dateadd(day, -3, max(date)) from existing table (3-day lookback)
---   - Filters out existing (coingecko_id, date) pairs from Bronze table during incremental runs
+--   - Date-based filter: date >= dateadd(day, -lookback_days, sysdate()) (sysdate-aligned lookback)
 --   - Unique Key: ["coingecko_id", "date"] - preserves all historical dates
 --   - Merge Strategy: Uses unique_key to merge new rows, updating existing rows if they match
---   - Rationale: 3-day lookback ensures we reprocess recent dates to catch updates from upstream bronze tables
+--   - Rationale: Source lookback uses sysdate() to stay aligned with the target-side
+--     incremental_predicates (also sysdate-based). Using max(date) from target caused duplicates
+--     after pipeline gaps when the source reached back further than the target pred scanned.
 
 select
     p.date,
@@ -59,6 +60,6 @@ where
     p.coingecko_id != 'x0'  -- Filter out problematic token with invalid supply
     and p.token_price_usd is not null
 {% if is_incremental() %}
-    and p.date >= dateadd(day, -3, (select max(date) from {{ this }}))
+    and p.date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
 {% endif %}
 

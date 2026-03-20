@@ -38,7 +38,7 @@
 --   - Merge Strategy: Uses unique_key to merge new rows, updating existing rows if they match
 --   - Rationale: Date assignment is a transformation and belongs in Bronze. Silver will just union this with yesterday's data.
 
-select 
+select
     to_date(sysdate()) as date,  -- Assign today's date
     lower(coingecko_id) as coingecko_id,
     token_current_price as price,
@@ -50,8 +50,9 @@ select
     row_created_at,
     current_timestamp::timestamp_ntz as row_updated_at
 from {{ ref("bronze_coingecko_latest_metrics_deduplicated") }}
+where date = (select max(date) from {{ ref("bronze_coingecko_latest_metrics_deduplicated") }})
 {% if is_incremental() %}
-    where (coingecko_id, to_date(sysdate())) not in (
+    and (coingecko_id, to_date(sysdate())) not in (
         select coingecko_id, date from {{ this }}
     )
 {% endif %}

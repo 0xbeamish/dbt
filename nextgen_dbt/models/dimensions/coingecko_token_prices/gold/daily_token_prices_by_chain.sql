@@ -59,10 +59,9 @@
 --   - Legacy output: (date, chain, contract_address, decimals, symbol, price) - no coingecko_id
 --   - NextGen: Chain expansion happens in Silver, Gold just deduplicates
 
-select 
+select
     date,
     chain,
-    coingecko_id,
     contract_address,  -- Already lowercased in dim_chain_contract_addresses
     -- Aggregations: max() is safe because these should be constant per (chain, contract_address)
     -- If duplicates exist, max() ensures we get a value (decimals/symbol should be identical anyway)
@@ -85,5 +84,5 @@ from {{ ref("silver_coingecko_token_unified_by_chain") }}
 {% endif %}
 -- Deduplicate: Ensure one row per (date, chain, contract_address)
 -- This handles edge cases where dimension table might have duplicate mappings
-group by date, chain, coingecko_id, contract_address
+group by date, chain, contract_address
 
