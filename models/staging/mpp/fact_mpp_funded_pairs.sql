@@ -1,47 +1,29 @@
-{% set lookback_days = get_lookback_days() %}
-
-{{ config(
-    alias="fact_mpp_funded_pairs",
-    materialized="incremental",
-    unique_key=["server_address", "payer_address", "funding_date"],
-    incremental_strategy="merge",
-    snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
-    post_hook="DELETE FROM {{ this }} WHERE funding_date < DATEADD('day', -14, CURRENT_DATE())",
-    database="TRANSFORM",
-    schema="MPP",
-    group="mpp"
-) }}
+{{
+    config(
+        materialized='incremental',
+        unique_key=['server_address', 'payer_address', 'funding_date'],
+        incremental_strategy='merge',
+        snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
+        post_hook="DELETE FROM {{ this }} WHERE funding_date < DATEADD('day', -14, CURRENT_DATE())"
+    )
+}}
 
 {# Detect server-funded-payer relationships for fraud detection #}
 {# Depth-1: Server transferred TIP-20 directly to payer within 7 days #}
 {# Depth-2: Server → Intermediary → Payer within 7 days #}
-{# Reads from gold-layer Tempo tables (not bronze) per nextgen conventions #}
-{# Derives MPP addresses from TransferWithMemo events to avoid circular dependency with transform_mpp_txns #}
-
-{# Note: full-refresh of transform_mpp_txns beyond 14 days requires full-refresh of this model too, #}
-{# otherwise historical fraud_flags will be wrong (funded pairs older than 14 days are pruned). #}
+{# Derives MPP addresses from bronze to avoid circular dependency with fact_mpp_txns #}
+{# Address normalization: all addresses guaranteed lowercase by TEMPO_BRONZE bronze layer #}
 
 {% set transfer_with_memo_topic = '0x57bc7354aa85aed339e000bccffabbc529466af35f0772c8f8ee1145927de7f0' %}
 
+{# Note: full-refresh of fact_mpp_txns beyond 14 days requires full-refresh of this model too, #}
+{# otherwise historical fraud_flags will be wrong (funded pairs older than 14 days are pruned). #}
+
 with mpp_events as (
     select distinct transaction_hash, block_date
-    from {{ ref('gold_tempo_events') }}
+    from {{ source('TEMPO_BRONZE', 'FACT_EVENTS') }}
     where topic_0 = '{{ transfer_with_memo_topic }}'
         and contract_address like '0x20c0%'
-        and (left(topic_3, 10) = '0xef1ed712' or left(topic_3, 8) = '0x6d7070')
-        {% if is_incremental() %}
-            and block_date >= dateadd('day', -14, current_date())
-        {% endif %}
-),
-
--- Get TIP-20 transfer recipients from gold events (tip20_transfer events)
-tip20_recipients as (
-    select
-        transaction_hash,
-        lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar) as recipient
-    from {{ ref('gold_tempo_events') }}
-    where additional_chain_metadata:decoded_event_data:event_type::varchar = 'tip20_transfer'
-        and lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar) != '0xfeec000000000000000000000000000000000000'
         {% if is_incremental() %}
             and block_date >= dateadd('day', -14, current_date())
         {% endif %}
@@ -52,9 +34,11 @@ mpp_txn_addresses as (
         t.from_address as payer,
         coalesce(t.to_address, tip20.recipient) as server,
         t.block_date
-    from {{ ref('gold_tempo_transactions') }} t
+    from {{ source('TEMPO_BRONZE', 'FACT_TRANSACTIONS') }} t
     inner join mpp_events m on t.transaction_hash = m.transaction_hash and t.block_date = m.block_date
-    left join tip20_recipients tip20 on t.transaction_hash = tip20.transaction_hash
+    left join {{ source('TEMPO_BRONZE', 'FACT_TIP20_TRANSFERS') }} tip20
+        on t.transaction_hash = tip20.transaction_hash
+        and tip20.recipient != '0xfeec000000000000000000000000000000000000'
     where t.tx_succeeded = true
         {% if is_incremental() %}
             and t.block_date >= dateadd('day', -14, current_date())
@@ -69,22 +53,24 @@ payers as (
     select distinct payer as address from mpp_txn_addresses
 ),
 
--- TIP-20 transfers from gold events for funding detection
+-- 14-day rolling window applied unconditionally (both full-refresh and incremental).
+-- This is intentional: funded-pair detection only needs recent transfers.
+-- Historical fraud_flags are preserved in fact_mpp_txns; if that model is full-refreshed
+-- beyond 14 days, this model must also be full-refreshed first.
 relevant_transfers as (
     select
-        lower(additional_chain_metadata:decoded_event_data:decoded_log:from::varchar) as from_address,
-        lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar) as to_address,
+        sender as from_address,
+        recipient as to_address,
         block_date as transfer_date,
         block_timestamp as transfer_timestamp
-    from {{ ref('gold_tempo_events') }}
-    where additional_chain_metadata:decoded_event_data:event_type::varchar = 'tip20_transfer'
-        and block_date >= dateadd('day', -14, current_date())
-        and lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar) != '0xfeec000000000000000000000000000000000000'
-        and lower(additional_chain_metadata:decoded_event_data:decoded_log:from::varchar) != '0x0000000000000000000000000000000000000000'
-        and lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar) != '0x0000000000000000000000000000000000000000'
+    from {{ source('TEMPO_BRONZE', 'FACT_TIP20_TRANSFERS') }}
+    where block_date >= dateadd('day', -14, current_date())
+        and recipient != '0xfeec000000000000000000000000000000000000'
+        and sender != '0x0000000000000000000000000000000000000000'
+        and recipient != '0x0000000000000000000000000000000000000000'
         and (
-            lower(additional_chain_metadata:decoded_event_data:decoded_log:from::varchar) in (select address from servers union select address from payers)
-            or lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar) in (select address from servers union select address from payers)
+            sender in (select address from servers union select address from payers)
+            or recipient in (select address from servers union select address from payers)
         )
 ),
 
