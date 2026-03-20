@@ -75,6 +75,48 @@ end)
 {% endmacro %}
 
 
+{% macro to_snake_case(col) %}
+{#
+    SQL equivalent of the Python _to_snake_case() normalization used in the
+    Modal metric standardization pipeline. Produces a consistent snake_case key
+    for joining human-readable metric names across sources.
+
+    Steps (mirrors Python logic):
+    1. Strip leading/trailing whitespace
+    2. Remove footnote markers like " (1)", " (A)"
+    3. Strip everything after " - " / " – " / " — "
+    4. Replace "%" with "pct"
+    5. Lowercase
+    6. Replace any run of non-alphanumeric chars with "_"
+    7. Collapse multiple underscores, strip leading/trailing underscores
+
+    Usage:
+        {{ to_snake_case('t.label') }} = {{ to_snake_case('original_metric_name') }}
+#}
+trim(
+    regexp_replace(
+        regexp_replace(
+            regexp_replace(
+                replace(
+                    lower(trim(
+                        regexp_replace(
+                            regexp_replace({{ col }}, '\\s*\\([A-Za-z0-9]\\)', ''),
+                            '\\s+[-–—]\\s+.*$', ''
+                        )
+                    )),
+                    '%', 'pct'
+                ),
+                '[^a-z0-9]+', '_'
+            ),
+            '_+', '_'
+        ),
+        '^_+|_+$', ''
+    ),
+    '_'
+)
+{% endmacro %}
+
+
 {% macro normalize_concept_name(col) %}
 {#
     Normalize a financial metric name for fuzzy dedup between EDGAR and IR extract.

@@ -98,19 +98,21 @@ facts_deduped as (
     ) = 1
 ),
 
-/* Distinct concept → artemis_metric mapping from internal financial metrics.
-   Qualify ensures 1:1 mapping per concept to prevent row fan-out. */
+/* Concept → artemis_metric via dim_equity_metric_mappings.
+   Normalizes original_metric_name with to_snake_case so that both
+   llm_universe_match (already snake) and label_normalization (mixed-case)
+   entries produce a key matching our CamelCase-to-snake concept join.
+   Qualify ensures 1:1 mapping per concept_snake to prevent row fan-out. */
 metric_labels as (
     select
-        lower(concept) as concept_lower,
-        artemis_metric,
-        count(*) as freq
-    from {{ ref('fact_equities_internal_financial_metrics') }}
-    where artemis_metric is not null
+        {{ to_snake_case('original_metric_name') }} as concept_snake,
+        metric_key
+    from {{ ref('dim_equity_metric_mappings') }}
+    where metric_key is not null
     group by 1, 2
     qualify row_number() over (
-        partition by concept_lower
-        order by freq desc
+        partition by concept_snake
+        order by count(*) desc
     ) = 1
 ),
 
@@ -162,7 +164,7 @@ joined as (
         f.filing_date,
         f.report_date,
 
-        ml.artemis_metric,
+        ml.metric_key as artemis_metric,
 
         greatest(t.ingested_at, coalesce(f.ingested_at, t.ingested_at)) as ingested_at
 
@@ -173,7 +175,13 @@ joined as (
         and t.fiscal_year = f.fiscal_year
         and t.fiscal_period = f.fiscal_period
     left join metric_labels ml
-        on lower(t.concept) = ml.concept_lower
+        on lower(regexp_replace(
+               regexp_replace(
+                   regexp_replace(t.concept, '^[^:]+:', ''),
+                   '([a-z0-9])([A-Z])', '\\1_\\2'
+               ),
+               '([A-Z]+)([A-Z][a-z])', '\\1_\\2'
+           )) = ml.concept_snake
 )
 
 select * from joined
