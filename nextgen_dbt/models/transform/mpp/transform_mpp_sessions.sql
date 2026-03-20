@@ -1,0 +1,95 @@
+{% set lookback_days = get_lookback_days() %}
+
+{{ config(
+    alias="fact_mpp_sessions",
+    materialized="incremental",
+    unique_key=["transaction_hash", "event_index"],
+    incremental_strategy="merge",
+    cluster_by=["block_date"],
+    snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
+    database="TRANSFORM",
+    schema="MPP",
+    group="mpp"
+) }}
+
+{# MPP session events from the TempoStreamChannel escrow contract #}
+{# Contract: 0x33b901018174DDabE4841042ab76ba85D4e24f25 (mainnet, chain 4217) #}
+{# Address normalization: contract_address guaranteed lowercase by bronze layer; #}
+{# payer/payee extracted from topics via right(, 40) which preserves bronze lowercase #}
+
+{% set escrow_contract = '0x33b901018174ddabe4841042ab76ba85d4e24f25' %}
+{% set topic_channel_opened = '0xcd6e60364f8ee4c2b0d62afc07a1fb04fd267ce94693f93f8f85daaa099b5c94' %}
+{% set topic_settled = '0x92ed5fe0fe56b3f4185e688efb342e92a4492b9df29ad5de596c44e64d097b51' %}
+{% set topic_channel_closed = '0xf5a36fc00a96cbb9cf1f8f59299165e1d8ffffe94396d82904b4da524d16bbce' %}
+{% set topic_close_requested = '0x954713a76f662e722c13c5c6b321bbf47433dd95a8c689ed3e6ffcfa1ace25f4' %}
+
+
+with escrow_events as (
+    select
+        e.block_number,
+        e.block_timestamp,
+        e.block_date,
+        e.transaction_hash,
+        e.event_index,
+        e.topic_0,
+        e.topic_1 as channel_id,
+        e.topic_2 as payer_raw,
+        e.topic_3 as payee_raw,
+        e.data,
+        case
+            when e.topic_0 = '{{ topic_channel_opened }}' then 'channel_opened'
+            when e.topic_0 = '{{ topic_settled }}' then 'settled'
+            when e.topic_0 = '{{ topic_channel_closed }}' then 'channel_closed'
+            when e.topic_0 = '{{ topic_close_requested }}' then 'close_requested'
+        end as event_type
+    from {{ ref('gold_tempo_events') }} e
+    where e.contract_address = '{{ escrow_contract }}'
+        and e.topic_0 in (
+            '{{ topic_channel_opened }}',
+            '{{ topic_settled }}',
+            '{{ topic_channel_closed }}',
+            '{{ topic_close_requested }}'
+        )
+        and {{ build_date_cte_filter(date_column='e.block_date', lookback_days=lookback_days) }}
+)
+
+-- Extract token_address from ChannelOpened events, propagate to all events via channel_id
+-- ChannelOpened data layout: token(word 1) | authorizedSigner(word 2) | salt(word 3) | deposit(word 4)
+, channel_tokens as (
+    select
+        channel_id,
+        '0x' || right(substr(data, 3, 64), 40) as token_address
+    from escrow_events
+    where event_type = 'channel_opened'
+)
+
+select
+    e.block_number,
+    e.block_timestamp,
+    e.block_date,
+    e.transaction_hash,
+    e.event_index,
+    e.event_type,
+    e.channel_id,
+    '0x' || right(e.payer_raw, 40) as payer,
+    '0x' || right(e.payee_raw, 40) as payee,
+    ct.token_address,
+    -- Settled event ABI: data = cumulativeAmount(uint256, word 1) | deltaPaid(uint256, word 2)
+    -- deltaPaid is word 2 at hex offset 67-130 (0x prefix=2 chars + 64 chars for word 1 + 1 = 67).
+    -- We decode last 16 hex chars (8 bytes) which is sufficient for TIP-20 amounts (6 decimals).
+    case
+        when e.event_type = 'settled' and length(e.data) >= 130
+        then to_number(right(substr(e.data, 67, 64), 16), repeat('X', 16))::float / 1e6
+    end as settled_amount_usd,
+    -- ChannelOpened event ABI: data = token(address, word 1) | authorizedSigner(address, word 2)
+    --                                | salt(bytes32, word 3) | deposit(uint256, word 4)
+    -- deposit is word 4 at hex offset 195-258 (0x prefix=2 + 3*64 + 1 = 195).
+    case
+        when e.event_type = 'channel_opened' and length(e.data) >= 258
+        then to_number(right(substr(e.data, 195, 64), 16), repeat('X', 16))::float / 1e6
+    end as deposit_amount_usd,
+    'tempo' as chain,
+    'goldsky' as source_system,
+    current_timestamp::timestamp_ntz as ingested_at
+from escrow_events e
+left join channel_tokens ct on e.channel_id = ct.channel_id

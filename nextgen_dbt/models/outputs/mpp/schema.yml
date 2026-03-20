@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: output_mpp_metrics
+    description: "Daily aggregate MPP metrics (TOTAL dimension) combining charge and session activity with buyers/sellers/cumulative growth"
+    columns:
+      - name: date
+        tests:
+          - not_null
+          - unique
+    tests:
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+
+  - name: output_mpp_metrics_by_type
+    description: "Daily MPP metrics split by payment_type: Charge (one-time TransferWithMemo) vs Session (streaming escrow)"
+    columns:
+      - name: date
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['date', 'payment_type']
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+
+  - name: output_mpp_metrics_by_version
+    description: "Daily MPP charge metrics split by version: Real (fraud_flag=0) vs Gamed (fraud_flag=1, circular or server-funded)"
+    columns:
+      - name: date
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['date', 'version']
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+
+  - name: output_mpp_metrics_by_token
+    description: "Daily MPP metrics split by TIP-20 token, combining charge and session activity per token"
+    columns:
+      - name: date
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['date', 'token']
+      - dbt_utils.recency:
+          datepart: day
+          interval: 2
+          field: date
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
