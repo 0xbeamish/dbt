@@ -109,4 +109,5 @@ left join aggregated agg on dvs.date = agg.date and dvs.fraud_flag = agg.fraud_f
 left join daily_sellers ds on dvs.date = ds.date and dvs.fraud_flag = ds.fraud_flag
 left join cumulative_sellers csv on dvs.date = csv.date and dvs.fraud_flag = csv.fraud_flag
 where dvs.date < to_date(sysdate())
+    and dvs.date >= '2026-03-18'
     and {{ build_date_cte_filter(date_column='dvs.date', lookback_days=lookback_days) }}

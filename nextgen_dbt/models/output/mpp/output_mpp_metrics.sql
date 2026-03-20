@@ -101,4 +101,5 @@ from date_spine_cleaned ds
 left join daily_agg d on ds.date = d.date
 left join cumulative cum on ds.date = cum.date
 where ds.date < to_date(sysdate())
+    and ds.date >= '2026-03-18'
     and {{ build_date_cte_filter(date_column='ds.date', lookback_days=lookback_days) }}

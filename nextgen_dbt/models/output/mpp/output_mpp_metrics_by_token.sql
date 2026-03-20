@@ -200,4 +200,5 @@ left join daily_sellers dse on dts.date = dse.date and dts.token = dse.token
 left join cumulative_buyers cb on dts.date = cb.date and dts.token = cb.token
 left join cumulative_sellers cs on dts.date = cs.date and dts.token = cs.token
 where dts.date < to_date(sysdate())
+    and dts.date >= '2026-03-18'
     and {{ build_date_cte_filter(date_column='dts.date', lookback_days=lookback_days) }}

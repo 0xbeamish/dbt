@@ -148,4 +148,5 @@ left join combined agg on dts.date = agg.date and dts.payment_type = agg.payment
 left join cumulative_buyers ca on dts.date = ca.date and dts.payment_type = ca.payment_type
 left join cumulative_sellers cs on dts.date = cs.date and dts.payment_type = cs.payment_type
 where dts.date < to_date(sysdate())
+    and dts.date >= '2026-03-18'
     and {{ build_date_cte_filter(date_column='dts.date', lookback_days=lookback_days) }}
