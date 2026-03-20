@@ -73,6 +73,40 @@ These approaches have caused bad fixes in the past. **Do NOT use them:**
 - **Disabling tests** to make alerts stop. Fix the underlying data issue instead.
 - **Running entire large jobs locally** (e.g., `daily_ez_metrics_job` with 3000+ models). Grep stdout for specific failing models and fix only those.
 
+## Fail-Fast Rules
+
+These checks run at the start. If any fail, **stop immediately** and write an error to `/artifacts/output/fix_summary.md` explaining what's missing. Do NOT continue investigating without these prerequisites.
+
+### 1. Stdout file is required
+
+```bash
+ls /tmp/user_images/*.txt 2>/dev/null
+```
+
+If no `.txt` file is found, also check the prompt for inline `[Attached file: ...]` blocks. If neither exists, **stop** — you cannot investigate without error details. Write:
+```
+## Cannot Investigate
+**Reason:** No stdout log file attached. The alert message alone doesn't contain enough detail.
+**Action needed:** Re-run with the Dagster stdout .txt file attached.
+```
+
+### 2. Snowflake must be reachable
+
+Use the `mcp__artemis-tools__snowflake_query_tool` MCP tool (NOT `get_snowflake_data_tool`) for all Snowflake queries. Test connectivity early:
+```
+snowflake_query_tool(sql="SELECT 1")
+```
+
+If this fails (MCP tool errors, connection errors), **stop**. Write:
+```
+## Cannot Investigate
+**Reason:** Snowflake is unreachable — diagnostic queries are required for investigation.
+**Action needed:** Check Snowflake credentials and MCP tool configuration.
+```
+
+### 3. Budget: 25 turns max without root cause
+
+If after 25 tool calls you haven't identified a root cause, **stop** and write what you know so far. Don't keep searching — the issue may require human context. Write a partial summary with your findings and flag it as `**Confidence:** Low — needs human review`.
 ## Procedure
 
 Follow these steps in order.
@@ -87,13 +121,7 @@ Extract from the prompt (which contains Slack thread content injected by bot.py)
 
 ### Step 2: Read Stdout File
 
-The Dagster bot posts stdout `.txt` files containing the actual error details. These files are written to `/tmp/user_images/` in the sandbox — check there first:
-
-```bash
-ls /tmp/user_images/*.txt 2>/dev/null
-```
-
-If found, read the file with the Read tool. If not found, the content may be inline in the prompt thread context (look for `[Attached file: ...]` blocks).
+The stdout `.txt` file should be at `/tmp/user_images/` (verified in fail-fast check above). Read it with the Read tool.
 
 Extract error details:
 - Grep for `ERROR|FAIL` lines in the stdout file
@@ -181,7 +209,7 @@ Full 6-phase investigation:
 - Check Dagster job config in `/repos/gokustats-back-end/artemis_dagster/jobs/`
 
 **Phase 3: Diagnostic SQL**
-Run queries via Python Snowflake connector (available in sandbox):
+Run queries via `mcp__artemis-tools__snowflake_query_tool` (NOT `get_snowflake_data_tool`):
 - Table metadata: `INFORMATION_SCHEMA.TABLES` for affected tables
 - Column types: `INFORMATION_SCHEMA.COLUMNS` if type mismatch suspected
 - Reproduce the error with a targeted query (always LIMIT 100)
