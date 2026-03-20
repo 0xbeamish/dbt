@@ -6,7 +6,7 @@ select
     , e.event_index
     , DECODED_LOG:id::string AS market_id
     , (DECODED_LOG:feeShares::bigint / 1E18) AS fee_shares
-    , (DECODED_LOG:interest::bigint / POW(10,COALESCE( d.decimals,18))) AS interest
+    , (TRY_TO_DOUBLE(DECODED_LOG:interest) / POW(10,COALESCE( d.decimals,18))) AS interest
     , (DECODED_LOG:prevBorrowRate::bigint / 1E18) AS prev_borrow_rate
 from {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
 left join {{ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)

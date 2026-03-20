@@ -6,7 +6,7 @@ select
     , e.transaction_hash
     , e.event_index
     , DECODED_LOG:id::string as market_id
-    , (DECODED_LOG:assets::bigint / POW(10,COALESCE( d.decimals,18))) AS assets
+    , (TRY_TO_DOUBLE(DECODED_LOG:assets) / POW(10,COALESCE( d.decimals,18))) AS assets
     , DECODED_LOG:caller::string as caller
     , DECODED_LOG:onBehalf::string as on_behalf
     , DECODED_LOG:receiver::string as receiver

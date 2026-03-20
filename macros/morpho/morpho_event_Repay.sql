@@ -4,7 +4,7 @@ select
     e.block_timestamp
     , e.transaction_hash
     , e.event_index
-    , (DECODED_LOG:assets::bigint / POW(10,COALESCE( d.decimals,18))) AS assets
+    , (TRY_TO_DOUBLE(DECODED_LOG:assets) / POW(10,COALESCE( d.decimals,18))) AS assets
     , DECODED_LOG:caller::string AS caller
     , DECODED_LOG:id::string AS market_id
     , DECODED_LOG:onBehalf::string AS on_behalf

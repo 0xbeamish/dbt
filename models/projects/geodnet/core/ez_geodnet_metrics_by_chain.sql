@@ -25,7 +25,7 @@ with
     )
 select
     date_spine.date
-    , revenue_data.chain
+    , 'polygon' as chain
     , 'geodnet' as artemis_id
 
     -- Standardized Metrics
@@ -43,11 +43,10 @@ select
 
     -- Financial Statement Metrics
     , coalesce(revenue, 0) as revenue
-    
+
     -- Turnover Metrics
     , coalesce(token_turnover_circulating, 0) as token_turnover_circulating
     , coalesce(token_turnover_fdv, 0) as token_turnover_fdv
 from date_spine
 left join revenue_data using (date)
 left join price_data using (date)
-where revenue_data.chain is not null
