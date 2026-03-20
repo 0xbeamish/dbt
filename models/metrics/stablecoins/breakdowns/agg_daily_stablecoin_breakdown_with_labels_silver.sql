@@ -23,6 +23,7 @@
 -- depends_on: {{ ref('fact_plasma_stablecoin_contracts') }}
 -- depends_on: {{ ref('fact_near_stablecoin_contracts') }}
 -- depends_on: {{ ref('fact_monad_stablecoin_contracts') }}
+-- depends_on: {{ ref('fact_tempo_stablecoin_contracts') }}
 
 {{ config(
     materialized="incremental"
@@ -30,7 +31,7 @@
     , snowflake_warehouse="STABLECOIN_V2_LG"
 ) }}
 
-{% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad'] %}
+{% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad', 'tempo'] %}
 {% set list_stablecoin_address = var('list_stablecoin_address', []) %}
 {% set backfill_chain = var("backfill_chain", None) %}
 
