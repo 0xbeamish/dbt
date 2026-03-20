@@ -141,11 +141,34 @@
             from adjusted_mint_and_burn_and_swap_liquidity
             group by date, pool, token0, token1
         ),
-        min_date as (
-            select min(date) as date, pool, token0, token1
-            from token_changes_per_pool_per_day
-            group by pool, token0, token1
-        ),
+        {% if is_incremental() %}
+            prior_state as (
+                select
+                    pool,
+                    token_0 as token0,
+                    token_1 as token1,
+                    token_0_amount_native as token0_cumulative,
+                    token_1_amount_native as token1_cumulative
+                from {{ this }}
+                where date = dateadd(day, -1, (select max(date) from {{ this }}))
+            ),
+            min_date as (
+                select (select max(date) from {{ this }}) as date, pool, token0, token1
+                from prior_state
+                union all
+                select min(date) as date, t.pool, t.token0, t.token1
+                from token_changes_per_pool_per_day t
+                left join prior_state ps on lower(t.pool) = lower(ps.pool)
+                where ps.pool is null
+                group by t.pool, t.token0, t.token1
+            ),
+        {% else %}
+            min_date as (
+                select min(date) as date, pool, token0, token1
+                from token_changes_per_pool_per_day
+                group by pool, token0, token1
+            ),
+        {% endif %}
         date_range as (
             select
                 date,
@@ -173,20 +196,38 @@
             select *
             from token_changes_per_pool_per_day
         ),
-        token_cumulative_per_day_raw as (
-            select
-                date,
-                pool,
-                token0,
-                sum(token0_amount_per_day) over (
-                    partition by pool order by date
-                ) as token0_cumulative,
-                token1,
-                sum(token1_amount_per_day) over (
-                    partition by pool order by date
-                ) as token1_cumulative
-            from token_changes_per_pool_per_day_every_day
-        ),
+        {% if is_incremental() %}
+            token_cumulative_per_day_raw as (
+                select
+                    t1.date,
+                    t1.pool,
+                    t1.token0,
+                    coalesce(ps.token0_cumulative, 0) + sum(t1.token0_amount_per_day) over (
+                        partition by t1.pool order by t1.date
+                    ) as token0_cumulative,
+                    t1.token1,
+                    coalesce(ps.token1_cumulative, 0) + sum(t1.token1_amount_per_day) over (
+                        partition by t1.pool order by t1.date
+                    ) as token1_cumulative
+                from token_changes_per_pool_per_day_every_day t1
+                left join prior_state ps on lower(t1.pool) = lower(ps.pool)
+            ),
+        {% else %}
+            token_cumulative_per_day_raw as (
+                select
+                    date,
+                    pool,
+                    token0,
+                    sum(token0_amount_per_day) over (
+                        partition by pool order by date
+                    ) as token0_cumulative,
+                    token1,
+                    sum(token1_amount_per_day) over (
+                        partition by pool order by date
+                    ) as token1_cumulative
+                from token_changes_per_pool_per_day_every_day
+            ),
+        {% endif %}
         token_cumulative_per_day as (
             select *
             from token_cumulative_per_day_raw
@@ -268,14 +309,13 @@
         token0_symbol as token_0_symbol,
         token1 as token_1,
         token1_symbol as token_1_symbol,
-        {% if app == 'uniswap' %}
-            sum(token0_amount_native) as token_0_amount_native,
-            sum(token0_amount_usd) as token_0_amount_usd,
-            sum(token1_amount_native) as token_1_amount_native,
-            sum(token1_amount_usd) as token_1_amount_usd,
-        {% endif %}
+        sum(token0_amount_native) as token_0_amount_native,
+        sum(token0_amount_usd) as token_0_amount_usd,
+        sum(token1_amount_native) as token_1_amount_native,
+        sum(token1_amount_usd) as token_1_amount_usd,
         sum(pool_tvl) as tvl
     from viable_pools
     where date is not null
     group by date, pool, token_0, token_0_symbol, token_1, token_1_symbol
+    qualify row_number() over (partition by date, pool, token_0, token_1 order by tvl desc) = 1
 {% endmacro %}
