@@ -150,6 +150,10 @@ groups:
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz
+  - name: mpp
+    owner:
+      name: Lucas
+      email: lucas@artemisanalytics.xyz
   - name: tempo
     owner:
       name: Chris
