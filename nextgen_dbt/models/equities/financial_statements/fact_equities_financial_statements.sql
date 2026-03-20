@@ -85,13 +85,25 @@ all_facts as (
 ),
 {% endif %}
 
-/* Dedup facts: one row per (cik, reference_tree_concept, fiscal_year, fiscal_period)
-   to handle multi-currency edge cases and alias collisions. Prefer USD. */
+/* Concept aliases: maps orphan concepts to their reference tree concept.
+   reference_tree_class controls which tree class(es) each alias applies to.
+   Dedup to one orphan per (cik, reference_concept) to prevent fan-out. */
+concept_aliases as (
+    select cik, orphan_concept, reference_concept, reference_tree_class
+    from {{ source('EDGAR_SEEDS', 'EDGAR_SEED_CONCEPT_ALIASES') }}
+    qualify row_number() over (
+        partition by cik, reference_concept
+        order by orphan_concept
+    ) = 1
+),
+
+/* Dedup facts: one row per (cik, concept, fiscal_year, fiscal_period)
+   to handle multi-currency edge cases. Prefer USD. */
 facts_deduped as (
     select *
     from all_facts
     qualify row_number() over (
-        partition by cik, reference_tree_concept, fiscal_year, fiscal_period
+        partition by cik, concept, fiscal_year, fiscal_period
         order by
             case when currency = 'USD' then 0 else 1 end,
             filing_date desc
@@ -141,39 +153,56 @@ joined as (
         t.sort_path,
         t.xbrl_sort_path,
         case
-            when t.row_type = 'line_item' and f.numeric_value is null then 'line_item_missing'
+            when t.row_type = 'line_item'
+             and coalesce(f.numeric_value, f_alias.numeric_value) is null
+            then 'line_item_missing'
             else t.row_type
         end as row_type,
         t.preferred_label_role,
         t.is_total,
         t.group_concept,
 
-        f.numeric_value,
-        f.value,
-        f.unit_ref,
-        f.currency,
-        f.decimals,
-        f.period_start_date,
-        f.period_end_date,
-        f.period_instant,
-        f.source,
-        f.primary_document_url,
-        f.html_anchor_id,
-        f.source_file,
-        f.source_line,
-        f.filing_date,
-        f.report_date,
+        coalesce(f.numeric_value, f_alias.numeric_value) as numeric_value,
+        coalesce(f.value, f_alias.value) as value,
+        coalesce(f.unit_ref, f_alias.unit_ref) as unit_ref,
+        coalesce(f.currency, f_alias.currency) as currency,
+        coalesce(f.decimals, f_alias.decimals) as decimals,
+        coalesce(f.period_start_date, f_alias.period_start_date) as period_start_date,
+        coalesce(f.period_end_date, f_alias.period_end_date) as period_end_date,
+        coalesce(f.period_instant, f_alias.period_instant) as period_instant,
+        coalesce(f.source, f_alias.source) as source,
+        coalesce(f.primary_document_url, f_alias.primary_document_url) as primary_document_url,
+        coalesce(f.html_anchor_id, f_alias.html_anchor_id) as html_anchor_id,
+        coalesce(f.source_file, f_alias.source_file) as source_file,
+        coalesce(f.source_line, f_alias.source_line) as source_line,
+        coalesce(f.filing_date, f_alias.filing_date) as filing_date,
+        coalesce(f.report_date, f_alias.report_date) as report_date,
 
         ml.metric_key as artemis_metric,
 
-        greatest(t.ingested_at, coalesce(f.ingested_at, t.ingested_at)) as ingested_at
+        greatest(
+            t.ingested_at,
+            coalesce(f.ingested_at, f_alias.ingested_at, t.ingested_at)
+        ) as ingested_at
 
     from tree t
+    /* Direct concept match */
     left join facts_deduped f
         on t.cik = f.cik
-        and t.concept = f.reference_tree_concept
+        and t.concept = f.concept
         and t.fiscal_year = f.fiscal_year
         and t.fiscal_period = f.fiscal_period
+    /* Alias fallback: only when direct match missed, filtered by tree_class */
+    left join concept_aliases a
+        on t.cik = a.cik
+        and t.concept = a.reference_concept
+        and f.concept is null
+        and (a.reference_tree_class = t.tree_class or a.reference_tree_class = 'both')
+    left join facts_deduped f_alias
+        on t.cik = f_alias.cik
+        and a.orphan_concept = f_alias.concept
+        and t.fiscal_year = f_alias.fiscal_year
+        and t.fiscal_period = f_alias.fiscal_period
     left join metric_labels ml
         on lower(regexp_replace(
                regexp_replace(

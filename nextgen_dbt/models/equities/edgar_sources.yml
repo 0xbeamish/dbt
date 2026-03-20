@@ -70,6 +70,15 @@ sources:
           - name: reference_concept
             tests:
               - not_null
+          - name: reference_tree_class
+            description: "Which tree class this alias applies to: annual, quarterly, or both"
+            tests:
+              - not_null
+              - accepted_values:
+                  values:
+                    - "annual"
+                    - "quarterly"
+                    - "both"
         tests:
           - dbt_utils.unique_combination_of_columns:
               combination_of_columns:

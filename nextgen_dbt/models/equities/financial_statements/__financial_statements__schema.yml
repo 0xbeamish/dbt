@@ -100,14 +100,17 @@ models:
   - name: gold_statement_tree
     description: >
       Rendering scaffold for financial statement reconstruction using a
-      reference tree approach. One reference filing per company (latest 10-K,
-      fallback to latest 10-Q) defines the canonical tree structure, which is
-      stamped onto all available periods via cross-join.
+      dual reference tree approach. Two reference filings per company —
+      latest 10-K for annual periods (FY) and latest 10-Q for quarterly
+      periods (Q1-Q4, YTD) — define the canonical tree structures. Each
+      tree is stamped onto its applicable periods. If a company has only
+      one filing type, that tree is used as fallback for both period classes.
 
-      xbrl_sort_path, label, depth, and other tree-structure columns are invariant
-      across periods for a given cik. sort_path includes totals-first promotion
-      and may differ from xbrl_sort_path for promoted totals. accession_number
-      refers to the reference filing, not the period's own filing.
+      Tree-structure columns (sort_path, label, depth) are invariant across
+      periods within a tree class (all quarters share the 10-Q tree, all FYs
+      share the 10-K tree). sort_path includes totals-first promotion and may
+      differ from xbrl_sort_path for promoted totals. accession_number refers
+      to the reference filing (10-K or 10-Q), not the period's own filing.
 
       Incremental runs only add new periods. Reference tree changes require
       --full-refresh.
@@ -137,8 +140,10 @@ models:
           - not_null
       - name: group_concept
         description: "Concept of the curated section total this row rolls up to (for expand/collapse grouping). Null for items outside curated sections."
+      - name: tree_class
+        description: "Reference tree class: 'annual' (10-K tree) or 'quarterly' (10-Q tree). FY periods use the annual tree; Q1-Q4/YTD use the quarterly tree."
       - name: accession_number
-        description: "Reference filing accession number (not the period's own filing)"
+        description: "Reference filing accession number (10-K for annual, 10-Q for quarterly)"
 
   - name: fact_equities_financial_statements
     description: >

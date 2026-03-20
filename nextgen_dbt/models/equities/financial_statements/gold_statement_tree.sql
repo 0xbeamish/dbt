@@ -12,12 +12,15 @@
 }}
 
 /*
-    Gold layer: Statement Tree (Reference Tree approach)
+    Gold layer: Statement Tree (Dual Reference Tree approach)
 
-    Uses a single reference filing per company (latest 10-K, fallback to
-    latest 10-Q) as the canonical presentation scaffold for ALL periods.
-    Cross-joins the reference tree with all available periods from
-    gold_representative_filings to produce aligned rows across years.
+    Uses two reference filings per company — latest 10-K for annual periods (FY)
+    and latest 10-Q for quarterly periods (Q1-Q4, YTD) — as the canonical
+    presentation scaffold. Cross-joins each reference tree with its applicable
+    periods from gold_representative_filings.
+
+    If a company has only one filing type (e.g., only 10-K), that tree is used
+    as fallback for both period classes.
 
     Includes:
       - Label resolution from raw_sec_xbrl_labels (preferred → standard fallback)
@@ -32,8 +35,9 @@
     require --full-refresh.
 
     Grain: one row per (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)
-    Note: sort_path, xbrl_sort_path, label, depth are invariant across periods for a given cik.
-    accession_number refers to the reference filing, not the period's filing.
+    Note: sort_path, xbrl_sort_path, label, depth are invariant across periods
+    within a tree class (all quarters share the 10-Q tree, all FYs share the 10-K tree).
+    accession_number refers to the reference filing (10-K or 10-Q), not the period's filing.
 
     Source: ref('silver_presentation_tree'), ref('gold_representative_filings'),
             source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_labels')
@@ -48,16 +52,28 @@ reference_filing as (
         cik,
         ticker,
         company_name,
-        accession_number
+        accession_number,
+        case when form_type = '10-K' then 'annual' else 'quarterly' end as tree_class
     from all_representative_filings
     where form_type in ('10-K', '10-Q')
     qualify row_number() over (
-        partition by cik
-        order by fiscal_year desc,
-                 case when form_type = '10-K' then 0 else 1 end,
-                 case when fiscal_period = 'FY' then 0 else 1 end,
-                 fiscal_period desc
+        partition by cik,
+            case when form_type = '10-K' then 'annual' else 'quarterly' end
+        order by fiscal_year desc, fiscal_period desc
     ) = 1
+),
+
+/* Fallback: if a company has only one tree class, duplicate it for the other */
+reference_filing_with_fallback as (
+    select * from reference_filing
+    union all
+    select cik, ticker, company_name, accession_number,
+        case when tree_class = 'annual' then 'quarterly' else 'annual' end
+    from reference_filing
+    where cik in (
+        select cik from reference_filing
+        group by cik having count(distinct tree_class) = 1
+    )
 ),
 
 ref_tree_raw as (
@@ -76,9 +92,10 @@ ref_tree_raw as (
         t.ingested_at,
         r.cik,
         r.ticker,
-        r.company_name
+        r.company_name,
+        r.tree_class
     from {{ ref('silver_presentation_tree') }} t
-    inner join reference_filing r
+    inner join reference_filing_with_fallback r
         on t.accession_number = r.accession_number
 ),
 
@@ -138,7 +155,8 @@ anchors as (
         cik,
         concept, sort_path, depth, statement_description,
         accession_number, role_uri, ingested_at,
-        ticker, company_name
+        ticker, company_name,
+        tree_class
     from tree_with_labels
     where statement_type = 'income_statement'
       and concept in (
@@ -167,7 +185,8 @@ injected_metrics as (
         false as is_abstract,
         null::integer as presentation_order,
         null::varchar as preferred_label_role,
-        a.ingested_at
+        a.ingested_at,
+        a.tree_class
     from anchors a
     inner join (
         select 'us-gaap:GrossProfit' as anchor, 'artemis:GrossMargin' as concept,
@@ -198,7 +217,8 @@ ebitda_injection as (
         false as is_abstract,
         null::integer as presentation_order,
         null::varchar as preferred_label_role,
-        a.ingested_at
+        a.ingested_at,
+        a.tree_class
     from anchors a
     cross join (
         select 'artemis:EBITDA' as concept, 'EBITDA' as label, 'EBITDA' as terse_label, 'zzz.EBITDA' as sort_path
@@ -220,6 +240,7 @@ ref_tree as (
         concept, parent_concept, label, terse_label,
         depth, sort_path, is_abstract, presentation_order,
         preferred_label_role, ingested_at,
+        tree_class,
         case
             when is_abstract then 'header'
             else 'line_item'
@@ -234,6 +255,7 @@ ref_tree as (
         concept, parent_concept, label, terse_label,
         depth, sort_path, is_abstract, presentation_order,
         preferred_label_role, ingested_at,
+        tree_class,
         'derived_metric' as row_type
     from injected_metrics
 
@@ -245,6 +267,7 @@ ref_tree as (
         concept, parent_concept, label, terse_label,
         depth, sort_path, is_abstract, presentation_order,
         preferred_label_role, ingested_at,
+        tree_class,
         'derived_metric' as row_type
     from ebitda_injection
 ),
@@ -390,7 +413,7 @@ ref_tree_enriched as (
         t.accession_number, t.role_uri, t.statement_type, t.statement_description,
         t.concept, t.parent_concept, t.label, t.terse_label,
         t.depth, t.is_abstract, t.presentation_order,
-        t.preferred_label_role, t.ingested_at, t.row_type,
+        t.preferred_label_role, t.ingested_at, t.row_type, t.tree_class,
         case
             when t.row_type = 'line_item'
              and ct.total_concept is not null
@@ -446,14 +469,19 @@ available_periods as (
     {% endif %}
 ),
 
-/* Cross-join: stamp reference tree onto every available period */
+/* Cross-join: stamp each reference tree onto its applicable periods */
 stamped as (
     select
         p.fiscal_year,
         p.fiscal_period,
         t.*
     from ref_tree_enriched t
-    inner join available_periods p on t.cik = p.cik
+    inner join available_periods p
+        on t.cik = p.cik
+        and t.tree_class = case
+            when p.fiscal_period = 'FY' then 'annual'
+            else 'quarterly'
+        end
 )
 
 select
@@ -486,5 +514,6 @@ select
     is_total,
     group_concept,
     preferred_label_role,
+    tree_class,
     ingested_at
 from stamped
