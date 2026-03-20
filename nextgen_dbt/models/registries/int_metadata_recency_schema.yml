@@ -4,15 +4,16 @@ models:
   - name: int_metadata_recency
     description: |
       Tracks how current each consuming model is with respect to upstream dimensions.
-      Each row is a consumer-dimension pair with the timestamp the consumer has synced
-      through. New dimension entries (effective_start_ts > synced_through_ts) trigger
-      full historical processing in the consumer.
+      Each row is a consumer-dimension-chain triple with the timestamp the consumer has
+      synced through. Chain-level tracking ensures only_run_chains runs update only
+      processed chains, and unprocessed chains retain their older watermark.
 
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - dimension_name
             - consumer_model
+            - chain
 
     columns:
       - name: dimension_name
@@ -22,6 +23,11 @@ models:
 
       - name: consumer_model
         description: "Name of the downstream model that consumes this dimension (e.g., 'decoded_events')"
+        tests:
+          - not_null
+
+      - name: chain
+        description: "Readable chain name for chain-level recency tracking"
         tests:
           - not_null
 

@@ -417,8 +417,9 @@ models:
               +database: GOLD
               +schema: SEI
               +materialized: incremental
-        # Story via Goldsky
+        # Story via Goldsky (disabled — upstream Goldsky pipeline turned off)
         story:
+          +enabled: false
           +group: story
           goldsky:
             raw:
@@ -748,12 +749,12 @@ models:
         +materialized: incremental
 
     # =============================================================================
-    # REGISTRIES - Lightweight lookup tables for incremental logic
+    # REGISTRY - Lightweight lookup tables for incremental logic
     # =============================================================================
     registries:
-      +group: registries
+      +group: registry
       +database: CORE
-      +schema: REGISTRIES
+      +schema: REGISTRY
       +materialized: incremental
 
     # =============================================================================

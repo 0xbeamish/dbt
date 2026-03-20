@@ -1,6 +1,53 @@
 version: 2
 
 models:
+  - name: fact_evm_decoded_events
+    description: |
+      Decoded EVM event logs — pure decode artifact. No dim classifications.
+      Classifications available via vw_evm_decoded_events_current (analyst) or dim re-join (pipeline).
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null
+      - name: event_index
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        tests:
+          - not_null
+      - name: block_date
+        tests:
+          - not_null
+      - name: decoded_log
+        tests:
+          - not_null
+      - name: decoded_log_status
+        tests:
+          - not_null
+      - name: source_row_hash
+        tests:
+          - not_null
+      - name: pre_enrichment_hash
+        tests:
+          - not_null
+    tests:
+      - unique:
+          column_name: "transaction_hash || '-' || event_index || '-' || artemis_chain_id"
+          config:
+            severity: warn
+
+  - name: vw_evm_decoded_events_current
+    description: |
+      Decoded events with current event classifications (VIEW).
+      Joins to gold_events_metadata (is_current=true) for event_name, event_category, event_type.
+      No pipeline metadata — use the base table for pipeline work.
+
+  - name: vw_evm_decoded_events_as_of
+    description: |
+      Decoded events with point-in-time classifications (VIEW).
+      Uses SCD2 temporal join to gold_events_metadata for classification reconstruction
+      at any past system time. Set session variable `as_of_ts` to query historical state.
+
   - name: fact_evm_token_transfers
     description: |
       Unified EVM token transfers with standardization, classification, and pricing.
@@ -12,10 +59,32 @@ models:
     columns:
       - name: transaction_hash
         description: "Transaction hash"
+        tests:
+          - not_null
       - name: event_index
         description: "Event log index within the transaction"
+        tests:
+          - not_null
       - name: artemis_chain_id
         description: "Artemis chain identifier"
+        tests:
+          - not_null
+      - name: topic_0
+        description: "Event signature hash identifying which event type produced this transfer"
+        tests:
+          - not_null
+      - name: from_address
+        description: "Sender address (NULL means unrecognized event_type bypassed extraction)"
+        tests:
+          - not_null
+      - name: to_address
+        description: "Receiver address (NULL means unrecognized event_type bypassed extraction)"
+        tests:
+          - not_null
+      - name: amount_raw
+        description: "Raw token amount before decimal adjustment"
+        tests:
+          - not_null
     tests:
       - unique:
           column_name: "transaction_hash || '-' || event_index || '-' || artemis_chain_id"

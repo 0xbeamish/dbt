@@ -1,113 +1,167 @@
 # Validate Chain Migration
 
-Comprehensive validation of a chain migration from legacy to NextGen DBT architecture. Run this AFTER completing `/migrate-chain` and `/update-schema-files` to ensure migration quality.
+Comprehensive validation of a chain's NextGen migration. Focused on the current architecture: `additional_chain_metadata` VARIANT pattern, no override columns, slim Gold schemas via `gold_columns` macro.
 
-**Target audience:** Advanced data/software engineer familiar with medallion architecture pitfalls.
+**Context:** Prior validation reports may reference older patterns (override columns, individual L1 fee columns). This command produces a report reflecting the CURRENT architecture.
+
+**Target audience:** Advanced data/software engineer familiar with medallion architecture and the `additional_chain_metadata` domain convention.
 
 ---
 
-## Environment Setup
+## Key References
+
+- **Validation log:** `nextgen_dbt/documentation/migration_validation_reports/nextgen_god_pr_validation_log.md`
+- **Domain conventions:** `nextgen_dbt/documentation/analyses/PR_3079_REVIEW_ANALYSIS.md` (Section 2)
+- **Existing reports:** See `nextgen_dbt/documentation/migration_validation_reports/` for chain-specific reports
+- **Reference implementations:** See Step 0.3 below
+
+---
+
+## Phase 0: Orientation
+
+### Step 0.1: Identify Chain Context
+
+Read the chain's models to establish:
 
 ```bash
-# Ensure environment is set up before running any SQL
-cd ~/dbt
-source syncenv  # Press 'y' to drop dev schema
-cd nextgen_dbt
+# Provider and layer structure
+ls nextgen_dbt/models/chains/evm/<chain>/
+ls nextgen_dbt/models/chains/evm/<chain>/*/
 ```
 
-**SQL execution options:** SnowSQL CLI or Python with Snowflake connector (see `/migrate-chain` Step 0.2).
+Determine:
+- **Provider:** Flipside, Goldsky, or Dune
+- **Chain type:** L1 vs L2 (and if L2: OP Stack, ZK rollup, Arbitrum Nitro, ZKsync, etc.)
+- **Silver status:** Active (enrichment needed) or deprecated (Bronze→Gold direct)
+- **Special patterns:** Separate receipts (Linea), genesis tack-ins (Ethereum), decoded events (Tempo)
+
+### Step 0.2: Read Existing Report (if any)
+
+```bash
+cat nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md
+```
+
+If a report exists, note what it flagged. Many old reports flag missing override columns — these are now resolved by the `additional_chain_metadata` pattern and should be cleared.
+
+### Step 0.3: Identify Reference Chain
+
+Pick the right reference implementation for comparison. Discover available chains by provider:
+
+```bash
+# List all chains by provider
+ls -d nextgen_dbt/models/chains/evm/*/flipside/ 2>/dev/null
+ls -d nextgen_dbt/models/chains/evm/*/goldsky/ 2>/dev/null
+ls -d nextgen_dbt/models/chains/evm/*/dune/ 2>/dev/null
+
+# Check which fact types a reference chain has
+ls nextgen_dbt/models/chains/evm/<reference>/<provider>/gold/
+
+# Check chain config for architecture details (L1/L2, stack type)
+grep -A10 "'<chain>'" nextgen_dbt/macros/config/evm_chains_config.sql
+```
+
+**Suggested starting points** (verify against actual implementations — these may evolve):
+
+| Provider | Chain Type | Suggested Reference |
+|----------|-----------|---------------------|
+| Flipside | L1 | Ethereum |
+| Flipside | L2 (OP Stack) | Optimism |
+| Goldsky | L1 | Berachain or Story |
+| Goldsky | L2 (OP Stack) | Ink |
+| Goldsky | L2 (ZK) | Linea |
+| Dune | L1 | Kaia |
+
+For chain types not listed, find the closest match by provider + architecture in `evm_chains_config.sql`.
 
 ---
 
-## Phase 1: Legacy Completeness Audit
+## Phase 1: Legacy Completeness & Data Gap Assessment
+
+### Key Principle
+
+The nextgen core pipeline (blocks, transactions, events, traces) captures the **complete provider feed**. Almost every legacy model is a derivation — it decodes, filters, or aggregates data that already exists in Gold. True data gaps where the provider feed is genuinely missing on-chain state are **rare** and follow the genesis pattern (Optimism, Ethereum).
+
+**The question for each legacy model is: does the core pipeline need to change, or does this sit on top of it?**
 
 ### Step 1.1: Inventory Legacy Models
 
+List both legacy locations:
+
 ```bash
-ls -la models/staging/<chain>/
+ls models/staging/<chain>/ 2>/dev/null
+find models/projects/<chain>/ -name "*.sql" 2>/dev/null | sort
 ```
 
-**Categorize ALL files:**
+Confirm the 4 core models (blocks, transactions, events, traces) exist in nextgen.
 
-| Category | Pattern | Expected in Nextgen? |
-|----------|---------|---------------------|
-| **Core** | `fact_<chain>_blocks.sql`, `fact_<chain>_transactions.sql`, `fact_<chain>_events.sql`, `fact_<chain>_traces.sql` | YES - must be migrated |
-| **Tack-in** | `*_genesis_*.sql`, `*_backfill_*.sql`, `*_historical_*.sql` | YES - must be UNIONed with core |
-| **Specialty** | `*_stablecoin_*.sql`, `*_bridge_*.sql`, `*_p2p_*.sql` | NO - separate workflow |
-| **Dimension** | `dim_<chain>_*.sql` | MAYBE - check if needed |
-| **Tests** | `_test_*.yml` | UPDATE after migration |
+### Step 1.2: Data Gap vs. Derivation — Source Tracing
 
-### Step 1.2: Verify Core Model Migration
+For each legacy model, **trace the upstream source** to determine if the underlying data is already in the nextgen Gold layer. Read the SQL and follow `ref()` / `source()` chains to the ultimate provider source.
 
-**Checklist for each core model:**
+#### The Source Tracing Test
 
-- [ ] `raw_<chain>_blocks.sql` exists
-- [ ] `raw_<chain>_transactions.sql` exists
-- [ ] `raw_<chain>_events.sql` exists
-- [ ] `raw_<chain>_traces.sql` exists
-- [ ] `bronze_<chain>_blocks.sql` exists
-- [ ] `bronze_<chain>_transactions.sql` exists
-- [ ] `bronze_<chain>_events.sql` exists
-- [ ] `bronze_<chain>_traces.sql` exists
-- [ ] `gold_<chain>_blocks.sql` exists
-- [ ] `gold_<chain>_transactions.sql` exists
-- [ ] `gold_<chain>_events.sql` exists
-- [ ] `gold_<chain>_traces.sql` exists
+| If the model ultimately reads from... | Then... | Placement |
+|----------------------------------------|---------|-----------|
+| `source('*_FLIPSIDE', 'fact_event_logs')` | Data IS in Gold events | **Derivation** — decoded events layer (post-Gold) |
+| `source('*_FLIPSIDE', 'ez_decoded_event_logs')` | This is just decoded `fact_event_logs` | **Derivation** — decoded events layer |
+| `source('*_FLIPSIDE', 'ez_native_transfers')` | This is just filtered `fact_traces` | **Derivation** — trace-derived layer (post-Gold) |
+| `source('*_FLIPSIDE', 'ez_token_transfers')` | This is just decoded Transfer events from `fact_event_logs` | **Derivation** — decoded events layer |
+| `source('*_FLIPSIDE', 'fact_transactions')` | Data IS in Gold transactions | **Derivation** — analytics layer |
+| `source('*_FLIPSIDE', 'fact_traces')` | Data IS in Gold traces | **Derivation** — trace-derived layer |
+| Hardcoded `VALUES` / `GENERATOR` | External data, never on-chain | **Seed CSV** — convert to `nextgen_dbt/models/dimensions/` |
+| Queries a DIFFERENT chain (e.g., Ethereum for L1 cost) | Cross-chain observation | **Cross-chain pipeline** — separate concern |
+| Data that predates the provider's feed (genesis, pre-migration) | Provider feed is genuinely incomplete | **TRUE DATA GAP** — stitch into Silver (genesis pattern) |
 
-### Step 1.3: Tack-In File Analysis (CRITICAL!)
+**IMPORTANT:** Don't be misled by Flipside's `ez_*` convenience views. `ez_decoded_event_logs`, `ez_native_transfers`, and `ez_token_transfers` are NOT independent data sources — they are pre-decoded/filtered views over `fact_event_logs` and `fact_traces`, which nextgen already ingests in full. A model that queries `ez_decoded_event_logs` is a derivation, not a data gap.
 
-**Search for tack-in patterns in legacy:**
+#### True Data Gaps (stitch early — genesis pattern)
+
+A true data gap means the raw data is **NOT in the provider's feed** and querying Gold would return **silently incomplete results** without it. These must be stitched into the core pipeline at Silver via UNION.
+
+**Known examples (all already handled in nextgen):**
+- Optimism genesis stablecoin transfers (~178K synthetic Transfer events at 2021-11-11 regenesis)
+- Ethereum genesis balances
+
+**Indicators:** Represents on-chain state that predates the provider's event/trace feed. The provider started indexing after this state was established.
+
+**Across Optimism and Arbitrum, every legacy model was traced — none are true data gaps** (except genesis, already handled). All are derivations. Expect the same pattern for most chains.
+
+### Step 1.3: Tack-In File Analysis
 
 ```bash
-grep -l "genesis\|backfill\|historical\|pre_launch\|airdrop\|initial" models/staging/<chain>/*.sql
+grep -l "genesis\|backfill\|historical\|pre_launch\|airdrop\|initial" models/staging/<chain>/*.sql 2>/dev/null
 ```
 
 **If tack-in files exist, verify:**
+1. RAW layer model created for tack-in data
+2. Bronze layer model created with matching schema
+3. Silver layer UNIONs tack-in with core data
+4. Tack-in only included on `--full-refresh` (skip on incremental)
 
-1. [ ] RAW layer model created for tack-in data
-2. [ ] Bronze layer model created with matching schema
-3. [ ] Silver layer UNIONs tack-in with core data
-4. [ ] Tack-in only included on `--full-refresh` (skip on incremental)
+**Reference:** Ethereum's genesis transactions pattern.
 
-**Reference:** Ethereum's genesis transactions pattern:
-- `raw_ethereum_genesis_transactions.sql`
-- `bronze_ethereum_genesis_transactions.sql`
-- `silver_ethereum_transactions.sql` (UNIONs genesis with regular txns)
+### Step 1.4: Classify and Document
 
-### Step 1.4: Specialty Model Inventory
+For each legacy model category, document in the report:
 
-Document ALL models NOT migrated (for tracking):
+1. **Data gap or derivation?** (with evidence — what source does it ultimately trace to?)
+2. If derivation: which Gold table contains the raw data? (events, traces, transactions)
+3. Nextgen placement:
+   - **Decoded events layer** (post-Gold) — token transfers, stablecoin transfers, bridge events, DEX swaps, mints/burns, timeboost/auction fees, revenue events
+   - **Trace-derived layer** (post-Gold) — native transfers, revenue vault transfers
+   - **Seed CSVs** — hardcoded emission schedules, address dimensions, vesting parameters
+   - **Analytics/metrics layer** — `ez_*_metrics`, retention, stablecoin rollups, supply rollups, adjusted DAU, view wrappers
+   - **Cross-chain pipeline** — L1 data cost (Ethereum observation), cross-chain bridge volumes
 
-```markdown
-## Unmigrated Specialty Models for <chain>
-
-### Stablecoin:
-- [ ] fact_<chain>_stablecoin_transfers.sql
-- [ ] fact_<chain>_stablecoin_contracts.sql
-
-### Bridge:
-- [ ] fact_<chain>_bridge_transfers.sql
-
-### P2P:
-- [ ] fact_<chain>_p2p_*.sql
-
-### Other:
-- [ ] <list remaining files>
-```
+Also note the **dependency chain for metrics parity**: Gold → decoded events (bottleneck) → transfers/bridge/DEX/revenue → metrics layer. The bottleneck is always the decoded events layer, not the core pipeline.
 
 ---
 
-## Phase 2: Source Schema Validation
+## Phase 2: RAW Layer Validation
 
-### Step 2.1: Verify Source Access
+### Step 2.0: Verify Source Access
 
-**First, identify the provider from the chain's source file:**
-
-```bash
-cat nextgen_dbt/models/chains/evm/<chain>/*/raw/*sources*.yml
-```
-
-**Then verify access based on provider:**
+Before validating RAW models, confirm source data and warehouses are accessible.
 
 **Flipside:**
 ```sql
@@ -115,7 +169,7 @@ SHOW DATABASES LIKE '<CHAIN>_FLIPSIDE';
 SHOW TABLES IN <CHAIN>_FLIPSIDE.CORE;
 ```
 
-**Dune:** (database/schema varies — check sources.yml)
+**Dune** (database/schema varies — check sources.yml):
 ```sql
 SHOW DATABASES LIKE '<DB_NAME>';
 SHOW TABLES IN <DB>.<SCHEMA>;
@@ -131,19 +185,34 @@ SHOW TABLES LIKE 'raw_<chain>%' IN LANDING_DATABASE.PROD_LANDING;
 SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>%';
 ```
 
-### Step 2.2: RAW vs Upstream Column Validation (CRITICAL)
+Also verify sources.yml exists and references correct database/schema/tables:
+```bash
+cat nextgen_dbt/models/chains/evm/<chain>/*/raw/*sources*.yml
+```
 
-**For each asset (blocks, transactions, events, traces), verify that every column in the upstream source exists in the RAW model AND every column in the RAW model exists in the upstream source.**
+### Step 2.1: Forbidden Pattern Scan
 
-This prevents two failure modes:
-- **Missing columns**: Source has data the RAW model doesn't extract (silent data loss)
-- **Phantom columns**: RAW model references columns that don't exist upstream (returns NULL silently for Goldsky, errors for Flipside/Dune)
+```bash
+# NULL padding (FORBIDDEN in RAW)
+grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
 
-#### Step 2.2.1: Get Upstream Columns
+# LOWER() (FORBIDDEN in RAW)
+grep -in "lower(" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
 
-**Flipside** (structured tables):
+# Computed columns (FORBIDDEN in RAW)
+grep -n "::date as\|* 1e9\|md5(\|concat_ws" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
+```
+
+Any matches = FAIL.
+
+### Step 2.2: RAW vs Upstream Column Validation
+
+Verify that every column in the upstream source exists in the RAW model AND every RAW column exists upstream. This prevents silent data loss (missing columns) and phantom columns (NULL silently).
+
+#### For Flipside/Dune (structured tables):
+
 ```sql
--- Get upstream column names for each asset
+-- Get upstream columns for each asset
 SELECT column_name, data_type
 FROM <CHAIN>_FLIPSIDE.INFORMATION_SCHEMA.COLUMNS
 WHERE table_schema = 'CORE'
@@ -151,541 +220,287 @@ WHERE table_schema = 'CORE'
 ORDER BY table_name, ordinal_position;
 ```
 
-**Dune** (structured tables — check sources.yml for DB/schema):
-```sql
--- Get upstream column names (DB and schema vary per chain — read sources.yml first)
-SELECT column_name, data_type
-FROM <DB>.INFORMATION_SCHEMA.COLUMNS
-WHERE table_schema = '<SCHEMA>'
-  AND table_name IN ('BLOCKS', 'TRANSACTIONS', 'LOGS', 'TRACES')
-ORDER BY table_name, ordinal_position;
-```
-
-**Goldsky** (parquet VARIANT — sample JSON keys):
-```sql
--- Get actual parquet keys for each asset
--- IMPORTANT: Sample multiple rows — some keys may be NULL/absent in some rows
-SELECT DISTINCT f.key
-FROM LANDING_DATABASE.PROD_LANDING.raw_<chain>_blocks_parquet,
-     LATERAL FLATTEN(input => parquet_raw) f
-WHERE parquet_raw IS NOT NULL
-LIMIT 100;
-
--- Repeat for transactions, logs, traces:
--- raw_<chain>_transactions_parquet
--- raw_<chain>_logs_parquet
--- raw_<chain>_traces_parquet
-```
-
-**GOTCHA (Goldsky phantom columns):** `parquet_raw:nonexistent_key` silently returns NULL. The LATERAL FLATTEN approach above shows only keys that ACTUALLY exist in the data. Always use this to verify — never trust that a key exists just because another chain has it.
-
-#### Step 2.2.2: Get RAW Model Columns
-
-**Parse the RAW SQL model to extract what columns it selects:**
-
+Compare against RAW model columns:
 ```bash
-# For Flipside/Dune RAW models — extract column aliases from "as <column>" pattern
 grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | sort
-
-# For Goldsky RAW models — extract parquet keys from "parquet_raw:<key>" pattern
-grep -oP 'parquet_raw:(\w+)' nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | \
-  sed 's/parquet_raw://' | sort
 ```
 
-**Repeat for all 4 assets:** blocks, transactions, events, traces.
-
-#### Step 2.2.3: Compare and Report
-
-**For each asset, produce a comparison report:**
-
-```
-=== RAW vs Upstream: <chain> <asset> (<provider>) ===
-
-Upstream columns: 28
-RAW model columns: 26
-
-IN UPSTREAM, MISSING FROM RAW (potential data loss):
-  - withdrawals_root
-  - state_root
-
-IN RAW, NOT IN UPSTREAM (phantom columns / will be NULL):
-  (none)
-
-MATCHED: 26/28 columns
-```
-
-**Resolution rules:**
-
-| Finding | Action |
-|---------|--------|
-| Column in upstream but NOT in RAW | Add to RAW model (extract with type casting) |
-| Column in RAW but NOT in upstream (Flipside/Dune) | Remove from RAW — will cause compile error |
-| Column in RAW but NOT in upstream (Goldsky) | Remove from RAW — silently returns NULL (phantom column) |
-| Column in RAW with wrong type | Fix type casting in RAW model |
-
-**Acceptable exceptions:**
-- `ingested_at`, `updated_at` are added by RAW models (not in upstream)
-- Flipside audit columns (`inserted_timestamp`, `modified_timestamp`) may be in upstream but intentionally excluded if not needed
-- Goldsky `_FIVETRAN_SYNCED` or `parquet_filename` are metadata columns that can be skipped
-
-#### Step 2.2.4: Validate No Transformations in RAW
-
-**RAW must be extraction-only. Check for forbidden patterns:**
-
-```bash
-# NULL padding (FORBIDDEN in RAW — must be in Bronze)
-grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/*.sql
-
-# LOWER() normalization (FORBIDDEN in RAW — must be in Bronze)
-grep -in "lower(" nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/*.sql
-
-# Computed columns (FORBIDDEN in RAW — must be in Bronze)
-grep -n "::date as\|* 1e9\|md5(\|concat_ws" nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/*.sql
-
-# Column renames that change semantics (review manually)
-# Type casting "x::type as x" is OK. Renaming "x as y" where x != y needs Bronze.
-```
-
-**If ANY of the above return results, FAIL and fix:**
-- Move NULL padding to Bronze
-- Move LOWER() to Bronze
-- Move computed columns to Bronze
-- Move semantic renames to Bronze (keep source column names in RAW)
-
-### Step 2.3: Cross-Chain RAW Schema Comparison
-
-**Compare RAW schemas across chains with the same provider to catch missing columns:**
-
-```bash
-# Identify reference chain for this provider
-# Flipside → Ethereum, Dune → Kaia, Goldsky → Ink or Abstract
-
-# Compare column lists (works for any provider)
-diff <(grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<reference_chain>/<provider>/raw/raw_<reference>_blocks.sql | sort) \
-     <(grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | sort)
-
-# Repeat for transactions, events, traces
-```
-
-**Expected differences:**
-- Chain-specific columns may differ (e.g., Beacon chain columns only for Ethereum, blob columns only for EIP-4844 chains)
-- Goldsky chains may have different parquet keys depending on the chain's VM
-- **Every difference must be documented** in schema.yml with a comment explaining why
-
-**CRITICAL:** RAW should NOT have NULL padding. If source lacks a column, either:
-1. Omit it from RAW (preferred)
-2. NULL-pad in Bronze with clear documentation
-
-### Step 2.4: Automated Validation Query (Flipside/Dune only)
-
-**For structured providers, run this SQL to auto-detect column mismatches:**
-
+**Automated mismatch detection** (after compiling RAW to dev):
 ```sql
--- Compare upstream columns vs RAW model output (after compiling and running in dev)
--- Step 1: Get upstream columns
 WITH upstream AS (
     SELECT lower(column_name) as col
     FROM <UPSTREAM_DB>.INFORMATION_SCHEMA.COLUMNS
     WHERE table_schema = '<SCHEMA>' AND table_name = '<TABLE>'
 ),
--- Step 2: Get RAW model output columns
 raw_model AS (
     SELECT lower(column_name) as col
     FROM RAW.INFORMATION_SCHEMA.COLUMNS
     WHERE table_schema = '<CHAIN>' AND table_name = 'RAW_<CHAIN>_<ASSET>'
 )
--- Step 3: Find mismatches
-SELECT
-    'IN_UPSTREAM_NOT_IN_RAW' as status, u.col
+SELECT 'IN_UPSTREAM_NOT_IN_RAW' as status, u.col
 FROM upstream u LEFT JOIN raw_model r ON u.col = r.col WHERE r.col IS NULL
 UNION ALL
-SELECT
-    'IN_RAW_NOT_IN_UPSTREAM' as status, r.col
+SELECT 'IN_RAW_NOT_IN_UPSTREAM' as status, r.col
 FROM raw_model r LEFT JOIN upstream u ON r.col = u.col WHERE u.col IS NULL
-    AND r.col NOT IN ('ingested_at', 'updated_at')  -- exclude audit columns
+    AND r.col NOT IN ('ingested_at', 'updated_at')
 ORDER BY status, col;
 ```
 
-**Expected result:** Empty result set = all columns match. Any rows indicate mismatches to investigate.
+#### For Goldsky (parquet VARIANT):
 
----
+```sql
+-- List all keys in the parquet (run per asset type)
+SELECT DISTINCT f.key
+FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_{ASSET}_PARQUET,
+     LATERAL FLATTEN(input => parquet_raw) f
+ORDER BY f.key;
 
-## Phase 2.5: Medallion Architecture Validation (CRITICAL)
-
-**Reference Document:** `nextgen_dbt/documentation/overview/MEDALLION_ARCHITECTURE.md`
-
-This phase validates that the migration follows medallion architecture rules. These rules are NON-NEGOTIABLE.
-
-### Step 2.5.1: RAW Layer - Check for Forbidden Patterns
-
-**If already completed in Step 2.2.4, skip this step.**
-
-**Scan RAW files for violations:**
-
-```bash
-# Check for NULL padding (FORBIDDEN in RAW)
-grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
-
-# Check for LOWER() (FORBIDDEN in RAW)
-grep -n -i "lower(" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
-
-# Check for column renames with "as" that change names (FORBIDDEN in RAW)
-# Review manually - some "as" is OK for type casting, but not for renaming
-grep -n "as transaction_hash\|as block_date\|as from_address" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
-
-# Check for computed columns (FORBIDDEN in RAW)
-grep -n "::date as\|* 1e9\|md5(" nextgen_dbt/models/chains/evm/<chain>/*/raw/*.sql
+-- Check native VARIANT types (INTEGER vs VARCHAR affects RAW casting)
+SELECT parquet_raw:{key}, typeof(parquet_raw:{key})
+FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_{ASSET}_PARQUET
+LIMIT 5;
 ```
 
-**If any of the above return results, FAIL this check and fix the RAW files:**
-- Remove NULL padding → move to Bronze
-- Remove LOWER() → move to Bronze
-- Remove column renames → keep source column names
-- Remove computed columns → move to Bronze
+Every `parquet_raw:key` in the RAW SQL must appear in the `LATERAL FLATTEN` output. **GOTCHA:** `parquet_raw:nonexistent_key` silently returns NULL — always verify with FLATTEN.
 
-### Step 2.5.2: RAW Layer - Verify Source Columns Included
+### Step 2.3: Cross-Provider RAW Comparison
 
-**Get source columns and compare to RAW SQL:**
-
-Use the provider-appropriate method from Step 2.2 (DESCRIBE TABLE for Flipside/Dune, SELECT parquet_raw for Goldsky).
-
-**Checklist:**
-- [ ] All source columns/keys are present in RAW (with type casting or parquet extraction)
-- [ ] `inserted_timestamp` included if available in source (Flipside)
-- [ ] `modified_timestamp` included if available in source (Flipside)
-- [ ] No extra columns added that don't exist in source (except `ingested_at`, `updated_at`)
-
-### Step 2.5.3: Bronze Layer - Verify Required Transformations
-
-**Check Bronze files have required transformations:**
+Compare RAW column set against the reference chain for the same provider. Every difference must be explainable (chain-specific fields, phantom column removal, etc.).
 
 ```bash
-# Check for LOWER() on address columns (REQUIRED in Bronze)
-grep -c "lower(" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
-# Should return non-zero for each file
-
-# Check for block_date computation (REQUIRED in Bronze)
-grep "block_timestamp::date as block_date" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
-
-# Check for chain metadata cross join (REQUIRED in Bronze)
-grep "gold_chains_metadata" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
-
-# Check for source_row_hash computation (REQUIRED in Bronze)
-grep "md5(concat_ws" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+diff <(grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<reference>/<provider>/raw/raw_<reference>_blocks.sql | sort) \
+     <(grep -oP '(?<=as )\w+' nextgen_dbt/models/chains/evm/<chain>/<provider>/raw/raw_<chain>_blocks.sql | sort)
 ```
 
-### Step 2.5.4: Bronze Layer - Verify NULL Padding Location
-
-**If NULL padding is needed, verify it's in Bronze with documentation:**
-
-```bash
-# Find NULL-padded columns in Bronze
-grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
-```
-
-**For each NULL-padded column, verify:**
-- [ ] Comment explains WHY it's NULL (e.g., "EIP-4844 not supported on OP-Stack")
-- [ ] Column doesn't exist in source (confirmed via DESCRIBE TABLE)
-- [ ] Column is needed for cross-chain schema compatibility
-
-### Step 2.5.5: Medallion Architecture Checklist
-
-| Rule | RAW | Bronze | Silver | Gold |
-|------|-----|--------|--------|------|
-| Extract all source columns | ✅ Required | - | - | - |
-| Type casting | ✅ Required | Optional | - | - |
-| NULL padding | ❌ Forbidden | ✅ Required | - | - |
-| Column renames | ❌ Forbidden | ✅ Required | - | - |
-| LOWER() on addresses | ❌ Forbidden | ✅ Required | - | - |
-| block_date computation | ❌ Forbidden | ✅ Required | - | - |
-| source_row_hash | ❌ Forbidden | ✅ Required | - | - |
-| Chain metadata join | ❌ Forbidden | ✅ Required | - | - |
-| Gwei→Wei conversion | ❌ Forbidden | ✅ Required (Flipside) | - | - |
-| UNION ALL (tack-ins) | ❌ Forbidden | - | ✅ Here | - |
-| Business flags | ❌ Forbidden | - | - | ✅ Here |
-
-**Validation Result:**
-- [ ] RAW layer follows all rules
-- [ ] Bronze layer has all required transformations
-- [ ] NULL padding is in Bronze (not RAW) with documentation
+Repeat for transactions, events, traces.
 
 ---
 
 ## Phase 3: Bronze Layer Validation
 
-### Step 3.1: Transformation Checklist
+### Step 3.1: Standard Transformation Checklist
 
-**Verify ALL required transformations are applied:**
+| Transformation | Check |
+|----------------|-------|
+| LOWER() on all address columns | `grep -c "lower(" bronze_*.sql` |
+| block_date computation | `grep "block_timestamp::date as block_date"` |
+| Chain metadata cross join | `grep "gold_chains_metadata"` |
+| source_row_hash (md5) | `grep "md5(concat_ws"` |
+| source_unique_id | Present in all models |
+| Gas price Gwei→Wei (Flipside only) | `* 1e9` on gas_price |
 
-| Transformation | Location | Validation |
-|----------------|----------|------------|
-| **Address normalization** | All address columns | `LOWER(address)` applied |
-| **Block date computation** | All tables | `block_timestamp::date as block_date` |
-| **Gas price conversion** | Transactions (Flipside) | `gas_price * 1e9` (Gwei→Wei) |
-| **Row hashing** | All tables | `md5(concat_ws('|', ...))` on mutable fields |
-| **Chain metadata** | All tables | Cross join to `gold_chains_metadata` |
-| **Column renaming** | Various | `tx_hash` → `transaction_hash`, etc. |
-| **additional_chain_metadata** | All tables | VARIANT column for chain-specific data (NULL for most chains/assets) |
+### Step 3.2: `additional_chain_metadata` Deep Dive (CRITICAL)
 
-**Search for missing transformations:**
+This is the main focus of this validation pass.
 
-```bash
-# Check address normalization
-grep -L "LOWER(" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+**For each Bronze model (blocks, transactions, events, traces), determine:**
 
-# Check block_date
-grep -L "block_date" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+1. **What expression is used?**
+   - `null::variant as additional_chain_metadata` — Simple NULL (most chains/assets)
+   - `object_construct_keep_null(...)` — Packed domains (L2 transactions, decoded events, etc.)
 
-# Check gas price conversion (Flipside only)
-grep "gas_price" nextgen_dbt/models/chains/evm/<chain>/flipside/bronze/bronze_<chain>_transactions.sql
-```
+2. **If packed, which domains are present?**
 
-### Step 3.2: `additional_chain_metadata` Validation
+   Rather than relying on a hardcoded expectation table (which drifts as new chains are onboarded), **check the reference chain's Bronze implementation directly:**
 
-**Verify `additional_chain_metadata` VARIANT column is present in all four asset types:**
+   ```bash
+   # Find what the reference chain packs for each fact type
+   grep -A10 "additional_chain_metadata" nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/bronze_<reference>_transactions.sql
+   grep -A10 "additional_chain_metadata" nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/bronze_<reference>_blocks.sql
+   ```
 
-```bash
-grep -n "additional_chain_metadata" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
-```
+   **General principles:**
+   - L2 transactions should pack `l1_settlement_data` if the provider exposes L1 fee fields
+   - Blocks may pack `consensus` (difficulty, withdrawals, etc.) and/or `blobs` domains
+   - Events and traces are typically `null` unless the chain has special patterns (e.g., pre-decoded events)
+   - Compare the chain under review against its reference — every difference must be explained
 
-**Expected:** Each Bronze model has `null::variant as additional_chain_metadata` (most chains) or an `object_construct_keep_null(...)` expression (chains with L1 fees, decoded events, etc.).
+3. **If `l1_settlement_data` is packed, verify ALL available L1 fee fields are included:**
 
-#### Step 3.2.1: Verify Enrichment Pattern (if applicable)
+   Don't rely on a hardcoded field list — providers add new fields over time. Instead:
 
-**If Silver is active for events (Goldsky chains), check if `additional_chain_metadata` is enriched:**
+   ```bash
+   # Check what L1 fee fields the reference chain packs
+   grep -B2 -A10 "l1_settlement_data" nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/bronze_<reference>_transactions.sql
 
-```bash
-# Check Silver events for additional_chain_metadata construction
-grep -A 5 "additional_chain_metadata" \
-  nextgen_dbt/models/chains/evm/<chain>/*/silver/silver_<chain>_events.sql 2>/dev/null
-```
+   # For Goldsky: discover available L1 fee fields in the parquet
+   # SELECT DISTINCT f.key FROM LANDING_DATABASE.PROD_LANDING.RAW_{CHAIN}_TRANSACTIONS_PARQUET, LATERAL FLATTEN(input => parquet_raw) f WHERE f.key ILIKE '%l1%' ORDER BY f.key;
+   ```
 
-**Reference:** Tempo Silver events pack TIP-20 decoded data into `additional_chain_metadata:decoded_event_data`.
+   The chain under review should include at minimum `l1_fee` (total L1 data posting fee) if the provider exposes it. Any L1 fee fields present in the reference but missing here → flag as P0.
 
-#### Step 3.2.2: Validate Hash Computation
+4. **If `null`, verify this is correct:**
+   - Is the chain an L1? → `null` is correct
+   - Is the chain an L2 but the provider doesn't offer L1 fee fields? → `null` is correct, but document WHY
+   - Is the chain an L2 and L1 fee fields exist in the source but aren't extracted? → **BUG** (flag as P0)
 
-**If Silver enriches `additional_chain_metadata`, verify hash uses `source_row_hash` chaining (NOT VARIANT serialization):**
+5. **Verify `additional_chain_metadata` is NOT in the source_row_hash computation.** The VARIANT should never be serialized for hashing (expensive, non-deterministic). Hash should use the underlying source fields directly.
 
-```bash
-grep -A 10 "source_row_hash" nextgen_dbt/models/chains/evm/<chain>/*/silver/silver_<chain>_events.sql
-```
-
-**Expected:** Uses the upstream model's `source_row_hash` for hash chaining. Avoid `additional_chain_metadata::varchar` (expensive JSON serialization).
-
-### Step 3.3: Cross-Chain Bronze Schema Comparison
-
-**Bronze schemas MUST be identical across all chains:**
+### Step 3.3: Verify No Stale Override Columns
 
 ```bash
-# Compare column lists against reference chain for same provider
-# Flipside → Ethereum, Dune → Kaia, Goldsky → Plasma or Abstract
-diff <(grep "as " nextgen_dbt/models/chains/evm/<reference_chain>/<provider>/bronze/bronze_<reference>_transactions.sql | sort) \
-     <(grep "as " nextgen_dbt/models/chains/evm/<chain>/<provider>/bronze/bronze_<chain>_transactions.sql | sort)
+# These should NOT exist anywhere in the chain's models
+grep -rn "has_override\|override_event_type\|override_decoded_log" \
+  nextgen_dbt/models/chains/evm/<chain>/
 ```
 
-**If differences exist, verify they are documented and intentional.**
+Any matches = STALE CODE from pre-refactor. Must be removed.
 
-### Step 3.4: Validate Unique Keys
+### Step 3.4: Unique Key Validation
 
-**Check unique_key format consistency:**
-
-| Table | Expected unique_key |
-|-------|---------------------|
+| Table | Expected |
+|-------|----------|
 | blocks | `"block_number"` (string) |
 | transactions | `"transaction_hash"` (string) |
 | events | `["transaction_hash", "event_index"]` (array) |
 | traces | `["transaction_hash", "trace_index"]` (array) |
 
+### Step 3.5: NULL Padding Documentation
+
+If Bronze has NULL-padded columns, verify each has a comment explaining WHY:
+
 ```bash
-grep "unique_key" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
+grep -n "null::" nextgen_dbt/models/chains/evm/<chain>/*/bronze/*.sql
 ```
+
+For each NULL-padded column:
+- Column doesn't exist in source (confirmed via Phase 2.2)
+- Column is needed for cross-chain schema compatibility
+- Comment explains the reason (e.g., "EIP-4844 not supported on this chain")
 
 ---
 
 ## Phase 4: Silver Layer Validation
 
-### Step 4.1: Silver Layer Status
-
-**For most chains, Silver is deprecated (direct Bronze→Gold).**
-
-Check if Silver is active or deprecated:
+### Step 4.1: Determine Silver Status
 
 ```bash
-grep "enabled" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
+grep -l "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
 ```
 
-**If Silver is ACTIVE (e.g., Ethereum):**
-- Verify tack-in data is UNIONed here
-- Verify schema matches Bronze output
+**Do NOT rely on a hardcoded provider-to-Silver-status table** — Silver status varies by chain even within the same provider (e.g., genesis stitching, L1→L2 transitions, separate receipts). Instead, check the actual state:
 
-**If Silver is DEPRECATED:**
-- Verify files exist with `enabled=false`
-- Verify Gold reads directly from Bronze
+```bash
+# Check which Silver models are disabled for this chain
+grep -l "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
 
-### Step 4.2: Cross-Chain Silver/Gold Schema Compatibility
+# Check which Silver models are active (no enabled=false)
+grep -L "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
 
-**Run UNION ALL test to verify schema compatibility:**
-
-```sql
--- This must succeed without errors
-SELECT * FROM GOLD.ETHEREUM.fact_transactions
-UNION ALL
-SELECT * FROM GOLD.<CHAIN>.fact_transactions
-LIMIT 0;
-
-SELECT * FROM GOLD.ETHEREUM.fact_events
-UNION ALL
-SELECT * FROM GOLD.<CHAIN>.fact_events
-LIMIT 0;
-
--- Repeat for blocks, traces
+# Compare against reference chain
+grep -l "enabled.*false\|enabled=false" nextgen_dbt/models/chains/evm/<reference>/<provider>/silver/*.sql
 ```
 
-**If UNION fails:** Schema mismatch exists - fix before proceeding.
+**If Silver is active, document WHY** (tx address enrichment, genesis UNION, receipt join, L1→L2 transition stitch, etc.). If Silver is disabled but the reference chain's Silver is active, verify that the chain doesn't need the same enrichment.
+
+### Step 4.2: Active Silver — Verify `additional_chain_metadata` Passthrough
+
+If Silver is active, verify it carries `additional_chain_metadata` through from Bronze (or enriches it for decoded events):
+
+```bash
+grep "additional_chain_metadata" nextgen_dbt/models/chains/evm/<chain>/*/silver/*.sql
+```
+
+Expected: Either `e.additional_chain_metadata` (passthrough) or an `IFF(...)` / `object_construct_keep_null(...)` expression (enrichment).
+
+### Step 4.3: Silver Hash Chaining
+
+If Silver recomputes `source_row_hash`, verify it chains from Bronze hash (not re-serializing the VARIANT):
+
+```
+md5(concat_ws('|',
+    e.source_row_hash,  -- Bronze hash chained
+    coalesce(...),       -- New enriched fields
+    ...
+))
+```
 
 ---
 
 ## Phase 5: Gold Layer Validation
 
-### Step 5.1: Gold Configuration Check
+### Step 5.1: Configuration Check
+
+All Gold models must have:
+- `materialized="incremental"`, `incremental_strategy="merge"`
+- `cluster_by=["block_date"]`
+- `snowflake_warehouse='NEXTGEN_<CHAIN>_SMALL'`
+- `pre_hook=[dynamic_warehouse_prehook('NEXTGEN_<CHAIN>_SMALL', 'NEXTGEN_<CHAIN>_XL')]`
+
+### Step 5.2: Gold `additional_chain_metadata` Passthrough
+
+**Verify all Gold models pass through `additional_chain_metadata` as a VARIANT column (not unpacked):**
 
 ```bash
-grep -E "materialized|unique_key|incremental_strategy|snowflake_warehouse" \
-  nextgen_dbt/models/chains/evm/<chain>/*/gold/*.sql
+grep "additional_chain_metadata" nextgen_dbt/models/chains/evm/<chain>/*/gold/*.sql
 ```
 
-**Verify:**
-- [ ] `materialized="incremental"`
-- [ ] `incremental_strategy="merge"`
-- [ ] `cluster_by=["block_date"]`
-- [ ] Warehouse uses chain-specific names (e.g., `NEXTGEN_<CHAIN>_SMALL`)
-- [ ] `pre_hook` uses `dynamic_warehouse_prehook()` macro
+The `gold_columns('evm', '<fact_type>')` macro handles this — it outputs `additional_chain_metadata` as a VARIANT passthrough. L1 fee extraction (if needed) happens downstream in the unified layer or analytics models, not in per-chain Gold.
 
-### Step 5.2: Warehouse Naming Convention
+### Step 5.3: Verify No Stale Columns in Gold
 
-**Expected pattern:**
+Gold should NOT have:
+- `has_override`, `override_event_type`, `override_decoded_log` (replaced by `additional_chain_metadata`)
+- `builder_entity`, `builder_category` as separate columns in transactions (only in blocks)
 
-```
-snowflake_warehouse='NEXTGEN_<CHAIN>_SMALL',
-pre_hook=[dynamic_warehouse_prehook('NEXTGEN_<CHAIN>_SMALL', 'NEXTGEN_<CHAIN>_XL')],
-```
+### Step 5.4: Gold Schema Check — Verify Against `gold_columns` Macro
 
-**Verify warehouses exist:**
+**Do NOT hardcode expected column lists in this skill.** The `gold_columns('evm', '<fact_type>')` macro is the single source of truth and may evolve. Instead:
 
-```sql
-SHOW WAREHOUSES LIKE 'NEXTGEN_<CHAIN>%';
-```
-
-### Step 5.3: Business Logic Flags
-
-**Verify Gold layer adds appropriate flags (transactions):**
-
-- [ ] `is_gas_fee` flag present
-- [ ] `is_native_transfer_from_tx` flag present
-- [ ] Flags match other chains' logic
+1. Read the current macro output: `grep -A50 "'blocks'" nextgen_dbt/macros/config/gold_schema.sql` (repeat for transactions, events, traces)
+2. Compile the Gold model: `dbt compile -s gold_<chain>_<asset>` and inspect the compiled SQL
+3. Verify the compiled output matches the macro definition exactly
 
 ---
 
 ## Phase 6: Schema.yml Validation
 
-### Step 6.1: File Existence Check
+### Step 6.1: File Existence
+
+All 4 layers must have schema.yml (Silver even if deprecated):
 
 ```bash
 ls nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
 ```
 
-**Required files:**
-- [ ] `raw/schema.yml`
-- [ ] `bronze/schema.yml`
-- [ ] `silver/schema.yml` (even if deprecated)
-- [ ] `gold/schema.yml`
+### Step 6.2: `additional_chain_metadata` Documentation
 
-### Step 6.2: Standard Column Documentation
-
-**Verify standard columns have consistent descriptions:**
-
-| Column | Expected Description Pattern |
-|--------|------------------------------|
-| `block_number` | "Sequential counter representing the position..." |
-| `block_timestamp` | "UTC timestamp when the block was produced..." |
-| `block_date` | "Date extracted from block_timestamp..." |
-| `transaction_hash` | "Unique 66-character identifier..." |
-| `artemis_chain_id` | "Immutable Artemis chain ID..." |
-| `source_row_hash` | "MD5 hash of mutable/correctable content fields..." |
-| `additional_chain_metadata` | "VARIANT column for chain-specific data (NULL for most chains/assets)" |
-
-### Step 6.3: Chain-Specific Documentation
-
-**Search for and verify chain-specific logic is documented:**
+Verify `additional_chain_metadata` is documented in Bronze and Gold schema.yml with chain-specific context:
 
 ```bash
-grep -i "avalanche\|chain-specific\|null.*not supported\|does not have" \
-  nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
+grep -A2 "additional_chain_metadata" nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
 ```
 
-**Examples of required documentation:**
-- NULL-padded columns (e.g., "EIP-4844 blob columns - NULL for Avalanche")
-- Missing features (e.g., "Avalanche does not have Beacon Chain")
-- Chain-specific behavior
+For chains with packed domains, the description should list what domains are present.
+For chains with NULL, the description should explain why (e.g., "NULL for Linea — ZK rollup, L1 fee fields not in Goldsky parquet").
 
-### Step 6.4: Test Definition Check
+### Step 6.3: Standard Column Documentation
 
-**Verify tests are defined:**
+Verify standard columns have consistent descriptions across schema.yml files. Spot-check key columns: `block_number`, `transaction_hash`, `artemis_chain_id`, `source_row_hash`.
 
-```bash
-grep -c "tests:" nextgen_dbt/models/chains/evm/<chain>/*/*/schema.yml
-```
+### Step 6.4: Test Definitions
 
-**At minimum, Gold layer should have:**
-- Uniqueness tests on primary keys
-- Not-null tests on required columns
+At minimum, verify rowcount and FK tests exist between layers. Gold layer should have uniqueness tests on primary keys and not-null tests on required columns.
 
 ---
 
-## Phase 7: Project Configuration Validation
+## Phase 7: Project Config, Seeds & Contracts
 
 ### Step 7.1: dbt_project.yml Check
-
-**Verify chain is added to `evm_chains` variable:**
 
 ```bash
 grep -A5 "<chain>" nextgen_dbt/dbt_project.yml
 ```
 
-**Expected format:**
+Verify `enabled: true` and all 4 fact types listed (or document why fewer).
 
-```yaml
-- name: "<chain>"
-  model_ref: "gold_<chain>"
-  fact_types: ["blocks", "events", "transactions", "traces"]
-```
-
-### Step 7.2: Sources Configuration Check
-
-**Verify sources.yml exists:**
-
-```bash
-cat nextgen_dbt/models/chains/evm/<chain>/*/raw/*sources*.yml
-```
-
-**Verify:**
-- [ ] Database name is correct (e.g., `<chain>_flipside`)
-- [ ] Schema is correct (e.g., `core`)
-- [ ] All required tables listed
-
----
-
-## Phase 8: Chain Seed Validation
-
-### Step 8.1: Verify Chain Entry Exists
+### Step 7.2: Chain Seed Validation
 
 ```bash
 grep "<chain>" nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv
 ```
 
-### Step 8.2: Web Research Validation
-
-**For each field, verify against authoritative sources:**
+**Web research validation** — verify each field against authoritative sources:
 
 | Field | Validation Source |
 |-------|-------------------|
@@ -697,414 +512,214 @@ grep "<chain>" nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv
 | `settlement_chain_id` (L2s) | Official documentation |
 | `tech_stack` (L2s) | Official documentation |
 
-**Web search queries:**
-
-```
-<chain> chain id eip155
-<chain> native token decimals
-<chain> coingecko id
-<chain> official block explorer
-```
-
-### Step 8.3: Legacy Comparison
-
-**Compare with legacy code if available:**
-
+Also compare with legacy code if available:
 ```bash
-grep -r "chain_id\|decimals\|symbol" models/staging/<chain>/
+grep -r "chain_id\|decimals\|symbol" models/staging/<chain>/ 2>/dev/null
 ```
 
----
-
-## Phase 9: Protocol Contracts Validation
-
-### Step 9.1: List All Added Contracts
+### Step 7.3: Protocol Contracts Deep Validation
 
 ```bash
 grep "<chain>" nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv
 ```
 
-### Step 9.2: Validate Each Contract
-
 **For each contract address:**
 
-1. **Verify address format:**
-   - [ ] Lowercase
-   - [ ] 42 characters (0x + 40 hex)
+1. **Format check:** lowercase, 42 characters (0x + 40 hex)
+2. **Verify against block explorer:** contract exists, token symbol matches, decimals match
+3. **Classification check:** correct `contract_type`, `contract_subtype`, `asset_class`
 
-2. **Web research validation:**
-   ```
-   <address> <chain>scan
-   <address> <chain> contract
-   ```
-
-3. **Verify against block explorer:**
-   - [ ] Contract exists
-   - [ ] Token symbol matches
-   - [ ] Decimals match (for tokens)
-   - [ ] Protocol/issuer identification correct
-
-### Step 9.3: Protocol Code Validation
-
-**For EACH unique protocol_code in added contracts:**
+**Protocol code cross-check** — verify every unique protocol_code exists in protocols_seed.csv:
 
 ```bash
 # Get unique protocol_codes for this chain
 grep "<chain>" nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv | cut -d',' -f1 | sort -u
-```
 
-**Verify each protocol exists in protocols_seed:**
-
-```bash
+# Check each exists in protocols_seed
 for protocol in <list>; do
   grep "^$protocol," nextgen_dbt/models/dimensions/protocols/seeds/protocols_seed.csv || echo "MISSING: $protocol"
 done
 ```
 
-**If protocol is MISSING:**
-1. Add to `protocols_seed.csv` with:
-   - `protocol_code` (lowercase, snake_case)
-   - `protocol_name` (display name)
-   - `protocol_type` (defi_app, bridge, token, etc.)
-   - `category_code` (defi, bridge, infrastructure, etc.)
-   - CoinGecko ID if available
-   - Description, website, social links
+If a protocol is MISSING, add to `protocols_seed.csv` with: `protocol_code`, `protocol_name`, `protocol_type`, `category_code`, CoinGecko ID if available.
 
-### Step 9.4: Contract Classification Validation
+### Step 7.4: Sources.yml Verification
 
-**Verify correct classification:**
+```bash
+cat nextgen_dbt/models/chains/evm/<chain>/*/raw/*sources*.yml
+```
 
-| contract_type | contract_subtype | asset_class | Example |
-|---------------|------------------|-------------|---------|
-| `token` | `erc20` | `stablecoin` | USDC |
-| `token` | `erc20` | `wrapped_native` | WAVAX |
-| `token` | `erc20` | `governance` | UNI |
-| `bridge` | `bridge_hot_wallet` | NULL | Avalanche Bridge |
-| `treasury` | `treasury` | NULL | Tether Treasury |
+Verify database name, schema, and all required tables are listed.
 
 ---
 
-## Phase 10: Functional Validation
+## Phase 8: Cross-Chain Consistency
 
-### Step 10.1: Build Test
+### Step 8.1: Compare Bronze Schema vs Reference
 
 ```bash
-# Run test mode build for all layers
-dbt run --select chains.evm.<chain>.raw.* --vars '{"test_mode": true}'
-dbt run --select chains.evm.<chain>.bronze.* --vars '{"test_mode": true}'
-dbt run --select chains.evm.<chain>.silver.* --vars '{"test_mode": true}'
-dbt run --select chains.evm.<chain>.gold.* --vars '{"test_mode": true}'
+diff <(grep "as " nextgen_dbt/models/chains/evm/<reference>/<provider>/bronze/bronze_<reference>_transactions.sql | \
+       sed 's/.*as //' | sort) \
+     <(grep "as " nextgen_dbt/models/chains/evm/<chain>/<provider>/bronze/bronze_<chain>_transactions.sql | \
+       sed 's/.*as //' | sort)
 ```
 
-### Step 10.2: Row Count Comparison
+Every difference must be explainable. Common legitimate differences:
+- L1 fee fields (L2 only)
+- Chain-specific fee fields
+- Receipt fields (provider-dependent)
+
+### Step 8.2: Compare `additional_chain_metadata` Packing vs Reference
+
+If both chains are L2 OP Stack, their `additional_chain_metadata` should have the same domains. If one has `l1_blob_base_fee_scalar` and the other doesn't, investigate.
+
+### Step 8.3: UNION ALL Schema Compatibility
+
+Run lightweight UNION ALL tests to verify Gold schemas are compatible across chains:
 
 ```sql
--- Compare with legacy (if exists)
+-- Transactions
+SELECT * FROM GOLD.ETHEREUM.FACT_TRANSACTIONS
+UNION ALL
+SELECT * FROM GOLD.<CHAIN>.FACT_TRANSACTIONS
+LIMIT 1;
+
+-- Events
+SELECT * FROM GOLD.ETHEREUM.FACT_EVENTS
+UNION ALL
+SELECT * FROM GOLD.<CHAIN>.FACT_EVENTS
+LIMIT 1;
+
+-- Blocks
+SELECT * FROM GOLD.ETHEREUM.FACT_BLOCKS
+UNION ALL
+SELECT * FROM GOLD.<CHAIN>.FACT_BLOCKS
+LIMIT 1;
+
+-- Traces
+SELECT * FROM GOLD.ETHEREUM.FACT_TRACES
+UNION ALL
+SELECT * FROM GOLD.<CHAIN>.FACT_TRACES
+LIMIT 1;
+```
+
+**If UNION fails:** Schema mismatch exists — fix before proceeding. The error message will identify the column mismatch.
+
+---
+
+## Phase 9: Functional Validation (Read-Only)
+
+**No builds, no writes.** This phase queries existing production tables only.
+
+### Step 9.1: Row Count Comparison
+
+```sql
+-- Compare nextgen vs legacy (if legacy exists)
 SELECT 'legacy' as source, COUNT(*) as row_count
-FROM PC_DBT_DB.PROD.fact_<chain>_transactions
+FROM PC_DBT_DB.PROD.FACT_<CHAIN>_TRANSACTIONS
 WHERE block_timestamp >= CURRENT_DATE - 7
 
 UNION ALL
 
 SELECT 'nextgen' as source, COUNT(*) as row_count
-FROM GOLD.<CHAIN>.fact_transactions
+FROM GOLD.<CHAIN>.FACT_TRANSACTIONS
 WHERE block_date >= CURRENT_DATE - 7;
 ```
 
-**Acceptable variance:** <5% (accounting for timing differences)
+**Acceptable variance:** <5% (accounting for timing differences). Repeat for blocks, events, traces as needed.
 
-### Step 10.3: Data Quality Spot Check
+### Step 9.2: Data Quality Spot Checks
 
 ```sql
 -- Check for NULL addresses (should be rare)
 SELECT COUNT(*) as null_from_count
-FROM GOLD.<CHAIN>.fact_transactions
-WHERE from_address IS NULL;
+FROM GOLD.<CHAIN>.FACT_TRANSACTIONS
+WHERE from_address IS NULL
+LIMIT 10;
 
 -- Check block_date derivation
 SELECT COUNT(*) as date_mismatch
-FROM GOLD.<CHAIN>.fact_transactions
-WHERE block_date != block_timestamp::date;
+FROM GOLD.<CHAIN>.FACT_TRANSACTIONS
+WHERE block_date != block_timestamp::date
+LIMIT 10;
 
 -- Check address normalization
 SELECT COUNT(*) as uppercase_count
-FROM GOLD.<CHAIN>.fact_transactions
-WHERE from_address != LOWER(from_address);
+FROM GOLD.<CHAIN>.FACT_TRANSACTIONS
+WHERE from_address != LOWER(from_address)
+LIMIT 10;
 ```
 
 ---
 
-## Phase 11: Final Validation Checklist
+## Phase 10: GitHub Integration
 
-### Migration Completeness
-
-- [ ] All 4 core models migrated (blocks, transactions, events, traces)
-- [ ] Tack-in files identified and integrated (or confirmed none needed)
-- [ ] Specialty models inventoried for future work
-
-### Medallion Architecture Compliance
-
-- [ ] RAW layer extracts ALL source columns (verified via DESCRIBE TABLE)
-- [ ] RAW layer has NO NULL padding (moved to Bronze)
-- [ ] RAW layer has NO transformations (LOWER, renames, computed columns)
-- [ ] RAW layer includes source audit columns (inserted_timestamp, modified_timestamp)
-- [ ] Bronze layer has NULL padding with comments explaining why
-- [ ] Bronze layer has all required transformations (LOWER, block_date, hash, etc.)
-
-### Schema Alignment
-
-- [ ] RAW schema matches source (no transformations)
-- [ ] Bronze schema matches other chains
-- [ ] Silver schema matches other chains (or deprecated correctly)
-- [ ] Gold schema enables UNION ALL with other chains
-
-### Configuration
-
-- [ ] Chain added to `dbt_project.yml`
-- [ ] Warehouses exist and are correctly referenced
-- [ ] `pre_hook` uses dynamic warehouse pattern
-
-### Documentation
-
-- [ ] All schema.yml files present
-- [ ] Standard columns documented
-- [ ] Chain-specific logic documented
-- [ ] NULL-padded columns explained
-
-### Dimension Tables
-
-- [ ] Chain added to `chains_seed.csv`
-- [ ] Chain metadata verified via web research
-- [ ] Contract addresses added to `protocol_contracts_seed.csv`
-- [ ] All protocol_codes exist in `protocols_seed.csv`
-
-### Functional
-
-- [ ] All layers build successfully with `--vars '{"test_mode": true}'`
-- [ ] Row counts reasonable vs legacy
-- [ ] Data quality checks pass
-
-### GitHub Integration
-
-- [ ] Validation report committed and pushed
-- [ ] PR commented (if on feature branch) OR validation PR created (if on main)
-
----
-
-## Validation Report Output
-
-**Save validation reports to:** `nextgen_dbt/documentation/migration_validation_reports/`
-
-**Filename format:** `<chain>_migration_validation_report.md`
-
-**Example:** `nextgen_dbt/documentation/migration_validation_reports/avalanche_migration_validation_report.md`
-
-After completing validation, create the report file using the template below. This provides a permanent record of the validation status and any issues found.
-
----
-
-## Validation Report Template
-
-```markdown
-# Chain Migration Validation Report: <CHAIN>
-
-## Summary
-- **Migration Date:** YYYY-MM-DD
-- **Validator:** @username
-- **Status:** PASS / FAIL / NEEDS REVIEW
-
-## Phase Results
-
-| Phase | Status | Notes |
-|-------|--------|-------|
-| 1. Legacy Completeness | ✅/❌ | |
-| 2. Source Schema | ✅/❌ | |
-| **2.5. Medallion Architecture** | ✅/❌ | RAW has no NULL padding, Bronze has all transforms |
-| 3. Bronze Layer | ✅/❌ | |
-| 4. Silver Layer | ✅/❌ | |
-| 5. Gold Layer | ✅/❌ | |
-| 6. Schema.yml | ✅/❌ | |
-| 7. Project Config | ✅/❌ | |
-| 8. Chain Seed | ✅/❌ | |
-| 9. Protocol Contracts | ✅/❌ | |
-| 10. Functional | ✅/❌ | |
-| 11. GitHub Integration | ✅/❌ | |
-
-## Issues Found
-1. [SEVERITY] Description
-2. ...
-
-## Recommendations
-1. ...
-
-## Unmigrated Models (for tracking)
-- fact_<chain>_stablecoin_transfers.sql
-- ...
-```
-
----
-
-## Quick Reference: Common Issues
-
-| Issue | Symptom | Fix |
-|-------|---------|-----|
-| Missing column in source | `invalid identifier` error | NULL-pad in Bronze, not RAW |
-| Warehouse not found | `Object does not exist` error | Create warehouse or use existing |
-| Schema mismatch | UNION ALL fails | Align column order and types |
-| Wrong unique_key format | Inconsistent with other chains | String for single key, array for composite |
-| Missing gas conversion | Gas prices 1e9x too small | Add `* 1e9` in Bronze |
-| Missing address normalization | Uppercase addresses | Add `LOWER()` in Bronze |
-| Missing protocol in seed | FK violation potential | Add to `protocols_seed.csv` |
-
----
-
-## Phase 12: GitHub Integration
-
-After completing validation and creating the report, update GitHub with findings.
-
-### Step 12.1: Determine Git Context
+### Step 10.1: Determine Git Context
 
 ```bash
-# Check current branch
 CURRENT_BRANCH=$(git branch --show-current)
 echo "Current branch: $CURRENT_BRANCH"
-
-# Check for uncommitted changes (validation report)
 git status --short
 ```
 
-### Step 12.2: Commit Validation Report
-
-If the validation report was created:
+### Step 10.2: Commit Validation Report
 
 ```bash
-# Stage and commit the validation report
 git add nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md
-
-git commit -m "$(cat <<'EOF'
-docs: add <chain> migration validation report
-
-Comprehensive validation of <chain> migration from legacy to NextGen DBT:
-- All 4 core models migrated (blocks, transactions, events, traces)
-- Schema compatibility verified with other chains
-- Chain seed verified via web research
-- [Add any notable findings]
-
-Co-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>
-EOF
-)"
-
+git commit -m "docs: add <chain> migration validation report"
 git push
 ```
 
-### Step 12.3: GitHub Update (Branch-Aware)
+### Step 10.3: PR Comment or Creation (Branch-Aware)
 
-**Determine the appropriate action based on current branch:**
-
-#### If on a feature branch (not main/master):
-
+**If on a feature branch with existing PR:**
 ```bash
-# Check if PR exists for this branch
-PR_JSON=$(gh pr list --head "$CURRENT_BRANCH" --json number,title,url --limit 1)
-PR_NUMBER=$(echo "$PR_JSON" | jq -r '.[0].number // empty')
-
-if [ -n "$PR_NUMBER" ]; then
-    echo "Found PR #$PR_NUMBER - will comment with validation findings"
-    # Comment on the existing PR (see Step 12.4)
-else
-    echo "No PR found for branch $CURRENT_BRANCH"
-    echo "Create a PR first, or push and create one now"
-fi
+PR_NUMBER=$(gh pr list --head "$CURRENT_BRANCH" --json number --jq '.[0].number')
+gh pr comment $PR_NUMBER --body "## Migration Validation: <CHAIN>
+**Status:** PASS/FAIL/NEEDS REVIEW
+Full report: nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md"
 ```
 
-#### If on main branch:
-
-```bash
-# Create a new branch for the validation report
-VALIDATION_BRANCH="docs/validate-<chain>-migration-$(date +%Y%m%d)"
-git checkout -b "$VALIDATION_BRANCH"
-git push -u origin "$VALIDATION_BRANCH"
-
-# Create a PR for the validation
-gh pr create \
-    --title "docs: add <chain> migration validation report" \
-    --body "$(cat <<'EOF'
-## Summary
-- Automated validation of <chain> NextGen migration
-- Created validation report documenting all 11 phases
-
-## Validation Status
-**[PASS/FAIL/NEEDS REVIEW]**
-
-## Key Findings
-[Summarize findings here]
+**If on main:** Create a new branch and PR for the validation report.
 
 ---
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
-EOF
-)"
-```
 
-### Step 12.4: PR Comment Template
+## Output: Validation Report
 
-When commenting on an existing PR, use this structure:
+### If report exists: UPDATE it
 
-```bash
-gh pr comment $PR_NUMBER --body "$(cat <<'EOF'
-## Migration Validation Report
+Read the existing report, clear stale findings (override columns, old `enabled` issues), and rewrite with current state. Keep the same file.
 
-**Status: ✅ PASS / ❌ FAIL / ⚠️ NEEDS REVIEW**
+### If report doesn't exist: CREATE it
 
-I've completed a comprehensive validation of the <CHAIN> migration across all 11 phases:
+Include:
+- Phase results table (all 10 phases)
+- `additional_chain_metadata` assessment (what domains, why NULL if NULL)
+- Silver layer status and justification
+- Cross-chain comparison findings
+- Legacy model data gap vs. derivation assessment — trace each model to its ultimate source, confirm no true data gaps, document nextgen placement
+- Row count comparison results
+- Protocol contracts validation results
 
-| Phase | Result |
-|-------|--------|
-| 1. Legacy Completeness | ✅/❌ |
-| 2. Source Schema | ✅/❌ |
-| **2.5. Medallion Architecture** | ✅/❌ |
-| 3. Bronze Layer | ✅/❌ |
-| 4. Silver Layer | ✅/❌ |
-| 5. Gold Layer | ✅/❌ |
-| 6. Schema.yml | ✅/❌ |
-| 7. Project Config | ✅/❌ |
-| 8. Chain Seed | ✅/❌ |
-| 9. Protocol Contracts | ✅/❌ |
-| 10. Functional | ✅/❌/⚠️ |
+**Save to:** `nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md`
 
-### Key Findings
+---
 
-**Models Migrated:**
-- `gold_<chain>_blocks`
-- `gold_<chain>_transactions`
-- `gold_<chain>_events`
-- `gold_<chain>_traces`
+## Output: Validation Log
 
-**Specialty Models NOT Migrated (expected):**
-- [List specialty models]
+After writing/updating the report, append findings to the validation log:
 
-### Architecture Notes
-- [Silver layer status]
-- [Cross-chain compatibility status]
-- [Chain seed verification source]
+**File:** `nextgen_dbt/documentation/migration_validation_reports/nextgen_god_pr_validation_log.md`
 
-### Recommended Post-Merge Testing
-```bash
-cd ~/Projects/dbt/nextgen_dbt && source syncenv
-dbt run --select chains.evm.<chain>.<provider>.* --vars '{"test_mode": true}'
-dbt test --select chains.evm.<chain>.<provider>.*
-```
+Add a section for this chain with:
+- Link to the full report
+- Overall status (PASS/FAIL/NEEDS REVIEW)
+- Any P0/P1/P2 items as brief line items
 
-Full validation report committed: `nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md`
-EOF
-)"
-```
+### Severity Definitions
 
-### Step 12.5: Decision Logic Summary
-
-| Current Branch | PR Exists? | Action |
-|---------------|------------|--------|
-| Feature branch | Yes | Comment on existing PR with findings |
-| Feature branch | No | Prompt to create PR first, or create one |
-| main/master | N/A | Create new branch + PR for validation report |
-
-**Important:** Always commit and push the validation report before commenting or creating a PR, so the report is included in the PR/branch.
+| Sev | Meaning | Action |
+|-----|---------|--------|
+| P0 | Breaks downstream consumers or causes silent data loss | Must fix before merge |
+| P1 | Data gap or inconsistency that affects analytics accuracy | Should fix before merge |
+| P2 | Informational / provider limitation / future improvement | Document and track |

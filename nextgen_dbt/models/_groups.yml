@@ -30,6 +30,11 @@ groups:
       name: Chris
       email: chris@artemisanalytics.xyz
 
+  - name: evm_core
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
   # =========================================================================
   # METRICS
   # =========================================================================
@@ -47,9 +52,9 @@ groups:
       email: chris@artemisanalytics.xyz
 
   # =========================================================================
-  # REGISTRIES
+  # REGISTRY
   # =========================================================================
-  - name: registries
+  - name: registry
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz

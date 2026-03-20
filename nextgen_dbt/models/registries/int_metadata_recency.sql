@@ -1,25 +1,29 @@
 {{ config(
     materialized='incremental',
-    unique_key=["dimension_name", "consumer_model"],
+    unique_key=["dimension_name", "consumer_model", "chain"],
     incremental_strategy="merge",
     merge_exclude_columns=["synced_through_ts", "last_synced_at"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="CORE",
-    schema="REGISTRIES",
+    schema="REGISTRY",
     alias="metadata_recency",
     tags=["registry", "protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_registries", false),
-    group="registries"
+    full_refresh=var("allow_full_refresh_registry", false),
+    group="registry"
 ) }}
 
 -- Tracks how current each consuming model is with respect to upstream dimensions.
--- Each row represents one consumer-dimension relationship.
+-- Each row represents one consumer-dimension-chain relationship.
+--
+-- Chain-level tracking: Each chain has its own synced_through_ts watermark so that
+-- only_run_chains runs update only the processed chains, and unprocessed chains
+-- retain their older watermark for correct new-event detection on subsequent runs.
 --
 -- Used by compile-time detection macros to identify newly registered dimension entries
 -- that haven't been processed yet (effective_start_ts > synced_through_ts).
 --
 -- OWNERSHIP:
---   This model only INSERTs new consumer-dimension pairs with epoch defaults.
+--   This model only INSERTs new consumer-dimension-chain triples with epoch defaults.
 --   synced_through_ts and last_synced_at are owned by the post-hook on consuming
 --   models (e.g. decoded_events) — they are the only thing that updates these columns.
 --
@@ -29,10 +33,35 @@
 --
 --   full_refresh is disabled for the same reason (same pattern as SCD2 dimensions).
 --
--- To add a new consumer-dimension pair: add a row to the SELECT below and run this model.
+-- To add a new consumer-dimension pair: add rows to the SELECT below and run this model.
+-- New chains added to evm_chains_config() are automatically picked up on next run.
 
+{%- set chains = evm_chains_config() -%}
+{%- set active_chains = [] -%}
+{%- for chain in chains -%}
+    {%- if chain.enabled_facts | length > 0 -%}
+        {%- do active_chains.append(chain) -%}
+    {%- endif -%}
+{%- endfor -%}
+
+{% for chain in active_chains %}
 select
     'events_metadata' as dimension_name,
     'decoded_events' as consumer_model,
+    '{{ chain.name }}' as chain,
     '1970-01-01'::timestamp_ntz as synced_through_ts,
     '1970-01-01'::timestamp_ntz as last_synced_at
+{% if not loop.last %}union all{% endif %}
+{% endfor %}
+
+union all
+
+{% for chain in active_chains %}
+select
+    'events_metadata' as dimension_name,
+    'token_transfers' as consumer_model,
+    '{{ chain.name }}' as chain,
+    '1970-01-01'::timestamp_ntz as synced_through_ts,
+    '1970-01-01'::timestamp_ntz as last_synced_at
+{% if not loop.last %}union all{% endif %}
+{% endfor %}

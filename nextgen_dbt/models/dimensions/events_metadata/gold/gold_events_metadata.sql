@@ -7,7 +7,7 @@
 ) }}
 
 -- Gold layer: Published view of events metadata dimension
--- Column ordering: immutable_id -> natural_keys -> business_columns -> scd_fields -> metadata -> technical
+-- Column ordering: immutable_id -> natural_keys -> business_columns -> classification -> scd_fields -> metadata -> technical
 
 select
     artemis_event_id,
@@ -16,12 +16,8 @@ select
     topic_zero,
     indexed_topic_count,
     source,
-
-    -- Business flags (derived from event_name at query time — no backfill needed if definitions change)
-    event_name in ('Transfer', 'Issue', 'Redeem') as is_token_transfer,
-    event_name in ('Approval', 'ApprovalForAll') as is_approval,
-    event_name = 'Swap' as is_swap,
-
+    event_category,
+    event_type,
     effective_start_ts,
     effective_end_ts,
     is_current,

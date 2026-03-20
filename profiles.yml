@@ -7,6 +7,7 @@ snowflake-dagster:
 
       user: "{{ env_var('SYSTEM_SNOWFLAKE_USER') }}"
       password: "{{ env_var('SYSTEM_SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SYSTEM_SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
       # snowflake client_store_temporary_credential is automatically set by dbt-snowflake
       authenticator: "{{ env_var('SYSTEM_SNOWFLAKE_AUTHENTICATOR', 'snowflake') }}"
 
@@ -24,6 +25,7 @@ snowflake-dagster:
 
       user: "{{ env_var('SYSTEM_SNOWFLAKE_USER') }}"
       password: "{{ env_var('SYSTEM_SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SYSTEM_SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
       # snowflake client_store_temporary_credential is automatically set by dbt-snowflake
       authenticator: "{{ env_var('SYSTEM_SNOWFLAKE_AUTHENTICATOR', 'snowflake') }}"
 
@@ -41,6 +43,7 @@ snowflake-dagster:
 
       user: "{{ env_var('SYSTEM_SNOWFLAKE_USER') }}"
       password: "{{ env_var('SYSTEM_SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SYSTEM_SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
       authenticator: "{{ env_var('SYSTEM_SNOWFLAKE_AUTHENTICATOR', 'snowflake') }}"
 
       role: "{{ env_var('SYSTEM_SNOWFLAKE_ROLE', 'PC_DBT_ROLE') }}"

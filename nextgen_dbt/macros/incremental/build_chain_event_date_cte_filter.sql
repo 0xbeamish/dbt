@@ -5,22 +5,29 @@
     date_column='block_date',
     table_alias=none,
     detect_new_chains=false,
-    detect_new_events=false
+    detect_new_events=false,
+    only_run_chains=[]
 ) %}
     {#-
         Builds WHERE clause filter for CTEs with date-based incremental logic.
-        Paired with build_chain_event_date_pred_filter (target-side MERGE predicate).
+        Paired with build_chain_event_date_pred_filter (target-side DELETE predicate).
 
         Supports:
           - Standard lookback window filtering
           - Backfill chain/event overrides
           - Optional compile-time detection of new chains (target inspection)
-          - Optional compile-time detection of new events (metadata recency)
+          - Optional compile-time detection of new events (chain-level metadata recency)
+          - only_run_chains: Restricts processing to specific chains
 
         Detection (when enabled):
-          - New chains: compares artemis_chain_id in source vs {{ this }}
-          - New events: compares gold_events_metadata effective_start_ts vs synced_through_ts
+          - New chains: compares chain identifiers in source vs {{ this }}
+          - New events: compares gold_events_metadata effective_start_ts vs chain-level synced_through_ts
           - Detected chains/events are appended to the backfill lists, widening the WHERE
+
+        Chain-level recency:
+          - When only_run_chains is set: queries MIN(synced_through_ts) across those chains only
+          - When empty: queries MIN(synced_through_ts) across all chains
+          - Each chain maintains independent watermark in int_metadata_recency
 
         When lookback_days is none (--full-refresh), returns 1=1 to load all data.
 
@@ -32,6 +39,7 @@
             table_alias: Optional table alias prefix (e.g., "e" → "e.block_date")
             detect_new_chains: Run compile-time target inspection for new chains (default: false)
             detect_new_events: Run compile-time metadata recency check for new events (default: false)
+            only_run_chains: List of chain names to restrict processing to (default: [])
 
         Returns:
             SQL WHERE clause conditions (without "WHERE" keyword)
@@ -46,8 +54,12 @@
     {%- endif -%}
 
     {%- if not in_incremental_mode or lookback_days is none -%}
-    {#- Full refresh or no lookback: Load everything -#}
+    {#- Full refresh or no lookback: load all data, but still restrict to only_run_chains if set -#}
+    {%- if only_run_chains | length > 0 -%}
+    {{ prefix }}chain IN ({{ "'" ~ (only_run_chains | map('lower') | list | join("', '")) ~ "'" }})
+    {%- else -%}
     1=1
+    {%- endif -%}
     {%- else -%}
 
         {#- Compile-time detection: widen backfill lists with auto-detected chains/events -#}
@@ -58,39 +70,54 @@
 
             {%- if detect_new_chains -%}
                 {#- Target inspection: find chains in source not yet in target -#}
+                {%- set detected_chain_labels = [] -%}
+
                 {%- set existing_chains_query -%}
-                    SELECT DISTINCT artemis_chain_id FROM {{ this }}
+                    SELECT DISTINCT chain FROM {{ this }}
                 {%- endset -%}
                 {%- set existing_chains = run_query(existing_chains_query).columns[0].values() -%}
 
                 {%- set source_chains_query -%}
-                    SELECT DISTINCT artemis_chain_id FROM {{ ref('fact_evm_events') }}
+                    SELECT DISTINCT chain, artemis_chain_id FROM {{ ref('fact_evm_events') }}
                     WHERE block_date >= DATEADD(day, -{{ lookback_days }}, SYSDATE()::date)
+                    {%- if only_run_chains | length > 0 %}
+                    AND chain IN ({{ "'" ~ (only_run_chains | map('lower') | list | join("', '")) ~ "'" }})
+                    {%- endif %}
                 {%- endset -%}
-                {%- set source_chains = run_query(source_chains_query).columns[0].values() -%}
+                {%- set source_results = run_query(source_chains_query) -%}
 
-                {%- for chain in source_chains -%}
-                    {%- if chain not in existing_chains -%}
-                        {%- do detected_chains.append(chain) -%}
+                {%- for i in range(source_results.columns[0].values() | length) -%}
+                    {%- set chain_name = source_results.columns[0].values()[i] -%}
+                    {%- set chain_id = source_results.columns[1].values()[i] -%}
+                    {%- if chain_name not in existing_chains -%}
+                        {%- do detected_chains.append(chain_name) -%}
+                        {%- do detected_chain_labels.append(chain_name ~ " (" ~ chain_id ~ ")") -%}
                     {%- endif -%}
                 {%- endfor -%}
             {%- endif -%}
 
             {%- if detect_new_events -%}
-                {#- Metadata recency: find events added since last sync -#}
+                {#- Chain-level metadata recency: find events added since last sync -#}
                 {#- Uses adapter.get_relation (not ref) to avoid creating a dbt dependency
                     that would rebuild int_metadata_recency before decoded_events runs,
                     resetting synced_through_ts and hiding new events. -#}
                 {%- set recency_relation = adapter.get_relation(
-                    database='CORE', schema='REGISTRIES', identifier='metadata_recency'
+                    database='CORE', schema='REGISTRY', identifier='metadata_recency'
                 ) -%}
 
                 {%- if recency_relation is not none -%}
+                    {#- Query MIN(synced_through_ts), excluding epoch chains.
+                        Epoch chains are brand new — new-chain detection handles them.
+                        Including them drags MIN to epoch, detecting ALL events (200K+ IN clause limit). -#}
                     {%- set recency_query -%}
-                        SELECT COALESCE(synced_through_ts, '1970-01-01'::TIMESTAMP_NTZ)
-                        FROM CORE.REGISTRIES.metadata_recency
+                        SELECT COALESCE(MIN(synced_through_ts), '1970-01-01'::TIMESTAMP_NTZ)
+                        FROM CORE.REGISTRY.metadata_recency
                         WHERE dimension_name = 'events_metadata'
                           AND consumer_model = 'decoded_events'
+                          AND synced_through_ts > '1970-01-01'::TIMESTAMP_NTZ
+                          {%- if only_run_chains | length > 0 %}
+                          AND chain IN ({{ "'" ~ (only_run_chains | join("', '")) ~ "'" }})
+                          {%- endif %}
                     {%- endset -%}
                     {%- set recency_result = run_query(recency_query) -%}
                     {%- set synced_through = recency_result.columns[0].values()[0] if recency_result | length > 0 else '1970-01-01' -%}
@@ -98,27 +125,35 @@
                     {%- set synced_through = '1970-01-01' -%}
                 {%- endif -%}
 
-                {%- set new_events_query -%}
-                    SELECT topic_zero
-                    FROM {{ ref('gold_events_metadata') }}
-                    WHERE is_current = TRUE
-                    AND effective_start_ts > '{{ synced_through }}'
-                {%- endset -%}
-                {%- set new_events_result = run_query(new_events_query) -%}
-                {%- if new_events_result | length > 0 -%}
-                    {%- set detected_topic_0s = new_events_result.columns[0].values() -%}
+                {#- Detect events with effective_start_ts > synced_through (covers new events AND dim changes) -#}
+                {#- Skip when synced_through is epoch (all chains are new → no meaningful baseline) -#}
+                {%- if synced_through != '1970-01-01' and synced_through | string != '1970-01-01 00:00:00' -%}
+                    {%- set new_events_query -%}
+                        SELECT topic_zero
+                        FROM {{ ref('gold_events_metadata') }}
+                        WHERE is_current = TRUE
+                        AND effective_start_ts > '{{ synced_through }}'
+                    {%- endset -%}
+                    {%- set new_events_result = run_query(new_events_query) -%}
+                    {%- if new_events_result | length > 0 -%}
+                        {%- set detected_topic_0s = new_events_result.columns[0].values() -%}
+                    {%- endif -%}
                 {%- endif -%}
             {%- endif -%}
 
             {#- Log detections -#}
             {{ log("", info=true) }}
             {{ log("============================================================", info=true) }}
-            {{ log("DECODED EVENTS: Compile-Time Detection", info=true) }}
+            {{ log("CTE FILTER: Compile-Time Detection", info=true) }}
             {{ log("============================================================", info=true) }}
+
+            {%- if only_run_chains | length > 0 -%}
+                {{ log("  ONLY RUN CHAINS: " ~ only_run_chains | join(", "), info=true) }}
+            {%- endif -%}
 
             {%- if detect_new_chains -%}
                 {%- if detected_chains | length > 0 -%}
-                    {{ log("  NEW CHAINS (target inspection): " ~ detected_chains | join(", "), info=true) }}
+                    {{ log("  NEW CHAINS (target inspection): " ~ detected_chain_labels | join(", "), info=true) }}
                 {%- else -%}
                     {{ log("  New chains: None detected", info=true) }}
                 {%- endif -%}
@@ -144,11 +179,16 @@
         {%- endif -%}
 
         {#- Generate WHERE clause -#}
+        {#- When only_run_chains is set, wrap OR clauses in parens and AND with chain filter -#}
+        {%- set has_or_clauses = (detected_chains | length > 0) or (detected_topic_0s | length > 0) or (fully_backfill_chains | length > 0) or (fully_backfill_events | length > 0) -%}
+        {%- if only_run_chains | length > 0 and has_or_clauses %}
+    (
+        {%- endif %}
     (
         {{ prefix }}{{ date_column }} >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
     )
         {%- if detected_chains | length > 0 %}
-    OR {{ prefix }}artemis_chain_id IN ({{ detected_chains | map("tojson") | join(", ") }})
+    OR {{ prefix }}chain IN ({{ "'" ~ (detected_chains | join("', '")) ~ "'" }})
         {%- endif %}
         {%- if detected_topic_0s | length > 0 %}
     OR {{ prefix }}topic_0 IN ({{ detected_topic_0s | map("tojson") | join(", ") }})
@@ -158,6 +198,12 @@
         {%- endif %}
         {%- if fully_backfill_events | length > 0 %}
     OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(fully_backfill_events) }})
+        {%- endif %}
+        {%- if only_run_chains | length > 0 and has_or_clauses %}
+    )
+        {%- endif %}
+        {%- if only_run_chains | length > 0 %}
+    AND {{ prefix }}chain IN ({{ "'" ~ (only_run_chains | map('lower') | list | join("', '")) ~ "'" }})
         {%- endif %}
     {%- endif -%}
 {% endmacro %}

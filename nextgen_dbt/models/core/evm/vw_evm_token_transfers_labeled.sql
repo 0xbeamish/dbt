@@ -1,5 +1,5 @@
 {{ config(
-    alias="token_transfers_labeled",
+    alias="vw_token_transfers_labeled",
     materialized="view",
     database="CORE",
     schema="EVM",
@@ -34,8 +34,7 @@ select
     t.transfer_type,
 
     -- UPSTREAM FLAGS
-    t.is_mint,
-    t.is_burn,
+    t.transfer_category,
     t.is_from_reserve_address,
     t.is_to_reserve_address,
     t.from_address_type,

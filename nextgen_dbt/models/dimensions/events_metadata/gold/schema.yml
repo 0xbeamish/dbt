@@ -28,16 +28,12 @@ models:
         description: "Number of indexed parameters in the event"
         tests:
           - not_null
-      - name: is_token_transfer
-        description: "Whether this event signature represents a token transfer (Transfer, Issue, Redeem)"
+      - name: event_category
+        description: "Broad classification bucket (token_transfer, approval, swap, other). Used for routing to downstream models."
         tests:
           - not_null
-      - name: is_approval
-        description: "Whether this event signature represents a token approval (Approval, ApprovalForAll)"
-        tests:
-          - not_null
-      - name: is_swap
-        description: "Whether this event signature represents a swap (Swap)"
+      - name: event_type
+        description: "Specific classification per signature (erc20_transfer, nonstandard_mint, nonstandard_burn, single_approval, all_approval, generic_swap, other). Keyed by token_transfer_extraction_config for extraction rules."
         tests:
           - not_null
       - name: effective_start_ts
