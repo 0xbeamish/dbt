@@ -1,33 +1,26 @@
-{% set lookback_days = get_lookback_days() %}
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="NEXTGEN_TEMPO_SMALL",
+        database="RESULTS",
+        schema="ez_metrics",
+        incremental_strategy="merge",
+        unique_key=["date"],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=var("full_refresh", false),
+        tags=["ez_metrics"],
+    )
+}}
 
-{{ config(
-    alias="ez_mpp_metrics",
-    materialized="incremental",
-    unique_key=["date"],
-    incremental_strategy="merge",
-    on_schema_change="append_new_columns",
-    merge_exclude_columns=["created_on"],
-    snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
-    database="OUTPUT",
-    schema="MPP",
-    group="mpp",
-    tags=["ez_metrics"]
-) }}
-
-{# ez_mpp_metrics: Daily aggregate MPP metrics (TOTAL dimension) #}
-{# Reads entirely from gold_mpp_daily — no direct fact table scans #}
+{% set backfill_date = var("backfill_date", None) %}
 
 with date_spine as (
-    {{ dbt_utils.date_spine(
-        datepart="day",
-        start_date="to_date('2026-01-01')",
-        end_date="to_date(sysdate())"
-    ) }}
-)
-
-, date_spine_cleaned as (
-    select date_day::date as date
-    from date_spine
+    select date_spine.date
+    from {{ ref('dim_date_spine') }} date_spine
+    where date_spine.date >= '2026-03-18'
+        and date_spine.date < to_date(sysdate())
 )
 
 , daily_agg as (
@@ -46,12 +39,9 @@ with date_spine as (
         , sellers
         , new_buyers
         , new_sellers
-    from {{ ref('transform_mpp_daily') }}
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY') }}
 )
 
--- Cumulative counts computed from transform_mpp_daily (small table, ~30 rows, no date filter needed).
--- daily_agg reads ALL of transform_mpp_daily so cumulative sums cover full history.
--- The build_date_cte_filter in the final SELECT only limits the MERGE window, not the cumulative input.
 , cumulative as (
     select
         date
@@ -61,18 +51,15 @@ with date_spine as (
 )
 
 select
-    ds.date
+    date_spine.date
 
-    -- Charge metrics
     , coalesce(d.charge_txns, 0) as charge_txns
     , coalesce(d.charge_volume, 0) as charge_volume
-    -- Session metrics
     , coalesce(d.sessions_opened, 0) as sessions_opened
     , coalesce(d.settlements, 0) as settlements
     , coalesce(d.sessions_closed, 0) as sessions_closed
     , coalesce(d.session_volume, 0) as session_volume
     , coalesce(d.session_deposits, 0) as session_deposits
-    -- Combined totals
     , coalesce(d.total_txns, 0) as txns
     , coalesce(d.total_volume, 0) as volume
     , case
@@ -80,26 +67,24 @@ select
         then coalesce(d.total_volume, 0) / d.total_txns
         else 0
       end as avg_txn_size
-    -- Participants
     , coalesce(d.buyers, 0) as buyers
     , coalesce(d.sellers, 0) as sellers
     , coalesce(
         cum.cumulative_buyers,
-        lag(cum.cumulative_buyers) ignore nulls over (order by ds.date),
+        lag(cum.cumulative_buyers) ignore nulls over (order by date_spine.date),
         0
       ) as cumulative_buyers
     , coalesce(
         cum.cumulative_sellers,
-        lag(cum.cumulative_sellers) ignore nulls over (order by ds.date),
+        lag(cum.cumulative_sellers) ignore nulls over (order by date_spine.date),
         0
       ) as cumulative_sellers
 
-    -- Timestamps
     , sysdate() as created_on
     , sysdate() as modified_on
-from date_spine_cleaned ds
-left join daily_agg d on ds.date = d.date
-left join cumulative cum on ds.date = cum.date
-where ds.date < to_date(sysdate())
-    and ds.date >= '2026-03-18'
-    and {{ build_date_cte_filter(date_column='ds.date', lookback_days=lookback_days) }}
+from date_spine
+left join daily_agg d on date_spine.date = d.date
+left join cumulative cum on date_spine.date = cum.date
+where true
+{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+and date_spine.date < to_date(sysdate())

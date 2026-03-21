@@ -1,8 +1,8 @@
 version: 2
 
 models:
-  - name: output_mpp_metrics
-    description: "Daily aggregate MPP metrics (TOTAL dimension) combining charge and session activity with buyers/sellers/cumulative growth"
+  - name: ez_mpp_metrics
+    description: "Daily aggregate MPP metrics (TOTAL dimension)"
     columns:
       - name: date
         tests:
@@ -16,8 +16,8 @@ models:
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)
 
-  - name: output_mpp_metrics_by_type
-    description: "Daily MPP metrics split by payment_type: Charge (one-time TransferWithMemo) vs Session (streaming escrow)"
+  - name: ez_mpp_metrics_by_payment_type
+    description: "Daily MPP metrics split by payment_type: Charge vs Session"
     columns:
       - name: date
         tests:
@@ -35,8 +35,8 @@ models:
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)
 
-  - name: output_mpp_metrics_by_version
-    description: "Daily MPP charge metrics split by version: Real (fraud_flag=0) vs Gamed (fraud_flag=1, circular or server-funded)"
+  - name: ez_mpp_metrics_by_version
+    description: "Daily MPP charge metrics split by version: Real vs Gamed"
     columns:
       - name: date
         tests:
@@ -54,8 +54,8 @@ models:
       - dbt_utils.expression_is_true:
           expression: date = cast(date as date)
 
-  - name: output_mpp_metrics_by_token
-    description: "Daily MPP metrics split by TIP-20 token, combining charge and session activity per token"
+  - name: ez_mpp_metrics_by_token
+    description: "Daily MPP metrics split by TIP-20 token"
     columns:
       - name: date
         tests:

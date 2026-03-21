@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: TRANSFORM_MPP
+    database: TRANSFORM
+    schema: MPP
+    description: "MPP transform tables from nextgen_dbt"
+    tables:
+      - name: FACT_MPP_TXNS
+      - name: FACT_MPP_SESSIONS
+      - name: FACT_MPP_DAILY

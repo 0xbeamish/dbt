@@ -1,36 +1,28 @@
-{% set lookback_days = get_lookback_days() %}
+{{
+    config(
+        materialized="incremental",
+        snowflake_warehouse="NEXTGEN_TEMPO_SMALL",
+        database="RESULTS",
+        schema="ez_metrics",
+        incremental_strategy="merge",
+        unique_key=["date", "token"],
+        on_schema_change="append_new_columns",
+        merge_update_columns=var("backfill_columns", []),
+        merge_exclude_columns=["created_on"] if not var("backfill_columns", []) else none,
+        full_refresh=var("full_refresh", false),
+        tags=["ez_metrics"],
+    )
+}}
 
-{{ config(
-    alias="ez_mpp_metrics_by_token",
-    materialized="incremental",
-    unique_key=["date", "token"],
-    incremental_strategy="merge",
-    on_schema_change="append_new_columns",
-    merge_exclude_columns=["created_on"],
-    snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
-    database="OUTPUT",
-    schema="MPP",
-    group="mpp",
-    tags=["ez_metrics"]
-) }}
-
-{# ez_mpp_metrics_by_token: Daily MPP metrics split by TIP-20 token address #}
-{# Combines charge and session activity per token #}
+{% set backfill_date = var("backfill_date", None) %}
 
 with date_spine as (
-    {{ dbt_utils.date_spine(
-        datepart="day",
-        start_date="to_date('2026-01-01')",
-        end_date="to_date(sysdate())"
-    ) }}
+    select date_spine.date
+    from {{ ref('dim_date_spine') }} date_spine
+    where date_spine.date >= '2026-03-18'
+        and date_spine.date < to_date(sysdate())
 )
 
-, date_spine_cleaned as (
-    select date_day::date as date
-    from date_spine
-)
-
--- Charge metrics per token per day
 , charge_daily as (
     select
         block_date as date
@@ -39,12 +31,11 @@ with date_spine as (
         , coalesce(sum(amount_usd), 0) as charge_volume
         , count(distinct payer) as buyers
         , count(distinct recipient) as sellers
-    from {{ ref('transform_mpp_txns') }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
+    where token_address is not null
     group by 1, 2
 )
 
--- Session metrics per token per day (token propagated from ChannelOpened via channel_id)
 , session_daily as (
     select
         block_date as date
@@ -53,13 +44,11 @@ with date_spine as (
         , coalesce(sum(settled_amount_usd), 0) as session_volume
         , count(distinct payer) as session_buyers
         , count(distinct payee) as session_sellers
-    from {{ ref('transform_mpp_sessions') }}
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
     where token_address is not null
-        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     group by 1, 2
 )
 
--- Combine charge + session per token per day
 , combined as (
     select
         coalesce(c.date, s.date) as date
@@ -75,56 +64,43 @@ with date_spine as (
         on c.date = s.date and c.token = s.token
 )
 
--- All tokens with first activity date.
--- Note: on incremental runs, tokens with no activity in the lookback window will be absent
--- from the spine and won't receive zero-filled rows. This is acceptable — dormant tokens
--- retain their last values in the target table via the MERGE strategy.
 , all_tokens as (
     select token, min(date) as first_date
     from combined
     group by 1
 )
 
--- Date x token spine
 , date_token_spine as (
-    select date_spine_cleaned.date, all_tokens.token
-    from date_spine_cleaned
+    select date_spine.date, all_tokens.token
+    from date_spine
     cross join all_tokens
-    where date_spine_cleaned.date >= all_tokens.first_date
+    where date_spine.date >= all_tokens.first_date
 )
 
--- Unique buyers per token (across charges + sessions)
 , daily_buyers as (
     select date, token, count(distinct buyer) as buyers
     from (
-        select block_date as date, token_address as token, payer as buyer from {{ ref('transform_mpp_txns') }}
+        select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
         where token_address is not null
-            and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
         union all
-        select block_date as date, token_address as token, payer as buyer from {{ ref('transform_mpp_sessions') }}
+        select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
         where token_address is not null
-            and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     )
     group by 1, 2
 )
 
--- Unique sellers per token
 , daily_sellers as (
     select date, token, count(distinct seller) as sellers
     from (
-        select block_date as date, token_address as token, recipient as seller from {{ ref('transform_mpp_txns') }}
+        select block_date as date, token_address as token, recipient as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
         where token_address is not null
-            and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
         union all
-        select block_date as date, token_address as token, payee as seller from {{ ref('transform_mpp_sessions') }}
+        select block_date as date, token_address as token, payee as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
         where token_address is not null
-            and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     )
     group by 1, 2
 )
 
--- WARNING: Scans ALL history (no date filter) for first-appearance tracking. Required for correctness.
--- Cumulative unique buyers per token
 , cumulative_buyers as (
     select
         date, token
@@ -134,10 +110,10 @@ with date_spine as (
         from (
             select date, token, buyer, row_number() over (partition by token, buyer order by date) as rn
             from (
-                select block_date as date, token_address as token, payer as buyer from {{ ref('transform_mpp_txns') }}
+                select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
                 where token_address is not null
                 union all
-                select block_date as date, token_address as token, payer as buyer from {{ ref('transform_mpp_sessions') }}
+                select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
                 where token_address is not null
             )
         )
@@ -146,8 +122,6 @@ with date_spine as (
     )
 )
 
--- WARNING: Scans ALL history (no date filter) for first-appearance tracking. Required for correctness.
--- Cumulative unique sellers per token
 , cumulative_sellers as (
     select
         date, token
@@ -157,10 +131,10 @@ with date_spine as (
         from (
             select date, token, seller, row_number() over (partition by token, seller order by date) as rn
             from (
-                select block_date as date, token_address as token, recipient as seller from {{ ref('transform_mpp_txns') }}
+                select block_date as date, token_address as token, recipient as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
                 where token_address is not null
                 union all
-                select block_date as date, token_address as token, payee as seller from {{ ref('transform_mpp_sessions') }}
+                select block_date as date, token_address as token, payee as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
                 where token_address is not null
             )
         )
@@ -199,6 +173,6 @@ left join daily_buyers db on dts.date = db.date and dts.token = db.token
 left join daily_sellers dse on dts.date = dse.date and dts.token = dse.token
 left join cumulative_buyers cb on dts.date = cb.date and dts.token = cb.token
 left join cumulative_sellers cs on dts.date = cs.date and dts.token = cs.token
-where dts.date < to_date(sysdate())
-    and dts.date >= '2026-03-18'
-    and {{ build_date_cte_filter(date_column='dts.date', lookback_days=lookback_days) }}
+where true
+{{ ez_metrics_incremental('dts.date', backfill_date) }}
+and dts.date < to_date(sysdate())
