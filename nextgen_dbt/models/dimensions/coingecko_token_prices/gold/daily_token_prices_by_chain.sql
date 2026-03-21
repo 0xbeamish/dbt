@@ -5,9 +5,6 @@
     materialized="incremental",
     unique_key=["date", "chain", "contract_address"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'date')
-    ],
     cluster_by=["chain", "date", "contract_address"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="GOLD",

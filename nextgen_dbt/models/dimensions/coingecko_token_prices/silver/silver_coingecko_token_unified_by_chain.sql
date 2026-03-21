@@ -1,13 +1,8 @@
-{% set lookback_days = get_lookback_days() %}
-
 {{ config(
     alias="coingecko_token_unified_by_chain",
     materialized="incremental",
     unique_key=["coingecko_id", "chain", "contract_address", "date"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'date')
-    ],
     cluster_by=["date", "chain", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="SILVER",

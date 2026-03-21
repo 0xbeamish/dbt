@@ -1,13 +1,8 @@
-{% set lookback_days = get_lookback_days() %}
-
 {{ config(
     alias="coingecko_historical_market_caps",
     materialized="incremental",
     unique_key=["coingecko_id", "date"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'date')
-    ],
     cluster_by=["date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="BRONZE",

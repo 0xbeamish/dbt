@@ -5,9 +5,6 @@
     materialized="incremental",
     unique_key=["coingecko_id", "timestamp_ms", "extraction_date"],
     incremental_strategy="merge",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'extraction_date')
-    ],
     cluster_by=["extraction_date", "coingecko_id"],
     snowflake_warehouse="NEXT_GEN_XL",
     database="RAW",
