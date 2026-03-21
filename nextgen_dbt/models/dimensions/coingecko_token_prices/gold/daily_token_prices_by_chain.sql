@@ -80,7 +80,7 @@ select
     -- Use dim_daily_token_prices_by_id if you need coingecko_id-level lookups
 from {{ ref("silver_coingecko_token_unified_by_chain") }}
 {% if is_incremental() %}
-    where date >= dateadd(day, -3, (select max(date) from {{ this }}))
+    where date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
 {% endif %}
 -- Deduplicate: Ensure one row per (date, chain, contract_address)
 -- This handles edge cases where dimension table might have duplicate mappings

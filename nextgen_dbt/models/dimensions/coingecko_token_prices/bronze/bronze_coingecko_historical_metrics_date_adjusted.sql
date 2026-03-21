@@ -37,7 +37,7 @@
 -- INCREMENTAL PROCESSING:
 --   - Applies LEFT JOIN to shift prices forward by one day (date adjustment logic)
 --   - Filters out problematic tokens (e.g., 'x0') and null prices
---   - Date-based filter: t1.date >= dateadd(day, -3, max(date)) from existing table (3-day lookback)
+--   - Date-based filter: t1.date >= dateadd(day, -lookback_days, sysdate()) (sysdate-aligned lookback)
 --   - Excludes yesterday and today during incremental runs (those dates handled by latest snapshot in Silver)
 --   - Filters out existing (coingecko_id, date) pairs from Bronze table during incremental runs
 --   - Unique Key: ["coingecko_id", "date"] - preserves all historical dates
@@ -83,7 +83,7 @@ where
     -- because those dates are handled by latest snapshot in silver layer
     -- This matches legacy behavior: fact_coingecko_token_date_adjusted_gold has all dates,
     -- but macros only use dates < yesterday from it
-    and t1.date >= dateadd(day, -3, (select max(date) from {{ this }}))
+    and t1.date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
     and t1.date < dateadd(day, -1, to_date(sysdate()))  -- Exclude yesterday and today
 {% endif %}
 
