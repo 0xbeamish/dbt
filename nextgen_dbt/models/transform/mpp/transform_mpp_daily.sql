@@ -36,7 +36,12 @@ session_daily as (
         count(case when event_type = 'settled' then 1 end) as settlements,
         count(case when event_type = 'channel_closed' then 1 end) as sessions_closed,
         coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as session_volume_usd,
-        coalesce(sum(case when event_type = 'channel_opened' then deposit_amount_usd end), 0) as session_deposits_usd
+        coalesce(sum(case when event_type = 'channel_opened' then deposit_amount_usd end), 0) as session_deposits_usd,
+        -- Session fraud breakdown (settlements only — that's where value moves)
+        count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as session_real_txns,
+        count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as session_gamed_txns,
+        coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as session_real_volume_usd,
+        coalesce(sum(case when event_type = 'settled' and fraud_flag = 1 then settled_amount_usd end), 0) as session_gamed_volume_usd
     from {{ ref('transform_mpp_sessions') }}
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     group by 1
@@ -113,7 +118,11 @@ combined as (
         coalesce(s.settlements, 0) as settlements,
         coalesce(s.sessions_closed, 0) as sessions_closed,
         coalesce(s.session_volume_usd, 0) as session_volume_usd,
-        coalesce(s.session_deposits_usd, 0) as session_deposits_usd
+        coalesce(s.session_deposits_usd, 0) as session_deposits_usd,
+        coalesce(s.session_real_txns, 0) as session_real_txns,
+        coalesce(s.session_gamed_txns, 0) as session_gamed_txns,
+        coalesce(s.session_real_volume_usd, 0) as session_real_volume_usd,
+        coalesce(s.session_gamed_volume_usd, 0) as session_gamed_volume_usd
     from charge_daily c
     full outer join session_daily s on c.block_date = s.block_date
 )
@@ -127,16 +136,38 @@ select
     gamed_txns,
     real_volume_usd,
     gamed_volume_usd,
-    case when charge_txns > 0 then gamed_txns::float / charge_txns else 0 end as percent_gamed_txns,
-    case when charge_volume_usd > 0 then gamed_volume_usd / charge_volume_usd else 0 end as percent_gamed_volume,
+    -- BREAKING CHANGE: percent_gamed_txns/volume was renamed to percent_gamed_charge_txns/volume.
+    -- The new percent_gamed_txns/volume (below) now uses combined charges+sessions.
+    -- Direct SQL consumers of FACT_MPP_DAILY should update references accordingly.
+    case when charge_txns > 0 then gamed_txns::float / charge_txns else 0 end as percent_gamed_charge_txns,
+    case when charge_volume_usd > 0 then gamed_volume_usd / charge_volume_usd else 0 end as percent_gamed_charge_volume,
     sessions_opened,
     settlements,
     sessions_closed,
     session_volume_usd,
     session_deposits_usd,
+    -- Session fraud breakdown
+    session_real_txns,
+    session_gamed_txns,
+    session_real_volume_usd,
+    session_gamed_volume_usd,
     -- Payment count: charges + settlements (each on-chain settlement = 1 session txn)
     charge_txns + settlements as total_txns,
     charge_volume_usd + session_volume_usd as total_volume_usd,
+    -- Combined real/gamed across charges + sessions
+    real_txns + session_real_txns as total_real_txns,
+    gamed_txns + session_gamed_txns as total_gamed_txns,
+    real_volume_usd + session_real_volume_usd as total_real_volume_usd,
+    gamed_volume_usd + session_gamed_volume_usd as total_gamed_volume_usd,
+    -- Combined fraud percentages (charges + sessions)
+    case when (charge_txns + settlements) > 0
+        then (gamed_txns + session_gamed_txns)::float / (charge_txns + settlements)
+        else 0
+    end as percent_gamed_txns,
+    case when (charge_volume_usd + session_volume_usd) > 0
+        then (gamed_volume_usd + session_gamed_volume_usd) / (charge_volume_usd + session_volume_usd)
+        else 0
+    end as percent_gamed_volume,
     -- Participants
     coalesce(db.buyers, 0) as buyers,
     coalesce(dse.sellers, 0) as sellers,

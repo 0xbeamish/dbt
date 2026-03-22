@@ -35,6 +35,10 @@ with date_spine as (
         , session_deposits_usd as session_deposits
         , total_txns
         , total_volume_usd as total_volume
+        , total_real_txns as real_txns
+        , total_gamed_txns as gamed_txns
+        , total_real_volume_usd as real_volume
+        , total_gamed_volume_usd as gamed_volume
         , buyers
         , sellers
         , new_buyers
@@ -67,6 +71,10 @@ select
         then coalesce(d.total_volume, 0) / d.total_txns
         else 0
       end as avg_txn_size
+    , coalesce(d.real_txns, 0) as real_txns
+    , coalesce(d.gamed_txns, 0) as gamed_txns
+    , coalesce(d.real_volume, 0) as real_volume
+    , coalesce(d.gamed_volume, 0) as gamed_volume
     , coalesce(d.buyers, 0) as buyers
     , coalesce(d.sellers, 0) as sellers
     , coalesce(

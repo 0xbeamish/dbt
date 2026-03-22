@@ -34,6 +34,12 @@ models:
           - not_null
           - accepted_values:
               values: ['channel_opened', 'settled', 'channel_closed', 'close_requested']
+      - name: fraud_flag
+        description: "1 if payer == payee (circular) or payee funded payer within 7 days (server-funded), else 0. Determined at channel level and propagated to all events."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: ['transaction_hash', 'event_index']

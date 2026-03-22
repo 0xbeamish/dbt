@@ -29,6 +29,10 @@ with date_spine as (
         , 'Charge' as payment_type
         , count(*) as txns
         , coalesce(sum(amount_usd), 0) as volume
+        , count(case when fraud_flag = 0 then 1 end) as real_txns
+        , count(case when fraud_flag = 1 then 1 end) as gamed_txns
+        , coalesce(sum(case when fraud_flag = 0 then amount_usd end), 0) as real_volume
+        , coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume
         , count(distinct payer) as buyers
         , count(distinct recipient) as sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
@@ -41,6 +45,10 @@ with date_spine as (
         , 'Session' as payment_type
         , count(case when event_type = 'settled' then 1 end) as txns
         , coalesce(sum(settled_amount_usd), 0) as volume
+        , count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as real_txns
+        , count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as gamed_txns
+        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as real_volume
+        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 1 then settled_amount_usd end), 0) as gamed_volume
         , count(distinct payer) as buyers
         , count(distinct payee) as sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
@@ -110,6 +118,10 @@ select
     , coalesce(agg.txns, 0) as txns
     , coalesce(agg.volume, 0) as volume
     , case when coalesce(agg.txns, 0) > 0 then coalesce(agg.volume, 0) / agg.txns else 0 end as avg_txn_size
+    , coalesce(agg.real_txns, 0) as real_txns
+    , coalesce(agg.gamed_txns, 0) as gamed_txns
+    , coalesce(agg.real_volume, 0) as real_volume
+    , coalesce(agg.gamed_volume, 0) as gamed_volume
     , coalesce(agg.buyers, 0) as buyers
     , coalesce(agg.sellers, 0) as sellers
     , coalesce(

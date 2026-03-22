@@ -14,8 +14,10 @@
 
 {# MPP session events from the TempoStreamChannel escrow contract #}
 {# Contract: 0x33b901018174DDabE4841042ab76ba85D4e24f25 (mainnet, chain 4217) #}
-{# Address normalization: contract_address guaranteed lowercase by bronze layer; #}
-{# payer/payee extracted from topics via right(, 40) which preserves bronze lowercase #}
+{# fraud_flag = 1 if payer == payee (circular) or payee funded payer (server-funded) #}
+{# Fraud is determined at channel level (from ChannelOpened) and propagated to all events via channel_id #}
+{# ⚠️ BACKFILL: transform_mpp_funded_pairs has a 14-day rolling window. Full-refresh this model #}
+{# beyond 14 days requires full-refreshing funded_pairs first, or historical fraud_flags will be wrong. #}
 
 {% set escrow_contract = '0x33b901018174ddabe4841042ab76ba85d4e24f25' %}
 {% set topic_channel_opened = '0xcd6e60364f8ee4c2b0d62afc07a1fb04fd267ce94693f93f8f85daaa099b5c94' %}
@@ -33,8 +35,8 @@ with escrow_events as (
         e.event_index,
         e.topic_0,
         e.topic_1 as channel_id,
-        e.topic_2 as payer_raw,
-        e.topic_3 as payee_raw,
+        lower('0x' || right(e.topic_2, 40)) as payer,
+        lower('0x' || right(e.topic_3, 40)) as payee,
         e.data,
         case
             when e.topic_0 = '{{ topic_channel_opened }}' then 'channel_opened'
@@ -54,18 +56,31 @@ with escrow_events as (
 )
 
 -- WARNING: Scans ALL history (no date filter) — required for correctness.
--- Extracts token_address from ChannelOpened events, propagated to all events via channel_id.
--- ChannelOpened data layout: token(word 1) | authorizedSigner(word 2) | salt(word 3) | deposit(word 4)
+-- Extracts token_address and fraud_flag from ChannelOpened events, propagated to all events via channel_id.
 -- Queries gold_tempo_events directly (not the lookback-filtered escrow_events CTE) because
--- channel_id → token is immutable. Without this, long-running channels whose ChannelOpened
--- event is older than lookback_days would get NULL token_address on their settlements.
-, channel_tokens as (
+-- channel_id → token/fraud is immutable. Without this, long-running channels whose ChannelOpened
+-- event is older than lookback_days would get NULL token_address or wrong fraud_flag.
+--
+-- ChannelOpened data layout: token(word 1) | authorizedSigner(word 2) | salt(word 3) | deposit(word 4)
+-- Fraud detection (channel-level, determined once at open time):
+--   circular: payer == payee (self-payment channel)
+--   server-funded: payee (server) funded payer within 7 days before channel open
+, channel_metadata as (
     select
-        topic_1 as channel_id,
-        lower('0x' || right(substr(data, 3, 64), 40)) as token_address
-    from {{ ref('gold_tempo_events') }}
-    where contract_address = '{{ escrow_contract }}'
-        and topic_0 = '{{ topic_channel_opened }}'
+        e.topic_1 as channel_id,
+        lower('0x' || right(substr(e.data, 3, 64), 40)) as token_address,
+        case
+            when lower('0x' || right(e.topic_2, 40)) = lower('0x' || right(e.topic_3, 40)) then 1
+            when fp.payer_address is not null then 1
+            else 0
+        end as fraud_flag
+    from {{ ref('gold_tempo_events') }} e
+    left join {{ ref('transform_mpp_funded_pairs') }} fp
+        on lower('0x' || right(e.topic_3, 40)) = fp.server_address
+        and lower('0x' || right(e.topic_2, 40)) = fp.payer_address
+        and fp.funding_date between dateadd('day', -7, e.block_date) and e.block_date
+    where e.contract_address = '{{ escrow_contract }}'
+        and e.topic_0 = '{{ topic_channel_opened }}'
 )
 
 select
@@ -76,9 +91,9 @@ select
     e.event_index,
     e.event_type,
     e.channel_id,
-    lower('0x' || right(e.payer_raw, 40)) as payer,
-    lower('0x' || right(e.payee_raw, 40)) as payee,
-    ct.token_address,
+    e.payer,
+    e.payee,
+    cm.token_address,
     -- Settled event ABI: data = cumulativeAmount(uint256, word 1) | deltaPaid(uint256, word 2)
     -- deltaPaid is word 2 at hex offset 67-130 (0x prefix=2 chars + 64 chars for word 1 + 1 = 67).
     -- We decode last 16 hex chars (8 bytes) which is sufficient for TIP-20 amounts (6 decimals).
@@ -93,8 +108,9 @@ select
         when e.event_type = 'channel_opened' and length(e.data) >= 258
         then to_number(right(substr(e.data, 195, 64), 16), repeat('X', 16))::float / 1e6
     end as deposit_amount_usd,
+    coalesce(cm.fraud_flag, 0) as fraud_flag,
     'tempo' as chain,
     'goldsky' as source_system,
     current_timestamp::timestamp_ntz as ingested_at
 from escrow_events e
-left join channel_tokens ct on e.channel_id = ct.channel_id
+left join channel_metadata cm on e.channel_id = cm.channel_id

@@ -29,6 +29,10 @@ with date_spine as (
         , token_address as token
         , count(*) as charge_txns
         , coalesce(sum(amount_usd), 0) as charge_volume
+        , count(case when fraud_flag = 0 then 1 end) as real_txns
+        , count(case when fraud_flag = 1 then 1 end) as gamed_txns
+        , coalesce(sum(case when fraud_flag = 0 then amount_usd end), 0) as real_volume
+        , coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume
         , count(distinct payer) as buyers
         , count(distinct recipient) as sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
@@ -42,6 +46,10 @@ with date_spine as (
         , token_address as token
         , count(case when event_type = 'settled' then 1 end) as session_txns
         , coalesce(sum(settled_amount_usd), 0) as session_volume
+        , count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as session_real_txns
+        , count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as session_gamed_txns
+        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as session_real_volume
+        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 1 then settled_amount_usd end), 0) as session_gamed_volume
         , count(distinct payer) as session_buyers
         , count(distinct payee) as session_sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
@@ -55,6 +63,10 @@ with date_spine as (
         , coalesce(c.token, s.token) as token
         , coalesce(c.charge_txns, 0) + coalesce(s.session_txns, 0) as txns
         , coalesce(c.charge_volume, 0) + coalesce(s.session_volume, 0) as volume
+        , coalesce(c.real_txns, 0) + coalesce(s.session_real_txns, 0) as real_txns
+        , coalesce(c.gamed_txns, 0) + coalesce(s.session_gamed_txns, 0) as gamed_txns
+        , coalesce(c.real_volume, 0) + coalesce(s.session_real_volume, 0) as real_volume
+        , coalesce(c.gamed_volume, 0) + coalesce(s.session_gamed_volume, 0) as gamed_volume
         , coalesce(c.charge_txns, 0) as charge_txns
         , coalesce(c.charge_volume, 0) as charge_volume
         , coalesce(s.session_txns, 0) as session_txns
@@ -149,6 +161,10 @@ select
     , coalesce(agg.txns, 0) as txns
     , coalesce(agg.volume, 0) as volume
     , case when coalesce(agg.txns, 0) > 0 then coalesce(agg.volume, 0) / agg.txns else 0 end as avg_txn_size
+    , coalesce(agg.real_txns, 0) as real_txns
+    , coalesce(agg.gamed_txns, 0) as gamed_txns
+    , coalesce(agg.real_volume, 0) as real_volume
+    , coalesce(agg.gamed_volume, 0) as gamed_volume
     , coalesce(agg.charge_txns, 0) as charge_txns
     , coalesce(agg.charge_volume, 0) as charge_volume
     , coalesce(agg.session_txns, 0) as session_txns
