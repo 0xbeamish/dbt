@@ -9,8 +9,8 @@ select
     , DECODED_LOG:marketParams:loanToken::string AS loan_token
     , DECODED_LOG:marketParams:oracle::string AS oracle_address
     , DECODED_LOG:marketParams:irm::string AS irm_address
-    , DECODED_LOG:marketParams:lltv::bigint AS lltv_raw
-    , (DECODED_LOG:marketParams:lltv::bigint / POW(10, 18)) AS lltv_percentage
+    , TRY_TO_NUMBER(DECODED_LOG:marketParams:lltv::string) AS lltv_raw
+    , (TRY_TO_DOUBLE(DECODED_LOG:marketParams:lltv::string) / POW(10, 18)) AS lltv_percentage
 from {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
 where lower(e.contract_address) = lower('{{ morpho_blue_contract }}')
 and event_name = 'CreateMarket'

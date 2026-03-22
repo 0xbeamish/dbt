@@ -133,13 +133,13 @@ with vault_registry as (
 , api_aum_fallback as (
     select
         v.vault_address,
-        to_timestamp(aum_point.value:x::int)::date as date,
-        aum_point.value:y::float as total_assets_usd
+        to_timestamp(TRY_TO_NUMBER(aum_point.value:x::string))::date as date,
+        TRY_TO_DOUBLE(aum_point.value:y::string) as total_assets_usd
     from vault_registry v,
         lateral flatten(input => v.vault_obj:historicalState:totalAssetsUsd) as aum_point
     where v.flipside_chain_key is null
     {% if is_incremental() %}
-        and to_timestamp(aum_point.value:x::int)::date >= dateadd('day', -3, current_date)
+        and to_timestamp(TRY_TO_NUMBER(aum_point.value:x::string))::date >= dateadd('day', -3, current_date)
     {% endif %}
 )
 

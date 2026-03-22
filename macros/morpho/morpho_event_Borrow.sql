@@ -6,11 +6,11 @@ select
     , e.transaction_hash
     , e.event_index
     , DECODED_LOG:id::string as market_id
-    , (TRY_TO_DOUBLE(DECODED_LOG:assets) / POW(10,COALESCE( d.decimals,18))) AS assets
+    , (TRY_TO_DOUBLE(DECODED_LOG:assets::string) / POW(10,COALESCE( d.decimals,18))) AS assets
     , DECODED_LOG:caller::string as caller
     , DECODED_LOG:onBehalf::string as on_behalf
     , DECODED_LOG:receiver::string as receiver
-    , (DECODED_LOG:shares::number / 1E18) as shares
+    , (TRY_TO_DOUBLE(DECODED_LOG:shares::string) / 1E18) as shares
 from {{ ref("fact_" ~ chain ~ "_decoded_events") }} e
 left join {{ref('fact_' ~ protocol_name ~ '_' ~ chain ~ '_event_CreateMarket')}} m on lower(m.market_id) = lower(e.DECODED_LOG:id::string)
 left join {{ref('dim_coingecko_token_map')}} d on lower(m.loan_token) = lower(d.contract_address)

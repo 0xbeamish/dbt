@@ -22,7 +22,7 @@ SELECT
     e.block_timestamp
     , e.transaction_hash
     , e.event_index
-    , (TRY_TO_DOUBLE(DECODED_LOG:assets) / POW(10,COALESCE( d.decimals,18))) AS assets
+    , (TRY_TO_DOUBLE(DECODED_LOG:assets::string) / POW(10,COALESCE( d.decimals,18))) AS assets
     , DECODED_LOG:caller::string AS caller
     , DECODED_LOG:id::string AS market_id
     , DECODED_LOG:onBehalf::string AS on_behalf
