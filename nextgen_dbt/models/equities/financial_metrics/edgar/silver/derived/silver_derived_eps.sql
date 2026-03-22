@@ -47,7 +47,8 @@ triggered_groups as (
     select distinct
         cik,
         fiscal_year,
-        dimension_key
+        dimension_key,
+        fiscal_year_end
     from base
     where ingested_at > (
         select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
@@ -62,6 +63,7 @@ components as (
         on b.cik = g.cik
         and b.fiscal_year = g.fiscal_year
         and b.dimension_key = g.dimension_key
+        and b.fiscal_year_end = g.fiscal_year_end
 ),
 {% else %}
 components as (
@@ -104,7 +106,7 @@ pivoted as (
         max(case when concept = 'us-gaap:NetIncomeLoss' then ingested_at end) as ingested_at
 
     from components
-    group by cik, fiscal_year, dimension_key
+    group by cik, fiscal_year, dimension_key, fiscal_year_end
 ),
 
 derive_eps_basic as (
@@ -151,7 +153,8 @@ final as (
             || coalesce(cast(fiscal_year as varchar), '') || '|'
             || 'Q4' || '|'
             || 'USD' || '|'
-            || coalesce(dimension_key, '')
+            || coalesce(dimension_key, '') || '|'
+            || coalesce(fiscal_year_end, '')
         ) as unique_id,
 
         'DERIVED:EPS' as accession_number,

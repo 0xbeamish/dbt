@@ -83,7 +83,8 @@ triggered_groups as (
     select distinct
         cik,
         fiscal_year,
-        fiscal_period
+        fiscal_period,
+        fiscal_year_end
     from base
     where ingested_at > (
         select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
@@ -98,6 +99,7 @@ components as (
         on b.cik = g.cik
         and b.fiscal_year = g.fiscal_year
         and b.fiscal_period = g.fiscal_period
+        and b.fiscal_year_end = g.fiscal_year_end
 ),
 {% else %}
 components as (
@@ -203,7 +205,7 @@ pivoted as (
         ) as ingested_at
 
     from components
-    group by cik, fiscal_year, fiscal_period
+    group by cik, fiscal_year, fiscal_period, fiscal_year_end
 ),
 
 {# -- Unpivot: one row per margin calculation where inputs are present -- #}
@@ -290,7 +292,8 @@ final as (
             || coalesce(derived_concept, '') || '|'
             || coalesce(cast(fiscal_year as varchar), '') || '|'
             || coalesce(fiscal_period, '') || '|'
-            || 'undimensioned'
+            || 'undimensioned' || '|'
+            || coalesce(fiscal_year_end, '')
         ) as unique_id,
 
         'DERIVED:CALC' as accession_number,

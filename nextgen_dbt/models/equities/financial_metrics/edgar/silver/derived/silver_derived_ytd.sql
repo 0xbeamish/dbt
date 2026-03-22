@@ -57,7 +57,8 @@ triggered_groups as (
         concept,
         fiscal_year,
         currency,
-        dimension_key
+        dimension_key,
+        fiscal_year_end
     from deduped
     where ingested_at > (
         select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
@@ -75,6 +76,7 @@ components as (
         and d.fiscal_year = g.fiscal_year
         and d.currency = g.currency
         and d.dimension_key = g.dimension_key
+        and d.fiscal_year_end = g.fiscal_year_end
     inner join statement_concepts sc
         on d.cik = sc.cik
         and d.concept = sc.concept
@@ -117,7 +119,10 @@ pivoted as (
         max(case when fiscal_period = 'YTD_Q2' then period_end_date end) as ytd_q2_period_end_date,
         max(case when fiscal_period = 'YTD_Q3' then period_end_date end) as ytd_q3_period_end_date,
 
-        {# -- Metadata from YTD rows -- #}
+        {# -- Metadata from YTD rows.
+             fiscal_year_end is sourced from the YTD row, not Q1. This is safe because
+             the components join already filters by fiscal_year_end, ensuring Q1 and
+             YTD rows share the same FYE before they reach the pivot. -- #}
         max(case when fiscal_period = 'YTD_Q2' then ticker end) as ytd_q2_ticker,
         max(case when fiscal_period = 'YTD_Q3' then ticker end) as ytd_q3_ticker,
         max(case when fiscal_period = 'YTD_Q2' then company_name end) as ytd_q2_company_name,
@@ -140,7 +145,7 @@ pivoted as (
 
     from components
     where fiscal_period in ('Q1', 'Q2', 'Q3', 'YTD_Q2', 'YTD_Q3')
-    group by cik, concept, concept_name, fiscal_year, currency, dimension_key
+    group by cik, concept, concept_name, fiscal_year, currency, dimension_key, fiscal_year_end
 ),
 
 {# -- Derive Q2 standalone where ready and not already reported -- #}
@@ -226,7 +231,8 @@ final as (
             || coalesce(cast(fiscal_year as varchar), '') || '|'
             || coalesce(fiscal_period, '') || '|'
             || coalesce(currency, '') || '|'
-            || coalesce(dimension_key, '')
+            || coalesce(dimension_key, '') || '|'
+            || coalesce(fiscal_year_end, '')
         ) as unique_id,
 
         accession_number,

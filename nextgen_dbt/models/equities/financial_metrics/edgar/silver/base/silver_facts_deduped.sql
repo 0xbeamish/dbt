@@ -24,7 +24,7 @@
     gate whether inputs are coherent before computing derived values.
     Stable by default — only flagged when positive evidence of change exists.
 
-    Grain: one row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+    Grain: one row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end)
     Source: ref('silver_facts_base')
 #}
 
@@ -42,7 +42,7 @@ with base as (
 {% if is_incremental() %}
 {# -- Identify groups with new data in the incremental window -- #}
 triggered_groups as (
-    select distinct cik, concept, fiscal_year, fiscal_period, currency, dimension_key
+    select distinct cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
     from base
 ),
 
@@ -58,6 +58,7 @@ components as (
         and b.fiscal_period = g.fiscal_period
         and b.currency = g.currency
         and b.dimension_key = g.dimension_key
+        and b.fiscal_year_end = g.fiscal_year_end
 ),
 {% else %}
 components as (
@@ -74,7 +75,7 @@ collapsed as (
     select *
     from components
     qualify row_number() over (
-        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, accession_number
+        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, accession_number
         order by presentation_order asc nulls last
     ) = 1
 ),
@@ -85,15 +86,15 @@ with_stability as (
     select
         *,
         lead(numeric_value) over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
             order by filing_date desc, accession_number desc
         ) as previous_value,
         row_number() over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
             order by filing_date desc, accession_number desc
         ) as recency_rank,
         count(*) over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
         ) as filing_count
     from collapsed
 ),
@@ -106,7 +107,8 @@ final as (
             || coalesce(cast(fiscal_year as varchar), '') || '|'
             || coalesce(fiscal_period, '') || '|'
             || coalesce(currency, '') || '|'
-            || coalesce(dimension_key, '')
+            || coalesce(dimension_key, '') || '|'
+            || coalesce(fiscal_year_end, '')
         ) as unique_id,
 
         accession_number,

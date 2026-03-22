@@ -93,7 +93,9 @@ models:
       - name: accession_number
         description: Representative filing accession number
       - name: form_type
-        description: "10-K or 10-Q"
+        description: "Filing form type (10-K, 10-Q, S-1, or amendments)"
+      - name: fiscal_year_end
+        description: "2-digit fiscal year end month from DEI (e.g. '09' for September, '04' for April). Identifies which fiscal calendar this filing belongs to."
       - name: filing_date
         description: Date the filing was submitted to SEC
 
@@ -221,6 +223,8 @@ models:
         description: "Date the filing was submitted to SEC"
       - name: report_date
         description: "Report period end date from the filing"
+      - name: fiscal_year_end
+        description: "2-digit fiscal year end month from DEI (e.g. '09' for September, '04' for April). Identifies which fiscal calendar this value belongs to."
       - name: ingested_at
         description: "Timestamp when the record was last ingested"
 

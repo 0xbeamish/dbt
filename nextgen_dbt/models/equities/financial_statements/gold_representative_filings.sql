@@ -28,6 +28,7 @@ with filing_metadata as (
         company_name,
         fiscal_year,
         fiscal_period,
+        fiscal_year_end,
         form_type,
         filing_date
     from {{ ref('silver_facts_final') }}
@@ -43,6 +44,7 @@ select
     f.company_name,
     f.fiscal_year,
     f.fiscal_period,
+    f.fiscal_year_end,
     f.accession_number,
     f.form_type,
     f.filing_date

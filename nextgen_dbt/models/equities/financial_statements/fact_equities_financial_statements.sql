@@ -179,6 +179,7 @@ joined as (
         coalesce(f.source_line, f_alias.source_line) as source_line,
         coalesce(f.filing_date, f_alias.filing_date) as filing_date,
         coalesce(f.report_date, f_alias.report_date) as report_date,
+        coalesce(f.fiscal_year_end, f_alias.fiscal_year_end) as fiscal_year_end,
 
         ml.metric_key as artemis_metric,
 

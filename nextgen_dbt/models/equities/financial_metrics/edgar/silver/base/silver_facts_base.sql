@@ -166,7 +166,14 @@ with_periods as (
     select
         *,
 
-        {# -- Period class from duration months or form type -- #}
+        {# -- Period class from duration months or instant date vs fiscal calendar.
+              Duration: classified by month span (form-type-agnostic).
+              Instant: classified by whether the date falls on a fiscal year-end
+              boundary. This is form-type-agnostic — a Dec 31 balance sheet is FY
+              whether it appears in a 10-K, 10-Q comparative, or S-1.
+              NULL fallback: if fy_end_month is NULL (no DEI or metadata FYE),
+              fall back to form_type heuristic to avoid misclassifying all instants as Q.
+              The point_in_time Q4 derivation copies FY → Q4 downstream. -- #}
         case
             when period_type = 'duration' then
                 case
@@ -178,9 +185,10 @@ with_periods as (
                 end
             when period_type = 'instant' then
                 case
-                    when form_type in ('10-K', '10-K/A', '20-F', '20-F/A') then 'FY'
-                    when form_type in ('10-Q', '10-Q/A') then 'Q'
-                    else 'OTHER'
+                    when quarter_ref_month = fy_end_month then 'FY'
+                    when fy_end_month is null
+                        and form_type in ('10-K', '10-K/A', '20-F', '20-F/A') then 'FY'
+                    else 'Q'
                 end
             else 'OTHER'
         end as period_class,

@@ -57,7 +57,7 @@ preferred as (
     select *
     from combined
     qualify row_number() over (
-        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key
+        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
         order by case when accession_number not like 'DERIVED%' then 0 else 1 end
     ) = 1
 ),
@@ -77,7 +77,8 @@ triggered_groups as (
         concept,
         fiscal_year,
         currency,
-        dimension_key
+        dimension_key,
+        fiscal_year_end
     from preferred
     where ingested_at > (
         select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
@@ -95,6 +96,7 @@ components as (
         and p.fiscal_year = g.fiscal_year
         and p.currency = g.currency
         and p.dimension_key = g.dimension_key
+        and p.fiscal_year_end = g.fiscal_year_end
     inner join statement_concepts sc
         on p.cik = sc.cik
         and p.concept = sc.concept
@@ -160,7 +162,7 @@ pivoted as (
 
     from components
     where fiscal_period in ('Q1', 'Q2', 'Q3', 'Q4', 'FY')
-    group by cik, concept, concept_name, fiscal_year, currency, dimension_key
+    group by cik, concept, concept_name, fiscal_year, currency, dimension_key, fiscal_year_end
 ),
 
 {# -- Derive Q4 for flow class: FY - Q1 - Q2 - Q3 -- #}
@@ -240,7 +242,8 @@ final as (
             || coalesce(cast(fiscal_year as varchar), '') || '|'
             || 'Q4' || '|'
             || coalesce(currency, '') || '|'
-            || coalesce(dimension_key, '')
+            || coalesce(dimension_key, '') || '|'
+            || coalesce(fy_fiscal_year_end, '')
         ) as unique_id,
 
         derived_accession_number as accession_number,
