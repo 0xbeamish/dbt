@@ -5,7 +5,7 @@
    get_lookback_days() would return none (scan all data). Override to default lookback
    so the model runs as a normal incremental even if someone accidentally passes the flag. #}
 {% set _raw_lookback = get_lookback_days() %}
-{% set _protected = flags.FULL_REFRESH and not var("allow_full_refresh_evm_core", false) %}
+{% set _protected = flags.FULL_REFRESH and not var("allow_full_refresh_evm_decoded_events", false) %}
 {% set lookback_days = 3 if (_protected and _raw_lookback is none) else _raw_lookback %}
 {% set decode_udf_version = var('decode_udf_version', 'v5.0') %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
@@ -154,7 +154,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     enabled=true,
-    full_refresh=var("allow_full_refresh_evm_core", false),
+    full_refresh=var("allow_full_refresh_evm_decoded_events", false),
     tags=["evm_core", "protect_from_full_refresh"],
     database="GOLD",
     schema="EVM",

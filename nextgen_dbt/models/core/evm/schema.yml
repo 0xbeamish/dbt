@@ -50,13 +50,27 @@ models:
 
   - name: fact_evm_token_transfers
     description: |
-      Unified EVM token transfers with standardization, classification, and pricing.
+      Unified EVM token transfers — extraction + pricing only.
 
-      Reads directly from decoded_events and applies standardization (Transfer/Issue/Redeem),
-      mint/burn detection, protocol contract classification, and pricing enrichment in a
-      single materialization pass. Address labels are NOT materialized here — resolved at
-      query time via labeled views.
+      Reads from decoded_events, extracts from/to/amount via config-driven rules,
+      applies pricing from daily_token_prices_by_chain. Dimensional enrichment
+      (event classification, protocol contracts, address labels) is NOT materialized
+      here — pushed to views for always-fresh resolution.
+
+      Column order mirrors decoded_events for consistency.
     columns:
+      - name: chain
+        description: "Chain name (e.g., ethereum, polygon)"
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Artemis chain identifier"
+        tests:
+          - not_null
+      - name: block_date
+        description: "Block date (partition key)"
+        tests:
+          - not_null
       - name: transaction_hash
         description: "Transaction hash"
         tests:
@@ -65,24 +79,38 @@ models:
         description: "Event log index within the transaction"
         tests:
           - not_null
-      - name: artemis_chain_id
-        description: "Artemis chain identifier"
+      - name: contract_address
+        description: "Token contract address"
         tests:
           - not_null
       - name: topic_0
-        description: "Event signature hash identifying which event type produced this transfer"
+        description: "Event signature hash. Required by detection system for event-level backfill."
+        tests:
+          - not_null
+      - name: artemis_event_id
+        description: "FK to gold_events_metadata. Single column surrogate key (md5 of topic_zero + indexed_topic_count)."
         tests:
           - not_null
       - name: from_address
-        description: "Sender address (NULL means unrecognized event_type bypassed extraction)"
+        description: "Sender address (lowercased)"
         tests:
           - not_null
       - name: to_address
-        description: "Receiver address (NULL means unrecognized event_type bypassed extraction)"
+        description: "Receiver address (lowercased)"
         tests:
           - not_null
       - name: amount_raw
-        description: "Raw token amount before decimal adjustment"
+        description: "Raw token amount in smallest unit (wei, satoshi, etc.)"
+        tests:
+          - not_null
+      - name: transfer_category
+        description: "Transfer type derived from zero-address detection: mint, burn, or transfer"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mint', 'burn', 'transfer']
+      - name: source_row_hash
+        description: "Hash chain: upstream + extraction + pricing. Excludes event_name/event_type so dim reclassification does NOT trigger reprocessing."
         tests:
           - not_null
     tests:
@@ -91,22 +119,51 @@ models:
           config:
             severity: warn
 
+  - name: vw_evm_token_transfers_enriched
+    description: |
+      Enriched token transfers with event classification and protocol contract classification (VIEW).
+
+      Joins fact_evm_token_transfers to gold_events_metadata (event_name, event_type) and
+      gold_protocol_contracts (token identity, from/to reserve detection). Derives
+      transfer_classification and supply impact flags. All classifications always fresh.
+
+      Use for: stablecoin filtering (WHERE token_asset_class = 'stablecoin'), protocol
+      metrics, supply calculations.
+
+  - name: eoa_addresses
+    description: |
+      Unified EOA (Externally Owned Account) addresses across all EVM chains.
+
+      An address is an EOA if it has ever initiated a transaction (from_address in fact_transactions).
+      Append-only: once an EOA, always an EOA. Used for is_wallet derivation in P2P metrics.
+    columns:
+      - name: chain
+        tests:
+          - not_null
+      - name: address
+        tests:
+          - not_null
+    tests:
+      - unique:
+          column_name: "chain || '-' || address"
+          config:
+            severity: warn
+
   - name: vw_evm_token_transfers_labeled
     description: |
-      Current-truth labeled token transfers (VIEW).
+      Token transfers with entity/wallet classification + EOA detection (VIEW).
 
-      Joins fact_evm_token_transfers to gold_address_labels (is_current=true) for both
-      FROM and TO addresses. Always reflects the latest labels with zero maintenance.
-    columns:
-      - name: labeled_transfer_type
-        description: "Transaction-level category: mint, burn, cex_deposit, cex_withdrawal, cex_internal, bridge_transfer, defi_deposit, defi_withdrawal, defi_internal, p2p, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized"
+      Joins legacy DIM_ALL_ADDRESSES_LABELED_GOLD for address labels (name, application_id,
+      category) and dim_evm_eoa_addresses for is_wallet (EOA detection).
+      Used for P2P stablecoin metrics filtering.
 
   - name: vw_evm_token_transfers_asof
     description: |
       Point-in-time labeled token transfers (VIEW).
 
-      Uses SCD2 temporal join to gold_address_labels for label reconstruction at any
+      Uses SCD2 temporal join to dim_address_labels for label reconstruction at any
       past system time. Set session variable `as_of_ts` to query historical label state.
+      Currently scaffolded — dim_address_labels not fully built yet.
 
   - name: vw_evm_labeled_address_balances
     description: |

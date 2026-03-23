@@ -18,6 +18,8 @@
             - fully_backfill_events: Force full history load for specific event topic_0s
             - only_run_chains: Restrict run to specific chains only
             - allow_full_refresh_*: Protection overrides for critical tables
+            - allow_full_refresh_evm_decoded_events: Dedicated lock for decoded_events (replaces evm_core)
+            - allow_full_refresh_evm_token_transfers: Dedicated lock for token_transfers (replaces evm_core)
 
         Usage:
             # In dbt_project.yml:
@@ -40,7 +42,8 @@
     {%- set allow_fr_observability = var('allow_full_refresh_observability', false) -%}
     {%- set allow_fr_chains = var('allow_full_refresh_chains', false) -%}
     {%- set allow_fr_evm_unified = var('allow_full_refresh_evm_unified', false) -%}
-    {%- set allow_fr_evm_core = var('allow_full_refresh_evm_core', false) -%}
+    {%- set allow_fr_evm_decoded_events = var('allow_full_refresh_evm_decoded_events', false) -%}
+    {%- set allow_fr_evm_token_transfers = var('allow_full_refresh_evm_token_transfers', false) -%}
 
     {#- Determine effective lookback for display -#}
     {%- if explicit_lookback is not none -%}
@@ -124,7 +127,8 @@
         {{ log("    allow_full_refresh_observability: " ~ allow_fr_observability ~ (" (UNLOCKED)" if allow_fr_observability else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_chains:        " ~ allow_fr_chains ~ (" (UNLOCKED)" if allow_fr_chains else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_evm_unified:   " ~ allow_fr_evm_unified ~ (" (UNLOCKED)" if allow_fr_evm_unified else " (protected)"), info=true) }}
-        {{ log("    allow_full_refresh_evm_core:      " ~ allow_fr_evm_core ~ (" (UNLOCKED)" if allow_fr_evm_core else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_evm_decoded_events:   " ~ allow_fr_evm_decoded_events ~ (" (UNLOCKED)" if allow_fr_evm_decoded_events else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_evm_token_transfers: " ~ allow_fr_evm_token_transfers ~ (" (UNLOCKED)" if allow_fr_evm_token_transfers else " (protected)"), info=true) }}
     {%- endif -%}
 
     {{ log("============================================================", info=true) }}

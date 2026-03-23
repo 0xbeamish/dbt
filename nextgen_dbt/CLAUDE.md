@@ -105,12 +105,17 @@ All passed via `--vars '{...}'`:
 | `fully_backfill_chains` | `[]` | Force full reprocessing for named chains |
 | `fully_backfill_events` | `[]` | Force full reprocessing for named topic_0s |
 | `lookback_days` | `3` | Override incremental lookback window |
-| `allow_full_refresh_evm_core` | `false` | Must be `true` to allow `--full-refresh` on protected models |
+| `allow_full_refresh_evm_decoded_events` | `false` | Must be `true` to allow `--full-refresh` on decoded_events |
+| `allow_full_refresh_evm_token_transfers` | `false` | Must be `true` to allow `--full-refresh` on token_transfers |
 | `override_warehouse` | none | Override Snowflake warehouse for the run |
 
 ## Full Refresh Protection
 
-Models tagged `protect_from_full_refresh` will NOT full-refresh unless `allow_full_refresh_evm_core` is explicitly set to `true`. If someone passes `--full-refresh` without the var, the model runs as a normal 3-day incremental instead of dropping and recreating.
+Models tagged `protect_from_full_refresh` will NOT full-refresh unless the model-specific var is set to `true`:
+- `allow_full_refresh_evm_decoded_events` for decoded_events
+- `allow_full_refresh_evm_token_transfers` for token_transfers
+
+If someone passes `--full-refresh` without the var, the model runs as a normal 3-day incremental instead of dropping and recreating.
 
 ## Common Operations
 

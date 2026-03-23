@@ -1,83 +1,69 @@
 {{ config(
     alias="vw_token_transfers_labeled",
     materialized="view",
-    database="CORE",
+    database="GOLD",
     schema="EVM",
-    group="core",
-    enabled=false
+    group="evm_core",
+    enabled=true
 ) }}
 
--- Current-truth labeled token transfers (VIEW)
+-- Labeled token transfers view — entity/wallet classification + EOA detection
 --
--- Joins fact_evm_token_transfers to gold_address_labels (is_current=true)
--- for both FROM and TO addresses. Always reflects the latest labels
--- with zero maintenance — no retroactive updates needed.
+-- Reads from fact_evm_token_transfers (base table) directly.
+-- Joins:
+--   1. Legacy PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD for address labels
+--   2. eoa_addresses for is_wallet (EOA = externally owned account)
 --
--- For point-in-time label reconstruction, use vw_evm_token_transfers_asof.
+-- is_from_wallet / is_to_wallet: TRUE if the address has ever initiated a transaction
+-- (only EOAs can do this on EVM). Used for P2P stablecoin metrics filtering.
+--
+-- IMPORTANT: dim_address_labels is NOT the same as dim_protocol_contracts:
+--   - dim_protocol_contracts = deployed smart contracts + protocol ownership (enriched view)
+--   - dim_address_labels = wallet/entity classification (this view)
+--
+-- Currently uses the LEGACY address labels table (PC_DBT_DB.PROD).
+-- When the nextgen dim_address_labels is built, update the join to use ref() instead.
+--
+-- For protocol contract classification, use vw_evm_token_transfers_enriched.
 
 select
-    t.block_timestamp,
-    t.block_date,
-    t.block_number,
-    t.transaction_hash,
-    t.transaction_index,
-    t.event_index,
-    t.trace_index,
-    t.contract_address,
-    t.from_address,
-    t.to_address,
-    t.amount_raw,
-    t.amount_native,
-    t.amount_usd,
-    t.price_usd,
-    t.token_symbol,
-    t.transfer_type,
-
-    -- UPSTREAM FLAGS
-    t.transfer_category,
-    t.is_from_reserve_address,
-    t.is_to_reserve_address,
-    t.from_address_type,
-    t.from_address_subtype,
-    t.to_address_type,
-    t.to_address_subtype,
-    t.transfer_classification,
-    t.is_supply_increase_mint,
-    t.is_supply_increase_release,
-    t.is_supply_decrease_burn,
-    t.is_supply_decrease_deposit,
+    tt.*,
 
     -- FROM ADDRESS LABELS
+    fl.name as from_label_name,
+    fl.friendly_name as from_friendly_name,
     fl.artemis_application_id as from_application_id,
     fl.artemis_category_id as from_category_id,
     fl.artemis_sub_category_id as from_sub_category_id,
-    fl.is_wallet as from_is_wallet,
-    fl.name as from_label_name,
-    fl.friendly_name as from_friendly_name,
+    fl.address_type as from_address_type,
+    fl.type as from_entity_type,
 
     -- TO ADDRESS LABELS
+    tl.name as to_label_name,
+    tl.friendly_name as to_friendly_name,
     tl.artemis_application_id as to_application_id,
     tl.artemis_category_id as to_category_id,
     tl.artemis_sub_category_id as to_sub_category_id,
-    tl.is_wallet as to_is_wallet,
-    tl.name as to_label_name,
-    tl.friendly_name as to_friendly_name,
+    tl.address_type as to_address_type,
+    tl.type as to_entity_type,
 
-    -- LABELED TRANSFER TYPE
-    {{ classify_labeled_transfer_type(from_prefix='fl', to_prefix='tl') }} as labeled_transfer_type,
+    -- EOA DETECTION (is_wallet)
+    eoa_from.address is not null as is_from_wallet,
+    eoa_to.address is not null as is_to_wallet
 
-    -- METADATA
-    t.event_name,
-    t.artemis_chain_id,
-    t.vm_type,
-    t.source_system
-
-from {{ ref("fact_evm_token_transfers") }} t
-left join {{ ref("gold_address_labels") }} fl
-    on lower(t.from_address) = fl.address
-    and t.artemis_chain_id = fl.artemis_chain_id
-    and fl.is_current = true
-left join {{ ref("gold_address_labels") }} tl
-    on lower(t.to_address) = tl.address
-    and t.artemis_chain_id = tl.artemis_chain_id
-    and tl.is_current = true
+from {{ ref("fact_evm_token_transfers") }} tt
+{# TODO: Replace with ref("dim_address_labels") when nextgen address labels dimension is built #}
+left join PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD fl
+    on tt.from_address = fl.address
+    and tt.chain = fl.chain
+{# TODO: Replace with ref("dim_address_labels") when nextgen address labels dimension is built #}
+left join PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD tl
+    on tt.to_address = tl.address
+    and tt.chain = tl.chain
+-- TODO: eoa_addresses is a nextgen asset — no replacement needed
+left join {{ ref("eoa_addresses") }} eoa_from
+    on tt.from_address = eoa_from.address
+    and tt.chain = eoa_from.chain
+left join {{ ref("eoa_addresses") }} eoa_to
+    on tt.to_address = eoa_to.address
+    and tt.chain = eoa_to.chain
