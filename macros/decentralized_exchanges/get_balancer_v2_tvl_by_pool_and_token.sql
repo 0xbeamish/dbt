@@ -1,29 +1,58 @@
 {% macro get_balancer_v2_tvl_by_pool_and_token(chain) %}
 
-    WITH pool_balance_changed AS (
+    WITH token_decimals AS (
+        SELECT
+            token_address,
+            ANY_VALUE(decimals) as decimals
+        FROM
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'gnosis' %}
+                {{ ref('fact_gnosis_hourly_prices') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %}
+        {% if chain != 'gnosis' %}
+            WHERE blockchain = '{{ chain }}'
+        {% endif %}
+        GROUP BY 1
+    ),
+    token_prices AS (
+        SELECT
+            token_address,
+            hour,
+            price,
+            symbol,
+            decimals
+        FROM
+            {% if chain == 'arbitrum' %}
+                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'ethereum' %}
+                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% elif chain == 'gnosis' %}
+                {{ ref('fact_gnosis_hourly_prices') }}
+            {% elif chain == 'polygon' %}
+                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
+            {% endif %}
+        {% if chain != 'gnosis' %}
+            WHERE blockchain = '{{ chain }}'
+            QUALIFY ROW_NUMBER() OVER (
+                PARTITION BY token_address, hour
+                ORDER BY modified_timestamp DESC
+            ) = 1
+        {% endif %}
+    ),
+    pool_balance_changed AS (
         SELECT
             block_timestamp,
             e.pool_id,
             e.token_address,
-            token_delta / pow(10,
-                coalesce(
-                    p.decimals
-                    ,18)
-                    )
-                    as token_delta
+            token_delta / pow(10, coalesce(td.decimals, 18)) as token_delta
         FROM
             {{ ref('fact_balancer_v2_' ~ chain ~ '_PoolBalanceChanged_evt') }} e
-            LEFT JOIN
-                {% if chain == 'arbitrum' %}
-                    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                {% elif chain == 'ethereum' %}
-                    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                {% elif chain == 'gnosis' %}
-                    {{ ref('fact_gnosis_hourly_prices') }}
-                {% elif chain == 'polygon' %}
-                    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                {% endif %} p on p.hour = date_trunc('hour', block_timestamp)
-            and p.token_address = e.token_address
+            LEFT JOIN token_decimals td ON td.token_address = e.token_address
     ),
     pool_balance_managed AS (
         SELECT
@@ -32,8 +61,7 @@
             decoded_log:token::string AS token_address,
             (
                 decoded_log:cashDelta::number + decoded_log:managedDelta::number
-            ) /    pow(10, coalesce( p.decimals,18))
-                    as token_delta
+            ) / pow(10, coalesce(td.decimals, 18)) as token_delta
         FROM
             {% if chain == 'arbitrum' %}
                 {{ source('ARBITRUM_FLIPSIDE', 'ez_decoded_event_logs') }}
@@ -44,17 +72,7 @@
             {% elif chain == 'polygon' %}
                 {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
             {% endif %}
-            LEFT JOIN
-                {% if chain == 'arbitrum' %}
-                    {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                {% elif chain == 'ethereum' %}
-                    {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                {% elif chain == 'gnosis' %}
-                    {{ ref('fact_gnosis_hourly_prices') }}
-                {% elif chain == 'polygon' %}
-                    {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-                {% endif %} p on p.hour = date_trunc('hour', block_timestamp)
-            and p.token_address = decoded_log:token::string
+            LEFT JOIN token_decimals td ON td.token_address = decoded_log:token::string
         WHERE
             lower(contract_address) = lower('0xBA12222222228d8Ba445958a75a0704d566BF2C8')
             AND event_name = 'PoolBalanceManaged'
@@ -177,13 +195,13 @@
         'v2' as version,
         pm.pool_address,
         b.token_address,
-        CASE WHEN b.token_address = lower('0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0') and date < '2021-10-08' -- No WSETH pricing data before '2021-10-08', so hardcode symbol
+        CASE WHEN b.token_address = lower('0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0') and date < '2021-10-08'
             THEN 'WSTETH'
             ELSE p.symbol
             END AS token,
         native_balance as token_balance,
         CASE
-            WHEN b.token_address = lower('0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0') and date < '2021-10-08' -- No WSETH pricing data before '2021-10-08', so default to STETH
+            WHEN b.token_address = lower('0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0') and date < '2021-10-08'
                 THEN steth.price
             ELSE
                 p.price
@@ -191,27 +209,9 @@
         native_balance * token_price as tvl_token_adjusted
     FROM
         filled_balances b
-        LEFT JOIN
-            {% if chain == 'arbitrum' %}
-                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-            {% elif chain == 'ethereum' %}
-                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-            {% elif chain == 'gnosis' %}
-                {{ ref('fact_gnosis_hourly_prices') }}
-            {% elif chain == 'polygon' %}
-                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-            {% endif %} p on p.hour = date
+        LEFT JOIN token_prices p on p.hour = date
         and p.token_address = b.token_address
-        LEFT JOIN
-            {% if chain == 'arbitrum' %}
-                {{ source('ARBITRUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-            {% elif chain == 'ethereum' %}
-                {{ source('ETHEREUM_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-            {% elif chain == 'gnosis' %}
-                {{ ref('fact_gnosis_hourly_prices') }}
-            {% elif chain == 'polygon' %}
-                {{ source('POLYGON_FLIPSIDE_PRICE', 'ez_prices_hourly') }}
-            {% endif %} steth on steth.token_address = lower('0xae7ab96520de3a18e5e111b5eaab095312d7fe84') and steth.hour = date
+        LEFT JOIN token_prices steth on steth.token_address = lower('0xae7ab96520de3a18e5e111b5eaab095312d7fe84') and steth.hour = date
         LEFT JOIN {{ ref('fact_balancer_v2_' ~ chain ~ '_pool_metadata') }} pm on pm.pool_id = b.pool_id
     WHERE 1=1
             and tvl_token_adjusted is not null and tvl_token_adjusted < 1000000000 -- one billion
