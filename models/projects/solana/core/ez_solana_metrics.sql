@@ -28,7 +28,6 @@ WITH
     )
     , contract_data AS ({{ get_contract_metrics("solana") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("solana", backfill_date) }})
-    , defillama_data AS ({{ get_defillama_metrics("solana") }})
     , artemis_chain_tvl_data AS ({{ get_artemis_tvl_for_chain("solana") }})
     , github_data AS ({{ get_github_metrics("solana") }})
     , market_data AS ({{ get_coingecko_metrics("solana") }})
@@ -191,7 +190,7 @@ SELECT
     , rolling_metrics.mau AS chain_mau
     , fundamental_usage.txns
     , fundamental_usage.txns AS chain_txns
-    , artemis_chain_tvl_data.tvl
+    , artemis_chain_tvl_data.chain_tvl as tvl
     , artemis_chain_tvl_data.chain_tvl
     , fundamental_usage.returning_users
     , fundamental_usage.new_users
@@ -301,7 +300,6 @@ SELECT
     , sysdate() as modified_on
 FROM date_spine
 LEFT JOIN fundamental_usage USING (date)
-LEFT JOIN defillama_data USING (date)
 LEFT JOIN artemis_chain_tvl_data USING (date)
 LEFT JOIN stablecoin_data USING (date)
 LEFT JOIN market_data USING (date)
