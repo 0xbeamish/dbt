@@ -32,6 +32,8 @@ with base as (
     select * from {{ref("fact_aave_v3_plasma_liquidation_revenue")}}
     union all
     select * from {{ref("fact_aave_v3_linea_liquidation_revenue")}}
+    union all
+    select * from {{ref("fact_aave_v3_mantle_liquidation_revenue")}}
 )
 select
     date

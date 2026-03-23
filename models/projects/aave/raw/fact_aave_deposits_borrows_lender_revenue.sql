@@ -38,6 +38,8 @@ with base as (
         UNION ALL
         SELECT * FROM {{ref("fact_aave_v3_aptos_deposits_borrows_lender_revenue")}}
         UNION ALL
+        SELECT * FROM {{ref("fact_aave_v3_mantle_deposits_borrows_lender_revenue")}}
+        UNION ALL
         SELECT * FROM {{ref("fact_aave_horizon_ethereum_deposits_borrows_lender_revenue")}}
 )
 select

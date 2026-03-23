@@ -16,4 +16,5 @@ sources:
       - name: raw_aave_v3_bsc_borrows_deposits_revenue
       - name: raw_aave_v3_plasma_borrows_deposits_revenue
       - name: raw_aave_v3_linea_borrows_deposits_revenue
+      - name: raw_aave_v3_mantle_borrows_deposits_revenue
       - name: raw_aave_horizon_ethereum_borrows_deposits_revenue
