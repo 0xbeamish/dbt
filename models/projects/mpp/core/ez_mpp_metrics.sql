@@ -49,12 +49,13 @@ with date_spine as (
     {% endif %}
 )
 
+{# cumulative needs full history — reads from source directly, not the incrementally-filtered daily_agg #}
 , cumulative as (
     select
-        date
-        , sum(new_buyers) over (order by date rows between unbounded preceding and current row) as cumulative_buyers
-        , sum(new_sellers) over (order by date rows between unbounded preceding and current row) as cumulative_sellers
-    from daily_agg
+        block_date as date
+        , sum(new_sellers) over (order by block_date rows between unbounded preceding and current row) as cumulative_sellers
+        , sum(new_buyers) over (order by block_date rows between unbounded preceding and current row) as cumulative_buyers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY') }}
 )
 
 select
