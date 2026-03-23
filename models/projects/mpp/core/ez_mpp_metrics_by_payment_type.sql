@@ -36,6 +36,9 @@ with date_spine as (
         , count(distinct payer) as buyers
         , count(distinct recipient) as sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
+    {% if is_incremental() %}
+        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
     group by 1
 )
 
@@ -44,7 +47,7 @@ with date_spine as (
         block_date as date
         , 'Session' as payment_type
         , count(case when event_type = 'settled' then 1 end) as txns
-        , coalesce(sum(settled_amount_usd), 0) as volume
+        , coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as volume
         , count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as real_txns
         , count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as gamed_txns
         , coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as real_volume
@@ -52,6 +55,9 @@ with date_spine as (
         , count(distinct payer) as buyers
         , count(distinct payee) as sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
+    {% if is_incremental() %}
+        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
     group by 1
 )
 

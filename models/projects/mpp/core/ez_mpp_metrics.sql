@@ -44,6 +44,9 @@ with date_spine as (
         , new_buyers
         , new_sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY') }}
+    {% if is_incremental() %}
+        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
 )
 
 , cumulative as (

@@ -33,6 +33,9 @@ with date_spine as (
         , count(*) as txns
         , coalesce(sum(amount_usd), 0) as volume
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
+    {% if is_incremental() %}
+        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
     group by 1, 2
 )
 
@@ -41,8 +44,11 @@ with date_spine as (
         block_date as date
         , fraud_flag
         , count(case when event_type = 'settled' then 1 end) as txns
-        , coalesce(sum(settled_amount_usd), 0) as volume
+        , coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as volume
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
+    {% if is_incremental() %}
+        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
     group by 1, 2
 )
 
@@ -63,14 +69,21 @@ with date_spine as (
         select block_date as date, fraud_flag, recipient as seller
         from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
         where recipient is not null
+        {% if is_incremental() %}
+            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
         union all
         select block_date as date, fraud_flag, payee as seller
         from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
         where payee is not null
+        {% if is_incremental() %}
+            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
     )
     group by 1, 2
 )
 
+{# cumulative_sellers needs full history for first-appearance detection — no incremental filter #}
 , cumulative_sellers as (
     select
         date, fraud_flag

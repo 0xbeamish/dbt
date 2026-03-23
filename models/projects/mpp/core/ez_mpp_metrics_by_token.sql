@@ -37,6 +37,9 @@ with date_spine as (
         , count(distinct recipient) as sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
     where token_address is not null
+    {% if is_incremental() %}
+        and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
     group by 1, 2
 )
 
@@ -45,7 +48,7 @@ with date_spine as (
         block_date as date
         , token_address as token
         , count(case when event_type = 'settled' then 1 end) as session_txns
-        , coalesce(sum(settled_amount_usd), 0) as session_volume
+        , coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as session_volume
         , count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as session_real_txns
         , count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as session_gamed_txns
         , coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as session_real_volume
@@ -54,6 +57,9 @@ with date_spine as (
         , count(distinct payee) as session_sellers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
     where token_address is not null
+    {% if is_incremental() %}
+        and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+    {% endif %}
     group by 1, 2
 )
 
@@ -94,9 +100,15 @@ with date_spine as (
     from (
         select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
         where token_address is not null
+        {% if is_incremental() %}
+            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
         union all
         select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
         where token_address is not null
+        {% if is_incremental() %}
+            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
     )
     group by 1, 2
 )
@@ -106,9 +118,15 @@ with date_spine as (
     from (
         select block_date as date, token_address as token, recipient as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
         where token_address is not null
+        {% if is_incremental() %}
+            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
         union all
         select block_date as date, token_address as token, payee as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
         where token_address is not null
+        {% if is_incremental() %}
+            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
     )
     group by 1, 2
 )
