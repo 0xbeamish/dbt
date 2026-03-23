@@ -14,7 +14,7 @@
     )
 }}
 
-{# Charges only — sessions don't have fraud detection yet #}
+{# Combined charges + sessions by fraud flag (Real vs Gamed) #}
 {# Buyers excluded — fraud analysis is seller-focused #}
 
 {% set backfill_date = var("backfill_date", None) %}
@@ -26,7 +26,7 @@ with date_spine as (
         and date_spine.date < to_date(sysdate())
 )
 
-, aggregated as (
+, charge_agg as (
     select
         block_date as date
         , fraud_flag
@@ -36,13 +36,38 @@ with date_spine as (
     group by 1, 2
 )
 
-, daily_sellers as (
+, session_agg as (
     select
         block_date as date
         , fraud_flag
-        , count(distinct recipient) as sellers
-    from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-    where recipient is not null
+        , count(case when event_type = 'settled' then 1 end) as txns
+        , coalesce(sum(settled_amount_usd), 0) as volume
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
+    group by 1, 2
+)
+
+, aggregated as (
+    select
+        coalesce(c.date, s.date) as date
+        , coalesce(c.fraud_flag, s.fraud_flag) as fraud_flag
+        , coalesce(c.txns, 0) + coalesce(s.txns, 0) as txns
+        , coalesce(c.volume, 0) + coalesce(s.volume, 0) as volume
+    from charge_agg c
+    full outer join session_agg s
+        on c.date = s.date and c.fraud_flag = s.fraud_flag
+)
+
+, daily_sellers as (
+    select date, fraud_flag, count(distinct seller) as sellers
+    from (
+        select block_date as date, fraud_flag, recipient as seller
+        from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
+        where recipient is not null
+        union all
+        select block_date as date, fraud_flag, payee as seller
+        from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
+        where payee is not null
+    )
     group by 1, 2
 )
 
@@ -53,10 +78,17 @@ with date_spine as (
     from (
         select date, fraud_flag, count(*) as new_sellers
         from (
-            select block_date as date, fraud_flag, recipient as seller
-                , row_number() over (partition by fraud_flag, recipient order by block_date) as rn
-            from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-            where recipient is not null
+            select date, fraud_flag, seller
+                , row_number() over (partition by fraud_flag, seller order by date) as rn
+            from (
+                select block_date as date, fraud_flag, recipient as seller
+                from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
+                where recipient is not null
+                union all
+                select block_date as date, fraud_flag, payee as seller
+                from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
+                where payee is not null
+            )
         )
         where rn = 1
         group by date, fraud_flag
