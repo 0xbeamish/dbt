@@ -242,10 +242,13 @@ classified as (
             when period_type = 'instant'
             then 'point_in_time'
             when concept_name ilike '%WeightedAverageNumber%Share%'
+                or concept_name ilike '%WeightedAverageShares%'
             then 'waso'
             when concept_name in (
                 'EarningsPerShareBasic',
-                'EarningsPerShareDiluted'
+                'EarningsPerShareDiluted',
+                'BasicEarningsLossPerShare',
+                'DilutedEarningsLossPerShare'
             )
             then 'eps'
             when period_type = 'duration'

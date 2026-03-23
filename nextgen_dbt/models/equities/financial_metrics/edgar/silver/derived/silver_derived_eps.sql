@@ -22,7 +22,7 @@
 
     Incremental strategy:
       - Trigger: 3-day window identifies groups with new Q4 data
-      - Components: unbounded lookup fetches all 5 concepts for triggered groups
+      - Components: unbounded lookup fetches all EPS concepts (US-GAAP + IFRS) for triggered groups
       - Full refresh: scans all Q4 data from silver_facts_q4_ytd
 
     Source: ref('silver_facts_q4_ytd')
@@ -36,10 +36,16 @@ with base as (
           'us-gaap:WeightedAverageNumberOfSharesOutstandingBasic',
           'us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding',
           'us-gaap:EarningsPerShareBasic',
-          'us-gaap:EarningsPerShareDiluted'
+          'us-gaap:EarningsPerShareDiluted',
+          'ifrs-full:ProfitLossAttributableToOwnersOfParent',
+          'ifrs-full:WeightedAverageShares',
+          'ifrs-full:AdjustedWeightedAverageShares',
+          'ifrs-full:BasicEarningsLossPerShare',
+          'ifrs-full:DilutedEarningsLossPerShare'
       )
       and (fiscal_period = 'Q4'
-           or concept in ('us-gaap:EarningsPerShareBasic', 'us-gaap:EarningsPerShareDiluted'))
+           or concept in ('us-gaap:EarningsPerShareBasic', 'us-gaap:EarningsPerShareDiluted',
+                          'ifrs-full:BasicEarningsLossPerShare', 'ifrs-full:DilutedEarningsLossPerShare'))
 ),
 
 {% if is_incremental() %}
@@ -77,38 +83,107 @@ pivoted as (
         fiscal_year,
         dimension_key,
 
-        max(case when concept = 'us-gaap:NetIncomeLoss' then numeric_value end) as net_income_loss,
-        max(case when concept = 'us-gaap:WeightedAverageNumberOfSharesOutstandingBasic' then numeric_value end) as waso_basic,
-        max(case when concept = 'us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding' then numeric_value end) as waso_diluted,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then numeric_value end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then numeric_value end)
+        ) as net_income_loss,
+        coalesce(
+            max(case when concept = 'us-gaap:WeightedAverageNumberOfSharesOutstandingBasic' then numeric_value end),
+            max(case when concept = 'ifrs-full:WeightedAverageShares' then numeric_value end)
+        ) as waso_basic,
+        coalesce(
+            max(case when concept = 'us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding' then numeric_value end),
+            max(case when concept = 'ifrs-full:AdjustedWeightedAverageShares' then numeric_value end)
+        ) as waso_diluted,
         {# -- Existence checks: detect any Q4 EPS row including xsi:nil facts (numeric_value is NULL for nil) -- #}
-        max(case when concept = 'us-gaap:EarningsPerShareBasic' and fiscal_period = 'Q4' then 1 end) as eps_basic_exists,
-        max(case when concept = 'us-gaap:EarningsPerShareDiluted' and fiscal_period = 'Q4' then 1 end) as eps_diluted_exists,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareBasic' and fiscal_period = 'Q4' then 1 end),
+            max(case when concept = 'ifrs-full:BasicEarningsLossPerShare' and fiscal_period = 'Q4' then 1 end)
+        ) as eps_basic_exists,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareDiluted' and fiscal_period = 'Q4' then 1 end),
+            max(case when concept = 'ifrs-full:DilutedEarningsLossPerShare' and fiscal_period = 'Q4' then 1 end)
+        ) as eps_diluted_exists,
 
         {# -- Labels and decimals from any reported EPS row (Q1/Q2/Q3/FY) -- #}
-        max(case when concept = 'us-gaap:EarningsPerShareBasic' then label end) as eps_basic_label,
-        max(case when concept = 'us-gaap:EarningsPerShareBasic' then terse_label end) as eps_basic_terse_label,
-        max(case when concept = 'us-gaap:EarningsPerShareBasic' then decimals end) as eps_basic_decimals,
-        max(case when concept = 'us-gaap:EarningsPerShareDiluted' then label end) as eps_diluted_label,
-        max(case when concept = 'us-gaap:EarningsPerShareDiluted' then terse_label end) as eps_diluted_terse_label,
-        max(case when concept = 'us-gaap:EarningsPerShareDiluted' then decimals end) as eps_diluted_decimals,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareBasic' then label end),
+            max(case when concept = 'ifrs-full:BasicEarningsLossPerShare' then label end)
+        ) as eps_basic_label,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareBasic' then terse_label end),
+            max(case when concept = 'ifrs-full:BasicEarningsLossPerShare' then terse_label end)
+        ) as eps_basic_terse_label,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareBasic' then decimals end),
+            max(case when concept = 'ifrs-full:BasicEarningsLossPerShare' then decimals end)
+        ) as eps_basic_decimals,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareDiluted' then label end),
+            max(case when concept = 'ifrs-full:DilutedEarningsLossPerShare' then label end)
+        ) as eps_diluted_label,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareDiluted' then terse_label end),
+            max(case when concept = 'ifrs-full:DilutedEarningsLossPerShare' then terse_label end)
+        ) as eps_diluted_terse_label,
+        coalesce(
+            max(case when concept = 'us-gaap:EarningsPerShareDiluted' then decimals end),
+            max(case when concept = 'ifrs-full:DilutedEarningsLossPerShare' then decimals end)
+        ) as eps_diluted_decimals,
 
-        {# -- Metadata from net income row -- #}
-        max(case when concept = 'us-gaap:NetIncomeLoss' then ticker end) as ticker,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then company_name end) as company_name,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then fiscal_year_end end) as fiscal_year_end,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then period_type end) as period_type,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then period_start_date end) as period_start_date,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then period_end_date end) as period_end_date,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then period_instant end) as period_instant,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then period_months end) as period_months,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then fiscal_quarter_number end) as fiscal_quarter_number,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then dimensions end) as dimensions,
-        max(case when concept = 'us-gaap:NetIncomeLoss' then ingested_at end) as ingested_at
+        {# -- Metadata from net income row (IFRS: ProfitLossAttributableToOwnersOfParent fallback) -- #}
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then ticker end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then ticker end)
+        ) as ticker,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then company_name end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then company_name end)
+        ) as company_name,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then fiscal_year_end end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then fiscal_year_end end)
+        ) as fiscal_year_end,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then period_type end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then period_type end)
+        ) as period_type,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then period_start_date end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then period_start_date end)
+        ) as period_start_date,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then period_end_date end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then period_end_date end)
+        ) as period_end_date,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then period_instant end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then period_instant end)
+        ) as period_instant,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then period_months end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then period_months end)
+        ) as period_months,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then fiscal_quarter_number end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then fiscal_quarter_number end)
+        ) as fiscal_quarter_number,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then dimensions end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then dimensions end)
+        ) as dimensions,
+        coalesce(
+            max(case when concept = 'us-gaap:NetIncomeLoss' then ingested_at end),
+            max(case when concept = 'ifrs-full:ProfitLossAttributableToOwnersOfParent' then ingested_at end)
+        ) as ingested_at
 
     from components
     group by cik, fiscal_year, dimension_key, fiscal_year_end
 ),
 
+{# -- Derived EPS uses us-gaap concept names even for IFRS-sourced inputs.
+     This is intentional normalization — gold layer joins on concept name,
+     and we want one EPS row per period regardless of taxonomy. -- #}
 derive_eps_basic as (
     select *,
         net_income_loss / waso_basic as derived_value,
