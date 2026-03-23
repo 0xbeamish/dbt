@@ -75,6 +75,16 @@ select
     , coalesce(d.gamed_txns, 0) as gamed_txns
     , coalesce(d.real_volume, 0) as real_volume
     , coalesce(d.gamed_volume, 0) as gamed_volume
+    , case
+        when coalesce(d.total_txns, 0) > 0
+        then coalesce(d.gamed_txns, 0) / d.total_txns
+        else 0
+      end as percent_gamed_txns
+    , case
+        when coalesce(d.total_volume, 0) > 0
+        then coalesce(d.gamed_volume, 0) / d.total_volume
+        else 0
+      end as percent_gamed_volume
     , coalesce(d.buyers, 0) as buyers
     , coalesce(d.sellers, 0) as sellers
     , coalesce(

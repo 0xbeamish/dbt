@@ -122,6 +122,16 @@ select
     , coalesce(agg.gamed_txns, 0) as gamed_txns
     , coalesce(agg.real_volume, 0) as real_volume
     , coalesce(agg.gamed_volume, 0) as gamed_volume
+    , case
+        when coalesce(agg.txns, 0) > 0
+        then coalesce(agg.gamed_txns, 0) / agg.txns
+        else 0
+      end as percent_gamed_txns
+    , case
+        when coalesce(agg.volume, 0) > 0
+        then coalesce(agg.gamed_volume, 0) / agg.volume
+        else 0
+      end as percent_gamed_volume
     , coalesce(agg.buyers, 0) as buyers
     , coalesce(agg.sellers, 0) as sellers
     , coalesce(

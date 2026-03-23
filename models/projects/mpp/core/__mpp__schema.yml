@@ -12,12 +12,22 @@ column_definitions:
     name: modified_on
     description: "Timestamp when the record was last modified"
 
+  percent_gamed_txns: &percent_gamed_txns
+    name: percent_gamed_txns
+    description: "Ratio of gamed transactions to total transactions (0 to 1)"
+
+  percent_gamed_volume: &percent_gamed_volume
+    name: percent_gamed_volume
+    description: "Ratio of gamed volume to total volume (0 to 1)"
+
 models:
   - name: ez_mpp_metrics
     description: "This table stores metrics for the MPP protocol"
     columns:
       - *created_on
       - *modified_on
+      - *percent_gamed_txns
+      - *percent_gamed_volume
     tests:
       - dbt_utils.recency:
           datepart: day
@@ -34,6 +44,8 @@ models:
     columns:
       - *created_on
       - *modified_on
+      - *percent_gamed_txns
+      - *percent_gamed_volume
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [date, payment_type]
@@ -52,6 +64,8 @@ models:
     columns:
       - *created_on
       - *modified_on
+      - *percent_gamed_txns
+      - *percent_gamed_volume
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [date, token]
