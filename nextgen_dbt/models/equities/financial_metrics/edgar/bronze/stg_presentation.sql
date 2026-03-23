@@ -103,20 +103,35 @@ role_anchors as (
     select
         accession_number,
         role_uri,
+        {# -- Note: ifrs-full:ProfitLoss intentionally excluded — it appears
+              in CF roles (indirect method starting line), and since IS is checked
+              first in the cascade, it would misclassify CF statements as IS.
+              Same reason us-gaap:NetIncomeLoss is not an IS anchor. -- #}
         max(case when child_concept in (
             'us-gaap:OperatingIncomeLoss',
             'us-gaap:EarningsPerShareBasic',
             'us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
             'us-gaap:GrossProfit',
             'us-gaap:Revenues',
-            'us-gaap:InterestExpense'
+            'us-gaap:InterestExpense',
+            'ifrs-full:Revenue',
+            'ifrs-full:GrossProfit',
+            'ifrs-full:ProfitLossFromOperatingActivities',
+            'ifrs-full:BasicEarningsLossPerShare'
         ) then 1 else 0 end) as has_is_anchor,
-        max(case when child_concept = 'us-gaap:Assets' then 1 else 0 end) as has_bs_anchor,
+        max(case when child_concept in (
+            'us-gaap:Assets',
+            'ifrs-full:Assets'
+        ) then 1 else 0 end) as has_bs_anchor,
         max(case when child_concept in (
             'us-gaap:NetCashProvidedByUsedInOperatingActivities',
-            'us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'
+            'us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations',
+            'ifrs-full:CashFlowsFromUsedInOperatingActivities'
         ) then 1 else 0 end) as has_cf_anchor,
-        max(case when child_concept = 'us-gaap:ComprehensiveIncomeNetOfTax' then 1 else 0 end) as has_ci_anchor
+        max(case when child_concept in (
+            'us-gaap:ComprehensiveIncomeNetOfTax',
+            'ifrs-full:ComprehensiveIncome'
+        ) then 1 else 0 end) as has_ci_anchor
     from enriched
     where category = 'Statement'
       and statement_description not ilike '%parenthetical%'

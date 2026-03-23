@@ -14,8 +14,8 @@
     Maps each (cik, fiscal_year, fiscal_period) to the representative
     accession_number whose presentation tree should be used for statement
     rendering. Picks the original filing (earliest filing_date) with
-    form_type 10-K or 10-Q, excluding amendments which typically have
-    incomplete presentation linkbases.
+    form_type 10-K, 10-Q, 20-F, or 40-F, excluding amendments
+    which typically have incomplete presentation linkbases.
 
     Source: ref('silver_presentation_tree'), ref('silver_facts_final')
 */
@@ -32,7 +32,7 @@ with filing_metadata as (
         form_type,
         filing_date
     from {{ ref('silver_facts_final') }}
-    where form_type in ('10-K', '10-Q')
+    where form_type in ('10-K', '10-Q', '20-F', '40-F')
       and fiscal_year is not null
       and fiscal_period is not null
       and fiscal_period != 'OTHER'

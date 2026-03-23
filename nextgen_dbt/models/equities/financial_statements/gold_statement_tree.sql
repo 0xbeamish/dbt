@@ -14,9 +14,9 @@
 /*
     Gold layer: Statement Tree (Dual Reference Tree approach)
 
-    Uses two reference filings per company — latest 10-K for annual periods (FY)
-    and latest 10-Q for quarterly periods (Q1-Q4, YTD) — as the canonical
-    presentation scaffold. Cross-joins each reference tree with its applicable
+    Uses two reference filings per company — latest annual filing (10-K/20-F/40-F)
+    for annual periods (FY) and latest quarterly filing (10-Q) for quarterly
+    periods (Q1-Q4, YTD) — as the canonical presentation scaffold. Cross-joins each reference tree with its applicable
     periods from gold_representative_filings.
 
     If a company has only one filing type (e.g., only 10-K), that tree is used
@@ -53,12 +53,12 @@ reference_filing as (
         ticker,
         company_name,
         accession_number,
-        case when form_type = '10-K' then 'annual' else 'quarterly' end as tree_class
+        case when form_type in ('10-K', '20-F', '40-F') then 'annual' else 'quarterly' end as tree_class
     from all_representative_filings
-    where form_type in ('10-K', '10-Q')
+    where form_type in ('10-K', '10-Q', '20-F', '40-F')
     qualify row_number() over (
         partition by cik,
-            case when form_type = '10-K' then 'annual' else 'quarterly' end
+            case when form_type in ('10-K', '20-F', '40-F') then 'annual' else 'quarterly' end
         order by fiscal_year desc, fiscal_period desc
     ) = 1
 ),

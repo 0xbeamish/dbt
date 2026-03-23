@@ -187,7 +187,7 @@ with_periods as (
                 case
                     when quarter_ref_month = fy_end_month then 'FY'
                     when fy_end_month is null
-                        and form_type in ('10-K', '10-K/A', '20-F', '20-F/A') then 'FY'
+                        and form_type in ('10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A') then 'FY'
                     else 'Q'
                 end
             else 'OTHER'

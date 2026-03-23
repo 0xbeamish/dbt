@@ -40,7 +40,8 @@ with filing_metadata as (
     where fm.form_type in (
         '10-K', '10-K/A', '20-F', '20-F/A',
         '10-Q', '10-Q/A',
-        'S-1', 'S-1/A'
+        'S-1', 'S-1/A',
+        '40-F', '40-F/A'
     )
     {% if is_incremental() %}
         and fm.extraction_timestamp > (
