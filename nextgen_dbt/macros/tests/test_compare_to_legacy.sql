@@ -104,7 +104,7 @@
 {% set has_aggregate_mismatch = namespace(value=false) %}
 {% set aggregate_mismatch_details = namespace(value=[]) %}
 
-{% if execute %}
+{% if execute and flags.WHICH in ('run', 'test', 'build') %}
     {# Log test header #}
     {{ log("", info=true) }}
     {{ log("╔════════════════════════════════════════════════════════════════════════════════╗", info=true) }}

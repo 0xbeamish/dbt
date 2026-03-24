@@ -50,7 +50,7 @@
 
 {% if not downstream_relation or not upstream_relation %}
     {# One or both tables don't exist yet - skip gracefully #}
-    {% if execute %}
+    {% if execute and flags.WHICH in ('run', 'test', 'build') %}
         {{ log("", info=true) }}
         {{ log("⏭️  TIMESTAMP RANGE MATCH TEST - SKIPPED (tables not yet materialized)", info=true) }}
         {{ log("   Downstream: " ~ model.identifier ~ " — " ~ ("exists" if downstream_relation else "NOT FOUND"), info=true) }}
@@ -63,7 +63,7 @@
 
 {% else %}
 
-{% if execute %}
+{% if execute and flags.WHICH in ('run', 'test', 'build') %}
     {{ log("", info=true) }}
     {{ log("╔════════════════════════════════════════════════════════════════════════════════╗", info=true) }}
     {{ log("║  TIMESTAMP RANGE MATCH TEST                                                    ║", info=true) }}
