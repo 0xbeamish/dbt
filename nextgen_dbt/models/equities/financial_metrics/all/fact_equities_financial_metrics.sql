@@ -24,7 +24,7 @@
 with active_companies as (
     select cik, ticker
     from {{ ref('dim_equity_companies') }}
-    where is_active = true and price_only = false
+    where is_active = true and price_only is null
 ),
 
 translations as (
