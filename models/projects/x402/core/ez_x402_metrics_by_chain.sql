@@ -69,6 +69,32 @@ with aggregated as (
         group by date, chain  -- Aggregate to one row per date + chain
     )
 )
+, buyer_rows as (
+    select date, chain, buyer_address
+    from {{ ref('fact_x402_all_txns') }}
+    where fraud_flag = 0
+)
+, active_buyers as (
+    select date, chain, COUNT(DISTINCT buyer_address) AS active_buyers
+    from buyer_rows
+    group by 1, 2
+)
+, cumulative_buyers_calc as (
+    select
+        date
+        , chain
+        , SUM(new_buyers) OVER (PARTITION BY chain ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_buyers
+    from (
+        select date, chain, COUNT(*) AS new_buyers
+        from (
+            select date, chain, buyer_address
+                , ROW_NUMBER() OVER (PARTITION BY chain, buyer_address ORDER BY date) AS rn
+            from buyer_rows
+        )
+        where rn = 1
+        group by date, chain
+    )
+)
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -112,6 +138,12 @@ select
         LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dcs.chain ORDER BY dcs.date),
         0
       ) AS cumulative_sellers
+    , COALESCE(active_buyers.active_buyers, 0) AS buyers
+    , COALESCE(
+        cumulative_buyers_calc.cumulative_buyers,
+        LAG(cumulative_buyers_calc.cumulative_buyers) IGNORE NULLS OVER (PARTITION BY dcs.chain ORDER BY dcs.date),
+        0
+      ) AS cumulative_buyers
 from date_chain_spine dcs
 left join aggregated
     on dcs.date = aggregated.date
@@ -122,3 +154,9 @@ left join active_sellers
 left join cumulative_sellers_calc
     on dcs.date = cumulative_sellers_calc.date
     and dcs.chain = cumulative_sellers_calc.chain
+left join active_buyers
+    on dcs.date = active_buyers.date
+    and dcs.chain = active_buyers.chain
+left join cumulative_buyers_calc
+    on dcs.date = cumulative_buyers_calc.date
+    and dcs.chain = cumulative_buyers_calc.chain

@@ -22,6 +22,16 @@ column_definitions:
     tests:
       - not_null
 
+  buyers: &buyers
+    name: buyers
+    description: "Count of unique buyers (buyer_address) active on a given day with at least one real (non-gamed) transaction."
+
+  cumulative_buyers: &cumulative_buyers
+    name: cumulative_buyers
+    description: "Running total of unique buyers over time. Counts the first appearance of each buyer and accumulates."
+    tests:
+      - not_null
+
 models:
   - name: ez_x402_metrics
     description: "This table stores metrics for the X402 protocol"
@@ -30,6 +40,8 @@ models:
       - *modified_on
       - *sellers
       - *cumulative_sellers
+      - *buyers
+      - *cumulative_buyers
     tests:
       - dbt_utils.recency:
           datepart: day
@@ -49,6 +61,8 @@ models:
     columns:
       - *sellers
       - *cumulative_sellers
+      - *buyers
+      - *cumulative_buyers
     tests:
       - not_null:
           column_name: date
@@ -72,6 +86,8 @@ models:
     columns:
       - *sellers
       - *cumulative_sellers
+      - *buyers
+      - *cumulative_buyers
     tests:
       - not_null:
           column_name: date
@@ -91,6 +107,8 @@ models:
     columns:
       - *sellers
       - *cumulative_sellers
+      - *buyers
+      - *cumulative_buyers
     tests:
       - not_null:
           column_name: date
@@ -114,6 +132,8 @@ models:
     columns:
       - *sellers
       - *cumulative_sellers
+      - *buyers
+      - *cumulative_buyers
     tests:
       - not_null:
           column_name: date
@@ -133,6 +153,8 @@ models:
     columns:
       - *sellers
       - *cumulative_sellers
+      - *buyers
+      - *cumulative_buyers
     tests:
       - not_null:
           column_name: date
@@ -152,6 +174,8 @@ models:
     columns:
       - *sellers
       - *cumulative_sellers
+      - *buyers
+      - *cumulative_buyers
     tests:
       - not_null:
           column_name: date

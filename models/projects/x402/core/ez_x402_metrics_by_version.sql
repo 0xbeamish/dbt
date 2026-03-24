@@ -65,6 +65,32 @@ with aggregated as (
         group by date, fraud_flag  -- Aggregate to one row per date + version
     )
 )
+{# by_version: buyers partitioned by fraud_flag — a buyer in both states is counted in each partition independently #}
+, buyer_rows as (
+    select date, fraud_flag, buyer_address
+    from {{ ref('fact_x402_all_txns') }}
+)
+, active_buyers as (
+    select date, fraud_flag, COUNT(DISTINCT buyer_address) AS active_buyers
+    from buyer_rows
+    group by 1, 2
+)
+, cumulative_buyers_calc as (
+    select
+        date
+        , fraud_flag
+        , SUM(new_buyers) OVER (PARTITION BY fraud_flag ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_buyers
+    from (
+        select date, fraud_flag, COUNT(*) AS new_buyers
+        from (
+            select date, fraud_flag, buyer_address
+                , ROW_NUMBER() OVER (PARTITION BY fraud_flag, buyer_address ORDER BY date) AS rn
+            from buyer_rows
+        )
+        where rn = 1
+        group by date, fraud_flag
+    )
+)
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -106,6 +132,12 @@ select
         LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dvs.fraud_flag ORDER BY dvs.date),
         0
       ) AS cumulative_sellers
+    , COALESCE(active_buyers.active_buyers, 0) AS buyers
+    , COALESCE(
+        cumulative_buyers_calc.cumulative_buyers,
+        LAG(cumulative_buyers_calc.cumulative_buyers) IGNORE NULLS OVER (PARTITION BY dvs.fraud_flag ORDER BY dvs.date),
+        0
+      ) AS cumulative_buyers
 from date_version_spine dvs
 left join aggregated
     on dvs.date = aggregated.date
@@ -116,3 +148,9 @@ left join active_sellers
 left join cumulative_sellers_calc
     on dvs.date = cumulative_sellers_calc.date
     and dvs.fraud_flag = cumulative_sellers_calc.fraud_flag
+left join active_buyers
+    on dvs.date = active_buyers.date
+    and dvs.fraud_flag = active_buyers.fraud_flag
+left join cumulative_buyers_calc
+    on dvs.date = cumulative_buyers_calc.date
+    and dvs.fraud_flag = cumulative_buyers_calc.fraud_flag

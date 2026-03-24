@@ -78,6 +78,32 @@ WITH
             GROUP BY date  -- Aggregate to one row per date
         )
     )
+    , buyer_rows AS (
+        -- Single scan of fact_x402_all_txns for buyer data (real txns only)
+        SELECT date, buyer_address
+        FROM {{ ref('fact_x402_all_txns') }}
+        WHERE fraud_flag = 0
+    )
+    , active_buyers AS (
+        SELECT date, COUNT(DISTINCT buyer_address) AS active_buyers
+        FROM buyer_rows
+        GROUP BY 1
+    )
+    , cumulative_buyers AS (
+        SELECT
+            date
+            , SUM(new_buyers) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_buyers
+        FROM (
+            SELECT date, COUNT(*) AS new_buyers
+            FROM (
+                SELECT date, buyer_address
+                    , ROW_NUMBER() OVER (PARTITION BY buyer_address ORDER BY date) AS rn
+                FROM buyer_rows
+            )
+            WHERE rn = 1
+            GROUP BY date
+        )
+    )
 
 SELECT
     date_spine.date
@@ -92,6 +118,8 @@ SELECT
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
     , COALESCE(active_sellers.active_sellers, 0) AS sellers  -- Unique sellers active on a given day (>2 real txns, >=2 unique buyers)
     , COALESCE(cumulative_sellers.cumulative_sellers, LAG(cumulative_sellers.cumulative_sellers) IGNORE NULLS OVER (ORDER BY date_spine.date), 0) AS cumulative_sellers
+    , COALESCE(active_buyers.active_buyers, 0) AS buyers  -- Unique buyers active on a given day (real txns only)
+    , COALESCE(cumulative_buyers.cumulative_buyers, LAG(cumulative_buyers.cumulative_buyers) IGNORE NULLS OVER (ORDER BY date_spine.date), 0) AS cumulative_buyers
 
     -- timestamp columns
     , sysdate() AS created_on
@@ -103,6 +131,10 @@ LEFT JOIN active_sellers
     ON date_spine.date = active_sellers.date
 LEFT JOIN cumulative_sellers
     ON date_spine.date = cumulative_sellers.date
+LEFT JOIN active_buyers
+    ON date_spine.date = active_buyers.date
+LEFT JOIN cumulative_buyers
+    ON date_spine.date = cumulative_buyers.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

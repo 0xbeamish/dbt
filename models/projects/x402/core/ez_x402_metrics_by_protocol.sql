@@ -69,6 +69,32 @@ with aggregated as (
         group by date, facilitator_name  -- Aggregate to one row per date + protocol
     )
 )
+, buyer_rows as (
+    select date, facilitator_name, buyer_address
+    from {{ ref('fact_x402_all_txns') }}
+    where fraud_flag = 0
+)
+, active_buyers as (
+    select date, facilitator_name, COUNT(DISTINCT buyer_address) AS active_buyers
+    from buyer_rows
+    group by 1, 2
+)
+, cumulative_buyers_calc as (
+    select
+        date
+        , facilitator_name
+        , SUM(new_buyers) OVER (PARTITION BY facilitator_name ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_buyers
+    from (
+        select date, facilitator_name, COUNT(*) AS new_buyers
+        from (
+            select date, facilitator_name, buyer_address
+                , ROW_NUMBER() OVER (PARTITION BY facilitator_name, buyer_address ORDER BY date) AS rn
+            from buyer_rows
+        )
+        where rn = 1
+        group by date, facilitator_name
+    )
+)
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -112,6 +138,12 @@ select
         LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dps.facilitator_name ORDER BY dps.date),
         0
       ) AS cumulative_sellers
+    , COALESCE(active_buyers.active_buyers, 0) AS buyers
+    , COALESCE(
+        cumulative_buyers_calc.cumulative_buyers,
+        LAG(cumulative_buyers_calc.cumulative_buyers) IGNORE NULLS OVER (PARTITION BY dps.facilitator_name ORDER BY dps.date),
+        0
+      ) AS cumulative_buyers
 from date_protocol_spine dps
 left join aggregated
     on dps.date = aggregated.date
@@ -122,3 +154,9 @@ left join active_sellers
 left join cumulative_sellers_calc
     on dps.date = cumulative_sellers_calc.date
     and dps.facilitator_name = cumulative_sellers_calc.facilitator_name
+left join active_buyers
+    on dps.date = active_buyers.date
+    and dps.facilitator_name = active_buyers.facilitator_name
+left join cumulative_buyers_calc
+    on dps.date = cumulative_buyers_calc.date
+    and dps.facilitator_name = cumulative_buyers_calc.facilitator_name

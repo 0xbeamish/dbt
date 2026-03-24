@@ -72,6 +72,33 @@ with aggregated as (
         GROUP BY date, token_address  -- Aggregate to one row per date + token
     )
 )
+, buyer_rows AS (
+    SELECT date, token_address, buyer_address
+    FROM {{ ref('fact_x402_all_txns') }}
+    WHERE fraud_flag = 0
+        AND token_symbol ilike 'usdc'
+)
+, active_buyers AS (
+    SELECT date, token_address, COUNT(DISTINCT buyer_address) AS active_buyers
+    FROM buyer_rows
+    GROUP BY 1, 2
+)
+, cumulative_buyers_calc AS (
+    SELECT
+        date
+        , token_address
+        , SUM(new_buyers) OVER (PARTITION BY token_address ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_buyers
+    FROM (
+        SELECT date, token_address, COUNT(*) AS new_buyers
+        FROM (
+            SELECT date, token_address, buyer_address
+                , ROW_NUMBER() OVER (PARTITION BY token_address, buyer_address ORDER BY date) AS rn
+            FROM buyer_rows
+        )
+        WHERE rn = 1
+        GROUP BY date, token_address
+    )
+)
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -118,6 +145,12 @@ select
         LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dts.token_address ORDER BY dts.date),
         0
       ) AS cumulative_sellers
+    , COALESCE(active_buyers.active_buyers, 0) AS buyers
+    , COALESCE(
+        cumulative_buyers_calc.cumulative_buyers,
+        LAG(cumulative_buyers_calc.cumulative_buyers) IGNORE NULLS OVER (PARTITION BY dts.token_address ORDER BY dts.date),
+        0
+      ) AS cumulative_buyers
 from date_token_spine dts
 left join aggregated
     on dts.date = aggregated.date
@@ -128,3 +161,9 @@ left join active_sellers
 left join cumulative_sellers_calc
     on dts.date = cumulative_sellers_calc.date
     and dts.token_address = cumulative_sellers_calc.token_address
+left join active_buyers
+    on dts.date = active_buyers.date
+    and dts.token_address = active_buyers.token_address
+left join cumulative_buyers_calc
+    on dts.date = cumulative_buyers_calc.date
+    and dts.token_address = cumulative_buyers_calc.token_address

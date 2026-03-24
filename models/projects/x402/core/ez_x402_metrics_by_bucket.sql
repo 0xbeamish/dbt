@@ -69,6 +69,32 @@ with aggregated as (
         GROUP BY date, category_chain  -- Aggregate to one row per date + bucket
     )
 )
+, buyer_rows AS (
+    SELECT date, category || ' (' || INITCAP(chain) || ')' AS category_chain, buyer_address
+    FROM {{ ref('fact_x402_all_txns') }}
+    WHERE fraud_flag = 0
+)
+, active_buyers AS (
+    SELECT date, category_chain, COUNT(DISTINCT buyer_address) AS active_buyers
+    FROM buyer_rows
+    GROUP BY 1, 2
+)
+, cumulative_buyers_calc AS (
+    SELECT
+        date
+        , category_chain
+        , SUM(new_buyers) OVER (PARTITION BY category_chain ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_buyers
+    FROM (
+        SELECT date, category_chain, COUNT(*) AS new_buyers
+        FROM (
+            SELECT date, category_chain, buyer_address
+                , ROW_NUMBER() OVER (PARTITION BY category_chain, buyer_address ORDER BY date) AS rn
+            FROM buyer_rows
+        )
+        WHERE rn = 1
+        GROUP BY date, category_chain
+    )
+)
 , date_spine as (
     select date_spine.date
     from {{ ref('dim_date_spine') }} date_spine
@@ -112,6 +138,12 @@ select
         LAG(cumulative_sellers_calc.cumulative_sellers) IGNORE NULLS OVER (PARTITION BY dbs.category_chain ORDER BY dbs.date),
         0
       ) AS cumulative_sellers
+    , COALESCE(active_buyers.active_buyers, 0) AS buyers
+    , COALESCE(
+        cumulative_buyers_calc.cumulative_buyers,
+        LAG(cumulative_buyers_calc.cumulative_buyers) IGNORE NULLS OVER (PARTITION BY dbs.category_chain ORDER BY dbs.date),
+        0
+      ) AS cumulative_buyers
 from date_bucket_spine dbs
 left join aggregated
     on dbs.date = aggregated.date
@@ -122,3 +154,9 @@ left join active_sellers
 left join cumulative_sellers_calc
     on dbs.date = cumulative_sellers_calc.date
     and dbs.category_chain = cumulative_sellers_calc.category_chain
+left join active_buyers
+    on dbs.date = active_buyers.date
+    and dbs.category_chain = active_buyers.category_chain
+left join cumulative_buyers_calc
+    on dbs.date = cumulative_buyers_calc.date
+    and dbs.category_chain = cumulative_buyers_calc.category_chain
