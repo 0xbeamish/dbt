@@ -21,8 +21,8 @@ extracted as (
     select
         reserve_id,
         f.symbol,
-        data:rates:supplyInterest::float as apy,
-        data:rates:borrowInterest::float as borrow_apy,
+        REPLACE(data:rates:supplyInterest::string, ',', '')::float as apy,
+        REPLACE(data:rates:borrowInterest::string, ',', '')::float as borrow_apy,
         data:reserve:liquidity:availableAmount::float as available_amount,
         data:reserve:liquidity:borrowedAmountWads::float / 1e18 as borrow_amount,
         data:reserve:liquidity:mintDecimals::int as mint_decimals,
