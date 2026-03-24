@@ -160,6 +160,10 @@
 --   - vw_evm_token_transfers_asof (SCD2 temporal labels)
 --
 -- Column order mirrors decoded_events for consistency.
+--
+-- ADDRESS NORMALIZATION: All addresses are guaranteed lowercase from the Bronze layer
+-- (LOWER() applied at ingestion). No LOWER() in joins here — this is intentional,
+-- not an omission. The Bronze guarantee is enforced upstream.
 
 with token_transfers_raw as (
     select
@@ -180,6 +184,7 @@ with token_transfers_raw as (
         de.ingested_at,
         de.source_row_hash as upstream_source_row_hash,
         ed.artemis_event_id,
+        ed.event_name,
         ed.event_type,
 
         {{ build_token_transfer_extraction('from_expr', rules) }} as from_address_raw,
@@ -207,11 +212,14 @@ standardized_transfers as (
         contract_address,
         topic_0,
         artemis_event_id,
+        event_name,
         from_address_raw as from_address,
         to_address_raw as to_address,
         amount_raw,
 
         case
+            when event_type = 'nonstandard_mint' then 'mint'
+            when event_type = 'nonstandard_burn' then 'burn'
             when from_address_raw = '0x0000000000000000000000000000000000000000'
                 then 'mint'
             when to_address_raw = '0x0000000000000000000000000000000000000000'
@@ -227,7 +235,6 @@ standardized_transfers as (
         upstream_source_row_hash
 
     from token_transfers_raw
-    where amount_raw is not null and amount_raw > 0
 ),
 
 final_transfers as (
@@ -251,6 +258,7 @@ final_transfers as (
         st.contract_address,
         st.topic_0,
         st.artemis_event_id,
+        st.event_name,
 
         -- TOKEN TRANSFER EXTRACTION
         st.from_address,
@@ -258,11 +266,11 @@ final_transfers as (
         st.amount_raw,
         st.transfer_category,
 
-        -- PRICING
+        -- PRICING (NULLs when no pricing data — distinguishes "unpriced" from "$0")
         st.amount_raw / pow(10, coalesce(p.decimals, 18)) as amount_native,
-        (st.amount_raw / pow(10, coalesce(p.decimals, 18))) * coalesce(p.price, 0) as amount_usd,
-        coalesce(p.price, 0) as price_usd,
-        coalesce(p.symbol, 'UNMAPPED') as token_symbol,
+        (st.amount_raw / pow(10, coalesce(p.decimals, 18))) * p.price as amount_usd,
+        p.price as price_usd,
+        p.symbol as token_symbol,
 
         -- PIPELINE METADATA
         st.source_system,

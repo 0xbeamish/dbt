@@ -37,6 +37,8 @@
 
         {%- set clauses = [] -%}
 
+        {#- +1 buffer: pred filter deletes one day wider than CTE filter selects,
+            ensuring the boundary day is fully replaced even with timezone skew -#}
         {%- do clauses.append(prefix ~ "block_date >= dateadd(day, -" ~ (lookback_days + 1) ~ ", sysdate()::date)") -%}
 
         {%- if fully_backfill_chains|length > 0 -%}

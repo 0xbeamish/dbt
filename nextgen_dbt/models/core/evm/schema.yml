@@ -103,12 +103,23 @@ models:
         description: "Raw token amount in smallest unit (wei, satoshi, etc.)"
         tests:
           - not_null
+      - name: event_name
+        description: "ABI event name (e.g., Transfer, Issue, Redeem). Immutable on-chain fact from gold_events_metadata."
+        tests:
+          - not_null
       - name: transfer_category
-        description: "Transfer type derived from zero-address detection: mint, burn, or transfer"
+        description: "Transfer type: event_type classification (nonstandard_mint/burn) as primary signal, zero-address as fallback for standard ERC-20"
         tests:
           - not_null
           - accepted_values:
               values: ['mint', 'burn', 'transfer']
+      - name: price_usd
+        description: "Token price in USD from daily_token_prices_by_chain. NULL when no pricing data available — distinguishes unpriced from $0."
+        tests:
+          - dbt_utils.not_null_proportion:
+              at_least: 0.70
+              config:
+                severity: warn
       - name: source_row_hash
         description: "Hash chain: upstream + extraction + pricing. Excludes event_name/event_type so dim reclassification does NOT trigger reprocessing."
         tests:

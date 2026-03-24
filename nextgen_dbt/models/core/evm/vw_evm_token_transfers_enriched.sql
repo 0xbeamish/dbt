@@ -10,7 +10,7 @@
 -- Enriched token transfers view — event classification + protocol contract classification
 --
 -- Joins fact_evm_token_transfers to:
---   1. gold_events_metadata (via artemis_event_id) → event_name, event_type, event_category
+--   1. gold_events_metadata (via artemis_event_id) → event_type, event_category
 --   2. gold_protocol_contracts on contract_address → token identity (USDC, stablecoin, etc.)
 --   3. gold_protocol_contracts on from_address → reserve detection (treasury/bridge sender)
 --   4. gold_protocol_contracts on to_address → reserve detection (treasury/bridge receiver)
@@ -37,6 +37,7 @@ select
     tt.contract_address,
     tt.topic_0,
     tt.artemis_event_id,
+    tt.event_name,
     tt.from_address,
     tt.to_address,
     tt.amount_raw,
@@ -50,7 +51,6 @@ select
     tt.source_row_hash,
 
     -- EVENT CLASSIFICATION (from dim, always fresh)
-    ed.event_name,
     ed.event_type,
     ed.event_category,
 
