@@ -55,6 +55,40 @@ with dim_companies as (
 
 stg as (
     select * from {{ source('DLT_METRIC_STANDARDIZATION', 'FINANCIAL_METRICS_POST_STANDARDIZATION') }}
+    where value is not null
+      and fiscal_period != 'OTHER'
+      and (concept is null or concept not ilike 'dei:%')
+),
+
+/* ── Period date fallback ──
+   For rows missing period dates, borrow from any other row in the same
+   (ticker, fiscal_year, fiscal_period) that has dates. Picks the most common date pair. */
+period_date_counts as (
+    select
+        ticker,
+        fiscal_year,
+        fiscal_period,
+        period_start_date,
+        period_end_date,
+        count(*) as date_cnt
+    from stg
+    where period_start_date is not null
+      and period_end_date is not null
+    group by ticker, fiscal_year, fiscal_period, period_start_date, period_end_date
+),
+
+period_dates as (
+    select
+        ticker,
+        fiscal_year,
+        fiscal_period,
+        period_start_date,
+        period_end_date
+    from period_date_counts
+    qualify row_number() over (
+        partition by ticker, fiscal_year, fiscal_period
+        order by date_cnt desc
+    ) = 1
 ),
 
 /* ── Dedup level 1: by unique_id ──
@@ -191,10 +225,10 @@ select
     coalesce(dc.company_name, d.company_name) as company_name,
     d.fiscal_year,
     d.fiscal_period,
-    d.period_start_date,
-    d.period_end_date,
-    d.filing_date,
-    d.report_date,
+    coalesce(d.period_start_date, pd.period_start_date)::date as period_start_date,
+    coalesce(d.period_end_date, pd.period_end_date)::date as period_end_date,
+    d.filing_date::date as filing_date,
+    d.report_date::date as report_date,
     d.concept,
     d._artemis_metric as artemis_metric,
     d._label as label,
@@ -232,16 +266,19 @@ select
     d.xbrl_instance_url,
     d.html_anchor_id,
     d.source_line,
+    d.source_document,
     d.source_system,
     d.ingested_at,
     case
-        when d.period_end_date is null
-            and d.fiscal_year || d.fiscal_period = max(d.fiscal_year || d.fiscal_period)
-                over (partition by d.ticker)
+        when coalesce(d.period_end_date, pd.period_end_date) is null
             then 'outlook'
         else 'actual'
     end as value_type
 from deduped_by_artemis d
+left join period_dates pd
+    on d.ticker = pd.ticker
+    and d.fiscal_year = pd.fiscal_year
+    and d.fiscal_period = pd.fiscal_period
 left join dim_companies dc
     on d.ticker = dc.ticker
 left join edgar_signs es

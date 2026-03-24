@@ -75,3 +75,8 @@ select
 from deduped d
 left join {{ ref('dim_equity_metrics') }} gem
     on d.metric_key = gem.metric_key
+    and (gem.ticker = d.ticker or gem.ticker is null)
+qualify row_number() over (
+    partition by md5(lower(d.original_metric_name) || '||' || d.metric_key || '||' || coalesce(d.ticker, ''))
+    order by gem.ticker nulls last
+) = 1

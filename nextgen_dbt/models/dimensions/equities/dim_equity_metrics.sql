@@ -26,15 +26,33 @@
     - description: Optional description of the metric
 */
 
-select
-    metric_key,
-    null::varchar as ticker,
-    metric_friendly_name,
-    unit,
-    description
-from {{ ref('artemis_equity_metrics_seed') }}
+with seed as (
+    select
+        metric_key,
+        null::varchar as ticker,
+        metric_friendly_name,
+        unit,
+        description,
+        1 as source_priority
+    from {{ ref('artemis_equity_metrics_seed') }}
+),
 
-union all
+universe as (
+    select
+        metric_key,
+        ticker,
+        metric_friendly_name,
+        unit,
+        description,
+        2 as source_priority
+    from {{ source('DLT_METRIC_STANDARDIZATION', 'UNIVERSE_EQUITY_METRICS') }}
+),
+
+all_metrics as (
+    select * from seed
+    union all
+    select * from universe
+)
 
 select
     metric_key,
@@ -42,5 +60,8 @@ select
     metric_friendly_name,
     unit,
     description
-from {{ source('DLT_METRIC_STANDARDIZATION', 'UNIVERSE_EQUITY_METRICS') }}
-where ticker is not null
+from all_metrics
+qualify row_number() over (
+    partition by metric_key, coalesce(ticker, '')
+    order by source_priority
+) = 1

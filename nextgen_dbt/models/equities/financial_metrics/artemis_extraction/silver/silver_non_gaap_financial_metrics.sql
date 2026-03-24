@@ -174,7 +174,8 @@ mapped as (
         -- Source tracking
         source_page as source_line,
         'ir_extract' as source_system,
-        extraction_timestamp as ingested_at
+        extraction_timestamp as ingested_at,
+        document_name as source_document
 
     from scaled
 ),
@@ -271,7 +272,8 @@ select
     html_anchor_id,
     source_line,
     source_system,
-    ingested_at
+    ingested_at,
+    source_document
 from rescaled
 qualify row_number() over (
     partition by

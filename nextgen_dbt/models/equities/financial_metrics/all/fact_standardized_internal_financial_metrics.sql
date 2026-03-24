@@ -55,8 +55,10 @@ with xbrl as (
         html_anchor_id,
         source_line,
         'sec_edgar' as source_system,
-        ingested_at
+        ingested_at,
+        null::varchar as source_document
     from {{ ref('silver_facts_final') }}
+    where label is not null
 ),
 
 /*
@@ -154,7 +156,8 @@ ir_extract as (
         ir.html_anchor_id,
         ir.source_line,
         ir.source_system,
-        ir.ingested_at
+        ir.ingested_at,
+        ir.source_document
     from {{ ref('gold_non_gaap_financial_metrics') }} ir
     left join xbrl_periods xp
         on ir.ticker = xp.ticker
@@ -220,7 +223,8 @@ ir_extract_upgraded as (
         ir.html_anchor_id,
         ir.source_line,
         ir.source_system,
-        ir.ingested_at
+        ir.ingested_at,
+        ir.source_document
     from ir_extract ir
     cross join scale_factors sf
     left join (
@@ -264,12 +268,12 @@ xbrl_dated as (
         case
             when x.period_type = 'instant'
             then coalesce(xp.period_start_date, x.period_start_date)
-            else x.period_start_date
+            else coalesce(x.period_start_date, xp.period_start_date)
         end as period_start_date,
         case
             when x.period_type = 'instant'
             then coalesce(xp.period_end_date, x.period_end_date)
-            else x.period_end_date
+            else coalesce(x.period_end_date, xp.period_end_date)
         end as period_end_date,
         x.filing_date,
         x.report_date,
@@ -294,7 +298,8 @@ xbrl_dated as (
         x.html_anchor_id,
         x.source_line,
         x.source_system,
-        x.ingested_at
+        x.ingested_at,
+        x.source_document
     from xbrl x
     left join xbrl_periods xp
         on x.ticker = xp.ticker
@@ -337,6 +342,7 @@ select
     null::varchar as source_section,
     source_system,
     ingested_at,
+    source_document,
     concept_name,
     {{ normalize_concept_name('concept_name') }} as norm_concept_name
 from xbrl_dated
@@ -378,6 +384,7 @@ select
     null::varchar as source_section,
     source_system,
     ingested_at,
+    source_document,
     concept_name,
     {{ normalize_concept_name('concept_name') }} as norm_concept_name
 from ir_extract_upgraded
@@ -419,6 +426,7 @@ select
     source_line as source_section,
     source_system,
     ingested_at,
+    null::varchar as source_document,
     concept_name,
     {{ normalize_concept_name('concept_name') }} as norm_concept_name
 from {{ ref('gold_private_company_financial_metrics') }}
