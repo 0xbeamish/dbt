@@ -23,6 +23,7 @@
     - ticker: Equity ticker (populated externally by Modal pipeline)
     - metric_friendly_name: Human-readable display name
     - unit: Unit of measurement (currency, percentage, nominal)
+    - currency_type: Currency denomination derived from dim_equity_companies for currency-unit metrics
     - description: Optional description of the metric
 */
 
@@ -32,6 +33,7 @@ with seed as (
         null::varchar as ticker,
         metric_friendly_name,
         unit,
+        null::varchar as currency_type,
         description,
         1 as source_priority
     from {{ ref('artemis_equity_metrics_seed') }}
@@ -43,6 +45,7 @@ universe as (
         ticker,
         metric_friendly_name,
         unit,
+        currency_type,
         description,
         2 as source_priority
     from {{ source('DLT_METRIC_STANDARDIZATION', 'UNIVERSE_EQUITY_METRICS') }}
@@ -52,16 +55,34 @@ all_metrics as (
     select * from seed
     union all
     select * from universe
+),
+
+deduped as (
+    select *
+    from all_metrics
+    qualify row_number() over (
+        partition by metric_key, coalesce(ticker, '')
+        order by source_priority
+    ) = 1
+),
+
+dim_companies as (
+    select ticker, currency_type
+    from {{ ref('dim_equity_companies') }}
+    where currency_type is not null
 )
 
 select
-    metric_key,
-    ticker,
-    metric_friendly_name,
-    unit,
-    description
-from all_metrics
-qualify row_number() over (
-    partition by metric_key, coalesce(ticker, '')
-    order by source_priority
-) = 1
+    d.metric_key,
+    d.ticker,
+    d.metric_friendly_name,
+    coalesce(d.unit, 'nominal') as unit,
+    case
+        when lower(d.unit) = 'currency' and d.ticker is not null
+        then coalesce(d.currency_type, dc.currency_type)
+        else d.currency_type
+    end as currency_type,
+    d.description
+from deduped d
+left join dim_companies dc
+    on d.ticker = dc.ticker
