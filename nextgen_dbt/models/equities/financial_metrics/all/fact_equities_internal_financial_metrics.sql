@@ -147,39 +147,6 @@ deduped_by_artemis as (
     where d._id_rn = 1
 ),
 
-/* ── Sign heuristic ──
-   Normalizes the sign of values across sources for the same metric.
-   Priority: EDGAR majority sign > overall majority sign > original sign. */
-edgar_signs as (
-    select
-        ticker,
-        _label,
-        sign(value) as edgar_sign
-    from deduped_by_artemis
-    where _artemis_rn = 1
-      and source_system != 'ir_extract'
-      and value != 0
-    group by ticker, _label, sign(value)
-    qualify row_number() over (
-        partition by ticker, _label
-        order by count(*) desc
-    ) = 1
-),
-
-majority_signs as (
-    select
-        ticker,
-        _label,
-        sign(value) as majority_sign
-    from deduped_by_artemis
-    where _artemis_rn = 1
-      and value != 0
-    group by ticker, _label, sign(value)
-    qualify row_number() over (
-        partition by ticker, _label
-        order by count(*) desc
-    ) = 1
-),
 
 /* ── Unit heuristic ──
    Normalizes units across sources for the same metric.
@@ -216,7 +183,7 @@ majority_units as (
 )
 
 /* ── Final SELECT ──
-   Applies sign/unit heuristics, company enrichment, value_type, and filters junk data. */
+   Applies unit heuristic, outlier correction, company enrichment, value_type, and filters junk data. */
 select
     d.unique_id,
     d.accession_number,
@@ -240,10 +207,9 @@ select
         when d._median_value > 0
              and abs(d.value) != 0
              and abs(log(10, abs(d.value) / d._median_value)) >= 2.5
-        then abs(d.value)
+        then sign(d.value) * abs(d.value)
              * pow(10, -3 * round(log(10, abs(d.value) / d._median_value) / 3))
-             * coalesce(es.edgar_sign, ms.majority_sign, sign(d.value))
-        else abs(d.value) * coalesce(es.edgar_sign, ms.majority_sign, sign(d.value))
+        else d.value
     end as value,
     case
         when d.value != 0
@@ -281,12 +247,6 @@ left join period_dates pd
     and d.fiscal_period = pd.fiscal_period
 left join dim_companies dc
     on d.ticker = dc.ticker
-left join edgar_signs es
-    on d.ticker = es.ticker
-    and d._label = es._label
-left join majority_signs ms
-    on d.ticker = ms.ticker
-    and d._label = ms._label
 left join edgar_units eu
     on d.ticker = eu.ticker
     and d._label = eu._label
