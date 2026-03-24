@@ -105,6 +105,9 @@ new_sellers_daily as (
     group by date
 ),
 
+{# Qualified participant metrics (consistent with x402 — see mpp-methodology.md) #}
+{{ mpp_qualified_participants(dimension_columns=[], include_buyers=true, filter_fraud_flag=true) }},
+
 combined as (
     select
         coalesce(c.block_date, s.block_date) as block_date,
@@ -168,13 +171,22 @@ select
         then (gamed_volume_usd + session_gamed_volume_usd) / (charge_volume_usd + session_volume_usd)
         else 0
     end as percent_gamed_volume,
-    -- Participants
+    -- Participants (unqualified — all addresses, including gamed)
     coalesce(db.buyers, 0) as buyers,
     coalesce(dse.sellers, 0) as sellers,
     coalesce(nb.new_buyers, 0) as new_buyers,
-    coalesce(ns.new_sellers, 0) as new_sellers
+    coalesce(ns.new_sellers, 0) as new_sellers,
+    -- Qualified participants (fraud_flag=0; sellers: >2 txns + ≥2 unique buyers; buyers: ≥1 real txn)
+    coalesce(qs.qualified_sellers, 0) as qualified_sellers,
+    coalesce(qb.qualified_buyers, 0) as qualified_buyers,
+    coalesce(nqs.new_qualified_sellers, 0) as new_qualified_sellers,
+    coalesce(nqb.new_qualified_buyers, 0) as new_qualified_buyers
 from combined
 left join daily_buyers db on combined.block_date = db.date
 left join daily_sellers dse on combined.block_date = dse.date
 left join new_buyers_daily nb on combined.block_date = nb.date
 left join new_sellers_daily ns on combined.block_date = ns.date
+left join mpp_daily_qualified_sellers qs on combined.block_date = qs.date
+left join mpp_daily_qualified_buyers qb on combined.block_date = qb.date
+left join mpp_new_qualified_sellers nqs on combined.block_date = nqs.date
+left join mpp_new_qualified_buyers nqb on combined.block_date = nqb.date

@@ -1,3 +1,4 @@
+{# Dependency: FACT_MPP_DAILY_BY_VERSION must be built first (from nextgen_dbt transform_mpp_daily_by_version). #}
 {{
     config(
         materialized="incremental",
@@ -15,7 +16,7 @@
 }}
 
 {# Combined charges + sessions by fraud flag (Real vs Gamed) #}
-{# Buyers excluded — fraud analysis is seller-focused #}
+{# Buyers excluded — buyer definition requires fraud_flag=0, making the split meaningless #}
 
 {% set backfill_date = var("backfill_date", None) %}
 
@@ -26,91 +27,22 @@ with date_spine as (
         and date_spine.date < to_date(sysdate())
 )
 
-, charge_agg as (
+, daily_agg as (
     select
         block_date as date
         , fraud_flag
-        , count(*) as txns
-        , coalesce(sum(amount_usd), 0) as volume
-    from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
+        , txns
+        , volume_usd as volume
+        , qualified_sellers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_VERSION') }}
     {% if is_incremental() %}
         where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
-    group by 1, 2
-)
-
-, session_agg as (
-    select
-        block_date as date
-        , fraud_flag
-        , count(case when event_type = 'settled' then 1 end) as txns
-        , coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as volume
-    from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-    {% if is_incremental() %}
-        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-    {% endif %}
-    group by 1, 2
-)
-
-, aggregated as (
-    select
-        coalesce(c.date, s.date) as date
-        , coalesce(c.fraud_flag, s.fraud_flag) as fraud_flag
-        , coalesce(c.txns, 0) + coalesce(s.txns, 0) as txns
-        , coalesce(c.volume, 0) + coalesce(s.volume, 0) as volume
-    from charge_agg c
-    full outer join session_agg s
-        on c.date = s.date and c.fraud_flag = s.fraud_flag
-)
-
-, daily_sellers as (
-    select date, fraud_flag, count(distinct seller) as sellers
-    from (
-        select block_date as date, fraud_flag, recipient as seller
-        from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-        where recipient is not null
-        {% if is_incremental() %}
-            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-        {% endif %}
-        union all
-        select block_date as date, fraud_flag, payee as seller
-        from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-        where payee is not null
-        {% if is_incremental() %}
-            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-        {% endif %}
-    )
-    group by 1, 2
-)
-
-{# cumulative_sellers needs full history for first-appearance detection — no incremental filter #}
-, cumulative_sellers as (
-    select
-        date, fraud_flag
-        , sum(new_sellers) over (partition by fraud_flag order by date rows between unbounded preceding and current row) as cumulative_sellers
-    from (
-        select date, fraud_flag, count(*) as new_sellers
-        from (
-            select date, fraud_flag, seller
-                , row_number() over (partition by fraud_flag, seller order by date) as rn
-            from (
-                select block_date as date, fraud_flag, recipient as seller
-                from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-                where recipient is not null
-                union all
-                select block_date as date, fraud_flag, payee as seller
-                from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-                where payee is not null
-            )
-        )
-        where rn = 1
-        group by date, fraud_flag
-    )
 )
 
 , all_versions as (
     select fraud_flag, min(date) as first_date
-    from aggregated
+    from daily_agg
     group by 1
 )
 
@@ -119,6 +51,13 @@ with date_spine as (
     from date_spine
     cross join all_versions
     where date_spine.date >= all_versions.first_date
+)
+
+{# Cumulative needs full history — reads from source directly #}
+, cumulative_sellers as (
+    select block_date as date, fraud_flag
+        , sum(new_qualified_sellers) over (partition by fraud_flag order by block_date rows between unbounded preceding and current row) as cumulative_sellers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_VERSION') }}
 )
 
 select
@@ -131,18 +70,17 @@ select
     , coalesce(agg.txns, 0) as txns
     , coalesce(agg.volume, 0) as volume
     , case when coalesce(agg.txns, 0) > 0 then coalesce(agg.volume, 0) / agg.txns else 0 end as avg_txn_size
-    , coalesce(ds.sellers, 0) as sellers
+    , coalesce(agg.qualified_sellers, 0) as sellers
     , coalesce(
-        csv.cumulative_sellers,
-        lag(csv.cumulative_sellers) ignore nulls over (partition by dvs.fraud_flag order by dvs.date),
+        cs.cumulative_sellers,
+        lag(cs.cumulative_sellers) ignore nulls over (partition by dvs.fraud_flag order by dvs.date),
         0
       ) as cumulative_sellers
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_version_spine dvs
-left join aggregated agg on dvs.date = agg.date and dvs.fraud_flag = agg.fraud_flag
-left join daily_sellers ds on dvs.date = ds.date and dvs.fraud_flag = ds.fraud_flag
-left join cumulative_sellers csv on dvs.date = csv.date and dvs.fraud_flag = csv.fraud_flag
+left join daily_agg agg on dvs.date = agg.date and dvs.fraud_flag = agg.fraud_flag
+left join cumulative_sellers cs on dvs.date = cs.date and dvs.fraud_flag = cs.fraud_flag
 where true
 {{ ez_metrics_incremental('dvs.date', backfill_date) }}
 and dvs.date < to_date(sysdate())

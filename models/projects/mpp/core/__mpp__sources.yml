@@ -9,3 +9,6 @@ sources:
       - name: FACT_MPP_TXNS
       - name: FACT_MPP_SESSIONS
       - name: FACT_MPP_DAILY
+      - name: FACT_MPP_DAILY_BY_TOKEN
+      - name: FACT_MPP_DAILY_BY_PAYMENT_TYPE
+      - name: FACT_MPP_DAILY_BY_VERSION

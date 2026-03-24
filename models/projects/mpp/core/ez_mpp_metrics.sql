@@ -1,3 +1,5 @@
+{# Dependency: FACT_MPP_DAILY must be built first (from nextgen_dbt transform_mpp_daily). #}
+{# Run order: nextgen transforms → legacy ez_metrics. See mpp-methodology.md §7 for full refresh instructions. #}
 {{
     config(
         materialized="incremental",
@@ -39,22 +41,25 @@ with date_spine as (
         , total_gamed_txns as gamed_txns
         , total_real_volume_usd as real_volume
         , total_gamed_volume_usd as gamed_volume
-        , buyers
-        , sellers
-        , new_buyers
-        , new_sellers
+        , qualified_sellers
+        , qualified_buyers
+        , new_qualified_sellers
+        , new_qualified_buyers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY') }}
     {% if is_incremental() %}
         where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
 )
 
-{# cumulative needs full history — reads from source directly, not the incrementally-filtered daily_agg #}
-, cumulative as (
-    select
-        block_date as date
-        , sum(new_sellers) over (order by block_date rows between unbounded preceding and current row) as cumulative_sellers
-        , sum(new_buyers) over (order by block_date rows between unbounded preceding and current row) as cumulative_buyers
+{# Cumulative needs full history — reads from source directly, not the incrementally-filtered daily_agg #}
+, cumulative_sellers as (
+    select block_date as date
+        , sum(new_qualified_sellers) over (order by block_date rows between unbounded preceding and current row) as cumulative_sellers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY') }}
+)
+, cumulative_buyers as (
+    select block_date as date
+        , sum(new_qualified_buyers) over (order by block_date rows between unbounded preceding and current row) as cumulative_buyers
     from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY') }}
 )
 
@@ -89,16 +94,16 @@ select
         then coalesce(d.gamed_volume, 0) / d.total_volume
         else 0
       end as percent_gamed_volume
-    , coalesce(d.buyers, 0) as buyers
-    , coalesce(d.sellers, 0) as sellers
+    , coalesce(d.qualified_buyers, 0) as buyers
+    , coalesce(d.qualified_sellers, 0) as sellers
     , coalesce(
-        cum.cumulative_buyers,
-        lag(cum.cumulative_buyers) ignore nulls over (order by date_spine.date),
+        cb.cumulative_buyers,
+        lag(cb.cumulative_buyers) ignore nulls over (order by date_spine.date),
         0
       ) as cumulative_buyers
     , coalesce(
-        cum.cumulative_sellers,
-        lag(cum.cumulative_sellers) ignore nulls over (order by date_spine.date),
+        cs.cumulative_sellers,
+        lag(cs.cumulative_sellers) ignore nulls over (order by date_spine.date),
         0
       ) as cumulative_sellers
 
@@ -106,7 +111,8 @@ select
     , sysdate() as modified_on
 from date_spine
 left join daily_agg d on date_spine.date = d.date
-left join cumulative cum on date_spine.date = cum.date
+left join cumulative_buyers cb on date_spine.date = cb.date
+left join cumulative_sellers cs on date_spine.date = cs.date
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

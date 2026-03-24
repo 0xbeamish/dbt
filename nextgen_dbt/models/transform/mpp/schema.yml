@@ -58,9 +58,52 @@ models:
           - not_null
 
   - name: transform_mpp_daily
-    description: "Daily rollup combining charge + session metrics with fraud breakdown and pre-computed participant counts"
+    description: "Daily rollup combining charge + session metrics with fraud breakdown and pre-computed participant counts (both unqualified and qualified)"
     columns:
       - name: block_date
         tests:
           - not_null
           - unique
+
+  - name: transform_mpp_daily_by_token
+    description: "Daily MPP metrics by token address, with qualified participant counts"
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: token_address
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['block_date', 'token_address']
+
+  - name: transform_mpp_daily_by_payment_type
+    description: "Daily MPP metrics by payment type (Charge vs Session), with qualified participant counts"
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: payment_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Charge', 'Session']
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['block_date', 'payment_type']
+
+  - name: transform_mpp_daily_by_version
+    description: "Daily MPP metrics by fraud_flag (Real vs Gamed), with qualified seller counts (no buyers)"
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: fraud_flag
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: ['block_date', 'fraud_flag']

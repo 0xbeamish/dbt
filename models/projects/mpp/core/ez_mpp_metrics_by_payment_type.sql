@@ -1,3 +1,4 @@
+{# Dependency: FACT_MPP_DAILY_BY_PAYMENT_TYPE must be built first (from nextgen_dbt transform_mpp_daily_by_payment_type). #}
 {{
     config(
         materialized="incremental",
@@ -23,53 +24,27 @@ with date_spine as (
         and date_spine.date < to_date(sysdate())
 )
 
-, charge_daily as (
+, daily_agg as (
     select
         block_date as date
-        , 'Charge' as payment_type
-        , count(*) as txns
-        , coalesce(sum(amount_usd), 0) as volume
-        , count(case when fraud_flag = 0 then 1 end) as real_txns
-        , count(case when fraud_flag = 1 then 1 end) as gamed_txns
-        , coalesce(sum(case when fraud_flag = 0 then amount_usd end), 0) as real_volume
-        , coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume
-        , count(distinct payer) as buyers
-        , count(distinct recipient) as sellers
-    from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
+        , payment_type
+        , txns
+        , volume_usd as volume
+        , real_txns
+        , gamed_txns
+        , real_volume_usd as real_volume
+        , gamed_volume_usd as gamed_volume
+        , qualified_sellers
+        , qualified_buyers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_PAYMENT_TYPE') }}
     {% if is_incremental() %}
         where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
-    group by 1
-)
-
-, session_daily as (
-    select
-        block_date as date
-        , 'Session' as payment_type
-        , count(case when event_type = 'settled' then 1 end) as txns
-        , coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as volume
-        , count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as real_txns
-        , count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as gamed_txns
-        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as real_volume
-        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 1 then settled_amount_usd end), 0) as gamed_volume
-        , count(distinct payer) as buyers
-        , count(distinct payee) as sellers
-    from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-    {% if is_incremental() %}
-        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-    {% endif %}
-    group by 1
-)
-
-, combined as (
-    select * from charge_daily
-    union all
-    select * from session_daily
 )
 
 , all_types as (
     select payment_type, min(date) as first_date
-    from combined
+    from daily_agg
     group by 1
 )
 
@@ -80,42 +55,16 @@ with date_spine as (
     where date_spine.date >= all_types.first_date
 )
 
-, cumulative_buyers as (
-    select
-        date, payment_type
-        , sum(new_buyers) over (partition by payment_type order by date rows between unbounded preceding and current row) as cumulative_buyers
-    from (
-        select date, payment_type, count(*) as new_buyers
-        from (
-            select date, payment_type, buyer, row_number() over (partition by payment_type, buyer order by date) as rn
-            from (
-                select block_date as date, 'Charge' as payment_type, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-                union all
-                select block_date as date, 'Session' as payment_type, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-            )
-        )
-        where rn = 1
-        group by date, payment_type
-    )
-)
-
+{# Cumulative needs full history — reads from source directly #}
 , cumulative_sellers as (
-    select
-        date, payment_type
-        , sum(new_sellers) over (partition by payment_type order by date rows between unbounded preceding and current row) as cumulative_sellers
-    from (
-        select date, payment_type, count(*) as new_sellers
-        from (
-            select date, payment_type, seller, row_number() over (partition by payment_type, seller order by date) as rn
-            from (
-                select block_date as date, 'Charge' as payment_type, recipient as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-                union all
-                select block_date as date, 'Session' as payment_type, payee as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-            )
-        )
-        where rn = 1
-        group by date, payment_type
-    )
+    select block_date as date, payment_type
+        , sum(new_qualified_sellers) over (partition by payment_type order by block_date rows between unbounded preceding and current row) as cumulative_sellers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_PAYMENT_TYPE') }}
+)
+, cumulative_buyers as (
+    select block_date as date, payment_type
+        , sum(new_qualified_buyers) over (partition by payment_type order by block_date rows between unbounded preceding and current row) as cumulative_buyers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_PAYMENT_TYPE') }}
 )
 
 select
@@ -138,11 +87,11 @@ select
         then coalesce(agg.gamed_volume, 0) / agg.volume
         else 0
       end as percent_gamed_volume
-    , coalesce(agg.buyers, 0) as buyers
-    , coalesce(agg.sellers, 0) as sellers
+    , coalesce(agg.qualified_buyers, 0) as buyers
+    , coalesce(agg.qualified_sellers, 0) as sellers
     , coalesce(
-        ca.cumulative_buyers,
-        lag(ca.cumulative_buyers) ignore nulls over (partition by dts.payment_type order by dts.date),
+        cb.cumulative_buyers,
+        lag(cb.cumulative_buyers) ignore nulls over (partition by dts.payment_type order by dts.date),
         0
       ) as cumulative_buyers
     , coalesce(
@@ -153,8 +102,8 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_type_spine dts
-left join combined agg on dts.date = agg.date and dts.payment_type = agg.payment_type
-left join cumulative_buyers ca on dts.date = ca.date and dts.payment_type = ca.payment_type
+left join daily_agg agg on dts.date = agg.date and dts.payment_type = agg.payment_type
+left join cumulative_buyers cb on dts.date = cb.date and dts.payment_type = cb.payment_type
 left join cumulative_sellers cs on dts.date = cs.date and dts.payment_type = cs.payment_type
 where true
 {{ ez_metrics_incremental('dts.date', backfill_date) }}

@@ -1,3 +1,4 @@
+{# Dependency: FACT_MPP_DAILY_BY_TOKEN must be built first (from nextgen_dbt transform_mpp_daily_by_token). #}
 {{
     config(
         materialized="incremental",
@@ -23,68 +24,31 @@ with date_spine as (
         and date_spine.date < to_date(sysdate())
 )
 
-, charge_daily as (
+, daily_agg as (
     select
         block_date as date
         , token_address as token
-        , count(*) as charge_txns
-        , coalesce(sum(amount_usd), 0) as charge_volume
-        , count(case when fraud_flag = 0 then 1 end) as real_txns
-        , count(case when fraud_flag = 1 then 1 end) as gamed_txns
-        , coalesce(sum(case when fraud_flag = 0 then amount_usd end), 0) as real_volume
-        , coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume
-        , count(distinct payer) as buyers
-        , count(distinct recipient) as sellers
-    from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-    where token_address is not null
+        , total_txns as txns
+        , total_volume_usd as volume
+        , total_real_txns as real_txns
+        , total_gamed_txns as gamed_txns
+        , total_real_volume_usd as real_volume
+        , total_gamed_volume_usd as gamed_volume
+        , charge_txns
+        , charge_volume_usd as charge_volume
+        , session_txns
+        , session_volume_usd as session_volume
+        , qualified_sellers
+        , qualified_buyers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_TOKEN') }}
     {% if is_incremental() %}
-        and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
+        where block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
     {% endif %}
-    group by 1, 2
-)
-
-, session_daily as (
-    select
-        block_date as date
-        , token_address as token
-        , count(case when event_type = 'settled' then 1 end) as session_txns
-        , coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as session_volume
-        , count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as session_real_txns
-        , count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as session_gamed_txns
-        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as session_real_volume
-        , coalesce(sum(case when event_type = 'settled' and fraud_flag = 1 then settled_amount_usd end), 0) as session_gamed_volume
-        , count(distinct payer) as session_buyers
-        , count(distinct payee) as session_sellers
-    from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-    where token_address is not null
-    {% if is_incremental() %}
-        and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-    {% endif %}
-    group by 1, 2
-)
-
-, combined as (
-    select
-        coalesce(c.date, s.date) as date
-        , coalesce(c.token, s.token) as token
-        , coalesce(c.charge_txns, 0) + coalesce(s.session_txns, 0) as txns
-        , coalesce(c.charge_volume, 0) + coalesce(s.session_volume, 0) as volume
-        , coalesce(c.real_txns, 0) + coalesce(s.session_real_txns, 0) as real_txns
-        , coalesce(c.gamed_txns, 0) + coalesce(s.session_gamed_txns, 0) as gamed_txns
-        , coalesce(c.real_volume, 0) + coalesce(s.session_real_volume, 0) as real_volume
-        , coalesce(c.gamed_volume, 0) + coalesce(s.session_gamed_volume, 0) as gamed_volume
-        , coalesce(c.charge_txns, 0) as charge_txns
-        , coalesce(c.charge_volume, 0) as charge_volume
-        , coalesce(s.session_txns, 0) as session_txns
-        , coalesce(s.session_volume, 0) as session_volume
-    from charge_daily c
-    full outer join session_daily s
-        on c.date = s.date and c.token = s.token
 )
 
 , all_tokens as (
     select token, min(date) as first_date
-    from combined
+    from daily_agg
     group by 1
 )
 
@@ -95,82 +59,16 @@ with date_spine as (
     where date_spine.date >= all_tokens.first_date
 )
 
-, daily_buyers as (
-    select date, token, count(distinct buyer) as buyers
-    from (
-        select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-        where token_address is not null
-        {% if is_incremental() %}
-            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-        {% endif %}
-        union all
-        select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-        where token_address is not null
-        {% if is_incremental() %}
-            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-        {% endif %}
-    )
-    group by 1, 2
-)
-
-, daily_sellers as (
-    select date, token, count(distinct seller) as sellers
-    from (
-        select block_date as date, token_address as token, recipient as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-        where token_address is not null
-        {% if is_incremental() %}
-            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-        {% endif %}
-        union all
-        select block_date as date, token_address as token, payee as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-        where token_address is not null
-        {% if is_incremental() %}
-            and block_date >= (select dateadd('day', -3, max(date)) from {{ this }})
-        {% endif %}
-    )
-    group by 1, 2
-)
-
-, cumulative_buyers as (
-    select
-        date, token
-        , sum(new_buyers) over (partition by token order by date rows between unbounded preceding and current row) as cumulative_buyers
-    from (
-        select date, token, count(*) as new_buyers
-        from (
-            select date, token, buyer, row_number() over (partition by token, buyer order by date) as rn
-            from (
-                select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-                where token_address is not null
-                union all
-                select block_date as date, token_address as token, payer as buyer from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-                where token_address is not null
-            )
-        )
-        where rn = 1
-        group by date, token
-    )
-)
-
+{# Cumulative needs full history — reads from source directly #}
 , cumulative_sellers as (
-    select
-        date, token
-        , sum(new_sellers) over (partition by token order by date rows between unbounded preceding and current row) as cumulative_sellers
-    from (
-        select date, token, count(*) as new_sellers
-        from (
-            select date, token, seller, row_number() over (partition by token, seller order by date) as rn
-            from (
-                select block_date as date, token_address as token, recipient as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_TXNS') }}
-                where token_address is not null
-                union all
-                select block_date as date, token_address as token, payee as seller from {{ source('TRANSFORM_MPP', 'FACT_MPP_SESSIONS') }}
-                where token_address is not null
-            )
-        )
-        where rn = 1
-        group by date, token
-    )
+    select block_date as date, token_address as token
+        , sum(new_qualified_sellers) over (partition by token_address order by block_date rows between unbounded preceding and current row) as cumulative_sellers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_TOKEN') }}
+)
+, cumulative_buyers as (
+    select block_date as date, token_address as token
+        , sum(new_qualified_buyers) over (partition by token_address order by block_date rows between unbounded preceding and current row) as cumulative_buyers
+    from {{ source('TRANSFORM_MPP', 'FACT_MPP_DAILY_BY_TOKEN') }}
 )
 
 select
@@ -197,8 +95,8 @@ select
     , coalesce(agg.charge_volume, 0) as charge_volume
     , coalesce(agg.session_txns, 0) as session_txns
     , coalesce(agg.session_volume, 0) as session_volume
-    , coalesce(db.buyers, 0) as buyers
-    , coalesce(dse.sellers, 0) as sellers
+    , coalesce(agg.qualified_buyers, 0) as buyers
+    , coalesce(agg.qualified_sellers, 0) as sellers
     , coalesce(
         cb.cumulative_buyers,
         lag(cb.cumulative_buyers) ignore nulls over (partition by dts.token order by dts.date),
@@ -212,9 +110,7 @@ select
     , sysdate() as created_on
     , sysdate() as modified_on
 from date_token_spine dts
-left join combined agg on dts.date = agg.date and dts.token = agg.token
-left join daily_buyers db on dts.date = db.date and dts.token = db.token
-left join daily_sellers dse on dts.date = dse.date and dts.token = dse.token
+left join daily_agg agg on dts.date = agg.date and dts.token = agg.token
 left join cumulative_buyers cb on dts.date = cb.date and dts.token = cb.token
 left join cumulative_sellers cs on dts.date = cs.date and dts.token = cs.token
 where true
