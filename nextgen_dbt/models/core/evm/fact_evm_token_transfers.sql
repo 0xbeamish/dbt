@@ -267,8 +267,10 @@ final_transfers as (
         st.transfer_category,
 
         -- PRICING (NULLs when no pricing data — distinguishes "unpriced" from "$0")
-        st.amount_raw / pow(10, coalesce(p.decimals, 18)) as amount_native,
-        (st.amount_raw / pow(10, coalesce(p.decimals, 18))) * p.price as amount_usd,
+        -- No COALESCE fallback: NULL decimals → NULL amount_native (visible failure)
+        -- A silent default of 18 produces values 10^12x wrong for 6-decimal tokens
+        st.amount_raw / pow(10, p.decimals) as amount_native,
+        (st.amount_raw / pow(10, p.decimals)) * p.price as amount_usd,
         p.price as price_usd,
         p.symbol as token_symbol,
 

@@ -145,10 +145,14 @@ syrupusdt,syrupusdt,plasma,0x8dfb9a39dfab16bffe77f15544b5bf03e377e419,6
 usdc-coin,usdc,unichain,0x14d9143becc348920b68d123687045db49a016c6,6
 kelp-dao-restaked-eth,rseth,unichain,0xc3eacf0612346366db554c991d7858716db09f58,18
 wrapped-bitcoin,wbtc,unichain,0x927b51f251480a681271180da4de28d44ec4afb8,8
-path-usd,pathUSD,tempo,0x20c0000000000000000000000000000000000000,6
+pathusd,pathUSD,tempo,0x20c0000000000000000000000000000000000000,6
 usd-coin,USDC,tempo,0x20c000000000000000000000b9537d11c60e8b50,6
 frax-usd,frxUSD,tempo,0x20c0000000000000000000003554d28269e0f3c2,6
 euro-coin,EURC,tempo,0x20c0000000000000000000001621e21f71cf12fb,6
+tether,USDT,tempo,0x20c00000000000000000000014f22ca97301eb73,6
+cap-usd,capUSD,tempo,0x20c0000000000000000000000520792dcccccccc,6
+staked-cap-usd,stcUSD,tempo,0x20c0000000000000000000008ee4fcff88888888,6
+generic-usd,genericUSD,tempo,0x20c0000000000000000000005c0bac7cef389a11,6
 janus-henderson-anemoy-treasury-fund,JTRSY,arbitrum,0x8c213ee79581ff4984583c6a801e5263418c4b86,6
 janus-henderson-anemoy-treasury-fund,JTRSY,celo,0x27e8c820d05aea8824b1ac35116f63f9833b54c8,6
 wisdomtree-treasury-money-market-digital-fund,WTGXX,avalanche,0x870fd36b3bf7f5abeeea2c8d4abdf1dc4e33109d,18

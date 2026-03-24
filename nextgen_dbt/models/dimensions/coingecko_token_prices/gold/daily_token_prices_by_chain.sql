@@ -1,4 +1,9 @@
-{% set lookback_days = get_lookback_days() %}
+{# Full refresh protection: when --full-refresh is passed but allow var is false,
+   get_lookback_days() returns none. Override to default lookback so the model
+   runs as a normal incremental instead of rendering WHERE date >= -None. #}
+{% set _raw_lookback = get_lookback_days() %}
+{% set _protected = flags.FULL_REFRESH and not var("allow_full_refresh_dimensions", false) %}
+{% set lookback_days = 3 if (_protected and _raw_lookback is none) else _raw_lookback %}
 
 {{ config(
     alias="daily_token_prices_by_chain",

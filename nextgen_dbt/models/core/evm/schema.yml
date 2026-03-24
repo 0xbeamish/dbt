@@ -103,6 +103,13 @@ models:
         description: "Raw token amount in smallest unit (wei, satoshi, etc.)"
         tests:
           - not_null
+      - name: amount_native
+        description: "Human-readable token amount (amount_raw / 10^decimals). NULL when decimals unknown — no silent fallback."
+        tests:
+          - dbt_utils.not_null_proportion:
+              at_least: 0.70
+              config:
+                severity: warn
       - name: event_name
         description: "ABI event name (e.g., Transfer, Issue, Redeem). Immutable on-chain fact from gold_events_metadata."
         tests:
