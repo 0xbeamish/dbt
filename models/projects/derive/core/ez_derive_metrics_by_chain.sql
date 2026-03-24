@@ -51,7 +51,7 @@ with derive_tvl as (
 select
     derive_tvl.date
     , 'derive' as artemis_id
-    , 'optimism' as chain
+    , 'derive' as chain
 
     -- Market Metrics
     , derive_market_data.price

@@ -29,7 +29,12 @@ select
     data:"daily_premium_volume"::float as daily_premium_volume,
     data:"daily_fees"::float as daily_fees,
     data:"daily_trades"::int as daily_trades,
-    data:"open_interest"::float as open_interest,
+    -- OI from this API is a live snapshot, not historical.
+    -- Only trust it when extraction_date ~ data date (daily runs going forward).
+    case
+        when datediff(day, data:"date"::date, extraction_date::date) <= 1
+        then data:"open_interest"::float
+    end as open_interest,
     data:"total_notional_volume"::float as total_notional_volume,
     data:"total_premium_volume"::float as total_premium_volume,
     data:"total_fees"::float as total_fees,
