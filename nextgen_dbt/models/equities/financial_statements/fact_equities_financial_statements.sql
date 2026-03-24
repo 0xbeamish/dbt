@@ -164,7 +164,11 @@ joined as (
         t.is_total,
         t.group_concept,
 
-        coalesce(f.numeric_value, f_alias.numeric_value) as numeric_value,
+        case
+            when t.preferred_label_role ilike '%negated%'
+            then -1 * coalesce(f.numeric_value, f_alias.numeric_value)
+            else coalesce(f.numeric_value, f_alias.numeric_value)
+        end as numeric_value,
         coalesce(f.value, f_alias.value) as value,
         coalesce(f.unit_ref, f_alias.unit_ref) as unit_ref,
         coalesce(f.currency, f_alias.currency) as currency,

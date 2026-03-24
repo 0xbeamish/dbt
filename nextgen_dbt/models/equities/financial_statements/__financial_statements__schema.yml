@@ -194,7 +194,7 @@ models:
       - name: preferred_label_role
         description: "XBRL preferred label role URI (e.g. negatedLabel for sign-flipped display)"
       - name: numeric_value
-        description: "Parsed numeric fact value (null for headers and missing line items)"
+        description: "Parsed numeric fact value, sign-adjusted per XBRL preferred_label_role (negated roles multiply by -1 to match filing display). Null for headers and missing line items."
       - name: value
         description: "Raw XBRL fact value as string"
       - name: unit_ref
