@@ -31,6 +31,7 @@ select
     IS_EXPENSIVE,
     IS_TESTNET,
     IS_ACTIVE,
-    ADDED_BY
+    ADDED_BY,
+    ENFORCED_TOKEN_DECIMALS
 from {{ ref("chains_seed") }}
 

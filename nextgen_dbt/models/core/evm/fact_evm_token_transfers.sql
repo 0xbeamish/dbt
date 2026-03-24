@@ -189,7 +189,7 @@ with token_transfers_raw as (
 
         {{ build_token_transfer_extraction('from_expr', rules) }} as from_address_raw,
         {{ build_token_transfer_extraction('to_expr', rules) }} as to_address_raw,
-        {{ build_token_transfer_extraction('amount_expr', rules) }} as amount_raw
+        {{ build_token_transfer_extraction('amount_expr', rules) }}::number(38,0) as amount_raw
 
     from {{ ref("fact_evm_decoded_events") }} de
     inner join {{ ref("gold_events_metadata") }} ed
@@ -237,6 +237,14 @@ standardized_transfers as (
     from token_transfers_raw
 ),
 
+chain_metadata as (
+    select
+        artemis_chain_id,
+        enforced_token_decimals
+    from {{ ref("gold_chains_metadata") }}
+    where is_current = true
+),
+
 final_transfers as (
     select
         -- CHAIN IDENTITY (mirrors decoded_events cols 1-3)
@@ -266,11 +274,12 @@ final_transfers as (
         st.amount_raw,
         st.transfer_category,
 
-        -- PRICING (NULLs when no pricing data — distinguishes "unpriced" from "$0")
-        -- No COALESCE fallback: NULL decimals → NULL amount_native (visible failure)
-        -- A silent default of 18 produces values 10^12x wrong for 6-decimal tokens
-        st.amount_raw / pow(10, p.decimals) as amount_native,
-        (st.amount_raw / pow(10, p.decimals)) * p.price as amount_usd,
+        -- DECIMALS RESOLUTION: chain-enforced standard takes precedence over CoinGecko.
+        -- enforced_token_decimals is non-NULL only for chains where the token standard
+        -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
+        -- falling through to per-contract decimals from CoinGecko pricing.
+        st.amount_raw / pow(10, coalesce(c.enforced_token_decimals, p.decimals))::number(38,0) as amount_native,
+        amount_native * p.price as amount_usd,
         p.price as price_usd,
         p.symbol as token_symbol,
 
@@ -283,11 +292,13 @@ final_transfers as (
             st.to_address,
             coalesce(st.amount_raw::varchar, ''),
             {{ normalize_numeric_for_hash('p.price', precision=18) }},
-            coalesce(p.decimals::varchar, ''),
+            coalesce(coalesce(c.enforced_token_decimals, p.decimals)::varchar, ''),
             coalesce(p.symbol, '')
         )) as source_row_hash
 
     from standardized_transfers st
+    left join chain_metadata c
+        on st.artemis_chain_id = c.artemis_chain_id
     left join {{ ref("daily_token_prices_by_chain") }} p
         on st.block_date = p.date
         and st.chain = p.chain

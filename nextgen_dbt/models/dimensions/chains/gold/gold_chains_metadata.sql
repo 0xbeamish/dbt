@@ -64,6 +64,7 @@ select
     is_testnet,
     is_active,
     added_by,
+    enforced_token_decimals,
     effective_start_ts,
     effective_end_ts,
     is_current,

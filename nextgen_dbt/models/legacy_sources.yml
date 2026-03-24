@@ -164,4 +164,13 @@ sources:
       # Gnosis
       - name: fact_gnosis_blocks
         description: "Legacy Gnosis blocks table"
+      # Tempo (core/stablecoin pipeline comparison)
+      - name: fact_tempo_decoded_events
+        description: "Legacy Tempo decoded events table"
+      - name: fact_tempo_token_transfers
+        description: "Legacy Tempo token transfers table"
+      - name: fact_tempo_stablecoin_transfers
+        description: "Legacy Tempo stablecoin transfers table"
+      - name: fact_tempo_stablecoin_metrics_all
+        description: "Legacy Tempo stablecoin metrics (all transfers, per address/contract/date)"
       # Add more legacy tables as needed for validation tests

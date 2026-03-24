@@ -59,6 +59,7 @@ existing_rows as (
             is_testnet,
             is_active,
             added_by,
+            enforced_token_decimals,
             effective_start_ts as change_ts,  -- Use effective_start_ts as change_ts for existing rows
             source_system,
             source_rank,
@@ -93,6 +94,7 @@ existing_rows as (
             null::boolean as is_testnet,
             null::boolean as is_active,
             null::varchar as added_by,
+            null::number as enforced_token_decimals,
             null::timestamp_ntz as change_ts,
             null::varchar as source_system,
             null::number as source_rank,
@@ -133,7 +135,8 @@ new_rows_with_hash as (
                 coalesce(cast(is_expensive as varchar), ''),
                 coalesce(cast(is_testnet as varchar), ''),
                 coalesce(cast(is_active as varchar), ''),
-                coalesce(added_by, '')
+                coalesce(added_by, ''),
+                coalesce(cast(enforced_token_decimals as varchar), '')
             )
         ) as attribute_hash,
         -- Generate change_id for this specific change
@@ -168,6 +171,7 @@ new_rows_with_hash as (
         is_testnet,
         is_active,
         added_by,
+        enforced_token_decimals,
         change_ts,
         source_system,
         source_rank,
@@ -202,6 +206,7 @@ all_rows as (
         is_testnet,
         is_active,
         added_by,
+        enforced_token_decimals,
         change_ts,
         source_system,
         source_rank,
@@ -238,6 +243,7 @@ all_rows as (
         is_testnet,
         is_active,
         added_by,
+        enforced_token_decimals,
         change_ts,
         source_system,
         source_rank,
@@ -282,7 +288,8 @@ with_hash as (
                 coalesce(cast(is_expensive as varchar), ''),
                 coalesce(cast(is_testnet as varchar), ''),
                 coalesce(cast(is_active as varchar), ''),
-                coalesce(added_by, '')
+                coalesce(added_by, ''),
+                coalesce(cast(enforced_token_decimals as varchar), '')
             )
         ) as recomputed_attribute_hash
     from all_rows
@@ -348,6 +355,7 @@ select
     is_testnet,
     is_active,
     added_by,
+    enforced_token_decimals,
     change_ts as effective_start_ts,
     coalesce(
         next_change_ts - interval '0.001 seconds',

@@ -1,9 +1,9 @@
-{% test compare_to_legacy(model, unique_key, include_columns=[], column_mappings={}, aggregate_columns=[], numeric_columns=[], timestamp_columns=[], legacy_table=none, lookback_days=3, join_override=none) %}
+{% test compare_to_legacy(model, unique_key, include_columns=[], column_mappings={}, aggregate_columns=[], numeric_columns=[], timestamp_columns=[], variant_columns=[], legacy_table=none, lookback_days=3, join_override=none, chain_filter=none, extra_where=none) %}
 {#
-    Generic test to compare gold models vs legacy fact tables.
-    
+    Generic test to compare gold/core models vs legacy fact tables.
+
     Auto-detects chain and model_type from model name (gold_{chain}_{model_type}).
-    
+
     Parameters (passed from schema.yml):
       - unique_key: Required. Column(s) to join on (used for display and default join).
       - include_columns: Columns to compare (if empty, no row-level comparison is done).
@@ -12,19 +12,25 @@
       - aggregate_columns: Columns to compare via daily SUM (must be in include_columns or have same name).
       - numeric_columns: Columns to compare as numbers (strict equality, no varchar cast).
       - timestamp_columns: Columns to compare as timestamps (exact match, no varchar cast).
+      - variant_columns: Columns to compare via HASH() (order-independent VARIANT comparison).
       - legacy_table: Override auto-derived legacy table name.
       - lookback_days: Number of days to look back (default: 3). Set to 0 or null for full scan.
       - join_override: Custom SQL join condition (use 'n.' for new table, 'l.' for legacy).
-    
+      - chain_filter: Filter nextgen model to a specific chain (e.g., 'tempo'). Adds
+                      AND artemis_chain_id = '<value>' to all nextgen-side WHERE clauses.
+      - extra_where: Additional WHERE clause for the nextgen model (e.g., contract_address filter).
+                     Applied with no prefix in standalone queries, 'n.' prefix in joined queries.
+
     FAILS on:
       - Row-level data mismatches for rows that exist in BOTH tables
       - Aggregate mismatches (daily SUM differs) for overlapping rows
-    
+
     Type-Aware Comparison:
       - numeric_columns: Compared as numbers (strict equality)
       - timestamp_columns: Compared as timestamps (exact match)
+      - variant_columns: Compared via HASH() (content-aware, order-independent)
       - All others: VARCHAR comparison with NULL/empty string normalization
-    
+
     NULL/Empty String Handling (for varchar columns):
       - NULL and empty string ('') are treated as equivalent
       - 'value' vs 'other_value' → FAIL
@@ -67,6 +73,27 @@
 {# Convert timestamp_columns to list if it's a string #}
 {% set timestamp_columns_list = [timestamp_columns] if timestamp_columns is string else timestamp_columns %}
 
+{# Convert variant_columns to list if it's a string #}
+{% set variant_columns_list = [variant_columns] if variant_columns is string else variant_columns %}
+
+{# Build reusable filter clauses for chain_filter + extra_where #}
+{# Three prefix variants: none (standalone), n. (joined as n), g. (debug queries) #}
+{% set _cf = chain_filter %}
+{% set _ew = extra_where %}
+{% set model_filter = '' %}
+{% set model_filter_n = '' %}
+{% set model_filter_g = '' %}
+{% if _cf %}
+    {% set model_filter = model_filter ~ " AND chain = '" ~ _cf ~ "'" %}
+    {% set model_filter_n = model_filter_n ~ " AND n.chain = '" ~ _cf ~ "'" %}
+    {% set model_filter_g = model_filter_g ~ " AND g.chain = '" ~ _cf ~ "'" %}
+{% endif %}
+{% if _ew %}
+    {% set model_filter = model_filter ~ " AND (" ~ _ew ~ ")" %}
+    {% set model_filter_n = model_filter_n ~ " AND (n." ~ _ew ~ ")" %}
+    {% set model_filter_g = model_filter_g ~ " AND (g." ~ _ew ~ ")" %}
+{% endif %}
+
 {# Build join condition from unique key or use override #}
 {% if join_override %}
     {% set join_condition = join_override %}
@@ -85,7 +112,7 @@
 {% for col in include_columns_list %}
     {% if col not in unique_key_list %}
         {% set legacy_col = column_mappings.get(col, col) %}
-        {% set col_type = 'numeric' if col in numeric_columns_list else ('timestamp' if col in timestamp_columns_list else 'varchar') %}
+        {% set col_type = 'numeric' if col in numeric_columns_list else ('timestamp' if col in timestamp_columns_list else ('variant' if col in variant_columns_list else 'varchar')) %}
         {% do compare_columns.append({'new': col, 'legacy': legacy_col, 'type': col_type}) %}
     {% endif %}
 {% endfor %}
@@ -115,6 +142,12 @@
     {% else %}
     {{ log("║  " ~ "Lookback: FULL SCAN".center(76) ~ "  ║", info=true) }}
     {% endif %}
+    {% if _cf %}
+    {{ log("║  " ~ ("Chain filter: " ~ _cf).center(76) ~ "  ║", info=true) }}
+    {% endif %}
+    {% if _ew %}
+    {{ log("║  " ~ ("Extra filter: " ~ _ew[:60]).center(76) ~ "  ║", info=true) }}
+    {% endif %}
     {{ log("╚════════════════════════════════════════════════════════════════════════════════╝", info=true) }}
     {{ log("", info=true) }}
     
@@ -122,7 +155,7 @@
     {% if compare_columns | length > 0 %}
         {{ log("📋 COLUMNS BEING COMPARED (row-level):", info=true) }}
         {% for col in compare_columns %}
-            {% set type_indicator = " [numeric]" if col['type'] == 'numeric' else (" [timestamp]" if col['type'] == 'timestamp' else "") %}
+            {% set type_indicator = " [numeric]" if col['type'] == 'numeric' else (" [timestamp]" if col['type'] == 'timestamp' else (" [variant/HASH]" if col['type'] == 'variant' else "")) %}
             {% if col['new'] == col['legacy'] %}
                 {{ log("   • " ~ col['new'] ~ type_indicator, info=true) }}
             {% else %}
@@ -158,15 +191,16 @@
         ),
         {% else %}
         new_range AS (
-            SELECT 
+            SELECT
                 MIN(DATE(block_timestamp)) AS min_date,
                 MAX(DATE(block_timestamp)) AS max_date
             FROM {{ model }}
+            WHERE 1=1 {{ model_filter }}
         ),
         {% endif %}
         daily_new AS (
-            SELECT 
-                DATE(block_timestamp) AS block_date, 
+            SELECT
+                DATE(block_timestamp) AS block_date,
                 COUNT(*) AS row_count
                 {% for col in valid_agg_columns %}
                 , SUM({{ col['new'] }}) AS sum_{{ col['new'] }}
@@ -174,6 +208,7 @@
             FROM {{ model }}
             WHERE DATE(block_timestamp) >= (SELECT min_date FROM new_range)
               AND DATE(block_timestamp) <= (SELECT max_date FROM new_range)
+              {{ model_filter }}
             GROUP BY DATE(block_timestamp)
         ),
         daily_legacy AS (
@@ -189,7 +224,7 @@
             GROUP BY DATE(block_timestamp)
         ),
         daily_overlap AS (
-            SELECT 
+            SELECT
                 DATE(n.block_timestamp) AS block_date,
                 COUNT(*) AS overlap_count
                 {% for col in valid_agg_columns %}
@@ -197,8 +232,9 @@
                 , SUM(l.{{ col['legacy'] }}) AS legacy_sum_{{ col['new'] }}
                 {% endfor %}
             FROM {{ model }} n
-            INNER JOIN {{ legacy_source_ref }} l 
+            INNER JOIN {{ legacy_source_ref }} l
                 ON {{ join_condition }}
+            WHERE 1=1 {{ model_filter_n }}
             GROUP BY 1
         )
         SELECT 
@@ -311,10 +347,11 @@
             new_range AS (
                 SELECT MIN(DATE(block_timestamp)) AS min_date, MAX(DATE(block_timestamp)) AS max_date
                 FROM {{ model }}
+                WHERE 1=1 {{ model_filter }}
             ),
             {% endif %}
             mismatches AS (
-                SELECT 
+                SELECT
                     DATE(n.block_timestamp) AS block_date,
                     {% for key in unique_key_list %}
                     n.{{ key }},
@@ -323,29 +360,30 @@
                     (
                         {% for col in compare_columns %}
                         {% if not loop.first %} + {% endif %}
-                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
+                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
                         {% endfor %}
                     ) AS mismatch_count,
                     {# Build list of mismatched column names #}
                     ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_CONSTRUCT(
                         {% for col in compare_columns %}
                         {% if not loop.first %}, {% endif %}
-                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN '{{ col['new'] }}' ELSE NULL END
+                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN '{{ col['new'] }}' ELSE NULL END
                         {% endfor %}
                     )), ', ') AS mismatched_columns
                 FROM {{ model }} n
-                INNER JOIN {{ legacy_source_ref }} l 
+                INNER JOIN {{ legacy_source_ref }} l
                     ON {{ join_condition }}
                 WHERE DATE(n.block_timestamp) >= (SELECT min_date FROM new_range)
                   AND DATE(n.block_timestamp) <= (SELECT max_date FROM new_range)
+                  {{ model_filter_n }}
                   AND (
                     {% for col in compare_columns %}
                     {% if not loop.first %}OR {% endif %}
-                    {% if col['type'] == 'numeric' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
+                    {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
                     {% endfor %}
                   )
             )
-            SELECT 
+            SELECT
                 block_date,
                 {% for key in unique_key_list %}
                 {{ key }},
@@ -395,9 +433,11 @@
                 {% do debug_columns.append('g.' ~ col['new'] ~ ' AS gold_' ~ col['new']) %}
                 {% do debug_columns.append('l.' ~ col['legacy'] ~ ' AS legacy_' ~ col['legacy']) %}
                 {% if col['type'] == 'numeric' %}
-                    {% do debug_columns.append("CASE WHEN g." ~ col['new'] ~ " != l." ~ col['legacy'] ~ " THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
+                    {% do debug_columns.append("CASE WHEN g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy'] ~ " THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
                 {% elif col['type'] == 'timestamp' %}
-                    {% do debug_columns.append("CASE WHEN g." ~ col['new'] ~ " != l." ~ col['legacy'] ~ " THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
+                    {% do debug_columns.append("CASE WHEN g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy'] ~ " THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
+                {% elif col['type'] == 'variant' %}
+                    {% do debug_columns.append("CASE WHEN HASH(g." ~ col['new'] ~ ") IS DISTINCT FROM HASH(l." ~ col['legacy'] ~ ") THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
                 {% else %}
                     {% do debug_columns.append("CASE WHEN COALESCE(g." ~ col['new'] ~ "::varchar, '') != COALESCE(l." ~ col['legacy'] ~ "::varchar, '') THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
                 {% endif %}
@@ -430,7 +470,12 @@
             {% endfor %}
             {{ log("FROM " ~ new_table_fqn ~ " g", info=true) }}
             {{ log("JOIN " ~ legacy_table_fqn ~ " l ON " ~ debug_join_parts | join(' AND '), info=true) }}
+            {% if _cf or _ew %}
+            {{ log("WHERE 1=1" ~ model_filter_g, info=true) }}
+            {{ log("  AND g." ~ unique_key_list[0] ~ " IN ('" ~ example_keys | join("', '") ~ "');", info=true) }}
+            {% else %}
             {{ log("WHERE g." ~ unique_key_list[0] ~ " IN ('" ~ example_keys | join("', '") ~ "');", info=true) }}
+            {% endif %}
             {{ log("", info=true) }}
             
             {{ log("-- 2. ALL MISMATCHES on " ~ example_date ~ " (with mismatch flags):", info=true) }}
@@ -443,9 +488,11 @@
             {% set where_conditions = [] %}
             {% for col in compare_columns %}
                 {% if col['type'] == 'numeric' %}
-                    {% do where_conditions.append("g." ~ col['new'] ~ " != l." ~ col['legacy']) %}
+                    {% do where_conditions.append("g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy']) %}
                 {% elif col['type'] == 'timestamp' %}
-                    {% do where_conditions.append("g." ~ col['new'] ~ " != l." ~ col['legacy']) %}
+                    {% do where_conditions.append("g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy']) %}
+                {% elif col['type'] == 'variant' %}
+                    {% do where_conditions.append("HASH(g." ~ col['new'] ~ ") IS DISTINCT FROM HASH(l." ~ col['legacy'] ~ ")") %}
                 {% else %}
                     {% do where_conditions.append("COALESCE(g." ~ col['new'] ~ "::varchar, '') != COALESCE(l." ~ col['legacy'] ~ "::varchar, '')") %}
                 {% endif %}
@@ -486,36 +533,38 @@ new_range AS (
 new_range AS (
     SELECT MIN(DATE(block_timestamp)) AS min_date, MAX(DATE(block_timestamp)) AS max_date
     FROM {{ model }}
+    WHERE 1=1 {{ model_filter }}
 ),
 {% endif %}
 
 {% if compare_columns | length > 0 %}
 {# Row-level data mismatches #}
 data_mismatches AS (
-    SELECT 
+    SELECT
         {% for key in unique_key_list %}
         n.{{ key }},
         {% endfor %}
         DATE(n.block_timestamp) AS block_date,
         'DATA_MISMATCH' AS error_type,
-        {# Count mismatched columns #}
+        {# Count mismatched columns — IS DISTINCT FROM catches NULL vs value #}
         (
             {% for col in compare_columns %}
             {% if not loop.first %} + {% endif %}
-            CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
+            CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
             {% endfor %}
         ) AS mismatched_column_count,
         n.block_timestamp AS new_timestamp,
         l.block_timestamp AS legacy_timestamp
     FROM {{ model }} n
-    INNER JOIN {{ legacy_source_ref }} l 
+    INNER JOIN {{ legacy_source_ref }} l
         ON {{ join_condition }}
     WHERE DATE(n.block_timestamp) >= (SELECT min_date FROM new_range)
       AND DATE(n.block_timestamp) <= (SELECT max_date FROM new_range)
+      {{ model_filter_n }}
       AND (
         {% for col in compare_columns %}
         {% if not loop.first %}OR {% endif %}
-        {% if col['type'] == 'numeric' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} != l.{{ col['legacy'] }}{% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
+        {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
         {% endfor %}
       )
 ),
@@ -535,17 +584,18 @@ data_mismatches AS (
 {% if valid_agg_columns | length > 0 %}
 {# Aggregate mismatches on overlapping rows - STRICT comparison #}
 daily_overlap_agg AS (
-    SELECT 
+    SELECT
         DATE(n.block_timestamp) AS block_date
         {% for col in valid_agg_columns %}
         , SUM(n.{{ col['new'] }}) AS new_sum_{{ col['new'] }}
         , SUM(l.{{ col['legacy'] }}) AS legacy_sum_{{ col['new'] }}
         {% endfor %}
     FROM {{ model }} n
-    INNER JOIN {{ legacy_source_ref }} l 
+    INNER JOIN {{ legacy_source_ref }} l
         ON {{ join_condition }}
     WHERE DATE(n.block_timestamp) >= (SELECT min_date FROM new_range)
       AND DATE(n.block_timestamp) <= (SELECT max_date FROM new_range)
+      {{ model_filter_n }}
     GROUP BY 1
 ),
 aggregate_mismatches AS (

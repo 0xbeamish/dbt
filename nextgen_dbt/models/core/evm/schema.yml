@@ -35,6 +35,26 @@ models:
           column_name: "transaction_hash || '-' || event_index || '-' || artemis_chain_id"
           config:
             severity: warn
+      # Tempo: compare nextgen decoded events vs legacy
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_tempo']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: ANALYTICS_XL
+          chain_filter: tempo
+          legacy_table: fact_tempo_decoded_events
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - block_timestamp
+            - decoded_log_status
+            - decoded_log
+          column_mappings:
+            topic_0: topic_zero
+          variant_columns: [decoded_log]
+          timestamp_columns: [block_timestamp]
 
   - name: vw_evm_decoded_events_current
     description: |
@@ -136,6 +156,60 @@ models:
           column_name: "transaction_hash || '-' || event_index || '-' || artemis_chain_id"
           config:
             severity: warn
+      # Tempo: compare nextgen token transfers vs legacy (all transfer events)
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_tempo']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: ANALYTICS_XL
+          chain_filter: tempo
+          legacy_table: fact_tempo_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_raw, amount_native]
+          aggregate_columns: [amount_native]
+          timestamp_columns: [block_timestamp]
+      # Tempo: compare nextgen token transfers (stablecoin subset) vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_tempo']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: ANALYTICS_XL
+          chain_filter: tempo
+          legacy_table: fact_tempo_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x20c0000000000000000000000000000000000000',
+              '0x20c0000000000000000000003554d28269e0f3c2',
+              '0x20c0000000000000000000001621e21f71cf12fb',
+              '0x20c000000000000000000000b9537d11c60e8b50',
+              '0x20c00000000000000000000014f22ca97301eb73',
+              '0x20c0000000000000000000000520792dcccccccc',
+              '0x20c0000000000000000000008ee4fcff88888888',
+              '0x20c0000000000000000000005c0bac7cef389a11'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          timestamp_columns: [block_timestamp]
 
   - name: vw_evm_token_transfers_enriched
     description: |
