@@ -82,14 +82,7 @@ base_txns as (
         t.block_date,
         t.transaction_hash,
         t.from_address as payer,
-        -- recipient can be NULL if both to_address and TIP-20 recipient are null (rare edge case).
-        -- NULL recipients: fraud_flag evaluates to 0 (not flagged), seller counts exclude them.
-        -- Exclude TIP-20 contract addresses (0x20c0%) from to_address — these are token contracts, not merchants.
-        -- tip20.transfer_recipient is already filtered against 0x20c0% in the tip20_payments CTE (line 68).
-        coalesce(
-            case when t.to_address not like '0x20c0%' then t.to_address end,
-            tip20.transfer_recipient
-        ) as recipient,
+        tip20.transfer_recipient as recipient,
         tip20.token_address,
         tip20.tip20_amount_raw,
         (tip20.tip20_amount_raw / 1e6)::float as amount_usd,
@@ -99,9 +92,9 @@ base_txns as (
         t.artemis_chain_id
     from mpp_txns t
     left join tip20_payments tip20 on t.transaction_hash = tip20.transaction_hash
-    -- Exclude transactions with no TIP-20 payment match (test txns, gas-only, or unmatched joins).
-    -- This intentionally reduces charge_txns vs counting all TransferWithMemo events.
+    -- Exclude transactions with no TIP-20 payment or no identifiable recipient.
     where coalesce(tip20.tip20_amount_raw, 0) > 0
+        and tip20.transfer_recipient is not null
 )
 
 select
