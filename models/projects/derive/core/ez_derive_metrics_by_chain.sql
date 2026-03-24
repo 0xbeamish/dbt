@@ -1,7 +1,7 @@
 {{
     config(
         materialized='table',
-        snowflake_warehouse='OPTIMISM_TVL_WH',
+        snowflake_warehouse='DERIVE',
         database='derive',
         schema='core',
         alias='ez_metrics_by_chain',
@@ -10,29 +10,48 @@
 }}
 
 /*
-Derive TVL by Chain - Native On-Chain TVL
-- Data source: On-chain vault balances via forward_filled_address_balances macro
-- 15 vault addresses: 8 current + 7 legacy (from DeFiLlama adapter)
-- Target TVL: ~$22M (Optimism only)
-- Previous approach (DeFiLlama) was showing ~$71M (total across all chains)
+Derive Metrics by Chain — built from first principles.
+- TVL: On-chain vault balances on Optimism
+- Trading stats: Derive public API (options + perps on Derive L2)
 */
 
-WITH derive_tvl AS (
-    SELECT
+with derive_tvl as (
+    select
         date,
-        SUM(balance) AS tvl
-    FROM {{ ref('fact_derive_optimism_tvl') }}
-    GROUP BY date
+        sum(balance) as tvl
+    from {{ ref('fact_derive_optimism_tvl') }}
+    group by date
 )
-
-, derive_market_data AS (
+, options_stats as (
+    select
+        date,
+        daily_notional_volume as options_notional_volume,
+        daily_premium_volume as options_premium_volume,
+        daily_fees as options_fees,
+        daily_trades as options_trades,
+        open_interest as options_open_interest
+    from {{ ref('fact_derive_trading_stats') }}
+    where instrument_name = 'OPTION'
+)
+, perp_stats as (
+    select
+        date,
+        daily_notional_volume as perp_volume,
+        daily_premium_volume as perp_premium_volume,
+        daily_fees as perp_fees,
+        daily_trades as perp_trades,
+        open_interest as perp_open_interest
+    from {{ ref('fact_derive_trading_stats') }}
+    where instrument_name = 'PERP'
+)
+, derive_market_data as (
     {{ get_coingecko_metrics('derive') }}
 )
 
-SELECT
+select
     derive_tvl.date
-    , 'derive' AS artemis_id
-    , 'optimism' AS chain
+    , 'derive' as artemis_id
+    , 'optimism' as chain
 
     -- Market Metrics
     , derive_market_data.price
@@ -40,12 +59,30 @@ SELECT
     , derive_market_data.fdmc
     , derive_market_data.token_volume
 
-    -- Usage Metrics (Native On-Chain TVL)
+    -- TVL
     , derive_tvl.tvl
+
+    -- Fee Metrics
+    , coalesce(options_stats.options_fees, 0) + coalesce(perp_stats.perp_fees, 0) as fees
+    , options_stats.options_fees
+    , perp_stats.perp_fees
+
+    -- Volume Metrics
+    , options_stats.options_notional_volume as options_volume
+    , options_stats.options_premium_volume
+    , perp_stats.perp_volume
+    , coalesce(options_stats.options_trades, 0) + coalesce(perp_stats.perp_trades, 0) as txns
+
+    -- Open Interest
+    , coalesce(options_stats.options_open_interest, 0) + coalesce(perp_stats.perp_open_interest, 0) as open_interest
+    , options_stats.options_open_interest
+    , perp_stats.perp_open_interest
 
     -- Other Metrics
     , derive_market_data.token_turnover_circulating
     , derive_market_data.token_turnover_fdv
-FROM derive_tvl
-LEFT JOIN derive_market_data USING (date)
-WHERE derive_tvl.date < TO_DATE(SYSDATE())
+from derive_tvl
+left join options_stats using (date)
+left join perp_stats using (date)
+left join derive_market_data using (date)
+where derive_tvl.date < to_date(sysdate())
