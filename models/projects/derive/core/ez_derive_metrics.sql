@@ -60,6 +60,13 @@ with derive_tvl as (
     from {{ ref('fact_derive_trading_stats') }}
     where instrument_name = 'PERP'
 )
+, historical_oi as (
+    -- One-time ingest from DefiLlama (Oct 2025 - Mar 2026). Not refreshed.
+    select
+        date::date as date,
+        open_interest
+    from {{ ref('derive_historical_open_interest') }}
+)
 , derive_market_data as (
     {{ get_coingecko_metrics('derive') }}
 )
@@ -96,10 +103,10 @@ select
     , perp_stats.perp_volume
     , coalesce(options_stats.options_trades, 0) + coalesce(perp_stats.perp_trades, 0) as txns
 
-    -- Open Interest
-    , coalesce(options_stats.options_open_interest, 0) + coalesce(perp_stats.perp_open_interest, 0) as open_interest
-    , options_stats.options_open_interest
-    , perp_stats.perp_open_interest
+    -- Open Interest (DefiLlama one-time seed, Oct 2025 - Mar 2026)
+    -- NOTE: /public/statistics open_interest is unreliable (returns partial data).
+    -- TODO: Build proper daily OI extraction using get_ticker summed across all instruments.
+    , historical_oi.open_interest
 
     -- Other Metrics
     , derive_market_data.token_turnover_circulating
@@ -112,6 +119,7 @@ from date_spine
 left join derive_tvl using (date)
 left join options_stats using (date)
 left join perp_stats using (date)
+left join historical_oi using (date)
 left join derive_market_data using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}

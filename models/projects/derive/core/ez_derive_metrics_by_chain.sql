@@ -44,6 +44,12 @@ with derive_tvl as (
     from {{ ref('fact_derive_trading_stats') }}
     where instrument_name = 'PERP'
 )
+, historical_oi as (
+    select
+        date::date as date,
+        open_interest
+    from {{ ref('derive_historical_open_interest') }}
+)
 , derive_market_data as (
     {{ get_coingecko_metrics('derive') }}
 )
@@ -73,10 +79,8 @@ select
     , perp_stats.perp_volume
     , coalesce(options_stats.options_trades, 0) + coalesce(perp_stats.perp_trades, 0) as txns
 
-    -- Open Interest
-    , coalesce(options_stats.options_open_interest, 0) + coalesce(perp_stats.perp_open_interest, 0) as open_interest
-    , options_stats.options_open_interest
-    , perp_stats.perp_open_interest
+    -- Open Interest (DefiLlama one-time seed, Oct 2025 - Mar 2026)
+    , historical_oi.open_interest
 
     -- Other Metrics
     , derive_market_data.token_turnover_circulating
@@ -84,5 +88,6 @@ select
 from derive_tvl
 left join options_stats using (date)
 left join perp_stats using (date)
+left join historical_oi using (date)
 left join derive_market_data using (date)
 where derive_tvl.date < to_date(sysdate())
