@@ -84,7 +84,12 @@ base_txns as (
         t.from_address as payer,
         -- recipient can be NULL if both to_address and TIP-20 recipient are null (rare edge case).
         -- NULL recipients: fraud_flag evaluates to 0 (not flagged), seller counts exclude them.
-        coalesce(t.to_address, tip20.transfer_recipient) as recipient,
+        -- Exclude TIP-20 contract addresses (0x20c0%) from to_address — these are token contracts, not merchants.
+        -- tip20.transfer_recipient is already filtered against 0x20c0% in the tip20_payments CTE (line 68).
+        coalesce(
+            case when t.to_address not like '0x20c0%' then t.to_address end,
+            tip20.transfer_recipient
+        ) as recipient,
         tip20.token_address,
         tip20.tip20_amount_raw,
         (tip20.tip20_amount_raw / 1e6)::float as amount_usd,
