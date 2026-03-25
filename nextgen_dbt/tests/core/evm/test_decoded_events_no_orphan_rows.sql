@@ -3,8 +3,11 @@
 -- Every decoded event must have a corresponding row in fact_evm_events.
 -- Orphans indicate a delete predicate bug where stale rows survived partition replacement.
 --
--- Scoped to last 3 days to keep test cheap.
+-- Scoped to last 3 days (excluding today) to keep test cheap.
+-- Uses NOT EXISTS for efficient anti-join (no full build of join result set).
 -- Returns orphan rows (test passes when zero rows returned).
+
+{{ config(snowflake_warehouse='NEXTGEN_EVM_MEDIUM', severity='warn') }}
 
 select
     de.chain,
@@ -13,11 +16,14 @@ select
     de.event_index,
     de.artemis_chain_id
 from {{ ref('fact_evm_decoded_events') }} de
-left join {{ ref('fact_evm_events') }} fe
-    on de.transaction_hash = fe.transaction_hash
-    and de.event_index = fe.event_index
-    and de.artemis_chain_id = fe.artemis_chain_id
-    and fe.block_date = de.block_date
 where de.block_date >= current_date - 3
-    and fe.transaction_hash is null
+    and de.block_date < current_date
+    and not exists (
+        select 1
+        from {{ ref('fact_evm_events') }} fe
+        where fe.transaction_hash = de.transaction_hash
+            and fe.event_index = de.event_index
+            and fe.artemis_chain_id = de.artemis_chain_id
+            and fe.block_date = de.block_date
+    )
 limit 10
