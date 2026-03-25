@@ -53,4 +53,4 @@ select
     indexed_topic_count,
     source
 from event_signatures_with_index_number
-QUALIFY ROW_NUMBER() OVER (PARTITION BY topic_zero, indexed_topic_count ORDER BY source = 'artemis' DESC) = 1
+QUALIFY ROW_NUMBER() OVER (PARTITION BY topic_zero, indexed_topic_count ORDER BY source = 'artemis' DESC, event_info::varchar) = 1
