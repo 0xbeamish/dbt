@@ -56,7 +56,8 @@ with xbrl as (
         source_line,
         'sec_edgar' as source_system,
         ingested_at,
-        null::varchar as source_document
+        null::varchar as source_document,
+        dimensions
     from {{ ref('silver_facts_final') }}
     where label is not null
 ),
@@ -157,7 +158,8 @@ ir_extract as (
         ir.source_line,
         ir.source_system,
         ir.ingested_at,
-        ir.source_document
+        ir.source_document,
+        null::variant as dimensions
     from {{ ref('gold_non_gaap_financial_metrics') }} ir
     left join xbrl_periods xp
         on ir.ticker = xp.ticker
@@ -224,7 +226,8 @@ ir_extract_upgraded as (
         ir.source_line,
         ir.source_system,
         ir.ingested_at,
-        ir.source_document
+        ir.source_document,
+        ir.dimensions
     from ir_extract ir
     cross join scale_factors sf
     left join (
@@ -299,7 +302,8 @@ xbrl_dated as (
         x.source_line,
         x.source_system,
         x.ingested_at,
-        x.source_document
+        x.source_document,
+        x.dimensions
     from xbrl x
     left join xbrl_periods xp
         on x.ticker = xp.ticker
@@ -343,6 +347,7 @@ select
     source_system,
     ingested_at,
     source_document,
+    dimensions,
     concept_name,
     {{ normalize_concept_name('concept_name') }} as norm_concept_name
 from xbrl_dated
@@ -385,6 +390,7 @@ select
     source_system,
     ingested_at,
     source_document,
+    dimensions,
     concept_name,
     {{ normalize_concept_name('concept_name') }} as norm_concept_name
 from ir_extract_upgraded
@@ -427,6 +433,7 @@ select
     source_system,
     ingested_at,
     null::varchar as source_document,
+    null::variant as dimensions,
     concept_name,
     {{ normalize_concept_name('concept_name') }} as norm_concept_name
 from {{ ref('gold_private_company_financial_metrics') }}

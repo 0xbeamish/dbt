@@ -20,19 +20,8 @@
     Dedup (2 levels):
     1. By unique_id — removes exact duplicates, keeps most recently ingested.
     2. By (ticker, artemis_metric, fiscal_year, fiscal_period) — after label mapping,
-       dedupes rows that map to the same canonical metric. EDGAR always wins; values
-       that are >100x off the cross-period median are penalized so a correct alternative
-       wins when available. Rows without an artemis_metric are kept as-is.
-
-    Outlier correction:
-    - Computes median(abs(value)) per (ticker, metric) across fiscal periods.
-    - In dedup: values >100x off median are deprioritized.
-    - Post-dedup: remaining outliers ~1000x or ~1000000x off median are auto-scaled.
-    - is_outlier_corrected flag marks rows where auto-scaling was applied.
-
-    Sign heuristic:
-    - If EDGAR has the same metric, use the majority sign from EDGAR rows.
-    - Otherwise, use the sign that appears most frequently across all sources.
+       dedupes rows that map to the same canonical metric. EDGAR always wins;
+       larger abs value wins. Rows without an artemis_metric are kept as-is.
 
     Unit heuristic:
     - Same logic as sign: prefer EDGAR's most common unit, else overall majority.
@@ -103,50 +92,27 @@ deduped_by_id as (
     from stg
 ),
 
-/* ── Outlier detection: median value per (ticker, metric) across periods ──
-   Used to penalize 1000x outliers in dedup and auto-correct remaining outliers.
-   Median is robust to a few outlier values in the series. */
-metric_medians as (
-    select
-        ticker,
-        coalesce(artemis_metric, label) as metric_group,
-        median(abs(value)) as median_value
-    from deduped_by_id
-    where _id_rn = 1
-      and value != 0
-    group by 1, 2
-    having count(distinct fiscal_year || coalesce(fiscal_period, '')) >= 3
-),
-
 /* ── Dedup level 2: by artemis_metric ──
    Different labels can map to the same artemis_metric (e.g. gaap_gross_margin,
    gross_margin_gaap, non_gaap_gross_margin all → gross_margin).
-   When artemis_metric is not null, dedupe by it. EDGAR wins; outlier values
-   (>100x off median) are penalized; then larger abs value wins.
+   When artemis_metric is not null, dedupe by it. EDGAR wins;
+   then larger abs value wins.
    Rows without an artemis_metric are kept as-is (unique partition per row). */
 deduped_by_artemis as (
     select
         d.*,
         d.label as _label,
         d.artemis_metric as _artemis_metric,
-        mm.median_value as _median_value,
         row_number() over (
             partition by d.ticker, coalesce(d.artemis_metric, d.label || '::' || d.unique_id), d.fiscal_year, d.fiscal_period
             order by
                 case when d.source_system != 'ir_extract' then 0 else 1 end,
-                case when mm.median_value > 0
-                      and abs(d.value) / mm.median_value not between 0.01 and 100
-                     then 1 else 0 end,
                 abs(d.value) desc,
                 d.ingested_at desc
         ) as _artemis_rn
     from deduped_by_id d
-    left join metric_medians mm
-        on d.ticker = mm.ticker
-        and coalesce(d.artemis_metric, d.label) = mm.metric_group
     where d._id_rn = 1
 ),
-
 
 /* ── Unit heuristic ──
    Normalizes units across sources for the same metric.
@@ -183,7 +149,7 @@ majority_units as (
 )
 
 /* ── Final SELECT ──
-   Applies unit heuristic, outlier correction, company enrichment, value_type, and filters junk data. */
+   Applies unit heuristic, company enrichment, value_type, and filters junk data. */
 select
     d.unique_id,
     d.accession_number,
@@ -199,25 +165,7 @@ select
     d.concept,
     d._artemis_metric as artemis_metric,
     d._label as label,
-    {# Auto-correct outliers that are off by a power of 1000 (e.g. 1000x, 1Mx, 1Bx).
-       Uses log base 1000 to find the nearest power-of-1000 correction factor.
-       Only fires when the value is >100x off the cross-period median. #}
-    case
-        when d.value = 0 then 0
-        when d._median_value > 0
-             and abs(d.value) != 0
-             and abs(log(10, abs(d.value) / d._median_value)) >= 2.5
-        then sign(d.value) * abs(d.value)
-             * pow(10, -3 * round(log(10, abs(d.value) / d._median_value) / 3))
-        else d.value
-    end as value,
-    case
-        when d.value != 0
-             and d._median_value > 0
-             and abs(log(10, abs(d.value) / d._median_value)) >= 2.5
-        then true
-        else false
-    end as is_outlier_corrected,
+    d.value,
     coalesce(eu.edgar_unit, mu.majority_unit, d.unit) as unit,
     d.statement_type,
     d.statement_description,
