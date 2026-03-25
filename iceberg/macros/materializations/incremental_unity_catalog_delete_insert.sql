@@ -55,7 +55,7 @@
     {%- endif -%}
 
     {# -- Tmp relation in staging DB (supports CTAS) -- #}
-    {% set tmp_identifier = this.identifier ~ '__dbt_tmp_' ~ invocation_id[:8] %}
+    {% set tmp_identifier = this.identifier ~ '__dbt_tmp_' ~ invocation_id[:8] ~ '_' ~ this.database | lower | replace('artemis_iceberg_unity_catalog_', '') %}
     {% set tmp_relation = api.Relation.create(
         database=staging_database,
         schema=staging_schema,
