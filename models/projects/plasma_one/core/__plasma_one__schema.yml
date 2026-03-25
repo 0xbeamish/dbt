@@ -1,0 +1,61 @@
+version: 2
+
+column_definitions:
+  created_on: &created_on
+    name: created_on
+    description: "Timestamp when the record was created"
+
+  modified_on: &modified_on
+    name: modified_on
+    description: "Timestamp when the record was last modified"
+
+models:
+  - name: ez_plasma_one_metrics
+    description: "This table stores metrics for the Plasma One card protocol"
+    columns:
+      - *created_on
+      - *modified_on
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 60
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 60 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - unique:
+          column_name: date
+          description: "Ensures one row per date"
+          severity: error
+  - name: ez_plasma_one_metrics_by_token
+    description: "This table stores metrics for the Plasma One card protocol broken down by token"
+    tests:
+      - not_null:
+          column_name: date
+          description: "Ensures that the date column is not null"
+          severity: error
+      - dbt_utils.recency:
+          datepart: day
+          interval: 60
+          field: date
+          description: "Ensures that the date column contains at least one record from the last 60 days"
+          severity: error
+      - dbt_utils.expression_is_true:
+          expression: date = cast(date as date)
+          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+          severity: error
+      - not_null:
+          column_name: token
+          description: "Ensures that the token column is not null for by_token tables"
+          severity: error
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, token]
+          description: "Ensures one row per date per token"
+          severity: error
