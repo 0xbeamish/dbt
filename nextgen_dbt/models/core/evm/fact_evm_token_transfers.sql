@@ -148,14 +148,20 @@
     group="evm_core"
 ) }}
 
--- GOLD.EVM: Unified token transfers — extraction + pricing only
+-- GOLD.EVM: Unified token transfers — pure extraction
 --
--- Reads from decoded_events, extracts from/to/amount via config-driven rules,
--- applies pricing from daily_token_prices_by_chain.
+-- Reads from decoded_events, extracts from/to/amount_raw via config-driven rules.
+-- Zero dim joins — this table contains only on-chain facts.
+--
+-- Decimals resolution (amount_native), pricing (amount_usd, price_usd, token_symbol),
+-- and all dim enrichment are computed in vw_evm_token_transfers_enriched.
+-- This fully decouples dimension corrections from transfer extraction: any
+-- decimals fix, pricing update, or dim reclassification is reflected instantly
+-- via view requery, never requiring a table rebuild.
 --
 -- Dimensional enrichment (event classification, protocol contracts, address labels)
--- is NOT materialized here — pushed to views for always-fresh resolution:
---   - vw_evm_token_transfers_enriched (events_metadata + protocol_contracts)
+-- also pushed to views:
+--   - vw_evm_token_transfers_enriched (pricing + events_metadata + protocol_contracts)
 --   - vw_evm_token_transfers_labeled (address labels — scaffolded, dim not yet built)
 --   - vw_evm_token_transfers_asof (SCD2 temporal labels)
 --
@@ -237,14 +243,6 @@ standardized_transfers as (
     from token_transfers_raw
 ),
 
-chain_metadata as (
-    select
-        artemis_chain_id,
-        enforced_token_decimals
-    from {{ ref("gold_chains_metadata") }}
-    where is_current = true
-),
-
 final_transfers as (
     select
         -- CHAIN IDENTITY (mirrors decoded_events cols 1-3)
@@ -268,20 +266,11 @@ final_transfers as (
         st.artemis_event_id,
         st.event_name,
 
-        -- TOKEN TRANSFER EXTRACTION
+        -- TOKEN TRANSFER EXTRACTION (pure on-chain facts, no dim joins)
         st.from_address,
         st.to_address,
         st.amount_raw,
         st.transfer_category,
-
-        -- DECIMALS RESOLUTION: chain-enforced standard takes precedence over CoinGecko.
-        -- enforced_token_decimals is non-NULL only for chains where the token standard
-        -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
-        -- falling through to per-contract decimals from CoinGecko pricing.
-        st.amount_raw / pow(10, coalesce(c.enforced_token_decimals, p.decimals))::number(38,0) as amount_native,
-        amount_native * p.price as amount_usd,
-        p.price as price_usd,
-        p.symbol as token_symbol,
 
         -- PIPELINE METADATA
         st.source_system,
@@ -290,19 +279,10 @@ final_transfers as (
             st.upstream_source_row_hash,
             st.from_address,
             st.to_address,
-            coalesce(st.amount_raw::varchar, ''),
-            {{ normalize_numeric_for_hash('p.price', precision=18) }},
-            coalesce(coalesce(c.enforced_token_decimals, p.decimals)::varchar, ''),
-            coalesce(p.symbol, '')
+            coalesce(st.amount_raw::varchar, '')
         )) as source_row_hash
 
     from standardized_transfers st
-    left join chain_metadata c
-        on st.artemis_chain_id = c.artemis_chain_id
-    left join {{ ref("daily_token_prices_by_chain") }} p
-        on st.block_date = p.date
-        and st.chain = p.chain
-        and st.contract_address = p.contract_address
 )
 
 select * from final_transfers

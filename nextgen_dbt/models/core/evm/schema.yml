@@ -70,12 +70,12 @@ models:
 
   - name: fact_evm_token_transfers
     description: |
-      Unified EVM token transfers — extraction + pricing only.
+      Unified EVM token transfers — pure extraction, zero dim joins.
 
-      Reads from decoded_events, extracts from/to/amount via config-driven rules,
-      applies pricing from daily_token_prices_by_chain. Dimensional enrichment
-      (event classification, protocol contracts, address labels) is NOT materialized
-      here — pushed to views for always-fresh resolution.
+      Reads from decoded_events, extracts from/to/amount_raw via config-driven rules.
+      Decimals (amount_native), pricing (amount_usd, price_usd, token_symbol), and
+      all dimensional enrichment are resolved in vw_evm_token_transfers_enriched —
+      not here. This fully decouples dim corrections from transfer extraction.
 
       Column order mirrors decoded_events for consistency.
     columns:
@@ -123,13 +123,6 @@ models:
         description: "Raw token amount in smallest unit (wei, satoshi, etc.)"
         tests:
           - not_null
-      - name: amount_native
-        description: "Human-readable token amount (amount_raw / 10^decimals). NULL when decimals unknown — no silent fallback."
-        tests:
-          - dbt_utils.not_null_proportion:
-              at_least: 0.70
-              config:
-                severity: warn
       - name: event_name
         description: "ABI event name (e.g., Transfer, Issue, Redeem). Immutable on-chain fact from gold_events_metadata."
         tests:
@@ -140,15 +133,8 @@ models:
           - not_null
           - accepted_values:
               values: ['mint', 'burn', 'transfer']
-      - name: price_usd
-        description: "Token price in USD from daily_token_prices_by_chain. NULL when no pricing data available — distinguishes unpriced from $0."
-        tests:
-          - dbt_utils.not_null_proportion:
-              at_least: 0.70
-              config:
-                severity: warn
       - name: source_row_hash
-        description: "Hash chain: upstream + extraction + pricing. Excludes event_name/event_type so dim reclassification does NOT trigger reprocessing."
+        description: "Hash chain: upstream + extraction only. No dim attributes (decimals, pricing, event classification) so no dim change triggers reprocessing."
         tests:
           - not_null
     tests:
@@ -156,6 +142,21 @@ models:
           column_name: "transaction_hash || '-' || event_index || '-' || artemis_chain_id"
           config:
             severity: warn
+
+  - name: vw_evm_token_transfers_enriched
+    description: |
+      Enriched token transfers with decimals, pricing, event classification, and protocol contracts (VIEW).
+
+      Joins fact_evm_token_transfers to gold_chains_metadata (enforced_token_decimals),
+      coingecko_contract_metadata (per-contract decimals), daily_token_prices_by_chain
+      (amount_usd, price_usd, token_symbol), gold_events_metadata (event_name, event_type),
+      and gold_protocol_contracts (token identity, from/to reserve detection). Derives
+      amount_native, transfer_classification, and supply impact flags.
+      All enrichment always fresh — no materialization staleness.
+
+      Use for: stablecoin filtering (WHERE token_asset_class = 'stablecoin'), protocol
+      metrics, supply calculations, any query needing native or USD amounts.
+    tests:
       # Tempo: compare nextgen token transfers vs legacy (all transfer events)
       - compare_to_legacy:
           tags: ['legacy_comparison', 'legacy_comparison_tempo']
@@ -210,17 +211,6 @@ models:
             - block_timestamp
           numeric_columns: [amount_native]
           timestamp_columns: [block_timestamp]
-
-  - name: vw_evm_token_transfers_enriched
-    description: |
-      Enriched token transfers with event classification and protocol contract classification (VIEW).
-
-      Joins fact_evm_token_transfers to gold_events_metadata (event_name, event_type) and
-      gold_protocol_contracts (token identity, from/to reserve detection). Derives
-      transfer_classification and supply impact flags. All classifications always fresh.
-
-      Use for: stablecoin filtering (WHERE token_asset_class = 'stablecoin'), protocol
-      metrics, supply calculations.
 
   - name: eoa_addresses
     description: |

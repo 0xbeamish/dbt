@@ -35,8 +35,10 @@ group="core"
 --   - Impact: Simpler logic, no subset filtering needed, full coverage of all transfers
 
 -- GOLD.UNIFIED: EVM transfers (token + native)
--- Clean UNION ALL - schemas aligned upstream in fact_evm_token_transfers and fact_evm_native_transfers
--- Both tables now include: event_index, trace_index, token_symbol, transfer_type, source_row_hash for union compatibility
+-- Explicit column list — token_transfers no longer materializes pricing columns,
+-- so SELECT * UNION ALL is not possible. Token-side pricing columns are NULL here;
+-- consumers needing token pricing should use vw_evm_token_transfers_enriched.
+-- Native transfers still materialize pricing (simple chain-level join, different concern).
 --
 -- INCREMENTAL STRATEGY: Hash-based incremental loading (propagates hash from upstream)
 --   - Upstream models (fact_evm_token_transfers, fact_evm_native_transfers) provide source_row_hash
@@ -52,14 +54,56 @@ group="core"
 
 
 with unified_transfers as (
-    -- Reference: outputs/evm/fact_evm_token_transfers.sql (unified classification + pricing)
-    select * from {{ ref("fact_evm_token_transfers") }} tt
+    select
+        block_timestamp,
+        block_date,
+        block_number,
+        transaction_hash,
+        transaction_index,
+        event_index,
+        -1 as trace_index,
+        contract_address,
+        from_address,
+        to_address,
+        amount_raw,
+        null::float as amount_native,
+        null::float as amount_usd,
+        null::float as price_usd,
+        null::varchar as token_symbol,
+        'token' as transfer_type,
+        artemis_chain_id,
+        vm_type,
+        source_system,
+        ingested_at,
+        source_row_hash
+    from {{ ref("fact_evm_token_transfers") }} tt
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
 
     union all
 
-    -- Reference: outputs/evm/fact_evm_native_transfers.sql
-    select * from {{ ref("fact_evm_native_transfers") }} nt
+    select
+        block_timestamp,
+        block_date,
+        block_number,
+        transaction_hash,
+        transaction_index,
+        event_index,
+        trace_index,
+        contract_address,
+        from_address,
+        to_address,
+        amount_raw,
+        amount_native,
+        amount_usd,
+        price_usd,
+        token_symbol,
+        transfer_type,
+        artemis_chain_id,
+        vm_type,
+        source_system,
+        ingested_at,
+        source_row_hash
+    from {{ ref("fact_evm_native_transfers") }} nt
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
 )
 

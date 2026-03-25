@@ -7,21 +7,29 @@
     group="evm_core"
 ) }}
 
--- Enriched token transfers view — event classification + protocol contract classification
+-- Enriched token transfers view — decimals + pricing + event classification + protocol contracts
 --
 -- Joins fact_evm_token_transfers to:
---   1. gold_events_metadata (via artemis_event_id) → event_type, event_category
---   2. gold_protocol_contracts on contract_address → token identity (USDC, stablecoin, etc.)
---   3. gold_protocol_contracts on from_address → reserve detection (treasury/bridge sender)
---   4. gold_protocol_contracts on to_address → reserve detection (treasury/bridge receiver)
+--   1. gold_chains_metadata → enforced_token_decimals (chain-level override)
+--   2. coingecko_contract_metadata → per-contract decimals, used for amount_native
+--   3. daily_token_prices_by_chain → amount_usd, price_usd, token_symbol
+--   4. gold_events_metadata (via artemis_event_id) → event_type, event_category
+--   5. gold_protocol_contracts on contract_address → token identity (USDC, stablecoin, etc.)
+--   6. gold_protocol_contracts on from_address → reserve detection (treasury/bridge sender)
+--   7. gold_protocol_contracts on to_address → reserve detection (treasury/bridge receiver)
+--
+-- The base table contains only on-chain extraction facts (amount_raw). All scaling
+-- (amount_native), pricing (amount_usd), and dim enrichment are computed here so
+-- that decimals fixes, pricing corrections, and dim reclassifications are reflected
+-- instantly without rebuilding the base table.
 --
 -- The from/to protocol_contracts joins detect deployed contract addresses acting as
 -- treasuries or bridges for the token being transferred. This is NOT entity/wallet
 -- classification (Coinbase, geography, bots) — that comes from dim_address_labels
 -- in the labeled view.
 --
--- Derives: transfer_classification, supply impact flags
--- All classifications are always fresh — no materialization staleness.
+-- Derives: amount_native, amount_usd, price_usd, token_symbol, transfer_classification, supply impact flags
+-- All enrichment is always fresh — no materialization staleness.
 
 select
     -- BASE TABLE COLUMNS (pass through)
@@ -42,10 +50,15 @@ select
     tt.to_address,
     tt.amount_raw,
     tt.transfer_category,
-    tt.amount_native,
-    tt.amount_usd,
-    tt.price_usd,
-    tt.token_symbol,
+
+    -- DECIMALS RESOLUTION: chain-enforced standard takes precedence over CoinGecko.
+    -- enforced_token_decimals is non-NULL only for chains where the token standard
+    -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
+    -- falling through to per-contract decimals from CoinGecko contract metadata.
+    tt.amount_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as amount_native,
+    amount_native * p.price as amount_usd,
+    p.price as price_usd,
+    p.symbol as token_symbol,
     tt.source_system,
     tt.ingested_at,
     tt.source_row_hash,
@@ -112,6 +125,16 @@ select
     ) as is_supply_decrease_deposit
 
 from {{ ref("fact_evm_token_transfers") }} tt
+left join {{ ref("gold_chains_metadata") }} c
+    on tt.artemis_chain_id = c.artemis_chain_id
+    and c.is_current = true
+left join {{ ref("coingecko_contract_metadata") }} cm
+    on tt.chain = cm.chain
+    and tt.contract_address = cm.contract_address
+left join {{ ref("daily_token_prices_by_chain") }} p
+    on tt.block_date = p.date
+    and tt.chain = p.chain
+    and tt.contract_address = p.contract_address
 left join {{ ref("gold_events_metadata") }} ed
     on tt.artemis_event_id = ed.artemis_event_id
     and ed.is_current = true

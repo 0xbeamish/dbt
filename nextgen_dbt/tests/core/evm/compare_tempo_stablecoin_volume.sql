@@ -37,7 +37,7 @@ with nextgen_daily as (
         contract_address,
         sum(amount_usd) as total_volume_usd,
         count(*) as total_txn_count
-    from {{ ref('fact_evm_token_transfers') }}
+    from {{ ref('vw_evm_token_transfers_enriched') }}
     where chain = 'tempo'
       and contract_address in ({{ "'" ~ stablecoin_contracts | join("', '") ~ "'" }})
       and transfer_category = 'transfer'  {# legacy excludes mints/burns from transfer_volume #}
