@@ -18,6 +18,13 @@
     gold_statement_tree scaffold to silver_facts_final to attach
     fact values to each line item.
 
+    Fact join is split by period_type:
+      - Duration facts: joined on (cik, concept, fiscal_year, fiscal_period)
+      - Instant facts: joined on (cik, concept, period_instant) using period
+        boundaries from duration facts. preferred_label_role determines which
+        instant to match: periodStartLabel → period_start_date,
+        all others → period_end_date + 1 day.
+
     row_type refinement: tree's 'line_item' is overridden to
     'line_item_missing' when no matching fact exists.
 
@@ -97,13 +104,65 @@ concept_aliases as (
     ) = 1
 ),
 
-/* Dedup facts: one row per (cik, concept, fiscal_year, fiscal_period)
-   to handle multi-currency edge cases. Prefer USD.
-   Filters out nil facts (is_nil=TRUE with no value) so they don't block alias fallback. */
+/* Period boundaries: start/end dates from duration facts for instant alignment.
+   Used to map preferred_label_role to the correct period_instant.
+   Uses mode (most common date pair) rather than MIN/MAX to handle heterogeneous
+   durations — e.g., 52/53-week filers where comparative facts from different
+   filings land in the same fiscal period with slightly different dates.
+   period_end_instant adds +1 day to compensate for silver_facts_base adjusting
+   duration period_end_date by -1 day while leaving period_instant unmodified.
+   If no duration facts exist for a period (instant-only), pb is NULL and
+   instant joins gracefully produce no match (line_item_missing). */
+period_boundaries as (
+    select
+        cik, fiscal_year, fiscal_period,
+        period_start_date,
+        period_end_date,
+        dateadd('day', 1, period_end_date) as period_end_instant
+    from (
+        select
+            cik, fiscal_year, fiscal_period,
+            period_start_date, period_end_date,
+            count(*) as date_pair_count
+        from all_facts
+        where period_type = 'duration'
+        group by cik, fiscal_year, fiscal_period, period_start_date, period_end_date
+    )
+    qualify row_number() over (
+        partition by cik, fiscal_year, fiscal_period
+        order by date_pair_count desc
+    ) = 1
+),
+
+/* Instant facts: keyed by period_instant (not fiscal period) so we can
+   reach across period boundaries for periodStartLabel alignment.
+   e.g., beginning balance of FY 2025 = ending balance classified as FY 2024.
+   Prefers reported over derived because derived_q4 facts have NULL filing_date
+   which would otherwise sort first in DESC order, losing deep link traceability.
+   Duration facts_deduped does not need this preference because derived duration
+   facts don't collide on the same (cik, concept, fiscal_year, fiscal_period) key. */
+instant_facts_deduped as (
+    select *
+    from all_facts
+    where period_type = 'instant'
+      and not is_nil
+    qualify row_number() over (
+        partition by cik, concept, period_instant
+        order by
+            case when currency = 'USD' then 0 else 1 end,
+            case when source = 'reported' then 0 else 1 end,
+            filing_date desc nulls last
+    ) = 1
+),
+
+/* Duration facts deduped: one row per (cik, concept, fiscal_year, fiscal_period).
+   Duration only — instant facts are handled separately via period_instant alignment.
+   Prefer USD for multi-currency edge cases. */
 facts_deduped as (
     select *
     from all_facts
-    where not is_nil
+    where period_type = 'duration'
+      and not is_nil
     qualify row_number() over (
         partition by cik, concept, fiscal_year, fiscal_period
         order by
@@ -156,7 +215,7 @@ joined as (
         t.xbrl_sort_path,
         case
             when t.row_type = 'line_item'
-             and coalesce(f.numeric_value, f_alias.numeric_value) is null
+             and coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value) is null
             then 'line_item_missing'
             else t.row_type
         end as row_type,
@@ -166,50 +225,86 @@ joined as (
 
         case
             when t.preferred_label_role ilike '%negated%'
-            then -1 * coalesce(f.numeric_value, f_alias.numeric_value)
-            else coalesce(f.numeric_value, f_alias.numeric_value)
+            then -1 * coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value)
+            else coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value)
         end as numeric_value,
-        coalesce(f.value, f_alias.value) as value,
-        coalesce(f.unit_ref, f_alias.unit_ref) as unit_ref,
-        coalesce(f.currency, f_alias.currency) as currency,
-        coalesce(f.decimals, f_alias.decimals) as decimals,
-        coalesce(f.period_start_date, f_alias.period_start_date) as period_start_date,
-        coalesce(f.period_end_date, f_alias.period_end_date) as period_end_date,
-        coalesce(f.period_instant, f_alias.period_instant) as period_instant,
-        coalesce(f.source, f_alias.source) as source,
-        coalesce(f.primary_document_url, f_alias.primary_document_url) as primary_document_url,
-        coalesce(f.html_anchor_id, f_alias.html_anchor_id) as html_anchor_id,
-        coalesce(f.source_file, f_alias.source_file) as source_file,
-        coalesce(f.source_line, f_alias.source_line) as source_line,
-        coalesce(f.filing_date, f_alias.filing_date) as filing_date,
-        coalesce(f.report_date, f_alias.report_date) as report_date,
-        coalesce(f.fiscal_year_end, f_alias.fiscal_year_end) as fiscal_year_end,
+        coalesce(f.value, fi.value, f_alias.value, fi_alias.value) as value,
+        coalesce(f.unit_ref, fi.unit_ref, f_alias.unit_ref, fi_alias.unit_ref) as unit_ref,
+        coalesce(f.currency, fi.currency, f_alias.currency, fi_alias.currency) as currency,
+        coalesce(f.decimals, fi.decimals, f_alias.decimals, fi_alias.decimals) as decimals,
+        coalesce(f.period_start_date, fi.period_start_date, f_alias.period_start_date, fi_alias.period_start_date) as period_start_date,
+        coalesce(f.period_end_date, fi.period_end_date, f_alias.period_end_date, fi_alias.period_end_date) as period_end_date,
+        coalesce(f.period_instant, fi.period_instant, f_alias.period_instant, fi_alias.period_instant) as period_instant,
+        coalesce(f.source, fi.source, f_alias.source, fi_alias.source) as source,
+        coalesce(f.primary_document_url, fi.primary_document_url, f_alias.primary_document_url, fi_alias.primary_document_url) as primary_document_url,
+        coalesce(f.html_anchor_id, fi.html_anchor_id, f_alias.html_anchor_id, fi_alias.html_anchor_id) as html_anchor_id,
+        coalesce(f.source_file, fi.source_file, f_alias.source_file, fi_alias.source_file) as source_file,
+        coalesce(f.source_line, fi.source_line, f_alias.source_line, fi_alias.source_line) as source_line,
+        coalesce(f.filing_date, fi.filing_date, f_alias.filing_date, fi_alias.filing_date) as filing_date,
+        coalesce(f.report_date, fi.report_date, f_alias.report_date, fi_alias.report_date) as report_date,
+        coalesce(f.fiscal_year_end, fi.fiscal_year_end, f_alias.fiscal_year_end, fi_alias.fiscal_year_end) as fiscal_year_end,
 
         ml.metric_key as artemis_metric,
 
         greatest(
             t.ingested_at,
-            coalesce(f.ingested_at, f_alias.ingested_at, t.ingested_at)
+            coalesce(f.ingested_at, fi.ingested_at, f_alias.ingested_at, fi_alias.ingested_at, t.ingested_at)
         ) as ingested_at
 
     from tree t
-    /* Direct concept match */
+
+    /* Duration fact — direct concept match */
     left join facts_deduped f
         on t.cik = f.cik
         and t.concept = f.concept
         and t.fiscal_year = f.fiscal_year
         and t.fiscal_period = f.fiscal_period
-    /* Alias fallback: only when direct match missed, filtered by tree_class */
+
+    /* Period boundaries for instant fact alignment */
+    left join period_boundaries pb
+        on t.cik = pb.cik
+        and t.fiscal_year = pb.fiscal_year
+        and t.fiscal_period = pb.fiscal_period
+
+    /* Instant fact — direct concept match via period_instant.
+       periodStartLabel → beginning balance (period_instant = period_start_date).
+       All others → ending balance (period_instant = period_end_date + 1 day,
+       because silver_facts_base adjusts duration end dates -1 day but
+       leaves period_instant unmodified). */
+    left join instant_facts_deduped fi
+        on t.cik = fi.cik
+        and t.concept = fi.concept
+        and fi.period_instant = case
+            when t.preferred_label_role ilike '%periodStartLabel%'
+            then pb.period_start_date
+            else pb.period_end_instant
+        end
+
+    /* Alias fallback: only when neither duration nor instant direct match found */
     left join concept_aliases a
         on t.cik = a.cik
         and t.concept = a.reference_concept
         and f.concept is null
+        and fi.concept is null
         and (a.reference_tree_class = t.tree_class or a.reference_tree_class = 'both')
+
+    /* Alias — duration path */
     left join facts_deduped f_alias
         on t.cik = f_alias.cik
         and a.orphan_concept = f_alias.concept
         and t.fiscal_year = f_alias.fiscal_year
         and t.fiscal_period = f_alias.fiscal_period
+
+    /* Alias — instant path */
+    left join instant_facts_deduped fi_alias
+        on t.cik = fi_alias.cik
+        and a.orphan_concept = fi_alias.concept
+        and fi_alias.period_instant = case
+            when t.preferred_label_role ilike '%periodStartLabel%'
+            then pb.period_start_date
+            else pb.period_end_instant
+        end
+
     left join metric_labels ml
         on lower(regexp_replace(
                regexp_replace(
