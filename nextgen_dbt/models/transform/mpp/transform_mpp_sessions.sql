@@ -65,20 +65,23 @@ with escrow_events as (
 -- Fraud detection (channel-level, determined once at open time):
 --   circular: payer == payee (self-payment channel)
 --   server-funded: payee (server) funded payer within 7 days before channel open
+{# Use EXISTS instead of LEFT JOIN for funded_pairs to avoid fan-out when multiple #}
+{# funding records match the same (server, payer) pair within the 7-day window. #}
 , channel_metadata as (
     select
         e.topic_1 as channel_id,
         lower('0x' || right(substr(e.data, 3, 64), 40)) as token_address,
         case
             when lower('0x' || right(e.topic_2, 40)) = lower('0x' || right(e.topic_3, 40)) then 1
-            when fp.payer_address is not null then 1
+            when exists (
+                select 1 from {{ ref('transform_mpp_funded_pairs') }} fp
+                where lower('0x' || right(e.topic_3, 40)) = fp.server_address
+                    and lower('0x' || right(e.topic_2, 40)) = fp.payer_address
+                    and fp.funding_date between dateadd('day', -7, e.block_date) and e.block_date
+            ) then 1
             else 0
         end as fraud_flag
     from {{ ref('gold_tempo_events') }} e
-    left join {{ ref('transform_mpp_funded_pairs') }} fp
-        on lower('0x' || right(e.topic_3, 40)) = fp.server_address
-        and lower('0x' || right(e.topic_2, 40)) = fp.payer_address
-        and fp.funding_date between dateadd('day', -7, e.block_date) and e.block_date
     where e.contract_address = '{{ escrow_contract }}'
         and e.topic_0 = '{{ topic_channel_opened }}'
 )
