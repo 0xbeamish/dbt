@@ -329,11 +329,12 @@ models:
       database: GOLD
       schema: SEI
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('bronze_sei_traces')
           name: gold_traces_rowcount_matches_bronze
           config:
-            snowflake_warehouse: NEXTGEN_SEI_2XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_SEI_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

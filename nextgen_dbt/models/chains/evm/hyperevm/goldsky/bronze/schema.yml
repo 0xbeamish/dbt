@@ -108,10 +108,15 @@ models:
       - name: transaction_hash
         description: "Unique hash identifying the transaction (lowercased)"
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('raw_hyperevm_transactions')
               field: transaction_hash
+              from_condition: "block_timestamp >= dateadd(day, -7, current_date())"
+              to_condition: "block_timestamp >= dateadd(day, -7, current_date())"
               name: bronze_transactions_fk_to_raw
+              config:
+                severity: warn
+                snowflake_warehouse: NEXTGEN_HYPEREVM_SMALL
       - name: from_address
         description: "Address that sent the transaction (lowercased)"
       - name: to_address

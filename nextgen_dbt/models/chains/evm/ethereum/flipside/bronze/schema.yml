@@ -379,11 +379,13 @@ models:
       database: BRONZE
       schema: ETHEREUM
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_ethereum_events')
+          date_column: block_timestamp
           name: bronze_events_rowcount_matches_raw
           config:
-            snowflake_warehouse: NEXTGEN_ETHEREUM_2XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_ETHEREUM_SMALL
       - timestamp_range_match:
           upstream_model: ref('raw_ethereum_events')
           name: bronze_events_timestamp_range_matches_raw

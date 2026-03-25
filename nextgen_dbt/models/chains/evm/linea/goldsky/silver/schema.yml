@@ -40,12 +40,15 @@ models:
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('bronze_linea_transactions')
               field: transaction_hash
+              from_condition: "block_date >= dateadd(day, -7, current_date())"
+              to_condition: "block_date >= dateadd(day, -7, current_date())"
               name: silver_events_tx_exists_in_bronze_transactions
               config:
                 severity: warn
+                snowflake_warehouse: NEXTGEN_LINEA_SMALL
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
@@ -143,12 +146,15 @@ models:
         description: "Transaction hash that produced this trace (normalized to lowercase)"
         data_type: varchar(16777216)
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('bronze_linea_transactions')
               field: transaction_hash
+              from_condition: "block_date >= dateadd(day, -7, current_date())"
+              to_condition: "block_date >= dateadd(day, -7, current_date())"
               name: silver_traces_tx_exists_in_bronze_transactions
               config:
                 severity: warn
+                snowflake_warehouse: NEXTGEN_LINEA_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)

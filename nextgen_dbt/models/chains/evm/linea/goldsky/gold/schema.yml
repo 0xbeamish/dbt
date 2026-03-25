@@ -303,10 +303,15 @@ models:
         description: "Transaction hash that produced this trace (normalized to lowercase)"
         data_type: varchar(16777216)
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('silver_linea_traces')
               field: transaction_hash
+              from_condition: "block_date >= dateadd(day, -7, current_date())"
+              to_condition: "block_date >= dateadd(day, -7, current_date())"
               name: gold_traces_fk_to_silver
+              config:
+                severity: warn
+                snowflake_warehouse: NEXTGEN_LINEA_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)

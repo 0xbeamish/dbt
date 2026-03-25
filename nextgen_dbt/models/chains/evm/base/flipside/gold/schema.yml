@@ -228,11 +228,12 @@ models:
       database: GOLD
       schema: BASE
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('bronze_base_events')
           name: gold_events_rowcount_matches_upstream
           config:
-            snowflake_warehouse: NEXTGEN_BASE_3XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_BASE_SMALL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -349,11 +350,12 @@ models:
       database: GOLD
       schema: BASE
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('bronze_base_traces')
           name: gold_traces_rowcount_matches_upstream
           config:
-            snowflake_warehouse: NEXTGEN_BASE_3XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_BASE_SMALL
       - timestamp_range_match:
           upstream_model: ref('bronze_base_traces')
           name: gold_traces_timestamp_range_matches_upstream

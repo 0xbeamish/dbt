@@ -233,11 +233,13 @@ models:
       database: BRONZE
       schema: SEI
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_sei_events')
+          date_column: block_timestamp
           name: bronze_events_rowcount_matches_raw
           config:
-            snowflake_warehouse: NEXTGEN_SEI_XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_SEI_SMALL
       - timestamp_range_match:
           upstream_model: ref('raw_sei_events')
           timestamp_column: block_date

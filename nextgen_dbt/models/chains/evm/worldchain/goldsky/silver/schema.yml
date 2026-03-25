@@ -38,13 +38,15 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('bronze_worldchain_transactions')
               field: transaction_hash
+              from_condition: "block_date >= dateadd(day, -7, current_date())"
+              to_condition: "block_date >= dateadd(day, -7, current_date())"
               name: silver_events_tx_exists_in_bronze_transactions
               config:
                 severity: warn
-                snowflake_warehouse: NEXTGEN_WORLDCHAIN_2XL
+                snowflake_warehouse: NEXTGEN_WORLDCHAIN_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
       - name: event_index
@@ -114,13 +116,15 @@ models:
       - name: transaction_hash
         description: "Transaction hash - must exist in bronze_transactions for enrichment join"
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('bronze_worldchain_transactions')
               field: transaction_hash
+              from_condition: "block_date >= dateadd(day, -7, current_date())"
+              to_condition: "block_date >= dateadd(day, -7, current_date())"
               name: silver_traces_tx_exists_in_bronze_transactions
               config:
                 severity: warn
-                snowflake_warehouse: NEXTGEN_WORLDCHAIN_3XL
+                snowflake_warehouse: NEXTGEN_WORLDCHAIN_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
       - name: trace_index

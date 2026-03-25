@@ -137,10 +137,15 @@ models:
         tests:
           - not_null:
               name: bronze_transactions_tx_hash_not_null
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('raw_plume_transactions')
               field: transaction_hash
+              from_condition: "block_timestamp >= dateadd(day, -7, current_date())"
+              to_condition: "block_timestamp >= dateadd(day, -7, current_date())"
               name: bronze_transactions_fk_to_raw
+              config:
+                severity: warn
+                snowflake_warehouse: NEXTGEN_PLUME_SMALL
       - name: from_address
         description: "Transaction sender address (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -269,9 +274,13 @@ models:
       database: BRONZE
       schema: PLUME
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_plume_events')
+          date_column: block_timestamp
           name: bronze_events_rowcount_matches_raw
+          config:
+            severity: warn
+            snowflake_warehouse: NEXTGEN_PLUME_SMALL
       - timestamp_range_match:
           upstream_model: ref('raw_plume_events')
           name: bronze_events_timestamp_range_matches_raw

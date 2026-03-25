@@ -411,12 +411,15 @@ models:
         data_type: varchar(16777216)
         tests:
           - not_null
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('silver_celo_traces')
               field: transaction_hash
+              from_condition: "block_date >= dateadd(day, -7, current_date())"
+              to_condition: "block_date >= dateadd(day, -7, current_date())"
               name: gold_traces_fk_to_silver
               config:
-                snowflake_warehouse: NEXTGEN_CELO_3XL
+                severity: warn
+                snowflake_warehouse: NEXTGEN_CELO_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)

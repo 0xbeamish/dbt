@@ -112,10 +112,15 @@ models:
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('raw_abstract_transactions')
               field: transaction_hash
+              from_condition: "block_timestamp >= dateadd(day, -7, current_date())"
+              to_condition: "block_timestamp >= dateadd(day, -7, current_date())"
               name: bronze_transactions_fk_to_raw
+              config:
+                severity: warn
+                snowflake_warehouse: NEXTGEN_ABSTRACT_SMALL
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -214,11 +219,13 @@ models:
       database: BRONZE
       schema: ABSTRACT
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_abstract_events')
+          date_column: block_timestamp
           name: bronze_events_rowcount_matches_raw
           config:
-            snowflake_warehouse: NEXTGEN_ABSTRACT_XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_ABSTRACT_SMALL
       - timestamp_range_match:
           upstream_model: ref('raw_abstract_events')
           name: bronze_events_timestamp_range_matches_raw

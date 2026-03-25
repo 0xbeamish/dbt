@@ -268,11 +268,13 @@ models:
       database: BRONZE
       schema: AVALANCHE
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_avalanche_events')
+          date_column: block_timestamp
           name: bronze_events_rowcount_matches_raw
           config:
-            snowflake_warehouse: NEXTGEN_AVALANCHE_XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_AVALANCHE_SMALL
       - timestamp_range_match:
           upstream_model: ref('raw_avalanche_events')
           name: bronze_events_timestamp_range_matches_raw

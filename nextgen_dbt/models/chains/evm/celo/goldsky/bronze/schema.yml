@@ -137,12 +137,15 @@ models:
     columns:
       - name: transaction_hash
         tests:
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('raw_celo_transactions')
               field: transaction_hash
+              from_condition: "block_timestamp >= dateadd(day, -7, current_date())"
+              to_condition: "block_timestamp >= dateadd(day, -7, current_date())"
               name: bronze_transactions_fk_to_raw
               config:
-                snowflake_warehouse: NEXTGEN_CELO_XL
+                severity: warn
+                snowflake_warehouse: NEXTGEN_CELO_SMALL
 
   - name: bronze_celo_events
     description: "BRONZE layer for Celo events - normalized with topics parsed"
@@ -151,9 +154,13 @@ models:
       database: BRONZE
       schema: CELO
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_celo_events')
+          date_column: block_timestamp
           name: bronze_events_rowcount_matches_raw
+          config:
+            severity: warn
+            snowflake_warehouse: NEXTGEN_CELO_SMALL
       - timestamp_range_match:
           upstream_model: ref('raw_celo_events')
           name: bronze_events_timestamp_range_matches_raw

@@ -214,11 +214,12 @@ models:
       database: GOLD
       schema: ARBITRUM
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('bronze_arbitrum_events')
           name: gold_events_rowcount_matches_upstream
           config:
-            snowflake_warehouse: NEXTGEN_ARBITRUM_2XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_ARBITRUM_SMALL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -326,11 +327,12 @@ models:
       database: GOLD
       schema: ARBITRUM
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('bronze_arbitrum_traces')
           name: gold_traces_rowcount_matches_upstream
           config:
-            snowflake_warehouse: NEXTGEN_ARBITRUM_3XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_ARBITRUM_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

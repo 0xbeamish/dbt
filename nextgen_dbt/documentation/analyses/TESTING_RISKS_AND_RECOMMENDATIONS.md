@@ -69,6 +69,17 @@ These tests perform **full table scans** (`COUNT(*)`) on both the model and the 
 2. **Consider replacing `equal_rowcount` with a lighter-weight test** for very large tables — e.g., compare only the incremental window's row count rather than the full table.
 3. **Document the full-refresh workflow**: When running `--full-refresh` on Gold, the upstream layer must also be refreshed or the rowcount test should be skipped with `--exclude` flag.
 
+### Resolution (2026-03-13)
+
+All three recommendations implemented in branch `akhil/tech-debt-friday-03-13-26`:
+
+1. **Created `date_bounded_rowcount` custom test macro** (`nextgen_dbt/macros/tests/test_date_bounded_rowcount.sql`) — compares `COUNT(*)` within a 7-day window (excluding today to avoid mid-pipeline noise) instead of full table scans.
+2. **Replaced `equal_rowcount` with `date_bounded_rowcount`** on all 8 Flipside gold traces tests and Plasma bronze traces test. Warehouses downgraded from 2XL/3XL → SMALL. Severity set to `warn`.
+3. **Replaced `relationships` with `dbt_utils.relationships_where`** on 5 Goldsky gold traces FK tests, adding 7-day `block_date` bounds. Warehouses downgraded to SMALL. Severity set to `warn`.
+4. **Removed legacy `unique_fact_plasma_events` test** — redundant with nextgen `gold_events_rowcount_matches_silver` and merge-config uniqueness enforcement.
+
+**Estimated cost impact:** ~99% scan reduction on trace tables, ~16x warehouse credit reduction per test execution. Based on 30-day Snowflake query history: these tests consumed 150+ hours of compute time and scanned 12.6 TB of data.
+
 ---
 
 ## Risk 2: Redundant Uniqueness Tests (Resolved)

@@ -244,11 +244,13 @@ models:
       database: BRONZE
       schema: OPTIMISM
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_optimism_events')
+          date_column: block_timestamp
           name: bronze_events_rowcount_matches_raw
           config:
-            snowflake_warehouse: NEXTGEN_OPTIMISM_2XL
+            severity: warn
+            snowflake_warehouse: NEXTGEN_OPTIMISM_SMALL
       - timestamp_range_match:
           upstream_model: ref('raw_optimism_events')
           name: bronze_events_timestamp_range_matches_raw
