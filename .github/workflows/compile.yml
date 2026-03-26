@@ -107,6 +107,19 @@ jobs:
                   type: "mrkdwn"
                   text: "- <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Failed Run>\n - <${{ github.event.pull_request.html_url || github.event.head_commit.url }}|PR>\n - This PR was opened by ${{ steps.resolveSlackUser.outputs.mention }}"
 
+  # This job intentionally does NOT use a matrix. Both projects push to
+  # the same GitHub Pages repo (artemis-xyz.github.io), and matrix jobs
+  # run in parallel. The cpina action does clone → commit → push, so
+  # parallel pushes race each other — the second push is rejected because
+  # the remote already has the first push's commit.
+  #
+  # Instead we use sequential steps within a single job:
+  # 1. Download both artifacts at once
+  # 2. Push root manifest (target-directory: dbt)
+  # 3. Push nextgen manifest (target-directory: nextgen_dbt)
+  #
+  # Using target-directory is critical — without it, cpina replaces the
+  # entire repo content, wiping unrelated files like docs/ and index.html.
   push-manifest-to-pages:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -129,22 +142,29 @@ jobs:
           pattern: manifest-*
           path: artifacts/
 
-      - name: Assemble pages output
-        run: |
-          mkdir -p manifest_output/dbt manifest_output/nextgen_dbt
-          cp -r artifacts/manifest-root/* manifest_output/dbt/
-          cp -r artifacts/manifest-nextgen_dbt/* manifest_output/nextgen_dbt/
-
-      - name: Push manifests to Github Pages repo
+      - name: Push root manifest to Github Pages repo
         uses: cpina/github-action-push-to-another-repository@v1.7.2
         env:
           API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
         with:
-          source-directory: manifest_output
+          source-directory: artifacts/manifest-root
+          target-directory: 'dbt'
           destination-github-username: 'artemis-xyz'
           destination-repository-name: 'artemis-xyz.github.io'
           user-name: 'Artemis CI'
-          commit-message: 'update DBT manifests'
+          commit-message: 'update DBT manifests (root)'
+
+      - name: Push nextgen manifest to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: artifacts/manifest-nextgen_dbt
+          target-directory: 'nextgen_dbt'
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifests (nextgen)'
 
   trigger-gokustats:
     needs: push-manifest-to-pages
