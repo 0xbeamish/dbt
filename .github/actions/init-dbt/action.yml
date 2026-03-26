@@ -28,6 +28,6 @@ runs:
     - name: Download DBT Manifest
       shell: bash
       run: |
-        wget https://artemis-xyz.github.io/${{ inputs.cache-path }}/partial_parse.msgpack || true
         mkdir -p ${{ inputs.project-path }}/target/
-        mv partial_parse.msgpack ${{ inputs.project-path }}/target/ || true
+        wget https://artemis-xyz.github.io/${{ inputs.cache-path }}/manifest.json -P ${{ inputs.project-path }}/target/ || true
+        wget https://artemis-xyz.github.io/${{ inputs.cache-path }}/partial_parse.msgpack -P ${{ inputs.project-path }}/target/ || true
