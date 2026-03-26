@@ -129,7 +129,13 @@ Extract error details:
 - The alert message alone often just says "Steps failed" — the stdout has the real details
 - For large jobs (3000+ models), don't try to fix everything — focus on the specific failing models from the stdout
 
-### Step 3: Categorize
+### Step 3: DAG Lineage Analysis (Huntress First)
+
+**Do this BEFORE any other investigation.** Use the Huntress MCP to trace upstream dependencies of the failed model(s). This immediately reveals whether the failure is a cascade from an upstream issue, what macros are involved, and where column definitions originate.
+
+Query the lineage for each failed model to find upstream root causes, macro dependencies, and column provenance. If Huntress is unavailable, fall back to grepping for `{{ ref('...') }}` and `{{ source('...') }}` in the model files.
+
+### Step 4: Categorize
 
 Tag the alert:
 
@@ -144,11 +150,11 @@ Tag the alert:
 
 Identify the job type: dbt, nextgen, modal, snowflake_task, etc.
 
-### Step 4: Check Solution Principles
+### Step 5: Check Solution Principles
 
 Before investigating from scratch, check the "Solution Principles" section above for a known fix pattern matching this error type and job type. If a pattern matches, apply it directly. If this is a novel failure, proceed with full investigation.
 
-### Step 5: Check for Existing PRs
+### Step 6: Check for Existing PRs
 
 Before investigating, check if there's already an open PR touching the same files:
 
@@ -173,16 +179,6 @@ If a fix PR was merged recently but the alert recurred, flag it:
 - The previous fix likely addressed a symptom, not the root cause
 - Write "Previous fix didn't hold: <PR url>" in your summary
 
-### Step 6: DAG Lineage Analysis
-
-Use the Huntress MCP to trace upstream dependencies and identify if this failure is a cascade from an upstream issue. Huntress provides richer lineage data than `dbt ls`, including cross-repo dependencies and historical run data.
-
-Query the lineage for the failed model to find upstream root causes. If Huntress is unavailable, fall back to:
-
-```bash
-cd /repos/dbt && dbt ls --resource-type model --select +<failed_model> --output json 2>/dev/null | jq -r '.unique_id' 2>/dev/null
-```
-
 ### Step 7: Git History
 
 Check recent commits/PRs that touched the affected model or macros:
@@ -204,21 +200,19 @@ Full 6-phase investigation:
 - Check if macros are involved (`/repos/dbt/macros/`)
 
 **Phase 2: Dependency Analysis**
-- Trace upstream: find all `{{ ref('...') }}` and `{{ source('...') }}` in the model
-- Trace downstream: search for models that ref the affected model
+- Use lineage from Step 3 (Huntress) — do not re-trace dependencies
 - Check Dagster job config in `/repos/gokustats-back-end/artemis_dagster/jobs/`
 
-**Phase 3: Diagnostic SQL**
-Run queries via `mcp__artemis-tools__snowflake_query_tool` (NOT `get_snowflake_data_tool`):
-- Table metadata: `INFORMATION_SCHEMA.TABLES` for affected tables
-- Column types: `INFORMATION_SCHEMA.COLUMNS` if type mismatch suspected
-- Reproduce the error with a targeted query (always LIMIT 100)
-- Check Snowflake query history for recent errors:
+**Phase 3: Diagnostic Queries**
+- **Table/column discovery**: Use Huntress MCP — it knows what tables exist, their columns, and types. Do NOT query `INFORMATION_SCHEMA` for discovery; Huntress is faster and doesn't cost compute.
+- **Data validation**: Use `mcp__artemis-tools__snowflake_query_tool` to run targeted queries against actual data (always LIMIT 100).
+- **Error reproduction**: Use `snowflake_query_tool` to reproduce the specific error with a targeted query.
+- **Query history** (only if needed to understand when/how the error occurred):
   ```sql
-  SELECT query_text, error_code, error_message, warehouse_name, start_time
+  SELECT LEFT(query_text, 1000), error_code, error_message, warehouse_name, start_time
   FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
   WHERE error_code != '000000' AND warehouse_name = '<WH>'
-    AND start_time >= DATEADD(day, -2, CURRENT_TIMESTAMP())
+    AND start_time >= DATEADD(day, -1, CURRENT_TIMESTAMP())
   ORDER BY start_time DESC LIMIT 20;
   ```
 
@@ -241,11 +235,12 @@ Produce:
 
 ### Step 9: Verify
 
-```bash
-cd /repos/dbt && dbt compile --select <affected_models>
-```
+**Do NOT run `dbt compile` or `dbt run` — the sandbox does not have dbt configured.**
 
-Run a Snowflake spot-check if applicable to confirm the fix logic.
+Instead, verify via Snowflake and Huntress:
+- Spot-check the fix logic with a targeted query via `snowflake_query_tool` (always LIMIT 100)
+- If the fix changes column references, use Huntress to confirm the columns exist
+- If the fix changes a macro, read the macro and trace the logic manually to confirm correctness
 
 ### Step 10: Post Summary
 
@@ -261,6 +256,32 @@ Write a fix summary to `/artifacts/output/fix_summary.md` with:
 **Files Changed:** <list of files>
 **Confidence:** High / Medium / Low
 **Introduced By:** PR #<number> (if identified)
+
+## Post-Merge
+
+Post these to the thread so the engineer knows what to run after merging. Do NOT run these commands yourself.
+
+<Cherry-pick the specific models that need rebuilding. For each model, specify the appropriate action:>
+
+**Incremental models — choose one based on the fix:**
+# Option 1: Backfill from a specific date
+dbt run -s <model_name> --vars '{"backfill_start": "<date>"}'
+# Option 2: Edit the model's lookback window to cover the affected range, then run normally
+dbt run -s <model_name>
+# Option 3: Full refresh (last resort — expensive on large tables)
+dbt run -s <model_name> --full-refresh
+
+**Non-incremental models:**
+dbt run -s <model_name>
+
+**Downstream models that need refresh:**
+<List each affected downstream model individually — do NOT use the + selector blindly.
+Check each downstream model's materialization and specify the right command:>
+dbt run -s <downstream_model_1> --full-refresh
+dbt run -s <downstream_model_2>
+
+Validation query:
+<SQL to confirm the fix worked in prod>
 ```
 
 ## Investigation Principles
