@@ -113,14 +113,6 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - project: root
-            target-directory: "dbt"
-          - project: nextgen_dbt
-            target-directory: "nextgen_dbt"
     steps:
       - name: Generate a Github App token
         id: generate_token
@@ -131,23 +123,25 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: "artemis-xyz.github.io"
 
-      - name: Download manifest artifact
+      - name: Download manifest artifacts
         uses: actions/download-artifact@v4
         with:
-          name: manifest-${{ matrix.project }}
-          path: manifest_output/
+          pattern: manifest-*
+          path: artifacts/
 
-      - name: Push manifest to Github Pages repo
-        uses: cpina/github-action-push-to-another-repository@v1.7.2
+      - name: Push manifests to Github Pages repo
         env:
           API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
-        with:
-          source-directory: manifest_output
-          target-directory: '${{ matrix.target-directory }}'
-          destination-github-username: 'artemis-xyz'
-          destination-repository-name: 'artemis-xyz.github.io'
-          user-name: 'Artemis CI'
-          commit-message: 'update DBT manifest (${{ matrix.project }})'
+        run: |
+          git clone "https://x-access-token:${API_TOKEN_GITHUB}@github.com/artemis-xyz/artemis-xyz.github.io.git" pages_repo
+          cp -r artifacts/manifest-root/* pages_repo/dbt/
+          cp -r artifacts/manifest-nextgen_dbt/* pages_repo/nextgen_dbt/
+          cd pages_repo
+          git config user.name "Artemis CI"
+          git config user.email "ci@artemis.xyz"
+          git add dbt/ nextgen_dbt/
+          git commit -m "update DBT manifests" || echo "No changes to commit"
+          git push
 
   trigger-gokustats:
     needs: push-manifest-to-pages
