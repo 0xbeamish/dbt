@@ -129,19 +129,22 @@ jobs:
           pattern: manifest-*
           path: artifacts/
 
+      - name: Assemble pages output
+        run: |
+          mkdir -p manifest_output/dbt manifest_output/nextgen_dbt
+          cp -r artifacts/manifest-root/* manifest_output/dbt/
+          cp -r artifacts/manifest-nextgen_dbt/* manifest_output/nextgen_dbt/
+
       - name: Push manifests to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
         env:
           API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
-        run: |
-          git clone "https://x-access-token:${API_TOKEN_GITHUB}@github.com/artemis-xyz/artemis-xyz.github.io.git" pages_repo
-          cp -r artifacts/manifest-root/* pages_repo/dbt/
-          cp -r artifacts/manifest-nextgen_dbt/* pages_repo/nextgen_dbt/
-          cd pages_repo
-          git config user.name "Artemis CI"
-          git config user.email "ci@artemis.xyz"
-          git add dbt/ nextgen_dbt/
-          git commit -m "update DBT manifests" || echo "No changes to commit"
-          git push
+        with:
+          source-directory: manifest_output
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifests'
 
   trigger-gokustats:
     needs: push-manifest-to-pages
