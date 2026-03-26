@@ -147,7 +147,7 @@ instant_facts_deduped as (
     where period_type = 'instant'
       and not is_nil
     qualify row_number() over (
-        partition by cik, concept, period_instant
+        partition by cik, concept, period_instant, statement_type
         order by
             case when currency = 'USD' then 0 else 1 end,
             case when source = 'reported' then 0 else 1 end,
@@ -164,7 +164,7 @@ facts_deduped as (
     where period_type = 'duration'
       and not is_nil
     qualify row_number() over (
-        partition by cik, concept, fiscal_year, fiscal_period
+        partition by cik, concept, fiscal_year, fiscal_period, statement_type
         order by
             case when currency = 'USD' then 0 else 1 end,
             filing_date desc
@@ -223,11 +223,8 @@ joined as (
         t.is_total,
         t.group_concept,
 
-        case
-            when t.preferred_label_role ilike '%negated%'
-            then -1 * coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value)
-            else coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value)
-        end as numeric_value,
+        coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value) as numeric_value,
+        coalesce(f.display_value, fi.display_value, f_alias.display_value, fi_alias.display_value) as display_value,
         coalesce(f.value, fi.value, f_alias.value, fi_alias.value) as value,
         coalesce(f.unit_ref, fi.unit_ref, f_alias.unit_ref, fi_alias.unit_ref) as unit_ref,
         coalesce(f.currency, fi.currency, f_alias.currency, fi_alias.currency) as currency,
@@ -259,6 +256,7 @@ joined as (
         and t.concept = f.concept
         and t.fiscal_year = f.fiscal_year
         and t.fiscal_period = f.fiscal_period
+        and t.statement_type = f.statement_type
 
     /* Period boundaries for instant fact alignment */
     left join period_boundaries pb
@@ -279,6 +277,7 @@ joined as (
             then pb.period_start_date
             else pb.period_end_instant
         end
+        and t.statement_type = fi.statement_type
 
     /* Alias fallback: only when neither duration nor instant direct match found */
     left join concept_aliases a
@@ -294,6 +293,7 @@ joined as (
         and a.orphan_concept = f_alias.concept
         and t.fiscal_year = f_alias.fiscal_year
         and t.fiscal_period = f_alias.fiscal_period
+        and t.statement_type = f_alias.statement_type
 
     /* Alias — instant path */
     left join instant_facts_deduped fi_alias
@@ -304,6 +304,7 @@ joined as (
             then pb.period_start_date
             else pb.period_end_instant
         end
+        and t.statement_type = fi_alias.statement_type
 
     left join metric_labels ml
         on lower(regexp_replace(

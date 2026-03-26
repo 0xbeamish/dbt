@@ -18,6 +18,9 @@
     currency extraction, derivation_class, and dimension_key. All facts preserved
     — no filters. Downstream derivation models (YTD, Q4) filter and operate on this base.
 
+    Carries preferred_label_role and statement_type from stg_presentation to
+    support downstream display_value sign convention logic.
+
     Grain: one row per (accession_number, concept, context_ref, role_uri)
     Dedup: within-filing only — collapses presentation parent fan-out to lowest
            presentation_order. Cross-filing dedup (restatements) handled downstream.
@@ -103,6 +106,8 @@ with_presentation as (
         p.presentation_order,
         p.category,
         p.statement_description,
+        p.preferred_label_role,
+        p.statement_type,
 
         coalesce(a.reference_concept, f.concept) as reference_tree_concept
 
@@ -317,6 +322,8 @@ final as (
         presentation_order,
         category,
         statement_description,
+        preferred_label_role,
+        statement_type,
 
         dimensions,
         dimension_key,

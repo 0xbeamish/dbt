@@ -229,7 +229,8 @@ final as (
             || 'Q4' || '|'
             || 'USD' || '|'
             || coalesce(dimension_key, '') || '|'
-            || coalesce(fiscal_year_end, '')
+            || coalesce(fiscal_year_end, '') || '|'
+            || 'income_statement'
         ) as unique_id,
 
         'DERIVED:EPS' as accession_number,
@@ -249,6 +250,7 @@ final as (
         derived_terse_label as terse_label,
         cast(derived_value as varchar) as value,
         derived_value as numeric_value,
+        derived_value as display_value,
         'usdPerShare' as unit_ref,
         derived_decimals as decimals,
         true as is_numeric,
@@ -270,9 +272,10 @@ final as (
         null::varchar as html_anchor_id,
         null::integer as source_line,
         null::varchar as source_file,
+        null::varchar as preferred_label_role,
+        'income_statement' as statement_type,
         ingested_at,
         false as is_unstable,
-
         'derived_eps' as source
 
     from unioned

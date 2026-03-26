@@ -24,7 +24,7 @@
     gate whether inputs are coherent before computing derived values.
     Stable by default — only flagged when positive evidence of change exists.
 
-    Grain: one row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end)
+    Grain: one row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type)
     Source: ref('silver_facts_base')
 #}
 
@@ -42,7 +42,7 @@ with base as (
 {% if is_incremental() %}
 {# -- Identify groups with new data in the incremental window -- #}
 triggered_groups as (
-    select distinct cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
+    select distinct cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
     from base
 ),
 
@@ -59,6 +59,7 @@ components as (
         and b.currency = g.currency
         and b.dimension_key = g.dimension_key
         and b.fiscal_year_end = g.fiscal_year_end
+        and equal_null(b.statement_type, g.statement_type)
 ),
 {% else %}
 components as (
@@ -67,15 +68,15 @@ components as (
 ),
 {% endif %}
 
-{# -- Collapse role_uri fan-out: one row per (group key, filing).
-     silver_facts_base has grain (accession_number, concept, context_ref, role_uri).
-     Multiple role_uri rows for the same fact in the same filing must be collapsed
-     before the cross-filing stability comparison. -- #}
+{# -- Within-filing dedup: collapse role_uri fan-out within the same statement_type.
+     A concept can appear under multiple parent nodes in the same statement
+     (e.g., different abstract parents). Pick the row with lowest presentation_order
+     to get deterministic preferred_label_role selection. -- #}
 collapsed as (
     select *
     from components
     qualify row_number() over (
-        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, accession_number
+        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type, accession_number
         order by presentation_order asc nulls last
     ) = 1
 ),
@@ -86,15 +87,15 @@ with_stability as (
     select
         *,
         lead(numeric_value) over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
             order by filing_date desc, accession_number desc
         ) as previous_value,
         row_number() over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
             order by filing_date desc, accession_number desc
         ) as recency_rank,
         count(*) over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
         ) as filing_count
     from collapsed
 ),
@@ -108,7 +109,8 @@ final as (
             || coalesce(fiscal_period, '') || '|'
             || coalesce(currency, '') || '|'
             || coalesce(dimension_key, '') || '|'
-            || coalesce(fiscal_year_end, '')
+            || coalesce(fiscal_year_end, '') || '|'
+            || coalesce(statement_type, '')
         ) as unique_id,
 
         accession_number,
@@ -128,6 +130,11 @@ final as (
         terse_label,
         value,
         numeric_value,
+        case
+            when preferred_label_role ilike '%negated%' and is_numeric
+            then -1 * numeric_value
+            else numeric_value
+        end as display_value,
         unit_ref,
         decimals,
         is_numeric,
@@ -149,6 +156,8 @@ final as (
         html_anchor_id,
         source_line,
         source_file,
+        preferred_label_role,
+        statement_type,
         ingested_at,
 
         {# -- Stability flag: stable by default, unstable only when two filings disagree

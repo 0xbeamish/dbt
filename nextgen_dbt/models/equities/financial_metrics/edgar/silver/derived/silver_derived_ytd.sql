@@ -58,7 +58,8 @@ triggered_groups as (
         fiscal_year,
         currency,
         dimension_key,
-        fiscal_year_end
+        fiscal_year_end,
+        statement_type
     from deduped
     where ingested_at > (
         select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
@@ -77,6 +78,7 @@ components as (
         and d.currency = g.currency
         and d.dimension_key = g.dimension_key
         and d.fiscal_year_end = g.fiscal_year_end
+        and equal_null(d.statement_type, g.statement_type)
     inner join statement_concepts sc
         on d.cik = sc.cik
         and d.concept = sc.concept
@@ -100,14 +102,18 @@ pivoted as (
         fiscal_year,
         currency,
         dimension_key,
+        statement_type,
 
         {# -- Values for derivation math -- #}
         max(case when fiscal_period = 'Q1' then numeric_value end) as q1_value,
+        max(case when fiscal_period = 'Q1' then display_value end) as q1_display,
         {# -- Existence checks: detect any Q2/Q3 row including xsi:nil facts (numeric_value is NULL for nil) -- #}
         max(case when fiscal_period = 'Q2' then 1 end) as q2_exists,
         max(case when fiscal_period = 'Q3' then 1 end) as q3_exists,
         max(case when fiscal_period = 'YTD_Q2' then numeric_value end) as ytd_q2_value,
+        max(case when fiscal_period = 'YTD_Q2' then display_value end) as ytd_q2_display,
         max(case when fiscal_period = 'YTD_Q3' then numeric_value end) as ytd_q3_value,
+        max(case when fiscal_period = 'YTD_Q3' then display_value end) as ytd_q3_display,
 
         {# -- Stability flags for derivation gate -- #}
         max(case when fiscal_period = 'Q1' then case when is_unstable then 1 else 0 end end) as q1_unstable,
@@ -141,11 +147,12 @@ pivoted as (
         max(case when fiscal_period = 'YTD_Q3' then dimensions end) as ytd_q3_dimensions,
         max(case when fiscal_period = 'YTD_Q2' then ingested_at end) as ytd_q2_ingested_at,
         max(case when fiscal_period = 'YTD_Q3' then ingested_at end) as ytd_q3_ingested_at,
-        max(reference_tree_concept) as reference_tree_concept
+        max(reference_tree_concept) as reference_tree_concept,
+        max(preferred_label_role) as preferred_label_role
 
     from components
     where fiscal_period in ('Q1', 'Q2', 'Q3', 'YTD_Q2', 'YTD_Q3')
-    group by cik, concept, concept_name, fiscal_year, currency, dimension_key, fiscal_year_end
+    group by cik, concept, concept_name, fiscal_year, currency, dimension_key, fiscal_year_end, statement_type
 ),
 
 {# -- Derive Q2 standalone where ready and not already reported -- #}
@@ -158,9 +165,12 @@ derive_q2 as (
         currency,
         dimension_key,
         reference_tree_concept,
+        statement_type,
+        preferred_label_role,
         'Q2' as fiscal_period,
         2 as fiscal_quarter_number,
         ytd_q2_value - q1_value as numeric_value,
+        ytd_q2_display - q1_display as display_value,
         dateadd('day', 1, q1_period_end_date) as period_start_date,
         ytd_q2_period_end_date as period_end_date,
         'DERIVED:YTD_Q2-Q1' as accession_number,
@@ -192,9 +202,12 @@ derive_q3 as (
         currency,
         dimension_key,
         reference_tree_concept,
+        statement_type,
+        preferred_label_role,
         'Q3' as fiscal_period,
         3 as fiscal_quarter_number,
         ytd_q3_value - ytd_q2_value as numeric_value,
+        ytd_q3_display - ytd_q2_display as display_value,
         dateadd('day', 1, ytd_q2_period_end_date) as period_start_date,
         ytd_q3_period_end_date as period_end_date,
         'DERIVED:YTD_Q3-YTD_Q2' as accession_number,
@@ -232,7 +245,8 @@ final as (
             || coalesce(fiscal_period, '') || '|'
             || coalesce(currency, '') || '|'
             || coalesce(dimension_key, '') || '|'
-            || coalesce(fiscal_year_end, '')
+            || coalesce(fiscal_year_end, '') || '|'
+            || coalesce(statement_type, '')
         ) as unique_id,
 
         accession_number,
@@ -252,6 +266,7 @@ final as (
         terse_label,
         cast(numeric_value as varchar) as value,
         numeric_value,
+        display_value,
         unit_ref,
         decimals,
         true as is_numeric,
@@ -273,6 +288,8 @@ final as (
         null::varchar as html_anchor_id,
         null::integer as source_line,
         null::varchar as source_file,
+        preferred_label_role,
+        statement_type,
         ingested_at,
         is_unstable,
 

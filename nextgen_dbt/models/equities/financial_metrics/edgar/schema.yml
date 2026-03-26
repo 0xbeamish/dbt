@@ -87,19 +87,33 @@ models:
       Silver dedup layer: one authoritative value per business fact.
       Cross-filing dedup — latest filing wins (restatements).
       All facts preserved including non-numeric, nil, and OTHER periods.
-      Presentation context (role_uri, parent_concept, etc.) dropped here,
-      re-joined in gold via winning accession_number.
-      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+      statement_type in the grain allows the same fact to appear with different
+      display signs on different statements (e.g., negated on CF, positive on IS).
+      display_value is computed here from preferred_label_role.
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type).
 
     config:
       tags: ['nextgen_equities']
 
     columns:
       - name: unique_id
-        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type)
         tests:
           - unique
           - not_null
+      - name: display_value
+        description: >
+          Sign-adjusted numeric value for financial statement display.
+          Negated when preferred_label_role contains 'negated' (e.g., cash outflows
+          on the CF statement). Equals numeric_value when not negated.
+      - name: statement_type
+        description: >
+          Financial statement classification (income_statement, balance_sheet, cash_flow).
+          NULL for facts appearing only in disclosure/footnote roles.
+      - name: preferred_label_role
+        description: >
+          XBRL preferred label role URI from the presentation linkbase.
+          Determines display sign (negated roles) and label variant.
       - name: dimension_key
         description: Filing-independent dimension identity. MD5 hash of sorted axis=member pairs, or 'undimensioned' for facts without dimensions.
         tests:
@@ -216,14 +230,14 @@ models:
       Silver intermediate layer: reported facts + period derivations.
       Pure union of silver_facts_deduped, silver_derived_ytd, and silver_derived_q4.
       Consumed by silver_facts_final which adds cross-concept derivations (EPS).
-      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, statement_type).
 
     config:
       tags: ['nextgen_equities']
 
     columns:
       - name: unique_id
-        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type)
         tests:
           - unique
           - not_null
@@ -240,17 +254,24 @@ models:
       Silver final layer: all facts including cross-concept derivations.
       Union of silver_facts_q4_ytd + derived EPS + Artemis calculations.
       Single entry point for gold layer consumption.
-      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
+      display_value is the canonical sign-adjusted value for presentation.
+      One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, statement_type).
 
     config:
       tags: ['nextgen_equities']
 
     columns:
       - name: unique_id
-        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+        description: Unique row identifier (MD5 of cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type)
         tests:
           - unique
           - not_null
+      - name: display_value
+        description: >
+          Sign-adjusted numeric value for financial statement display.
+          For reported facts: negated when preferred_label_role contains 'negated'.
+          For derived facts: computed from display_value math on component periods.
+          For artemis calculations: equals numeric_value (synthetic metrics, never negated).
       - name: source
         description: Origin of the row — reported, derived_ytd, derived_q4, derived_eps, or derived_calc
         tests:

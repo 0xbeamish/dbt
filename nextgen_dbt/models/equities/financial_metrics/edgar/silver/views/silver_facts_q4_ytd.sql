@@ -21,7 +21,7 @@
     Downstream: silver_facts_final reads from this to add cross-concept
     derivations (EPS) before gold layer consumption.
 
-    Grain: one row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+    Grain: one row per (cik, concept, statement_type, fiscal_year, fiscal_period, currency, dimension_key)
 #}
 
 {% set cols %}
@@ -42,6 +42,7 @@
     terse_label,
     value,
     numeric_value,
+    display_value,
     unit_ref,
     decimals,
     is_numeric,
@@ -63,7 +64,9 @@
     source_file,
     ingested_at,
     is_unstable,
-    source
+    source,
+    statement_type,
+    preferred_label_role
 {% endset %}
 
 select {{ cols }} from {{ ref('silver_facts_deduped') }}

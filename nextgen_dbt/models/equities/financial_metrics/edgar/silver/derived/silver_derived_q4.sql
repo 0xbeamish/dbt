@@ -57,7 +57,7 @@ preferred as (
     select *
     from combined
     qualify row_number() over (
-        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end
+        partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
         order by case when accession_number not like 'DERIVED%' then 0 else 1 end
     ) = 1
 ),
@@ -78,7 +78,8 @@ triggered_groups as (
         fiscal_year,
         currency,
         dimension_key,
-        fiscal_year_end
+        fiscal_year_end,
+        statement_type
     from preferred
     where ingested_at > (
         select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
@@ -97,6 +98,7 @@ components as (
         and p.currency = g.currency
         and p.dimension_key = g.dimension_key
         and p.fiscal_year_end = g.fiscal_year_end
+        and equal_null(p.statement_type, g.statement_type)
     inner join statement_concepts sc
         on p.cik = sc.cik
         and p.concept = sc.concept
@@ -120,12 +122,17 @@ pivoted as (
         fiscal_year,
         currency,
         dimension_key,
+        statement_type,
 
         {# -- Values for derivation math -- #}
         max(case when fiscal_period = 'Q1' then numeric_value end) as q1_value,
+        max(case when fiscal_period = 'Q1' then display_value end) as q1_display,
         max(case when fiscal_period = 'Q2' then numeric_value end) as q2_value,
+        max(case when fiscal_period = 'Q2' then display_value end) as q2_display,
         max(case when fiscal_period = 'Q3' then numeric_value end) as q3_value,
+        max(case when fiscal_period = 'Q3' then display_value end) as q3_display,
         max(case when fiscal_period = 'FY' then numeric_value end) as fy_value,
+        max(case when fiscal_period = 'FY' then display_value end) as fy_display,
 
         {# -- Existence check: detect any Q4 row including xsi:nil facts (numeric_value is NULL for nil) -- #}
         max(case when fiscal_period = 'Q4' then 1 end) as q4_exists,
@@ -158,17 +165,19 @@ pivoted as (
         max(case when fiscal_period = 'Q3' then case when is_unstable then 1 else 0 end end) as q3_unstable,
         max(case when fiscal_period = 'FY' then case when is_unstable then 1 else 0 end end) as fy_unstable,
 
-        max(reference_tree_concept) as reference_tree_concept
+        max(reference_tree_concept) as reference_tree_concept,
+        max(preferred_label_role) as preferred_label_role
 
     from components
     where fiscal_period in ('Q1', 'Q2', 'Q3', 'Q4', 'FY')
-    group by cik, concept, concept_name, fiscal_year, currency, dimension_key, fiscal_year_end
+    group by cik, concept, concept_name, fiscal_year, currency, dimension_key, fiscal_year_end, statement_type
 ),
 
 {# -- Derive Q4 for flow class: FY - Q1 - Q2 - Q3 -- #}
 derive_flow as (
     select *,
         fy_value - q1_value - q2_value - q3_value as derived_value,
+        fy_display - q1_display - q2_display - q3_display as derived_display_value,
         'DERIVED:FY-Q1-Q2-Q3' as derived_accession_number,
         'flow' as derived_class
     from pivoted
@@ -192,6 +201,7 @@ derive_flow as (
 derive_waso as (
     select *,
         4 * fy_value - q1_value - q2_value - q3_value as derived_value,
+        4 * fy_display - q1_display - q2_display - q3_display as derived_display_value,
         'DERIVED:FY-Q1-Q2-Q3' as derived_accession_number,
         'waso' as derived_class
     from pivoted
@@ -215,6 +225,7 @@ derive_waso as (
 derive_point_in_time as (
     select *,
         fy_value as derived_value,
+        fy_display as derived_display_value,
         'DERIVED:FY_COPY' as derived_accession_number,
         'point_in_time' as derived_class
     from pivoted
@@ -243,7 +254,8 @@ final as (
             || 'Q4' || '|'
             || coalesce(currency, '') || '|'
             || coalesce(dimension_key, '') || '|'
-            || coalesce(fy_fiscal_year_end, '')
+            || coalesce(fy_fiscal_year_end, '') || '|'
+            || coalesce(statement_type, '')
         ) as unique_id,
 
         derived_accession_number as accession_number,
@@ -263,6 +275,7 @@ final as (
         fy_terse_label as terse_label,
         cast(derived_value as varchar) as value,
         derived_value as numeric_value,
+        derived_display_value as display_value,
         fy_unit_ref as unit_ref,
         fy_decimals as decimals,
         true as is_numeric,
@@ -299,6 +312,8 @@ final as (
         null::varchar as html_anchor_id,
         null::integer as source_line,
         null::varchar as source_file,
+        preferred_label_role,
+        statement_type,
         fy_ingested_at as ingested_at,
 
         {# -- Derived rows inherit worst-case instability from inputs.
@@ -309,7 +324,6 @@ final as (
             when derived_class = 'point_in_time' then false
             else (coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0)) > 0
         end as is_unstable,
-
         'derived_q4' as source
 
     from unioned

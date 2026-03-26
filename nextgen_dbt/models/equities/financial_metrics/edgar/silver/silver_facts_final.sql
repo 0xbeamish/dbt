@@ -17,7 +17,11 @@
 
     Single entry point for gold layer consumption.
 
-    Grain: one row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key)
+    display_value is computed upstream in silver_facts_deduped (for reported facts)
+    and derived via math on display_value in the derivation models. It arrives here
+    already sign-adjusted — no computation needed at this layer.
+
+    Grain: one row per (cik, concept, statement_type, fiscal_year, fiscal_period, currency, dimension_key)
 #}
 
 {% set cols %}
@@ -38,6 +42,7 @@
     terse_label,
     value,
     numeric_value,
+    display_value,
     unit_ref,
     decimals,
     is_numeric,
@@ -59,7 +64,9 @@
     source_file,
     ingested_at,
     is_unstable,
-    source
+    source,
+    statement_type,
+    preferred_label_role
 {% endset %}
 
 select {{ cols }} from {{ ref('silver_facts_q4_ytd') }}
