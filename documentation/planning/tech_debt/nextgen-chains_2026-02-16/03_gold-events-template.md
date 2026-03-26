@@ -1,4 +1,4 @@
-# PR 03: Gold Events Template Macro + Migration
+# PR 03: Gold Events Template Macro + Migration -- 📋 PENDING
 
 **Risk Level:** MEDIUM (modifies 22 production model files)
 **Estimated Effort:** Medium (3-4 hours)
@@ -6,6 +6,7 @@
 **Files Created:** 1 macro
 **Dependencies:** PR 02 (utility macros)
 **Blocks:** None (PR 08 ideally waits but touches different parts of files)
+**Status:** 📋 PENDING -- No `gold_evm_events` macro exists. Gold event models still use inline SQL.
 
 ---
 

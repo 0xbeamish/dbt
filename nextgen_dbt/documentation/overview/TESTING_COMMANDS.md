@@ -210,7 +210,7 @@ ORDER BY 1;
 dbt compile --select bronze_abstract_events --vars '{"test_mode": true}'
 
 # Check compiled SQL
-cat target/compiled/nextgen_dbt/models/chains/evm/abstract/goldsky/bronze/bronze_abstract_events.sql
+cat target/compiled/artemis_nextgen/models/chains/evm/abstract/goldsky/bronze/bronze_abstract_events.sql
 ```
 
 Look for the filter clause:

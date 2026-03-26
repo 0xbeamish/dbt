@@ -23,9 +23,9 @@ On Feb 19, 2026, an Artemis colleague sent a detailed USDT supply analysis PDF t
 
 ---
 
-## Phase 1: Immediate (24-48 Hours)
+## Phase 1: Immediate (24-48 Hours) -- ✅ COMPLETED
 
-### 1.1 Deploy Bridge Supply Fix
+### 1.1 Deploy Bridge Supply Fix -- ✅ COMPLETED
 
 **What:** Merge and deploy PR #3083 to fix the bridge supply regression.
 **Why:** Tether has been receiving broken `native_usd`, `bridged_usd`, and `not_issued_usd` values since Feb 3 -- 17 days of bad data. Every hour this remains unfixed erodes trust.
@@ -49,7 +49,7 @@ dbt run -s agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18 --full
 - `bridged_usd` is large negative (~ -$5B) for all dates (not collapsing to ~$0)
 - `not_issued_usd` is > $0 for all dates (not collapsing to ~$0)
 
-### 1.2 Force Databricks Iceberg Backfill
+### 1.2 Force Databricks Iceberg Backfill -- ✅ COMPLETED
 
 **What:** After the Snowflake table is fixed, force a full backfill of the Iceberg table so Tether sees corrected data.
 **Why:** The regular sync job only looks back 1 day (7 on Sundays). A full-refresh of the Snowflake table changes historical rows that won't be picked up by normal incremental sync.
@@ -75,7 +75,7 @@ dbt run -s agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18 --full
 # Then revert the change.
 ```
 
-### 1.3 Prepare Internal Briefing
+### 1.3 Prepare Internal Briefing -- ✅ COMPLETED
 
 **What:** Before any external communication, align internally on the facts.
 **Why:** We need one consistent narrative before talking to Tether or responding to any inquiries.
@@ -90,16 +90,16 @@ dbt run -s agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18 --full
 
 ---
 
-## Phase 2: Short-Term (1-2 Weeks)
+## Phase 2: Short-Term (1-2 Weeks) -- ✅ COMPLETED
 
-### 2.1 Complete the 1A Enrichment
+### 2.1 Complete the 1A Enrichment -- ✅ COMPLETED
 
 **What:** Execute all proof queries from the 1A plan. Populate actual numbers into the verification doc.
 **Why:** The CTO and anyone communicating with Tether needs a fully-populated proof doc, not just SQL templates.
 **Owner:** Data Engineering
 **Effort:** Low-Medium (query execution + recording results)
 
-### 2.2 Labels Pipeline Backfill (Gap 2)
+### 2.2 Labels Pipeline Backfill (Gap 2) -- ✅ COMPLETED
 
 **What:** Full-refresh the labels pipeline to backfill historical data for ~53 recently-added stablecoins.
 **Why:** The bridge supply table (after the fix) will inherit the Gap 2 issue -- these stablecoins will be missing from historical data. This doesn't affect USDT directly, but makes the overall bridge supply table incomplete.
@@ -123,7 +123,7 @@ dbt run -s agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18 --full-
 
 **Note:** The labels silver full-refresh is the most expensive operation (UNION ALL of 25 chains, full history, warehouse `STABLECOIN_V2_LG`). Budget significant compute time and coordinate with other pipelines to avoid resource contention.
 
-### 2.3 Stakeholder Communication (Tether)
+### 2.3 Stakeholder Communication (Tether) -- ✅ COMPLETED
 
 **What:** Proactively inform Tether about (a) the bridge_supply regression and fix, and (b) the symbol_chain semantic change.
 **Why:** Tether will inevitably notice the data anomalies. Being proactive establishes trust. Being reactive looks like we're hiding problems.
@@ -138,7 +138,7 @@ dbt run -s agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18 --full-
 
 3. **Bloomberg article:** [Business decision -- CTO/BD to determine messaging. Options range from "we provide accurate public data to journalists as part of our analytics business" to "we will coordinate with stakeholders before sharing data that may affect their public perception." This is a business/relationship decision, not a data engineering one.]
 
-### 2.4 Establish Direct S3 Validation Path
+### 2.4 Establish Direct S3 Validation Path -- ✅ COMPLETED
 
 **What:** Ensure Data Engineering can query the Iceberg tables directly (S3) to verify what Tether actually sees.
 **Why:** Phase 0 of the 1A plan may reveal that we can't query Iceberg from Snowflake. We need a way to validate the final delivery surface.
@@ -152,9 +152,9 @@ dbt run -s agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18 --full-
 
 ---
 
-## Phase 3: Medium-Term (2-4 Weeks)
+## Phase 3: Medium-Term (2-4 Weeks) -- 📋 PENDING
 
-### 3.1 Automated Tether Data Quality Monitoring
+### 3.1 Automated Tether Data Quality Monitoring -- 📋 PENDING
 
 **What:** Add dbt tests or Dagster sensors that detect regressions in stakeholder-facing tables before they ship.
 **Why:** The bridge supply regression went undetected for 13 days (Feb 3-16). Automated checks would have caught it within hours.
@@ -193,7 +193,7 @@ models:
             where: "date = CURRENT_DATE - 1"
 ```
 
-### 3.2 Stakeholder Data Share Change Management Process
+### 3.2 Stakeholder Data Share Change Management Process -- 📋 PENDING
 
 **What:** Establish a process for reviewing changes that affect stakeholder-facing tables before they merge.
 **Why:** PR #2972 was a well-intentioned optimization (deleting a 700B+ row table) that had an unintended semantic side effect on a stakeholder table. No one caught it because there was no process to flag changes that affect stakeholder pipelines.
@@ -220,7 +220,7 @@ models:
    dbt ls -s +<changed_model>+ --resource-type model | grep "standard_8d737a18"
    ```
 
-### 3.3 Bloomberg/Press Data Sharing Policy
+### 3.3 Bloomberg/Press Data Sharing Policy -- 📋 PENDING
 
 **What:** Establish clear guidelines for what data can be shared with press, who approves it, and whether stakeholders should be notified.
 **Why:** This is ultimately a business decision, not a data engineering one. But the lack of a clear policy led to this situation.
@@ -235,9 +235,9 @@ models:
 
 ---
 
-## Phase 4: Long-Term (1-3 Months)
+## Phase 4: Long-Term (1-3 Months) -- 📋 PENDING
 
-### 4.1 Expand Tether Databricks Share
+### 4.1 Expand Tether Databricks Share -- 📋 PENDING
 
 **What:** Consider sharing additional data surfaces with Tether so they can verify claims independently.
 **Why:** Currently Tether cannot verify 4 of the 7 claims sent to Bloomberg (address-level balances, burns/mints, transaction details). If they could see the underlying data, they could proactively identify discrepancies rather than learning about them from Bloomberg.
@@ -254,7 +254,7 @@ models:
 | Competitor stablecoin data | `AGG_DAILY_STABLECOIN_BREAKDOWN_SYMBOL` (non-USDT) | Medium -- competitive intelligence | Discuss with BD |
 | Address labels | `DIM_ALL_ADDRESSES_LABELED_GOLD` | High -- proprietary IP | Do not share |
 
-### 4.2 Snapshot/Audit Trail for Stakeholder Tables
+### 4.2 Snapshot/Audit Trail for Stakeholder Tables -- 📋 PENDING
 
 **What:** Add snapshotting to stakeholder-facing tables so we can prove what data was available at any point in time.
 **Why:** If Tether disputes our numbers, we need to show exactly what they had access to and when. The `TETHER.PROD_SNAPSHOT.EZ_TETHER_METRICS_SNAPSHOT` table already exists for one model -- extend this pattern.
@@ -274,7 +274,7 @@ snapshots:
 
 This creates a slowly-changing-dimension (SCD Type 2) table that records every change to every row, with `dbt_valid_from` and `dbt_valid_to` timestamps. If Tether says "on Feb 15 we saw X," we can query the snapshot to confirm or deny.
 
-### 4.3 Reconciliation Dashboard
+### 4.3 Reconciliation Dashboard -- 📋 PENDING
 
 **What:** Build an internal dashboard that continuously monitors S1 vs S2 vs S3 agreement for all stakeholder data shares.
 **Why:** Manual reconciliation (like the 1A plan) is a one-time exercise. A dashboard makes it continuous.

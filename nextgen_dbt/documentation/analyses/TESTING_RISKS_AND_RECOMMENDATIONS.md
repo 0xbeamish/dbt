@@ -30,7 +30,7 @@
 - **Bronze vs upstream** (Flipside chains)
 - **Gold vs Bronze/Silver**
 
-There are **178 total `equal_rowcount` tests** across 51 schema files and all 21 chains.
+There are **~60 `equal_rowcount` tests** across 28 schema files and all **28 chains** (was 178 tests across 21 chains when this analysis was written; many have been removed or consolidated).
 
 ### The Problem
 
@@ -141,7 +141,7 @@ Clean these up as part of routine maintenance. Either remove the test blocks ent
 
 ### What It Is
 
-The `compare_to_legacy` custom test macro compares Gold models against legacy `fact_*` tables in `PC_DBT_DB.PROD`. It validates that nextgen migration produces equivalent data. There are **33 `compare_to_legacy` tests** across 15 chains.
+The `compare_to_legacy` custom test macro compares Gold models against legacy `fact_*` tables in `PC_DBT_DB.PROD`. It validates that nextgen migration produces equivalent data. There are **~60 `compare_to_legacy` tests** across **27 chains** (was 33 across 15 when originally written; has grown as more chains were migrated).
 
 ### How It Works
 
@@ -158,7 +158,7 @@ These tests depend on legacy tables continuing to exist and receive fresh data. 
 
 ### Chains with `compare_to_legacy` Tests
 
-abstract, berachain, codex, ethereum, gnosis, hyperevm, ink, kaia, plasma, plume, polygon, sei, story, unichain, worldchain
+abstract, arbitrum, avalanche, base, berachain, bsc, celo, codex, ethereum, gnosis, hyperevm, ink, kaia, linea, monad, optimism, plasma, plume, polygon, sei, soneium, sonic, story, tron, unichain, worldchain, zksync
 
 ### Recommendation
 
@@ -206,7 +206,7 @@ Evaluate which tests should be `warn` vs `error`:
 ### `timestamp_range_match`
 
 - **Location:** `macros/tests/test_timestamp_range_match.sql`
-- **Usage:** 190 occurrences across 34 schema files (Bronze and Silver layers)
+- **Usage:** ~232 occurrences across ~42 schema files (Bronze and Silver layers; increased from 190 as chains were added)
 - **Purpose:** Validates that downstream has the same or wider timestamp range than upstream. Catches gaps in data coverage between medallion layers.
 - **Risk Level:** Low. Lightweight test (compares MIN/MAX timestamps, not full scans).
 - **Assessment:** Valuable. Keep as-is.
@@ -214,7 +214,7 @@ Evaluate which tests should be `warn` vs `error`:
 ### `compare_to_legacy`
 
 - **Location:** `macros/tests/test_compare_to_legacy.sql`
-- **Usage:** 33 occurrences across 15 Gold schema files
+- **Usage:** ~60 occurrences across 27 Gold schema files (increased from 33 across 15 as more chains were migrated)
 - **Purpose:** Migration validation — compares Gold models against legacy `fact_*` tables.
 - **Risk Level:** Medium. Will break when legacy tables are decommissioned.
 - **Assessment:** Temporary. Remove per-chain as migration is validated and legacy decommissioned.
@@ -222,7 +222,7 @@ Evaluate which tests should be `warn` vs `error`:
 ### `dbt_utils.equal_rowcount`
 
 - **Location:** dbt-utils package (external)
-- **Usage:** 178 occurrences across 51 schema files (all layers)
+- **Usage:** ~60 occurrences across 28 schema files (reduced from 178 across 51; many redundant tests removed per PR #3194)
 - **Purpose:** Validates row count parity between layers.
 - **Risk Level:** High on large tables (traces). Low on small tables (blocks).
 - **Assessment:** Downgrade to `warn` severity for traces on chains with >1B rows.
@@ -233,9 +233,9 @@ Evaluate which tests should be `warn` vs `error`:
 
 | Test Type | Layer | Count | Status |
 |-----------|-------|-------|--------|
-| `equal_rowcount` | Bronze, Gold | 178 | Active |
-| `timestamp_range_match` | Bronze, Silver | 190 | Active |
-| `compare_to_legacy` | Gold | 33 | Active (temporary) |
+| `equal_rowcount` | Bronze, Gold | ~60 | Active (reduced from 178) |
+| `timestamp_range_match` | Bronze, Silver | ~232 | Active (increased from 190) |
+| `compare_to_legacy` | Gold | ~60 | Active (temporary; increased from 33 as chains were added) |
 | `unique_combination_of_columns` | RAW | 0 | Removed in PR #3194 (was 53) |
 | `unique` / `unique_combination_of_columns` | Silver | 0 | Removed in PR #3194 (was 17) |
 | `recency` | Silver (disabled models) | ~9 | Dead code |

@@ -2,9 +2,25 @@
 
 **Date:** 2026-02-02
 **Author:** Claude Code
-**Purpose:** Analyze how data flows through the token transfers pipeline, identify gaps in incremental processing for new chains/events, and recommend improvements to ensure data integrity.
+**Status:** **LARGELY OBSOLETE** -- The 3-tier pipeline has been consolidated and the filtering gaps described here have been fixed. See notes below.
 
 **Target Audience:** Junior engineers who will implement changes. This document explains concepts in detail with concrete examples.
+
+---
+
+> **IMPORTANT UPDATE (2026-03):** The architecture described in this document has changed significantly:
+>
+> 1. **Pipeline consolidation:** The three-model pipeline (`fact_evm_standardized_token_transfers` / `fact_evm_classified_token_transfers` / `fact_evm_enriched_token_transfers`) has been **replaced by a single model**: `fact_evm_token_transfers.sql`. Dimensional enrichment (classification, labels) is pushed to views (`vw_evm_token_transfers_enriched`, `vw_evm_token_transfers_labeled`, `vw_evm_token_transfers_asof`).
+>
+> 2. **New chain detection:** `fact_evm_token_transfers` now calls `build_chain_contract_date_cte_filter()` with `detect_new_chains=true`, which performs compile-time target inspection and automatically triggers full historical loads for new chains.
+>
+> 3. **New event detection:** The model uses `gold_events_metadata` with `effective_start_ts` and `int_metadata_recency` watermarks to detect new token transfer event types at compile time, similar to `fact_evm_decoded_events`.
+>
+> 4. **Incremental strategy:** Uses `delete+insert` (not merge) with `unique_key=["artemis_chain_id", "block_date"]`.
+>
+> 5. **Force variables:** Uses `fully_backfill_chains`, `fully_backfill_events`, and `fully_backfill_contracts` (not the old `force_full_chains`/`force_full_events`/`force_full_tokens` names used in this document's original recommendations).
+>
+> The analysis below is preserved for historical context but the gaps it identifies have been addressed.
 
 ---
 
@@ -24,24 +40,20 @@
 
 ## Executive Summary
 
-### The Problem
+### ~~The Problem~~ (RESOLVED)
 
-The token transfers pipeline (`standardized` → `classified` → `enriched`) uses **simple lookback filtering** that only processes recent data (default: 3 days). Unlike the upstream `fact_evm_decoded_events` model which has sophisticated **runtime filter adaptation** to detect new chains/events and trigger full historical loads, the token transfers pipeline has no such mechanism.
+~~The token transfers pipeline (`standardized` → `classified` → `enriched`) uses **simple lookback filtering** that only processes recent data (default: 3 days).~~ The pipeline has been consolidated into a single `fact_evm_token_transfers` model that uses `build_chain_contract_date_cte_filter()` with compile-time new chain/event detection, matching the pattern of `fact_evm_decoded_events`.
 
-**Impact:** When a new chain or new transfer event type is added, `decoded_events` correctly loads all historical data, but the token transfers pipeline only processes the last 3 days. Historical transfer data is missed.
-
-### Key Findings
+### Key Findings (as of original analysis -- now outdated)
 
 | Component | New Chain Handling | New Event Handling | Dimension Update Handling |
 |-----------|-------------------|-------------------|--------------------------|
 | `fact_evm_decoded_events` | ✅ Full historical load | ✅ Full historical load | ✅ Hash-based detection |
-| `fact_evm_standardized_token_transfers` | ❌ Lookback only | ❌ Lookback only | N/A (no dimensions) |
-| `fact_evm_classified_token_transfers` | ❌ Lookback only | ❌ Lookback only | ❌ Lookback only |
-| `fact_evm_enriched_token_transfers` | ❌ Lookback only | ❌ Lookback only | ❌ Lookback only |
+| `fact_evm_token_transfers` (consolidated) | ✅ Full historical load | ✅ Metadata recency detection | ✅ Pushed to views |
 
-### Recommendation
+### ~~Recommendation~~ (IMPLEMENTED)
 
-Implement **registry-based runtime filter adaptation** for the token transfers pipeline, similar to `decoded_events`, to ensure new chains and events automatically trigger full historical processing.
+Registry-based runtime filter adaptation has been implemented for the consolidated token transfers model.
 
 ---
 
@@ -278,7 +290,7 @@ dbt run --select fact_evm_standardized_token_transfers \
 
 **Setup:**
 - USDT uses non-standard `Issue` and `Redeem` events instead of `Transfer` for mints/burns
-- These events are added to `dim_events_silver` on February 1st, 2026
+- These events are added to `gold_events_metadata` on February 1st, 2026
 - Historical Issue/Redeem events exist going back to 2019
 
 **What happens:**
@@ -351,7 +363,7 @@ Even though `decoded_events` has the full historical Issue/Redeem data with `is_
 ### Scenario 5: Upstream Hash Changes (Dimension Update in decoded_events)
 
 **Setup:**
-- `dim_events_silver` is updated with corrected ABI for an event
+- `gold_events_metadata` is updated with corrected ABI for an event
 - This changes the `event_info` field in `decoded_events`
 - The hash changes: `source_row_hash` in decoded_events is different
 
@@ -398,8 +410,8 @@ Even though `decoded_events` has the full historical Issue/Redeem data with `is_
 | Lookback filtering | ✅ Yes | ✅ Yes |
 | New chain detection | ✅ Registry-based | ❌ None |
 | New event detection | ✅ Registry-based | ❌ None |
-| Force full chain var | ✅ `force_full_chains` | ❌ None |
-| Force full event var | ✅ `force_full_events` | ❌ None |
+| Force full chain var | ✅ `fully_backfill_chains` | ❌ None |
+| Force full event var | ✅ `fully_backfill_events` | ❌ None |
 | Post-hook registry update | ✅ Yes | ❌ None |
 | Hash-based change detection | ✅ Yes | ✅ Yes |
 
@@ -496,17 +508,17 @@ Since `decoded_events` already maintains `int_evm_chain_event_registry`, we coul
 **Implementation:**
 ```sql
 -- In dbt_project.yml or at runtime
-{% set force_full_chains = var('force_full_chains', []) %}
-{% set force_full_tokens = var('force_full_tokens', []) %}  -- New: force by contract_address
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set fully_backfill_contracts = var('fully_backfill_contracts', []) %}  -- New: force by contract_address
 
 -- In WHERE clause
 WHERE
     block_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
-    {% if force_full_chains|length > 0 %}
-    OR artemis_chain_id IN ({{ force_full_chains | join(', ') }})
+    {% if fully_backfill_chains|length > 0 %}
+    OR artemis_chain_id IN ({{ fully_backfill_chains | join(', ') }})
     {% endif %}
-    {% if force_full_tokens|length > 0 %}
-    OR contract_address IN ({{ force_full_tokens | join(', ') }})
+    {% if fully_backfill_contracts|length > 0 %}
+    OR contract_address IN ({{ fully_backfill_contracts | join(', ') }})
     {% endif %}
 ```
 
@@ -514,11 +526,11 @@ WHERE
 ```bash
 # Force full reprocess for specific chain
 dbt run --select fact_evm_standardized_token_transfers \
-        --vars '{"force_full_chains": ["newchain"]}'
+        --vars '{"fully_backfill_chains": ["newchain"]}'
 
 # Force full reprocess for specific token
 dbt run --select fact_evm_standardized_token_transfers \
-        --vars '{"force_full_tokens": ["0x123..."]}'
+        --vars '{"fully_backfill_contracts": ["0x123..."]}'
 ```
 
 ---
@@ -592,18 +604,29 @@ dbt run --select fact_evm_classified_token_transfers \
 
 ## Appendix: Code References
 
-### Key Files
+### Key Files (Updated)
 
-| File | Purpose | Key Lines |
-|------|---------|-----------|
-| `models/core/evm/fact_evm_standardized_token_transfers.sql` | Tier 1: Standardization | 101-104 (filter), 146-154 (hash) |
-| `models/core/evm/fact_evm_classified_token_transfers.sql` | Tier 2: Classification | 54-56 (filter), 72-76 (dimension join) |
-| `models/core/evm/fact_evm_enriched_token_transfers.sql` | Tier 3: Pricing | 51-53 (filter), 153-157 (pricing join) |
-| `models/core/evm/fact_evm_decoded_events.sql` | Upstream (has runtime adaptation) | 65-93 (registry CTEs), 162-180 (load_classification) |
-| `macros/incremental/build_date_cte_filter.sql` | Simple lookback filter | 41-45 (filter logic) |
-| `macros/incremental/build_chain_event_date_cte_filter.sql` | Adaptive filter (decoded_events) | 56-67 (filter logic with force vars) |
-| `models/registries/int_evm_chain_event_registry.sql` | Chain/event registry | Full file |
-| `macros/registries/update_evm_chain_event_registry.sql` | Post-hook for registry | Full file |
+| File | Purpose | Notes |
+|------|---------|-------|
+| `models/core/evm/fact_evm_token_transfers.sql` | **Consolidated** token transfers (extraction + pricing) | Replaces standardized/classified/enriched |
+| `models/core/evm/vw_evm_token_transfers_enriched.sql` | View: events_metadata + protocol_contracts enrichment | Dimensional enrichment pushed to view |
+| `models/core/evm/vw_evm_token_transfers_labeled.sql` | View: address label enrichment | Scaffolded, dim not yet built |
+| `models/core/evm/vw_evm_token_transfers_asof.sql` | View: SCD2 temporal labels | Point-in-time enrichment |
+| `models/core/evm/fact_evm_decoded_events.sql` | Upstream (compile-time + model-level detection) | Uses `gold_events_metadata` + `int_metadata_recency` |
+| `macros/incremental/build_chain_contract_date_cte_filter.sql` | Token transfers CTE filter | Extended version with `fully_backfill_contracts` |
+| `macros/incremental/build_chain_event_date_cte_filter.sql` | Decoded events CTE filter with `detect_new_chains`/`detect_new_events` | Compile-time detection |
+| `models/registries/int_metadata_recency.sql` | Generalized metadata recency registry | Replaced `int_evm_chain_event_registry` |
+| `macros/registries/update_metadata_recency.sql` | Post-hook for metadata recency | Replaced `update_evm_chain_event_registry` |
+
+### Files That No Longer Exist
+
+| Old File | Replaced By |
+|----------|-------------|
+| `fact_evm_standardized_token_transfers.sql` | `fact_evm_token_transfers.sql` |
+| `fact_evm_classified_token_transfers.sql` | `vw_evm_token_transfers_enriched.sql` (view) |
+| `fact_evm_enriched_token_transfers.sql` | `fact_evm_token_transfers.sql` (pricing) + `vw_evm_token_transfers_enriched.sql` (classification) |
+| `int_evm_chain_event_registry.sql` | `int_metadata_recency.sql` |
+| `update_evm_chain_event_registry.sql` | `update_metadata_recency.sql` |
 
 ### Existing Patterns to Reuse
 
@@ -625,18 +648,18 @@ where ec.artemis_chain_id is null  -- New chain: full load
 
 **From decoded_events - Force variables pattern:**
 ```sql
-{% set force_full_chains = var('force_full_chains', []) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 
 -- In WHERE:
-{% if force_full_chains|length > 0 %}
-OR chain IN ({{ "'" ~ (force_full_chains | join("', '")) ~ "'" }})
+{% if fully_backfill_chains|length > 0 %}
+OR chain IN ({{ "'" ~ (fully_backfill_chains | join("', '")) ~ "'" }})
 {% endif %}
 ```
 
 ### Related Documentation
 
 - `documentation/analyses/decoded_events/scenario_analysis_runtime_filter_adaptation.md` - Detailed scenarios for decoded_events
-- `documentation/analyses/transfers/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md` - Overall pipeline architecture
+- `documentation/archive/analyses/transfers/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md` - Overall pipeline architecture (archived)
 - `documentation/analyses/future_incremental_enhancement_ideas.md` - Late-arriving data handling
 
 ---

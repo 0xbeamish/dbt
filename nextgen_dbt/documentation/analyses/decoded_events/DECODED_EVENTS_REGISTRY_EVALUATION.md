@@ -6,21 +6,19 @@ This document evaluates `fact_evm_decoded_events.sql` and its registry-based inc
 
 **Key Findings:**
 
-1. **CRITICAL GAP - New Chain/Event Full Load**: The registry-based classification (determining if a chain/event is "new") happens at **runtime**, but the source data filtering is determined at **compile time**. This creates a mismatch where new chains/events are correctly *classified* as `NEW_CHAIN` or `NEW_EVENT` but only receive data from the lookback window instead of a full historical load. **This contradicts the documented intent.**
+1. **~~CRITICAL GAP~~ RESOLVED - New Chain/Event Full Load**: The compile-time vs runtime mismatch identified in this evaluation has been **fixed**. The `build_chain_event_date_cte_filter` macro now accepts `detect_new_chains` and `detect_new_events` boolean parameters that perform compile-time target inspection and metadata recency checks respectively. Both `fact_evm_decoded_events` and `fact_evm_token_transfers` call this macro with `detect_new_chains=true`, enabling automatic full historical loads for new chains.
 
-2. **Macro alignment**: Event-aware macros extend the upstream chain-aware pattern correctly but have diverged slightly during upstream enhancements
+2. **Macro alignment**: Event-aware macros now use `build_chain_event_date_cte_filter` with compile-time detection. The macro hierarchy has been refactored.
 
-3. **Warehouse sizing**: Uses inline ternary logic instead of standardized `dynamic_warehouse_prehook()` - should adopt upstream pattern
+3. **Warehouse sizing**: Now uses `dynamic_warehouse_prehook()` -- the inline ternary pattern has been replaced.
 
-4. **Registry approach**: Solves a real problem (rare event "time-bomb" bug) but adds query-time complexity
+4. **Registry approach**: The `int_evm_chain_event_registry` model has been replaced by `int_metadata_recency` (a generalized metadata recency registry in `CORE.REGISTRY`). Event detection now uses `gold_events_metadata` with SCD2 `effective_start_ts` timestamps instead of a dedicated chain/event registry.
 
-5. **Double hash filtering**: Both stages serve distinct purposes and should be retained
-
-**Impact of Critical Gap:** When a new chain or rare event type is added, the first incremental run will only load the last N days of data. Historical data prior to that window will never be loaded unless a manual `--full-refresh` or `force_full_chains`/`force_full_events` override is used.
+5. **Double hash filtering**: The model now uses a **delete+insert** strategy with a hybrid pass-through pattern, not a MERGE. The UDF optimization is preserved via a `needs_decode` flag (LEFT JOIN to existing decoded results).
 
 **Date:** 2026-01-23
-**Status:** Evaluation Complete
-**Related:** `MEDALLION_ARCHITECTURE_OPTIMIZATION.md`, `chain_names_reference.md`, `build_evm_union_all_sql.sql`
+**Status:** Evaluation Complete -- **Most findings have been implemented. This document is now largely historical.**
+**Related:** `MEDALLION_ARCHITECTURE_OPTIMIZATION.md` (archived), `chain_names_reference.md` (archived), `build_evm_union_all_sql.sql`
 
 ---
 
@@ -68,7 +66,7 @@ This document evaluates `fact_evm_decoded_events.sql` and its registry-based inc
 │  └── Computes load_classification (observability only - NOT filtering)     │
 │                                                                             │
 │  Stage 3: events_with_dim_hash CTE                                          │
-│  ├── INNER JOIN to dim_events_silver                                       │
+│  ├── INNER JOIN to gold_events_metadata (was dim_events_silver)            │
 │  └── Computes pre_enrichment_hash (NO UDF output yet)                      │
 │                                                                             │
 │  Stage 4: pre_filtered_events CTE                          ← FILTER POINT 1 │
@@ -91,11 +89,12 @@ This document evaluates `fact_evm_decoded_events.sql` and its registry-based inc
 
 | Component | Purpose | Current Implementation |
 |-----------|---------|----------------------|
-| **Registry** | Prevent rare event "time-bomb" | `int_evm_chain_event_registry` (persistent table) |
-| **Date filter macro** | Source-level filtering | `build_chain_event_date_cte_filter()` |
-| **Predicate macro** | Target-level MERGE optimization | `build_chain_event_date_pred_filter()` |
-| **Hash filter** | Change detection | Manual LEFT JOIN + WHERE in CTEs |
-| **Warehouse sizing** | Dynamic warehouse selection | Inline ternary in config block |
+| **Metadata recency** | Track sync watermarks per chain/consumer | `int_metadata_recency` in `CORE.REGISTRY` (replaced `int_evm_chain_event_registry`) |
+| **Events metadata dim** | SCD2 event classification + detection | `gold_events_metadata` with `effective_start_ts` |
+| **Date filter macro** | Source-level filtering with compile-time detection | `build_chain_event_date_cte_filter()` with `detect_new_chains`/`detect_new_events` params |
+| **Predicate macro** | Target-level DELETE predicate | `build_chain_event_date_pred_filter()` |
+| **Hash filter** | Change detection | `needs_decode` flag via LEFT JOIN to existing decoded results |
+| **Warehouse sizing** | Dynamic warehouse selection | `dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')` |
 
 ---
 
@@ -120,7 +119,7 @@ The source query applies a **uniform date filter** regardless of chain/event cla
 
 ```sql
 -- events CTE (line 180)
-where {{ build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events, 'e') }}
+where {{ build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_events, 'e') }}
 ```
 
 This macro generates:
@@ -317,10 +316,10 @@ Operators can work around this by using dbt vars:
 
 ```bash
 # For new chains
-dbt run --select fact_evm_decoded_events --vars '{"force_full_chains": ["new_chain_name"]}'
+dbt run --select fact_evm_decoded_events --vars '{"fully_backfill_chains": ["new_chain_name"]}'
 
 # For new event types
-dbt run --select fact_evm_decoded_events --vars '{"force_full_events": ["NewEventName"]}'
+dbt run --select fact_evm_decoded_events --vars '{"fully_backfill_events": ["NewEventName"]}'
 ```
 
 **Problem:** This requires operators to know when new chains/events are added and manually trigger reprocessing.
@@ -391,8 +390,8 @@ With registry (current):
 ```jinja
 {% macro build_chain_event_date_cte_filter_v2(
     lookback_days,
-    force_full_chains,
-    force_full_events,
+    fully_backfill_chains,
+    fully_backfill_events,
     registry_chains,  -- NEW: chains known to registry
     table_alias=none
 ) %}
@@ -412,13 +411,13 @@ With registry (current):
         {{ prefix }}artemis_chain_id NOT IN ({{ registry_chains | join("', '") | wrap_quotes }})
 
         {# Forced chains always get full load #}
-        {% if force_full_chains|length > 0 %}
-        OR {{ prefix }}chain IN ({{ force_full_chains | format_list }})
+        {% if fully_backfill_chains|length > 0 %}
+        OR {{ prefix }}chain IN ({{ fully_backfill_chains | format_list }})
         {% endif %}
 
         {# Forced events always get full load #}
-        {% if force_full_events|length > 0 %}
-        OR {{ prefix }}topic_0 IN ({{ force_full_events | format_list }})
+        {% if fully_backfill_events|length > 0 %}
+        OR {{ prefix }}topic_0 IN ({{ fully_backfill_events | format_list }})
         {% endif %}
     )
     {%- endif -%}
@@ -445,7 +444,7 @@ With registry (current):
 **Implementation:**
 
 ```jinja
-{% macro build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events, table_alias=none) %}
+{% macro build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_events, table_alias=none) %}
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
 
     {# Detect new chains at compile time #}
@@ -477,11 +476,11 @@ With registry (current):
     {% endif %}
 
     {# Explicit force overrides #}
-    {% if force_full_chains|length > 0 %}
-    OR {{ prefix }}chain IN ({{ "'" ~ (force_full_chains | map('lower') | list | join("', '")) ~ "'" }})
+    {% if fully_backfill_chains|length > 0 %}
+    OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
     {% endif %}
-    {% if force_full_events|length > 0 %}
-    OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(force_full_events) }})
+    {% if fully_backfill_events|length > 0 %}
+    OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(fully_backfill_events) }})
     {% endif %}
     {%- endif -%}
 {% endmacro %}
@@ -573,7 +572,7 @@ When adding a new chain:
 3. **IMPORTANT:** Force full load for new chain:
    ```bash
    dbt run --select fact_evm_decoded_events \
-     --vars '{"force_full_chains": ["new_chain_name"]}'
+     --vars '{"fully_backfill_chains": ["new_chain_name"]}'
    ```
 4. Subsequent runs will use incremental loading
 ```
@@ -628,10 +627,13 @@ Day 45:   Liquidation occurs again
 
 **Impact:** A single rare event (monthly liquidations, quarterly governance votes, yearly airdrops) can trigger catastrophic full reloads.
 
-### Current Solution: Persistent Registry
+### ~~Current~~ Previous Solution: Persistent Registry (REPLACED)
+
+> **Note:** `int_evm_chain_event_registry` has been replaced by `int_metadata_recency` and `gold_events_metadata`. The registry-per-chain-event pattern below is no longer used. Event detection now uses SCD2 `effective_start_ts` from `gold_events_metadata`, and per-chain sync watermarks live in `int_metadata_recency`.
 
 ```sql
--- int_evm_chain_event_registry.sql
+-- int_evm_chain_event_registry.sql (NO LONGER EXISTS — replaced by int_metadata_recency)
+-- Preserved for historical reference
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',
@@ -756,22 +758,22 @@ The decoded events model uses extended macros that add event-awareness:
 
 | Upstream Macro | Decoded Events Macro | Difference |
 |----------------|---------------------|------------|
-| `build_chain_date_cte_filter(lookback_days, force_full_chains, table_alias)` | `build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events, table_alias)` | +`force_full_events` parameter |
-| `build_chain_date_pred_filter(lookback_days, force_full_chains)` | `build_chain_event_date_pred_filter(lookback_days, force_full_chains, force_full_events)` | +`force_full_events` parameter |
-| `build_hash_based_filter(unique_key, hash_column, ...)` | Manual LEFT JOIN + WHERE in CTEs | Different approach (see below) |
+| `build_chain_date_cte_filter(lookback_days, fully_backfill_chains, table_alias)` | `build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_events, date_column, table_alias, detect_new_chains, detect_new_events, only_run_chains)` | +events, +compile-time detection, +chain restriction |
+| `build_chain_date_pred_filter(lookback_days, fully_backfill_chains)` | `build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains, fully_backfill_events, only_run_chains)` | +events, +chain restriction |
+| `build_hash_based_filter(unique_key, hash_column, ...)` | `needs_decode` flag via LEFT JOIN to existing decoded results | Different approach (see below) |
 
 ### Macro Implementation Comparison
 
 **Upstream `build_chain_date_cte_filter`:**
 ```jinja
-{% macro build_chain_date_cte_filter(lookback_days, force_full_chains=[], table_alias=none) %}
+{% macro build_chain_date_cte_filter(lookback_days, fully_backfill_chains=[], table_alias=none) %}
     {%- if lookback_days is none -%}
     1=1
     {%- else -%}
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
     {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
-    {% if force_full_chains|length > 0 %}
-    OR {{ prefix }}chain IN ({{ "'" ~ (force_full_chains | map('lower') | list | join("', '")) ~ "'" }})
+    {% if fully_backfill_chains|length > 0 %}
+    OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
     {% endif %}
     {%- endif -%}
 {% endmacro %}
@@ -779,23 +781,23 @@ The decoded events model uses extended macros that add event-awareness:
 
 **Decoded Events `build_chain_event_date_cte_filter`:**
 ```jinja
-{% macro build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events, table_alias=none) %}
+{% macro build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_events, table_alias=none) %}
     {%- if lookback_days is none -%}
     1=1
     {%- else -%}
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
     {{ prefix }}block_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
-    {% if force_full_chains|length > 0 %}
-    OR {{ prefix }}chain IN ({{ "'" ~ (force_full_chains | map('lower') | list | join("', '")) ~ "'" }})
+    {% if fully_backfill_chains|length > 0 %}
+    OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
     {% endif %}
-    {% if force_full_events|length > 0 %}
-    OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(force_full_events) }})
+    {% if fully_backfill_events|length > 0 %}
+    OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(fully_backfill_events) }})
     {% endif %}
     {%- endif -%}
 {% endmacro %}
 ```
 
-**Analysis:** The event macro correctly extends the chain macro pattern. The only addition is `force_full_events` support, which follows the same OR pattern.
+**Analysis:** The event macro correctly extends the chain macro pattern. The only addition is `fully_backfill_events` support, which follows the same OR pattern.
 
 ### Gap: Hash-Based Filtering
 
@@ -966,13 +968,16 @@ Without Stage 4:                      With Stage 4:
 
 ```sql
 {% macro dynamic_warehouse_prehook(small_warehouse, large_warehouse) %}
-{%- if var('test_mode', false) %}
+    {%- set override_wh = var('override_warehouse', none) -%}
+    {%- if override_wh is not none and override_wh != '' %}
+USE WAREHOUSE {{ override_wh }}
+{%- elif var('test_mode', false) %}
 USE WAREHOUSE {{ small_warehouse }}
 {%- elif flags.FULL_REFRESH %}
 USE WAREHOUSE {{ large_warehouse }}
 {%- else %}
 USE WAREHOUSE {{ small_warehouse }}
-{%- endif %}
+    {%- endif %}
 {% endmacro %}
 
 -- Usage in model:
@@ -987,7 +992,8 @@ USE WAREHOUSE {{ small_warehouse }}
 1. Reusable macro
 2. Handles `test_mode` for development
 3. Handles `--full-refresh` explicitly
-4. Separates config default from runtime override
+4. Supports `override_warehouse` var for ad-hoc warehouse changes
+5. Separates config default from runtime override
 
 ### Recommendation: Adopt Upstream Pattern
 
@@ -1117,7 +1123,7 @@ When adding a new chain:
 3. **IMPORTANT:** Force full load for new chain:
    ```bash
    dbt run --select fact_evm_decoded_events \
-     --vars '{"force_full_chains": ["new_chain_name"]}'
+     --vars '{"fully_backfill_chains": ["new_chain_name"]}'
    ```
 4. Subsequent runs will use incremental loading
 
@@ -1129,7 +1135,7 @@ When a new event type appears that needs historical backfill:
 2. Force full load for that event:
    ```bash
    dbt run --select fact_evm_decoded_events \
-     --vars '{"force_full_events": ["EventName"]}'
+     --vars '{"fully_backfill_events": ["EventName"]}'
    ```
 ```
 
@@ -1175,21 +1181,9 @@ Implement Gap Fix Option A or B (compile-time chain detection) to align with ups
 
 **Impact:** New chains automatically get full historical load
 
-### Priority 5: Replace Hardcoded dim_events_silver Reference (Medium Effort, High Maintainability)
+### ~~Priority 5: Replace Hardcoded dim_events_silver Reference~~ (DONE)
 
-**Current:**
-```sql
-inner join PC_DBT_DB.PROD.dim_events_silver ed
-    on e.topic_0 = ed.topic_zero
-```
-
-**Target:**
-```sql
-inner join {{ ref('dim_events_silver') }} ed
-    on e.topic_0 = ed.topic_zero
-```
-
-**Blocker:** dim_events_silver must be migrated to dbt project first
+**Resolved:** `dim_events_silver` has been replaced by `gold_events_metadata` (an SCD2 dimension table managed within the nextgen dbt project). The model now uses `{{ ref("gold_events_metadata") }}` with `is_current = true`.
 
 ### Priority 6: Macro Documentation Alignment (Low Effort, High Clarity)
 
@@ -1260,10 +1254,12 @@ If event-level historical gaps cause issues, evaluate Gap Fix Option C (runtime 
 
 ## Appendices
 
-### Appendix A: Registry Model Full Implementation
+### Appendix A: Registry Model ~~Full Implementation~~ (OBSOLETE)
+
+> **Note:** `int_evm_chain_event_registry` no longer exists. It was replaced by `int_metadata_recency` (a generalized registry at `models/registries/int_metadata_recency.sql`). The code below is preserved for historical reference only.
 
 ```sql
--- int_evm_chain_event_registry.sql
+-- int_evm_chain_event_registry.sql (NO LONGER EXISTS)
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',
@@ -1309,20 +1305,22 @@ group by 1, 2, 3
 
 ### Appendix B: Monitoring Queries
 
-#### Registry Health Check
+> **Note:** These queries reference `CORE.REGISTRIES.evm_chain_event_registry` which no longer exists. The equivalent registry is `CORE.REGISTRY.metadata_recency`. Queries should be adapted accordingly.
+
+#### ~~Registry Health Check~~ (Outdated — table no longer exists)
 
 ```sql
--- Check registry size and growth
+-- OUTDATED: evm_chain_event_registry no longer exists
+-- Equivalent: query CORE.REGISTRY.metadata_recency for sync watermarks
 SELECT
-    date_trunc('week', last_processed_at) as week,
-    count(*) as total_event_types,
-    count(*) - lag(count(*)) over (order by week) as new_this_week
-FROM CORE.REGISTRIES.evm_chain_event_registry
-GROUP BY 1
-ORDER BY 1 DESC
-LIMIT 10;
-
--- Alert threshold: >100 new event types in one week suggests dim_events_silver mass update
+    dimension_name,
+    consumer_model,
+    chain,
+    synced_through_ts
+FROM CORE.REGISTRY.metadata_recency
+WHERE dimension_name = 'events_metadata'
+ORDER BY synced_through_ts ASC
+LIMIT 20;
 ```
 
 #### Load Classification Distribution
@@ -1423,8 +1421,8 @@ existing_event_signatures as (
 ),
 
 forced_chains as (
-    {% if force_full_chains|length > 0 %}
-    select chain from (values {{ "'" ~ (force_full_chains | map('lower') | list | join("'), ('")) ~ "'" }}) as t(chain)
+    {% if fully_backfill_chains|length > 0 %}
+    select chain from (values {{ "'" ~ (fully_backfill_chains | map('lower') | list | join("'), ('")) ~ "'" }}) as t(chain)
     {% else %}
     select null::varchar as chain where false
     {% endif %}
@@ -1438,8 +1436,8 @@ events as (
             when ec.artemis_chain_id is null then 'NEW_CHAIN'
             when ees.topic_0 is null then 'NEW_EVENT'
             when fc.chain is not null then 'FORCED_CHAIN'
-            {% if force_full_events|length > 0 %}
-            when e.topic_0 in ({{ get_forced_event_topics_sql(force_full_events) }}) then 'FORCED_EVENT'
+            {% if fully_backfill_events|length > 0 %}
+            when e.topic_0 in ({{ get_forced_event_topics_sql(fully_backfill_events) }}) then 'FORCED_EVENT'
             {% endif %}
             else 'EXISTING'
         end as load_classification
@@ -1463,8 +1461,8 @@ events as (
                 ec.artemis_chain_id is not null
                 AND ees.topic_0 is not null
                 AND fc.chain is null
-                {% if force_full_events|length > 0 %}
-                AND e.topic_0 not in ({{ get_forced_event_topics_sql(force_full_events) }})
+                {% if fully_backfill_events|length > 0 %}
+                AND e.topic_0 not in ({{ get_forced_event_topics_sql(fully_backfill_events) }})
                 {% endif %}
                 AND e.block_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
             )
@@ -1477,10 +1475,10 @@ events as (
             OR
             -- FORCED_CHAIN: Full load
             fc.chain is not null
-            {% if force_full_events|length > 0 %}
+            {% if fully_backfill_events|length > 0 %}
             OR
             -- FORCED_EVENT: Full load
-            e.topic_0 in ({{ get_forced_event_topics_sql(force_full_events) }})
+            e.topic_0 in ({{ get_forced_event_topics_sql(fully_backfill_events) }})
             {% endif %}
         {% endif %}
 )

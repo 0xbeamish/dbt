@@ -15,19 +15,19 @@ Before implementing any chain pipeline, the chain must be added to the `gold_cha
 Add a new row to `chains_seed.csv` with the following format:
 
 ```csv
-<chain>,<vm_type>,<chain_id_format>,<chain_id_number>,<legacy_chain_agnostic_id>,<native_token_symbol>,<native_token_decimals>,<chain_type>,<chain_category>,<coingecko_id>,<wormhole_id>,<gas_token_symbol>,<gas_token_decimals>,<gas_token_coingecko_id>,<settlement_chain_id>,<tech_stack>,<da_layer>,<display_name>,<block_explorer_url>,<is_stablecoin_supported>,<is_bam_supported>,<is_expensive>,<is_testnet>,<is_active>,<added_by>
+<chain>,<vm_type>,<chain_id_format>,<chain_id_number>,<legacy_chain_agnostic_id>,<native_token_symbol>,<native_token_decimals>,<chain_type>,<chain_category>,<coingecko_id>,<wormhole_id>,<gas_token_symbol>,<gas_token_decimals>,<gas_token_coingecko_id>,<settlement_chain_id>,<tech_stack>,<da_layer>,<display_name>,<block_explorer_url>,<is_stablecoin_supported>,<is_bam_supported>,<is_expensive>,<is_testnet>,<is_active>,<added_by>,<enforced_token_decimals>
 ```
 
 ### Example: Kaia (Layer 1)
 
 ```csv
-kaia,evm,eip155,8217,eip155:8217,KLAY,18,layer-1,smart-contracts,klay-token,13,KLAY,18,klay-token,,,klaytn,Kaia,https://scope.klaytn.com,TRUE,TRUE,FALSE,FALSE,TRUE,<added_by>
+kaia,evm,eip155,8217,eip155:8217,KLAY,18,layer-1,smart-contracts,klay-token,13,KLAY,18,klay-token,,,klaytn,Kaia,https://scope.klaytn.com,TRUE,TRUE,FALSE,FALSE,TRUE,<added_by>,
 ```
 
 ### Example: Abstract (Layer 2)
 
 ```csv
-abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,Abstract,https://abscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,<added_by>
+abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,Abstract,https://abscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,<added_by>,
 ```
 
 **Key Differences for L2s:**
@@ -71,6 +71,7 @@ abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ET
 | `is_testnet` | `FALSE` | `FALSE` | Testnet flag | `TRUE` for testnets |
 | `is_active` | `TRUE` | `TRUE` | Active chain flag | |
 | `added_by` | `<your_username>` | `<your_username>` | Your username | |
+| `enforced_token_decimals` | `` | `` | Optional decimal override | Leave empty unless the chain requires it |
 
 ### L1 vs L2 Field Population Guide
 
@@ -101,15 +102,15 @@ Edit `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv` and add the Ka
 ### 2. Load Seed
 
 ```bash
-cd nextgen_dbt
-source ../venv/bin/activate
-DBT_PROFILES_DIR=.. dbt seed --select chains_seed
+cd ~/dbt/nextgen_dbt
+source ../syncenv
+dbt seed --select chains_seed
 ```
 
 ### 3. Build Dimension
 
 ```bash
-DBT_PROFILES_DIR=.. dbt run --select +gold_chains_metadata
+dbt run --select +gold_chains_metadata
 ```
 
 **⚠️ IMPORTANT:** Do NOT use `--full-refresh` on `gold_chains_metadata` or its silver layer. This would lose SCD2 historical data. The model has protection: `full_refresh=var("allow_full_refresh_protected", false)`.

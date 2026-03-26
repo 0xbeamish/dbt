@@ -1,4 +1,4 @@
-# PR 04: Gold Transactions Template Macro + Migration
+# PR 04: Gold Transactions Template Macro + Migration -- 📋 PENDING
 
 **Risk Level:** MEDIUM (modifies 22 production model files)
 **Estimated Effort:** Medium (3-4 hours)
@@ -6,6 +6,7 @@
 **Files Created:** 1 macro
 **Dependencies:** PR 02 (utility macros — `extract_l1_fee`)
 **Blocks:** None
+**Status:** 📋 PENDING -- No `gold_evm_transactions` macro exists.
 
 ---
 

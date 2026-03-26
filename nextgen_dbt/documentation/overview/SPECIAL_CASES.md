@@ -142,9 +142,12 @@ event Redeem(uint256 amount)  // Burn: NO from/to addresses
 
 **File:** `fact_evm_decoded_events.sql`
 
-**What:** Include USDT Issue/Redeem events in `is_token_transfer` flag
+**What:** Include USDT Issue/Redeem events as token transfers
+
+> **NOTE (PR #3397):** The `is_token_transfer` boolean flag has been replaced by config-driven classification. Token transfers are now identified via `event_category = 'token_transfer'` from `gold_events_metadata`, and extraction rules are defined in `token_transfer_extraction_config.sql`. The CASE-based approach described below reflects the original design; the current implementation uses `build_token_transfer_extraction()` macro.
 
 ```sql
+-- Original pattern (now replaced by config-driven classification):
 (
     (event_name = 'Transfer' and data != '0x')  -- Standard Transfer events (filter out empty data)
     or event_name in ('Issue', 'Redeem')        -- USDT Issue/Redeem events (non-standard mint/burn)
@@ -153,9 +156,9 @@ event Redeem(uint256 amount)  // Burn: NO from/to addresses
 
 **Why Here:**
 - Uses decoded `event_name` instead of raw `topic_0` hashes (cleaner, more maintainable)
-- Flag used by downstream fact_evm_token_transfers
+- Classification used by downstream fact_evm_token_transfers
 - Makes USDT exception explicit and visible
-- Eventually _should_ use the dim_events table
+- Now driven by `gold_events_metadata` dimension table (migrated from external `dim_events_silver`)
 
 #### Step 2: Standardize at Core Layer
 

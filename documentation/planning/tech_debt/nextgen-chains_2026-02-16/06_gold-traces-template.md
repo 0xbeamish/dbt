@@ -1,4 +1,4 @@
-# PR 06: Gold Traces Template Macro + Migration
+# PR 06: Gold Traces Template Macro + Migration -- 📋 PENDING
 
 **Risk Level:** MEDIUM (modifies 17 production model files)
 **Estimated Effort:** Medium (2-3 hours)
@@ -6,6 +6,7 @@
 **Files Created:** 1 macro
 **Dependencies:** PR 02 (utility macros)
 **Blocks:** None
+**Status:** 📋 PENDING -- No `gold_evm_traces` macro exists.
 
 ---
 

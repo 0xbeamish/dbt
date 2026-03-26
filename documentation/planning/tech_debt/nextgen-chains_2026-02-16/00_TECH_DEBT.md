@@ -42,15 +42,15 @@ The NextGen dbt pipeline (RAW -> Bronze -> Silver -> Gold) has **2 build-blockin
 
 | Phase | PR | Title | Effort | Dependencies | Blocks |
 |-------|------|-------|--------|-------------|--------|
-| 1 | `01` | Fix build-blocking override column references | S | None | 09 |
-| 2 | `02` | Create utility macros | M | None | 03, 04, 05, 06 |
-| 3 | `03` | Gold Events template macro + migration | M | 02 | None |
-| 3 | `04` | Gold Transactions template macro + migration | M | 02 | None |
-| 3 | `05` | Gold Blocks template macro + migration | L | 02 | None |
-| 3 | `06` | Gold Traces template macro + migration | M | 02 | None |
-| 4 | `07` | Extract row hash computation macro | L | None | None |
-| 5 | `08` | Add cluster_by, tags, on_schema_change | L | 03-06 (ideal) | None |
-| 5 | `09` | Schema.yml for unified + comment cleanup | S | 01 | None |
+| 1 | `01` | Fix build-blocking override column references | S | None | 09 | ✅ COMPLETED (PR #3397) |
+| 2 | `02` | Create utility macros | M | None | 03, 04, 05, 06 | 📋 PENDING |
+| 3 | `03` | Gold Events template macro + migration | M | 02 | None | 📋 PENDING |
+| 3 | `04` | Gold Transactions template macro + migration | M | 02 | None | 📋 PENDING |
+| 3 | `05` | Gold Blocks template macro + migration | L | 02 | None | 📋 PENDING |
+| 3 | `06` | Gold Traces template macro + migration | M | 02 | None | 📋 PENDING |
+| 4 | `07` | Extract row hash computation macro | L | None | None | 📋 PENDING |
+| 5 | `08` | Add cluster_by, tags, on_schema_change | L | 03-06 (ideal) | None | 📋 PENDING |
+| 5 | `09` | Schema.yml for unified + comment cleanup | S | 01 | None | 🔧 IN PROGRESS (stale comments remain in 19 files) |
 
 ---
 

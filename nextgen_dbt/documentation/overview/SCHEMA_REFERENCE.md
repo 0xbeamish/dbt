@@ -94,29 +94,36 @@ artemis_chain_id          VARCHAR
 vm_type                   VARCHAR
 
 -- Decoded event fields
-event_name                VARCHAR        -- From dim_events_silver
-event_info                VARIANT        -- From dim_events_silver
-decoded_log               VARIANT        -- UDF decoded parameters (JSON)
+event_name                VARCHAR        -- From gold_events_metadata
+event_category            VARCHAR        -- From gold_events_metadata (token_transfer, approval, swap, other)
+event_type                VARCHAR        -- From gold_events_metadata (erc20_transfer, nonstandard_mint, etc.)
+decoded_log               VARIANT        -- UDF/override decoded parameters (JSON)
 decoded_log_status        BOOLEAN        -- Decoding success status
 
--- Override fields (for pre-computed decoded events)
-has_override              BOOLEAN        -- True when override_decoded_log is populated
-override_event_type             VARCHAR        -- Type of override (e.g., 'genesis_transfer', 'tip20_transfer')
-override_decoded_log      VARIANT        -- Pre-computed decoded log (bypasses UDF)
+-- Override handling (via additional_chain_metadata VARIANT, not top-level columns)
+-- Override data lives in additional_chain_metadata:decoded_event_data for Tempo TIP-20, Tron TRC-20, etc.
+-- When additional_chain_metadata:decoded_event_data IS NOT NULL, override decoded_log is used instead of UDF
+
+-- Hash chain and processing metadata
+upstream_source_row_hash  VARCHAR        -- Links to fact_evm_events.source_row_hash
+pre_enrichment_hash       VARCHAR        -- For incremental change detection
+has_event_data            BOOLEAN        -- data != '0x' (token_transfers filter)
+processed_at              TIMESTAMP_NTZ  -- Processing timestamp
+dbt_invocation_id         VARCHAR        -- dbt run ID
 
 -- Source metadata
 source_system             VARCHAR
 ingested_at               TIMESTAMP_NTZ
-updated_at                TIMESTAMP_NTZ
 source_row_hash           VARCHAR
 ```
 
 **Notes:**
-- Joins to `dim_events_silver` (external to nextgen dbt - migration planned) on `topic_0` and `indexed_topic_count`
+- Joins to `gold_events_metadata` (nextgen dbt model, SCD Type 2) on `topic_0` and `indexed_topic_count`
 - Uses UDF for decoding: `decode_evm_event_log()`
 - `decoded_log` is JSON object: `{"from": "...", "to": "...", "value": "..."}`
-- **Override Pattern**: When `has_override = true`, the `override_decoded_log` is used directly and the UDF is bypassed via IFF (not COALESCE, which evaluates all arguments)
-- TODO: Replace external dim_events_silver reference with dbt model (see EXTERNAL_DEPENDENCIES.md)
+- **Override Pattern**: Override data accessed via `additional_chain_metadata:decoded_event_data` VARIANT path (not top-level columns). When present, the override decoded_log is used instead of calling the UDF.
+- Uses `delete+insert` incremental strategy with partition-level keys `(artemis_chain_id, block_date)`
+- Heavy columns (`topics`, `topic_data`, `data`, `event_info`) dropped from output; available via JOIN to `fact_evm_events`
 
 ---
 
@@ -437,39 +444,30 @@ Balance aggregation table:
 
 ### Override Pattern (Events)
 
-The 3-column override pattern allows pre-computed decoded event data to bypass the UDF:
+**UPDATED (PR #3397):** Override data is now stored in the `additional_chain_metadata` VARIANT column at Gold level, NOT as top-level columns. The decoded events model derives override values inline.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `has_override` | BOOLEAN | True when override is populated |
-| `override_event_type` | VARCHAR | Classification of override source |
-| `override_decoded_log` | VARIANT | Pre-computed decoded log JSON |
+**Override data location:** `additional_chain_metadata:decoded_event_data` (VARIANT path)
 
-**Override Types:**
-- `genesis_transfer` - Synthetic Transfer events for genesis balances (e.g., Optimism stablecoin genesis)
-- `tip20_transfer` - Tempo TIP-20 token transfer events
-- `backfill_events` - Historical gap-fill events
+**Override Sources:**
+- Tempo TIP-20 token transfer events
+- Tron TRC-20/TRC-10 token transfers (via SonarX)
+- Optimism genesis token transfers (on full refresh)
 
 **Implementation:**
 ```sql
--- In fact_evm_decoded_events, IFF ensures UDF is bypassed when override exists:
-iff(
-    e.has_override = true,
-    e.override_decoded_log,  -- Use pre-computed value
-    udf_decode_event(...)    -- Only called when has_override is false/null
-) as decoded_log
+-- In fact_evm_decoded_events, CASE branching:
+CASE
+  WHEN not needs_decode THEN existing_decoded_log  -- Pass-through from cache
+  WHEN additional_chain_metadata:decoded_event_data IS NOT NULL
+    THEN additional_chain_metadata:decoded_event_data:decoded_log  -- Override path
+  ELSE _udf_result[0]  -- UDF decode
+END as decoded_log
 ```
 
 **Key Points:**
-- **IFF vs COALESCE**: Must use IFF because COALESCE evaluates all arguments (UDF would still be called)
-- **Bronze Origin**: Override columns are NULL-padded at Bronze level for regular events
-- **Tack-In Population**: Override columns are populated by tack-in datasets (genesis, backfill, etc.)
-- **Flow Through**: Columns flow from Bronze → Silver → Gold → Unified → Decoded
-
-**Adding New Override Sources:**
-1. Create Bronze tack-in model with 3 override columns populated
-2. UNION into Silver layer (if active) or referenced from Gold
-3. Ensure `override_decoded_log` matches expected structure: `{event_name: ..., decoded_flat: {...}}`
+- Override columns (`has_override`, `override_event_type`, `override_decoded_log`) NO LONGER exist as top-level columns in Gold or unified models
+- Override data packed into `additional_chain_metadata:decoded_event_data` at Bronze/Silver level
+- The decoded events model derives override presence via `additional_chain_metadata:decoded_event_data IS NOT NULL`
 
 ---
 

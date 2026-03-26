@@ -1,10 +1,11 @@
-# PR 01: Fix Build-Blocking Override Column References
+# PR 01: Fix Build-Blocking Override Column References -- ✅ COMPLETED
 
 **Risk Level:** HIGH (build failure)
 **Estimated Effort:** Small (1-2 hours)
 **Files Modified:** 2
 **Dependencies:** None
 **Blocks:** PR 09 (needs final column list for unified schema.yml)
+**Status:** ✅ COMPLETED -- Override columns removed from Gold models and fact_evm_events. Override data now accessed via `additional_chain_metadata:decoded_event_data` VARIANT path in fact_evm_decoded_events (PR #3397).
 
 ---
 

@@ -1,4 +1,4 @@
-# Future Incremental Enhancement: Late-Arriving Data Detection
+# Future Incremental Enhancement: Late-Arriving Data Detection -- 📋 PENDING (all phases)
 
 This document analyzes the feasibility of enhancing incremental processing to capture late-arriving data by leveraging source provider metadata timestamps.
 

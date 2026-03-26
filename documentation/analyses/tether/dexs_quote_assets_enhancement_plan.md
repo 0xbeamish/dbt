@@ -236,11 +236,11 @@ These changes are backward-compatible and can be deployed without schema changes
 
 | # | Enhancement | Issue(s) | Effort | Status |
 |---|-------------|----------|--------|--------|
-| 1.1 | Apply NULL-guarded outlier filter to all 7 sources | 2.1 (Critical) | Small | **Done** |
-| 1.2 | Apply `UPPER()` to Solana Flipside ez_dex_swaps symbols | 2.5 (Medium) | Trivial | Open |
-| 1.3 | Add inline comment for pumpswap fee filter | 2.6 (Medium) | Trivial | **Done** |
-| 1.4 | Add USDT0 and RLUSD to stablecoin lists | 2.3 (High, partial) | Trivial | Open |
-| 1.5 | Add basic dbt tests: not_null, accepted_values, recency | 2.11 (Risk) | Small | Open |
+| 1.1 | Apply NULL-guarded outlier filter to all 7 sources | 2.1 (Critical) | Small | ✅ COMPLETED |
+| 1.2 | Apply `UPPER()` to Solana Flipside ez_dex_swaps symbols | 2.5 (Medium) | Trivial | 📋 PENDING |
+| 1.3 | Add inline comment for pumpswap fee filter | 2.6 (Medium) | Trivial | ✅ COMPLETED |
+| 1.4 | Add USDT0 and RLUSD to stablecoin lists | 2.3 (High, partial) | Trivial | 📋 PENDING |
+| 1.5 | Add basic dbt tests: not_null, accepted_values, recency | 2.11 (Risk) | Small | 📋 PENDING |
 
 **Deployment:** `dbt run -s dexs_quote_assets --full-refresh` (from `~/dbt/`)
 

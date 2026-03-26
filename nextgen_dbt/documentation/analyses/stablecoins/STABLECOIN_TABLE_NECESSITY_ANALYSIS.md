@@ -415,7 +415,7 @@ WHERE pc.asset_class = 'stablecoin';
    ```
 
 3. **Partition pruning works**
-   - `agg_evm_address_balances` clustered by `[artemis_chain_id, block_date, contract_address]`
+   - `agg_evm_address_balances` clustered by `[artemis_chain_id, block_date]`
    - Filter on contract_address = partition pruning
    - No performance penalty
 
@@ -476,14 +476,14 @@ WHERE artemis_chain_id = 'eip155:1'
 
 ### Why Partition Pruning Works
 
-**Clustering Key**: `[artemis_chain_id, block_date, contract_address]`
+**Clustering Key**: `[artemis_chain_id, block_date]`
 
 **Filter**:
 - `artemis_chain_id = 'eip155:1'` → Prunes 95% (other chains)
 - `block_date = '2024-12-31'` → Prunes 99.7% (other dates)
-- `contract_address = '0x...'` → Prunes 99.9% (other tokens)
+- `contract_address = '0x...'` → Additional filtering (not clustered, but still reduces scan)
 
-**Effective scan**: 50B × 0.05 × 0.003 × 0.001 = **7.5M rows** (same as separate table!)
+**Effective scan**: With `artemis_chain_id` and `block_date` pruning, the scan is heavily reduced. `contract_address` filtering happens post-scan since it's not in the clustering key, but the result set is already small.
 
 ---
 

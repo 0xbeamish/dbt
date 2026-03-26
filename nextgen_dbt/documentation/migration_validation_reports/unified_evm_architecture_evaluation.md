@@ -80,7 +80,7 @@ The worry: if fee calculation needs chain-type conditionals, doesn't that underm
 - Native transfers: **zero conditionals**
 - Fee calculation: **one config-driven macro with ~4 branches** (L1, OP Stack, Arbitrum Nitro, ZK rollup)
 
-One macro with 4 branches is manageable complexity. 22 per-chain token transfer models is not. The conditionals don't cascade — they're isolated to fee economics.
+One macro with 4 branches is manageable complexity. 28 per-chain token transfer models is not. The conditionals don't cascade — they're isolated to fee economics.
 
 ### The trillion-row scale concern
 
@@ -88,11 +88,11 @@ Unified EVM tables may reach trillions of records across 50+ chains. Performance
 
 **Clustering mitigates most concerns.** Tables are clustered by `(artemis_chain_id, block_date)`. A query filtering one chain + date range prunes 95%+ of micro-partitions. The unified table behaves like a per-chain table for single-chain queries. Cross-chain queries (`GROUP BY chain`) benefit from co-location.
 
-**Total data volume is the same either way.** Whether it's 1 table or 22 tables, the bytes are identical. The question is whether one large MERGE is better or worse than 22 smaller MERGEs. With incremental predicates scoping the MERGE to a narrow lookback window + hash-based change detection, the effective MERGE size is small regardless of total table size.
+**Total data volume is the same either way.** Whether it's 1 table or 28 tables, the bytes are identical. The question is whether one large MERGE is better or worse than 28 smaller MERGEs. With incremental predicates scoping the MERGE to a narrow lookback window + hash-based change detection, the effective MERGE size is small regardless of total table size.
 
 **Where scale matters:** The MERGE operation for incremental updates is the bottleneck, not reads. Incremental predicates + hash-based filtering already scope the MERGE to recent data. This is a warehouse sizing question (use a larger warehouse for the unified MERGE), not an architecture question.
 
-**The per-chain alternative doesn't solve scale.** 22 separate tables with 22 separate MERGE operations consume similar total compute. And you lose the ability to do efficient cross-chain aggregation.
+**The per-chain alternative doesn't solve scale.** 28 separate tables with 28 separate MERGE operations consume similar total compute. And you lose the ability to do efficient cross-chain aggregation.
 
 ---
 
@@ -108,7 +108,7 @@ Gold (per-chain)
   └→ CORE.ARBITRUM.fee_metrics
   └→ CORE.ETHEREUM.decoded_events
   └→ CORE.ETHEREUM.token_transfers
-  └→ ... (× 22 chains × N models)
+  └→ ... (× 28 chains × N models)
 ```
 
 ### Advantages
@@ -120,16 +120,16 @@ Gold (per-chain)
 
 ### Disadvantages
 
-- **Model proliferation**: 22 × N models for N downstream types. At N=10, that's 220 models vs ~10 unified.
+- **Model proliferation**: 28 × N models for N downstream types. At N=10, that's 280 models vs ~10 unified.
 - **Schema drift**: Someone fixes Arbitrum's token transfer logic but not Polygon's. Over time, per-chain models diverge. This is exactly the legacy problem.
-- **Bug propagation**: A bug in stablecoin transfer logic requires updating 22 models. Easy to miss one.
+- **Bug propagation**: A bug in stablecoin transfer logic requires updating 28 models. Easy to miss one.
 - **Adding a chain is expensive**: Not just RAW→Gold (the easy part), but also decoded events, token transfers, stablecoins, native transfers, DEX volumes, etc. Each needs chain-specific testing.
 - **Cross-chain queries require UNION ALL at consumption time**: Consumers wanting "total stablecoin volume across all chains" must know which chains exist and UNION ALL their tables. The unified approach handles this once, at build time.
 - **Macro drift**: Even with shared macros, per-chain models tend to accumulate chain-specific overrides and workarounds. The macro becomes a leaky abstraction.
 
 ### Assessment
 
-The per-chain approach trades a small amount of conditional complexity in the unified pipeline for a large amount of maintenance burden. The conditionals are concentrated in fee economics (1 macro). The maintenance burden is spread across every downstream model (N models × 22 chains).
+The per-chain approach trades a small amount of conditional complexity in the unified pipeline for a large amount of maintenance burden. The conditionals are concentrated in fee economics (1 macro). The maintenance burden is spread across every downstream model (N models × 28 chains).
 
 ---
 
@@ -192,7 +192,7 @@ LAYER 5: Per-Chain Metrics Assembly
 
 **4. `additional_chain_metadata` VARIANT carries chain-specific data through the unified layer.** Gold doesn't promote chain-specific fields to top-level columns. The VARIANT preserves everything (l1_fee, timeboosted, fee_payer, l1_gas_used, etc.) for analytics-layer macros to unpack per chain type. (See: [l1_fee Gold Schema Analysis](l1_fee_gold_schema_analysis.md))
 
-**5. Config-driven macros handle the bounded conditional logic.** Fee calculation is the primary area where chain-type branching is needed. A macro using `consensus_mechanism` from the chain seed generates the correct SQL per chain type. ~4 branches, not 22 models.
+**5. Config-driven macros handle the bounded conditional logic.** Fee calculation is the primary area where chain-type branching is needed. A macro using `consensus_mechanism` from the chain seed generates the correct SQL per chain type. ~4 branches, not 28 models.
 
 ---
 
@@ -266,9 +266,9 @@ The unified table provides the building blocks. Cross-chain models JOIN across p
 
 4. **Implement config-driven fee macros.** `get_total_fee_expr()` and `get_l1_fee_estimate_expr()` using `consensus_mechanism` from chain seed.
 
-5. **Build unified decoded events model.** Currently planned. Enables token transfers, stablecoin metrics, and all seed-driven downstream models.
+5. **~~Build unified decoded events model.~~** DONE. `fact_evm_decoded_events` exists at `models/core/evm/fact_evm_decoded_events.sql`.
 
-6. **Build unified token transfers model.** Driven by protocol_contracts_seed. One model for all chains.
+6. **~~Build unified token transfers model.~~** DONE. `fact_evm_token_transfers` exists at `models/core/evm/fact_evm_token_transfers.sql`. Driven by `gold_events_metadata` (event_category = 'token_transfer') and `daily_token_prices_by_chain` for pricing.
 
 7. **Build chain-specific fee specialty models.** `fact_arbitrum_timeboost_fees`, `fact_arbitrum_l1_data_cost`, etc. These read from unified tables, not from separate per-chain pipelines.
 
@@ -294,9 +294,9 @@ The unified table provides the building blocks. Cross-chain models JOIN across p
 
 ## Summary
 
-The unified EVM approach earns its place because **80-90% of downstream processing is genuinely chain-agnostic**. Event decoding, token transfers, stablecoin metrics, DEX volumes, bridge events, and native transfers all follow the same logic regardless of chain. Duplicating this across 22 (and growing) chains recreates the legacy problem of model proliferation, schema drift, and maintenance burden.
+The unified EVM approach earns its place because **80-90% of downstream processing is genuinely chain-agnostic**. Event decoding, token transfers, stablecoin metrics, DEX volumes, bridge events, and native transfers all follow the same logic regardless of chain. Duplicating this across 28 (and growing) chains recreates the legacy problem of model proliferation, schema drift, and maintenance burden.
 
-Fee economics is the bounded exception. It requires chain-type-aware logic, but this is concentrated in one config-driven macro with ~4 branches — not 22 per-chain models. Chain-specific specialty models (timeboost, L1 data cost, epoch rewards) exist only where genuinely unique mechanics demand them, and they read from the unified tables rather than maintaining parallel pipelines.
+Fee economics is the bounded exception. It requires chain-type-aware logic, but this is concentrated in one config-driven macro with ~4 branches — not 28 per-chain models. Chain-specific specialty models (timeboost, L1 data cost, epoch rewards) exist only where genuinely unique mechanics demand them, and they read from the unified tables rather than maintaining parallel pipelines.
 
 The architecture is:
 - **Unify** where logic is chain-agnostic (most downstream processing)
@@ -304,7 +304,7 @@ The architecture is:
 - **Per-chain model** only where logic is unique to one chain (specialty analytics)
 - **Dimension tables** (seeds) drive chain-specific behavior wherever possible
 
-Adding chain #23 should be: Gold models + seed entries + maybe one config line. Not 20 models.
+Adding chain #29 should be: Gold models + seed entries + maybe one config line. Not 20 models.
 
 ---
 

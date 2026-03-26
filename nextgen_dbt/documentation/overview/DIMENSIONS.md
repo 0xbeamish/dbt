@@ -609,14 +609,14 @@ where effective_start_ts <= '2024-01-01'
 
 ## External Dependencies
 
-### Current State (Phase 1)
+### Current State
 
-The following dimension tables are **external references** (not in dbt lineage):
+The following dimension tables were previously **external references** but have been migrated:
 
-1. **GOLD.DIMENSIONS.dim_events_silver**
+1. ~~**GOLD.DIMENSIONS.dim_events_silver**~~ **RESOLVED**
    - Used by: `fact_evm_decoded_events`
    - Purpose: Event signature decoding
-   - Migration: Phase 2+
+   - Status: Now uses `{{ ref('gold_events_metadata') }}` within dbt lineage (PR #3397). The events_metadata pipeline (RAW -> Bronze -> Silver -> Gold) replaces the external dim_events_silver reference.
 
 2. ~~**GOLD.DIMENSIONS.dim_daily_token_prices_by_id**~~ **RESOLVED**
    - Used by: `fact_evm_native_transfers`

@@ -7,10 +7,10 @@
 
 ## 1. Background: The Unified EVM Pipeline
 
-Our dbt project processes 29 EVM chains (28 enabled) through a layered architecture:
+Our dbt project processes 28 EVM chains (26 enabled) through a layered architecture:
 
 ```
-per-chain Gold models (28 enabled, 1 disabled)
+per-chain Gold models (26 enabled, 2 disabled)
         ↓
 fact_evm_events (_all layer — UNION ALL)
         ↓
@@ -27,7 +27,7 @@ The chain registry lives in `macros/config/evm_chains_config.sql`. Each chain de
 
 ## 2. The Bootstrap Problem
 
-Daily incrementals work great once a chain is established — a 3-day lookback window handles late-arriving data efficiently. The pain is the **initial load**: getting all 28 chains through all three layers for the first time.
+Daily incrementals work great once a chain is established — a 3-day lookback window handles late-arriving data efficiently. The pain is the **initial load**: getting all 26 enabled chains through all three layers for the first time.
 
 Each chain needs to flow through:
 1. `fact_evm_events` — UNION ALL of all Gold models (delete+insert)
@@ -35,7 +35,7 @@ Each chain needs to flow through:
 3. `fact_evm_token_transfers` — standardization + classification + pricing via MERGE
 
 You can't just `dbt run --select fact_evm_events+` and walk away because:
-- Loading 27 chains simultaneously in a single UNION ALL is extremely expensive
+- Loading 26 chains simultaneously in a single UNION ALL is extremely expensive
 - Large chains (ethereum, polygon) can time out or exhaust warehouse credits
 - If one chain fails, you need to re-run only that chain, not all 27
 - Different chains need different warehouse sizes
@@ -56,7 +56,7 @@ Microbatch splits an incremental model into time-based batches using an `event_t
 
 | Issue | Detail |
 |-------|--------|
-| **Wrong dimension** | Microbatch only partitions by time. Our bottleneck is 27 chains in a single UNION ALL — a categorical dimension microbatch doesn't support. Each time batch would still UNION all 27 chains. |
+| **Wrong dimension** | Microbatch only partitions by time. Our bottleneck is 26 chains in a single UNION ALL — a categorical dimension microbatch doesn't support. Each time batch would still UNION all 26 chains. |
 | **TIMESTAMP_NTZ silent failure** | Microbatch injects `TO_TIMESTAMP_TZ()` predicates. If `block_date` is DATE or TIMESTAMP_NTZ (Snowflake's default), predicates silently fail — causing data duplication, not errors. This is tracked in dbt-adapters issue #1214, still open. |
 | **`{{ this }}` blocks parallelism** | `build_evm_union_all_sql` queries `{{ this }}` (the target table) to detect new chains. This self-reference forces sequential batch execution, eliminating microbatch's main performance benefit. |
 | **Upstream full scans** | Per-chain Gold models don't have `event_time` configured. Without it, dbt performs full table scans per batch on every upstream model. |
@@ -274,7 +274,7 @@ Each partition = one chain. Dagster UI shows per-chain status, retries, and hist
 
 | Approach | Why not (for now) |
 |----------|-------------------|
-| Dagster MultiPartitions (chain x time) | Huge partition space (27 chains x 1000+ days), overkill |
+| Dagster MultiPartitions (chain x time) | Huge partition space (26 chains x 1000+ days), overkill |
 | Simple loop op in Dagster | No per-chain visibility in Dagster UI |
 | Custom Jinja loop inside the model | Fragile, hard to debug, impossible to parallelize |
 
@@ -290,7 +290,7 @@ Each partition = one chain. Dagster UI shows per-chain status, retries, and hist
 
 | File | Role |
 |------|------|
-| `macros/config/evm_chains_config.sql` | Chain registry — 29 chains (28 enabled) with enabled fact types |
+| `macros/config/evm_chains_config.sql` | Chain registry — 28 chains (26 enabled) with enabled fact types |
 | `macros/sql_operations/build_evm_union_all_sql.sql` | UNION ALL generator with chain filtering and new chain detection |
 | `macros/incremental/build_chain_date_pred_filter.sql` | DELETE predicate scoped by chain + date (for `_all` layer) |
 | `macros/incremental/build_chain_date_cte_filter.sql` | Source CTE filter with lookback window (for `_all` layer) |
@@ -300,7 +300,7 @@ Each partition = one chain. Dagster UI shows per-chain status, retries, and hist
 | `models/chains/evm/_all/fact_evm_events.sql` | Unified events — delete+insert, uses `only_run_chains` + `fully_backfill_chains` |
 | `models/core/evm/fact_evm_decoded_events.sql` | Decoded events — MERGE, `detect_new_chains=true` |
 | `models/core/evm/fact_evm_token_transfers.sql` | Token transfers — MERGE, `detect_new_chains=true` |
-| `dbt_project.yml` (vars section) | Default values for `fully_backfill_chains`, `only_run_chains`, `override_warehouse` |
+| `dbt_project.yml` (vars section) | Default values for `fully_backfill_chains`, `only_run_chains` (`override_warehouse` is used via `var()` but not declared in dbt_project.yml) |
 
 ---
 

@@ -117,7 +117,7 @@ md5(concat_ws('|',
 3. **Clarity:** Hash composition clearly shows what matters for change detection
 4. **Efficiency:** **90-95% of records skipped on subsequent runs** (1% typical change rate)
 
-**Production Validation** (proven across 3 providers):
+**Production Validation** (proven across 4 providers, 28 chains):
 - **Ethereum (Flipside)**: 3M row window → 30K changed (1%)
 - **Kaia (Dune)**: 300K row window → 3K changed (1%)
 - **Abstract (Goldsky)**: 30K row window → 300 changed (1%)
@@ -230,8 +230,8 @@ events_with_hash as (
 | **BRONZE** | Incremental | ✅ Compute | `(unique_key, hash) NOT IN` | First transformation layer, establish hash |
 | **SILVER** | Incremental | ❌ Carry forward* | `hash NOT IN` | Hash-based change detection, enrichments |
 | **GOLD** | Incremental | ❌ Carry forward | Date + Hash (`build_hash_based_filter`) | Incremental merge with hash-based change detection |
-| **UNIFIED** | Incremental | ❌ Carry forward | Chain-aware + hash | Multi-chain aggregation, efficient filtering |
-| **CORE** | Incremental | ❌ Carry forward | Chain-aware + hash | Complex joins, pricing enrichments |
+| **UNIFIED** | Incremental | ❌ Carry forward | Chain-aware + date (delete+insert) | Multi-chain aggregation, partition-level efficiency |
+| **CORE** | Incremental | ❌ Carry forward | Chain-aware + event detection | Complex joins, pricing enrichments |
 
 *Exception: Silver events recomputes hash when adding `tx_from_address`
 
@@ -239,8 +239,8 @@ events_with_hash as (
 - **Bronze:** Full hash filtering because this is where data quality matters most
 - **Silver:** Hash filtering because we're enriching/transforming
 - **Gold:** Incremental merge with hash-based change detection, column definitions via `gold_columns()` / `gold_schema()` macros
-- **Unified:** Chain-aware hash filtering for multi-chain aggregation
-- **CORE:** Chain-aware hash filtering because complex enrichments (pricing) can change
+- **Unified:** Chain-aware date filtering with delete+insert for multi-chain aggregation
+- **CORE:** Chain-aware event-driven filtering because complex enrichments (pricing, classification) can change
 
 ---
 
@@ -250,41 +250,35 @@ events_with_hash as (
 
 **Problem:** How do we seamlessly onboard new chains without manual code changes?
 
-**Solution:** Dual-path filtering logic
+**Solution:** Compile-time chain detection + dual-path filtering
+
+The `build_evm_union_all_sql` macro queries the target table at compile time to discover which chains already exist:
 
 ```sql
-(
-    -- Path 1: New chain (not in target table) → Full load
-    source.chain NOT IN (
-        SELECT chain FROM target_table
-    )
-    OR
-    -- Path 2: Existing chain → Hash-based filtering
-    (
-        source.chain IN (
-            SELECT chain FROM target_table
-        )
-        AND (unique_key, artemis_chain_id, source_row_hash) NOT IN (
-            SELECT unique_key, artemis_chain_id, source_row_hash
-            FROM target_table
-            WHERE block_date >= dateadd(day, -3, sysdate())
-        )
-    )
-)
+-- At compile time:
+SELECT DISTINCT chain FROM {{ this }} WHERE chain IS NOT NULL
+
+-- Per chain, the macro generates one of two paths:
+
+-- Path 1: New chain (not in target table) → Full load
+WHERE 1=1  -- No date filter, loads all historical data
+
+-- Path 2: Existing chain → Date-based incremental
+WHERE block_date >= dateadd(day, -3, sysdate())
 ```
 
 **Benefits:**
 - **Seamless Onboarding:** New chains automatically get full historical load
 - **Efficiency:** Existing chains skip unchanged records (90-95% savings, 1% typical change rate)
-- **No Code Changes:** Adding new chains requires no filter updates (just UNION ALL)
+- **No Code Changes:** Adding new chains requires no filter updates (just add to `evm_chains_config()`)
 - **Chain Independence:** Each chain's filtering is evaluated independently
 
-**Production Validation** (29-chain, 4-provider pattern):
-- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story, tempo, unichain, worldchain
+**Production Validation** (28-chain, 4-provider pattern):
+- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story (disabled), tempo, unichain, worldchain
 - **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis (disabled), optimism, polygon
 - **Dune** (5 chains): kaia, monad, sei, sonic, zksync
 - **SonarX** (1 chain): tron
-- All 29 chains use identical Gold schemas despite different providers
+- All 28 chains use identical Gold schemas despite different providers
 - All chains achieve 1% typical change rate (90-95% efficiency)
 
 ---
@@ -299,6 +293,8 @@ events_with_hash as (
 
 ### Pattern (Identical Across ALL Providers)
 
+> **Note:** `artemis_chain_id` is a deterministic MD5 hash of `chain || vm_type` (via `dbt_utils.generate_surrogate_key`), NOT the CAIP format `eip155:X`. The CAIP identifier is stored separately as `legacy_chain_agnostic_id` in the chains seed.
+
 **Ethereum (Flipside)**:
 ```sql
 -- Bronze layer: models/chains/evm/ethereum/flipside/bronze/bronze_ethereum_transactions.sql
@@ -309,7 +305,7 @@ with raw_source as (
 chain_assignment as (
     -- Get chain metadata from dimension table (source of truth)
     select
-        artemis_chain_id,  -- 'eip155:1'
+        artemis_chain_id,  -- MD5 hash (e.g., 'f38cb808...')
         chain,             -- 'ethereum'
         vm_type            -- 'evm'
     from {{ ref("gold_chains_metadata") }}
@@ -319,7 +315,7 @@ chain_assignment as (
 
 select
     s.*,
-    c.artemis_chain_id,  -- Injected: 'eip155:1'
+    c.artemis_chain_id,  -- Injected: MD5 hash
     c.chain,            -- Injected: 'ethereum'
     c.vm_type            -- Injected: 'evm'
 from raw_source s
@@ -335,7 +331,7 @@ with raw_source as (
 
 chain_assignment as (
     select
-        artemis_chain_id,  -- 'eip155:8217'
+        artemis_chain_id,  -- MD5 hash
         chain,             -- 'kaia'
         vm_type            -- 'evm'
     from {{ ref("gold_chains_metadata") }}
@@ -345,7 +341,7 @@ chain_assignment as (
 
 select
     s.*,
-    c.artemis_chain_id,  -- Injected: 'eip155:8217'
+    c.artemis_chain_id,  -- Injected: MD5 hash
     c.chain,            -- Injected: 'kaia'
     c.vm_type            -- Injected: 'evm'
 from raw_source s
@@ -361,7 +357,7 @@ with raw_source as (
 
 chain_assignment as (
     select
-        artemis_chain_id,  -- 'eip155:2741'
+        artemis_chain_id,  -- MD5 hash
         chain,             -- 'abstract'
         vm_type            -- 'evm'
     from {{ ref("gold_chains_metadata") }}
@@ -371,7 +367,7 @@ chain_assignment as (
 
 select
     s.*,
-    c.artemis_chain_id,  -- Injected: 'eip155:2741'
+    c.artemis_chain_id,  -- Injected: MD5 hash
     c.chain,            -- Injected: 'abstract'
     c.vm_type            -- Injected: 'evm'
 from raw_source s
@@ -380,10 +376,10 @@ cross join chain_assignment c
 
 ### Key Benefits
 
-1. **Immutable Identifiers**: `artemis_chain_id` is the same across all providers
-   - Ethereum: Always `eip155:1` (Flipside, Dune hypothetical, Goldsky hypothetical)
-   - Kaia: Always `eip155:8217` (Dune, Flipside hypothetical)
-   - Abstract: Always `eip155:2741` (Goldsky, Dune hypothetical)
+1. **Immutable Identifiers**: `artemis_chain_id` is a deterministic MD5 hash, the same across all providers
+   - Ethereum: Always the same hash regardless of provider (Flipside, Dune, Goldsky)
+   - Kaia: Always the same hash regardless of provider
+   - Abstract: Always the same hash regardless of provider
 
 2. **Provider Independence**: Pattern identical across Flipside, Dune, Goldsky
    - Only the `chain` filter value changes
@@ -407,7 +403,7 @@ cross join chain_assignment c
    cluster_by=["artemis_chain_id", "block_date"]
 
    -- Efficient filtering
-   where artemis_chain_id = 'eip155:1'  -- Partition pruning
+   where artemis_chain_id = 'f38cb808...'  -- Partition pruning (MD5 hash)
    ```
 
 ### Why CROSS JOIN?
@@ -447,9 +443,9 @@ chain_assignment as (
 
 | Chain | Provider | artemis_chain_id | vm_type | Dimension Join Pattern |
 |-------|----------|------------------|---------|------------------------|
-| Ethereum | Flipside | `eip155:1` | `evm` | ✅ Identical |
-| Kaia | Dune | `eip155:8217` | `evm` | ✅ Identical |
-| Abstract | Goldsky | `eip155:2741` | `evm` | ✅ Identical |
+| Ethereum | Flipside | MD5 hash of `ethereum\|evm` | `evm` | ✅ Identical |
+| Kaia | Dune | MD5 hash of `kaia\|evm` | `evm` | ✅ Identical |
+| Abstract | Goldsky | MD5 hash of `abstract\|evm` | `evm` | ✅ Identical |
 
 **Result**: ✅ **All 3 providers use identical dimension join pattern** - only the `chain` filter value differs.
 
@@ -553,7 +549,7 @@ SELECT
 
 ### Production Validation
 
-**4 Providers, 29 Chains, Identical Schemas:**
+**4 Providers, 28 Chains, Identical Schemas:**
 
 | Chain (example) | Provider | L1/L2 | Gas Unit (Source) | Gas Unit (Bronze) | Gold Schema |
 |-------|----------|-------|-------------------|-------------------|-------------|
@@ -561,7 +557,7 @@ SELECT
 | **Kaia** | Dune | L1 | Wei (hex) | Wei (decimal) | Standard |
 | **Abstract** | Goldsky | L2 | Wei (string) | Wei (string) | Standard + l1_fee |
 
-**Key Finding**: Despite 4 different providers with different formats, all 29 chains produce bit-identical Gold schemas (except L2 fields which are NULL for L1 chains).
+**Key Finding**: Despite 4 different providers with different formats, all 28 chains produce bit-identical Gold schemas (except L2 fields which are NULL for L1 chains).
 
 ---
 
@@ -588,11 +584,11 @@ Single unified model with CASE statements to handle both transfer types in one q
 
 **2. Different Pricing Logic**
 - **Token transfers:** Join to pricing on `(block_date, chain, contract_address)`
-  - Uses `dim_daily_chain_token_prices`
+  - Uses `daily_token_prices_by_chain`
   - Includes decimals and symbol metadata
-- **Native transfers:** Join to pricing on `(block_date, coingecko_id)`
-  - Uses `dim_daily_token_prices_by_id`
-  - Requires chain→coingecko_id mapping
+- **Native transfers:** Join to pricing on `(block_date, chain, contract_address)`
+  - Also uses `daily_token_prices_by_chain`
+  - Uses chain metadata for coingecko_id mapping
   - Includes fallback pricing for genesis transactions
 
 **3. Different Amount Calculations**
@@ -633,11 +629,11 @@ Single unified model with CASE statements to handle both transfer types in one q
 
 ## References
 
-**Source Documents:**
-- `models/chains/agents/archive/hashing/EVALUATION_HASHING_STRATEGY.md`
-- `models/chains/agents/archive/hashing/EVALUATION_HASH_COMPUTATION_OPTIMIZATION.md`
-- `models/chains/agents/archive/hashing/EVALUATION_PRESERVE_BRONZE_HASH.md`
-- `models/core/agents/plans/UNIFIED_TRANSFERS_APPROACH.md`
+**Source Documents (archived/removed):**
+- ~~`models/chains/agents/archive/hashing/EVALUATION_HASHING_STRATEGY.md`~~ (removed)
+- ~~`models/chains/agents/archive/hashing/EVALUATION_HASH_COMPUTATION_OPTIMIZATION.md`~~ (removed)
+- ~~`models/chains/agents/archive/hashing/EVALUATION_PRESERVE_BRONZE_HASH.md`~~ (removed)
+- ~~`models/core/agents/plans/UNIFIED_TRANSFERS_APPROACH.md`~~ (removed)
 
 **Related Documentation:**
 - `ARCHITECTURE.md` - Overall system architecture

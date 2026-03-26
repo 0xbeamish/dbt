@@ -1,4 +1,4 @@
-# PR 05: Gold Blocks Template Macro + Migration
+# PR 05: Gold Blocks Template Macro + Migration -- 📋 PENDING
 
 **Risk Level:** MEDIUM-HIGH (most complex template due to NULL-padding variations)
 **Estimated Effort:** Large (4-6 hours)
@@ -6,6 +6,7 @@
 **Files Created:** 1 macro
 **Dependencies:** PR 02 (utility macros — `get_builder_defaults`)
 **Blocks:** None
+**Status:** 📋 PENDING -- No `gold_evm_blocks` macro exists.
 
 ---
 

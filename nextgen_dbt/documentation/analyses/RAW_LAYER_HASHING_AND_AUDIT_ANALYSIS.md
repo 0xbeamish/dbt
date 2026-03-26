@@ -35,40 +35,38 @@ md5(concat_ws('|', col1::varchar, col2::varchar, ...))
 
 ### 1.2 Precision Risk Analysis
 
-#### HIGH RISK: Float-to-Varchar Price Conversion
+#### ~~HIGH RISK: Float-to-Varchar Price Conversion~~ (RESOLVED)
 
-**File:** `models/core/evm/fact_evm_enriched_token_transfers.sql:151-156`
+> **Status:** Fixed. Both `fact_evm_token_transfers` and `fact_evm_native_transfers` now use `{{ normalize_numeric_for_hash() }}` for price fields. The macro `macros/helpers/normalize_numeric_for_hash.sql` exists in the codebase.
+
+**Note:** The three-tier token transfer pipeline (`fact_evm_standardized_token_transfers` / `fact_evm_classified_token_transfers` / `fact_evm_enriched_token_transfers`) described below has been **consolidated into a single model**: `fact_evm_token_transfers.sql`. The hash computation now lives in the final CTE of that unified model.
+
+**Original problem (now fixed):**
+- `price::varchar` conversion could produce inconsistent float representations
+- Scientific notation for very small prices: `0.00000012345` vs `1.2345e-7`
+
+**Current hash in `fact_evm_token_transfers`:**
 ```sql
 md5(concat_ws('|',
-    ct.source_row_hash,
-    coalesce(p.price::varchar, ''),     -- RISK: Float precision loss
-    coalesce(p.decimals::varchar, ''),  -- SAFE: Small integers
-    coalesce(p.symbol::varchar, '')     -- SAFE: String
-))
+    st.upstream_source_row_hash,
+    st.from_address,
+    st.to_address,
+    coalesce(st.amount_raw::varchar, ''),
+    {{ normalize_numeric_for_hash('p.price', precision=18) }},
+    coalesce(coalesce(c.enforced_token_decimals, p.decimals)::varchar, ''),
+    coalesce(p.symbol, '')
+)) as source_row_hash
 ```
 
-**Problem:**
-- `price` column flows from `daily_token_prices_by_chain.sql:70` as `max(price)`
-- Source data type depends on CoinGecko API response handling
-- Snowflake `FLOAT` has ~15 significant digits, but `::varchar` conversion can produce inconsistent representations
-- Scientific notation for very small prices: `0.00000012345` vs `1.2345e-7`
-- Rounding differences between query executions
-
-**Impact Assessment:**
-- At scale (billions of rows), even 0.1% spurious hash changes = millions of unnecessary merge operations
-- Price data updates daily, so this affects every incremental run
-- Estimated waste: 1-5% over-processing per pricing refresh cycle
-
-**Same Pattern in:**
-- `models/core/evm/fact_evm_native_transfers.sql:322-326`:
-  ```sql
-  coalesce(np.price::varchar, ''),
-  coalesce(nt.fallback_price::varchar, '')
-  ```
+**`fact_evm_native_transfers` also uses the fix:**
+```sql
+{{ normalize_numeric_for_hash('np.price', precision=18) }},
+{{ normalize_numeric_for_hash('nt.fallback_price', precision=18) }}
+```
 
 #### MEDIUM RISK: Large Integer Amount Hashing
 
-**File:** `models/core/evm/fact_evm_standardized_token_transfers.sql:154`
+**File:** `models/core/evm/fact_evm_token_transfers.sql` (was `fact_evm_standardized_token_transfers.sql`, now consolidated)
 ```sql
 coalesce(amount_raw::varchar, ''),
 ```
@@ -99,11 +97,11 @@ coalesce(rb.base_fee_per_gas::varchar, ''),
 
 **Verdict:** SAFE - Integer-only fields with explicit precision.
 
-### 1.3 Recommended Fixes
+### 1.3 ~~Recommended Fixes~~ Implementation Status
 
-#### Fix 1: Normalize Price Fields Before Hashing
+#### Fix 1: Normalize Price Fields Before Hashing (DONE)
 
-Create a helper macro for deterministic numeric representation:
+The `normalize_numeric_for_hash` macro exists at `macros/helpers/normalize_numeric_for_hash.sql` and is actively used by both `fact_evm_token_transfers` and `fact_evm_native_transfers`.
 
 ```sql
 -- macros/helpers/normalize_numeric_for_hash.sql
@@ -142,15 +140,14 @@ coalesce(p.price::varchar, '')
 {{ normalize_numeric_for_hash('p.price', precision=18) }}
 ```
 
-#### Fix 2: Update Affected Models
+#### Fix 2: Update Affected Models (DONE)
 
-**Models requiring changes:**
+**Models updated:**
 
-| Model | Line | Current | Recommended |
-|-------|------|---------|-------------|
-| `fact_evm_enriched_token_transfers.sql` | 153 | `p.price::varchar` | `{{ normalize_numeric_for_hash('p.price', 18) }}` |
-| `fact_evm_native_transfers.sql` | 324 | `np.price::varchar` | `{{ normalize_numeric_for_hash('np.price', 18) }}` |
-| `fact_evm_native_transfers.sql` | 325 | `nt.fallback_price::varchar` | `{{ normalize_numeric_for_hash('nt.fallback_price', 18) }}` |
+| Model | Status | Notes |
+|-------|--------|-------|
+| `fact_evm_token_transfers.sql` | Done | Consolidated model (was `fact_evm_enriched_token_transfers.sql`) |
+| `fact_evm_native_transfers.sql` | Done | Both `np.price` and `nt.fallback_price` use the macro |
 
 #### Fix 3: Add Hash Stability Test
 
@@ -464,43 +461,35 @@ EXCLUDED (metadata):
 
 ### Core Layer Hash Columns
 
-**fact_evm_standardized_token_transfers.sql (lines 150-158):**
+**fact_evm_token_transfers.sql (consolidated model, final CTE):**
 ```
 INCLUDED:
 - upstream_source_row_hash (from decoded_events)
-- from_address_raw, to_address_raw (lowercase)
+- from_address, to_address (lowercase)
 - amount_raw (NUMBER - safe)
-- event_name
-- is_mint, is_burn (boolean expressions)
-
-RISK: None (all safe types)
-```
-
-**fact_evm_enriched_token_transfers.sql (lines 151-156):**
-```
-INCLUDED:
-- source_row_hash (upstream from classified)
-- price (FLOAT - RISK)
-- decimals (INTEGER - safe)
+- price (FLOAT - now uses normalize_numeric_for_hash)
+- enforced_token_decimals / decimals (INTEGER - safe)
 - symbol (VARCHAR - safe)
 
-RISK: price::varchar conversion
+RISK: None after normalize_numeric_for_hash fix
 ```
+
+> **Note:** The three-model pipeline (`standardized` / `classified` / `enriched`) has been consolidated into a single `fact_evm_token_transfers.sql`. All hash computation happens in one place.
 
 ---
 
 ## 7. References
 
-- `RAW_INGESTION_TIMESTAMP_GUIDE.md` - Original proposal for raw timestamps
-- `NEXTGEN_DBT_SYSTEM_REVIEW.md` - Overall system review
 - `build_hash_based_filter.sql` - Hash filter macro implementation
 - `bronze_ethereum_blocks.sql` - Reference bronze implementation
 
 ### Test Files
-- `tests/core/evm/test_normalize_numeric_for_hash.sql` - Macro validation (synthetic data)
-- `tests/core/evm/test_hash_stability_with_normalization.sql` - Hash stability comparison
-- `tests/core/evm/test_enriched_token_transfers_hash_determinism.sql` - Regression test on real data
-- `tests/core/evm/test_native_transfers_hash_determinism.sql` - Regression test on real data
+- `tests/core/evm/test_normalize_numeric_for_hash.sql` - Macro validation (synthetic data) -- EXISTS
+- `tests/core/evm/test_hash_stability_with_normalization.sql` - Hash stability comparison -- EXISTS
+- `tests/core/evm/test_native_transfers_hash_determinism.sql` - Regression test on real data -- EXISTS
+- ~~`tests/core/evm/test_enriched_token_transfers_hash_determinism.sql`~~ - Does not exist (model was consolidated into `fact_evm_token_transfers`)
+
+> **Note:** `RAW_INGESTION_TIMESTAMP_GUIDE.md` and `NEXTGEN_DBT_SYSTEM_REVIEW.md` referenced in the original document could not be found in the codebase.
 
 ---
 

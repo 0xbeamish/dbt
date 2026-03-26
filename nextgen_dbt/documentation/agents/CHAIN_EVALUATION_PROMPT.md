@@ -112,10 +112,11 @@ grep -ri "{chain_name}" dbt/macros/ | tee chain_conditionals.txt
 **Based on Data Provider**:
 - **Flipside** → Reference: `nextgen_dbt/models/chains/evm/ethereum/flipside/`
 - **Dune** → Reference: `nextgen_dbt/models/chains/evm/kaia/dune/`
-- **Goldsky** → Reference: `nextgen_dbt/models/chains/evm/abstract/goldsky/`
+- **Goldsky (L1)** → Reference: `nextgen_dbt/models/chains/evm/celo/goldsky/`
+- **Goldsky (L2)** → Reference: `nextgen_dbt/models/chains/evm/abstract/goldsky/`
 
 **If Chain is L2** (regardless of provider):
-- **Also Reference**: `nextgen_dbt/models/chains/evm/abstract/goldsky/` for L2-specific field handling
+- **Also Reference**: `nextgen_dbt/models/chains/evm/abstract/goldsky/` or `nextgen_dbt/models/chains/evm/base/flipside/` for L2-specific field handling
 
 ### 2.2 Review Reference Implementation Structure
 

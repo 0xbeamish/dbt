@@ -1,7 +1,7 @@
 # Decoded Events & Token Transfers: delete+insert Migration
 
 **Date:** 2026-03-17
-**Status:** Implementation complete, testing in progress
+**Status:** ✅ COMPLETED -- Implementation complete, merged as PR #3397. delete+insert strategy live in production.
 **PR:** #3397
 
 ---

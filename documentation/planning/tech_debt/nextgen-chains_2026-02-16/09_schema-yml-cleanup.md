@@ -1,4 +1,4 @@
-# PR 09: Schema.yml for Unified Models + Comment Cleanup
+# PR 09: Schema.yml for Unified Models + Comment Cleanup -- 🔧 IN PROGRESS
 
 **Risk Level:** LOW (documentation and comments only — no SQL logic changes)
 **Estimated Effort:** Small (2-3 hours)
@@ -6,6 +6,7 @@
 **Files Created:** 1 schema.yml
 **Dependencies:** PR 01 (needs final column list for unified models)
 **Blocks:** None
+**Status:** 🔧 IN PROGRESS -- Part A (schema.yml): Not yet created. Part B (stale macro name): 19 of 20 files still reference `date_based_incremental_filter`. Part C (verbose comments): Not started.
 
 ---
 

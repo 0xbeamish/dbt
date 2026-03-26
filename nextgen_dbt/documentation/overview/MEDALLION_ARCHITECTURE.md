@@ -206,8 +206,8 @@ null::variant as blob_versioned_hashes,
 
 **ALLOWED:**
 - Thin SELECT from Silver with hash-based change detection
-- Business logic flags (e.g., `is_gas_fee`, `is_native_transfer_from_tx`)
 - Column definitions via `gold_columns()` / `gold_schema()` macros
+- Schema enforcement (identical columns across all chains for a given fact type)
 
 **FORBIDDEN:**
 - Heavy transformations
@@ -218,9 +218,9 @@ null::variant as blob_versioned_hashes,
 ## Related Documentation
 
 - **Cross-Chain Unified Layer:** See `CROSS_CHAIN_UNIFIED_ARCHITECTURE.md`
-- **Token Transfer Pipeline:** See `../analyses/transfers/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md`
+- **Token Transfer Pipeline:** See `../archive/analyses/transfers/EVM_TRANSFER_PIPELINE_ARCHITECTURE_ANALYSIS.md`
 - **Design Decisions:** See `DESIGN_DECISIONS.md`
 
 ---
 
-**Last Updated:** 2026-01-12
+**Last Updated:** 2026-03-25

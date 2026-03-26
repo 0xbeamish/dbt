@@ -26,8 +26,9 @@ The NextGen DBT project provides a **scalable, maintainable, and extensible** mu
 ```sql
 -- Core layer: Processes ALL EVM chains automatically
 select *
-from GOLD.EVM.fact_evm_transactions  -- Includes all 28 EVM chains
-where amount_usd > 10000
+from GOLD.EVM.fact_evm_transactions  -- Includes all 26 enabled EVM chains
+where block_date >= '2024-01-01'
+limit 100
 ```
 
 **Benefits**:
@@ -58,25 +59,18 @@ select * from fact_optimism_transfers where ...
 
 **Philosophy**: New chains get full historical load, existing chains get efficient incremental updates.
 
-**Implementation**:
+**Implementation** (via `build_evm_union_all_sql` macro):
 ```sql
-with existing_chains as (
-    {% if is_incremental() %}
-        select distinct artemis_chain_id from {{ this }}
-    {% else %}
-        select null::varchar as artemis_chain_id where false
-    {% endif %}
-)
+-- At compile time, the macro queries the target table for existing chains:
+{% set existing_chains_query %}
+    select distinct chain from {{ this }} where chain is not null
+{% endset %}
 
--- New chain: Full load (all history)
-where artemis_chain_id not in (select artemis_chain_id from existing_chains)
+-- New chain (not in target): Full load (all history)
+-- where 1=1 (no date filter)
 
--- Existing chain: 3-day incremental + hash filtering
-or (
-    artemis_chain_id in (select artemis_chain_id from existing_chains)
-    and block_date >= dateadd(day, -3, sysdate())
-    and (unique_key, hash) not in (select unique_key, hash from {{ this }})
-)
+-- Existing chain: Date-based incremental with lookback window
+-- where block_date >= dateadd(day, -3, sysdate())
 ```
 
 **Benefits**:
@@ -111,9 +105,9 @@ or (
 **Philosophy**: Standardize at Silver layer to enable cross-VM unification.
 
 **Current State (Phase 1)**:
-- 29 EVM chains across 4 providers (Goldsky, Flipside, Dune, SonarX)
+- 28 EVM chains across 4 providers (Goldsky, Flipside, Dune, SonarX), 26 enabled
 - Unified layer: `GOLD.EVM.*` (EVM-specific) — `+enabled: true`
-- Core layer: `CORE.EVM.*` (EVM-specific) — currently `+enabled: false`
+- Core layer: dbt_project.yml default `+enabled: false`, but key models (`fact_evm_decoded_events`, `fact_evm_token_transfers`, `eoa_addresses`, and views) override to `enabled=true` → write to `GOLD.EVM`
 
 **Future State (Phase 2+)**:
 - MoveVM chains: Sui, Aptos
@@ -151,15 +145,15 @@ CORE/{VM}       → VM-specific business logic
 
 **Philosophy**: Adding a new chain should take 2-4 hours, not 2-4 weeks.
 
-**Proven at Scale**: 29 EVM chains across 4 providers (28 enabled, 1 disabled):
-- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story, tempo, unichain, worldchain
+**Proven at Scale**: 28 EVM chains across 4 providers (26 enabled, 2 disabled):
+- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story (disabled), tempo, unichain, worldchain
 - **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis (disabled), optimism, polygon
 - **Dune** (5 chains): kaia, monad, sei, sonic, zksync
 - **SonarX** (1 chain): tron
 
-**Process**: Add to chains seed → Deploy dimension → Copy chain folder → Add 4 UNION ALL statements (blocks, events, transactions, traces) → Run build. Total time: 2-4 hours (mostly build time). **Core layer: Zero code changes needed** - automatically includes new chain via chain-aware incremental logic.
+**Process**: Add to chains seed → Deploy dimension → Copy chain folder → Add entry to `evm_chains_config()` macro → Run build. Total time: 2-4 hours (mostly build time). **Core layer: Zero code changes needed** - automatically includes new chain via chain-aware incremental logic.
 
-**Benefits**: Minimal code changes (4 UNION ALL), automatic backfill, schema consistency enforced at Gold layer, no downstream changes required.
+**Benefits**: Minimal code changes (1 config entry), automatic backfill, schema consistency enforced at Gold layer, no downstream changes required.
 
 *See ARCHITECTURE.md for detailed step-by-step chain addition instructions.*
 
@@ -189,17 +183,18 @@ CORE/{VM}       → VM-specific business logic
 
 **Example**:
 ```sql
--- BAD: String identifiers
+-- For filtering: use human-readable chain name
 where chain = 'ethereum'
 
--- GOOD: Immutable identifiers
-where artemis_chain_id = 'f38cb808e213b4972ff42b8af9a04bf6'  -- Never changes
+-- For joins and unique keys: use immutable MD5 hash identifier
+where artemis_chain_id = 'f38cb808e213b4972ff42b8af9a04bf6'  -- MD5 hash of chain+vm_type, never changes
 ```
 
 **Benefits**:
-- ✅ **Stable joins**: FK relationships never break
+- ✅ **Stable joins**: FK relationships never break (even if `chain` name changes)
 - ✅ **SCD Type 2**: Track name changes without breaking references
 - ✅ **Cross-system**: Same ID across all systems
+- ✅ **Convention**: Use `chain` for human-readable filtering, `artemis_chain_id` for unique keys and joins
 
 #### B. Slowly Changing Dimensions (SCD Type 2)
 
@@ -261,8 +256,8 @@ dbt build --select chains.evm.ethereum.* --vars '{"lookback_days": 7}'
 ## Key Metrics and Capabilities
 
 ### Scale
-- **Chains**: 29 EVM chains across 4 providers (28 enabled, 1 disabled)
-  - **Goldsky** (14): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story, tempo, unichain, worldchain
+- **Chains**: 28 EVM chains across 4 providers (26 enabled, 2 disabled)
+  - **Goldsky** (14): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story (disabled), tempo, unichain, worldchain
   - **Flipside** (8): ethereum, arbitrum, avalanche, base, bsc, gnosis (disabled), optimism, polygon
   - **Dune** (5): kaia, monad, sei, sonic, zksync
   - **SonarX** (1): tron
@@ -273,7 +268,7 @@ dbt build --select chains.evm.ethereum.* --vars '{"lookback_days": 7}'
 - **Storage** (3-year projection): 5-10TB (Ethereum), 500GB-1TB (Kaia), 50-100GB (Abstract)
 
 ### Extensibility
-- **New chain**: 2-4 hours (copy reference code + UNION ALL + build)
+- **New chain**: 2-4 hours (copy reference code + add to `evm_chains_config()` + build)
 - **New VM type**: 1-2 weeks (implement layers + unification)
 - **Core layer**: Zero code changes for new chains
 
@@ -289,13 +284,13 @@ dbt build --select chains.evm.ethereum.* --vars '{"lookback_days": 7}'
 
 **Planned enhancements leveraging current architecture**:
 
-- **Phase 1 - External Dependency Migration** (2-3 weeks): Migrate `dim_events_silver` and pricing tables into dbt lineage for full end-to-end lineage.
-- **Phase 2 - Horizontal Expansion** *(largely complete)*: Expanded from 3 to 29 EVM chains across 4 providers (Goldsky, Flipside, Dune, SonarX) using proven 2-4 hour chain addition process.
+- **Phase 1 - External Dependency Migration** *(complete)*: Migrated `dim_events_silver` to `gold_events_metadata` within dbt lineage (PR #3397). Pricing tables (`daily_token_prices_by_chain`, `daily_token_prices_by_id`) also within dbt lineage.
+- **Phase 2 - Horizontal Expansion** *(largely complete)*: Expanded from 3 to 28 EVM chains across 4 providers (Goldsky, Flipside, Dune, SonarX) using proven 2-4 hour chain addition process.
 - **Phase 3 - Vertical Expansion** (parallel with Phase 2): Continue downstream flow for stablecoins, application-centric metrics, and aggregate metric calculations in Core layer.
 - **Phase 4 - MoveVM Support**: Implement RAW → GOLD layers for Sui/Aptos using same patterns as EVM. Proven extensibility applied to new VM type.
 - **Phase 5 - Cross-VM Unification** (if needed and feasible): UNION ALL `GOLD.EVM.*` + `GOLD.MOVEVM.*` → `GOLD.UNIFIED.*` for cross-VM queries.
 
-**Note**: Gold layer column definitions are centralized via `gold_columns()` and `gold_schema()` macros, ensuring schema consistency across all 29 chains.
+**Note**: Gold layer column definitions are centralized via `gold_columns()` and `gold_schema()` macros, ensuring schema consistency across all 28 chains.
 
 ---
 
@@ -321,7 +316,7 @@ dbt build --select chains.evm.ethereum.* --vars '{"lookback_days": 7}'
 - ✅ **Storage efficiency**: Ethereum 5-10TB, Kaia 500GB-1TB, Abstract 50-100GB (3-year projections)
 
 ### Extensibility
-- ✅ **New chain**: 4 UNION ALL statements (no downstream changes)
+- ✅ **New chain**: 1 entry in `evm_chains_config()` macro (no downstream changes)
 - ✅ **Core layer**: Automatic inclusion of new chains
 - ✅ **Dimension updates**: No fact table reprocessing (immutable attributes)
 

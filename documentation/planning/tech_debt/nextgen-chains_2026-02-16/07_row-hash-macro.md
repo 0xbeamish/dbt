@@ -1,4 +1,4 @@
-# PR 07: Extract Row Hash Computation Macro
+# PR 07: Extract Row Hash Computation Macro -- 📋 PENDING
 
 **Risk Level:** HIGH (touches 88 Bronze files, changes hash computation logic)
 **Estimated Effort:** Large (6-8 hours)
@@ -6,6 +6,7 @@
 **Files Created:** 1 macro
 **Dependencies:** None (independent of Gold template PRs)
 **Blocks:** None
+**Status:** 📋 PENDING -- No `build_source_row_hash` macro exists in `nextgen_dbt/macros/`.
 
 ---
 

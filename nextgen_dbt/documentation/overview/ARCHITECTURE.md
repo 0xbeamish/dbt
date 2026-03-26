@@ -29,12 +29,12 @@ nextgen_dbt/
 │   │   │   ├── avalanche/         # Avalanche chain (L1, Flipside)
 │   │   │   ├── bsc/               # BSC chain (L1, Flipside)
 │   │   │   ├── berachain/         # Berachain (L1, Goldsky)
-│   │   │   ├── celo/              # Celo chain (L1, Goldsky)
+│   │   │   ├── celo/              # Celo chain (L2 OP Stack, Goldsky)
 │   │   │   ├── gnosis/            # Gnosis chain (L1, Flipside)
 │   │   │   ├── optimism/          # Optimism chain (L2, Flipside)
 │   │   │   ├── polygon/           # Polygon chain (L2, Flipside)
 │   │   │   ├── tron/              # Tron chain (L1, SonarX)
-│   │   │   ├── ...                # + 13 more chains (29 total, 28 enabled)
+│   │   │   ├── ...                # + 13 more chains (28 total, 26 enabled)
 │   │   │   └── _all/              # EVM unified tables (+enabled: true)
 │   │   │       ├── fact_evm_blocks.sql
 │   │   │       ├── fact_evm_events.sql
@@ -43,44 +43,64 @@ nextgen_dbt/
 │   │   ├── movevm/                # MoveVM chains (future, placeholder only)
 │   │   │   └── PLACEHOLDER.md
 │   │
-│   ├── core/                      # Core processed tables (currently +enabled: false)
+│   ├── core/                      # Core processed tables (dbt_project default +enabled: false, key models override to enabled=true)
 │   │   └── evm/                   # EVM-specific core tables
-│   │       ├── fact_evm_decoded_events.sql
-│   │       ├── fact_evm_token_transfers.sql
-│   │       ├── fact_evm_native_transfers.sql
-│   │       ├── fact_evm_transfers.sql
-│   │       ├── fact_evm_address_credits.sql
-│   │       ├── fact_evm_address_debits.sql
-│   │       ├── agg_evm_address_balances.sql
-│   │       ├── vw_evm_labeled_address_balances.sql
-│   │       ├── vw_evm_token_transfers_asof.sql
-│   │       └── vw_evm_token_transfers_labeled.sql
+│   │       ├── fact_evm_decoded_events.sql     # enabled=true → GOLD.EVM
+│   │       ├── fact_evm_token_transfers.sql    # enabled=true → GOLD.EVM
+│   │       ├── fact_evm_native_transfers.sql   # disabled → CORE.EVM (inherits +enabled: false)
+│   │       ├── fact_evm_transfers.sql          # disabled → CORE.EVM (inherits +enabled: false)
+│   │       ├── fact_evm_address_credits.sql    # disabled → CORE.EVM
+│   │       ├── fact_evm_address_debits.sql     # disabled → CORE.EVM
+│   │       ├── agg_evm_address_balances.sql    # disabled → CORE.EVM
+│   │       ├── eoa_addresses.sql               # enabled=true → GOLD.EVM
+│   │       ├── vw_evm_decoded_events_current.sql  # enabled=true → GOLD.EVM (view)
+│   │       ├── vw_evm_decoded_events_as_of.sql    # enabled=true → GOLD.EVM (view)
+│   │       ├── vw_evm_token_transfers_enriched.sql # enabled=true → GOLD.EVM (view)
+│   │       ├── vw_evm_token_transfers_asof.sql     # enabled=true → GOLD.EVM (view)
+│   │       ├── vw_evm_token_transfers_labeled.sql  # enabled=true → GOLD.EVM (view)
+│   │       └── vw_evm_labeled_address_balances.sql # disabled → CORE.EVM
 │   │
 │   └── dimensions/                # Shared dimension tables
 │       ├── chains/                # Chain metadata (SCD Type 2)
 │       ├── protocols/             # Protocol metadata (SCD Type 2)
 │       ├── protocol_contracts/    # Protocol contract addresses (SCD Type 2)
 │       ├── coingecko_token_contracts/  # Token metadata
-│       └── coingecko_token_prices/     # Pricing data
+│       ├── coingecko_token_prices/     # Pricing data
+│       ├── events_metadata/       # Event signature classification (topic_zero → event_name/type/category)
+│       ├── address_labels/        # Address classification (disabled)
+│       └── equities/              # Equity/stock metadata
 │
 ├── macros/
+│   ├── config/                    # Configuration macros (source of truth)
+│   │   ├── evm_chains_config.sql  # Chain registry + token_transfers_enabled_chains()
+│   │   ├── gold_schema.sql        # Gold layer column definitions
+│   │   ├── event_classification_config.sql
+│   │   └── token_transfer_extraction_config.sql
 │   ├── incremental/               # Incremental filtering macros
 │   │   ├── build_chain_date_cte_filter.sql
 │   │   ├── build_chain_date_pred_filter.sql
+│   │   ├── build_chain_contract_date_cte_filter.sql
+│   │   ├── build_chain_contract_date_pred_filter.sql
 │   │   ├── build_chain_event_date_cte_filter.sql
 │   │   ├── build_chain_event_date_pred_filter.sql
 │   │   ├── build_date_cte_filter.sql
 │   │   ├── build_date_pred_filter.sql
 │   │   └── build_hash_based_filter.sql
 │   ├── helpers/                     # Helper utilities
-│   │   └── get_lookback_days.sql
-│   ├── sql_operations/             # Chain union macros
-│   │   └── build_evm_union_all_sql.sql
+│   │   ├── get_lookback_days.sql
+│   │   ├── log_run_configuration.sql
+│   │   ├── normalize_numeric_for_hash.sql
+│   │   └── set_warehouse_for_run.sql
+│   ├── sql_operations/             # SQL generation macros
+│   │   ├── build_evm_union_all_sql.sql
+│   │   ├── build_token_transfer_extraction.sql
+│   │   └── gold_columns.sql
 │   └── warehouse/                 # Warehouse selection
-│       └── dynamic_warehouse_prehook.sql
+│       ├── dynamic_warehouse_prehook.sql
+│       └── set_clustering_key.sql
 │
-└── seeds/                         # Static reference data
-    └── chains_seed.csv
+└── (seeds live inside dimension model folders, not at top level)
+    └── e.g., models/dimensions/chains/seeds/chains_seed.csv
 ```
 
 ---
@@ -181,7 +201,7 @@ nextgen_dbt/
 ### Unified Layer (chains/{vm}/_all/)
 **Location:** `models/chains/{vm}/_all/`
 
-> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is `+enabled: true` in `dbt_project.yml`. The Core layer (`models/core/evm/`) is currently `+enabled: false`.
+> **Note:** The unified EVM layer (`models/chains/evm/_all/`) is `+enabled: true` in `dbt_project.yml`. The Core layer (`models/core/evm/`) defaults to `+enabled: false` in `dbt_project.yml`, but key models (`fact_evm_decoded_events`, `fact_evm_token_transfers`, `eoa_addresses`, and associated views) override to `enabled=true` at the model level.
 **Database/Schema:** `GOLD.{VM}` (e.g., `GOLD.EVM`)
 **Purpose:** Cross-chain union within a VM type
 
@@ -193,10 +213,10 @@ nextgen_dbt/
 
 **Key Features:**
 - ✅ **Chain-aware incremental:** New chains get full load, existing chains get 3-day incremental
-- ✅ **Hash-based filtering:** Skips unchanged records (90-95% efficiency gain, 1% typical change rate)
+- ✅ **Delete+insert strategy:** Partition-level delete+insert on `[artemis_chain_id, block_date]` for bulk efficiency
 - ✅ **SELECT *:** Schemas aligned in Gold layer for maintainability
 - ✅ **VM metadata:** Carries forward `artemis_chain_id`, `vm_type` from Gold
-- ✅ **Multi-provider:** Supports Flipside, Dune, Goldsky with identical Gold schemas
+- ✅ **Multi-provider:** Supports Flipside, Dune, Goldsky, SonarX with identical Gold schemas
 
 **Incremental Strategy:**
 - Uses `build_evm_union_all_sql` macro for chain unions
@@ -209,42 +229,44 @@ nextgen_dbt/
 **Clustering:** `cluster_by=["artemis_chain_id", "block_date"]`
 
 **Adding New Chains:**
-Simply add chain to `evm_chains` variable in `dbt_project.yml`:
-```yaml
-vars:
-  evm_chains:
-    - name: base
-      model_ref: gold_base
-      fact_types: ['blocks', 'transactions', 'events', 'traces']
+Simply add chain to the `evm_chains_config()` macro in `macros/config/evm_chains_config.sql`:
+```python
+{'name': 'base', 'model_ref': 'gold_base', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']}
 ```
 The `build_evm_union_all_sql` macro handles:
 - New chain detection (chains not in target → full load)
 - Existing chain filtering (lookback window)
-- Forced chain reprocessing via `force_full_chains` variable
+- Forced chain reprocessing via `fully_backfill_chains` variable
 
 ---
 
 ### CORE Layer
 **Location:** `models/core/{vm}/`
-**Database/Schema:** `CORE.{VM}` (e.g., `CORE.EVM`)
+**Database/Schema:** Mixed — enabled models write to `GOLD.EVM`, disabled models configured for `CORE.EVM`
 **Purpose:** Business logic transformations and enrichment
 
-**Models:**
-1. **fact_evm_decoded_events** - Event logs decoded via UDF, joined to `dim_events_silver`
-2. **fact_evm_token_transfers** - ERC-20 token transfers with pricing
-3. **fact_evm_native_transfers** - Native token transfers (from traces, transactions, gas fees)
-4. **fact_evm_transfers** - UNION of token + native transfers
-5. **fact_evm_address_credits** - Inbound transfers by address
-6. **fact_evm_address_debits** - Outbound transfers by address
-7. **agg_evm_address_balances** - Running balances via window functions
-8. **vw_evm_labeled_address_balances** - Labeled balance view
-9. **vw_evm_token_transfers_asof** - Point-in-time token transfer view
-10. **vw_evm_token_transfers_labeled** - Labeled token transfer view
+**Models (enabled):**
+1. **fact_evm_decoded_events** - Event logs decoded via UDF, joined to `gold_events_metadata` → `GOLD.EVM`
+2. **fact_evm_token_transfers** - ERC-20 token transfers with pricing → `GOLD.EVM`
+3. **eoa_addresses** - EOA address registry from transaction initiators → `GOLD.EVM`
+4. **vw_evm_decoded_events_current** - Current event classifications view → `GOLD.EVM`
+5. **vw_evm_decoded_events_as_of** - Point-in-time event classifications view → `GOLD.EVM`
+6. **vw_evm_token_transfers_enriched** - Enriched token transfers view → `GOLD.EVM`
+7. **vw_evm_token_transfers_asof** - Point-in-time token transfer view → `GOLD.EVM`
+8. **vw_evm_token_transfers_labeled** - Labeled token transfer view → `GOLD.EVM`
+
+**Models (disabled — dbt_project.yml default `+enabled: false`):**
+9. **fact_evm_native_transfers** - Native token transfers (from traces, transactions, gas fees) → `CORE.EVM`
+10. **fact_evm_transfers** - UNION of token + native transfers → `CORE.EVM`
+11. **fact_evm_address_credits** - Inbound transfers by address → `CORE.EVM`
+12. **fact_evm_address_debits** - Outbound transfers by address → `CORE.EVM`
+13. **agg_evm_address_balances** - Running balances via window functions → `CORE.EVM`
+14. **vw_evm_labeled_address_balances** - Labeled balance view → `CORE.EVM`
 
 **Key Features:**
 - ✅ **Two-stage filtering:** Upstream hash → Enrichment hash
 - ✅ **Chain-aware:** New chains get full load automatically
-- ✅ **Pricing enrichment:** Daily token prices via `dim_daily_token_prices_by_id`
+- ✅ **Pricing enrichment:** Daily token prices via `daily_token_prices_by_chain`
 - ✅ **USD calculations:** All transfers valued in USD
 - ✅ **USDT standardization:** Maps Issue/Redeem to Transfer pattern
 
@@ -267,7 +289,7 @@ The `build_evm_union_all_sql` macro handles:
 | `BRONZE` | Normalized data | Address normalized, row hashed, chain metadata |
 | `SILVER` | Standardized data | VM-agnostic schemas, enriched |
 | `GOLD` | Production data | Final schemas, unified cross-chain tables |
-| `CORE` | Business logic | Decoded events, transfers, balances |
+| `CORE` | Business logic | Transfers, balances (disabled models only; enabled core models write to `GOLD`) |
 
 ### Schemas
 
@@ -278,17 +300,17 @@ The `build_evm_union_all_sql` macro handles:
 - `GOLD.ETHEREUM`, `GOLD.KAIA`, `GOLD.ABSTRACT`, etc.
 
 **VM-specific schemas:**
-- `GOLD.EVM` - Unified EVM tables (all EVM chains)
+- `GOLD.EVM` - Unified EVM tables (all EVM chains) + enabled Core models (decoded_events, token_transfers, eoa_addresses, views)
 - `GOLD.MOVEVM` - Unified MoveVM tables (future)
-- `CORE.EVM` - EVM business logic
+- `CORE.EVM` - Disabled EVM business logic (transfers, balances pipeline)
 - `CORE.MOVEVM` - MoveVM business logic (future)
 
 **Shared schemas:**
 - `GOLD.CHAINS_METADATA` - Chain dimension tables
-- `GOLD.PROTOCOLS_METADATA` - Protocol dimension tables
-- `GOLD.PROTOCOLS_METADATA.protocol_contracts` - Protocol contract addresses
-- `GOLD.COINGECKO_TOKEN_PRICES` - Pricing data
-- `GOLD.COINGECKO_TOKEN_CONTRACTS` - Token metadata
+- `GOLD.PROTOCOLS_METADATA` - Protocol dimension tables + protocol contract addresses
+- `GOLD.COINGECKO` - Pricing data + token metadata (both coingecko_token_prices and coingecko_token_contracts)
+- `GOLD.EVENTS_METADATA` - Event signature classification dimension
+- `GOLD.EQUITIES` - Equity/stock metadata
 
 ---
 
@@ -303,11 +325,11 @@ Data is unified at the Gold layer and filtered downstream. This enables:
 ### 2. Chain-Aware Incremental Loading
 New chains get full historical load, existing chains get incremental:
 ```sql
--- Existing chains
+-- Existing chains (detected by querying target table)
 {% if is_incremental() %}
-    select distinct artemis_chain_id from {{ this }}
+    select distinct chain from {{ this }}
 {% else %}
-    select null::varchar as artemis_chain_id where false
+    -- Cold start: all chains get full load
 {% endif %}
 ```
 
@@ -344,25 +366,21 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 
 **Time estimate:** 2-4 hours
 
-**Proven Pattern:** Successfully implemented for 29 EVM chains across 4 providers (28 enabled, 1 disabled):
-- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story, tempo, unichain, worldchain
+**Proven Pattern:** Successfully implemented for 28 EVM chains across 4 providers (26 enabled, 2 disabled):
+- **Goldsky** (14 chains): abstract, berachain, celo, codex, hyperevm, ink, linea, plasma, plume, soneium, story (disabled), tempo, unichain, worldchain
 - **Flipside** (8 chains): ethereum, arbitrum, avalanche, base, bsc, gnosis (disabled), optimism, polygon
 - **Dune** (5 chains): kaia, monad, sei, sonic, zksync
 - **SonarX** (1 chain): tron
 
 **Steps:**
-1. Add chain to `seeds/chains_seed.csv`
+1. Add chain to `models/dimensions/chains/seeds/chains_seed.csv`
 2. Run `dbt seed --select chains_seed && dbt run --select +gold_chains_metadata`
 3. Copy existing chain folder (use Abstract for L2, Ethereum/Kaia for L1)
 4. Update source references in `{chain}_sources.yml`
 5. Update Bronze models to reference correct chain in `gold_chains_metadata` join
-6. Add chain to `evm_chains` variable in `dbt_project.yml`:
-   ```yaml
-   vars:
-     evm_chains:
-       - name: newchain
-         model_ref: gold_newchain
-         fact_types: ['blocks', 'transactions', 'events', 'traces']
+6. Add chain to `evm_chains_config()` macro in `macros/config/evm_chains_config.sql`:
+   ```python
+   {'name': 'newchain', 'model_ref': 'gold_newchain', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']}
    ```
 7. Run `dbt build --select +chains.evm._all.* --full-refresh`
 
@@ -380,9 +398,9 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 **Steps:**
 1. Create `chains/movevm/{chain}/` structure
 2. Implement RAW → BRONZE → SILVER → GOLD layers
-3. Create `chains/movevm/all/` unified tables
+3. Create `chains/movevm/_all/` unified tables
 4. Create `core/movevm/` business logic (adapt from EVM patterns)
-5. Update `chains/unified/` to UNION EVM + MoveVM (when ready)
+5. Create cross-VM unified layer (future, does not exist yet)
 
 ---
 
@@ -397,7 +415,7 @@ Silver layer uses VM-agnostic schemas to enable future cross-VM unification.
 - Skips 90-95% of rows (unchanged records, 1% typical change rate)
 - Reduces merge key comparison overhead
 - Faster merges via smaller working sets
-- **Proven across 4 providers:** Flipside, Dune, Goldsky, SonarX (29 EVM chains)
+- **Proven across 4 providers:** Flipside, Dune, Goldsky, SonarX (28 EVM chains)
 
 ### 3. Address Normalization
 - 3-5x faster joins (lowercase at Bronze)
@@ -451,8 +469,9 @@ This contract enables clean UNION ALL operations in the unified layer.
 
 ### Unique Keys
 Pattern across all models:
-- **Transactional models:** `[business_key, artemis_chain_id]`
-- **Aggregate models:** `[grouping_keys, block_date, artemis_chain_id]`
+- **Per-chain Gold (merge):** `[business_key, artemis_chain_id]` — row-level merge on natural keys
+- **Unified layer (delete+insert):** `[artemis_chain_id, block_date]` — partition-level delete+insert for bulk efficiency
+- **Core models:** Varies by model (merge or delete+insert depending on update pattern)
 - **No `vm_type` in unique keys** (redundant with `artemis_chain_id`)
 
 ### Clustering Keys
@@ -475,14 +494,21 @@ Pattern across all models:
 
 | Macro | Purpose | Location |
 |-------|---------|----------|
+| `evm_chains_config` | Chain registry (source of truth for unified models) | `macros/config/` |
+| `gold_schema` | Gold layer column definitions | `macros/config/` |
+| `gold_columns` | SELECT column list from gold_schema | `macros/sql_operations/` |
 | `build_chain_date_pred_filter` | MERGE predicate for unified tables | `macros/incremental/` |
 | `build_chain_date_cte_filter` | CTE WHERE clause for unified tables | `macros/incremental/` |
+| `build_chain_contract_date_pred_filter` | MERGE predicate with contract filtering | `macros/incremental/` |
+| `build_chain_contract_date_cte_filter` | CTE WHERE with contract filtering | `macros/incremental/` |
 | `build_chain_event_date_pred_filter` | MERGE predicate with event forcing | `macros/incremental/` |
 | `build_chain_event_date_cte_filter` | CTE WHERE with event forcing | `macros/incremental/` |
 | `build_date_pred_filter` | Simple date predicate | `macros/incremental/` |
 | `build_date_cte_filter` | Simple date CTE filter | `macros/incremental/` |
 | `build_hash_based_filter` | Hash-based change detection | `macros/incremental/` |
 | `build_evm_union_all_sql` | Chain UNION ALL with new chain detection | `macros/sql_operations/` |
+| `build_token_transfer_extraction` | CASE SQL for token transfer field extraction | `macros/sql_operations/` |
 | `dynamic_warehouse_prehook` | Dynamic warehouse selection | `macros/warehouse/` |
+| `set_clustering_key` | Post-hook clustering key assignment | `macros/warehouse/` |
 
 For macro details, see docstrings in the macro files themselves.

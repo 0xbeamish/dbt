@@ -1,6 +1,6 @@
 # Planning Doc: Optimize NextGen Chain Test Performance
 
-**Status:** Draft
+**Status:** 📋 PENDING (all phases)
 **Author:** Claude Code
 **Date:** 2026-03-05
 **Context:** Plasma incremental run took 5h 5m — 44% of critical path was tests

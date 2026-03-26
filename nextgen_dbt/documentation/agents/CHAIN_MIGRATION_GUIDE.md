@@ -56,9 +56,9 @@ CREATE WAREHOUSE IF NOT EXISTS NEXTGEN_{CHAIN}_SMALL
 
 ### 0.2 Chain Seed
 
-Add row to `models/dimensions/chains/seeds/chains_seed.csv`. See `DIM_CHAINS_SETUP.md` for the 25-field reference.
+Add row to `models/dimensions/chains/seeds/chains_seed.csv`. See `DIM_CHAINS_SETUP.md` for the 26-field reference.
 
-**Required Metadata Fields (25 total):**
+**Required Metadata Fields (26 total):**
 
 **Chain Identity:**
 - `chain` (lowercase identifier)
@@ -96,6 +96,7 @@ Add row to `models/dimensions/chains/seeds/chains_seed.csv`. See `DIM_CHAINS_SET
 - `is_testnet` (TRUE/FALSE)
 - `is_active` (TRUE/FALSE)
 - `added_by` (username)
+- `enforced_token_decimals` (optional, leave empty unless the chain enforces a specific token decimal override)
 
 After adding the seed row, build the dimension table:
 
@@ -121,7 +122,7 @@ This step MUST succeed before proceeding. Bronze layer models cross-join to `gol
 Add entry to `macros/config/evm_chains_config.sql`:
 
 ```python
-{'name': '{chain}', 'model_ref': 'gold_{chain}', 'enabled': false, 'fact_types': ['blocks', 'events', 'traces', 'transactions']}
+{'name': '{chain}', 'model_ref': 'gold_{chain}', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []}
 ```
 
 ### 0.4 dbt_project.yml
@@ -135,7 +136,7 @@ Add directory config under `models.artemis_nextgen.chains.evm`:
     raw:
       +database: RAW
       +schema: {CHAIN_UPPER}
-      +materialized: view
+      +materialized: incremental
     bronze:
       +database: BRONZE
       +schema: {CHAIN_UPPER}
@@ -220,8 +221,13 @@ models/chains/evm/{chain}/{provider}/raw/
 ### Common Config
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
-    materialized="view",
+    materialized="incremental",
+    unique_key="{unique_key}",
+    incremental_strategy="merge",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
     database="RAW",
     schema="{CHAIN_UPPER}",
     group="{chain}"
@@ -231,8 +237,8 @@ models/chains/evm/{chain}/{provider}/raw/
 ### Incremental Processing
 
 All RAW models use:
-- `get_lookback_days()` combined with `build_date_cte_filter()` for incremental processing with 5-day lookback
-- `build_date_pred_filter()` for test mode filtering (14-day default)
+- `get_lookback_days()` combined with `build_date_cte_filter()` for incremental processing
+- `build_date_pred_filter()` for target table partition pruning
 - Deduplication with `qualify row_number()` if the reference implementation uses it
 
 ### Dune RAW Patterns
@@ -314,7 +320,7 @@ dbt run --select chains.evm.{chain}.raw.* --vars '{"test_mode": true}'
 - All RAW models build without errors
 - Row counts reasonable
 - NO transformations applied (addresses still mixed case, hex strings preserved)
-- Test mode limits to ~14 days of data
+- Test mode limits data appropriately (1-day lookback with test_mode)
 
 ---
 
@@ -358,11 +364,11 @@ models/chains/evm/{chain}/{provider}/bronze/
 All Bronze models follow the same CTE pattern:
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
 with raw_data as (
     select * from {{ ref("raw_{chain}_{asset_type}") }}
-    {% if is_incremental() %}
-        where {{ build_date_cte_filter(date_column='block_date', lookback_days=3) }}
-    {% endif %}
+    where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
 chain_assignment as (
@@ -391,10 +397,10 @@ with_hash as (
 )
 
 select * from with_hash
-{% if is_incremental() %}
-    where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash') }}
-{% endif %}
+where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
 ```
+
+**Note:** The `build_date_cte_filter` and `build_hash_based_filter` macros handle `is_incremental()` checks internally -- no `{% if is_incremental() %}` wrappers are needed.
 
 ### Address Normalization (all providers)
 
@@ -796,14 +802,14 @@ When Silver is disabled, Gold references Bronze directly.
 If Silver is enabled but only passes data through without enrichment:
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
 select
     -- all columns from Bronze
     source_row_hash  -- carry forward from Bronze (no recomputation)
 from {{ ref("bronze_{chain}_{asset_type}") }}
-{% if is_incremental() %}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=3) }}
-    and {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash') }}
-{% endif %}
+where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    and {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
 ```
 
 **Key**: Do NOT recompute `source_row_hash` if no mutable content changed.
@@ -844,13 +850,26 @@ select
         coalesce(lower(t.from_address), ''),
         coalesce(lower(t.to_address), '')
     )) as source_row_hash
-from {{ ref("bronze_{chain}_events") }} e
-inner join {{ ref("bronze_{chain}_transactions") }} t
+from bronze_events e
+left join bronze_transactions t
     on e.transaction_hash = t.transaction_hash
     and e.block_number = t.block_number
-{% if is_incremental() %}
-    where {{ build_date_cte_filter(date_column='e.block_date', lookback_days=3) }}
-{% endif %}
+```
+
+The Bronze data CTEs should use `build_date_cte_filter`:
+
+```sql
+with bronze_events as (
+    select * from {{ ref("bronze_{chain}_events") }}
+    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+),
+bronze_transactions as (
+    select * from {{ ref("bronze_{chain}_transactions") }}
+    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+),
+events_enriched as (
+    -- join logic here
+)
 ```
 
 **Important Notes:**
@@ -1004,11 +1023,14 @@ models/chains/evm/{chain}/{provider}/gold/
 ### Config
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
     alias="fact_{asset_type}",
     materialized="incremental",
     unique_key="{unique_key}",
     incremental_strategy="merge",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
     snowflake_warehouse='NEXTGEN_{CHAIN}_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_{CHAIN}_SMALL', 'NEXTGEN_{CHAIN}_XL')],
     database="GOLD",
@@ -1020,15 +1042,15 @@ models/chains/evm/{chain}/{provider}/gold/
 ### Pattern
 
 ```sql
+{% set lookback_days = get_lookback_days() %}
+
 {{ gold_columns('evm', '{asset_type}') }}
 from {{ ref("bronze_{chain}_{asset_type}") }}  -- or silver if enrichment needed
-{% if is_incremental() %}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=3) }}
-    and {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash') }}
-{% endif %}
+where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    and {{ build_hash_based_filter(['transaction_hash'], hash_column='source_row_hash', lookback_days=lookback_days) }}
 ```
 
-The `gold_columns` macro outputs the canonical column list (26 for blocks, 24 for transactions, 26 for events, 32 for traces).
+The `gold_columns` macro outputs the canonical column list (26 for blocks, 24 for transactions, 27 for events, 34 for traces).
 
 ### Business Logic Flags (if reference includes them)
 
@@ -1117,25 +1139,24 @@ sources:
 
 ## Phase 6: Unified EVM Layer Integration
 
-The unified EVM layer is config-driven via `dbt_project.yml` -- no SQL file edits required.
+The unified EVM layer is config-driven via `macros/config/evm_chains_config.sql` -- no SQL file edits in model files required.
 
-### Update evm_chains Config
+### Enable Chain in evm_chains_config
 
-Add chain to `evm_chains` variable in `dbt_project.yml`:
+Update the chain's entry in `macros/config/evm_chains_config.sql` to move fact types from `available_facts` into `enabled_facts`:
 
-```yaml
-vars:
-  evm_chains:
-    # ... existing chains ...
-    - name: "{chain}"
-      model_ref: "gold_{chain}"
-      fact_types: ["blocks", "events", "traces", "transactions"]  # Omit "traces" if not available
+```python
+# Before (disabled):
+{'name': '{chain}', 'model_ref': 'gold_{chain}', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []}
+
+# After (enabled):
+{'name': '{chain}', 'model_ref': 'gold_{chain}', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'traces', 'transactions']}
 ```
 
 ### How the Macro Works
 
 The `build_evm_union_all_sql` macro (in `macros/sql_operations/build_evm_union_all_sql.sql`):
-1. Reads all chains from `var('evm_chains', [])`
+1. Reads all chains from the `evm_chains_config()` macro
 2. Queries the target table to detect new vs existing chains
 3. Generates UNION ALL statements with appropriate filtering:
    - New chains: Full load (all historical data)
@@ -1297,10 +1318,10 @@ See `documentation/overview/MACROS.md` (Section 7: Legacy Comparison Test) for f
 ### Unified Layer Validation
 
 ```bash
-dbt run --select chains.evm.all.fact_evm_transactions --vars '{"test_mode": true}'
-dbt run --select chains.evm.all.fact_evm_events --vars '{"test_mode": true}'
-dbt run --select chains.evm.all.fact_evm_traces --vars '{"test_mode": true}'
-dbt run --select chains.evm.all.fact_evm_blocks --vars '{"test_mode": true}'
+dbt run --select chains.evm._all.fact_evm_transactions --vars '{"test_mode": true}'
+dbt run --select chains.evm._all.fact_evm_events --vars '{"test_mode": true}'
+dbt run --select chains.evm._all.fact_evm_traces --vars '{"test_mode": true}'
+dbt run --select chains.evm._all.fact_evm_blocks --vars '{"test_mode": true}'
 ```
 
 ### CORE Layer Verification
@@ -1329,7 +1350,7 @@ dbt run --select +core.evm.agg_evm_address_balances --vars '{"test_mode": true}'
 
 | Layer | Strategy | Lookback | Filter Macros |
 |-------|----------|----------|---------------|
-| **RAW** | Date-based incremental | 5 days | `get_lookback_days()` + `build_date_cte_filter()` + `build_date_pred_filter()` for test mode (14 days) |
+| **RAW** | Date-based incremental | 3 days (default) | `get_lookback_days()` + `build_date_cte_filter()` + `build_date_pred_filter()` |
 | **BRONZE** | Hash-based incremental with date pre-filter | 3 days | `build_date_cte_filter()` + `build_hash_based_filter()` |
 | **SILVER** | Hash-based incremental with date pre-filter | 3 days | `build_date_cte_filter()` + `build_hash_based_filter()` |
 | **GOLD** | Incremental (merge strategy) | 3 days | `build_date_cte_filter()` + `build_hash_based_filter()` |
@@ -1545,7 +1566,7 @@ coalesce(
 - **Macro Reference**: `documentation/overview/MACROS.md`
 - **Dimension Setup**: `documentation/agents/DIM_CHAINS_SETUP.md`
 - **Special Cases**: `documentation/overview/SPECIAL_CASES.md` (backfill patterns, genesis transactions)
-- **Schema Validation**: `documentation/validation/SCHEMA_VALIDATION.sql`
+- **Schema Validation**: `documentation/migration_validation_reports/SCHEMA_VALIDATION.sql`
 
 ### Legacy Code Review
 - **Legacy Staging**: `dbt/models/staging/<chain>/`
@@ -1570,7 +1591,7 @@ dbt run --select +chains.evm.{chain}.* --vars '{"test_mode": true}'
 dbt run --select +chains.evm.{chain}.* --full-refresh --vars '{"test_mode": true}'
 
 # Build unified and CORE
-dbt run --select +chains.evm.all.* --vars '{"test_mode": true}'
+dbt run --select +chains.evm._all.* --vars '{"test_mode": true}'
 dbt run --select +core.evm.* --vars '{"test_mode": true}'
 ```
 

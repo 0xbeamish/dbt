@@ -1,4 +1,4 @@
-# PR 02: Create Utility Macros
+# PR 02: Create Utility Macros -- 📋 PENDING
 
 **Risk Level:** LOW (additive only — no existing files modified)
 **Estimated Effort:** Medium (3-4 hours)
@@ -6,6 +6,7 @@
 **Files Created:** 5 new macros
 **Dependencies:** None
 **Blocks:** PR 03 (Gold Events), PR 04 (Gold Transactions), PR 05 (Gold Blocks), PR 06 (Gold Traces)
+**Status:** 📋 PENDING -- None of the 5 proposed macros (`get_chain_assignment`, `compute_topic_data`, `get_builder_defaults`, `gwei_to_wei`, `extract_l1_fee`) exist in `nextgen_dbt/macros/`.
 
 ---
 

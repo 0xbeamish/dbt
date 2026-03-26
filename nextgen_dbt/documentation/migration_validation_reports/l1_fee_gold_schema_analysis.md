@@ -16,7 +16,7 @@ Every nextgen Gold transaction model previously included `l1_fee` as column 21 o
 additional_chain_metadata:l1_settlement_data:l1_fee::float as l1_fee,
 ```
 
-This expression was copy-pasted across all 22 Gold models. It destructively extracted one field from `additional_chain_metadata` and discarded the full VARIANT. This was problematic for three reasons:
+This expression was copy-pasted across all Gold models (now 28, was 22 when this analysis was written). It destructively extracted one field from `additional_chain_metadata` and discarded the full VARIANT. This was problematic for three reasons:
 
 1. **Dishonest for 10 chains.** For chains where Bronze doesn't pack `l1_settlement_data` (Kaia, Ethereum, Polygon, etc.) or doesn't include an `l1_fee` key (Arbitrum), the expression points at a VARIANT path that doesn't exist. The NULL it returns is correct by accident of Snowflake's tolerance, not by design.
 
@@ -36,7 +36,7 @@ The primary argument for `l1_fee` as a column: it enables `tx_fee + COALESCE(l1_
    ```sql
    tx_fee + COALESCE(additional_chain_metadata:l1_settlement_data:l1_fee::float, 0)
    ```
-   Returns the exact same result for all 22 chains. The promoted column saves one VARIANT path traversal — not worth the semantic confusion.
+   Returns the exact same result for all 28 chains. The promoted column saves one VARIANT path traversal — not worth the semantic confusion.
 
 2. **`tx_fee` itself has inconsistent semantics across chains:**
    - OP Stack: `tx_fee` = L2 execution only (INCOMPLETE without l1_fee)
@@ -85,7 +85,9 @@ Gold blocks passes `additional_chain_metadata` as a full VARIANT (sequencer_data
 | 21 | Avalanche | Flipside | L1 | — | No — `null::variant` | N/A |
 | 22 | BSC | Flipside | L1 | — | No — packs `blobs` only | N/A |
 
-### Summary
+> **Note:** 6 additional chains have been onboarded since this inventory was created (Base, Codex, Plume, Sonic, Tron, ZkSync — 28 total). Their `additional_chain_metadata` packing should be verified if this inventory is referenced for decisions.
+
+### Summary (as of original 22-chain inventory)
 
 - **6 chains** have real `l1_fee` data (OP Stack + ZK Stack L2s)
 - **6 chains** have the `l1_fee` key but empty values (Goldsky L1s/ZK rollups)
@@ -235,9 +237,9 @@ This mismatch is tracked for resolution in a subsequent PR. The unified model mu
 
 ## Implementation Status
 
-### DONE: Gold transactions — `additional_chain_metadata` passthrough (all 22 chains)
+### DONE: Gold transactions — `additional_chain_metadata` passthrough (all 28 chains)
 
-**Implemented 2026-02-19.** All 22 per-chain Gold transaction models updated:
+**Implemented 2026-02-19.** All per-chain Gold transaction models updated (originally 22, now 28 with new chain additions):
 
 ```sql
 -- Before (destructive extraction):
@@ -255,7 +257,7 @@ additional_chain_metadata,
 | `additional_chain_metadata` added | Full VARIANT passthrough, matching Gold blocks. Preserves all chain-specific data for downstream. |
 | Column count | 24 → 24 (swapped one column for another) |
 | Header comment | Updated to `-- Passes through additional_chain_metadata VARIANT for downstream analytics` |
-| Models changed | All 22: abstract, arbitrum, avalanche, berachain, bsc, celo, ethereum, gnosis, hyperevm, ink, kaia, linea, monad, optimism, plasma, polygon, sei, soneium, story, tempo, unichain, worldchain |
+| Models changed | All 28: abstract, arbitrum, avalanche, base, berachain, bsc, celo, codex, ethereum, gnosis, hyperevm, ink, kaia, linea, monad, optimism, plasma, plume, polygon, sei, soneium, sonic, story, tempo, tron, unichain, worldchain, zksync |
 
 ### TODO: Unified `fact_evm_transactions` — schema alignment
 

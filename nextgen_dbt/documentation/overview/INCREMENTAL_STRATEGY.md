@@ -221,21 +221,21 @@ where {{ build_hash_based_filter(
 
 ```sql
 {% set lookback_days = get_lookback_days() %}
-{% set force_full_chains = var('force_full_chains', []) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 
 {{ config(
     materialized="incremental",
     unique_key=["block_date", "transaction_hash", "artemis_chain_id"],
     incremental_strategy="merge",
     incremental_predicates=[
-        build_chain_date_pred_filter(lookback_days, force_full_chains),
+        build_chain_date_pred_filter(lookback_days, fully_backfill_chains),
         "dbt_internal_dest.chain in (select distinct chain from dbt_internal_source)"
     ],
     cluster_by=["artemis_chain_id", "block_date"]
 ) }}
 
 with unified_transactions as (
-    {{ build_evm_union_all_sql('transactions', lookback_days, force_full_chains) }}
+    {{ build_evm_union_all_sql('transactions', lookback_days, fully_backfill_chains) }}
 )
 
 select
@@ -261,13 +261,9 @@ The `build_evm_union_all_sql` macro:
    - **Forced chain**: `where 1=1` (full reload)
 
 **Adding New Chains:**
-Simply add to `dbt_project.yml`:
-```yaml
-vars:
-  evm_chains:
-    - name: base
-      model_ref: gold_base
-      fact_types: ['blocks', 'transactions', 'events', 'traces']
+Add an entry to `macros/config/evm_chains_config.sql`:
+```python
+{'name': 'base', 'model_ref': 'gold_base', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'traces', 'transactions']}
 ```
 
 ---
@@ -282,13 +278,13 @@ vars:
 
 ```sql
 {% set lookback_days = get_lookback_days() %}
-{% set force_full_chains = var('force_full_chains', []) %}
-{% set force_full_events = var('force_full_events', []) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set fully_backfill_events = var('fully_backfill_events', []) %}
 
 {{ config(
     materialized="incremental",
     incremental_predicates=[
-        build_chain_event_date_pred_filter(lookback_days, force_full_chains, force_full_events)
+        build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains, fully_backfill_events)
     ]
 ) }}
 
@@ -296,7 +292,7 @@ vars:
 with events as (
     select * from {{ ref("fact_evm_events") }}
     {% if is_incremental() %}
-        where {{ build_chain_event_date_cte_filter(lookback_days, force_full_chains, force_full_events) }}
+        where {{ build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_events) }}
     {% endif %}
 )
 ```
@@ -306,11 +302,11 @@ with events as (
 ```bash
 # Force reprocess Ethereum chain
 dbt run --select fact_evm_decoded_events \
-  --vars '{"force_full_chains": ["ethereum"]}'
+  --vars '{"fully_backfill_chains": ["ethereum"]}'
 
 # Force reprocess Transfer events
 dbt run --select fact_evm_decoded_events \
-  --vars '{"force_full_events": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]}'
+  --vars '{"fully_backfill_events": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]}'
 ```
 
 ---
@@ -408,14 +404,10 @@ where {{ build_hash_based_filter('pk', lookback_days=lookback_days) }}
 
 **Common Causes:**
 
-1. **Chain not in `evm_chains` config:**
-```yaml
-# Add to dbt_project.yml
-vars:
-  evm_chains:
-    - name: new_chain
-      model_ref: gold_new_chain
-      fact_types: ['blocks', 'transactions', 'events']
+1. **Chain not in `evm_chains_config`:**
+```python
+# Add to macros/config/evm_chains_config.sql
+{'name': 'new_chain', 'model_ref': 'gold_new_chain', 'available_facts': ['blocks', 'events', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']}
 ```
 
 2. **Using wrong macro:** Use `build_evm_union_all_sql` for unified tables.
@@ -437,7 +429,7 @@ vars:
 ### Unified/Core
 - [ ] Use `build_evm_union_all_sql` for chain unions
 - [ ] Include chain-scoped predicates
-- [ ] Support `force_full_chains` variable
+- [ ] Support `fully_backfill_chains` variable
 
 ### Testing
 - [ ] Use `get_lookback_days()` in all incremental models

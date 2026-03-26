@@ -1,4 +1,4 @@
-# PR 08: Add cluster_by, tags, and on_schema_change to All Models
+# PR 08: Add cluster_by, tags, and on_schema_change to All Models -- 📋 PENDING
 
 **Risk Level:** LOW (config-only changes, no SQL logic changes)
 **Estimated Effort:** Large (4-6 hours — many files, but mechanical)
@@ -6,6 +6,7 @@
 **Files Created:** 0
 **Dependencies:** Ideally after PRs 03-06 (to avoid merge conflicts on Gold files)
 **Blocks:** None
+**Status:** 📋 PENDING -- 0 instances of `on_schema_change` found in chain models. Tags and on_schema_change not yet added.
 
 ---
 
