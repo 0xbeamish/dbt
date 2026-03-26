@@ -36,6 +36,7 @@ jobs:
           cache-path: ${{ matrix.cache-path }}
 
       - name: Compile
+        id: compile
         working-directory: ${{ matrix.project-path }}
         run: |
           if [ "${{ matrix.project-path }}" = "." ]; then
@@ -44,4 +45,168 @@ jobs:
             . ../venv-artemis/bin/activate
           fi
           dbt deps
-          dbt compile --threads 16 --target prod
+          dbt compile --threads 16 --target prod --exclude package:elementary
+
+      - name: Upload manifest artifact
+        if: success() && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifest-${{ matrix.project }}
+          path: ${{ matrix.project-path }}/target/manifest.json
+
+      - name: Setup private repos
+        if: failure() && steps.compile.outcome == 'failure' && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/setup-private-repos
+        with:
+          app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
+          private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
+
+      - name: Resolve Slack user ID
+        id: resolveSlackUser
+        if: failure() && steps.compile.outcome == 'failure' && github.ref == 'refs/heads/main'
+        env:
+          ACTOR: ${{ github.actor }}
+        working-directory: ${{ matrix.project-path }}
+        run: |
+          if [ "${{ matrix.project-path }}" = "." ]; then
+            . ./venv-artemis/bin/activate
+          else
+            . ../venv-artemis/bin/activate
+          fi
+          uv pip install "artemis-python-tools @ git+https://github.com/Artemis-xyz/artemis-python-tools.git@v0.0.1"
+          SLACK_ID=$(python -c "
+          from artemis_python_tools.constants import github_username_to_slack_mapping
+          import os
+          actor = os.environ['ACTOR']
+          print(github_username_to_slack_mapping.get(actor, ''))
+          ")
+          if [ -n "$SLACK_ID" ]; then
+            echo "mention=<@${SLACK_ID}>" >> "$GITHUB_OUTPUT"
+          else
+            echo "mention=\`${ACTOR}\`" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Send Slack Alert
+        if: failure() && steps.compile.outcome == 'failure' && github.ref == 'refs/heads/main'
+        uses: slackapi/slack-github-action@v2.1.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            channel: C03KWK6G7ME
+            blocks:
+              - type: "header"
+                text:
+                  type: "plain_text"
+                  text: "🚨🚨🚨 DBT Deploy FAILURE (${{ matrix.project }}) 🚨🚨🚨"
+                  emoji: true
+              - type: "section"
+                text:
+                  type: "mrkdwn"
+                  text: "- <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Failed Run>\n - <${{ github.event.pull_request.html_url || github.event.head_commit.url }}|PR>\n - This PR was opened by ${{ steps.resolveSlackUser.outputs.mention }}"
+
+  push-manifest-to-pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: root
+            target-directory: "dbt"
+          - project: nextgen_dbt
+            target-directory: "nextgen_dbt"
+    steps:
+      - name: Generate a Github App token
+        id: generate_token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
+          private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: "artemis-xyz.github.io"
+
+      - name: Download manifest artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: manifest-${{ matrix.project }}
+          path: manifest_output/
+
+      - name: Push manifest to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: manifest_output
+          target-directory: '${{ matrix.target-directory }}'
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifest (${{ matrix.project }})'
+
+  trigger-gokustats:
+    needs: push-manifest-to-pages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Trigger gokustats-back-end data workflow
+        env:
+          GH_TOKEN: ${{ secrets.GOKUSTATS_REPO_PAT }}
+          HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          PR_NUM=$(echo "$HEAD_COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
+          if [ -n "$PR_NUM" ]; then
+            gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main -f dbt_pr="$PR_NUM"
+            echo "Triggered gokustats data workflow with dbt PR #$PR_NUM"
+          else
+            gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main
+            echo "Triggered gokustats data workflow (no PR number found)"
+          fi
+          sleep 5
+          RUN_URL=$(gh run list --workflow=data.yml --repo artemis-xyz/gokustats-back-end --limit 1 --json url --jq '.[0].url')
+          echo "Run URL: $RUN_URL"
+
+  generate-catalog:
+    needs: push-manifest-to-pages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Generate a Github App token
+        id: generate_token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
+          private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: "artemis-xyz.github.io"
+
+      - name: Download manifest artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: manifest-*
+          path: artifacts/
+
+      - name: Generate AI agent catalog
+        run: |
+          pip install pyyaml
+          python3 dbt_scripts/generate_ai_agent_catalog.py --all \
+            --manifest-dir artifacts/ \
+            -o generated_catalog/
+
+      - name: Push catalog to GitHub Pages
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: generated_catalog
+          target-directory: docs/dbt-catalog
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update AI agent catalog'
