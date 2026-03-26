@@ -46,7 +46,7 @@ stg as (
     select * from {{ source('DLT_METRIC_STANDARDIZATION', 'FINANCIAL_METRICS_POST_STANDARDIZATION') }}
     where value is not null
       and fiscal_period != 'OTHER'
-      and (concept is null or concept not ilike 'dei:%')
+      and (concept is null or concept not ilike 'dei:%' or concept ilike 'dei:EntityCommonStockSharesOutstanding')
 ),
 
 /* ── Period date fallback ──
