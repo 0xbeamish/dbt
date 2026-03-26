@@ -32,7 +32,7 @@ Before using this skill, you need the Artemis Snowflake MCP server configured in
          "command": "/absolute/path/to/artemis-python-tools/.venv/bin/python",
          "args": ["-m", "artemis_python_tools.tools"],
          "env": {
-           "SYSTEM_SNOWFLAKE_USER": "your-email@artemisanalytics.xyz",
+           "SYSTEM_SNOWFLAKE_USER": "<YOUR_ARTEMIS_SSO_EMAIL>",
            "SNOWFLAKE_ACCOUNT": "IYTNLTJ-MWB17343",
            "SYSTEM_SNOWFLAKE_AUTHENTICATOR": "externalbrowser"
          }
