@@ -48,36 +48,31 @@ with fill_data as (
     from {{ ref('fact_drift_action_order_decoded') }}
     where market_type = 'perp'
 )
-, market_data as (
-    select 
-        distinct 
-            contract_index
-            , ticker_id
-    from {{ ref('fact_drift_markets') }}
-    where product_type = 'PERP'
-)
-select 
+-- TODO: find alternative to fact_drift_markets for ticker_id mapping
+-- (data.api.drift.trade/contracts API was deprecated)
+-- Previously joined fact_drift_markets to get ticker_id via contract_index
+select
     market_index
     , tx_id
     , index
-    , ticker_id
+    -- , ticker_id  -- TODO: restore once we have an alternative to fact_drift_markets
     , user_address
     , timestamp
-    , action 
+    , action
     , oracle_price / POW(10, 6) as oracle_price
     , base_asset_amount_filled
     , maker
     , maker_fee
-    , maker_order_direction 
+    , maker_order_direction
     , maker_order_base_asset_amount / POW(10, 9) as maker_order_base_asset_amount
     , referrer_reward
     , fill_record_id
     , filler
     , filler_reward
     , quote_asset_amount_filled / POW(10, 6) as quote_asset_amount_filled
-    , taker 
+    , taker
     , taker_order_base_asset_amount / POW(10, 9) as taker_order_base_asset_amount
     , taker_order_direction
     , market_type
-from fill_data as o 
-left join market_data as m on o.market_index = m.contract_index
+from fill_data
+-- left join market_data as m on o.market_index = m.contract_index  -- TODO: restore

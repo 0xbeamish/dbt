@@ -33,7 +33,8 @@ WITH parsed_log_metrics AS (
 , price_data as ({{ get_coingecko_metrics("drift-protocol") }})
 , defillama_data as ({{ get_defillama_protocol_metrics("drift trade") }})
 , supply_data as ( select * from {{ ref("fact_drift_supply_data") }})
-, open_interest as ( select * from {{ref("fact_drift_open_interest")}})
+-- TODO: find alternative source for open_interest (data.api.drift.trade/contracts was deprecated)
+-- Previously: open_interest CTE from fact_drift_open_interest
 , date_spine as (select distinct date from {{ ref("dim_date_spine") }} WHERE date between '2024-01-01' and to_date(sysdate()))
 SELECT 
     ds.date as date
@@ -51,7 +52,7 @@ SELECT
     , parsed_log_metrics.perp_trading_volume as perp_volume
     , parsed_log_metrics.spot_trading_volume as spot_volume
     , defillama_data.tvl
-    , open_interest
+    -- , open_interest  -- TODO: restore once we have an alternative source
 
     -- Cashflow Metrics
     , parsed_log_metrics.perp_fees as perp_fees
@@ -91,7 +92,7 @@ FULL JOIN {{ ref("fact_drift_float_borrow_lending_revenue") }} as fact_drift_flo
 FULL JOIN defillama_data USING(date)
 FULL JOIN parsed_log_metrics USING(date)
 LEFT JOIN supply_data USING(date)
-LEFT JOIN open_interest USING(date)
+-- LEFT JOIN open_interest USING(date)  -- TODO: restore
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
