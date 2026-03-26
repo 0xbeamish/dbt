@@ -52,7 +52,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: manifest-${{ matrix.project }}
-          path: ${{ matrix.project-path }}/target/manifest.json
+          path: |
+            ${{ matrix.project-path }}/target/manifest.json
+            ${{ matrix.project-path }}/target/partial_parse.msgpack
 
       - name: Setup private repos
         if: failure() && steps.compile.outcome == 'failure' && github.ref == 'refs/heads/main'
