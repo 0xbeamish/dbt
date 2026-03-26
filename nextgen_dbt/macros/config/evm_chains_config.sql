@@ -62,5 +62,5 @@
 #}
 
 {% macro token_transfers_enabled_chains() %}
-  {{ return(['tempo']) }}
+  {{ return(['tempo', 'codex', 'plume', 'unichain', 'hyperevm', 'monad', 'linea', 'plasma', 'abstract']) }}
 {% endmacro %}

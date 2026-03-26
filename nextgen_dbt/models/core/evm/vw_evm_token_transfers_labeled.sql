@@ -9,8 +9,11 @@
 
 -- Labeled token transfers view — entity/wallet classification + EOA detection
 --
--- Reads from fact_evm_token_transfers (base table) directly.
--- Joins:
+-- Reads from vw_evm_token_transfers_enriched (enriched view) to pick up
+-- decimals/pricing (amount_native, amount_usd, price_usd, token_symbol),
+-- event classification, protocol contracts, and supply impact flags.
+--
+-- Additional joins:
 --   1. Legacy PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD for address labels
 --   2. eoa_addresses for is_wallet (EOA = externally owned account)
 --
@@ -23,8 +26,6 @@
 --
 -- Currently uses the LEGACY address labels table (PC_DBT_DB.PROD).
 -- When the nextgen dim_address_labels is built, update the join to use ref() instead.
---
--- For protocol contract classification, use vw_evm_token_transfers_enriched.
 
 select
     tt.*,
@@ -35,7 +36,7 @@ select
     fl.artemis_application_id as from_application_id,
     fl.artemis_category_id as from_category_id,
     fl.artemis_sub_category_id as from_sub_category_id,
-    fl.address_type as from_address_type,
+    fl.address_type as from_label_address_type,
     fl.type as from_entity_type,
 
     -- TO ADDRESS LABELS
@@ -44,14 +45,14 @@ select
     tl.artemis_application_id as to_application_id,
     tl.artemis_category_id as to_category_id,
     tl.artemis_sub_category_id as to_sub_category_id,
-    tl.address_type as to_address_type,
+    tl.address_type as to_label_address_type,
     tl.type as to_entity_type,
 
     -- EOA DETECTION (is_wallet)
     eoa_from.address is not null as is_from_wallet,
     eoa_to.address is not null as is_to_wallet
 
-from {{ ref("fact_evm_token_transfers") }} tt
+from {{ ref("vw_evm_token_transfers_enriched") }} tt
 {# TODO: Replace with ref("dim_address_labels") when nextgen address labels dimension is built #}
 left join PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD fl
     on tt.from_address = fl.address

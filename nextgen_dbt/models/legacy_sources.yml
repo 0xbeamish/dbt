@@ -173,4 +173,23 @@ sources:
         description: "Legacy Tempo stablecoin transfers table"
       - name: fact_tempo_stablecoin_metrics_all
         description: "Legacy Tempo stablecoin metrics (all transfers, per address/contract/date)"
-      # Add more legacy tables as needed for validation tests
+      # Codex (token transfers comparison)
+      - name: fact_codex_token_transfers
+        description: "Legacy Codex token transfers table"
+      # Plume (token transfers comparison)
+      - name: fact_plume_token_transfers
+        description: "Legacy Plume token transfers table"
+      # HyperEVM (token transfers + stablecoin comparison)
+      - name: fact_hyperevm_token_transfers
+        description: "Legacy HyperEVM token transfers table"
+      - name: fact_hyperevm_stablecoin_transfers
+        description: "Legacy HyperEVM stablecoin transfers table"
+      - name: fact_hyperevm_stablecoin_metrics_all
+        description: "Legacy HyperEVM stablecoin metrics (all transfers, per address/contract/date)"
+      # Monad (token transfers + stablecoin comparison)
+      - name: fact_monad_token_transfers
+        description: "Legacy Monad token transfers table"
+      - name: fact_monad_stablecoin_transfers
+        description: "Legacy Monad stablecoin transfers table"
+      - name: fact_monad_stablecoin_metrics_all
+        description: "Legacy Monad stablecoin metrics (all transfers, per address/contract/date)"

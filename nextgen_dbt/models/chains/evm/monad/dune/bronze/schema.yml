@@ -245,7 +245,7 @@ models:
     tests:
       - date_bounded_rowcount:
           compare_model: ref('raw_monad_events')
-          date_column: block_timestamp
+          date_column: block_date
           name: bronze_events_rowcount_matches_raw
           config:
             severity: warn

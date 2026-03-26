@@ -12,7 +12,9 @@
 -- Reconstructs what labels were known at a given point in system time.
 -- Uses temporal join to dim_address_labels SCD2 dimension.
 --
--- Reads from fact_evm_token_transfers (base table) directly.
+-- Reads from vw_evm_token_transfers_enriched (enriched view) to pick up
+-- decimals/pricing (amount_native, amount_usd, price_usd, token_symbol),
+-- event classification, protocol contracts, and supply impact flags.
 --
 -- NOTE: dim_address_labels is not fully built yet. Joins are scaffolded but
 -- commented out. When enabled, use session variables for time-travel:
@@ -46,7 +48,7 @@ select
     , {{ as_of_expr }} as as_of_system_ts
     #}
 
-from {{ ref("fact_evm_token_transfers") }} tt
+from {{ ref("vw_evm_token_transfers_enriched") }} tt
 
 {# SCAFFOLDED: Uncomment when dim_address_labels is ready
 left join {{ ref("dim_address_labels") }} fl

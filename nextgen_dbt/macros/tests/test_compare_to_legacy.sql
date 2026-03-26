@@ -1,4 +1,4 @@
-{% test compare_to_legacy(model, unique_key, include_columns=[], column_mappings={}, aggregate_columns=[], numeric_columns=[], timestamp_columns=[], variant_columns=[], legacy_table=none, lookback_days=3, join_override=none, chain_filter=none, extra_where=none) %}
+{% test compare_to_legacy(model, unique_key, include_columns=[], column_mappings={}, aggregate_columns=[], numeric_columns=[], timestamp_columns=[], variant_columns=[], legacy_table=none, lookback_days=3, join_override=none, chain_filter=none, extra_where=none, numeric_tolerance=none) %}
 {#
     Generic test to compare gold/core models vs legacy fact tables.
 
@@ -10,7 +10,12 @@
       - column_mappings: Maps new column names to legacy names WHERE THEY DIFFER ONLY.
                         Columns with same name in both tables don't need mapping.
       - aggregate_columns: Columns to compare via daily SUM (must be in include_columns or have same name).
-      - numeric_columns: Columns to compare as numbers (strict equality, no varchar cast).
+      - numeric_columns: Columns to compare as numbers. Strict equality by default,
+                        or within relative tolerance if numeric_tolerance is set.
+      - numeric_tolerance: Relative tolerance for numeric columns (e.g., 1e-6 = 0.0001%).
+                          When set, numeric comparison uses ABS(a-b)/NULLIF(GREATEST(ABS(a),ABS(b)),0) > tolerance
+                          instead of IS DISTINCT FROM. Catches material issues (wrong decimals, missing data)
+                          while allowing FLOAT vs NUMBER precision differences.
       - timestamp_columns: Columns to compare as timestamps (exact match, no varchar cast).
       - variant_columns: Columns to compare via HASH() (order-independent VARIANT comparison).
       - legacy_table: Override auto-derived legacy table name.
@@ -112,7 +117,7 @@
 {% for col in include_columns_list %}
     {% if col not in unique_key_list %}
         {% set legacy_col = column_mappings.get(col, col) %}
-        {% set col_type = 'numeric' if col in numeric_columns_list else ('timestamp' if col in timestamp_columns_list else ('variant' if col in variant_columns_list else 'varchar')) %}
+        {% set col_type = ('numeric_tolerant' if numeric_tolerance is not none else 'numeric') if col in numeric_columns_list else ('timestamp' if col in timestamp_columns_list else ('variant' if col in variant_columns_list else 'varchar')) %}
         {% do compare_columns.append({'new': col, 'legacy': legacy_col, 'type': col_type}) %}
     {% endif %}
 {% endfor %}
@@ -360,14 +365,14 @@
                     (
                         {% for col in compare_columns %}
                         {% if not loop.first %} + {% endif %}
-                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
+                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'numeric_tolerant' %}(n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }} AND ABS(COALESCE(n.{{ col['new'] }}, 0) - COALESCE(l.{{ col['legacy'] }}, 0)) / NULLIF(GREATEST(ABS(COALESCE(n.{{ col['new'] }}, 0)), ABS(COALESCE(l.{{ col['legacy'] }}, 0))), 0) > {{ numeric_tolerance }}){% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
                         {% endfor %}
                     ) AS mismatch_count,
                     {# Build list of mismatched column names #}
                     ARRAY_TO_STRING(ARRAY_COMPACT(ARRAY_CONSTRUCT(
                         {% for col in compare_columns %}
                         {% if not loop.first %}, {% endif %}
-                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN '{{ col['new'] }}' ELSE NULL END
+                        CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'numeric_tolerant' %}(n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }} AND ABS(COALESCE(n.{{ col['new'] }}, 0) - COALESCE(l.{{ col['legacy'] }}, 0)) / NULLIF(GREATEST(ABS(COALESCE(n.{{ col['new'] }}, 0)), ABS(COALESCE(l.{{ col['legacy'] }}, 0))), 0) > {{ numeric_tolerance }}){% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN '{{ col['new'] }}' ELSE NULL END
                         {% endfor %}
                     )), ', ') AS mismatched_columns
                 FROM {{ model }} n
@@ -379,7 +384,7 @@
                   AND (
                     {% for col in compare_columns %}
                     {% if not loop.first %}OR {% endif %}
-                    {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
+                    {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'numeric_tolerant' %}(n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }} AND ABS(COALESCE(n.{{ col['new'] }}, 0) - COALESCE(l.{{ col['legacy'] }}, 0)) / NULLIF(GREATEST(ABS(COALESCE(n.{{ col['new'] }}, 0)), ABS(COALESCE(l.{{ col['legacy'] }}, 0))), 0) > {{ numeric_tolerance }}){% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
                     {% endfor %}
                   )
             )
@@ -434,6 +439,8 @@
                 {% do debug_columns.append('l.' ~ col['legacy'] ~ ' AS legacy_' ~ col['legacy']) %}
                 {% if col['type'] == 'numeric' %}
                     {% do debug_columns.append("CASE WHEN g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy'] ~ " THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
+                {% elif col['type'] == 'numeric_tolerant' %}
+                    {% do debug_columns.append("CASE WHEN (g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy'] ~ " AND ABS(COALESCE(g." ~ col['new'] ~ ", 0) - COALESCE(l." ~ col['legacy'] ~ ", 0)) / NULLIF(GREATEST(ABS(COALESCE(g." ~ col['new'] ~ ", 0)), ABS(COALESCE(l." ~ col['legacy'] ~ ", 0))), 0) > " ~ numeric_tolerance ~ ") THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
                 {% elif col['type'] == 'timestamp' %}
                     {% do debug_columns.append("CASE WHEN g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy'] ~ " THEN '❌' ELSE '✓' END AS " ~ col['new'] ~ "_match") %}
                 {% elif col['type'] == 'variant' %}
@@ -489,6 +496,8 @@
             {% for col in compare_columns %}
                 {% if col['type'] == 'numeric' %}
                     {% do where_conditions.append("g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy']) %}
+                {% elif col['type'] == 'numeric_tolerant' %}
+                    {% do where_conditions.append("(g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy'] ~ " AND ABS(COALESCE(g." ~ col['new'] ~ ", 0) - COALESCE(l." ~ col['legacy'] ~ ", 0)) / NULLIF(GREATEST(ABS(COALESCE(g." ~ col['new'] ~ ", 0)), ABS(COALESCE(l." ~ col['legacy'] ~ ", 0))), 0) > " ~ numeric_tolerance ~ ")") %}
                 {% elif col['type'] == 'timestamp' %}
                     {% do where_conditions.append("g." ~ col['new'] ~ " IS DISTINCT FROM l." ~ col['legacy']) %}
                 {% elif col['type'] == 'variant' %}
@@ -550,7 +559,7 @@ data_mismatches AS (
         (
             {% for col in compare_columns %}
             {% if not loop.first %} + {% endif %}
-            CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
+            CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'numeric_tolerant' %}(n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }} AND ABS(COALESCE(n.{{ col['new'] }}, 0) - COALESCE(l.{{ col['legacy'] }}, 0)) / NULLIF(GREATEST(ABS(COALESCE(n.{{ col['new'] }}, 0)), ABS(COALESCE(l.{{ col['legacy'] }}, 0))), 0) > {{ numeric_tolerance }}){% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN 1 ELSE 0 END
             {% endfor %}
         ) AS mismatched_column_count,
         n.block_timestamp AS new_timestamp,
@@ -564,7 +573,7 @@ data_mismatches AS (
       AND (
         {% for col in compare_columns %}
         {% if not loop.first %}OR {% endif %}
-        {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
+        {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'numeric_tolerant' %}(n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }} AND ABS(COALESCE(n.{{ col['new'] }}, 0) - COALESCE(l.{{ col['legacy'] }}, 0)) / NULLIF(GREATEST(ABS(COALESCE(n.{{ col['new'] }}, 0)), ABS(COALESCE(l.{{ col['legacy'] }}, 0))), 0) > {{ numeric_tolerance }}){% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %}
         {% endfor %}
       )
 ),
