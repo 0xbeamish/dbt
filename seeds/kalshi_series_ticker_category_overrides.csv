@@ -1,0 +1,62 @@
+ticker_prefix,category,sub_category,default_market_question
+KXMVESPORTSSINGLE,Sports,single_game,Single-Game Sports Prop
+KXMVESPORTSMULTIGAME,Sports,parlay,Multi-Game Sports Parlay
+KXMVESPORTSEXTENDED,Sports,single_game,Extended Sports Prop
+KXMVECROSSCATEGORY,Sports,parlay,Cross-Category Combo
+KXMVENFLSINGLEGAME,Sports,single_game,NFL Single-Game Prop
+KXMVENFLMULTIGAME,Sports,parlay,NFL Multi-Game Parlay
+KXMVENBASINGLEGAME,Sports,single_game,NBA Single-Game Prop
+KXMVENBAMULTIGAME,Sports,parlay,NBA Multi-Game Parlay
+KXMVECBCHAMPIONSHIP,Sports,standard,College Basketball Championship
+KXMVEOSCARS,Entertainment,standard,Oscars
+KXMVEGRAMMYS,Entertainment,standard,Grammys
+KXMVEMENTIONS,Entertainment,standard,Mentions
+KXNFL,Sports,standard,
+KXNBA,Sports,standard,
+KXNCAA,Sports,standard,
+KXNHL,Sports,standard,
+KXMLB,Sports,standard,
+KXWNBA,Sports,standard,
+KXUFC,Sports,standard,
+KXPGA,Sports,standard,
+KXMASTERS,Sports,standard,
+KXEPL,Sports,standard,
+KXUCL,Sports,standard,
+KXF1,Sports,standard,
+KXMLS,Sports,standard,
+KXSOCCER,Sports,standard,
+KXBOXING,Sports,standard,
+KXSB,Sports,standard,
+KXMARMAD,Sports,standard,
+KXWMARMAD,Sports,standard,
+KXATP,Sports,standard,
+KXWTA,Sports,standard,
+KXFIFA,Sports,standard,
+KXOLYMPIC,Sports,standard,
+KXWOMHOCKEY,Sports,standard,
+KXWBC,Sports,standard,
+KXBRASILEIRO,Sports,standard,
+KXUEL,Sports,standard,
+KXEFLCUP,Sports,standard,
+KXCOPADELREY,Sports,standard,
+KXDJT,Elections,standard,
+KXKH,Elections,standard,
+KXELECTION,Elections,standard,
+KXEXITPOLL,Elections,standard,
+KX538,Elections,standard,
+KXBTC,Crypto,standard,
+KXETH,Crypto,standard,
+KXSOL,Crypto,standard,
+KXXRP,Crypto,standard,
+KXFED,Economics,standard,
+KXRATE,Economics,standard,
+FED,Economics,standard,
+RECSSNBER,Economics,standard,
+KXTOPARTIST,Entertainment,standard,
+GTA6,Entertainment,standard,
+PS6,Entertainment,standard,
+ROBOTAXIOUT,Science and Technology,standard,
+OAIAGI,Science and Technology,standard,
+TESLAOPTIMUS,Science and Technology,standard,
+LEAVEPOWELL,Politics,standard,
+TIKTOKBAN,Politics,standard,

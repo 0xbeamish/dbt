@@ -13,6 +13,10 @@ WITH cat AS (
   FROM {{ source("DLT_LANDING", "kalshi_market_metadata") }}
   WHERE SERIES_TICKER IS NOT NULL
 ),
+seed_overrides AS (
+    SELECT ticker_prefix, category AS override_category
+    FROM {{ ref('kalshi_series_ticker_category_overrides') }}
+),
 market_data_old AS (
   SELECT
     TO_DATE(f.value:date::string)  AS date,
@@ -48,7 +52,7 @@ market_data_agg AS (
   GROUP BY 1, 2
 ),
 trades_old AS (
-  SELECT 
+  SELECT
     TO_DATE(f.value:date::string)         AS date,
     f.value:report_ticker::string         AS report_ticker,
     SUM(f.value:contracts_traded::number) AS contracts_traded,
@@ -87,10 +91,21 @@ combined AS (
     ON m.report_ticker = t.report_ticker
    AND m.date = t.date
 ),
+seed_resolved AS (
+    SELECT
+        cb.report_ticker,
+        s.override_category
+    FROM (SELECT DISTINCT report_ticker FROM combined) cb
+    INNER JOIN seed_overrides s ON cb.report_ticker LIKE s.ticker_prefix || '%'
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY cb.report_ticker
+        ORDER BY LENGTH(s.ticker_prefix) DESC
+    ) = 1
+),
 combined_without_sports AS (
     SELECT
     cb.date AS date,
-    COALESCE(NULLIF(TRIM(c.CATEGORY), ''), 'Other') AS category,
+    COALESCE(NULLIF(TRIM(c.CATEGORY), ''), sr.override_category, 'Other') AS category,
     SUM(cb.volume)                       AS spot_volume,
     SUM(cb.open_interest)                AS open_interest,
     SUM(cb.contracts_traded)             AS contracts_traded,
@@ -98,11 +113,13 @@ combined_without_sports AS (
     FROM combined cb
     LEFT JOIN cat c
     ON cb.report_ticker = c.report_ticker
-    WHERE c.category != 'Sports'
+    LEFT JOIN seed_resolved sr
+    ON cb.report_ticker = sr.report_ticker
+    WHERE COALESCE(NULLIF(TRIM(c.CATEGORY), ''), sr.override_category, 'Other') != 'Sports'
     GROUP BY 1, 2
     ORDER BY 1, 2
 )
-SELECT 
+SELECT
     date,
     sum(spot_volume) as spot_volume,
     sum(open_interest) as open_interest,

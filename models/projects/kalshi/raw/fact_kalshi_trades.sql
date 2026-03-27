@@ -9,7 +9,15 @@
     )
 }}
 
-WITH parent_metadata AS (
+WITH seed_overrides AS (
+    SELECT
+        ticker_prefix,
+        category AS override_category,
+        sub_category,
+        default_market_question
+    FROM {{ ref('kalshi_series_ticker_category_overrides') }}
+),
+parent_metadata AS (
     SELECT
         _dlt_id,
         event_ticker,
@@ -69,15 +77,24 @@ enriched_trades AS (
         sm.result,
         pm.event_title,
         pm.event_subtitle,
-        pm.category
+        pm.category,
+        s.override_category,
+        s.sub_category,
+        s.default_market_question
     FROM all_trades at
     LEFT JOIN submarkets sm
         ON at.ticker_name = sm.ticker
     LEFT JOIN parent_metadata pm
         ON sm._dlt_parent_id = pm._dlt_id
+    LEFT JOIN seed_overrides s
+        ON at.report_ticker LIKE s.ticker_prefix || '%'
     {% if is_incremental() %}
     WHERE TRY_TO_TIMESTAMP_TZ(at.create_ts)::TIMESTAMP_NTZ > (SELECT MAX(trade_timestamp) FROM {{ this }})
     {% endif %}
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY at.ticker_name, at.create_ts, at.contracts_traded, at.price
+        ORDER BY LENGTH(s.ticker_prefix) DESC NULLS LAST
+    ) = 1
 )
 SELECT
     MD5(
@@ -91,7 +108,11 @@ SELECT
     ticker_name::VARCHAR AS market_id,
     event_title::VARCHAR AS market_question,
     event_subtitle::VARCHAR AS market_description,
-    COALESCE(NULLIF(TRIM(category), ''), 'Other')::VARCHAR AS category,
+    COALESCE(
+        NULLIF(TRIM(category), ''),
+        override_category,
+        'Other'
+    )::VARCHAR AS category,
     yes_subtitle::VARCHAR AS outcome,
     NULL::VARCHAR AS side,
     price / 100.0 AS price,
