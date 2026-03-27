@@ -147,12 +147,12 @@
     incremental_predicates=[
         build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains, all_backfill_events, only_run_chains)
     ],
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_XL', 'NEXTGEN_EVM_2XL')],
     post_hook=[
         "{{ set_clustering_key(['artemis_chain_id', 'block_date']) }}",
         update_metadata_recency('events_metadata', 'decoded_events', 'GOLD.EVENTS_METADATA.events', only_run_chains)
     ],
-    snowflake_warehouse='NEXTGEN_EVM_LARGE',
+    snowflake_warehouse='NEXTGEN_EVM_XL',
     enabled=true,
     full_refresh=var("allow_full_refresh_evm_decoded_events", false),
     tags=["evm_core", "protect_from_full_refresh"],

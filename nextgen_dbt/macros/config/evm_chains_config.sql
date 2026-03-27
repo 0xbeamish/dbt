@@ -51,16 +51,8 @@
 {% endmacro %}
 
 
-{#
-    Chains enabled for token_transfers processing.
-
-    Separate rollout from decoded_events — validate decoded_events
-    for a chain before enabling token_transfers.
-
-    Runtime override: --vars '{"only_run_chains": ["tempo"]}'
-    To enable a new chain: add it to the list and run token_transfers.
+{# token_transfers_enabled_chains() — REMOVED
+   All 26 chains enabled as of 2026-03-27. Token transfers now processes all chains
+   in fact_evm_decoded_events with event_category = 'token_transfer' by default.
+   Use only_run_chains var to restrict at runtime: --vars '{"only_run_chains": ["tempo"]}'
 #}
-
-{% macro token_transfers_enabled_chains() %}
-  {{ return(['tempo', 'codex', 'plume', 'unichain', 'hyperevm', 'monad', 'linea', 'plasma', 'abstract']) }}
-{% endmacro %}

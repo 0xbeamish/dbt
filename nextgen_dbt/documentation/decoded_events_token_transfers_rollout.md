@@ -32,68 +32,88 @@ Each chain validated with `/validate-decoded-events-for-chain <chain>`. Reports 
 
 ---
 
-## Part 2: Token Transfers Rollout Plan
+## Part 2: Token Transfers Rollout (Completed 2026-03-27)
 
-**Current state:** Only tempo enabled (`token_transfers_enabled_chains()` returns `['tempo']`). 2.74M rows.
+All 26 chains loaded across two sessions. Strategy: aggressive batching on NEXTGEN_EVM_2XL/3XL — token transfers is pure SQL extraction (no UDF), so even giant chains complete in minutes.
 
-**Strategy:** Same pattern as decoded_events — small chains batched, giants solo. Token transfers reads from decoded_events (filtered to `event_category = 'token_transfer'`), so decoded_events row count is the sizing metric. Typical token_transfer fraction is 50-80% of decoded events (tempo is 88% due to simple chain).
+### Classification change mid-rollout
 
-### Prerequisites per chain
-1. Chain already loaded in decoded_events (all 26 done)
-2. Add chain to `token_transfers_enabled_chains()` in `macros/config/evm_chains_config.sql`
-3. Run with `only_run_chains` to limit blast radius
-4. Validate extraction (from/to/value keys populated, no NULLs)
-5. After validation, leave chain in `token_transfers_enabled_chains()` for daily incremental
+After Run 1 validation revealed 100% NULL `amount_raw` on Redeem events, the extraction architecture was redesigned:
+- **Before:** Blanket classification — all Issue/Redeem events classified as `token_transfer` with hardcoded extraction keys
+- **After:** Targeted classification — only specific (topic_0, itc) signatures for Tether Issue/Redeem and Compound Issue. All other Issue/Redeem → `other`
+- **New dim column:** `event_subtype` (mint/burn/NULL) added to events_metadata
+- **3-column classification:** `event_category` (routing), `event_type` (extraction identity), `event_subtype` (semantics)
+- **Two-tier config:** `by_event_name` (blanket: Transfer) + `by_signature` (targeted: Tether/Compound)
+- Full dim refresh + full token_transfers refresh applied to all chains
+- See GitHub Issue #3514 for future per-event extraction metadata on dim_events
 
-### Proposed batch sequence
+### Batch sequence (actual)
 
-| Run | Chains | Decoded Rows (source size) | Est. Token Transfer Rows | Notes |
-|-----|--------|---------------------------|-------------------------|-------|
-| -- | **tempo** | 1.5M | 2.74M | **Already done** |
-| 1 | codex, plume, unichain, hyperevm, monad | 49K + 142M + 377M + 432M + 484M = **1.4B** | ~900M | Smallest chains, batch together |
-| 2 | linea, plasma, abstract | 709M + 857M + 954M = **2.5B** | ~1.7B | Medium chains |
-| 3 | sei, sonic, soneium | 926M + 1.0B + 1.1B = **3.0B** | ~1.8B | Medium chains |
-| 4 | berachain, kaia | 2.1B + 2.2B = **4.3B** | ~2.5B | |
-| 5 | avalanche, zksync | 2.7B + 2.9B = **5.6B** | ~3.5B | |
-| 6 | tron | **3.7B** | ~3.7B | Solo — 100% override path, fast |
-| 7 | celo | **4.7B** | ~3B | Solo |
-| 8 | ethereum | **6.3B** | ~5B | Solo |
-| 9 | worldchain | **6.2B** | ~4.5B | Solo |
-| 10 | arbitrum | **6.6B** | ~5.5B | Solo |
-| 11 | optimism | **6.9B** | ~6B | Solo |
-| 12 | base | **21.5B** | ~17B | Solo — large |
-| 13 | polygon | **40.1B** | ~32B | Solo — overnight |
-| 14 | bsc | **43.3B** | ~35B | Solo — overnight |
+| Batch | Date | Chains | Token Transfer Rows | Time | Warehouse | Notes |
+|-------|------|--------|-------------------|------|-----------|-------|
+| -- | Pre-session | tempo | 2.8M | -- | -- | Already validated |
+| 1 | Mar 25 | codex, plume, unichain, hyperevm, monad | 590M | 58s | 2XL | Validated, legacy tests configured |
+| 2 | Mar 25 | linea, plasma, abstract | 1.62B | ~60s | 2XL | Validated |
+| -- | Mar 26 | **Classification refactor** | -- | -- | -- | Dim rebuilt, extraction config updated |
+| 3 | Mar 26 | Full refresh: all 9 chains above | 2.21B | 71s | 2XL | Post-classification rebuild |
+| 4 | Mar 26 | sei, sonic, soneium, berachain, kaia, avalanche, zksync | batched | ~3min | 2XL | New chain detection |
+| 5 | Mar 26 | celo, ethereum, worldchain, arbitrum, optimism | batched | ~5min | 2XL | Mid-size chains |
+| 6 | Mar 26 | base | 8.0B | 7.5min | 2XL | Solo |
+| 7 | Mar 26 | polygon | 9.9B | ~10min | 2XL | Solo |
+| 8 | Mar 27 | bsc | 21.6B | 10.5min | 3XL | Solo — 2XL failed twice (COMMIT abort on large txn) |
+| 9 | Mar 27 | tron, ink (+ 3-day incremental all chains) | 3.96B | 12.4min | 2XL | Caught by self-healing new-chain detection |
 
-**Total estimated:** ~120B token transfer rows across 26 chains.
+### Final row counts (all 26 chains)
 
-### Run commands
+| Chain | Token Transfer Rows |
+|-------|-------------------|
+| bsc | 21,635,479,640 |
+| polygon | 9,861,812,481 |
+| base | 7,984,658,375 |
+| celo | 3,413,545,279 |
+| ethereum | 3,058,626,967 |
+| arbitrum | 2,858,059,182 |
+| zksync | 2,166,543,827 |
+| worldchain | 2,140,062,497 |
+| optimism | 2,102,385,416 |
+| berachain | 1,390,059,940 |
+| avalanche | 1,221,952,560 |
+| kaia | 1,011,819,519 |
+| plasma | 753,104,448 |
+| abstract | 641,596,477 |
+| soneium | 417,036,029 |
+| sonic | 401,081,926 |
+| sei | 281,110,561 |
+| linea | 223,106,855 |
+| hyperevm | 215,435,608 |
+| unichain | 169,485,569 |
+| monad | 130,409,144 |
+| plume | 74,688,934 |
+| tron | 3,698,659,061 |
+| ink | 165,490,698 |
+| tempo | 2,796,944 |
+| codex | 5,642 |
+| **Total** | **~66.1B** |
 
-```bash
-cd ~/dbt/nextgen_dbt && source syncenv
+### Key learnings
+- **Token transfers is fast**: Pure SQL CASE + VARIANT key lookup. 2.2B rows in 71s on 2XL. No UDF bottleneck.
+- **BSC needs 3XL**: 2XL failed twice with COMMIT abort after ~18min. 3XL completed in 10.5min. Likely Snowflake transaction size limits on the INSERT.
+- **Tether requires Issue/Redeem**: USDT emits ONLY Issue/Redeem for mints/burns — no co-occurring Transfer event. 95% of non-Tether Redeems DO have co-occurring Transfer.
+- **Blanket classification was overbroad**: 261 Issue/Redeem ABI variants, most are protocol lifecycle events (vault exits, stream claims). Targeted classification eliminates noise.
+- **Token transfer fraction**: ~37-50% of decoded events (not the estimated 50-80%). Chains have significant non-transfer event activity (swaps, approvals, oracle feeds).
+- **Gate macro removed**: `token_transfers_enabled_chains()` removed after all chains loaded. Token transfers now processes all chains by default (same as decoded_events). `only_run_chains` remains as runtime restriction.
+- **Self-healing works**: Tron and ink were missed during manual rollout, caught automatically by new-chain detection on the first ungated run.
 
-# For each batch, update token_transfers_enabled_chains() first, then:
+### Validation
+Run 1 + Run 2 chains validated with `/validate-token-transfers-for-chain`. Reports at:
+`nextgen_dbt/documentation/migration_validation_reports/token_transfers/<chain>_token_transfers_validation.md`
 
-# Batched runs (small/medium chains):
-dbt run -s fact_evm_token_transfers \
-    --vars '{"only_run_chains": ["codex", "plume", "unichain", "hyperevm", "monad"], "override_warehouse": "NEXTGEN_EVM_2XL"}'
+Legacy comparison tests configured and passing for: codex, plume, hyperevm, monad.
 
-# Solo runs (large chains):
-dbt run -s fact_evm_token_transfers \
-    --vars '{"only_run_chains": ["ethereum"], "override_warehouse": "NEXTGEN_EVM_2XL"}'
-```
-
-### Validation per batch
-After each run:
-- Check row counts: `SELECT chain, COUNT(*) FROM GOLD.EVM.TOKEN_TRANSFERS GROUP BY chain`
-- Check extraction: `SELECT chain, COUNT_IF(from_address IS NULL) as null_from, COUNT_IF(to_address IS NULL) as null_to, COUNT_IF(amount_raw IS NULL) as null_amount FROM GOLD.EVM.TOKEN_TRANSFERS GROUP BY chain`
-- Check pricing join: `SELECT chain, COUNT_IF(price_usd IS NOT NULL) as priced, COUNT(*) as total FROM GOLD.EVM.TOKEN_TRANSFERS GROUP BY chain`
-
-### Risk notes
-- **ABI key name dependency**: Extraction config hardcodes `decoded_log:"from"`, `decoded_log:"to"`, `decoded_log:"value"`. If the dim picked a non-standard ABI (e.g., `_from` instead of `from`), extraction returns NULL. The deterministic tiebreaker fix (PR #3493) mitigates this. The full fix is per-contract ABI resolution (Issue #3494).
-- **Standard Transfer is safe**: ERC-20 Transfer (indexed_topic_count=2) uses artemis source with correct `from, to, value` params.
-- **Non-standard events (Issue, Redeem)**: May have inconsistent param names across chains. Monitor NULL rates in extraction after each batch.
-- **Tron special case**: 100% override path — decoded_log comes pre-built from `additional_chain_metadata:decoded_event_data`, not from the UDF. Should be fast and reliable.
+### Monitoring
+- `test_token_transfers_extraction_coverage.sql` — warn test surfacing NULL `amount_raw` by topic_0/chain
+- NULL amount_raw rows intentionally kept in table for observability
+- Downstream consumers must filter for calculations
 
 ---
 
@@ -101,8 +121,10 @@ After each run:
 
 | File | Purpose |
 |------|---------|
-| `macros/config/evm_chains_config.sql` | `token_transfers_enabled_chains()` — add chains here |
-| `macros/config/token_transfer_extraction_config.sql` | Key-name-dependent extraction rules |
+| `macros/config/evm_chains_config.sql` | Chain config (gate macro removed — all chains enabled by default) |
+| `macros/config/event_classification_config.sql` | Two-tier classification: by_event_name + by_signature |
+| `macros/config/token_transfer_extraction_config.sql` | event_type → extraction rules (from/to/amount keys) |
 | `models/core/evm/fact_evm_token_transfers.sql` | Token transfers model |
 | `models/core/evm/fact_evm_decoded_events.sql` | Upstream decoded events |
-| `documentation/migration_validation_reports/decoded_events/` | Per-chain validation reports |
+| `tests/core/evm/test_token_transfers_extraction_coverage.sql` | NULL extraction monitoring |
+| `documentation/migration_validation_reports/token_transfers/` | Per-chain validation reports |

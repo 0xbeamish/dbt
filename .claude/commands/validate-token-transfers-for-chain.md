@@ -635,3 +635,24 @@ Save to: `nextgen_dbt/documentation/migration_validation_reports/token_transfers
 - Aggregate volume test: configured / skipped (no legacy metrics table)
 - Test results: PASS / FAIL / not run
 ```
+
+### Updating Existing Reports
+
+Before writing the report, check if a validation report already exists at the target path. If one exists:
+
+1. **Read the existing report** to understand previous validation state (row counts, NULL rates, issues found, status)
+2. **Add a "Revision History" section** at the top of the report tracking each validation run:
+   ```markdown
+   ## Revision History
+   | Date | Status | Notes |
+   |------|--------|-------|
+   | YYYY-MM-DD | PASS | Re-validated after extraction config change (targeted classification) |
+   | YYYY-MM-DD | PASS | Initial validation |
+   ```
+3. **Compare key metrics** between the previous and current run:
+   - Row count delta (increase/decrease and why)
+   - NULL amount_raw rate change (e.g., "Redeem NULL rate: 100% → 0% after extraction fix")
+   - New event_types appearing (e.g., `tether_nonstandard_mint` replacing `nonstandard_mint`)
+   - Coverage changes in pricing
+4. **Update all sections** with current data — do not append, replace the metrics with fresh numbers
+5. **Note what changed** in a "Changes Since Last Validation" section if the re-run was triggered by a pipeline or config change

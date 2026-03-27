@@ -16,7 +16,7 @@
 -- SCD Type 2 for event metadata (event signatures from ABIs)
 -- effective_start_ts = registered_at (when event was first observed in dimension)
 -- Protected by SCD2 immutability: old versions never modified, only new versions appended
--- event_category/event_type included in attribute_hash → reclassifications create new SCD2 versions
+-- event_category/event_type/event_subtype included in attribute_hash → reclassifications create new SCD2 versions
 
 with bronze_source as (
     select *
@@ -37,6 +37,7 @@ existing_rows as (
             source,
             event_category,
             event_type,
+            event_subtype,
             effective_start_ts as change_ts,
             source_system,
             ingested_at as observed_at,
@@ -53,6 +54,7 @@ existing_rows as (
             null::varchar as source,
             null::varchar as event_category,
             null::varchar as event_type,
+            null::varchar as event_subtype,
             null::timestamp_ntz as change_ts,
             null::varchar as source_system,
             null::timestamp_ntz as observed_at,
@@ -73,7 +75,8 @@ new_rows_with_hash as (
                 coalesce(indexed_topic_count::varchar, ''),
                 coalesce(source, ''),
                 coalesce(event_category, ''),
-                coalesce(event_type, '')
+                coalesce(event_type, ''),
+                coalesce(event_subtype, '')
             )
         ) as attribute_hash,
         {{ dbt_utils.generate_surrogate_key([
@@ -89,6 +92,7 @@ new_rows_with_hash as (
         source,
         event_category,
         event_type,
+        event_subtype,
         change_ts,
         source_system,
         observed_at
@@ -105,6 +109,7 @@ all_rows as (
         source,
         event_category,
         event_type,
+        event_subtype,
         change_ts,
         source_system,
         observed_at,
@@ -123,6 +128,7 @@ all_rows as (
         source,
         event_category,
         event_type,
+        event_subtype,
         change_ts,
         source_system,
         observed_at,
@@ -166,6 +172,7 @@ select
     source,
     event_category,
     event_type,
+    event_subtype,
     change_ts as effective_start_ts,
     coalesce(
         next_change_ts - interval '0.001 seconds',

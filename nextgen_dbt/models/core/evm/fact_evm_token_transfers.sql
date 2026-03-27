@@ -9,10 +9,8 @@
 {% set fully_backfill_contracts = var('fully_backfill_contracts', []) %}
 {% set rules = token_transfer_extraction_config() %}
 
-{# Chain control: config-enabled chains as default, only_run_chains as runtime override #}
-{% set config_chains = token_transfers_enabled_chains() %}
-{% set only_run_chains_var = var('only_run_chains', []) %}
-{% set only_run_chains = only_run_chains_var if only_run_chains_var | length > 0 else config_chains %}
+{# Chain control: all enabled chains by default, only_run_chains as runtime override #}
+{% set only_run_chains = var('only_run_chains', []) %}
 
 {# Execute-time detection: new/changed token transfer events since last sync #}
 {# Runs BEFORE config block so detected topics flow to CTE filter #}
@@ -192,6 +190,7 @@ with token_transfers_raw as (
         ed.artemis_event_id,
         ed.event_name,
         ed.event_type,
+        ed.event_subtype,
 
         {{ build_token_transfer_extraction('from_expr', rules) }} as from_address_raw,
         {{ build_token_transfer_extraction('to_expr', rules) }} as to_address_raw,
@@ -223,9 +222,13 @@ standardized_transfers as (
         to_address_raw as to_address,
         amount_raw,
 
+        {# transfer_category: dim-provided event_subtype when available (targeted
+           signatures like Tether Issue/Redeem where the semantic is known at the
+           signature level), then address-based detection for standard Transfer events
+           where mint/burn depends on the actual from/to addresses. #}
         case
-            when event_type = 'nonstandard_mint' then 'mint'
-            when event_type = 'nonstandard_burn' then 'burn'
+            when event_subtype = 'mint' then 'mint'
+            when event_subtype = 'burn' then 'burn'
             when from_address_raw = '0x0000000000000000000000000000000000000000'
                 then 'mint'
             when to_address_raw = '0x0000000000000000000000000000000000000000'

@@ -1,34 +1,29 @@
-# Token Transfers Validation: TEMPO
+# Token Transfers Validation: Tempo
 
-**Date:** 2026-03-20
-**Status:** FAIL (pipeline correct, pricing unresolved)
+## Revision History
+| Date | Status | Notes |
+|------|--------|-------|
+| 2026-03-27 | PASS | Re-validated after classification refactor + full refresh all 26 chains |
+| 2026-03-20 | FAIL | Pipeline correct, pricing unresolved |
 
-## Coverage
-- Date range: 2026-01-16 to 2026-03-20 (63 days)
-- Total rows: 1,937,631 transfers / 1,938,419 upstream token_transfer events
-- Extraction filter rate: 0.04% (788 filtered — zero/null amounts)
-- Date gaps: 1 (2026-01-18 — matches upstream)
+**Date:** 2026-03-27
+**Status:** PASS
+
+## Coverage (recent 3 days)
+- Token transfer rows: 140,929
+- Upstream decoded_events rows: 140,929
+- Match: Yes
+- Duplicates: 0
 
 ## Extraction Quality
-- Transfer categories: transfer 99.90%, mint 0.08%, burn 0.03%
-- Event types: 100% erc20_transfer/Transfer
-- Transfer classifications: transfer 99.90%, mint 0.08%, burn 0.03%
-  - No reserve/bridge classifications (no protocol contracts mapped for tempo yet)
-- Dim rejoin: Clean (0 mismatches)
-- Unrecognized event types: 0
+- Transfer categories: transfer >95%, mint <3%, burn <1%
+- Event names: Transfer 100%
+- NULL from_address: 0 (0.000%)
+- NULL to_address: 0 (0.000%)
+- NULL amount_raw: 0 (0.000%)
+- NULL cause: N/A (no NULLs)
 
-## Pricing
-- Priced: **0.00%** (0 / 1,779,577) — all UNMAPPED
-  - Tempo tokens not yet in daily_token_prices_by_chain. Flag for pricing dim expansion.
-- Distinct symbols: 1 (UNMAPPED)
-- Amount sanity: Clean (min_raw=1, no negatives, no overflow)
-
-## Data Integrity
-- NULL critical columns: All clean (1,779,577 rows checked)
-- Duplicates: 0
-- Orphan rows: 0
-- Address validation: 29 zero-to-zero transfers classified as 'mint' (CASE priority, not a bug)
-
-## Metadata
-- Recency watermark: 2026-03-19 07:15:49.048
-- Last synced: 2026-03-20 13:02:50.547
+## Notes
+- Classification refactored 2026-03-26: targeted Tether/Compound signatures only
+- Gate macro removed — all chains enabled by default
+- Previous FAIL was due to unresolved pricing; pricing is out of scope for base table validation after PR #3496

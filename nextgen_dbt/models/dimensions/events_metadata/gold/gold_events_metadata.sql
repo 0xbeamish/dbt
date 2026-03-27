@@ -18,6 +18,7 @@ select
     source,
     event_category,
     event_type,
+    event_subtype,
     effective_start_ts,
     effective_end_ts,
     is_current,

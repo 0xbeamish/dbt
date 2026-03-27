@@ -33,9 +33,11 @@ models:
         tests:
           - not_null
       - name: event_type
-        description: "Specific classification per signature (erc20_transfer, nonstandard_mint, nonstandard_burn, single_approval, all_approval, generic_swap, other). Keyed by token_transfer_extraction_config for extraction rules."
+        description: "Specific classification per signature (erc20_transfer, tether_nonstandard_mint, tether_nonstandard_burn, compound_nonstandard_mint, single_approval, all_approval, generic_swap, other). Keyed by token_transfer_extraction_config for extraction rules."
         tests:
           - not_null
+      - name: event_subtype
+        description: "Semantic qualifier — set only when the signature itself determines meaning (e.g., Issue=mint, Redeem=burn). NULL when instance-dependent (e.g., Transfer — mint/burn depends on actual addresses)."
       - name: effective_start_ts
         description: "When event was first registered in the dimension (= registered_at)"
         tests:

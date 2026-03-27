@@ -128,7 +128,7 @@ models:
         tests:
           - not_null
       - name: transfer_category
-        description: "Transfer type: event_type classification (nonstandard_mint/burn) as primary signal, zero-address as fallback for standard ERC-20"
+        description: "Transfer type: dim event_subtype as primary signal (set for targeted sigs like Tether Issue/Redeem), zero-address detection as fallback for standard ERC-20"
         tests:
           - not_null
           - accepted_values:

@@ -13,9 +13,12 @@
 ) }}
 
 -- Bronze: Type casting, surrogate key generation, classification, and snapshot timestamps
--- Classification computed here so changes feed SCD2 (attribute_hash in Silver)
+-- Classification is two-tier: signature-level overrides (checked first) then event_name blanket rules.
+-- event_subtype is set only when the signature itself determines semantics (e.g., Issue = mint).
 
-{% set classification = event_classification_config() %}
+{% set config = event_classification_config() %}
+{% set by_name = config.by_event_name %}
+{% set by_sig = config.by_signature %}
 
 select
     -- Surrogate key: hash of (topic_zero, indexed_topic_count)
@@ -28,19 +31,43 @@ select
     indexed_topic_count,
     source,
 
-    -- Classification (config-driven)
-    CASE event_name
-        {% for name, cls in classification.items() %}
-        WHEN '{{ name }}' THEN '{{ cls.event_category }}'
+    -- Classification (two-tier: signature overrides first, then event_name blanket)
+    CASE
+        {% for sig in by_sig %}
+        WHEN topic_zero = '{{ sig.topic_zero }}' AND indexed_topic_count = {{ sig.indexed_topic_count }}
+            THEN '{{ sig.event_category }}'
+        {% endfor %}
+        {% for name, cls in by_name.items() %}
+        WHEN event_name = '{{ name }}' THEN '{{ cls.event_category }}'
         {% endfor %}
         ELSE 'other'
     END as event_category,
-    CASE event_name
-        {% for name, cls in classification.items() %}
-        WHEN '{{ name }}' THEN '{{ cls.event_type }}'
+
+    CASE
+        {% for sig in by_sig %}
+        WHEN topic_zero = '{{ sig.topic_zero }}' AND indexed_topic_count = {{ sig.indexed_topic_count }}
+            THEN '{{ sig.event_type }}'
+        {% endfor %}
+        {% for name, cls in by_name.items() %}
+        WHEN event_name = '{{ name }}' THEN '{{ cls.event_type }}'
         {% endfor %}
         ELSE 'other'
     END as event_type,
+
+    CASE
+        {% for sig in by_sig %}
+        {% if sig.event_subtype is not none %}
+        WHEN topic_zero = '{{ sig.topic_zero }}' AND indexed_topic_count = {{ sig.indexed_topic_count }}
+            THEN '{{ sig.event_subtype }}'
+        {% endif %}
+        {% endfor %}
+        {% for name, cls in by_name.items() %}
+        {% if cls.event_subtype is not none %}
+        WHEN event_name = '{{ name }}' THEN '{{ cls.event_subtype }}'
+        {% endif %}
+        {% endfor %}
+        ELSE NULL
+    END as event_subtype,
 
     -- Metadata
     'legacy_dim_events_silver' as source_system,
