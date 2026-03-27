@@ -19,8 +19,8 @@
 with redotpay_metrics as (
     select
         date,
-        sum(daa) as daa,
-        sum(txn_count) as txn_count,
+        sum(dau) as dau,
+        sum(txns) as txns,
         sum(transfer_volume) as transfer_volume
     from {{ ref("agg_redotpay_daily_metrics") }}
     group by 1
@@ -35,8 +35,8 @@ date_spine as (
 
 select
     date_spine.date,
-    redotpay_metrics.daa,
-    redotpay_metrics.txn_count,
+    redotpay_metrics.dau,
+    redotpay_metrics.txns,
     redotpay_metrics.transfer_volume,
     sysdate() as created_on,
     sysdate() as modified_on

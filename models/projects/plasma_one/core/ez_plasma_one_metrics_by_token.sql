@@ -20,8 +20,8 @@ with transfer_data as (
     select
         date,
         token,
-        sum(daa) as daa,
-        sum(txn_count) as txn_count,
+        sum(dau) as dau,
+        sum(txns) as txns,
         sum(transfer_volume) as transfer_volume
     from {{ ref("agg_plasma_one_daily_metrics") }}
     group by 1, 2
@@ -34,8 +34,8 @@ date_spine as (
 select
     date_spine.date,
     date_spine.token,
-    transfer_data.daa,
-    transfer_data.txn_count,
+    transfer_data.dau,
+    transfer_data.txns,
     transfer_data.transfer_volume,
     sysdate() as created_on,
     sysdate() as modified_on

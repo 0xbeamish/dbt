@@ -10,8 +10,8 @@
 select
     date,
     token,
-    count(distinct from_address) as daa,
-    count(*) as txn_count,
+    count(distinct from_address) as dau,
+    count(*) as txns,
     sum(transfer_volume) as transfer_volume
 from {{ ref("fact_plasma_one_transfers") }}
 {% if is_incremental() %}

@@ -19,8 +19,8 @@
 with plasma_one_metrics as (
     select
         date,
-        sum(daa) as daa,
-        sum(txn_count) as txn_count,
+        sum(dau) as dau,
+        sum(txns) as txns,
         sum(transfer_volume) as transfer_volume
     from {{ ref("agg_plasma_one_daily_metrics") }}
     group by 1
@@ -35,8 +35,8 @@ date_spine as (
 
 select
     date_spine.date,
-    plasma_one_metrics.daa,
-    plasma_one_metrics.txn_count,
+    plasma_one_metrics.dau,
+    plasma_one_metrics.txns,
     plasma_one_metrics.transfer_volume,
     sysdate() as created_on,
     sysdate() as modified_on
