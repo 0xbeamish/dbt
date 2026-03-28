@@ -35,6 +35,15 @@
 - synced_through_ts: 2026-03-26 14:15:17.651
 - last_synced_at: 2026-03-27 10:22:59.820
 
+
+## Legacy Comparison
+- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_CELO_TOKEN_TRANSFERS`)
+- compare_to_legacy test: **PASS** (36m)
+- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
+- amount_native: excluded (decimal source difference between nextgen and legacy)
+- Stablecoin transfer tests: configured (not yet run)
+- Stablecoin volume tests: configured (not yet run)
+
 ## Notes
 - Classification refactored 2026-03-26: targeted Tether/Compound signatures only
 - Gate macro removed — all chains enabled by default

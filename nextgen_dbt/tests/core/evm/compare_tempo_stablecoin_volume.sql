@@ -1,8 +1,8 @@
 {{
     config(
-        tags=['legacy_comparison', 'legacy_comparison_tempo'],
+        tags=['legacy_comparison', 'legacy_comparison_stablecoins', 'tempo'],
         enabled=var('run_legacy_comparison', false),
-        snowflake_warehouse='ANALYTICS_XL',
+        snowflake_warehouse='NEXTGEN_EVM_MEDIUM',
         severity='warn'
     )
 }}

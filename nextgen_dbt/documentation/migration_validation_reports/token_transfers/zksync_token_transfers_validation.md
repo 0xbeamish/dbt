@@ -35,6 +35,11 @@
 - synced_through_ts: 2026-03-26 14:15:17.651
 - last_synced_at: 2026-03-27 10:22:59.820
 
+
+## Legacy Comparison
+- Legacy token_transfers table: not found
+- compare_to_legacy test: N/A — No legacy table
+
 ## Notes
 - Classification refactored 2026-03-26: targeted Tether/Compound signatures only
 - Gate macro removed — all chains enabled by default

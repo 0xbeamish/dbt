@@ -1,8 +1,8 @@
 {{
     config(
-        tags=['legacy_comparison', 'legacy_comparison_hyperevm'],
+        tags=['legacy_comparison', 'legacy_comparison_stablecoins', 'hyperevm'],
         enabled=var('run_legacy_comparison', false),
-        snowflake_warehouse='ANALYTICS_XL',
+        snowflake_warehouse='NEXTGEN_EVM_LARGE',
         severity='warn'
     )
 }}

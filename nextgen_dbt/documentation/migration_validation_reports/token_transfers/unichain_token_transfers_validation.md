@@ -23,6 +23,13 @@
 - NULL amount_raw: 8,529 (2.175%)
 - NULL cause: Nonstandard Transfer ABIs (ABI collision)
 
+
+## Legacy Comparison
+- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_UNICHAIN_TOKEN_TRANSFERS`)
+- compare_to_legacy test: **PASS** (24m)
+- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
+- amount_native: excluded (decimal source difference between nextgen and legacy)
+
 ## Notes
 - Classification refactored 2026-03-26: targeted Tether/Compound signatures only
 - Gate macro removed — all chains enabled by default

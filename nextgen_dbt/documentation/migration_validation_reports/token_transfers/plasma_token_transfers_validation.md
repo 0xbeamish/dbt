@@ -70,3 +70,11 @@ Watermark is current (same day as validation).
 | Metadata Recency | PASS -- watermark current |
 
 **Overall: PASS**
+
+## Legacy Comparison
+- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_PLASMA_TOKEN_TRANSFERS`)
+- compare_to_legacy test: **PASS** (8m)
+- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
+- amount_native: excluded (decimal source difference between nextgen and legacy)
+- Stablecoin transfer tests: configured (not yet run)
+- Stablecoin volume tests: configured (not yet run)

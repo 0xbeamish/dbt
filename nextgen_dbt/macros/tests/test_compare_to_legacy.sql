@@ -213,6 +213,10 @@
             FROM {{ model }}
             WHERE DATE(block_timestamp) >= (SELECT min_date FROM new_range)
               AND DATE(block_timestamp) <= (SELECT max_date FROM new_range)
+              {% if use_lookback %}
+              AND block_date >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
+              AND block_date <= CURRENT_DATE()
+              {% endif %}
               {{ model_filter }}
             GROUP BY DATE(block_timestamp)
         ),
@@ -380,6 +384,10 @@
                     ON {{ join_condition }}
                 WHERE DATE(n.block_timestamp) >= (SELECT min_date FROM new_range)
                   AND DATE(n.block_timestamp) <= (SELECT max_date FROM new_range)
+                  {% if use_lookback %}
+                  AND n.block_date >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
+                  AND n.block_date <= CURRENT_DATE()
+                  {% endif %}
                   {{ model_filter_n }}
                   AND (
                     {% for col in compare_columns %}
@@ -569,6 +577,10 @@ data_mismatches AS (
         ON {{ join_condition }}
     WHERE DATE(n.block_timestamp) >= (SELECT min_date FROM new_range)
       AND DATE(n.block_timestamp) <= (SELECT max_date FROM new_range)
+      {% if use_lookback %}
+      AND n.block_date >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
+      AND n.block_date <= CURRENT_DATE()
+      {% endif %}
       {{ model_filter_n }}
       AND (
         {% for col in compare_columns %}
@@ -604,6 +616,10 @@ daily_overlap_agg AS (
         ON {{ join_condition }}
     WHERE DATE(n.block_timestamp) >= (SELECT min_date FROM new_range)
       AND DATE(n.block_timestamp) <= (SELECT max_date FROM new_range)
+      {% if use_lookback %}
+      AND n.block_date >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
+      AND n.block_date <= CURRENT_DATE()
+      {% endif %}
       {{ model_filter_n }}
     GROUP BY 1
 ),

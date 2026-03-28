@@ -16,6 +16,14 @@ cd ~/dbt/nextgen_dbt
 
 **SQL execution:** Use `snowsql -c artemis` for all queries.
 
+**Table locations:**
+- Nextgen core tables: `GOLD.EVM.<TABLE>` (e.g., `GOLD.EVM.TOKEN_TRANSFERS`, `GOLD.EVM.DECODED_EVENTS`, `GOLD.EVM.FACT_EVENTS`)
+- Nextgen views: `GOLD.EVM.VW_*` (e.g., `GOLD.EVM.VW_TOKEN_TRANSFERS_ENRICHED`)
+- Nextgen dimensions: `GOLD.EVENTS_METADATA.EVENTS`, `GOLD.CHAINS_METADATA.*`
+- Nextgen registry: `CORE.REGISTRY.METADATA_RECENCY`
+- Legacy tables: `PC_DBT_DB.PROD.FACT_<CHAIN>_<TYPE>` (e.g., `PC_DBT_DB.PROD.FACT_TEMPO_TOKEN_TRANSFERS`, `PC_DBT_DB.PROD.FACT_TEMPO_STABLECOIN_TRANSFERS`)
+- Legacy models live in `~/dbt/models/staging/<chain>/` with names like `fact_<chain>_token_transfers.sql` — no clear organization, chain name is always in the model name
+
 ---
 
 ## Phase 1: Coverage Validation
@@ -353,70 +361,67 @@ WHERE dimension_name = 'events_metadata'
 
 ## Phase 6: Legacy Comparison Tests
 
-Configure `compare_to_legacy` dbt tests so the chain's token transfers can be continuously validated against the legacy pipeline. These tests run via `dbt test --vars '{"run_legacy_comparison": true}'` and catch regressions.
+Run existing `compare_to_legacy` dbt tests to validate the chain against legacy. Tests are already configured for all 23 chains with legacy token_transfers tables. Run via tag selectors.
 
-### Step 6.1: Check for Legacy Tables
+**Tag structure:**
+- `legacy_comparison_core` — all token_transfers + decoded_events tests
+- `legacy_comparison_stablecoins` — all stablecoin transfer + volume tests
+- Chain names are standalone tags (e.g., `ethereum`, `arbitrum`)
 
-First, verify what legacy tables exist for this chain:
+**Known difference:** `amount_native` is NOT compared in token_transfers tests (except tempo). Nextgen and legacy use different decimal sources (CoinGecko contract metadata vs Flipside), causing systematic mismatches even when `amount_raw` matches perfectly. The on-chain truth (`amount_raw`) is the correct comparison point.
 
-```sql
-SELECT table_name
-FROM PC_DBT_DB.INFORMATION_SCHEMA.TABLES
-WHERE table_schema = 'PROD'
-  AND (
-    table_name ILIKE 'FACT_<CHAIN>_TOKEN_TRANSFERS'
-    OR table_name ILIKE 'FACT_<CHAIN>_STABLECOIN_TRANSFERS'
-    OR table_name ILIKE 'FACT_<CHAIN>_STABLECOIN_METRICS%'
-  )
-ORDER BY table_name;
+### Step 6.1: Run Existing Tests
+
+Tests are pre-configured for all chains with legacy tables. Run them:
+
+```bash
+# Token transfers comparison for this chain
+dbt test -s "tag:legacy_comparison_core,tag:<chain>" \
+  --vars '{"run_legacy_comparison": true}' --target prod
+
+# Stablecoin comparison (if chain has legacy stablecoin tables)
+dbt test -s "tag:legacy_comparison_stablecoins,tag:<chain>" \
+  --vars '{"run_legacy_comparison": true}' --target prod
+
+# Or run everything for this chain at once
+dbt test -s "tag:legacy_comparison,tag:<chain>" \
+  --vars '{"run_legacy_comparison": true}' --target prod
 ```
 
-If no legacy tables exist, skip this phase — legacy comparison is only possible for chains that have been through the legacy pipeline.
+**Chains with no legacy tables (skip this phase):** soneium, story, gnosis, worldchain, zksync.
+**Chains with token_transfers only (no stablecoin tests):** abstract, berachain, codex, ink, plume, unichain.
+**Tron stablecoins excluded:** Base58 addresses need hex conversion investigation.
 
-### Step 6.2: Inspect Legacy Schema
+### Step 6.2: Interpret Results
 
-For each legacy table found, check column names to determine what `column_mappings` are needed:
+**PASS** — row-level data matches on overlapping rows within tolerance.
 
-```sql
-SELECT column_name, data_type
-FROM PC_DBT_DB.INFORMATION_SCHEMA.COLUMNS
-WHERE table_schema = 'PROD'
-  AND table_name = 'FACT_<CHAIN>_TOKEN_TRANSFERS'
-ORDER BY ordinal_position
-LIMIT 30;
-```
+**FAIL with `amount_native` mismatches** — this is a known decimal source difference (nextgen uses CoinGecko contract metadata, legacy uses Flipside). If only `amount_native` mismatches and `amount_raw` matches, this is expected and not a data quality issue. The token_transfers tests intentionally exclude `amount_native` for this reason (except tempo where sources agree).
 
-**Common column name differences (nextgen → legacy):**
+**FAIL with `amount_raw` mismatches** — this indicates a real extraction difference. Investigate using the debug SQL queries in the test output.
 
-| Nextgen column | Common legacy variants |
-|----------------|----------------------|
-| `transaction_hash` | `tx_hash`, `transaction_hash` |
-| `event_index` | `index`, `log_index`, `event_index` |
-| `amount_native` | `amount`, `amount_native` |
-| `from_address` | `from_address`, `sender` |
-| `to_address` | `to_address`, `receiver` |
+**FAIL with `contract_address`/`from_address`/`to_address` mismatches** — check for case sensitivity issues (nextgen lowercases all addresses).
 
-Only add `column_mappings` for columns where names actually differ. If a column has the same name in both tables, no mapping is needed.
+**ERROR** — typically Snowflake auth timeout on long-running tests. Re-authenticate (`snowsql -c artemis -q "SELECT 1"`) and rerun.
 
-### Step 6.3: Register Legacy Source
+**Row count differences (NEW > LEGACY)** — expected. Nextgen keeps NULL/negative amounts for observability while legacy filters them out. The test only compares overlapping rows (inner join on transaction_hash + event_index), so extra nextgen rows don't cause failures.
 
-Add legacy table entries to `nextgen_dbt/models/legacy_sources.yml` under the `LEGACY_PROD` source:
+### Step 6.3: Adding Tests for New Chains
+
+If a chain doesn't have tests yet, add them following this pattern.
+
+**Register source** in `nextgen_dbt/models/legacy_sources.yml`:
 
 ```yaml
       - name: fact_<chain>_token_transfers
         description: "Legacy <Chain> token transfers table"
-      - name: fact_<chain>_stablecoin_transfers
-        description: "Legacy <Chain> stablecoin transfers table"
 ```
 
-### Step 6.4: Add Token Transfers Comparison Test
-
-Add to `nextgen_dbt/models/core/evm/schema.yml` under `fact_evm_token_transfers` → `tests:`:
+**Add test** in `nextgen_dbt/models/core/evm/schema.yml` under `vw_evm_token_transfers_enriched.tests`:
 
 ```yaml
-      # <Chain>: compare nextgen token transfers vs legacy
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_<chain>']
+          tags: ['legacy_comparison', 'legacy_comparison_core', '<chain>']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
             snowflake_warehouse: ANALYTICS_XL
@@ -430,21 +435,17 @@ Add to `nextgen_dbt/models/core/evm/schema.yml` under `fact_evm_token_transfers`
             - from_address
             - to_address
             - amount_raw
-            - amount_native
             - block_timestamp
-          # column_mappings:          ← ONLY if legacy uses different column names
-          #   transaction_hash: tx_hash
-          #   event_index: index
-          numeric_columns: [amount_raw, amount_native]
-          aggregate_columns: [amount_native]
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
           timestamp_columns: [block_timestamp]
 ```
 
 **Key decisions:**
-- `include_columns`: Only compare columns that exist in BOTH tables. Do NOT include `amount_usd`/`price_usd`/`token_symbol` — pricing sources may differ between pipelines and produce false positives.
-- `aggregate_columns: [amount_native]`: Catches systematic extraction differences via daily SUM comparison.
-- `numeric_columns`: Ensures numeric comparison (not varchar cast) for amounts.
-- `column_mappings`: Only needed when legacy uses different column names. Check Step 6.2 output.
+- **Do NOT include `amount_native`** — decimal sources differ systematically between nextgen and legacy, causing false failures on every non-trivial chain.
+- **Do NOT include `aggregate_columns`** — nextgen keeps NULL/negative amounts that legacy filters out, causing aggregate sum mismatches.
+- **`numeric_tolerance: 1e-6`** — allows FLOAT vs NUMBER precision drift while catching material issues (wrong decimals = 10x+ difference).
+- **Tags**: Use `legacy_comparison_core` (not `legacy_comparison_<chain>`). Add the chain name as a standalone tag for intersection selectors.
 
 ### Step 6.5: Add Stablecoin Subset Comparison Test (if applicable)
 
@@ -465,7 +466,7 @@ Then add the test:
 ```yaml
       # <Chain>: compare nextgen token transfers (stablecoin subset) vs legacy stablecoin transfers
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_<chain>']
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', '<chain>']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
             snowflake_warehouse: ANALYTICS_XL
@@ -506,7 +507,7 @@ Create a new test file at `nextgen_dbt/tests/core/evm/compare_<chain>_stablecoin
 ```sql
 {{
     config(
-        tags=['legacy_comparison', 'legacy_comparison_<chain>'],
+        tags=['legacy_comparison', 'legacy_comparison_stablecoins', '<chain>'],
         enabled=var('run_legacy_comparison', false),
         snowflake_warehouse='ANALYTICS_XL',
         severity='warn'
@@ -575,20 +576,24 @@ order by block_date, contract_address
 ### Step 6.7: Run and Verify
 
 ```bash
-# Compile to check for syntax errors
-dbt compile -s "tag:legacy_comparison_<chain>" --vars '{"run_legacy_comparison": true}'
+# Run token_transfers comparison for this chain
+dbt test -s "tag:legacy_comparison_core,tag:<chain>" \
+  --vars '{"run_legacy_comparison": true}' --target prod
 
-# Run the tests
-dbt test -s "tag:legacy_comparison_<chain>" --vars '{"run_legacy_comparison": true}'
+# Run stablecoin comparison (if applicable)
+dbt test -s "tag:legacy_comparison_stablecoins,tag:<chain>" \
+  --vars '{"run_legacy_comparison": true}' --target prod
 ```
 
 **Expected:** All tests pass. If row-level mismatches occur, the test output includes debug SQL queries — run them in Snowflake to investigate.
 
 **Common failure causes:**
+- `amount_native` mismatches — **expected**, do NOT include in token_transfers tests (decimal source difference)
 - Column mapping wrong (legacy uses different column name)
 - Extra WHERE filter missing stablecoin contracts
 - Legacy table has different date range than nextgen (lookback window mismatch)
-- Numeric precision differences (float vs number) — check if `numeric_columns` is set
+- Numeric precision differences (float vs number) — use `numeric_tolerance: 1e-6`
+- Snowflake auth timeout on large chains — re-authenticate and rerun
 
 ---
 

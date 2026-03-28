@@ -33,6 +33,11 @@
 - last_synced_at: 2026-03-27 10:22:59.820
 - Status: Current
 
+
+## Legacy Comparison
+- Legacy token_transfers table: not found
+- compare_to_legacy test: N/A — No legacy table
+
 ## Notes
 - Zero NULLs across all critical columns
 - No duplicates detected

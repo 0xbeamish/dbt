@@ -14,6 +14,15 @@ cd ~/dbt/nextgen_dbt
 
 **SQL execution:** Use `snowsql -c artemis` for all queries.
 
+**Table locations:**
+- Nextgen core tables: `GOLD.EVM.<TABLE>` (e.g., `GOLD.EVM.DECODED_EVENTS`, `GOLD.EVM.FACT_EVENTS`, `GOLD.EVM.TOKEN_TRANSFERS`)
+- Nextgen per-chain Gold tables: `GOLD.<CHAIN>.<TABLE>` (e.g., `GOLD.TEMPO.FACT_EVENTS`)
+- Nextgen views: `GOLD.EVM.VW_*` (e.g., `GOLD.EVM.VW_TOKEN_TRANSFERS_ENRICHED`)
+- Nextgen dimensions: `GOLD.EVENTS_METADATA.EVENTS`, `GOLD.CHAINS_METADATA.*`
+- Nextgen registry: `CORE.REGISTRY.METADATA_RECENCY`
+- Legacy tables: `PC_DBT_DB.PROD.FACT_<CHAIN>_<TYPE>` (e.g., `PC_DBT_DB.PROD.FACT_TEMPO_DECODED_EVENTS`)
+- Legacy models live in `~/dbt/models/staging/<entity>/` with names like `fact_<chain>_decoded_events.sql`
+
 ---
 
 ## Phase 1: Coverage Validation

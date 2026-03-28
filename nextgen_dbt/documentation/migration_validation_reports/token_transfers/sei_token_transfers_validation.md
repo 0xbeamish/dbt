@@ -71,3 +71,11 @@ Watermark is current (same day as validation).
 **Overall: PASS**
 
 The NULL from/to/amount rows (0.38%) are consistent with the ABI collision pattern seen on other chains (monad, plasma). These are non-standard Transfer event signatures where indexed parameters cannot be parsed. Not a pipeline defect.
+
+## Legacy Comparison
+- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_SEI_TOKEN_TRANSFERS`)
+- compare_to_legacy test: **PASS** (3.5m)
+- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
+- amount_native: excluded (decimal source difference between nextgen and legacy)
+- Stablecoin transfer tests: configured (not yet run)
+- Stablecoin volume tests: configured (not yet run)

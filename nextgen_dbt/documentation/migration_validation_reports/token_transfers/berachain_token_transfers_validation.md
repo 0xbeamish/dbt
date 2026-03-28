@@ -33,6 +33,13 @@
 - last_synced_at: 2026-03-27 10:22:59.820
 - Status: Current
 
+
+## Legacy Comparison
+- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_BERACHAIN_TOKEN_TRANSFERS`)
+- compare_to_legacy test: **PASS** (31m)
+- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
+- amount_native: excluded (decimal source difference between nextgen and legacy)
+
 ## Notes
 - Zero NULLs across all critical columns
 - No duplicates detected

@@ -70,3 +70,11 @@ Watermark is current (same day as validation).
 
 1. **Backfill early history gaps**: Run token_transfers for monad covering Jul-Oct 2025 to pick up the missing dates. Use `only_run_chains` and `fully_backfill_chains` vars to scope.
 2. **Upstream gap investigation**: Determine if the 86 missing days are inherited from upstream decoded_events or token_transfers-specific.
+
+## Legacy Comparison
+- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_MONAD_TOKEN_TRANSFERS`)
+- compare_to_legacy test: **PASS** (73s)
+- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
+- amount_native: excluded (decimal source difference between nextgen and legacy)
+- Stablecoin transfer tests: configured (not yet run)
+- Stablecoin volume tests: configured (not yet run)

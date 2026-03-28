@@ -37,10 +37,10 @@ models:
             severity: warn
       # Tempo: compare nextgen decoded events vs legacy
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_tempo']
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'tempo']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
           chain_filter: tempo
           legacy_table: fact_tempo_decoded_events
           unique_key: [transaction_hash, event_index]
@@ -143,26 +143,11 @@ models:
           config:
             severity: warn
 
-  - name: vw_evm_token_transfers_enriched
-    description: |
-      Enriched token transfers with decimals, pricing, event classification, and protocol contracts (VIEW).
-
-      Joins fact_evm_token_transfers to gold_chains_metadata (enforced_token_decimals),
-      coingecko_contract_metadata (per-contract decimals), daily_token_prices_by_chain
-      (amount_usd, price_usd, token_symbol), gold_events_metadata (event_name, event_type),
-      and gold_protocol_contracts (token identity, from/to reserve detection). Derives
-      amount_native, transfer_classification, and supply impact flags.
-      All enrichment always fresh — no materialization staleness.
-
-      Use for: stablecoin filtering (WHERE token_asset_class = 'stablecoin'), protocol
-      metrics, supply calculations, any query needing native or USD amounts.
-    tests:
-      # Tempo: compare nextgen token transfers vs legacy (all transfer events)
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_tempo']
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'tempo']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
           chain_filter: tempo
           legacy_table: fact_tempo_token_transfers
           unique_key: [transaction_hash, event_index]
@@ -178,12 +163,450 @@ models:
           numeric_columns: [amount_raw, amount_native]
           aggregate_columns: [amount_native]
           timestamp_columns: [block_timestamp]
-      # Tempo: compare nextgen token transfers (stablecoin subset) vs legacy stablecoin transfers
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_tempo']
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'codex']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: codex
+          legacy_table: fact_codex_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          aggregate_columns: [amount_raw]
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'plume']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: plume
+          legacy_table: fact_plume_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          aggregate_columns: [amount_raw]
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'hyperevm']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: hyperevm
+          legacy_table: fact_hyperevm_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          aggregate_columns: [amount_raw]
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'monad']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: monad
+          legacy_table: fact_monad_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          aggregate_columns: [amount_raw]
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'abstract']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: abstract
+          legacy_table: fact_abstract_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'arbitrum']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: arbitrum
+          legacy_table: fact_arbitrum_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'avalanche']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: avalanche
+          legacy_table: fact_avalanche_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'base']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: base
+          legacy_table: fact_base_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'berachain']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: berachain
+          legacy_table: fact_berachain_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'bsc']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: bsc
+          legacy_table: fact_bsc_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'celo']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: celo
+          legacy_table: fact_celo_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'ethereum']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: ethereum
+          legacy_table: fact_ethereum_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'ink']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: ink
+          legacy_table: fact_ink_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'kaia']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: kaia
+          legacy_table: fact_kaia_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'linea']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: linea
+          legacy_table: fact_linea_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'optimism']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: optimism
+          legacy_table: fact_optimism_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'plasma']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: plasma
+          legacy_table: fact_plasma_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'polygon']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: polygon
+          legacy_table: fact_polygon_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'sei']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: sei
+          legacy_table: fact_sei_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'sonic']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: sonic
+          legacy_table: fact_sonic_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'tron']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: tron
+          legacy_table: fact_tron_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'unichain']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: unichain
+          legacy_table: fact_unichain_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+
+  - name: vw_evm_token_transfers_enriched
+    description: |
+      Enriched token transfers with decimals, pricing, event classification, and protocol contracts (VIEW).
+
+      Joins fact_evm_token_transfers to gold_chains_metadata (enforced_token_decimals),
+      coingecko_contract_metadata (per-contract decimals), daily_token_prices_by_chain
+      (amount_usd, price_usd, token_symbol), gold_events_metadata (event_name, event_type),
+      and gold_protocol_contracts (token identity, from/to reserve detection). Derives
+      amount_native, transfer_classification, and supply impact flags.
+      All enrichment always fresh — no materialization staleness.
+
+      Use for: stablecoin filtering (WHERE token_asset_class = 'stablecoin'), protocol
+      metrics, supply calculations, any query needing native or USD amounts.
+    tests:
+      # Tempo: compare nextgen token transfers vs legacy (all transfer events)
+      # Tempo: compare nextgen token transfers (stablecoin subset) vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'tempo']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
           chain_filter: tempo
           legacy_table: fact_tempo_stablecoin_transfers
           unique_key: [transaction_hash, event_index]
@@ -207,84 +630,20 @@ models:
             - event_index
             - from_address
             - to_address
-            - amount_native
             - block_timestamp
           numeric_columns: [amount_native]
           timestamp_columns: [block_timestamp]
       # Codex: compare nextgen token transfers vs legacy
       # numeric_tolerance: 1e-6 allows FLOAT vs NUMBER precision drift while catching
       # material issues (wrong decimals = 10x+, missing contracts, wrong extraction)
-      - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_codex']
-          config:
-            enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
-          chain_filter: codex
-          legacy_table: fact_codex_token_transfers
-          unique_key: [transaction_hash, event_index]
-          include_columns:
-            - transaction_hash
-            - event_index
-            - contract_address
-            - from_address
-            - to_address
-            - amount_raw
-            - amount_native
-            - block_timestamp
-          numeric_columns: [amount_raw, amount_native]
-          numeric_tolerance: 1e-6
-          aggregate_columns: [amount_raw]
-          timestamp_columns: [block_timestamp]
       # Plume: compare nextgen token transfers vs legacy
-      - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_plume']
-          config:
-            enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
-          chain_filter: plume
-          legacy_table: fact_plume_token_transfers
-          unique_key: [transaction_hash, event_index]
-          include_columns:
-            - transaction_hash
-            - event_index
-            - contract_address
-            - from_address
-            - to_address
-            - amount_raw
-            - amount_native
-            - block_timestamp
-          numeric_columns: [amount_raw, amount_native]
-          numeric_tolerance: 1e-6
-          aggregate_columns: [amount_raw]
-          timestamp_columns: [block_timestamp]
       # HyperEVM: compare nextgen token transfers vs legacy
-      - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_hyperevm']
-          config:
-            enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
-          chain_filter: hyperevm
-          legacy_table: fact_hyperevm_token_transfers
-          unique_key: [transaction_hash, event_index]
-          include_columns:
-            - transaction_hash
-            - event_index
-            - contract_address
-            - from_address
-            - to_address
-            - amount_raw
-            - amount_native
-            - block_timestamp
-          numeric_columns: [amount_raw, amount_native]
-          numeric_tolerance: 1e-6
-          aggregate_columns: [amount_raw]
-          timestamp_columns: [block_timestamp]
       # HyperEVM: compare nextgen token transfers (stablecoin subset) vs legacy stablecoin transfers
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_hyperevm']
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'hyperevm']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
           chain_filter: hyperevm
           legacy_table: fact_hyperevm_stablecoin_transfers
           unique_key: [transaction_hash, event_index]
@@ -307,39 +666,17 @@ models:
             - event_index
             - from_address
             - to_address
-            - amount_native
             - block_timestamp
           numeric_columns: [amount_native]
           numeric_tolerance: 1e-6
           timestamp_columns: [block_timestamp]
       # Monad: compare nextgen token transfers vs legacy
-      - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_monad']
-          config:
-            enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
-          chain_filter: monad
-          legacy_table: fact_monad_token_transfers
-          unique_key: [transaction_hash, event_index]
-          include_columns:
-            - transaction_hash
-            - event_index
-            - contract_address
-            - from_address
-            - to_address
-            - amount_raw
-            - amount_native
-            - block_timestamp
-          numeric_columns: [amount_raw, amount_native]
-          numeric_tolerance: 1e-6
-          aggregate_columns: [amount_raw]
-          timestamp_columns: [block_timestamp]
       # Monad: compare nextgen token transfers (stablecoin subset) vs legacy stablecoin transfers
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_monad']
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'monad']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: ANALYTICS_XL
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
           chain_filter: monad
           legacy_table: fact_monad_stablecoin_transfers
           unique_key: [transaction_hash, event_index]
@@ -360,61 +697,597 @@ models:
             - event_index
             - from_address
             - to_address
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # ── Remaining chains: token transfers legacy comparison ──
+      # No aggregate_columns — nextgen keeps NULL/negative amounts for observability
+      # while legacy filters them out. Row-level inner join handles this naturally.
+      # Abstract: compare nextgen token transfers vs legacy
+      # Arbitrum: compare nextgen token transfers vs legacy
+      # Avalanche: compare nextgen token transfers vs legacy
+      # Base: compare nextgen token transfers vs legacy
+      # Berachain: compare nextgen token transfers vs legacy
+      # BSC: compare nextgen token transfers vs legacy
+      # Celo: compare nextgen token transfers vs legacy
+      # Ethereum: compare nextgen token transfers vs legacy
+      # Ink: compare nextgen token transfers vs legacy
+      # Kaia: compare nextgen token transfers vs legacy
+      # Linea: compare nextgen token transfers vs legacy
+      # Optimism: compare nextgen token transfers vs legacy
+      # Plasma: compare nextgen token transfers vs legacy
+      # Polygon: compare nextgen token transfers vs legacy
+      # Sei: compare nextgen token transfers vs legacy
+      # Sonic: compare nextgen token transfers vs legacy
+      # Tron: compare nextgen token transfers vs legacy
+      # Note: Tron legacy filters amount_raw > 0 (stricter than standard IS NOT NULL)
+      # Unichain: compare nextgen token transfers vs legacy
+      # ── Remaining chains: stablecoin transfers legacy comparison ──
+      # Tron excluded — Base58 addresses need hex conversion investigation.
+      # Arbitrum: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'arbitrum']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: arbitrum
+          legacy_table: fact_arbitrum_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+              '0xda10009cbd5d07dd0cecc66161fc93d7c9000da1',
+              '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8',
+              '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9',
+              '0x35e050d3c0ec2d29d269a8ecea763a183bdf9a9d',
+              '0x35f1c5cb7fb977e669fd244c567da99d8a3a6850',
+              '0xf3527ef8de265eaa3716fb312c12847bfba66cef',
+              '0x4d15a3a2286d883af0aa1b3f21367843fac63e07',
+              '0x17fc002b466eec40dae837fc4be5c67993ddbd6f',
+              '0x7dff72693f6a4149b17e7c6314655f6a9f7c8b33',
+              '0x6a7661795c374c0bfc635934efaddff3a7ee23b6',
+              '0x498bf2b1e120fed3ad3d42ea2165e9b73f99c1e5',
+              '0x680447595e8b7b3aa1b43beb9f6098c79ac2ab3f',
+              '0xa970af1a584579b618be4d69ad6f73459d112f95',
+              '0xfea7a6a0b346362bf88a9e4a88416b77a57d6c2a',
+              '0xa6525ae43edcd03dc08e775774dcabd3bb925872',
+              '0x46850ad61c2b7d64d08c9c754f45254596696984',
+              '0x0a1a1a107e45b7ced86833863f482bc5f4ed82ef',
+              '0xfeb26f0943c3885b2cb85a9f933975356c81c33d',
+              '0xb9e4765bce2609bc1949592059b17ea72fee6c6a',
+              '0x8c213ee79581ff4984583c6a801e5263418c4b86',
+              '0x76ce01f0ef25aa66cc5f1e546a005e4a63b25609',
+              '0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798',
+              '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Avalanche: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'avalanche']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: avalanche
+          legacy_table: fact_avalanche_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e',
+              '0xd586e7f844cea2f87f50152665bcbc2c279d8d70',
+              '0xa7d7079b0fead91f3e65f86e8915cb59c1a4c664',
+              '0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7',
+              '0xc7198437980c041c805a1edcba50c1ce5db95118',
+              '0xc891eb4cbdeff6e073e859e987815ed1505c2acd',
+              '0x00000000efe302beaa2b3e6e1b18d08d69a9012a',
+              '0x1c20e891bab6b1727d14da358fae2984ed9b59eb',
+              '0xd24c2ad096400b6fbcd2ad8b24e7acbc21a1da64',
+              '0x130966628846bfd36ff31a822705796e8cb8c18d',
+              '0x870fd36b3bf7f5abeeeea2c8d4abdf1dc4e33109d',
+              '0xe08b4c1005603427420e64252a8b120cace4d122',
+              '0x53fc82f14f009009b440a706e31c9021e1196a2f',
+              '0xa5d465251fbcc907f5dd6bb2145488dfc6a2627b',
+              '0x7f4546ef315efc65336187fe3765ea779ac90183',
+              '0x180af87b47bf272b2df59dccf2d76a6eafa625bf',
+              '0x24de8771bc5ddb3362db529fc3358f2df3a0e346',
+              '0xb2f85b7ab3c2b6f62df06de6ae7d09c010a5096e',
+              '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Base: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'base']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: base
+          legacy_table: fact_base_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+              '0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42',
+              '0x50c5725949a6f0c72e6c4a641f24049a917db0cb',
+              '0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca',
+              '0x820c137fa70c8691f0e44dc420a5e53c168921dc',
+              '0x4621b7a9c75199271f773ebd9a499dbd165c3191',
+              '0x04d5ddf5f3a8939889f11e97f8c4bb48317f1938',
+              '0x417ac0e078398c154edfadd9ef675d30be60af93',
+              '0xca72827a3d211cfd8f6b00ac98824872b72cab49',
+              '0xefb97aaf77993922ac4be4da8fbc9a2425322677',
+              '0x18bc5bcc660cf2b9ce3cd51a404afe1a0cbd3c22',
+              '0x5096b85ed11798fddcb8b5cb27c399c04689c435',
+              '0x60cfc2b186a4cf647486e42c42b11cc6d571d1e4',
+              '0x8c213ee79581ff4984583c6a801e5263418c4b86',
+              '0x7d214438d0f27afccc23b3d1e1a53906ace5cfea',
+              '0xad55aebc9b8c03fc43cd9f62260391c13c23e7c0',
+              '0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798',
+              '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # BSC: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'bsc']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: bsc
+          legacy_table: fact_bsc_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x55d398326f99059ff775485246999027b3197955',
+              '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d',
+              '0x1af3f329e8be154074d8769d1ffa4ee058b1dbc3',
+              '0xe9e7cea3dedca5984780bafc599bd69add087d56',
+              '0xc5f0f7b66764f6ec8c8dff7ba683102295e16409',
+              '0xf3527ef8de265eaa3716fb312c12847bfba66cef',
+              '0x40af3827f39d0eacbf4a168f8d4ee67c121d11c9',
+              '0x90c97f71e18723b0cf0dfa30ee176ab653e89f40',
+              '0x9356086146be5158e98ad827e21b5cf944699894',
+              '0x2f29bc0ffaf9bff337b31cbe6cb5fb3bf12e5840',
+              '0x5a110fc00474038f6c02e89c707d638602ea44b5',
+              '0xe2fb3f127f5450dee44afe054385d74c392bdef4',
+              '0x0782b6d8c4551b9760e74c0545a9bcd90bdc41e5',
+              '0x392004bee213f1ff580c867359c246924f21e6ad',
+              '0xa40640458fbc27b6eefedea1e9c9e17d4cee7a21',
+              '0x66207e39bb77e6b99aab56795c7c340c08520d83',
+              '0xc1fdbed7dac39cae2ccc0748f7a80dc446f6a594',
+              '0x649a2da7b28e0d54c13d5eff95d3a660652742cc',
+              '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d',
+              '0xf81ac2e1a0373dde1bce01e2fe694a9b7e3bfcb9',
+              '0x8d0ffa28f221eb5735bc71d3a0da67ee5bc821311',
+              '0x2d5bdc96d9c8aabbdb38c9a27398513e7e5ef84f',
+              '0x14d72634328c4d03bba184a48081df65f1911279',
+              '0xaf44a1e76f56ee12adbb7ba8acd3cbd474888122',
+              '0x1f8955e640cbd9abc3c3bb408c9e2e1f5f20dfe6',
+              '0xb3b02e4a9fb2bd28cc2ff97b0ab3f6b3ec1ee9d2'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Celo: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'celo']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: celo
+          legacy_table: fact_celo_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0xceba9300f2b948710d2653dd7b07f33a8b32118c',
+              '0x48065fbbbe25f71c9282ddf5e1cd6d6a887483d5e',
+              '0xd8763cba276a3738e6de85b4b3bf5fded6d6ca73',
+              '0xe8537a3d056da446677b9e9d6c5db704eaab4787',
+              '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3',
+              '0x765de816845861e75a25fca122bb6898b8b1282a',
+              '0x456a3d042c0dbd3db53d5489e98dfb038553b0d0',
+              '0xfaea5f3404bba20d3cc2f8c4b0a888f55a3c7313',
+              '0x105d4a9306d2e55a71d2eb95b81553ae1dc20d7b',
+              '0xc45ecf20f3cd864b32d9794d6f76814ae8892e20',
+              '0xe2702bd97ee33c88c8f6f92da3b733608aa76f71',
+              '0xb55a79f398e759e43c95b979163f30ec87ee131d',
+              '0xccf663b1ff11028f0b19058d0f7b674004a40746',
+              '0x7175504c455076f15c04a2f90a8e352281f492f9',
+              '0xff4ab19391af240c311c54200a492233052b6325',
+              '0x4c35853a3b4e647fd266f4de678dcc8fec410bf6',
+              '0x27e8c820d05aea8824b1ac35116f63f9833b54c8'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Ethereum: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'ethereum']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: ethereum
+          legacy_table: fact_ethereum_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              '0x6b175474e89094c44da98b954eedeac495271d0f',
+              '0xdac17f958d2ee523a2206206994597c13d831ec7',
+              '0x4fabb145d64652a948d72533023f6e7a623c7c53',
+              '0x4c9edd5852cd905f086c759e8383e09bff1e68b3',
+              '0x6c3ea9036406852006290770bedfcaba0e23a0e8',
+              '0x1abaea1f7c830bd89acc67ec4af516284b1bc33c',
+              '0x8e870d67f660d95d5be530380d0ec0bd388289e1',
+              '0x00000000efe302beaa2b3e6e1b18d08d69a9012a',
+              '0xdc035d45d973e3ec169d2276ddab16f1e407384f',
+              '0xc5f0f7b66764f6ec8c8dff7ba683102295e16409',
+              '0x96f6ef951840721adbf46ac996b59e0235cb985c',
+              '0x73a15fed60bf67631dc6cd7bc5b6e8da8190acf5',
+              '0xf3527ef8de265eaa3716fb312c12847bfba66cef',
+              '0x66a1e37c9b0eaddca17d3662d6c05f4decf3e110',
+              '0x0000000000085d4780b73119b644ae5ecd22b376',
+              '0x853d955acef822db058eb8505911ed77f175b99e',
+              '0x8292bb45bf1ee4d140127049757c2e0ff06317ed',
+              '0x8a60e489004ca22d775c5f2c657598278d17d9c2',
+              '0x15700b564ca08d9439c58ca5053166e8317aa138',
+              '0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f',
+              '0x865377367054516e17014ccded1e7d814edc9ce4',
+              '0xa474ffb4af6b0a91331c084e1aebae6ad535e6f3',
+              '0xa469b7ee9ee773642b3e93e842e5d9b5baa10067',
+              '0xc139190f447e929f090edeb554d95abb8b18ac1c',
+              '0xf939e0a03fb07f59a73314e73794be0e57ac1b4e',
+              '0x056fd409e1d7a124bd7017459dfea2f387b6d5cd',
+              '0x57ab1ec28d129707052df4df418d58a2d46d5f51',
+              '0x3d7975eccfc61a2102b08925cbba0a4d4dbb6555',
+              '0xcacd6fd266af91b8aed52accc382b4e165586e29',
+              '0x99d8a9c45b2eca8864373a26d1459e3dff1e17f3',
+              '0xda67b4284609d2d48e5d10cfac411572727dc1ed',
+              '0x0d86883faf4ffd7aeb116390af37746f45b6f378',
+              '0xe343167631d89b6ffc58b88d6b7fb0228795491d',
+              '0x0000206329b97db379d5e1bf586bbdb969c63274',
+              '0x085780639cc2cacd35e474e71f4d000e2405d8f6',
+              '0xc581b735a1688071a1746c968e0798d642ede491',
+              '0xa40640458fbc27b6eefedea1e9c9e17d4cee7a21',
+              '0x5f98805a4e8be255a32880fdec7f6728c6568ba0',
+              '0xb01dd87b29d187f3e3a4bf6cdaebfb97f3d9ab98',
+              '0xdb25f211ab05b1c97d595516f45794528a807ad8',
+              '0x1a7e4e63778b4f12a199c062f3efdd288afcbce8',
+              '0x998ffe1e43facffb941dc337dd0468d52ba5b48a',
+              '0x2c537e5624e4af88a7ae4060c022609376c8d0eb',
+              '0x7c1156e515aa1a2e851674120074968c905aaf37',
+              '0xfa2b947eec368f42195f24f36d2af29f7c24cec2',
+              '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d',
+              '0x7712c34205737192402172409a8f7ccef8aa2aec',
+              '0x6a9da2d710bb9b700acde7cb81f10f1ff8c89041',
+              '0x70e8de73ce538da2beed35d14187f6959a8eca96',
+              '0xc08e7e23c235073c6807c2efe7021304cb7c2815',
+              '0x5f7827fdeb7c20b443265fc2f40845b715385ff2',
+              '0xc08512927d12348f6620a698105e1baac6ecd911',
+              '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+              '0x136471a34f6ef19fe571effc1ca711fdb8e49f2b',
+              '0x1fecf3d9d4fee7f2c02917a66028a48c6706c179',
+              '0x3ddc84940ab509c11b20b76b466933f40b750dc9',
+              '0x6a7c6aa2b8b8a6a891de552bdeffa87c3f53bd46',
+              '0x1b19c19393e2d034d8ff31ff34c81252fcbbee92',
+              '0xe86845788d6e3e5c2393ade1a051ae617d974c09',
+              '0x48ab4e39ac59f4e88974804b04a991b3a402717f',
+              '0x8c213ee79581ff4984583c6a801e5263418c4b86',
+              '0x2255718832bc9fd3be1caf75084f4803da14ff01',
+              '0x6fa0be17e4bea2fcfa22ef89bf8ac9aab0ab0fc9',
+              '0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b',
+              '0x5086bf358635b81d8c47c66d1c8b9e567db70c72',
+              '0x8238884ec9668ef77b90c6dff4d1a9f4f4823bfe',
+              '0xc83e27f270cce0a3a3a29521173a83f402c1768b',
+              '0xace8e719899f6e91831b18ae746c9a965c2119f1',
+              '0x5422374b27757da72d5265cc745ea906e0446634',
+              '0x8df723295214ea6f21026eeeb4382d475f146f9f',
+              '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16',
+              '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3',
+              '0x7c135549504245b5eae64fc0e99fa5ebabb8e35d',
+              '0x07041776f5007aca2a54844f50503a18a72a8b68'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Kaia: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'kaia']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: kaia
+          legacy_table: fact_kaia_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x608792deb376cce1c9fa4d0e6b7b44f507cffa6a',
+              '0xe2053bcf56d2030d2470fb454574237cf9ee3d4b',
+              '0x5c13e303a62fc5dedf5b52d66873f2e59fedadc2',
+              '0x9025095263d1e548dc890a7589a4c78038ac40ab',
+              '0xd077a400968890eacc75cdc901f0356c943e4fdb'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Linea: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'linea']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: linea
+          legacy_table: fact_linea_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x176211869ca2b568f2a7d4ee941e073a821ee1ff',
+              '0xa219439258ca9da29e9cc4ce5596924745e12b93',
+              '0xaca92e438df0b2401ff60da7e4337b687a2435da'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Optimism: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'optimism']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: optimism
+          legacy_table: fact_optimism_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x0b2c639c533813f4aa9d7837caf62653d097ff85',
+              '0xda10009cbd5d07dd0cecc66161fc93d7c9000da1',
+              '0x7f5c764cbc14f9669b88837ca1490cca17c31607',
+              '0x94b008aa00579c1307b0ef2c499ad98a8ce58e58',
+              '0x2e3d870790dc77a83dd1d18184acc7439a53f475',
+              '0x8ae125e8653821e851f12a49f7765db9a9ce7384',
+              '0xc52d7f23a2e460248db6ee192cb23dd12bddcbf6',
+              '0x8c6f28f2f1a3c87f0f938b96d27520d9751ec8d9',
+              '0xa1cdab15bba75a80df4089cafba013e376957cf5',
+              '0x870fd36b3bf7f5abeeeea2c8d4abdf1dc4e33109d',
+              '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16',
+              '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Plasma: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'plasma']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: plasma
+          legacy_table: fact_plasma_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb',
+              '0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34',
+              '0xc4374775489cb9c56003bf2c9b12495fc64f0771',
+              '0x0a1a1a107e45b7ced86833863f482bc5f4ed82ef'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Polygon: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'polygon']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_XL
+          chain_filter: polygon
+          legacy_table: fact_polygon_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
+              '0x2791bca1f2de4661ed88a30c99a7a9449aa84174',
+              '0x8f3cf7ad23cd3cadbd9735aff958023239c6a063',
+              '0xc2132d05d31c914a87c6611c10748aeb04b58e8f',
+              '0x2e1ad108ff1d8c782fcbbb89aad783ac49586756',
+              '0x45c32fa6df82ead1e2ef74d17b76547eddfaff89',
+              '0x00000000efe302beaa2b3e6e1b18d08d69a9012a',
+              '0xbc2b48bc930ddc4e5cfb2e87a45c379aab3aac5c',
+              '0xc4ce1d6f5d98d65ee25cf85e9f2e9dcfee6cb5d6',
+              '0x49a0400587a7f65072c87c4910449fdcc5c47242',
+              '0x554cd6bdd03214b10aafa3e0d4d42de0c5d2937b',
+              '0x649a2da7b28e0d54c13d5eff95d3a660652742cc',
+              '0xe6a537a407488807f0bbeb0038b79004f19ddddfb',
+              '0x2893ef551b6dd69f661ac00f11d93e5dc5dc0e99',
+              '0xdc3326e71d45186f113a2f448984ca0e8d201995',
+              '0x408a634b8a8f0de729b48574a3a7ec3fe820b00a',
+              '0xba11c5effa33c4d6f8f593cfa394241cfe925811',
+              '0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798',
+              '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Sei: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'sei']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: sei
+          legacy_table: fact_sei_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0xe15fc38f6d8c56af07bbcbe3baf5708a2bf42392',
+              '0x9151434b16b9763660705744891fa906f660ecc5',
+              '0xff12470a969dd362eb6595ffb44c82c959fe9acc'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Sonic: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'sonic']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_MEDIUM
+          chain_filter: sonic
+          legacy_table: fact_sonic_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x29219dd400f2bf60e5a23d13be72b486d4038894',
+              '0x6047828dc181963ba44974801ff68e538da5eaf9'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
             - amount_native
             - block_timestamp
           numeric_columns: [amount_native]
           numeric_tolerance: 1e-6
           timestamp_columns: [block_timestamp]
 
-  - name: eoa_addresses
-    description: |
-      Unified EOA (Externally Owned Account) addresses across all EVM chains.
-
-      An address is an EOA if it has ever initiated a transaction (from_address in fact_transactions).
-      Append-only: once an EOA, always an EOA. Used for is_wallet derivation in P2P metrics.
-    columns:
-      - name: chain
-        tests:
-          - not_null
-      - name: address
-        tests:
-          - not_null
-    tests:
-      - unique:
-          column_name: "chain || '-' || address"
-          config:
-            severity: warn
-
-  - name: vw_evm_token_transfers_labeled
-    description: |
-      Token transfers with entity/wallet classification + EOA detection (VIEW).
-
-      Reads from vw_evm_token_transfers_enriched to include decimals/pricing
-      (amount_native, amount_usd, price_usd, token_symbol), event classification,
-      protocol contracts, and supply impact flags. Additionally joins legacy
-      DIM_ALL_ADDRESSES_LABELED_GOLD for address labels (name, application_id,
-      category) and eoa_addresses for is_wallet (EOA detection).
-      Used for P2P stablecoin metrics filtering.
-
-  - name: vw_evm_token_transfers_asof
-    description: |
-      Point-in-time labeled token transfers (VIEW).
-
-      Reads from vw_evm_token_transfers_enriched to include decimals/pricing
-      (amount_native, amount_usd, price_usd, token_symbol), event classification,
-      protocol contracts, and supply impact flags. Uses SCD2 temporal join to
-      dim_address_labels for label reconstruction at any past system time.
-      Set session variable `as_of_ts` to query historical label state.
-      Currently scaffolded — dim_address_labels not fully built yet.
-
-  - name: vw_evm_labeled_address_balances
-    description: |
-      Address balances with current labels applied (VIEW).
-
-      Joins agg_evm_address_balances to gold_address_labels (is_current=true).
-
-  - name: fact_evm_native_transfers
-    description: |
-      EVM native token transfers (ETH, KLAY, etc.) enriched with pricing data.
-
-      Extracts native transfers from traces and transactions, then enriches with pricing.

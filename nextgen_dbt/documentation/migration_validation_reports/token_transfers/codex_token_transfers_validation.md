@@ -23,6 +23,13 @@
 - NULL amount_raw: 0 (0.000%)
 - NULL cause: N/A (no NULLs)
 
+
+## Legacy Comparison
+- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_CODEX_TOKEN_TRANSFERS`)
+- compare_to_legacy test: **PASS** (5s)
+- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
+- amount_native: excluded (decimal source difference between nextgen and legacy)
+
 ## Notes
 - Classification refactored 2026-03-26: targeted Tether/Compound signatures only
 - Gate macro removed — all chains enabled by default

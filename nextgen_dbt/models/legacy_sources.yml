@@ -164,7 +164,128 @@ sources:
       # Gnosis
       - name: fact_gnosis_blocks
         description: "Legacy Gnosis blocks table"
-      # Tempo (core/stablecoin pipeline comparison)
+      # ── Token Transfers + Stablecoin Legacy Comparison Tables ──
+      # Abstract
+      - name: fact_abstract_token_transfers
+        description: "Legacy Abstract token transfers table"
+      # Arbitrum
+      - name: fact_arbitrum_token_transfers
+        description: "Legacy Arbitrum token transfers table"
+      - name: fact_arbitrum_stablecoin_transfers
+        description: "Legacy Arbitrum stablecoin transfers table"
+      - name: fact_arbitrum_stablecoin_metrics_all
+        description: "Legacy Arbitrum stablecoin metrics (all transfers, per address/contract/date)"
+      # Avalanche
+      - name: fact_avalanche_token_transfers
+        description: "Legacy Avalanche token transfers table"
+      - name: fact_avalanche_stablecoin_transfers
+        description: "Legacy Avalanche stablecoin transfers table"
+      - name: fact_avalanche_stablecoin_metrics_all
+        description: "Legacy Avalanche stablecoin metrics (all transfers, per address/contract/date)"
+      # Base
+      - name: fact_base_token_transfers
+        description: "Legacy Base token transfers table"
+      - name: fact_base_stablecoin_transfers
+        description: "Legacy Base stablecoin transfers table"
+      - name: fact_base_stablecoin_metrics_all
+        description: "Legacy Base stablecoin metrics (all transfers, per address/contract/date)"
+      # Berachain
+      - name: fact_berachain_token_transfers
+        description: "Legacy Berachain token transfers table"
+      # BSC
+      - name: fact_bsc_token_transfers
+        description: "Legacy BSC token transfers table"
+      - name: fact_bsc_stablecoin_transfers
+        description: "Legacy BSC stablecoin transfers table"
+      - name: fact_bsc_stablecoin_metrics_all
+        description: "Legacy BSC stablecoin metrics (all transfers, per address/contract/date)"
+      # Celo
+      - name: fact_celo_token_transfers
+        description: "Legacy Celo token transfers table"
+      - name: fact_celo_stablecoin_transfers
+        description: "Legacy Celo stablecoin transfers table"
+      - name: fact_celo_stablecoin_metrics_all
+        description: "Legacy Celo stablecoin metrics (all transfers, per address/contract/date)"
+      # Codex
+      - name: fact_codex_token_transfers
+        description: "Legacy Codex token transfers table"
+      # Ethereum
+      - name: fact_ethereum_token_transfers
+        description: "Legacy Ethereum token transfers table"
+      - name: fact_ethereum_stablecoin_transfers
+        description: "Legacy Ethereum stablecoin transfers table"
+      - name: fact_ethereum_stablecoin_metrics_all
+        description: "Legacy Ethereum stablecoin metrics (all transfers, per address/contract/date)"
+      # HyperEVM
+      - name: fact_hyperevm_token_transfers
+        description: "Legacy HyperEVM token transfers table"
+      - name: fact_hyperevm_stablecoin_transfers
+        description: "Legacy HyperEVM stablecoin transfers table"
+      - name: fact_hyperevm_stablecoin_metrics_all
+        description: "Legacy HyperEVM stablecoin metrics (all transfers, per address/contract/date)"
+      # Ink
+      - name: fact_ink_token_transfers
+        description: "Legacy Ink token transfers table"
+      # Kaia
+      - name: fact_kaia_token_transfers
+        description: "Legacy Kaia token transfers table"
+      - name: fact_kaia_stablecoin_transfers
+        description: "Legacy Kaia stablecoin transfers table"
+      - name: fact_kaia_stablecoin_metrics_all
+        description: "Legacy Kaia stablecoin metrics (all transfers, per address/contract/date)"
+      # Linea
+      - name: fact_linea_token_transfers
+        description: "Legacy Linea token transfers table"
+      - name: fact_linea_stablecoin_transfers
+        description: "Legacy Linea stablecoin transfers table"
+      - name: fact_linea_stablecoin_metrics_all
+        description: "Legacy Linea stablecoin metrics (all transfers, per address/contract/date)"
+      # Monad
+      - name: fact_monad_token_transfers
+        description: "Legacy Monad token transfers table"
+      - name: fact_monad_stablecoin_transfers
+        description: "Legacy Monad stablecoin transfers table"
+      - name: fact_monad_stablecoin_metrics_all
+        description: "Legacy Monad stablecoin metrics (all transfers, per address/contract/date)"
+      # Optimism
+      - name: fact_optimism_token_transfers
+        description: "Legacy Optimism token transfers table"
+      - name: fact_optimism_stablecoin_transfers
+        description: "Legacy Optimism stablecoin transfers table"
+      - name: fact_optimism_stablecoin_metrics_all
+        description: "Legacy Optimism stablecoin metrics (all transfers, per address/contract/date)"
+      # Plasma
+      - name: fact_plasma_token_transfers
+        description: "Legacy Plasma token transfers table"
+      - name: fact_plasma_stablecoin_transfers
+        description: "Legacy Plasma stablecoin transfers table"
+      - name: fact_plasma_stablecoin_metrics_all
+        description: "Legacy Plasma stablecoin metrics (all transfers, per address/contract/date)"
+      # Plume
+      - name: fact_plume_token_transfers
+        description: "Legacy Plume token transfers table"
+      # Polygon
+      - name: fact_polygon_token_transfers
+        description: "Legacy Polygon token transfers table"
+      - name: fact_polygon_stablecoin_transfers
+        description: "Legacy Polygon stablecoin transfers table"
+      - name: fact_polygon_stablecoin_metrics_all
+        description: "Legacy Polygon stablecoin metrics (all transfers, per address/contract/date)"
+      # Sei
+      - name: fact_sei_token_transfers
+        description: "Legacy Sei token transfers table"
+      - name: fact_sei_stablecoin_transfers
+        description: "Legacy Sei stablecoin transfers table"
+      - name: fact_sei_stablecoin_metrics_all
+        description: "Legacy Sei stablecoin metrics (all transfers, per address/contract/date)"
+      # Sonic
+      - name: fact_sonic_token_transfers
+        description: "Legacy Sonic token transfers table"
+      - name: fact_sonic_stablecoin_transfers
+        description: "Legacy Sonic stablecoin transfers table"
+      - name: fact_sonic_stablecoin_metrics_all
+        description: "Legacy Sonic stablecoin metrics (all transfers, per address/contract/date)"
+      # Tempo
       - name: fact_tempo_decoded_events
         description: "Legacy Tempo decoded events table"
       - name: fact_tempo_token_transfers
@@ -173,23 +294,13 @@ sources:
         description: "Legacy Tempo stablecoin transfers table"
       - name: fact_tempo_stablecoin_metrics_all
         description: "Legacy Tempo stablecoin metrics (all transfers, per address/contract/date)"
-      # Codex (token transfers comparison)
-      - name: fact_codex_token_transfers
-        description: "Legacy Codex token transfers table"
-      # Plume (token transfers comparison)
-      - name: fact_plume_token_transfers
-        description: "Legacy Plume token transfers table"
-      # HyperEVM (token transfers + stablecoin comparison)
-      - name: fact_hyperevm_token_transfers
-        description: "Legacy HyperEVM token transfers table"
-      - name: fact_hyperevm_stablecoin_transfers
-        description: "Legacy HyperEVM stablecoin transfers table"
-      - name: fact_hyperevm_stablecoin_metrics_all
-        description: "Legacy HyperEVM stablecoin metrics (all transfers, per address/contract/date)"
-      # Monad (token transfers + stablecoin comparison)
-      - name: fact_monad_token_transfers
-        description: "Legacy Monad token transfers table"
-      - name: fact_monad_stablecoin_transfers
-        description: "Legacy Monad stablecoin transfers table"
-      - name: fact_monad_stablecoin_metrics_all
-        description: "Legacy Monad stablecoin metrics (all transfers, per address/contract/date)"
+      # Tron
+      - name: fact_tron_token_transfers
+        description: "Legacy Tron token transfers table"
+      - name: fact_tron_stablecoin_transfers
+        description: "Legacy Tron stablecoin transfers table"
+      - name: fact_tron_stablecoin_metrics_all
+        description: "Legacy Tron stablecoin metrics (all transfers, per address/contract/date)"
+      # Unichain
+      - name: fact_unichain_token_transfers
+        description: "Legacy Unichain token transfers table"
