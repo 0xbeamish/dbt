@@ -1,38 +1,20 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
         snowflake_warehouse="POLYMARKET",
+        unique_key=["date", "category"],
+        incremental_strategy="merge"
     )
 }}
 
-WITH max_date AS (
-  SELECT MAX(extraction_date) AS extraction_date
-  FROM {{ source('PROD_LANDING', 'raw_polymarket_volume') }}
-),
-arr AS (
-  SELECT
-    f.value AS item
-  FROM {{ source('PROD_LANDING', 'raw_polymarket_volume') }} t,
-       LATERAL FLATTEN(input => TRY_PARSE_JSON(t.source_json)) f
-  WHERE t.extraction_date = (SELECT extraction_date FROM max_date)
-),
-max_date_oi AS (
-  SELECT MAX(extraction_date) AS extraction_date
-  FROM {{ source('PROD_LANDING', 'raw_polymarket_oi_by_category') }}
-),
-arr_oi AS (
-  SELECT
-    f.value AS item
-  FROM {{ source('PROD_LANDING', 'raw_polymarket_oi_by_category') }} t,
-       LATERAL FLATTEN(input => TRY_PARSE_JSON(t.source_json)) f
-  WHERE t.extraction_date = (SELECT extraction_date FROM max_date_oi)
-)
-
 SELECT
-  TO_DATE(arr.item:"date"::string)          AS date,
-  arr.item:"category"::string               AS category,
-  arr.item:"volume_notional"::float         AS spot_volume,
-  oi.item:"open_interest"::float           AS open_interest
-FROM arr
-LEFT JOIN arr_oi oi ON TO_DATE(oi.item:"day"::string) = TO_DATE(arr.item:"date"::string)
-  AND oi.item:"category"::string = arr.item:"category"::string
+    COALESCE(v.date, o.date) AS date,
+    COALESCE(v.category, o.category) AS category,
+    v.spot_volume,
+    o.open_interest
+FROM {{ ref("fact_polymarket_volume_by_category") }} v
+FULL OUTER JOIN {{ ref("fact_polymarket_oi_by_category") }} o
+    ON v.date = o.date AND v.category = o.category
+{% if is_incremental() %}
+WHERE COALESCE(v.date, o.date) >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+{% endif %}

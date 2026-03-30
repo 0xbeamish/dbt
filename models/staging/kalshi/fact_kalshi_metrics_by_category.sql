@@ -11,6 +11,7 @@ WITH cat AS (
          CATEGORY AS category
   FROM {{ source("DLT_LANDING", "kalshi_market_metadata") }}
   WHERE SERIES_TICKER IS NOT NULL
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY SERIES_TICKER ORDER BY _dlt_load_id DESC) = 1
 ),
 seed_overrides AS (
     SELECT ticker_prefix, category AS override_category
@@ -27,7 +28,7 @@ market_data_old AS (
   WHERE f.value:report_ticker IS NOT NULL
 ),
 market_data_new AS (
-    SELECT
+    SELECT DISTINCT
         TO_DATE(t.JSON_RAW:date::STRING)   AS date,
         t.JSON_RAW:report_ticker::STRING   AS report_ticker,
         t.JSON_RAW:open_interest::NUMBER   AS open_interest,

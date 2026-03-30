@@ -8,6 +8,7 @@ sources:
       - name: raw_polymarket_market_metadata
       - name: raw_polymarket_volume
       - name: raw_polymarket_oi_by_category
+      - name: raw_polymarket_gamma_events
 
   - name: POLYMARKET_STREAM
     database: SNOWPIPE_DB
