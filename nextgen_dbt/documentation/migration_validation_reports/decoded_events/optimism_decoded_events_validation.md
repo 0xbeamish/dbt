@@ -1,31 +1,40 @@
-# Decoded Events Validation: OPTIMISM
+# Decoded Events Validation: Optimism
 
-**Date:** 2026-03-19
+## Revision History
+| Date | Status | Notes |
+|------|--------|-------|
+| 2026-03-28 | PASS | Full re-validation across all phases |
+| 2026-03-19 | PASS | Initial validation |
+
+**Date:** 2026-03-28
 **Status:** PASS
 
 ## Coverage
-- Date range: 2021-11-11 to 2026-03-19 (1,590 days)
-- Total rows: 6,871,045,991 decoded / 6,967,673,680 source (98.6% decode coverage)
+- Date range: 2021-11-11 to 2026-03-27 (1598 days)
+- Total rows: 7,024,199,006 decoded / 7,139,046,887 source (98.39% decode coverage)
 - Date gaps: None
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all 8 recent dates
+- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
 - Missing decoded events: 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 99.91% (52,328 failures in 3-day window)
-- Event category breakdown (3-day):
-  - other/other: 54.23%
-  - token_transfer/erc20_transfer: 30.47%
-  - approval/single_approval: 13.47%
-  - swap/generic_swap: 1.83%
+- Success rate: 98.92% (408,554 failures in 3-day window)
+
+## Event Category Breakdown (Last 3 Days)
+
+| Category | Type | Count | Pct |
+|----------|------|-------|-----|
+| other | other | 20,970,726 | 55.63% |
+| token_transfer | erc20_transfer | 11,205,215 | 29.72% |
+| approval | single_approval | 4,935,439 | 13.09% |
 
 ## Data Integrity
-- NULL critical columns: All clean (60,819,606 rows checked)
+- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
 - Duplicates: 0
 - Hash chain integrity: Verified (0 mismatches)
 
 ## Metadata
-- Recency watermark: 2026-03-19 07:15:49.048
-- Last synced: 2026-03-19 16:27:20.507
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 13:12:55

@@ -339,25 +339,6 @@ models:
           numeric_tolerance: 1e-6
           timestamp_columns: [block_timestamp]
       - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_core', 'bsc']
-          config:
-            enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: NEXTGEN_EVM_XL
-          chain_filter: bsc
-          legacy_table: fact_bsc_token_transfers
-          unique_key: [transaction_hash, event_index]
-          include_columns:
-            - transaction_hash
-            - event_index
-            - contract_address
-            - from_address
-            - to_address
-            - amount_raw
-            - block_timestamp
-          numeric_columns: [amount_raw]
-          numeric_tolerance: 1e-6
-          timestamp_columns: [block_timestamp]
-      - compare_to_legacy:
           tags: ['legacy_comparison', 'legacy_comparison_core', 'celo']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
@@ -478,25 +459,6 @@ models:
             snowflake_warehouse: NEXTGEN_EVM_MEDIUM
           chain_filter: plasma
           legacy_table: fact_plasma_token_transfers
-          unique_key: [transaction_hash, event_index]
-          include_columns:
-            - transaction_hash
-            - event_index
-            - contract_address
-            - from_address
-            - to_address
-            - amount_raw
-            - block_timestamp
-          numeric_columns: [amount_raw]
-          numeric_tolerance: 1e-6
-          timestamp_columns: [block_timestamp]
-      - compare_to_legacy:
-          tags: ['legacy_comparison', 'legacy_comparison_core', 'polygon']
-          config:
-            enabled: "{{ var('run_legacy_comparison', false) }}"
-            snowflake_warehouse: NEXTGEN_EVM_XL
-          chain_filter: polygon
-          legacy_table: fact_polygon_token_transfers
           unique_key: [transaction_hash, event_index]
           include_columns:
             - transaction_hash

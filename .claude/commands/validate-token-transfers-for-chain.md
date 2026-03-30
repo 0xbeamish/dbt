@@ -138,29 +138,33 @@ ORDER BY cnt DESC;
 
 ### Step 2.2: Event Type Distribution
 
+Note: `event_type` is NOT on the base `TOKEN_TRANSFERS` table — it lives on the enriched view. Use `VW_TOKEN_TRANSFERS_ENRICHED`:
+
 ```sql
 SELECT
     event_type,
     event_name,
     COUNT(*) as cnt,
     ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 2) as pct
-FROM GOLD.EVM.TOKEN_TRANSFERS
+FROM GOLD.EVM.VW_TOKEN_TRANSFERS_ENRICHED
 WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 3
 GROUP BY 1, 2
 ORDER BY cnt DESC
 LIMIT 10;
 ```
 
-**Expected:** `erc20_transfer` / `Transfer` should dominate. Other types (nonstandard_mint, nonstandard_burn) present if the chain has them.
+**Expected:** `erc20_transfer` / `Transfer` should dominate. Other types (nonstandard_mint, nonstandard_burn, tether_nonstandard_mint, tether_nonstandard_burn, compound_nonstandard_mint) present if the chain has them.
 
 ### Step 2.3: Transfer Classification Distribution
+
+Note: `transfer_classification` is NOT on the base `TOKEN_TRANSFERS` table — it lives on the enriched view. Use `VW_TOKEN_TRANSFERS_ENRICHED`:
 
 ```sql
 SELECT
     transfer_classification,
     COUNT(*) as cnt,
     ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 2) as pct
-FROM GOLD.EVM.TOKEN_TRANSFERS
+FROM GOLD.EVM.VW_TOKEN_TRANSFERS_ENRICHED
 WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 3
 GROUP BY 1
 ORDER BY cnt DESC;
@@ -170,7 +174,7 @@ ORDER BY cnt DESC;
 
 ### Step 2.4: Dim Rejoin Verification
 
-Verify token_transfers' event_name/event_type align with the current dim classification:
+Verify token_transfers' event_name/event_type align with the current dim classification. Note: `event_type` is on the enriched view, not the base table:
 
 ```sql
 SELECT
@@ -181,7 +185,7 @@ SELECT
     ed.event_type as dim_event_type,
     ed.event_category as dim_event_category,
     COUNT(*) as row_count
-FROM GOLD.EVM.TOKEN_TRANSFERS tt
+FROM GOLD.EVM.VW_TOKEN_TRANSFERS_ENRICHED tt
 INNER JOIN GOLD.EVENTS_METADATA.EVENTS ed
     ON tt.topic_0 = ed.topic_zero
     AND ed.is_current = TRUE
@@ -197,16 +201,16 @@ LIMIT 10;
 
 ### Step 2.5: Unrecognized Event Types in Extraction Config
 
-Verify all event_types in the data have extraction rules:
+Verify all event_types in the data have extraction rules. Note: `event_type` is on the enriched view, not the base table:
 
 ```sql
 SELECT
     event_type,
     COUNT(*) as cnt
-FROM GOLD.EVM.TOKEN_TRANSFERS
+FROM GOLD.EVM.VW_TOKEN_TRANSFERS_ENRICHED
 WHERE chain = '<chain>'
     AND block_date >= CURRENT_DATE - 3
-    AND event_type NOT IN ('erc20_transfer', 'nonstandard_mint', 'nonstandard_burn')
+    AND event_type NOT IN ('erc20_transfer', 'nonstandard_mint', 'nonstandard_burn', 'tether_nonstandard_mint', 'tether_nonstandard_burn', 'compound_nonstandard_mint')
 GROUP BY 1
 ORDER BY cnt DESC;
 ```

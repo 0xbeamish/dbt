@@ -1,31 +1,36 @@
 # Token Transfers Validation: Base
 
-**Date:** 2026-03-27
+## Revision History
+| Date | Status | Notes |
+|------|--------|-------|
+| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
+
+**Date:** 2026-03-29
 **Status:** PASS
 
-## Coverage (recent 3 days)
-- Token transfer rows: 39,956,521
-- Upstream decoded_events rows: 39,956,521
-- Match: Yes
+## Coverage
+- Date range: 2023-06-23 to 2026-03-26 (989 days)
+- Total rows: 8,011,765,598
+- Date gaps: 19 days (upstream source gaps)
+
+## Extraction Quality (3-day window: 26,550,193 rows)
+- Transfer categories: transfer 98.12%, mint 1.53%, burn 0.35%
+- NULL from_address: 133,390, NULL to_address: 133,390, NULL amount_raw: 133,423
+
+## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
+- Priced: 75.17% (19,957,069 / 26,550,193)
+- Distinct symbols: 1623
+
+## Data Integrity
+- NULL critical columns: from_address: 133,390, to_address: 133,390, amount_raw: 133,423 (nonstandard event extraction failures)
 - Duplicates: 0
+- Orphan rows: 0
 
-## Extraction Quality
-- Transfer categories: transfer >95%, mint <3%, burn <1%
-- Event names: Transfer 100%
-- NULL from_address: 178,546 (0.447%)
-- NULL to_address: 178,546 (0.447%)
-- NULL amount_raw: 178,579 (0.447%)
-- NULL cause: Nonstandard Transfer ABIs (ABI collision)
-
+## Metadata
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 10:22:59
 
 ## Legacy Comparison
-- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_BASE_TOKEN_TRANSFERS`)
-- compare_to_legacy test: **PASS** (2.2h)
-- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
-- amount_native: excluded (decimal source difference between nextgen and legacy)
-- Stablecoin transfer tests: configured (not yet run)
-- Stablecoin volume tests: configured (not yet run)
-
-## Notes
-- Classification refactored 2026-03-26: targeted Tether/Compound signatures only
-- Gate macro removed — all chains enabled by default
+- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
+- Stablecoin transfers: **FAIL (amount_native decimal source diff)**
+- Stablecoin volume: **WARN (expected — pricing source differences)**

@@ -3,48 +3,35 @@
 ## Revision History
 | Date | Status | Notes |
 |------|--------|-------|
+| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
 | 2026-03-27 | PASS | Initial validation — full phase coverage |
 
-**Date:** 2026-03-27
+**Date:** 2026-03-29
 **Status:** PASS
 
-## Phase 1 - Coverage
-- Decoded events (token_transfer category): 1,224,952,251 rows (2020-10-01 to 2026-03-26, 1,925 dates)
-- Token transfers: 1,224,952,251 rows (2020-10-01 to 2026-03-26, 1,925 dates)
-- Match: Yes (exact 1:1)
-- Date gaps: 0
+## Coverage
+- Date range: 2020-10-01 to 2026-03-26 (1925 days)
+- Total rows: 1,224,952,251
+- Date gaps: 78 days (upstream source gaps)
 
-## Phase 2 - Extraction Quality
-- Transfer categories (recent 3 days): transfer 88.98%, mint 10.60%, burn 0.41%
-- Event names: Transfer 100%
-- Distribution: Healthy (elevated mint rate typical for Avalanche DeFi ecosystem)
+## Extraction Quality (3-day window: 2,976,653 rows)
+- Transfer categories: transfer 88.67%, mint 10.86%, burn 0.46%
+- NULL from_address: 5,212, NULL to_address: 5,212, NULL amount_raw: 5,212
 
-## Phase 4 - Integrity (recent 3 days, 4,799,348 rows)
-- NULL transaction_hash: 0
-- NULL from_address: 7,613 (0.159%)
-- NULL to_address: 7,613 (0.159%)
-- NULL amount_raw: 7,613 (0.159%)
-- NULL contract_address: 0
-- NULL cause: Nonstandard Transfer ABIs (ABI collision)
-- Duplicates (recent 7 days): 0
+## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
+- Priced: 95.97% (2,856,583 / 2,976,653)
+- Distinct symbols: 287
 
-## Phase 5 - Watermark
-- synced_through_ts: 2026-03-26 14:15:17.651
-- last_synced_at: 2026-03-27 10:22:59.820
-- Status: Current
+## Data Integrity
+- NULL critical columns: from_address: 5,212, to_address: 5,212, amount_raw: 5,212 (nonstandard event extraction failures)
+- Duplicates: 0
+- Orphan rows: 0
 
+## Metadata
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 10:22:59
 
 ## Legacy Comparison
-- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_AVALANCHE_TOKEN_TRANSFERS`)
-- compare_to_legacy test: **PASS** (22m)
-- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
-- amount_native: excluded (decimal source difference between nextgen and legacy)
-- Stablecoin transfer tests: configured (not yet run)
-- Stablecoin volume tests: configured (not yet run)
-
-## Notes
-- Low NULL rate (0.159%) from ABI collision artifacts, consistent with other chains
-- No duplicates detected
-- Highest 3-day volume in this batch (4.8M rows/3 days)
-- Elevated mint rate (10.60%) expected for mature Avalanche DeFi ecosystem
-- Full date coverage with no gaps across 1,925 dates since C-Chain genesis (2020-10-01)
+- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
+- Stablecoin transfers: **FAIL (amount_native decimal source diff)**
+- Stablecoin volume: **WARN (expected — pricing source differences)**

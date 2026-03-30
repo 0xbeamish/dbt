@@ -208,16 +208,20 @@ LIMIT 10;
 
 ### Step 3.3: Event Category Breakdown
 
-Sanity check the dim join is producing expected categories:
+Sanity check the dim join is producing expected categories. Note: `event_category` and `event_type` are NOT on the decoded_events base table — they live on the dim. Must join to `GOLD.EVENTS_METADATA.EVENTS` to get them:
 
 ```sql
 SELECT
-    event_category,
-    event_type,
+    ed.event_category,
+    ed.event_type,
     COUNT(*) as cnt,
     ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 2) as pct
-FROM GOLD.EVM.DECODED_EVENTS
-WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 3
+FROM GOLD.EVM.DECODED_EVENTS de
+INNER JOIN GOLD.EVENTS_METADATA.EVENTS ed
+    ON de.topic_0 = ed.topic_zero
+    AND de.indexed_topic_count = ed.indexed_topic_count
+    AND ed.is_current = TRUE
+WHERE de.chain = '<chain>' AND de.block_date >= CURRENT_DATE - 3
 GROUP BY 1, 2
 ORDER BY cnt DESC
 LIMIT 20;

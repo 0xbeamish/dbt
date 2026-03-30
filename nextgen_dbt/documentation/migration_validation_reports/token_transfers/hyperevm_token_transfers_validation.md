@@ -1,39 +1,38 @@
-# Token Transfers Validation: HyperEVM
+# Token Transfers Validation: Hyperevm
 
 ## Revision History
 | Date | Status | Notes |
 |------|--------|-------|
+| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
 | 2026-03-27 | PASS | Re-validated after classification refactor + full refresh all 26 chains |
 | 2026-03-25 | FAIL | NULL from/to/amount on non-standard Transfer signature + broken enriched view |
 
-**Date:** 2026-03-27
+**Date:** 2026-03-29
 **Status:** PASS
 
-## Coverage (recent 3 days)
-- Token transfer rows: 1,310,732
-- Upstream decoded_events rows: 1,310,732
-- Match: Yes
+## Coverage
+- Date range: 2025-02-18 to 2026-03-27 (403 days)
+- Total rows: 216,205,718
+- Date gaps: None
+
+## Extraction Quality (3-day window: 799,456 rows)
+- Transfer categories: transfer 96.63%, mint 2.33%, burn 1.04%
+- NULL from_address: 253, NULL to_address: 253, NULL amount_raw: 306
+
+## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
+- Priced: 93.94% (750,987 / 799,456)
+- Distinct symbols: 85
+
+## Data Integrity
+- NULL critical columns: from_address: 253, to_address: 253, amount_raw: 306 (nonstandard event extraction failures)
 - Duplicates: 0
+- Orphan rows: 0
 
-## Extraction Quality
-- Transfer categories: transfer >95%, mint <3%, burn <1%
-- Event names: Transfer 100%
-- NULL from_address: 402 (0.037%)
-- NULL to_address: 402 (0.037%)
-- NULL amount_raw: 485 (0.037%)
-- NULL cause: Nonstandard Transfer ABIs (ABI collision)
-
+## Metadata
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 10:22:59
 
 ## Legacy Comparison
-- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_HYPEREVM_TOKEN_TRANSFERS`)
-- compare_to_legacy test: **PASS** (22m)
-- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
-- amount_native: excluded (decimal source difference between nextgen and legacy)
-- Stablecoin transfer tests: configured (not yet run)
-- Stablecoin volume tests: configured (not yet run)
-
-## Notes
-- Classification refactored 2026-03-26: targeted Tether/Compound signatures only
-- Gate macro removed — all chains enabled by default
-- Previous FAIL was due to non-standard Transfer signature NULLs and broken enriched view; NULLs are now understood as ABI collision artifacts and enriched view is out of scope for base table validation
-- NULL rates significantly reduced from prior validation (54 full-NULL rows + 1,759 NULL amount_raw previously) after blanket Issue/Redeem removal
+- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
+- Stablecoin transfers: **PASS**
+- Stablecoin volume: **WARN (expected — pricing source differences)**

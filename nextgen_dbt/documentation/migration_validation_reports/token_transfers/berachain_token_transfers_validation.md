@@ -3,46 +3,34 @@
 ## Revision History
 | Date | Status | Notes |
 |------|--------|-------|
+| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
 | 2026-03-27 | PASS | Initial validation — full phase coverage |
 
-**Date:** 2026-03-27
+**Date:** 2026-03-29
 **Status:** PASS
 
-## Phase 1 - Coverage
-- Decoded events (token_transfer category): 1,392,106,960 rows (2025-01-20 to 2026-03-26, 411 dates)
-- Token transfers: 1,392,106,960 rows (2025-01-20 to 2026-03-26, 411 dates)
-- Match: Yes (exact 1:1)
-- Date gaps: 0
+## Coverage
+- Date range: 2025-01-20 to 2026-03-26 (411 days)
+- Total rows: 1,392,106,960
+- Date gaps: 20 days (upstream source gaps)
 
-## Phase 2 - Extraction Quality
-- Transfer categories (recent 3 days): transfer 87.52%, mint 11.74%, burn 0.74%
-- Event names: Transfer 100%
-- Distribution: Healthy (elevated mint rate characteristic of Berachain DeFi activity)
+## Extraction Quality (3-day window: 1,208,901 rows)
+- Transfer categories: transfer 87.47%, mint 11.74%, burn 0.79%
+- NULL from_address: 0, NULL to_address: 0, NULL amount_raw: 0
 
-## Phase 4 - Integrity (recent 3 days, 2,224,589 rows)
-- NULL transaction_hash: 0
-- NULL from_address: 0
-- NULL to_address: 0
-- NULL amount_raw: 0
-- NULL contract_address: 0
-- NULL cause: N/A (no NULLs)
-- Duplicates (recent 7 days): 0
+## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
+- Priced: 81.14% (980,910 / 1,208,901)
+- Distinct symbols: 57
 
-## Phase 5 - Watermark
-- synced_through_ts: 2026-03-26 14:15:17.651
-- last_synced_at: 2026-03-27 10:22:59.820
-- Status: Current
+## Data Integrity
+- NULL critical columns: All clean (0 NULLs across all critical columns)
+- Duplicates: 0
+- Orphan rows: 0
 
+## Metadata
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 10:22:59
 
 ## Legacy Comparison
-- Legacy token_transfers table: exists (`PC_DBT_DB.PROD.FACT_BERACHAIN_TOKEN_TRANSFERS`)
-- compare_to_legacy test: **PASS** (31m)
-- Columns verified: contract_address, from_address, to_address, amount_raw, block_timestamp
-- amount_native: excluded (decimal source difference between nextgen and legacy)
-
-## Notes
-- Zero NULLs across all critical columns
-- No duplicates detected
-- Highest volume chain in this batch (1.39B rows)
-- Elevated mint rate (11.74%) expected for Berachain ecosystem
-- Full date coverage with no gaps since chain genesis (2025-01-20)
+- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
+- Stablecoin tests: N/A (no legacy stablecoin table)

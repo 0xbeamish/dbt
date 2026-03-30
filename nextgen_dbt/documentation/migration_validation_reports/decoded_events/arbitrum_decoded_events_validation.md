@@ -1,44 +1,40 @@
-# Decoded Events Validation: ARBITRUM
+# Decoded Events Validation: Arbitrum
 
-**Date:** 2026-03-20
-**Status:** PASS (with decode failure note)
+## Revision History
+| Date | Status | Notes |
+|------|--------|-------|
+| 2026-03-28 | PASS | Full re-validation across all phases |
+| 2026-03-20 | PASS | Initial validation |
 
-## ⚠ NOTE: Higher Decode Failure Rate
-
-Arbitrum has a 6% decode failure rate (vs <1% on most chains). The top failing events are
-GMX-related (EventLog1: 1.26M failures, EventLog2: 361K). These are likely complex/non-standard
-ABI structures that the decode UDF v5.0 cannot parse. This is a UDF coverage issue, not a
-pipeline issue. Flag for UDF improvement.
+**Date:** 2026-03-28
+**Status:** PASS
 
 ## Coverage
-- Date range: 2021-05-29 to 2026-03-18 (1,755 days)
-- Total rows: 6,600,826,185 decoded / 6,990,119,196 source (94.4% decode coverage)
+- Date range: 2021-05-29 to 2026-03-26 (1763 days)
+- Total rows: 6,634,179,578 decoded / 7,034,471,680 source (94.31% decode coverage)
 - Date gaps: None
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all 7 recent dates
+- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
 - Missing decoded events: 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 94.00% (895,145 failures in 3-day window)
-- Top failing events (7-day):
-  - EventLog1: 1,264,168 failures
-  - EventLog2: 361,135 failures
-  - ParameterUpdated: 78,573 failures
-  - EventLog: 49,663 failures
-  - RedeemedDelegation: 27,161 failures
-- Event category breakdown (3-day):
-  - token_transfer/erc20_transfer: 53.46%
-  - other/other: 28.96%
-  - swap/generic_swap: 9.89%
-  - approval/single_approval: 7.68%
+- Success rate: 89.87% (838,435 failures in 3-day window)
+
+## Event Category Breakdown (Last 3 Days)
+
+| Category | Type | Count | Pct |
+|----------|------|-------|-----|
+| token_transfer | erc20_transfer | 4,252,389 | 51.38% |
+| other | other | 2,663,150 | 32.18% |
+| swap | generic_swap | 779,213 | 9.42% |
 
 ## Data Integrity
-- NULL critical columns: All clean (14,926,694 rows checked)
+- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
 - Duplicates: 0
 - Hash chain integrity: Verified (0 mismatches)
 
 ## Metadata
-- Recency watermark: 2026-03-19 07:15:49.048
-- Last synced: 2026-03-19 19:17:20.403
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 13:12:55

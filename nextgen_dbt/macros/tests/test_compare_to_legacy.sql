@@ -243,7 +243,15 @@
             FROM {{ model }} n
             INNER JOIN {{ legacy_source_ref }} l
                 ON {{ join_condition }}
-            WHERE 1=1 {{ model_filter_n }}
+            WHERE DATE(n.block_timestamp) >= (SELECT min_date FROM new_range)
+              AND DATE(n.block_timestamp) <= (SELECT max_date FROM new_range)
+              {% if use_lookback %}
+              AND n.block_date >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
+              AND n.block_date <= CURRENT_DATE()
+              AND DATE(l.block_timestamp) >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
+              AND DATE(l.block_timestamp) <= CURRENT_DATE()
+              {% endif %}
+              {{ model_filter_n }}
             GROUP BY 1
         )
         SELECT 
@@ -379,6 +387,14 @@
                         CASE WHEN {% if col['type'] == 'numeric' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'numeric_tolerant' %}(n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }} AND ABS(COALESCE(n.{{ col['new'] }}, 0) - COALESCE(l.{{ col['legacy'] }}, 0)) / NULLIF(GREATEST(ABS(COALESCE(n.{{ col['new'] }}, 0)), ABS(COALESCE(l.{{ col['legacy'] }}, 0))), 0) > {{ numeric_tolerance }}){% elif col['type'] == 'timestamp' %}n.{{ col['new'] }} IS DISTINCT FROM l.{{ col['legacy'] }}{% elif col['type'] == 'variant' %}HASH(n.{{ col['new'] }}) IS DISTINCT FROM HASH(l.{{ col['legacy'] }}){% else %}COALESCE(n.{{ col['new'] }}::varchar, '') != COALESCE(l.{{ col['legacy'] }}::varchar, ''){% endif %} THEN '{{ col['new'] }}' ELSE NULL END
                         {% endfor %}
                     )), ', ') AS mismatched_columns
+                    {# For numeric/numeric_tolerant columns, include values and relative delta (cast to varchar for Jinja rendering) #}
+                    {% for col in compare_columns %}
+                    {% if col['type'] in ('numeric', 'numeric_tolerant') %}
+                    , COALESCE(n.{{ col['new'] }}::varchar, 'NULL') AS new_{{ col['new'] }}
+                    , COALESCE(l.{{ col['legacy'] }}::varchar, 'NULL') AS legacy_{{ col['new'] }}
+                    , COALESCE(ROUND(100.0 * ABS(COALESCE(n.{{ col['new'] }}, 0) - COALESCE(l.{{ col['legacy'] }}, 0)) / NULLIF(GREATEST(ABS(COALESCE(n.{{ col['new'] }}, 0)), ABS(COALESCE(l.{{ col['legacy'] }}, 0))), 0), 4)::varchar, 'N/A') AS delta_pct_{{ col['new'] }}
+                    {% endif %}
+                    {% endfor %}
                 FROM {{ model }} n
                 INNER JOIN {{ legacy_source_ref }} l
                     ON {{ join_condition }}
@@ -387,6 +403,8 @@
                   {% if use_lookback %}
                   AND n.block_date >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
                   AND n.block_date <= CURRENT_DATE()
+                  AND DATE(l.block_timestamp) >= DATEADD(day, -{{ lookback_days }}, CURRENT_DATE())
+                  AND DATE(l.block_timestamp) <= CURRENT_DATE()
                   {% endif %}
                   {{ model_filter_n }}
                   AND (
@@ -403,6 +421,13 @@
                 {% endfor %}
                 mismatch_count,
                 mismatched_columns
+                {% for col in compare_columns %}
+                {% if col['type'] in ('numeric', 'numeric_tolerant') %}
+                , new_{{ col['new'] }}
+                , legacy_{{ col['new'] }}
+                , delta_pct_{{ col['new'] }}
+                {% endif %}
+                {% endfor %}
             FROM mismatches
             ORDER BY block_date, {% for key in unique_key_list %}{{ key }}{% if not loop.last %}, {% endif %}{% endfor %}
             LIMIT 10
@@ -410,6 +435,14 @@
         
         {% set mismatch_results = run_query(mismatch_stats_query) %}
         
+        {# Identify which numeric columns exist for delta reporting #}
+        {% set numeric_compare_columns = [] %}
+        {% for col in compare_columns %}
+            {% if col['type'] in ('numeric', 'numeric_tolerant') %}
+                {% do numeric_compare_columns.append(col) %}
+            {% endif %}
+        {% endfor %}
+
         {{ log("📊 ROW-LEVEL MISMATCHES (up to 10 example rows)", info=true) }}
         {% if mismatch_results and mismatch_results.rows | length > 0 %}
             {{ log("┌──────────────┬──────────────────────────────┬───────────┬────────────────────────────────────────┐", info=true) }}
@@ -426,6 +459,24 @@
                 {{ log("│ " ~ (row[0]|string)|center(12) ~ " │ " ~ unique_key_display.ljust(28)[:28] ~ " │ " ~ (row[col_count_idx]|string).center(9) ~ " │ " ~ col_names.ljust(38)[:38] ~ " │", info=true) }}
             {% endfor %}
             {{ log("└──────────────┴──────────────────────────────┴───────────┴────────────────────────────────────────┘", info=true) }}
+
+            {# Show numeric deltas if any numeric columns exist #}
+            {% if numeric_compare_columns | length > 0 %}
+                {{ log("", info=true) }}
+                {{ log("📐 NUMERIC DELTAS (first 10 mismatched rows):", info=true) }}
+                {# Delta columns start after: block_date(1) + unique_keys(N) + mismatch_count(1) + mismatched_columns(1) #}
+                {% set delta_base_idx = unique_key_list | length + 3 %}
+                {% for row in mismatch_results.rows %}
+                    {% set unique_key_display = row[1]|string %}
+                    {% if unique_key_list | length > 1 %}
+                        {% set unique_key_display = row[1]|string ~ ',' ~ row[2]|string %}
+                    {% endif %}
+                    {% for col in numeric_compare_columns %}
+                        {% set col_offset = delta_base_idx + (loop.index0 * 3) %}
+                        {{ log("   " ~ unique_key_display[:30] ~ " | " ~ col['new'] ~ ": new=" ~ (row[col_offset]|string)[:18] ~ " legacy=" ~ (row[col_offset + 1]|string)[:18] ~ " delta=" ~ (row[col_offset + 2]|string) ~ "%", info=true) }}
+                    {% endfor %}
+                {% endfor %}
+            {% endif %}
             
             {# Print debug queries for investigating failures #}
             {{ log("", info=true) }}

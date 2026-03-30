@@ -1,33 +1,40 @@
-# Decoded Events Validation: KAIA
+# Decoded Events Validation: Kaia
 
-**Date:** 2026-03-19
+## Revision History
+| Date | Status | Notes |
+|------|--------|-------|
+| 2026-03-28 | PASS | Full re-validation across all phases |
+| 2026-03-19 | PASS | Initial validation |
+
+**Date:** 2026-03-28
 **Status:** PASS
 
 ## Coverage
-- Date range: 2019-06-28 to 2026-03-19 (2,456 days with dim-matchable events)
-- Total rows: 2,236,758,469 decoded / 3,995,603,913 source (56.0% decode coverage)
-- Dim-matchable dates: 2,456 / 2,458 fact_events dates (2 days with no dim-matchable events)
-- Date gaps: 1 (2019-06-29 — within fact_events gap, not a pipeline issue)
+- Date range: 2019-06-28 to 2026-03-27 (2464 days)
+- Total rows: 2,238,443,885 decoded / 4,002,095,730 source (55.93% decode coverage)
+- Date gaps: 1 days (upstream source gaps)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all 8 recent dates
+- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
 - Missing decoded events: 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 99.89% (914 failures in 3-day window)
-- Event category breakdown (3-day):
-  - token_transfer/erc20_transfer: 47.61%
-  - other/other: 35.26%
-  - approval/single_approval: 11.89%
-  - swap/generic_swap: 5.13%
-  - approval/all_approval: 0.11%
+- Success rate: 96.77% (15,873 failures in 3-day window)
+
+## Event Category Breakdown (Last 3 Days)
+
+| Category | Type | Count | Pct |
+|----------|------|-------|-----|
+| token_transfer | erc20_transfer | 214,947 | 43.72% |
+| other | other | 192,546 | 39.16% |
+| approval | single_approval | 55,306 | 11.25% |
 
 ## Data Integrity
-- NULL critical columns: All clean (798,000 rows checked)
+- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
 - Duplicates: 0
 - Hash chain integrity: Verified (0 mismatches)
 
 ## Metadata
-- Recency watermark: 2026-03-19 07:15:49.048
-- Last synced: 2026-03-19 08:48:40.496
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 13:12:55

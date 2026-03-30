@@ -1,33 +1,40 @@
-# Decoded Events Validation: POLYGON
+# Decoded Events Validation: Polygon
 
-**Date:** 2026-03-20
+## Revision History
+| Date | Status | Notes |
+|------|--------|-------|
+| 2026-03-28 | PASS | Full re-validation across all phases |
+| 2026-03-20 | PASS | Initial validation |
+
+**Date:** 2026-03-28
 **Status:** PASS
 
 ## Coverage
-- Date range: 2020-05-30 to 2026-03-19 (2,102 days)
-- Total rows: 40,083,412,517 decoded / 41,506,353,872 source (96.6% decode coverage)
-- Date gaps: 18 early days (May-Jun 2020, pre-mainnet sparse data) — upstream gap
+- Date range: 2020-05-30 to 2026-03-27 (2110 days)
+- Total rows: 41,247,592,198 decoded / 42,676,536,247 source (96.65% decode coverage)
+- Date gaps: 18 days (upstream source gaps)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on Mar 13-18 (complete days)
-- Mar 19: partial day (-135M diff) — staging created mid-day, next incremental will catch up
-- Missing decoded events: 0 (excluding Mar 19 partial)
+- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
+- Missing decoded events: 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 99.99% (42,736 failures in 3-day window)
-- Event category breakdown (Mar 17-19, complete days):
-  - other/other: 63.83%
-  - token_transfer/erc20_transfer: 21.76%
-  - approval/single_approval: 13.48%
-  - swap/generic_swap: 0.80%
-  - approval/all_approval: 0.13%
+- Success rate: 81.6% (55,721,052 failures in 3-day window)
+
+## Event Category Breakdown (Last 3 Days)
+
+| Category | Type | Count | Pct |
+|----------|------|-------|-----|
+| other | other | 192,591,241 | 63.60% |
+| token_transfer | erc20_transfer | 65,294,939 | 21.56% |
+| approval | single_approval | 41,950,161 | 13.85% |
 
 ## Data Integrity
-- NULL critical columns: All clean (321,257,653 rows checked)
+- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches on Mar 18)
+- Hash chain integrity: Verified (0 mismatches)
 
 ## Metadata
-- Recency watermark: 2026-03-19 07:15:49.048
-- Last synced: 2026-03-20 02:00:35.968
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 13:12:55

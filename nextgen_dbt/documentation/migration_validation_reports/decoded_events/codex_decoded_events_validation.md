@@ -1,27 +1,40 @@
 # Decoded Events Validation: Codex
 
-**Date:** 2026-03-18
+## Revision History
+| Date | Status | Notes |
+|------|--------|-------|
+| 2026-03-28 | PASS | Full re-validation across all phases |
+| 2026-03-18 | PASS | Initial validation |
+
+**Date:** 2026-03-28
 **Status:** PASS
-**Schema version:** v2 (no classification columns)
 
 ## Coverage
-- Date range: 2024-10-14 to 2026-03-17 (298 decoded / 300 source days)
-- Total rows: 49,252 decoded / 50,944 source (96.7% decode coverage)
-- Date gaps: 2 dates (2024-12-09, 2025-10-19) — 1-2 events each with no dim match, not a pipeline issue
+- Date range: 2024-10-14 to 2026-03-25 (306 days)
+- Total rows: 49,617 decoded / 51,375 source (96.58% decode coverage)
+- Date gaps: 222 days (majority upstream source gaps)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: **0 on all 3 dates checked**
+- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
 - Missing decoded events: 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: **100%** (0 failures)
+- Success rate: 100.0% (0 failures in 3-day window)
+
+## Event Category Breakdown (Last 3 Days)
+
+| Category | Type | Count | Pct |
+|----------|------|-------|-----|
+| token_transfer | erc20_transfer | 14 | 48.28% |
+| other | other | 13 | 44.83% |
+| approval | single_approval | 2 | 6.90% |
 
 ## Data Integrity
-- NULL critical columns: **All clean**
-- Duplicates: **0**
-- Hash chain integrity: **Verified**
+- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- Duplicates: 0
+- Hash chain integrity: Verified (0 mismatches)
 
 ## Metadata
-- Recency watermark: 2026-03-18 05:15:15.832
-- Last synced: 2026-03-18 15:02:29.457
+- Recency watermark: 2026-03-26 14:15:17
+- Last synced: 2026-03-27 13:12:55

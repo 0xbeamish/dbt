@@ -193,8 +193,6 @@ sources:
       - name: fact_berachain_token_transfers
         description: "Legacy Berachain token transfers table"
       # BSC
-      - name: fact_bsc_token_transfers
-        description: "Legacy BSC token transfers table"
       - name: fact_bsc_stablecoin_transfers
         description: "Legacy BSC stablecoin transfers table"
       - name: fact_bsc_stablecoin_metrics_all
@@ -265,8 +263,6 @@ sources:
       - name: fact_plume_token_transfers
         description: "Legacy Plume token transfers table"
       # Polygon
-      - name: fact_polygon_token_transfers
-        description: "Legacy Polygon token transfers table"
       - name: fact_polygon_stablecoin_transfers
         description: "Legacy Polygon stablecoin transfers table"
       - name: fact_polygon_stablecoin_metrics_all
