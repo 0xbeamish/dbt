@@ -96,7 +96,8 @@ deduped_by_id as (
    Different labels can map to the same artemis_metric (e.g. gaap_gross_margin,
    gross_margin_gaap, non_gaap_gross_margin all → gross_margin).
    When artemis_metric is not null, dedupe by it. EDGAR wins;
-   then larger abs value wins.
+   then prefer consolidated values (no XBRL dimensions) over segment/component
+   values; then most recently ingested wins.
    Rows without an artemis_metric are kept as-is (unique partition per row). */
 deduped_by_artemis as (
     select
@@ -106,9 +107,9 @@ deduped_by_artemis as (
         row_number() over (
             partition by d.ticker, coalesce(d.artemis_metric, d.label || '::' || d.unique_id), d.fiscal_year, d.fiscal_period
             order by
-                case when d.source_system != 'ir_extract' then 0 else 1 end,
-                abs(d.value) desc,
-                d.ingested_at desc
+                case when d.source_system != 'ir_extract' then 0 else 1 end,       {# prefer EDGAR over ir_extract #}
+                case when d.dimensions is null then 0 else 1 end,                   {# prefer consolidated over segment/component #}
+                d.ingested_at desc                                                  {# most recent filing wins #}
         ) as _artemis_rn
     from deduped_by_id d
     where d._id_rn = 1
