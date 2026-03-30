@@ -64,3 +64,9 @@ sources:
     schema: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
     tables:
       - name: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
+  - name: DLT_TICKER_FISCAL_BOUNDS
+    description: "Canonical fiscal period date boundaries per ticker"
+    database: DLT_LANDING
+    schema: EQUITIES_TICKER_FISCAL_BOUNDS
+    tables:
+      - name: EQUITIES_TICKER_FISCAL_BOUNDS

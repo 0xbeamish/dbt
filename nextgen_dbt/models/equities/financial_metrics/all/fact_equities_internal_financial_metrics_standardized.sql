@@ -161,7 +161,7 @@ majority_units as (
 )
 
 /* ── Final SELECT ──
-   Applies unit heuristic, company enrichment, value_type, and filters junk data. */
+   Applies unit heuristic, company enrichment, and filters junk data. */
 select
     d.unique_id,
     d.accession_number,
@@ -194,12 +194,7 @@ select
     d.source_line,
     d.source_document,
     d.source_system,
-    d.ingested_at,
-    case
-        when coalesce(d.period_end_date, pd.period_end_date) is null
-            then 'outlook'
-        else 'actual'
-    end as value_type
+    d.ingested_at
 from deduped_by_artemis d
 left join period_dates pd
     on d.ticker = pd.ticker

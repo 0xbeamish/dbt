@@ -22,7 +22,6 @@
     - unit: interpolated from the same (ticker, artemis_metric) across periods
     - source_system: cleaned from source column; priority websearch > capiq > sec_edgar > ir_extract
     - ingested_at: derived from _dlt_load_id (unix epoch)
-    - value_type: always 'actual'
     - unique_id, accession_number, filing_date, report_date, concept, label: null
 
     Source: ref('fact_equities_internal_financial_metrics_standardized')
@@ -172,8 +171,7 @@ fill_formatted as (
         null::number                            as source_line,
         null::varchar                           as source_document,
         f.source_system,
-        f.ingested_at,
-        'actual'                                as value_type
+        f.ingested_at
     from fill_deduped f
     left join dim_companies dc
         on f.ticker = dc.ticker
@@ -225,8 +223,7 @@ select
     source_line,
     source_document,
     source_system,
-    ingested_at,
-    value_type
+    ingested_at
 from combined
 qualify row_number() over (
     partition by ticker,

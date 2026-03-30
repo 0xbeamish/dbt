@@ -9,17 +9,23 @@
 }}
 
 /*
-    Final internal financial metrics with QA corrections applied.
+    Final internal financial metrics with QA corrections and fiscal bounds applied.
 
-    Reads from fact_equities_internal_financial_metrics_post_temporal and
-    applies value overrides from the QA corrections table. Only the value
-    and source_system are changed; all other fields are preserved from the
-    existing row.
+    1. QA corrections: value overrides from the QA corrections table.
+       source_system becomes 'qa_corrected | <original_source>' for corrected rows.
 
-    source_system becomes 'qa_corrected | <original_source>' for corrected rows.
+    2. Fiscal bounds: canonical period dates from ticker_fiscal_bounds take priority
+       over existing period_start_date / period_end_date via coalesce.
+
+    3. value_type: derived from whether the row's fiscal period falls within the
+       ticker's known bounds range:
+       - Before the earliest period → 'pre-ipo'
+       - After the latest period   → 'outlook'
+       - Within range              → 'actual'
 
     Source: ref('fact_equities_internal_financial_metrics_post_temporal')
           + source('DLT_QA_CORRECTIONS', 'EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS')
+          + source('DLT_TICKER_FISCAL_BOUNDS', 'EQUITIES_TICKER_FISCAL_BOUNDS')
 */
 
 with base as (
@@ -52,6 +58,33 @@ qa_deduped as (
         partition by ticker, fiscal_year, fiscal_period, artemis_metric
         order by _dlt_load_id desc
     ) = 1
+),
+
+{# ── Canonical fiscal period dates ── #}
+fiscal_bounds as (
+    select
+        ticker,
+        fiscal_year,
+        fiscal_period,
+        try_cast(period_start_date as date) as period_start_date,
+        try_cast(period_end_date as date) as period_end_date
+    from {{ source('DLT_TICKER_FISCAL_BOUNDS', 'EQUITIES_TICKER_FISCAL_BOUNDS') }}
+),
+
+{# ── Per-ticker min/max fiscal period for value_type classification.
+     FY gets the same ordinal as Q4 (both represent year-end) so that
+     FY 2025 is within range when bounds only contain Q1-Q4 2025. ── #}
+ticker_ranges as (
+    select
+        ticker,
+        min(fiscal_year * 10 + case fiscal_period
+            when 'Q1' then 1 when 'Q2' then 2 when 'Q3' then 3
+            when 'Q4' then 4 when 'FY' then 4 else 0 end) as min_period_key,
+        max(fiscal_year * 10 + case fiscal_period
+            when 'Q1' then 1 when 'Q2' then 2 when 'Q3' then 3
+            when 'Q4' then 4 when 'FY' then 4 else 0 end) as max_period_key
+    from fiscal_bounds
+    group by ticker
 )
 
 select
@@ -62,8 +95,8 @@ select
     b.company_name,
     b.fiscal_year,
     b.fiscal_period,
-    b.period_start_date,
-    b.period_end_date,
+    coalesce(fb.period_start_date, b.period_start_date) as period_start_date,
+    coalesce(fb.period_end_date, b.period_end_date) as period_end_date,
     b.filing_date,
     b.report_date,
     b.concept,
@@ -91,10 +124,27 @@ select
         else b.source_system
     end as source_system,
     b.ingested_at,
-    b.value_type
+    case
+        when tr.ticker is null then 'actual'
+        when b.fiscal_year * 10 + case b.fiscal_period
+                when 'Q1' then 1 when 'Q2' then 2 when 'Q3' then 3
+                when 'Q4' then 4 when 'FY' then 4 else 0 end > tr.max_period_key
+            then 'outlook'
+        when b.fiscal_year * 10 + case b.fiscal_period
+                when 'Q1' then 1 when 'Q2' then 2 when 'Q3' then 3
+                when 'Q4' then 4 when 'FY' then 4 else 0 end < tr.min_period_key
+            then 'pre-ipo'
+        else 'actual'
+    end as value_type
 from base b
 left join qa_deduped qa
     on b.ticker = qa.ticker
     and b.fiscal_year = qa.fiscal_year
     and b.fiscal_period = qa.fiscal_period
     and b.artemis_metric = qa.artemis_metric
+left join fiscal_bounds fb
+    on b.ticker = fb.ticker
+    and b.fiscal_year = fb.fiscal_year
+    and b.fiscal_period = fb.fiscal_period
+left join ticker_ranges tr
+    on b.ticker = tr.ticker
