@@ -109,6 +109,13 @@ deduped_by_artemis as (
             order by
                 case when d.source_system != 'ir_extract' then 0 else 1 end,       {# prefer EDGAR over ir_extract #}
                 case when d.dimensions is null then 0 else 1 end,                   {# prefer consolidated over segment/component #}
+                case
+                    when d.concept = 'us-gaap:NetIncomeLoss' then 0
+                    when d.concept = 'us-gaap:ProfitLoss' then 1                    {# prefer parent-only net income over consolidated (which includes noncontrolling interest) #}
+                    when d.concept = 'us-gaap:CommonStockDividendsPerShareDeclared' then 0
+                    when d.concept = 'us-gaap:PreferredStockDividendsPerShareDeclared' then 1  {# prefer common stock dividends over preferred stock dividends #}
+                    else 0
+                end,
                 d.ingested_at desc                                                  {# most recent filing wins #}
         ) as _artemis_rn
     from deduped_by_id d
