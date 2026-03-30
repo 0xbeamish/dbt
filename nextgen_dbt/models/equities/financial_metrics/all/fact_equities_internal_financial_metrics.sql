@@ -2,212 +2,99 @@
     config(
         materialized="table",
         database="GOLD",
-        snowflake_warehouse="EQUITIES_S",
+        snowflake_warehouse="EQUITIES_L",
         schema="EQUITIES",
         tags=["nextgen_equities"]
     )
 }}
 
 /*
-    Unified internal financial data: XBRL + IR extractions + private company.
+    Final internal financial metrics with QA corrections applied.
 
-    Reads from the Modal-standardized landing table, which contains
-    XBRL + IR extract + private company data with artemis_metric mappings
-    already applied.
+    Reads from fact_equities_internal_financial_metrics_post_temporal and
+    applies value overrides from the QA corrections table. Only the value
+    and source_system are changed; all other fields are preserved from the
+    existing row.
 
-    ── Processing steps ──
+    source_system becomes 'qa_corrected | <original_source>' for corrected rows.
 
-    Dedup (2 levels):
-    1. By unique_id — removes exact duplicates, keeps most recently ingested.
-    2. By (ticker, artemis_metric, fiscal_year, fiscal_period) — after label mapping,
-       dedupes rows that map to the same canonical metric. EDGAR always wins;
-       larger abs value wins. Rows without an artemis_metric are kept as-is.
-
-    Unit heuristic:
-    - Same logic as sign: prefer EDGAR's most common unit, else overall majority.
-
-    Junk data filter:
-    - Excludes quarterly metrics where period dates are still annual-length (>200 days)
-      and the fiscal year has fewer than 5 quarterly metrics.
-
-    Source: DLT_LANDING.METRIC_STANDARDIZATION.FINANCIAL_METRICS_POST_STANDARDIZATION
+    Source: ref('fact_equities_internal_financial_metrics_post_temporal')
+          + source('DLT_QA_CORRECTIONS', 'EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS')
 */
 
-with dim_companies as (
-    select
-        ticker,
-        cik,
-        company_name
-    from {{ ref('dim_equity_companies') }}
-    where price_only is null
+with base as (
+    select * from {{ ref('fact_equities_internal_financial_metrics_post_temporal') }}
 ),
 
-stg as (
-    select * from {{ source('DLT_METRIC_STANDARDIZATION', 'FINANCIAL_METRICS_POST_STANDARDIZATION') }}
-    where value is not null
-      and fiscal_period != 'OTHER'
-      and (concept is null or concept not ilike 'dei:%' or concept ilike 'dei:EntityCommonStockSharesOutstanding')
-),
-
-/* ── Period date fallback ──
-   For rows missing period dates, borrow from any other row in the same
-   (ticker, fiscal_year, fiscal_period) that has dates. Picks the most common date pair. */
-period_date_counts as (
+{# ── QA corrections from latest DLT load ── #}
+qa_raw as (
     select
         ticker,
-        fiscal_year,
+        try_cast(fiscal_year as integer) as fiscal_year,
         fiscal_period,
-        period_start_date,
-        period_end_date,
-        count(*) as date_cnt
-    from stg
-    where period_start_date is not null
-      and period_end_date is not null
-    group by ticker, fiscal_year, fiscal_period, period_start_date, period_end_date
+        artemis_metric,
+        try_cast(actual_fixed_value as number(38, 10)) as fixed_value,
+        _dlt_load_id
+    from {{ source('DLT_QA_CORRECTIONS', 'EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS') }}
+    where _dlt_load_id = (
+        select max(_dlt_load_id)
+        from {{ source('DLT_QA_CORRECTIONS', 'EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS') }}
+    )
+    and actual_fixed_value is not null
+    and try_cast(actual_fixed_value as number(38, 10)) is not null
 ),
 
-period_dates as (
-    select
-        ticker,
-        fiscal_year,
-        fiscal_period,
-        period_start_date,
-        period_end_date
-    from period_date_counts
+{# ── Dedup QA corrections: one per (ticker, fy, fp, metric), most recent wins ── #}
+qa_deduped as (
+    select *
+    from qa_raw
     qualify row_number() over (
-        partition by ticker, fiscal_year, fiscal_period
-        order by date_cnt desc
-    ) = 1
-),
-
-/* ── Dedup level 1: by unique_id ──
-   Removes exact duplicate rows. Keeps most recently ingested. */
-deduped_by_id as (
-    select
-        *,
-        row_number() over (
-            partition by unique_id
-            order by ingested_at desc
-        ) as _id_rn
-    from stg
-),
-
-/* ── Dedup level 2: by artemis_metric ──
-   Different labels can map to the same artemis_metric (e.g. gaap_gross_margin,
-   gross_margin_gaap, non_gaap_gross_margin all → gross_margin).
-   When artemis_metric is not null, dedupe by it. EDGAR wins;
-   then larger abs value wins.
-   Rows without an artemis_metric are kept as-is (unique partition per row). */
-deduped_by_artemis as (
-    select
-        d.*,
-        d.label as _label,
-        d.artemis_metric as _artemis_metric,
-        row_number() over (
-            partition by d.ticker, coalesce(d.artemis_metric, d.label || '::' || d.unique_id), d.fiscal_year, d.fiscal_period
-            order by
-                case when d.source_system != 'ir_extract' then 0 else 1 end,
-                abs(d.value) desc,
-                d.ingested_at desc
-        ) as _artemis_rn
-    from deduped_by_id d
-    where d._id_rn = 1
-),
-
-/* ── Unit heuristic ──
-   Normalizes units across sources for the same metric.
-   Priority: EDGAR majority unit > overall majority unit > original unit. */
-edgar_units as (
-    select
-        ticker,
-        _label,
-        unit as edgar_unit
-    from deduped_by_artemis
-    where _artemis_rn = 1
-      and source_system != 'ir_extract'
-      and unit is not null
-    group by ticker, _label, unit
-    qualify row_number() over (
-        partition by ticker, _label
-        order by count(*) desc
-    ) = 1
-),
-
-majority_units as (
-    select
-        ticker,
-        _label,
-        unit as majority_unit
-    from deduped_by_artemis
-    where _artemis_rn = 1
-      and unit is not null
-    group by ticker, _label, unit
-    qualify row_number() over (
-        partition by ticker, _label
-        order by count(*) desc
+        partition by ticker, fiscal_year, fiscal_period, artemis_metric
+        order by _dlt_load_id desc
     ) = 1
 )
 
-/* ── Final SELECT ──
-   Applies unit heuristic, company enrichment, value_type, and filters junk data. */
 select
-    d.unique_id,
-    d.accession_number,
-    coalesce(dc.cik, d.cik) as cik,
-    d.ticker,
-    coalesce(dc.company_name, d.company_name) as company_name,
-    d.fiscal_year,
-    d.fiscal_period,
-    coalesce(d.period_start_date, pd.period_start_date)::date as period_start_date,
-    coalesce(d.period_end_date, pd.period_end_date)::date as period_end_date,
-    d.filing_date::date as filing_date,
-    d.report_date::date as report_date,
-    d.concept,
-    d._artemis_metric as artemis_metric,
-    d._label as label,
-    d.value,
-    coalesce(eu.edgar_unit, mu.majority_unit, d.unit) as unit,
-    d.statement_type,
-    d.statement_description,
-    d.presentation_order,
-    d.parent_concept,
-    d.balance,
-    d.is_gaap,
-    d.is_derived,
-    d.is_amendment,
-    d.form_type,
-    d.primary_document_url,
-    d.xbrl_instance_url,
-    d.html_anchor_id,
-    d.source_line,
-    d.source_document,
-    d.source_system,
-    d.ingested_at,
+    b.unique_id,
+    b.accession_number,
+    b.cik,
+    b.ticker,
+    b.company_name,
+    b.fiscal_year,
+    b.fiscal_period,
+    b.period_start_date,
+    b.period_end_date,
+    b.filing_date,
+    b.report_date,
+    b.concept,
+    b.artemis_metric,
+    b.label,
+    coalesce(qa.fixed_value, b.value) as value,
+    b.unit,
+    b.statement_type,
+    b.statement_description,
+    b.presentation_order,
+    b.parent_concept,
+    b.balance,
+    b.is_gaap,
+    b.is_derived,
+    b.is_amendment,
+    b.form_type,
+    b.primary_document_url,
+    b.xbrl_instance_url,
+    b.html_anchor_id,
+    b.source_line,
+    b.source_document,
     case
-        when coalesce(d.period_end_date, pd.period_end_date) is null
-            then 'outlook'
-        else 'actual'
-    end as value_type
-from deduped_by_artemis d
-left join period_dates pd
-    on d.ticker = pd.ticker
-    and d.fiscal_year = pd.fiscal_year
-    and d.fiscal_period = pd.fiscal_period
-left join dim_companies dc
-    on d.ticker = dc.ticker
-left join edgar_units eu
-    on d.ticker = eu.ticker
-    and d._label = eu._label
-left join majority_units mu
-    on d.ticker = mu.ticker
-    and d._label = mu._label
-where d._artemis_rn = 1
-{# Junk data filter: exclude quarterly metrics with annual-length dates
-   when the fiscal year has very few quarterly metrics. #}
-qualify not (
-    d.fiscal_period like 'Q%'
-    and datediff('day', d.period_start_date, d.period_end_date) > 200
-    and count(case when d.fiscal_period like 'Q%' then 1 end) over (
-        partition by d.ticker, d.fiscal_year
-    ) < 5
-)
+        when qa.fixed_value is not null
+        then 'qa_corrected | ' || coalesce(b.source_system, 'unknown')
+        else b.source_system
+    end as source_system,
+    b.ingested_at,
+    b.value_type
+from base b
+left join qa_deduped qa
+    on b.ticker = qa.ticker
+    and b.fiscal_year = qa.fiscal_year
+    and b.fiscal_period = qa.fiscal_period
+    and b.artemis_metric = qa.artemis_metric

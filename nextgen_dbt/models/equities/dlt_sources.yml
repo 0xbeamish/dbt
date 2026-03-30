@@ -52,3 +52,15 @@ sources:
     schema: EQUITIES_ESTIMATE_METRIC_MAPPING
     tables:
       - name: EQUITIES_ESTIMATE_METRIC_MAPPING
+  - name: DLT_FILL_RESULTS
+    description: "Gap-fill results from CapIQ/web search for missing financial data points"
+    database: DLT_LANDING
+    schema: EQUITIES_FINANCIAL_DATA_FILL_RESULTS
+    tables:
+      - name: EQUITIES_FINANCIAL_DATA_FILL_RESULTS
+  - name: DLT_QA_CORRECTIONS
+    description: "QA-reviewed value corrections for financial metrics"
+    database: DLT_LANDING
+    schema: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
+    tables:
+      - name: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
