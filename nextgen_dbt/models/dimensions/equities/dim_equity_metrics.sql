@@ -2,7 +2,7 @@
     config(
         materialized="incremental",
         incremental_strategy="merge",
-        unique_key=["metric_key", "ticker"],
+        unique_key="artemis_metric_id",
         on_schema_change="append_new_columns",
         database="GOLD",
         schema="EQUITIES",
@@ -73,6 +73,11 @@ dim_companies as (
 )
 
 select
+    md5(
+        d.metric_key
+        || '|'
+        || coalesce(d.ticker, '__null__')
+    ) as artemis_metric_id,
     d.metric_key,
     d.ticker,
     d.metric_friendly_name,

@@ -246,7 +246,7 @@ ticker_branding as (
 
 select
     md5(
-        cast(sc.cik as varchar)
+        coalesce(cast(sc.cik as varchar), '__null__')
         || '|'
         || sc.ticker
     ) as artemis_company_id,

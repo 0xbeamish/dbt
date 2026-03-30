@@ -31,3 +31,7 @@ select
 from estimates e
 left join metric_mapping mm
     on lower(e.metric_standardized) = mm.metric_standardized_lower
+qualify row_number() over (
+    partition by e.unique_id
+    order by e.num_analysts desc nulls last
+) = 1
