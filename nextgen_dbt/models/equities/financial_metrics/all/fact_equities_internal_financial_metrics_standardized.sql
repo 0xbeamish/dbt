@@ -114,6 +114,10 @@ deduped_by_artemis as (
                     when d.concept = 'us-gaap:ProfitLoss' then 1                    {# prefer parent-only net income over consolidated (which includes noncontrolling interest) #}
                     when d.concept = 'us-gaap:CommonStockDividendsPerShareDeclared' then 0
                     when d.concept = 'us-gaap:PreferredStockDividendsPerShareDeclared' then 1  {# prefer common stock dividends over preferred stock dividends #}
+                    when d.concept = 'us-gaap:LongTermDebtNoncurrent' then 0
+                    when d.concept = 'us-gaap:DebtInstrumentCarryingAmount' then 1  {# prefer balance sheet noncurrent debt over footnote face/par value #}
+                    when d.concept = 'us-gaap:AccruedLiabilitiesCurrent' then 0
+                    when d.concept ilike '%IncreaseDecrease%AccruedLiabilities%' then 1  {# prefer balance sheet balance over cash flow change amount #}
                     else 0
                 end,
                 d.ingested_at desc                                                  {# most recent filing wins #}
