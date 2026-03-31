@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: stg_8k_facts
+    description: >
+      Bronze staging layer for SEC 8-K parsed facts. Reads LLM-parsed financial
+      data from 8-K earnings press releases, filters to matched rows, and conforms
+      to the silver_facts_base column shape for union into silver_facts_deduped.
+    columns:
+      - name: unique_id
+        tests:
+          - unique
+          - not_null
+      - name: cik
+        tests:
+          - not_null
+      - name: concept
+        tests:
+          - not_null
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: fiscal_period
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - "8k_parsed"

@@ -96,3 +96,17 @@ sources:
           balance_sheet, cashflow_statement, stockholders_equity,
           comprehensive_income_statement, parenthetical, unknown.
           Produced by classify_statement_types() in Modal pipeline.
+
+  - name: EDGAR_SEC_8K
+    description: >
+      LLM-parsed financial data from SEC 8-K earnings press releases (Item 2.02).
+      Extracted by the 8-K agent pipeline using template-driven parsing against
+      each company's XBRL taxonomy. Concepts are aligned to us-gaap namespace.
+    database: DLT_LANDING
+    schema: RAW_SEC_8K_FACTS
+    tables:
+      - name: RAW_SEC_8K_FACTS
+        description: >
+          One row per financial fact extracted from an 8-K exhibit.
+          Facts are mapped to XBRL concepts (e.g., us-gaap:Revenues) with
+          confidence scores. Only matched=True rows should be consumed.
