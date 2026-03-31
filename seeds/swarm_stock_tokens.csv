@@ -1,0 +1,9 @@
+address,symbol,name,chain,product_type
+0x84a0d92d0c9e28ebb37ec34ef758247c8ec931cc,sAAPL,Apple,polygon,Stock
+0x7fcfa7f21c9390eeb2c0158a892b817bca5fbafb,sTSLA,Tesla,polygon,Stock
+0x1020d03b5c19d3963484cd8ad8af7e159fd5e261,sCOIN,Coinbase,polygon,Stock
+0x0493fa5965963ab9fc587e1dd165c03cc8304226,sNVDA,NVIDIA,polygon,Stock
+0x7a0c829bc6c06ec71bf0db04e62cdc8863133553,sMSFT,Microsoft,polygon,Stock
+0xe61aa4e693d3ef8ebc8cd901df2fe1f0a6e2ce78,sMSTR,MicroStrategy,polygon,Stock
+0x4bcdb11ac9ed682db431ccdddbdb0ea7d6a0f9d2,sINTC,Intel,polygon,Stock
+0xe979088ba73977ee0095a30a43f44aec1d45ca0e,sCPNG,Coupang,polygon,Stock

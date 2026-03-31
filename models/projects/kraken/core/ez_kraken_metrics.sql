@@ -31,13 +31,22 @@ cex_metrics as (
 , oi_metrics as (
     {{ get_cex_futures_oi_metrics("cryptodotcom") }}
 )
+, xstocks_aum as (
+    select
+        date
+        , sum(aum) as xstocks_tokenized_aum
+    from {{ ref("fact_xstocks_cex_aum") }}
+    where label = 'Kraken'
+    group by 1
+)
 , date_spine as (
     {{ custom_date_spine(
         ctes_list=[
             'cex_metrics',
             'spot_txns',
             'perp_metrics',
-            'oi_metrics'
+            'oi_metrics',
+            'xstocks_aum'
         ]
     ) }}
 )
@@ -48,7 +57,8 @@ select
     , spot_txns.trade_count as spot_txns
     , perp_metrics.perp_volume
     , oi_metrics.open_interest
-    
+    , xstocks_aum.xstocks_tokenized_aum
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -57,6 +67,7 @@ left join cex_metrics using (date)
 left join spot_txns using (date)
 left join perp_metrics using (date)
 left join oi_metrics using (date)
+left join xstocks_aum using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

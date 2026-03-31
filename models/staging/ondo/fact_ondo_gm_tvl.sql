@@ -1,34 +1,27 @@
-{{ 
+{{
     config(
         materialized="table",
         snowflake_warehouse="ONDO"
     )
 }}
 
+{# Ethereum TVL — derived from cumulative mint/burn trades #}
 WITH trades AS (
     SELECT *
     FROM {{ ref("fact_ondo_gm_stock_trades") }}
 )
 
-, date_spine AS (
-    SELECT ds.date, t.chain, t.symbol
-    FROM {{ ref("dim_date_spine") }} ds
-    CROSS JOIN (SELECT DISTINCT chain, symbol FROM trades) t
-    WHERE ds.date >= (SELECT MIN(block_timestamp) FROM trades) AND date < to_date(sysdate()) -- earliest trade
-)
-
 , prices AS (
-    SELECT 
+    SELECT
         DATE_TRUNC(DAY, timestamp) AS date
         , symbol
-        , close AS price 
+        , close AS price
     FROM {{ ref("fact_ondo_gm_ohlc_data") }}
 )
 
-, tvl_cte AS (
-    -- mints / buys
+, eth_tvl_cte AS (
     WITH mints AS (
-        SELECT 
+        SELECT
             DATE_TRUNC(DAY, block_timestamp) AS date
             , chain
             , symbol
@@ -39,7 +32,7 @@ WITH trades AS (
     )
 
     , redemptions AS (
-        SELECT 
+        SELECT
             DATE_TRUNC(DAY, block_timestamp) AS date
             , chain
             , symbol
@@ -56,22 +49,22 @@ WITH trades AS (
     )
 
     , aggregated AS (
-        SELECT 
-            u.date 
+        SELECT
+            u.date
             , u.chain
             , u.symbol
             , p.price
             , SUM(u.quantity) AS quantity
         FROM unioned u
-        LEFT JOIN prices p 
-            ON u.date = p.date 
+        LEFT JOIN prices p
+            ON u.date = p.date
             AND u.symbol = p.symbol
         GROUP BY 1, 2, 3, 4
     )
 
     , culm_supply AS (
-        SELECT 
-            date 
+        SELECT
+            date
             , chain
             , symbol
             , price
@@ -79,15 +72,66 @@ WITH trades AS (
         FROM aggregated
     )
 
-    SELECT 
+    SELECT
         *
         , ROUND(quantity * price, 2) AS tvl
     FROM culm_supply
 )
 
-SELECT 
-    ds.date 
-    , ds.chain 
+{# BSC TVL — derived from holder balance snapshots #}
+, bsc_balances AS (
+    SELECT
+        date
+        , 'bsc' AS chain
+        , token AS symbol
+        , SUM(balance_native) AS supply_native
+    FROM {{ ref("fact_ondo_bsc_address_balances") }}
+    WHERE balance_native > 0
+    GROUP BY 1, 2, 3
+)
+
+, bsc_tvl AS (
+    SELECT
+        b.date
+        , b.chain
+        , b.symbol
+        , p.price
+        , b.supply_native AS quantity
+        , ROUND(b.supply_native * p.price, 2) AS tvl
+    FROM bsc_balances b
+    LEFT JOIN prices p
+        ON b.date = p.date
+        AND b.symbol = p.symbol
+)
+
+{# Combine Ethereum + BSC into unified date spine #}
+, all_chains AS (
+    SELECT date, chain, symbol, price, quantity, tvl FROM eth_tvl_cte
+    UNION ALL
+    SELECT date, chain, symbol, price, quantity, tvl FROM bsc_tvl
+)
+
+, all_chain_symbols AS (
+    SELECT DISTINCT chain, symbol FROM all_chains
+)
+
+, min_dates AS (
+    SELECT MIN(DATE_TRUNC(DAY, block_timestamp)) AS min_date FROM trades
+    UNION ALL
+    SELECT MIN(date) AS min_date FROM bsc_balances
+)
+
+, date_spine AS (
+    SELECT ds.date, t.chain, t.symbol
+    FROM {{ ref("dim_date_spine") }} ds
+    CROSS JOIN all_chain_symbols t
+    WHERE ds.date >= (SELECT MIN(min_date) FROM min_dates)
+      AND ds.date < to_date(sysdate())
+)
+
+SELECT
+    ds.date
+    , ds.chain
     , ds.symbol
     , t.price
     , COALESCE(
@@ -106,5 +150,5 @@ SELECT
         t.quantity - LAG(t.quantity) IGNORE NULLS OVER (PARTITION BY ds.chain, ds.symbol ORDER BY ds.date)
         , 0
     ) AS supply_native_net_change
-FROM date_spine ds 
-LEFT JOIN tvl_cte t USING (date, chain, symbol)
+FROM date_spine ds
+LEFT JOIN all_chains t USING (date, chain, symbol)

@@ -70,18 +70,44 @@ WITH
         FROM {{ ref("fact_xstocks_kamino_tvl") }}
         GROUP BY 1
     )
+    , cex_aum AS (
+        SELECT
+            date
+            , SUM(aum) AS cex_aum
+            , SUM(CASE WHEN label = 'Kraken' THEN aum ELSE 0 END) AS kraken_aum
+            , SUM(CASE WHEN label = 'Bybit' THEN aum ELSE 0 END) AS bybit_aum
+            , SUM(CASE WHEN label = 'Gateio' THEN aum ELSE 0 END) AS gateio_aum
+        FROM {{ ref("fact_xstocks_cex_aum") }}
+        GROUP BY 1
+    )
+    , defi_tvl AS (
+        SELECT
+            date
+            , SUM(tvl) AS defi_tvl
+        FROM {{ ref("fact_xstocks_defi_tvl") }}
+        GROUP BY 1
+    )
+    , onchain_volume AS (
+        SELECT
+            date
+            , SUM(transfer_volume_usd) AS onchain_transfer_volume
+            , SUM(num_transfers) AS num_transfers
+            , SUM(unique_senders) AS unique_senders
+        FROM {{ ref("fact_xstocks_onchain_volume") }}
+        GROUP BY 1
+    )
     , date_spine AS (
         SELECT
             date
         FROM {{ ref("dim_date_spine") }}
-        WHERE date >='2025-06-30'
+        WHERE date >= (SELECT MIN(date) FROM tokenized_market_cap)
           AND date < TO_DATE(SYSDATE())
     )
 SELECT
     ds.date
     , 'backed_finance' AS artemis_id
     , tm.tokenized_market_cap
-    , tm.tokenized_market_cap - LAG(tm.tokenized_market_cap) OVER (ORDER BY ds.date) AS tokenized_market_cap_net_change
+    , tm.tokenized_market_cap - LAG(tm.tokenized_market_cap) IGNORE NULLS OVER (ORDER BY ds.date) AS tokenized_market_cap_net_change
     , uh.token_holder_count AS tokenized_equities_holder_count
     , dv.dex_volumes AS tokenized_shares_trading_volume
     , dv.dex_to_equity_volume_ratio
@@ -91,6 +117,14 @@ SELECT
     , ao.arbitrage_opportunity AS avg_tokenization_parity_gap
     , k.balance_native AS lending_supply_native
     , k.balance AS lending_supply
+    , ca.cex_aum
+    , ca.kraken_aum
+    , ca.bybit_aum
+    , ca.gateio_aum
+    , dt.defi_tvl
+    , ov.onchain_transfer_volume
+    , ov.num_transfers
+    , ov.unique_senders
 
     -- timestamp columns
     , sysdate() as created_on
@@ -103,6 +137,9 @@ LEFT JOIN net_flows nf ON ds.date = nf.date
 LEFT JOIN arb_opportunities ao ON ds.date = ao.date
 LEFT JOIN kamino_tvl k ON ds.date = k.date
 LEFT JOIN number_of_tokenized_companies ntc ON ds.date = ntc.date
+LEFT JOIN cex_aum ca ON ds.date = ca.date
+LEFT JOIN defi_tvl dt ON ds.date = dt.date
+LEFT JOIN onchain_volume ov ON ds.date = ov.date
 WHERE true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 AND ds.date < TO_DATE(SYSDATE())

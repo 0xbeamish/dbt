@@ -16,6 +16,38 @@ with tokenized_stocks as (
         , supply_native as rwa_supply_native
         , tvl as rwa_supply_usd
     from {{ ref("fact_ondo_gm_tvl") }}
+
+    union all
+    select
+        date
+        , chain
+        , symbol
+        , price
+        , supply_native_net_change
+        , aum_net_change as net_rwa_supply_usd_change
+        , supply_native
+        , aum as rwa_supply_usd
+    from {{ ref("fact_xstocks_aum") }}
+
+    union all
+    select date, chain, symbol, price, supply_native_net_change, tvl_net_change, supply_native, tvl
+    from {{ ref("fact_dinari_tvl") }}
+
+    union all
+    select date, chain, symbol, price, supply_native_net_change, tvl_net_change, supply_native, tvl
+    from {{ ref("fact_swarm_stocks_tvl") }}
+
+    union all
+    select date, chain, symbol, price, supply_native_net_change, tvl_net_change, supply_native, tvl
+    from {{ ref("fact_wisdomtree_stocks_tvl") }}
+
+    union all
+    select date, chain, symbol, price, supply_native_net_change, tvl_net_change, supply_native, tvl
+    from {{ ref("fact_remora_tvl") }}
+
+    union all
+    select date, chain, symbol, price, supply_native_net_change, tvl_net_change, supply_native, tvl
+    from {{ ref("fact_superstate_opening_bell_tvl") }}
 )
 
 , chain_metrics as (

@@ -61,6 +61,31 @@ WITH
         FROM {{ ref("fact_xstocks_kamino_tvl") }}
         GROUP BY 1, 2
     )
+    , cex_aum AS (
+        SELECT
+            date
+            , LOWER(symbol) AS token
+            , SUM(aum) AS cex_aum
+        FROM {{ ref("fact_xstocks_cex_aum") }}
+        GROUP BY 1, 2
+    )
+    , defi_tvl AS (
+        SELECT
+            date
+            , LOWER(symbol) AS token
+            , SUM(tvl) AS defi_tvl
+        FROM {{ ref("fact_xstocks_defi_tvl") }}
+        GROUP BY 1, 2
+    )
+    , onchain_volume AS (
+        SELECT
+            date
+            , LOWER(symbol) AS token
+            , SUM(transfer_volume_usd) AS onchain_transfer_volume
+            , SUM(num_transfers) AS num_transfers
+        FROM {{ ref("fact_xstocks_onchain_volume") }}
+        GROUP BY 1, 2
+    )
     , date_ticker_spine AS (
         SELECT
             date,
@@ -80,6 +105,12 @@ WITH
                 SELECT LOWER(token) AS token FROM arb_opportunities
                 UNION
                 SELECT LOWER(token) AS token FROM kamino_tvl
+                UNION
+                SELECT LOWER(token) AS token FROM cex_aum
+                UNION
+                SELECT LOWER(token) AS token FROM defi_tvl
+                UNION
+                SELECT LOWER(token) AS token FROM onchain_volume
             )
         )
         WHERE date >= (SELECT MIN(date) FROM net_flows)
@@ -105,6 +136,10 @@ SELECT
     , nf.net_supply_change AS net_tokenization
     , nf.net_supply_change_native AS net_shares_added
     , ao.arbitrage_opportunity AS avg_tokenization_parity_gap
+    , ca.cex_aum
+    , dt.defi_tvl
+    , ov.onchain_transfer_volume
+    , ov.num_transfers
 FROM date_ticker_spine dts
 LEFT JOIN tokenized_market_cap tm ON dts.date = tm.date AND dts.token = tm.token
 LEFT JOIN tokenized_market_cap_net_change tmc ON dts.date = tmc.date AND dts.token = tmc.token
@@ -113,5 +148,8 @@ LEFT JOIN kamino_tvl k ON dts.date = k.date AND dts.token = k.token
 LEFT JOIN dex_volumes dv ON dts.date = dv.date AND dts.token = dv.token
 LEFT JOIN net_flows nf ON dts.date = nf.date AND dts.token = nf.token
 LEFT JOIN arb_opportunities ao ON dts.date = ao.date AND dts.token = ao.token
+LEFT JOIN cex_aum ca ON dts.date = ca.date AND dts.token = ca.token
+LEFT JOIN defi_tvl dt ON dts.date = dt.date AND dts.token = dt.token
+LEFT JOIN onchain_volume ov ON dts.date = ov.date AND dts.token = ov.token
 WHERE dts.token IS NOT NULL
-    AND {{ filter_null_metrics(['tm', 'tmc', 'uh', 'k', 'dv', 'nf', 'ao']) }}
+    AND {{ filter_null_metrics(['tm', 'tmc', 'uh', 'k', 'dv', 'nf', 'ao', 'ca', 'dt', 'ov']) }}

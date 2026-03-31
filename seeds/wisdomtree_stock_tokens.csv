@@ -1,0 +1,6 @@
+address,symbol,name,chain,product_type
+0x873d589f38abbcdd1fca27261aba2f1aa0661d44,SPXUX,WisdomTree 500 Digital Fund,ethereum,ETF
+0x1a17f2bdb023e516f1b32b121f332fa931802a9f,TECHX,Technology and Innovation 100,ethereum,Stock
+0xa14669a76b12f94d6ad09304ad15905e900a6e25,EQTYX,Siegel Global Equity,ethereum,Stock
+0xfb20015fb2047320a0f1c209f35c6432147770e8,MODRX,Siegel Moderate,ethereum,Stock
+0x2ecad4280b7720ba4f3830b47ab8ef2da4763f04,LNGVX,Siegel Longevity,ethereum,Stock

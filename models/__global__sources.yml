@@ -435,6 +435,7 @@ sources:
       - name: fact_token_account_owners
       - name: fact_token_balances
       - name: fact_token_burn_actions
+      - name: fact_token_daily_balances
       - name: fact_token_mint_actions
       - name: fact_transactions
       - name: fact_transfers

@@ -34,13 +34,22 @@ cex_metrics as (
 , spot_txns as (
     {{ get_cex_spot_trades("bybit") }}
 )
+, xstocks_aum as (
+    select
+        date
+        , sum(aum) as xstocks_tokenized_aum
+    from {{ ref("fact_xstocks_cex_aum") }}
+    where label = 'Bybit'
+    group by 1
+)
 , date_spine as (
     {{ custom_date_spine(
         ctes_list=[
             'cex_metrics',
             'perp_metrics',
             'oi_metrics',
-            'spot_txns'
+            'spot_txns',
+            'xstocks_aum'
         ]
     ) }}
 )
@@ -51,6 +60,7 @@ select
     , perp_volume
     , open_interest
     , spot_txns.trade_count as spot_txns
+    , xstocks_aum.xstocks_tokenized_aum
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -59,6 +69,7 @@ left join cex_metrics using (date)
 left join perp_metrics using (date)
 left join oi_metrics using (date)
 left join spot_txns using (date)
+left join xstocks_aum using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

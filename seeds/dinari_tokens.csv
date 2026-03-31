@@ -1,0 +1,12 @@
+address,symbol,name,chain,product_type
+0x28bf1c9ee2eb746a2d61a0bec97a344028171d6c,AMC.D,AMC ENTERTAINMENT HOLDINGS INC,arbitrum,Stock
+0x8e50d11a54cff859b202b7fe5225353be0646410,GOOGL.D,Alphabet Inc Class A,arbitrum,Stock
+0x519062155b0591627c8a0c0958110a8c5639dca6,META.D,Meta Platforms Inc,arbitrum,Stock
+0x77308f8b63a99b24b262d930e0218ed2f49f8475,MSFT.D,Microsoft Corporation,arbitrum,Stock
+0xdf7a6ce3b9087251f5859f42ca79ce34f4a88460,MSTR.D,MicroStrategy Inc,arbitrum,Stock
+0x3ad63b3c0ea6d7a093ff98fde040baddc389ecdc,NFLX.D,Netflix Inc,arbitrum,Stock
+0x4dafffddea93ddf1e0e7b61e844331455053ce5c,NVDA.D,NVIDIA Corporation,arbitrum,Stock
+0x5b6424769823e82a1829b0a8bcaf501bffd90d25,PYPL.D,PayPal Holdings Inc,arbitrum,Stock
+0xa0eefbba9c18925fb6bab26281806772398cca1f,UBER.D,Uber Technologies Inc,arbitrum,Stock
+0xf4bd09b048248876e39fcf2e0cdf1aee1240a9d2,SPY.D,SPDR S&P 500 ETF Trust,arbitrum,ETF
+0x9c46e1b70d447b770dbfc8d450543a431af6df3a,USFR.D,WisdomTree Floating Rate Treasury Fund,arbitrum,Treasury
