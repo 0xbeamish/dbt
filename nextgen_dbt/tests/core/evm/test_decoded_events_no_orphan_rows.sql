@@ -21,7 +21,9 @@ where de.block_date >= current_date - 3
     and not exists (
         select 1
         from {{ ref('fact_evm_events') }} fe
-        where fe.transaction_hash = de.transaction_hash
+        where fe.block_date >= current_date - 3
+            and fe.block_date < current_date
+            and fe.transaction_hash = de.transaction_hash
             and fe.event_index = de.event_index
             and fe.artemis_chain_id = de.artemis_chain_id
             and fe.block_date = de.block_date
