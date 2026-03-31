@@ -4,7 +4,7 @@
         database="GOLD",
         schema="EQUITIES",
         tags=["nextgen_equities", "ai_agent_enabled"],
-        group="dimensions"
+        group="nextgen_equities"
     )
 }}
 

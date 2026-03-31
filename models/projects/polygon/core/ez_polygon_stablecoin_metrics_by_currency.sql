@@ -7,6 +7,7 @@
         alias="ez_stablecoin_metrics_by_currency",
         snowflake_warehouse="STABLECOIN_V2_LG_2",
         tags=["ez_metrics", "ai_agent_enabled"],
+        group="ez_metrics",
     )
 }}
 

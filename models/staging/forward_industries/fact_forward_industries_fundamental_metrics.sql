@@ -1,7 +1,8 @@
 {{ config(
     materialized="table",
     snowflake_warehouse='FORWARD_INDUSTRIES',
-    tags=["dat_fundamental_metrics"]
+    tags=["dat_fundamental_metrics"],
+    group="dat_fundamental_metrics",
 ) }}
 
 with source_data as (

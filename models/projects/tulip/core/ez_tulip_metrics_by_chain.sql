@@ -4,7 +4,8 @@
     schema="core",
     alias="ez_metrics_by_chain",
     database="tulip",
-    tags=["ai_agent_enabled", "ez_metrics"]
+    tags=["ai_agent_enabled", "ez_metrics"],
+    group="ez_metrics",
 ) }}
 
 SELECT

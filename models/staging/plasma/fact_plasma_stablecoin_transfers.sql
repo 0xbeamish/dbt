@@ -3,6 +3,7 @@
         snowflake_warehouse="PLASMA", 
         unique_key=["tx_hash", "index"],
         tags=["realtime"],
+        group="realtime",
     ) 
 }}
 

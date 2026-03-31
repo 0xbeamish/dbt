@@ -4,6 +4,7 @@
         snowflake_warehouse="MEDIUM",
         unique_key=["transaction_hash", "trade_id", "order_id"],
         tags=["realtime"],
+        group="realtime",
         incremental_predicates = [
             "DBT_INTERNAL_DEST.trade_timestamp >= dateadd(day, -3, sysdate())"
         ]

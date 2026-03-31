@@ -1,4 +1,4 @@
-{{ config(materialized="table", snowflake_warehouse='microstrategy', tags=["dat_fundamental_metrics"]) }}
+{{ config(materialized="table", snowflake_warehouse='microstrategy', tags=["dat_fundamental_metrics"], group="dat_fundamental_metrics") }}
 
 with datadump_data as (
     select

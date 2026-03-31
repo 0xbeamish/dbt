@@ -777,6 +777,7 @@ models:
     # EQUITIES - Financial data for public companies
     # =============================================================================
     equities:
+      +group: nextgen_equities
       financial_metrics:
         capiq:
           silver:
@@ -830,6 +831,7 @@ models:
           +schema: EQUITIES
           +materialized: incremental
       price_data:
+        +group: nextgen_equities_pricing
         massive:
           +database: GOLD
           +schema: EQUITIES

@@ -18,6 +18,13 @@ seed-paths: ["./seeds"]
 macro-paths: ["./macros"]
 snapshot-paths: ["./snapshots"]
 
+# All snapshots in ez_metrics.yml have tags: [ez_metrics] via the common anchor.
+# group: cannot live in the anchor (dbt 1.11 creates phantom duplicates), so we
+# assign the group here. This file only contains ez_metrics snapshots.
+snapshots:
+  artemis_dbt:
+    +group: ez_metrics
+
 target-path: "target" # directory which will store compiled SQL files
 clean-targets: # directories to be removed by `dbt clean`
   - "target"

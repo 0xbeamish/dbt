@@ -14,6 +14,7 @@
         full_refresh=var("full_refresh", false),
         tags=["chain_ez_metrics", "ai_agent_enabled"],
     
+        group="chain_ez_metrics",
         enabled=false,)
 }}
 

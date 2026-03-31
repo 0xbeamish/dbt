@@ -12,6 +12,7 @@
         schema="core",
         alias="ez_metrics",
         tags=["ez_metrics", "lending", "ai_agent_enabled"],
+        group="ez_metrics",
     )
 }}
 

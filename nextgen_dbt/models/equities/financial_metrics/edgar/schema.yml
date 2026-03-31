@@ -9,6 +9,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: fact_id
@@ -26,6 +27,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: presentation_id
@@ -42,6 +44,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: definition_id
@@ -61,6 +64,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -94,6 +98,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -136,6 +141,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -162,6 +168,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -186,6 +193,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -210,6 +218,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -234,6 +243,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -259,6 +269,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: unique_id
@@ -289,6 +300,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: tree_node_id
@@ -321,6 +333,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: structure_id
@@ -359,6 +372,7 @@ models:
 
     config:
       tags: ['nextgen_equities']
+      group: nextgen_equities
 
     columns:
       - name: structure_id

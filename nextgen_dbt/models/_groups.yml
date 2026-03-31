@@ -170,3 +170,16 @@ groups:
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz
+
+  # =========================================================================
+  # EQUITIES
+  # =========================================================================
+  - name: nextgen_equities
+    owner:
+      name: Horace Liu
+      email: horace@artemisanalytics.xyz
+
+  - name: nextgen_equities_pricing
+    owner:
+      name: Crystal
+      email: crystal@artemisanalytics.xyz

@@ -2,6 +2,7 @@
     materialized='incremental', 
     snowflake_warehouse='PYUSD', 
     tags=["realtime"], 
+    group="realtime",
     unique_key=["date", "chain"]
 ) }}
 

@@ -6,6 +6,7 @@
         schema="core",
         alias="ez_metrics_by_staking_entity",
         tags=["chain_ez_metrics", "ai_agent_enabled"],
+        group="chain_ez_metrics",
     )
 }}
 

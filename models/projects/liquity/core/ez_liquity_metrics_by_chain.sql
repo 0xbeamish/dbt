@@ -5,6 +5,7 @@
         database='LIQUITY',
         schema='core',
         tags=["ez_metrics", "ai_agent_enabled"],
+        group="ez_metrics",
         alias='ez_metrics_by_chain'
     )
 }}

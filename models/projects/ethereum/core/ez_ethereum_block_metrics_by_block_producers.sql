@@ -7,6 +7,7 @@
         schema="core",
         alias="ez_block_metrics_by_block_producers",
         tags=["ez_metrics", "ai_agent_enabled"],
+        group="ez_metrics",
     )
 }}
 

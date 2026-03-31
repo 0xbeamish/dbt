@@ -1,0 +1,35 @@
+groups:
+  - name: ez_metrics
+    owner:
+      name: Alex Weseley
+      email: alex@artemisanalytics.xyz
+
+  - name: chain_ez_metrics
+    owner:
+      name: Alex Weseley
+      email: alex@artemisanalytics.xyz
+
+  - name: equities_ez_metrics
+    owner:
+      name: Alex Weseley
+      email: alex@artemisanalytics.xyz
+
+  - name: dat_ez_metrics
+    owner:
+      name: Alex Weseley
+      email: alex@artemisanalytics.xyz
+
+  - name: dat_fundamental_metrics
+    owner:
+      name: Alex Weseley
+      email: alex@artemisanalytics.xyz
+
+  - name: realtime
+    owner:
+      name: Alex Weseley
+      email: alex@artemisanalytics.xyz
+
+  - name: deprecated
+    owner:
+      name: Alex Weseley
+      email: alex@artemisanalytics.xyz

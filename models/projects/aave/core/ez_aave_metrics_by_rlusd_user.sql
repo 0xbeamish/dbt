@@ -6,6 +6,7 @@
         schema="core",
         alias="ez_metrics_by_rlusd_user",
         tags=["ez_metrics"],
+        group="ez_metrics",
     )
 }}
 

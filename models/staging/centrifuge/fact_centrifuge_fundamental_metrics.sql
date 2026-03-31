@@ -3,6 +3,7 @@
         materialized="table",
         snowflake_warehouse="CENTRIFUGE",
         tags=["deprecated"],
+        group="deprecated",
     )
 }}
 
