@@ -23,7 +23,9 @@ with charge_daily as (
         count(case when fraud_flag = 0 then 1 end) as real_txns,
         count(case when fraud_flag = 1 then 1 end) as gamed_txns,
         coalesce(sum(case when fraud_flag = 0 then amount_usd end), 0) as real_volume_usd,
-        coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume_usd
+        coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume_usd,
+        count(case when is_split then 1 end) as split_charge_txns,
+        coalesce(sum(case when is_split then amount_usd end), 0) as split_charge_volume_usd
     from {{ ref('transform_mpp_txns') }}
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     group by 1
@@ -64,8 +66,10 @@ daily_buyers as (
 daily_sellers as (
     select date, count(distinct seller) as sellers
     from (
-        select block_date as date, recipient as seller from {{ ref('transform_mpp_txns') }}
-        where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        select t.block_date as date, f.value::varchar as seller
+        from {{ ref('transform_mpp_txns') }} t,
+            lateral flatten(input => t.all_recipients) f
+        where {{ build_date_cte_filter(date_column='t.block_date', lookback_days=lookback_days) }}
         union all
         select block_date as date, payee as seller from {{ ref('transform_mpp_sessions') }}
         where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
@@ -96,7 +100,9 @@ new_sellers_daily as (
     from (
         select date, seller, row_number() over (partition by seller order by date) as rn
         from (
-            select block_date as date, recipient as seller from {{ ref('transform_mpp_txns') }}
+            select t.block_date as date, f.value::varchar as seller
+            from {{ ref('transform_mpp_txns') }} t,
+                lateral flatten(input => t.all_recipients) f
             union all
             select block_date as date, payee as seller from {{ ref('transform_mpp_sessions') }}
         )
@@ -125,7 +131,9 @@ combined as (
         coalesce(s.session_real_txns, 0) as session_real_txns,
         coalesce(s.session_gamed_txns, 0) as session_gamed_txns,
         coalesce(s.session_real_volume_usd, 0) as session_real_volume_usd,
-        coalesce(s.session_gamed_volume_usd, 0) as session_gamed_volume_usd
+        coalesce(s.session_gamed_volume_usd, 0) as session_gamed_volume_usd,
+        coalesce(c.split_charge_txns, 0) as split_charge_txns,
+        coalesce(c.split_charge_volume_usd, 0) as split_charge_volume_usd
     from charge_daily c
     full outer join session_daily s on c.block_date = s.block_date
 )
@@ -144,6 +152,10 @@ select
     -- Direct SQL consumers of FACT_MPP_DAILY should update references accordingly.
     case when charge_txns > 0 then gamed_txns::float / charge_txns else 0 end as percent_gamed_charge_txns,
     case when charge_volume_usd > 0 then gamed_volume_usd / charge_volume_usd else 0 end as percent_gamed_charge_volume,
+    -- Split metrics include both real and gamed transactions (pre-fraud-filter).
+    -- At current scale (~45 splits), a fraud breakdown is not warranted.
+    split_charge_txns,
+    split_charge_volume_usd,
     sessions_opened,
     settlements,
     sessions_closed,

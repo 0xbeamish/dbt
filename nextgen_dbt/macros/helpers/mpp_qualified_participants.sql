@@ -30,10 +30,12 @@
 {% set partition_prefix = 'partition by ' ~ dim_cols ~ ', ' if dim_cols else 'partition by ' %}
 
 mpp_real_txns as (
-    select block_date as date, payer as buyer, recipient as seller, token_address,
-        'Charge' as payment_type, fraud_flag
-    from {{ ref('transform_mpp_txns') }}
-    {% if filter_fraud_flag %}where fraud_flag = 0{% endif %}
+    select t.block_date as date, t.payer as buyer,
+        f.value::varchar as seller, t.token_address,
+        'Charge' as payment_type, t.fraud_flag
+    from {{ ref('transform_mpp_txns') }} t,
+        lateral flatten(input => t.all_recipients) f
+    {% if filter_fraud_flag %}where t.fraud_flag = 0{% endif %}
     union all
     select block_date as date, payer as buyer, payee as seller, token_address,
         'Session' as payment_type, fraud_flag

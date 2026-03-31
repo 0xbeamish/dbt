@@ -23,7 +23,9 @@ with charge_daily as (
         count(case when fraud_flag = 0 then 1 end) as real_txns,
         count(case when fraud_flag = 1 then 1 end) as gamed_txns,
         coalesce(sum(case when fraud_flag = 0 then amount_usd end), 0) as real_volume_usd,
-        coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume_usd
+        coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume_usd,
+        count(case when is_split then 1 end) as split_charge_txns,
+        coalesce(sum(case when is_split then amount_usd end), 0) as split_charge_volume_usd
     from {{ ref('transform_mpp_txns') }}
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     group by 1
@@ -38,7 +40,9 @@ session_daily as (
         count(case when event_type = 'settled' and fraud_flag = 0 then 1 end) as real_txns,
         count(case when event_type = 'settled' and fraud_flag = 1 then 1 end) as gamed_txns,
         coalesce(sum(case when event_type = 'settled' and fraud_flag = 0 then settled_amount_usd end), 0) as real_volume_usd,
-        coalesce(sum(case when event_type = 'settled' and fraud_flag = 1 then settled_amount_usd end), 0) as gamed_volume_usd
+        coalesce(sum(case when event_type = 'settled' and fraud_flag = 1 then settled_amount_usd end), 0) as gamed_volume_usd,
+        0 as split_charge_txns,
+        0 as split_charge_volume_usd
     from {{ ref('transform_mpp_sessions') }}
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     group by 1
@@ -61,6 +65,8 @@ select
     combined.gamed_txns,
     combined.real_volume_usd,
     combined.gamed_volume_usd,
+    combined.split_charge_txns,
+    combined.split_charge_volume_usd,
     coalesce(qs.qualified_sellers, 0) as qualified_sellers,
     coalesce(qb.qualified_buyers, 0) as qualified_buyers,
     coalesce(nqs.new_qualified_sellers, 0) as new_qualified_sellers,

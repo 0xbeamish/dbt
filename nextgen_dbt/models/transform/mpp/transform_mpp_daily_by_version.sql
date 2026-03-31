@@ -26,7 +26,9 @@ with charge_agg as (
         block_date,
         fraud_flag,
         count(*) as txns,
-        coalesce(sum(amount_usd), 0) as volume_usd
+        coalesce(sum(amount_usd), 0) as volume_usd,
+        count(case when is_split then 1 end) as split_charge_txns,
+        coalesce(sum(case when is_split then amount_usd end), 0) as split_charge_volume_usd
     from {{ ref('transform_mpp_txns') }}
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     group by 1, 2
@@ -37,7 +39,9 @@ session_agg as (
         block_date,
         fraud_flag,
         count(case when event_type = 'settled' then 1 end) as txns,
-        coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as volume_usd
+        coalesce(sum(case when event_type = 'settled' then settled_amount_usd end), 0) as volume_usd,
+        0 as split_charge_txns,
+        0 as split_charge_volume_usd
     from {{ ref('transform_mpp_sessions') }}
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
     group by 1, 2
@@ -48,7 +52,9 @@ combined as (
         coalesce(c.block_date, s.block_date) as block_date,
         coalesce(c.fraud_flag, s.fraud_flag) as fraud_flag,
         coalesce(c.txns, 0) + coalesce(s.txns, 0) as txns,
-        coalesce(c.volume_usd, 0) + coalesce(s.volume_usd, 0) as volume_usd
+        coalesce(c.volume_usd, 0) + coalesce(s.volume_usd, 0) as volume_usd,
+        coalesce(c.split_charge_txns, 0) as split_charge_txns,
+        coalesce(c.split_charge_volume_usd, 0) as split_charge_volume_usd
     from charge_agg c
     full outer join session_agg s on c.block_date = s.block_date and c.fraud_flag = s.fraud_flag
 ),
@@ -62,6 +68,8 @@ select
     combined.fraud_flag,
     combined.txns,
     combined.volume_usd,
+    combined.split_charge_txns,
+    combined.split_charge_volume_usd,
     coalesce(qs.qualified_sellers, 0) as qualified_sellers,
     coalesce(nqs.new_qualified_sellers, 0) as new_qualified_sellers
 from combined

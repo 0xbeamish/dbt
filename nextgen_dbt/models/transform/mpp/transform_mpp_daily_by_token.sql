@@ -23,7 +23,9 @@ with charge_daily as (
         count(case when fraud_flag = 0 then 1 end) as real_txns,
         count(case when fraud_flag = 1 then 1 end) as gamed_txns,
         coalesce(sum(case when fraud_flag = 0 then amount_usd end), 0) as real_volume_usd,
-        coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume_usd
+        coalesce(sum(case when fraud_flag = 1 then amount_usd end), 0) as gamed_volume_usd,
+        count(case when is_split then 1 end) as split_charge_txns,
+        coalesce(sum(case when is_split then amount_usd end), 0) as split_charge_volume_usd
     from {{ ref('transform_mpp_txns') }}
     where token_address is not null
         and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
@@ -59,7 +61,9 @@ combined as (
         coalesce(c.real_volume_usd, 0) + coalesce(s.session_real_volume_usd, 0) as total_real_volume_usd,
         coalesce(c.gamed_volume_usd, 0) + coalesce(s.session_gamed_volume_usd, 0) as total_gamed_volume_usd,
         coalesce(c.charge_txns, 0) + coalesce(s.session_txns, 0) as total_txns,
-        coalesce(c.charge_volume_usd, 0) + coalesce(s.session_volume_usd, 0) as total_volume_usd
+        coalesce(c.charge_volume_usd, 0) + coalesce(s.session_volume_usd, 0) as total_volume_usd,
+        coalesce(c.split_charge_txns, 0) as split_charge_txns,
+        coalesce(c.split_charge_volume_usd, 0) as split_charge_volume_usd
     from charge_daily c
     full outer join session_daily s on c.block_date = s.block_date and c.token_address = s.token_address
 ),
@@ -71,6 +75,8 @@ select
     combined.token_address,
     combined.charge_txns,
     combined.charge_volume_usd,
+    combined.split_charge_txns,
+    combined.split_charge_volume_usd,
     combined.session_txns,
     combined.session_volume_usd,
     combined.total_txns,

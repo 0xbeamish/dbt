@@ -55,10 +55,18 @@ mpp_txns as (
 tip20_payments as (
     select
         transaction_hash,
-        -- MPP charges have exactly one non-fee TIP-20 transfer per tx by protocol design.
-        -- max() is deterministic here; if multiple transfers exist, it picks lexicographically highest.
         max(contract_address) as token_address,
-        lower(max(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar)) as transfer_recipient,
+        -- Primary recipient = highest individual transfer amount (gets remainder after splits).
+        -- For non-split charges this is the only recipient; for splits it's the primary.
+        -- Tie-breaking: if two recipients have equal amounts, max_by picks arbitrarily.
+        -- Per protocol spec, primary always gets amount - sum(splits) > any single split,
+        -- so ties only occur in edge cases (e.g. equal 50/50 splits).
+        lower(max_by(
+            additional_chain_metadata:decoded_event_data:decoded_log:to::varchar,
+            additional_chain_metadata:decoded_event_data:decoded_log:value::float
+        )) as transfer_recipient,
+        count(distinct lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar)) as recipient_count,
+        array_agg(distinct lower(additional_chain_metadata:decoded_event_data:decoded_log:to::varchar)) as all_recipients,
         sum(
             additional_chain_metadata:decoded_event_data:decoded_log:value::float
         ) as tip20_amount_raw
@@ -83,6 +91,9 @@ base_txns as (
         t.transaction_hash,
         t.from_address as payer,
         tip20.transfer_recipient as recipient,
+        tip20.recipient_count,
+        tip20.all_recipients,
+        tip20.recipient_count > 1 as is_split,
         tip20.token_address,
         tip20.tip20_amount_raw,
         (tip20.tip20_amount_raw / 1e6)::float as amount_usd,
@@ -111,6 +122,9 @@ select
     bt.tx_fee,
     bt.chain,
     bt.artemis_chain_id,
+    bt.recipient_count,
+    bt.all_recipients,
+    bt.is_split,
     case
         when bt.payer = bt.recipient then 1
         when fp.payer_address is not null then 1
