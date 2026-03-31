@@ -236,7 +236,7 @@ ticker_branding as (
     select
         upper(ticker) as ticker,
         try_cast(cik as integer) as cik,
-        branding_icon_url
+        coalesce(nullif(branding_icon_url, ''), branding_logo_url) as branding_icon_url
     from {{ source('MASSIVE_PIPELINE', 'RAW_MASSIVE_TICKER_OVERVIEW') }}
     qualify row_number() over (
         partition by upper(ticker), try_cast(cik as integer)
