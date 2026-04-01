@@ -15,7 +15,7 @@
 {# Execute-time detection: new/changed token transfer events since last sync #}
 {# Runs BEFORE config block so detected topics flow to CTE filter #}
 {% set detected_event_topics = [] %}
-{% if is_incremental() and execute %}
+{% if is_incremental() and needs_model_build() %}
     {%- set recency_relation = adapter.get_relation(
         database='CORE', schema='REGISTRY', identifier='metadata_recency'
     ) -%}

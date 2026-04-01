@@ -136,7 +136,7 @@
 {% set has_aggregate_mismatch = namespace(value=false) %}
 {% set aggregate_mismatch_details = namespace(value=[]) %}
 
-{% if execute and flags.WHICH in ('run', 'test', 'build') %}
+{% if needs_warehouse_data() %}
     {# Log test header #}
     {{ log("", info=true) }}
     {{ log("╔════════════════════════════════════════════════════════════════════════════════╗", info=true) }}

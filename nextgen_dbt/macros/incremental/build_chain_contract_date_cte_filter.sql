@@ -47,7 +47,7 @@
         {%- set detected_chains = [] -%}
         {%- set detected_topic_0s = [] -%}
 
-        {%- if execute and (detect_new_chains or detect_new_events) -%}
+        {%- if needs_model_build() and (detect_new_chains or detect_new_events) -%}
 
             {%- if detect_new_chains -%}
                 {%- set detected_chain_labels = [] -%}
