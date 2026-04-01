@@ -1,0 +1,39 @@
+fiscal_year,fiscal_period,period_start_date,period_end_date,concept,label,value_thousands,unit_ref
+2024,Q1,2024-01-01,2024-03-31,crcl:ReserveIncome,Reserve income,359639,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax,Other revenue,5455,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:Revenues,Total revenue and reserve income,365094,USD
+2024,Q1,2024-01-01,2024-03-31,crcl:DistributionAndTransactionCosts,Distribution and transaction costs,202742,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:OtherCostOfOperatingRevenue,Other costs,3995,USD
+2024,Q1,2024-01-01,2024-03-31,crcl:DistributionTransactionAndOtherCosts,Total distribution and transaction and other costs,206737,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:GrossProfit,Gross profit,158357,USD
+2024,Q1,2024-01-01,2024-03-31,crcl:CompensationExpenses,Compensation expenses,61149,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:GeneralAndAdministrativeExpense,General and administrative expenses,30517,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:DepreciationAndAmortization,Depreciation and amortization expense,11593,USD
+2024,Q1,2024-01-01,2024-03-31,crcl:InformationTechnologyInfrastructureCosts,IT infrastructure costs,6334,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:MarketingExpense,Marketing expenses,818,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:CryptoAssetRealizedAndUnrealizedGainLossOperating,Digital assets gains losses and impairment,-4373,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:OperatingExpenses,Total operating expenses,106038,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:OperatingIncomeLoss,Operating income,52319,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:NonoperatingIncomeExpense,Other income expense net,20557,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,Income before income taxes,72876,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:IncomeTaxExpenseBenefit,Income tax expense,24237,USD
+2024,Q1,2024-01-01,2024-03-31,us-gaap:NetIncomeLoss,Net income,48639,USD
+2025,Q1,2025-01-01,2025-03-31,crcl:ReserveIncome,Reserve income,557911,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax,Other revenue,20662,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:Revenues,Total revenue and reserve income,578573,USD
+2025,Q1,2025-01-01,2025-03-31,crcl:DistributionAndTransactionCosts,Distribution and transaction costs,347312,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:OtherCostOfOperatingRevenue,Other costs,335,USD
+2025,Q1,2025-01-01,2025-03-31,crcl:DistributionTransactionAndOtherCosts,Total distribution and transaction and other costs,347647,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:GrossProfit,Gross profit,230926,USD
+2025,Q1,2025-01-01,2025-03-31,crcl:CompensationExpenses,Compensation expenses,75620,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:GeneralAndAdministrativeExpense,General and administrative expenses,30684,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:DepreciationAndAmortization,Depreciation and amortization expense,13880,USD
+2025,Q1,2025-01-01,2025-03-31,crcl:InformationTechnologyInfrastructureCosts,IT infrastructure costs,7672,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:MarketingExpense,Marketing expenses,3860,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:CryptoAssetRealizedAndUnrealizedGainLossOperating,Digital assets gains losses and impairment,6270,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:OperatingExpenses,Total operating expenses,137986,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:OperatingIncomeLoss,Operating income,92940,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:NonoperatingIncomeExpense,Other income expense net,-3103,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,Income before income taxes,89837,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:IncomeTaxExpenseBenefit,Income tax expense,25046,USD
+2025,Q1,2025-01-01,2025-03-31,us-gaap:NetIncomeLoss,Net income,64791,USD

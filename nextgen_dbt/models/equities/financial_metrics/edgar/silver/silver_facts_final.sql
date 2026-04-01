@@ -74,3 +74,5 @@ union all
 select {{ cols }} from {{ ref('silver_derived_eps') }}
 union all
 select {{ cols }} from {{ ref('silver_artemis_calculations') }}
+union all
+select {{ cols }} from {{ ref('stg_crcl_s1_manual') }}
