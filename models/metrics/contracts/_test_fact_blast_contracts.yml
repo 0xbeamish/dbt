@@ -22,6 +22,7 @@ models:
           - not_null
           - dbt_expectations.expect_column_to_exist
           - dbt_expectations.expect_row_values_to_have_recent_data:
-              datepart: day
-              interval: 7
+              arguments:
+                datepart: day
+                interval: 7
               severity: warn

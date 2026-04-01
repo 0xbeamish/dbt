@@ -13,7 +13,6 @@ models:
         tests: &unique_not_nulls
           - not_null
           - dbt_expectations.expect_column_values_to_be_unique
-models:
   - name: fact_ton_token_open_league
     columns:
       - name: date

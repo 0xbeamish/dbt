@@ -1,15 +1,13 @@
-_common_config: &common_config
-  schema: snapshot
-  unique_key: date
-  strategy: timestamp
-  updated_at: modified_on
-  tags: [ez_metrics]
-
 snapshots:
   - name: ez_ethereum_metrics_snapshot
     relation: ref('ez_ethereum_metrics')
     config:
-      <<: *common_config
+      <<: &common_config
+        schema: snapshot
+        unique_key: date
+        strategy: timestamp
+        updated_at: modified_on
+        tags: [ez_metrics]
       database: ethereum
 
   - name: ez_base_metrics_snapshot

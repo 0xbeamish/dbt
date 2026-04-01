@@ -4,6 +4,7 @@ sources:
     database: LANDING_DATABASE
     tables:
       - name: raw_sui_fact_momentum_dex_swaps_parquet
-        meta:
-          dagster:
-            asset_key: ["PROD_LANDING", "bulk_load_fact_momentum_dex_swaps"]
+        config:
+          meta:
+            dagster:
+              asset_key: ["PROD_LANDING", "bulk_load_fact_momentum_dex_swaps"]
