@@ -70,6 +70,23 @@ dim_companies as (
     select ticker, currency_type
     from {{ ref('dim_equity_companies') }}
     where currency_type is not null
+),
+
+{# ── Majority unit per metric_key: if different tickers disagree on unit,
+     the most common unit wins. Seed unit (source_priority=1, ticker=null)
+     is counted alongside universe rows so it anchors the majority. ── #}
+unit_majority as (
+    select
+        metric_key,
+        unit,
+        count(*) as unit_cnt
+    from deduped
+    where unit is not null
+    group by metric_key, unit
+    qualify row_number() over (
+        partition by metric_key
+        order by unit_cnt desc
+    ) = 1
 )
 
 select
@@ -81,9 +98,9 @@ select
     d.metric_key,
     d.ticker,
     d.metric_friendly_name,
-    coalesce(d.unit, 'nominal') as unit,
+    coalesce(um.unit, d.unit, 'nominal') as unit,
     case
-        when lower(d.unit) = 'currency' and d.ticker is not null
+        when lower(coalesce(um.unit, d.unit)) = 'currency' and d.ticker is not null
         then coalesce(d.currency_type, dc.currency_type)
         else d.currency_type
     end as currency_type,
@@ -91,3 +108,5 @@ select
 from deduped d
 left join dim_companies dc
     on d.ticker = dc.ticker
+left join unit_majority um
+    on d.metric_key = um.metric_key
