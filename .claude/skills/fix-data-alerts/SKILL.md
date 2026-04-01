@@ -6,138 +6,94 @@ argument-hint: "[thread context is provided automatically]"
 
 # Fix Data Alerts (Single-Alert)
 
-Investigate and fix a single Dagster/dbt data alert. This skill is designed for autonomous sandbox execution — one alert thread = one investigation = one PR.
+Investigate and fix a single Dagster/dbt data alert. One alert thread = one investigation = one PR.
 
 **Persona:** Senior data engineer. Methodical, evidence-driven, zero wasted work.
 
-## Solution Principles
+**Reference files** (read on demand, not every run):
+- `solution-principles.md` — error pattern → fix approach lookup tables, upstream staleness layer guide
+- `dev-rules.md` — dev environment rules, feedback handling
 
-Before investigating, check if there's a known fix pattern for this type of failure. This section is organized by job type and error pattern, and is designed to grow over time as we learn what works and what doesn't.
-
-### dbt Models
-
-| Error Pattern | Likely Cause | Fix Approach |
-|---------------|-------------|--------------|
-| `Compilation Error` / syntax error | Bad SQL, missing ref, macro bug | Check model SQL + macros, recent PRs |
-| `Database Error` / type mismatch | Schema change upstream, column rename | Check INFORMATION_SCHEMA.COLUMNS, trace upstream |
-| `Runtime Error` / division by zero | Data quality issue, edge case | Fix the SQL logic, add NULLIF or CASE |
-| `Freshness check failed` | Upstream job not running or delayed | Check Dagster job existence and schedule |
-| `Failure in test` (not_null, unique) | Bad data landing upstream | Trace upstream to source of bad data, fix at source |
-
-### Nextgen Pipelines
-
-| Error Pattern | Likely Cause | Fix Approach |
-|---------------|-------------|--------------|
-| `TimeoutError` | Slow API, rate limiting | Check API health, increase timeout if appropriate |
-| `ConnectionError` | API down, network issue | Usually transient — check if still failing |
-| Import / module errors | Dependency issue, recent merge | Check recent PRs, verify imports |
-
-### Modal Pipelines
-
-| Error Pattern | Likely Cause | Fix Approach |
-|---------------|-------------|--------------|
-| `MemoryError` / OOM | Data volume spike | Increase memory limit or add batching |
-| `TimeoutError` | Long-running computation | Increase timeout or optimize |
-| Container startup failure | Image build issue | Check Modal deploy logs |
-
-### Snowflake Tasks/Queries
-
-| Error Pattern | Likely Cause | Fix Approach |
-|---------------|-------------|--------------|
-| `Warehouse timeout` | Query too complex, warehouse too small | Optimize query or use larger warehouse |
-| `Table not found` | Schema change, missing migration | Check if table was renamed/dropped |
-| Auth / connection errors | Key rotation, permission change | Check Snowflake credentials |
-
-### DuckDB/Postgres Jobs
-
-| Error Pattern | Likely Cause | Fix Approach |
-|---------------|-------------|--------------|
-| Disk space / memory | Local infra limits | Check disk usage, restart if needed |
-| Connection refused | Service not running | Restart the service |
-
-### Dagster Job Config
-
-| Error Pattern | Likely Cause | Fix Approach |
-|---------------|-------------|--------------|
-| `No job found` | Job deleted or renamed | Check job definitions in `artemis_dagster/jobs/` |
-| `Orphaned group` | dbt group exists but no `define_asset_job` | Create the missing job definition |
-| Schedule misalignment | Upstream not complete when downstream fires | Trace ref chain, adjust schedules |
-
-### What Didn't Work (Anti-Patterns)
+## Anti-Patterns
 
 These approaches have caused bad fixes in the past. **Do NOT use them:**
 
-- **Adding `WHERE x IS NOT NULL` downstream** to suppress null test failures. Always trace upstream and fix the source of bad data.
+- **Adding `WHERE x IS NOT NULL` downstream** to suppress null test failures. Always trace upstream and fix the source.
 - **Setting `ignore_time_component: true`** on recency tests when the real issue is a missing Dagster job.
-- **Adjusting test thresholds** (e.g., `warn_after` instead of `error_after`) without understanding why the threshold is being hit.
-- **Disabling tests** to make alerts stop. Fix the underlying data issue instead.
-- **Running entire large jobs locally** (e.g., `daily_ez_metrics_job` with 3000+ models). Grep stdout for specific failing models and fix only those.
+- **Adjusting test thresholds** without understanding why the threshold is being hit.
+- **Disabling tests** to make alerts stop. Fix the underlying data issue.
+- **Guessing Snowflake FQNs** — always use Huntress to resolve actual table locations before writing any query.
 
 ## Fail-Fast Rules
 
-These checks run at the start. If any fail, **stop immediately** and write an error to `/artifacts/output/fix_summary.md` explaining what's missing. Do NOT continue investigating without these prerequisites.
+These run at the start. If any fail, **stop immediately** and write to `/artifacts/output/fix_summary.md`.
 
-### 1. Stdout file is required
+### 1. Run logs are required
 
-```bash
-ls /tmp/user_images/*.txt 2>/dev/null
-```
+Check in this order:
+1. **Huntress** — if a run ID is in the prompt: `mcp__huntress__get_run_details(run_id="...")`
+2. **Local file** — `ls /tmp/user_images/*.txt 2>/dev/null`
+3. **Inline text** — check prompt for `[Attached file: ...]` blocks
 
-If no `.txt` file is found, also check the prompt for inline `[Attached file: ...]` blocks. If neither exists, **stop** — you cannot investigate without error details. Write:
-```
-## Cannot Investigate
-**Reason:** No stdout log file attached. The alert message alone doesn't contain enough detail.
-**Action needed:** Re-run with the Dagster stdout .txt file attached.
-```
+If none available, **stop**: "Cannot Investigate — no run logs. Provide the run ID or attach the stdout .txt file."
 
 ### 2. Snowflake must be reachable
 
-Use the `mcp__artemis-tools__snowflake_query_tool` MCP tool (NOT `get_snowflake_data_tool`) for all Snowflake queries. Test connectivity early:
-```
-snowflake_query_tool(sql="SELECT 1")
-```
+Test early with `get_snowflake_data_tool(query="SELECT CURRENT_DATE()", database="PC_DBT_DB")`.
 
-If this fails (MCP tool errors, connection errors), **stop**. Write:
-```
-## Cannot Investigate
-**Reason:** Snowflake is unreachable — diagnostic queries are required for investigation.
-**Action needed:** Check Snowflake credentials and MCP tool configuration.
-```
+If it fails, **stop**: "Cannot Investigate — Snowflake unreachable."
 
-### 3. Budget: 25 turns max without root cause
+**Known bug:** `'NoneType' object has no attribute 'find'` = MCP tool runtime bug, not connectivity. Flag as "Snowflake MCP tool broken" and rely on Huntress.
 
-If after 25 tool calls you haven't identified a root cause, **stop** and write what you know so far. Don't keep searching — the issue may require human context. Write a partial summary with your findings and flag it as `**Confidence:** Low — needs human review`.
+### 3. Budget
+
+- **General budget: 25 turns max** without root cause → stop, write partial findings, flag as Low confidence
+- **Snowflake-unreachable budget: hard stop at 15 turns** if Snowflake is unreachable
+- **Hard stop** if the same tool errors 3 times in a row
+
 ## Procedure
 
-Follow these steps in order.
+### Fast-Path: Triage Context or Build Succeeded + Tests Failed
+
+**With triage context** (from orchestrator): root cause category and layer are already identified. Confirm with one `MAX(date)` query and write the summary. **3-5 turns.**
+
+**Without triage context**, check for the most common pattern (**5-8 turns**):
+1. Check stdout: builds succeeded (row counts) + tests failed (`Failure in test`)
+2. Identify which tests failed and on which models:
+   - **recency/not_null on `ez_*_metrics`** → likely upstream staleness. Query `MAX(date)` to confirm.
+   - **unique test failures** → possible incremental model bug (duplicate keys, bad `unique_key` config)
+   - **not_null on non-metrics columns** → possible schema change or bad upstream transformation
+   - **threshold/custom tests** → check if the threshold is still appropriate for current data volumes
+3. For staleness: use Huntress to resolve FQN, then: `get_snowflake_data_tool(query="SELECT MAX(date) FROM <FQN> LIMIT 1", database="<DB>")`
+4. If `MAX(date)` >1 day behind → confirmed staleness. Read `solution-principles.md` to determine the layer (external vs. our code), write summary, **stop**
+
+If fast-path doesn't match → full procedure below.
 
 ### Step 1: Parse Alert Context
 
-Extract from the prompt (which contains Slack thread content injected by bot.py):
-- **Job name**: The Dagster job that failed
-- **Error type**: compilation, runtime, test-failure, freshness, timeout, crash
-- **Failed model(s)**: Specific dbt model names
-- **Error message**: The specific error text
+Extract: job name, error type, failed model(s), error message.
 
-### Step 2: Read Stdout File
+### Step 2: Get Run Logs
 
-The stdout `.txt` file should be at `/tmp/user_images/` (verified in fail-fast check above). Read it with the Read tool.
+**Preferred:** `mcp__huntress__get_run_details(run_id="<run_id>")` — returns job name, status, failed steps, error messages, and filtered stdout error lines.
 
-Extract error details:
-- Grep for `ERROR|FAIL` lines in the stdout file
-- Identify specific model names and error messages
-- The alert message alone often just says "Steps failed" — the stdout has the real details
-- For large jobs (3000+ models), don't try to fix everything — focus on the specific failing models from the stdout
+**Fallback:** Read from `/tmp/user_images/*.txt` — but **never read the entire file**. Grep first:
+```bash
+grep -n 'ERROR\|FAIL\|Traceback' /tmp/user_images/*.txt
+```
+Then read only the relevant lines with offset/limit.
 
-### Step 3: DAG Lineage Analysis (Huntress First)
+### Step 3: DAG Lineage (MANDATORY — Huntress First)
 
-**Do this BEFORE any other investigation.** Use the Huntress MCP to trace upstream dependencies of the failed model(s). This immediately reveals whether the failure is a cascade from an upstream issue, what macros are involved, and where column definitions originate.
+If you're using Glob/Grep to trace refs and sources, **STOP** — use Huntress instead.
 
-Query the lineage for each failed model to find upstream root causes, macro dependencies, and column provenance. If Huntress is unavailable, fall back to grepping for `{{ ref('...') }}` and `{{ source('...') }}` in the model files.
+1. **Resolve FQN**: `mcp__huntress__search_entities(query="<model_name>")`
+2. **Trace upstream**: `mcp__huntress__get_lineage(identifier="<FQN>", direction="upstream", depth=3)`
+3. **Check run history**: `mcp__huntress__get_dagster_runs(identifier="<FQN>", days=7)`
+
+Fallback: grep for `{{ ref('...') }}` and `{{ source('...') }}` in model files.
 
 ### Step 4: Categorize
-
-Tag the alert:
 
 | Category | Signal |
 |----------|--------|
@@ -148,103 +104,51 @@ Tag the alert:
 | `timeout` | "max_runtime_seconds", "timed out" |
 | `crash` | Python traceback, OOM |
 
-Identify the job type: dbt, nextgen, modal, snowflake_task, etc.
-
 ### Step 5: Check Solution Principles
 
-Before investigating from scratch, check the "Solution Principles" section above for a known fix pattern matching this error type and job type. If a pattern matches, apply it directly. If this is a novel failure, proceed with full investigation.
+Read `solution-principles.md` for known fix patterns matching this error type and job type. If a pattern matches, apply directly. If novel, proceed with full investigation.
 
 ### Step 6: Check for Existing PRs
-
-Before investigating, check if there's already an open PR touching the same files:
 
 ```bash
 cd /repos/dbt && gh pr list --state open --json title,number,url,files --jq '.[] | select(.files[].path | contains("<model_name>"))'
 cd /repos/gokustats-back-end && gh pr list --state open --json title,number,url,files --jq '.[] | select(.files[].path | contains("<job_name>"))'
 ```
 
-If a PR already exists, write to `/artifacts/output/fix_summary.md`:
-```
-An open PR already addresses this: <title> (<full_github_url>)
-```
-And stop. Always include the full GitHub URL so it's clickable in Slack.
+If a PR exists, write: "An open PR already addresses this: \<title\> (\<url\>)" and stop.
 
-Also check for recently merged fix PRs for the same job/model:
-```bash
-cd /repos/dbt && gh pr list --state merged --search "<model_name>" --json title,number,url,mergedAt --jq '.[] | select(.mergedAt > (now - 7*24*3600 | todate))'
-cd /repos/gokustats-back-end && gh pr list --state merged --search "<job_name>" --json title,number,url,mergedAt --jq '.[] | select(.mergedAt > (now - 7*24*3600 | todate))'
-```
-If a fix PR was merged recently but the alert recurred, flag it:
-- Include the merged PR context in your investigation
-- The previous fix likely addressed a symptom, not the root cause
-- Write "Previous fix didn't hold: <PR url>" in your summary
+Also check recently merged PRs. If a fix was merged but the alert recurred: "Previous fix didn't hold: \<PR url\>".
 
 ### Step 7: Git History
-
-Check recent commits/PRs that touched the affected model or macros:
 
 ```bash
 cd /repos/dbt && git log --oneline --since="3 days ago" -- models/**/<model>*.sql macros/**/*.sql
 cd /repos/gokustats-back-end && git log --oneline --since="3 days ago" -- artemis_dagster/jobs/ artemis_dagster/sensors/
 ```
 
-If a recent PR clearly introduced the issue, flag it prominently.
-
 ### Step 8: Investigate
 
-Full 6-phase investigation:
-
-**Phase 1: Parse Error**
-- Extract model names, error type, error message
-- Locate model files in `/repos/dbt/models/`
-- Check if macros are involved (`/repos/dbt/macros/`)
-
-**Phase 2: Dependency Analysis**
-- Use lineage from Step 3 (Huntress) — do not re-trace dependencies
-- Check Dagster job config in `/repos/gokustats-back-end/artemis_dagster/jobs/`
-
-**Phase 3: Diagnostic Queries**
-- **Table/column discovery**: Use Huntress MCP — it knows what tables exist, their columns, and types. Do NOT query `INFORMATION_SCHEMA` for discovery; Huntress is faster and doesn't cost compute.
-- **Data validation**: Use `mcp__artemis-tools__snowflake_query_tool` to run targeted queries against actual data (always LIMIT 100).
-- **Error reproduction**: Use `snowflake_query_tool` to reproduce the specific error with a targeted query.
-- **Query history** (only if needed to understand when/how the error occurred):
-  ```sql
-  SELECT LEFT(query_text, 1000), error_code, error_message, warehouse_name, start_time
-  FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
-  WHERE error_code != '000000' AND warehouse_name = '<WH>'
-    AND start_time >= DATEADD(day, -1, CURRENT_TIMESTAMP())
-  ORDER BY start_time DESC LIMIT 20;
-  ```
-
-**Phase 4: Git History**
-- Recent changes to the model and related macros
-- Recent Dagster job/sensor changes
-- Identify the commit/PR that introduced the bug
-
-**Phase 5: Root Cause Summary**
-Produce:
-1. What failed (model + error type)
-2. Why it failed (technical root cause)
-3. When the bug was introduced (commit, PR, date)
-4. The fix (specific code change needed)
-
-**Phase 6: Apply Fix**
-- Edit affected files directly in `/repos/`
-- Leave changes uncommitted (Damodaran handles PR creation)
-- Focus on the minimal fix — no refactoring, no cleanup
+**Phase 1: Parse Error** — model names, error type, locate files
+**Phase 2: Dependency Analysis** — use Huntress lineage from Step 3 (don't re-trace)
+**Phase 3: Diagnostic Queries** — use Huntress for discovery, `get_snowflake_data_tool` for data validation (always LIMIT 100)
+**Phase 4: Git History** — identify the commit/PR that introduced the bug
+**Phase 5: Root Cause Summary** — what failed, why, when introduced, the fix
+**Phase 6: Apply Fix** — edit files in `/repos/`, leave uncommitted
 
 ### Step 9: Verify
 
-**Do NOT run `dbt compile` or `dbt run` — the sandbox does not have dbt configured.**
-
-Instead, verify via Snowflake and Huntress:
-- Spot-check the fix logic with a targeted query via `snowflake_query_tool` (always LIMIT 100)
-- If the fix changes column references, use Huntress to confirm the columns exist
-- If the fix changes a macro, read the macro and trace the logic manually to confirm correctness
+Verify via Snowflake and Huntress only:
+- Spot-check fix logic via `get_snowflake_data_tool` (always LIMIT 100)
+- Use Huntress to confirm columns exist if fix changes column references
+- Read and trace macro logic manually if fix changes a macro
 
 ### Step 10: Post Summary
 
-Write a fix summary to `/artifacts/output/fix_summary.md` with:
+Write to `/artifacts/output/fix_summary.md` using the appropriate template below.
+
+## Output Templates
+
+### Fix Applied
 
 ```markdown
 ## Alert Fix Summary
@@ -257,95 +161,68 @@ Write a fix summary to `/artifacts/output/fix_summary.md` with:
 **Confidence:** High / Medium / Low
 **Introduced By:** PR #<number> (if identified)
 
+<!-- MACHINE_HEADER
+{
+  "alert_type": "<compilation|runtime|test-failure|freshness|timeout|crash>",
+  "job_name": "<job_name>",
+  "root_cause": "<1-line summary>",
+  "fix_applied": true,
+  "files_changed": ["<path1>", "<path2>"],
+  "confidence": "<high|medium|low>",
+  "status": "fix_applied"
+}
+-->
+
 ## Post-Merge
 
-Post these to the thread so the engineer knows what to run after merging. Do NOT run these commands yourself.
+List the specific models that need rebuilding and in what order.
+Do NOT include dbt commands — the engineer will decide how to re-run.
 
-<Cherry-pick the specific models that need rebuilding. For each model, specify the appropriate action:>
+**Models to rebuild (in dependency order):**
+1. <model_name> (incremental — needs backfill from <date>)
+2. <downstream_model> (full refresh)
 
-**Incremental models — choose one based on the fix:**
-# Option 1: Backfill from a specific date
-dbt run -s <model_name> --vars '{"backfill_start": "<date>"}'
-# Option 2: Edit the model's lookback window to cover the affected range, then run normally
-dbt run -s <model_name>
-# Option 3: Full refresh (last resort — expensive on large tables)
-dbt run -s <model_name> --full-refresh
+**Validation query:**
+<SQL to confirm the fix worked>
+```
 
-**Non-incremental models:**
-dbt run -s <model_name>
+### No Fix Needed
 
-**Downstream models that need refresh:**
-<List each affected downstream model individually — do NOT use the + selector blindly.
-Check each downstream model's materialization and specify the right command:>
-dbt run -s <downstream_model_1> --full-refresh
-dbt run -s <downstream_model_2>
+```markdown
+## Alert Triage Summary
 
-Validation query:
-<SQL to confirm the fix worked in prod>
+**Alert:** <job_name> — <error_type>
+**Status:** No fix needed
+**Root Cause:** <explanation with evidence, e.g., "Upstream data source for Algorand has not published data since 2026-03-24. MAX(date) in ALGORAND.PROD_CORE.EZ_METRICS is 2026-03-24, 6 days behind CURRENT_DATE.">
+**Evidence:** <the MAX(date) query result or other diagnostic>
+**Expected Resolution:** <what needs to happen for data to resume>
+**Action Required:** None — monitor. If stale for >3 days, escalate to data provider.
+
+<!-- MACHINE_HEADER
+{
+  "alert_type": "upstream_staleness",
+  "job_name": "<job_name>",
+  "root_cause": "upstream data source stale",
+  "fix_applied": false,
+  "source_table": "<FQN>",
+  "max_date": "<YYYY-MM-DD>",
+  "days_behind": "<DAYS_BEHIND>",
+  "confidence": "high",
+  "status": "no_fix_needed"
+}
+-->
+
+**Validation query** (run after upstream resumes):
+SELECT MAX(date) FROM <FQN>;
+
+**Re-run:** Re-materialize the job in Dagster Cloud UI
 ```
 
 ## Investigation Principles
 
-These principles override default behavior. Violations have caused bad fixes in the past.
+These override default behavior. Violations have caused bad fixes.
 
-### Always fix at the source, never mask downstream
-
-When a test fails (not_null, recency, etc.), trace the bad data **upstream to its origin**. Do NOT add `WHERE x IS NOT NULL` filters in downstream models. Ask: "Why does this bad data exist in the first place?" and fix that.
-
-### Always verify Dagster job existence before blaming test config
-
-When recency tests fail, check whether a **Dagster job actually exists** for the failing model's asset group. Common pattern: dbt models exist and have tags, but no `define_asset_job` selects their group — the tables never get materialized.
-
-### Always check upstream job timing
-
-When creating or modifying Dagster job schedules, **trace all upstream dependencies** and verify their jobs complete before the new schedule fires.
-
-### Always check for orphaned Dagster groups
-
-The `CustomDagsterDbtTranslator.get_group_name()` assigns groups via tag first, then falls back to directory path. If no `define_asset_job` exists for a group, those assets are orphaned.
-
-## Critical Dev Rules
-
-### NEVER run entire large jobs locally
-
-For jobs with many models (e.g., `daily_ez_metrics_job` with 3000+ models), grep the stdout file for `ERROR|FAIL` lines to identify specific failing models. Investigate and fix only those.
-
-### Clone before running large incremental models in dev
-
-Large incremental models will fail without existing data. Clone first:
-```bash
-cd /repos/dbt && python dbt_scripts/clone_object_into_dev_schema.py <model_name>
-```
-
-### Use ANALYTICS_XL warehouse for large dev runs
-
-For models that normally run on large warehouses:
-```bash
-dbt run -s <model> --vars '{"snowflake_warehouse_override": "ANALYTICS_XL"}'
-```
-
-## Handling Feedback
-
-When an engineer replies with feedback on your fix:
-
-1. **Parse the feedback** — Identify what was correct, what was wrong, and any new patterns learned.
-
-2. **If the fix was wrong** — Update the fix in `/repos/dbt/` or `/repos/gokustats-back-end/` and leave changes uncommitted. The bot will update the existing PR.
-
-3. **Update the skill source file** — Edit the source at:
-   `/repos/dbt/.claude/skills/fix-data-alerts/SKILL.md`
-
-   Update the appropriate section:
-   - **New error pattern recognized** → Add a row to the relevant Solution Principles table
-   - **Fix approach worked well** → Add it as a known pattern
-   - **Fix approach failed** → Add to "What Didn't Work" anti-patterns section
-   - **New job type/category** → Add a new table under Solution Principles
-   - **Investigation shortcut** → Add to the relevant investigation phase
-
-4. **Write learning summary** — Write to `/artifacts/output/fix_summary.md`:
-   ```
-   ## Learning Applied
-   **Feedback:** <summary of engineer's feedback>
-   **Skill update:** <what was added/changed in fix_data_alerts.md>
-   **Fix update:** <what was changed in the fix, if anything>
-   ```
+- **Fix at the source, never mask downstream.** Don't add `WHERE x IS NOT NULL` — find why bad data exists.
+- **Verify Dagster job existence before blaming test config.** Models may have tags but no `define_asset_job` → never materialized.
+- **Check upstream job timing.** Trace dependencies, verify upstream completes before downstream fires.
+- **Check for orphaned Dagster groups.** `CustomDagsterDbtTranslator.get_group_name()` assigns by tag then directory. No job → orphaned.
