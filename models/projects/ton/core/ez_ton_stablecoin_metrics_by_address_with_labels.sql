@@ -8,7 +8,7 @@
         snowflake_warehouse="STABLECOIN_V2_LG_2",
         on_schema_change="append_new_columns",
         cluster_by=["date", "artemis_application_id"],
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

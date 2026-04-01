@@ -4,7 +4,7 @@
         snowflake_warehouse = 'BACKED_FINANCE',
         database="RESULTS",
         schema="EZ_METRICS_BY_DIMENSION",
-        tags=["ez_metrics", "ai_agent_enabled"],
+        tags=["ez_metrics", "ai_agent_enabled", "production"],
         group="ez_metrics",
     )
 }}

@@ -5,7 +5,7 @@
         database="common",
         schema="core",
         materialized='view',
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

@@ -10,7 +10,7 @@
         incremental_predicates = [
             "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
         ],
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

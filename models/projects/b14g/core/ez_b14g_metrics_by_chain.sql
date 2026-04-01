@@ -4,8 +4,8 @@
         snowflake_warehouse='BTC_TVL_WH',
         database="RESULTS",
         schema="EZ_METRICS_BY_DIMENSION",
-        tags=["ez_metrics", "ai_agent_enabled"],
         group="ez_metrics",
+        tags=["ez_metrics", "ai_agent_enabled", "production"],
     )
 }}
 

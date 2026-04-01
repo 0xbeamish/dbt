@@ -5,7 +5,7 @@
         database="kamino",
         schema="core",
         alias="ez_metrics_by_stablecoin",
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

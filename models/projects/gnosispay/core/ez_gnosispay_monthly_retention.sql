@@ -5,8 +5,8 @@
         database="gnosispay",
         schema="core",
         alias="ez_monthly_retention",
-        tags=["ez_metrics"],
         group="ez_metrics",
+        tags=["ez_metrics", "production"],
         enabled=false,
     )
 }}

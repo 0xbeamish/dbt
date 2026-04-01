@@ -5,8 +5,8 @@
         database="fuse",
         schema="core",
         alias="ez_metrics_by_chain",
-        tags=["ez_metrics", "ai_agent_enabled"],
         group="ez_metrics",
+        tags=["ez_metrics", "ai_agent_enabled", "production"],
     )
 }}
 

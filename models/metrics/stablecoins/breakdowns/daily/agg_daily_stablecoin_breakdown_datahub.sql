@@ -2,7 +2,7 @@
     config(
         materialized='table',
         snowflake_warehouse='STABLECOIN_DAILY',
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

@@ -4,8 +4,8 @@
         database = 'tether',
         schema = 'core',
         snowflake_warehouse = 'TETHER',
-        tags=["ez_metrics", "ai_agent_enabled"],
         group="ez_metrics",
+        tags=["ez_metrics", "ai_agent_enabled", "production"],
         alias = 'ez_metrics_by_chain'
     )
 }}

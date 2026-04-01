@@ -5,7 +5,7 @@
         database="bridge_flows",
         schema="core",
         alias="ez_agg_flows",
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 select 

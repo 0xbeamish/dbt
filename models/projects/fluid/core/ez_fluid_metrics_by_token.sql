@@ -5,7 +5,7 @@
         database="fluid",
         schema="core",
         alias="ez_metrics_by_token",
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

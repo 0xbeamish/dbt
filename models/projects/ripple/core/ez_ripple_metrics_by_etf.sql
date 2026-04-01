@@ -4,8 +4,8 @@
         database="ripple",
         schema="core",
         alias="ez_metrics_by_etf",
-        tags=["ez_metrics", "ai_agent_enabled"],
         group="ez_metrics",
+        tags=["ez_metrics", "ai_agent_enabled", "production"],
     )
 }}
 

@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/equities/financial_metrics/all/overrides/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -25,127 +25,157 @@ models:
     # =============================================================================
     dimensions:
       +group: dimensions
+      +tags: ["dimension"]
       chains:
         raw:
+          +tags: ["staging"]
           +database: RAW
           +schema: CHAINS_METADATA
           +materialized: table
         bronze:
+          +tags: ["intermediate"]
           +database: BRONZE
           +schema: CHAINS_METADATA
           +materialized: table
         silver:
+          +tags: ["intermediate"]
           +database: SILVER
           +schema: CHAINS_METADATA
           +materialized: incremental
         gold:
+          +tags: ["production"]
           +database: GOLD
           +schema: CHAINS_METADATA
           +materialized: view
       protocols:
         raw:
+          +tags: ["staging"]
           +database: RAW
           +schema: PROTOCOLS_METADATA
           +materialized: table
         bronze:
+          +tags: ["intermediate"]
           +database: BRONZE
           +schema: PROTOCOLS_METADATA
           +materialized: table
         silver:
+          +tags: ["intermediate"]
           +database: SILVER
           +schema: PROTOCOLS_METADATA
           +materialized: incremental
         gold:
+          +tags: ["production"]
           +database: GOLD
           +schema: PROTOCOLS_METADATA
           +materialized: view
       protocol_contracts:
         raw:
+          +tags: ["staging"]
           +database: RAW
           +schema: PROTOCOLS_METADATA
           +materialized: table
         bronze:
+          +tags: ["intermediate"]
           +database: BRONZE
           +schema: PROTOCOLS_METADATA
           +materialized: table
         silver:
+          +tags: ["intermediate"]
           +database: SILVER
           +schema: PROTOCOLS_METADATA
           +materialized: incremental
         gold:
+          +tags: ["production"]
           +database: GOLD
           +schema: PROTOCOLS_METADATA
           +materialized: view
       coingecko_token_contracts:
         raw:
+          +tags: ["staging"]
           +database: RAW
           +schema: COINGECKO
           +materialized: table
         bronze:
+          +tags: ["intermediate"]
           +database: BRONZE
           +schema: COINGECKO
           +materialized: table
         silver:
+          +tags: ["intermediate"]
           +database: SILVER
           +schema: COINGECKO
           +materialized: incremental
         gold:
+          +tags: ["production"]
           +database: GOLD
           +schema: COINGECKO
           +materialized: view
       coingecko_token_prices:
         raw:
+          +tags: ["staging"]
           +database: RAW
           +schema: COINGECKO
           +materialized: table
         bronze:
+          +tags: ["intermediate"]
           +database: BRONZE
           +schema: COINGECKO
           +materialized: table
         silver:
+          +tags: ["intermediate"]
           +database: SILVER
           +schema: COINGECKO
           +materialized: incremental
         gold:
+          +tags: ["production"]
           +database: GOLD
           +schema: COINGECKO
           +materialized: view
       equities:
         +database: GOLD
+        +tags: ["production"]
         +schema: EQUITIES
         +materialized: table
       address_labels:
         +enabled: false
         raw:
+          +tags: ["staging"]
           +database: RAW
           +schema: ADDRESS_LABELS
           +materialized: view
         bronze:
+          +tags: ["intermediate"]
           +database: BRONZE
           +schema: ADDRESS_LABELS
           +materialized: incremental
         silver:
+          +tags: ["intermediate"]
           +database: SILVER
           +schema: ADDRESS_LABELS
           +materialized: incremental
         gold:
+          +tags: ["production"]
           +database: GOLD
           +schema: ADDRESS_LABELS
           +materialized: incremental
       events_metadata:
         raw:
+          +tags: ["staging"]
           +database: RAW
           +schema: EVENTS_METADATA
           +materialized: view
         bronze:
+          +tags: ["intermediate"]
           +database: BRONZE
           +schema: EVENTS_METADATA
           +materialized: incremental
         silver:
+          +tags: ["intermediate"]
           +database: SILVER
           +schema: EVENTS_METADATA
           +materialized: incremental
         gold:
+          +tags: ["production"]
           +database: GOLD
           +schema: EVENTS_METADATA
           +materialized: view
@@ -158,180 +188,225 @@ models:
         # Ethereum via Flipside
         ethereum:
           +group: ethereum
+          +tags: ["ethereum"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: ETHEREUM
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: ETHEREUM
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: ETHEREUM
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: ETHEREUM
               +materialized: incremental
         # Kaia via Dune
         kaia:
           +group: kaia
+          +tags: ["kaia"]
           dune:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: KAIA
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: KAIA
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: KAIA
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: KAIA
               +materialized: incremental
         # Abstract via Goldsky
         abstract:
           +group: abstract
+          +tags: ["abstract"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: ABSTRACT
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: ABSTRACT
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: ABSTRACT
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: ABSTRACT
               +materialized: incremental
         # HyperEVM via Goldsky
         hyperevm:
           +group: hyperevm
+          +tags: ["hyperevm"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: HYPEREVM
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: HYPEREVM
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: HYPEREVM
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: HYPEREVM
               +materialized: incremental
         # Arbitrum via Flipside
         arbitrum:
           +group: arbitrum
+          +tags: ["arbitrum"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: ARBITRUM
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: ARBITRUM
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: ARBITRUM
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: ARBITRUM
               +materialized: incremental
         # Avalanche via Flipside
         avalanche:
           +group: avalanche
+          +tags: ["avalanche"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: AVALANCHE
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: AVALANCHE
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: AVALANCHE
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: AVALANCHE
               +materialized: incremental
         # BSC via Flipside
         bsc:
           +group: bsc
+          +tags: ["bsc"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: BSC
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: BSC
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: BSC
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: BSC
               +materialized: incremental
         # Polygon via Flipside
         polygon:
           +group: polygon
+          +tags: ["polygon"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: POLYGON
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: POLYGON
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: POLYGON
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: POLYGON
               +materialized: incremental
         berachain:
           +enabled: true
           +group: berachain
+          +tags: ["berachain"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: BERACHAIN
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: BERACHAIN
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: BERACHAIN
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: BERACHAIN
               +materialized: incremental
@@ -340,80 +415,100 @@ models:
         linea:
           +enabled: true
           +group: linea
+          +tags: ["linea"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: LINEA
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: LINEA
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: LINEA
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: LINEA
               +materialized: incremental
         # Soneium via Goldsky
         soneium:
           +group: soneium
+          +tags: ["soneium"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: SONEIUM
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: SONEIUM
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: SONEIUM
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: SONEIUM
               +materialized: incremental
         # Optimism via Flipside
         optimism:
           +group: optimism
+          +tags: ["optimism"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: OPTIMISM
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: OPTIMISM
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: OPTIMISM
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: OPTIMISM
               +materialized: incremental
         # Sei via Dune
         sei:
           +group: sei
+          +tags: ["sei"]
           dune:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: SEI
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: SEI
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: SEI
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: SEI
               +materialized: incremental
@@ -421,160 +516,200 @@ models:
         story:
           +enabled: false
           +group: story
+          +tags: ["story"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: STORY
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: STORY
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: STORY
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: STORY
               +materialized: incremental
         # Unichain via Goldsky
         unichain:
           +group: unichain
+          +tags: ["unichain"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: UNICHAIN
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: UNICHAIN
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: UNICHAIN
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: UNICHAIN
               +materialized: incremental
         # Ink via Goldsky
         ink:
           +group: ink
+          +tags: ["ink"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: INK
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: INK
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: INK
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: INK
               +materialized: incremental
         # Codex via Goldsky
         codex:
           +group: codex
+          +tags: ["codex"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: CODEX
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: CODEX
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: CODEX
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: CODEX
               +materialized: incremental
         # Celo via Goldsky
         celo:
           +group: celo
+          +tags: ["celo"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: CELO
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: CELO
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: CELO
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: CELO
               +materialized: incremental
         # Plasma via Goldsky
         plasma:
           +group: plasma
+          +tags: ["plasma"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: PLASMA
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: PLASMA
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: PLASMA
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: PLASMA
               +materialized: incremental
         # Plume via Goldsky
         plume:
           +group: plume
+          +tags: ["plume"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: PLUME
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: PLUME
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: PLUME
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: PLUME
               +materialized: incremental
         # Worldchain via Goldsky
         worldchain:
           +group: worldchain
+          +tags: ["worldchain"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: WORLDCHAIN
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: WORLDCHAIN
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: WORLDCHAIN
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: WORLDCHAIN
               +materialized: incremental
@@ -585,136 +720,170 @@ models:
         gnosis:
           +enabled: false
           +group: gnosis
+          +tags: ["gnosis"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: GNOSIS
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: GNOSIS
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: GNOSIS
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: GNOSIS
               +materialized: incremental
         # Monad via Dune
         monad:
           +group: monad
+          +tags: ["monad"]
           dune:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: MONAD
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: MONAD
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: MONAD
               +materialized: incremental
         # Tempo via Goldsky
         tempo:
           +group: tempo
+          +tags: ["tempo"]
           goldsky:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: TEMPO
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: TEMPO
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: TEMPO
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: TEMPO
               +materialized: incremental
         # Tron via SonarX
         tron:
           +group: tron
+          +tags: ["tron"]
           sonarx:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: TRON
               +materialized: incremental
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: TRON
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: TRON
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: TRON
               +materialized: incremental
         # Base via Flipside
         base:
           +group: base
+          +tags: ["base"]
           flipside:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: BASE
               +materialized: view
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: BASE
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: BASE
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: BASE
               +materialized: incremental
         # ZkSync Era via Dune
         zksync:
           +group: zksync
+          +tags: ["zksync"]
           dune:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: ZKSYNC
               +materialized: view
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: ZKSYNC
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: ZKSYNC
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: ZKSYNC
               +materialized: incremental
         # Sonic via Dune
         sonic:
           +group: sonic
+          +tags: ["sonic"]
           dune:
             raw:
+              +tags: ["staging"]
               +database: RAW
               +schema: SONIC
               +materialized: view
             bronze:
+              +tags: ["intermediate"]
               +database: BRONZE
               +schema: SONIC
               +materialized: incremental
             silver:
+              +tags: ["intermediate"]
               +database: SILVER
               +schema: SONIC
               +materialized: incremental
             gold:
+              +tags: ["production"]
               +database: GOLD
               +schema: SONIC
               +materialized: incremental
@@ -722,6 +891,7 @@ models:
         _all:
           +enabled: true
           +group: evm_all
+          +tags: ["production", "evm"]
           +database: GOLD
           +schema: EVM
           +materialized: incremental
@@ -731,8 +901,10 @@ models:
     # =============================================================================
     core:
       +group: core
+      +tags: ["production"]
       evm:
         +enabled: false
+        +tags: ["evm"]
         +database: GOLD
         +schema: OUTPUTS_EVM
         +materialized: incremental
@@ -742,6 +914,7 @@ models:
     # =============================================================================
     metrics:
       +group: metrics
+      +tags: ["production", "metrics"]
       stablecoins:
         +enabled: false
         +database: CORE
@@ -753,6 +926,7 @@ models:
     # =============================================================================
     registries:
       +group: registry
+      +tags: ["intermediate"]
       +database: CORE
       +schema: REGISTRY
       +materialized: incremental
@@ -763,6 +937,7 @@ models:
     # DISABLED: Depends on unified EVM models (disabled until P0 override column migration)
     observability:
       +group: observability
+      +tags: ["intermediate"]
       +enabled: false
       tables:
         +database: CORE
@@ -777,18 +952,21 @@ models:
     # EQUITIES - Financial data for public companies
     # =============================================================================
     equities:
-      +group: nextgen_equities
+      +tags: ["equities"]
       financial_metrics:
         capiq:
           silver:
+            +tags: ["intermediate"]
             +database: SILVER
             +schema: CAPIQ
             +materialized: incremental
           gold:
+            +tags: ["production"]
             +database: GOLD
             +schema: CAPIQ
             +materialized: view
         all:
+          +tags: ["production"]
           +database: GOLD
           +schema: EQUITIES
           +materialized: table
@@ -800,43 +978,51 @@ models:
       estimates:
         capiq:
           silver:
+            +tags: ["intermediate"]
             +database: SILVER
             +schema: CAPIQ
             +materialized: incremental
           gold:
+            +tags: ["production"]
             +database: GOLD
             +schema: CAPIQ
             +materialized: view
       narratives:
         capiq:
           silver:
+            +tags: ["intermediate"]
             +database: SILVER
             +schema: CAPIQ
             +materialized: incremental
           gold:
+            +tags: ["production"]
             +database: GOLD
             +schema: CAPIQ
             +materialized: view
         cybersyn:
           silver:
+            +tags: ["intermediate"]
             +database: SILVER
             +schema: CYBERSYN
             +materialized: incremental
           gold:
+            +tags: ["production"]
             +database: GOLD
             +schema: CYBERSYN
             +materialized: view
         all:
+          +tags: ["production"]
           +database: GOLD
           +schema: EQUITIES
           +materialized: incremental
       price_data:
-        +group: nextgen_equities_pricing
         massive:
+          +tags: ["production"]
           +database: GOLD
           +schema: EQUITIES
           +materialized: table
           gold:
+            +tags: ["production"]
             +database: GOLD
             +schema: EQUITIES
             +materialized: table

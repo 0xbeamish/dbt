@@ -6,7 +6,7 @@
         database="mantle",
         schema="core",
         alias="ez_metrics_by_contract_v2",
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

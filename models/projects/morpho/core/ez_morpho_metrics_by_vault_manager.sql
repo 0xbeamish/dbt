@@ -5,8 +5,8 @@
         database="MORPHO",
         schema="core",
         alias="ez_metrics_by_vault_manager",
-        tags=["ez_metrics"],
         group="ez_metrics",
+        tags=["ez_metrics", "production"]
     )
 }}
 

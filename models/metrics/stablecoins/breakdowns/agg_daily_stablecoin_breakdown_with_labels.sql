@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="unique_id", snowflake_warehouse="STABLECOIN_V2_LG", tags=["ai_agent_enabled"]) }}
+{{ config(materialized="incremental", unique_key="unique_id", snowflake_warehouse="STABLECOIN_V2_LG", tags=["ai_agent_enabled", "production"]) }}
 {% set list_stablecoin_address = var('list_stablecoin_address', []) %}
 select
     date,

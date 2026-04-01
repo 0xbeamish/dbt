@@ -5,8 +5,8 @@
         database="pyusd",
         schema="core",
         alias="ez_metrics",
-        tags=["realtime", "ai_agent_enabled"],
         group="realtime",
+        tags=["realtime", "ai_agent_enabled", "production"],
     )
 }}
 

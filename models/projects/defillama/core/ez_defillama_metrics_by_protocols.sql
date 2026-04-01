@@ -5,8 +5,8 @@
         database="defillama",
         schema="core",
         alias="ez_defillama_metrics_by_protocols",
-        tags=["ez_metrics", "ai_agent_enabled"],
         group="ez_metrics",
+        tags=["ez_metrics", "ai_agent_enabled", "production"],
     )
 }}
 

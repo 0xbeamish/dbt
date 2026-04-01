@@ -6,7 +6,7 @@
         schema="core",
         alias="ez_metrics_by_user_category",
         snowflake_warehouse="TRON_LG",
-        tags=["ai_agent_enabled"]
+        tags=["ai_agent_enabled", "production"]
     )
 }}
 

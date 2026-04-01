@@ -46,11 +46,13 @@ models:
     +schema: "elementary"
   artemis_dbt:
     metrics:
+      +tags: ["production", "metrics"]
       contracts:
         +snowflake_warehouse: "DAILY_L1"
       defillama:
         +snowflake_warehouse: "DAILY_DEFILLAMA"
     bam_models:
+      +tags: ["production"]
       +snowflake_warehouse: "DAILY_BAM"
     staging:
       acala:

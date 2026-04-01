@@ -154,5 +154,5 @@ Understanding the routing helps write better guides:
 
 ## Cross-Skill Notes
 
-- Use `/enrich-model-meta` to tag models with `meta.domain` and per-table `query_guidance` — guides only route when entities have domain annotations
-- Bulk domain tagging: `/enrich-model-meta models/projects/x402/ --domain agentic-payments`
+- Use `/enrich-model-metadata` to tag models with `meta.domain` and per-table `query_guidance` — guides only route when entities have domain annotations
+- Bulk domain tagging: `/enrich-model-metadata models/projects/x402/ --domain agentic-payments`

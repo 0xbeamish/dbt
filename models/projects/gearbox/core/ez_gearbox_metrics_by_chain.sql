@@ -4,8 +4,8 @@
         snowflake_warehouse='GEARBOX',
         database='RESULTS',
         schema='EZ_METRICS_BY_DIMENSION',
-        tags=['ez_metrics'],
         group="ez_metrics",
+        tags=['ez_metrics', 'production']
     )
 }}
 

@@ -5,8 +5,8 @@
         database="hyperliquid",
         schema="core",
         alias="ez_metrics_by_token_type",
-        tags=["ez_metrics", "ai_agent_enabled"],
         group="ez_metrics",
+        tags=["ez_metrics", "ai_agent_enabled", "production"],
     )
 }}
 
