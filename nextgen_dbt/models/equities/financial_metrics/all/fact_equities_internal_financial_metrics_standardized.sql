@@ -158,10 +158,19 @@ majority_units as (
         partition by ticker, _label
         order by count(*) desc
     ) = 1
+),
+
+{# ── Canonical unit from dim_equity_metrics (highest priority, from metric_units pipeline) ── #}
+dim_metric_units as (
+    select distinct metric_key, unit as dim_unit
+    from {{ ref('dim_equity_metrics') }}
+    where unit is not null
+      and ticker is null
 )
 
 /* ── Final SELECT ──
-   Applies unit heuristic, company enrichment, and filters junk data. */
+   Applies unit heuristic, company enrichment, and filters junk data.
+   Unit priority: dim_equity_metrics > EDGAR majority > overall majority > original. */
 select
     d.unique_id,
     d.accession_number,
@@ -178,7 +187,7 @@ select
     d._artemis_metric as artemis_metric,
     d._label as label,
     d.value,
-    coalesce(eu.edgar_unit, mu.majority_unit, d.unit) as unit,
+    dmu.dim_unit as unit,
     d.statement_type,
     d.statement_description,
     d.presentation_order,
@@ -208,6 +217,8 @@ left join edgar_units eu
 left join majority_units mu
     on d.ticker = mu.ticker
     and d._label = mu._label
+left join dim_metric_units dmu
+    on d._artemis_metric = dmu.metric_key
 where d._artemis_rn = 1
 {# Junk data filter: exclude quarterly metrics with annual-length dates
    when the fiscal year has very few quarterly metrics. #}

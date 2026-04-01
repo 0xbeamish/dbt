@@ -221,6 +221,14 @@ combined as (
     select * from base_enriched
     union all
     select * from override_net_new
+),
+
+{# ── Canonical units from dim_equity_metrics (re-applied here because
+     post_temporal gap-fill rows don't pass through the standardized layer's
+     dim_equity_metrics unit join, so they may have null units) ── #}
+dim_metric_units as (
+    select distinct metric_key, unit as dim_unit
+    from {{ ref('dim_equity_metrics') }}
 )
 
 select
@@ -239,7 +247,7 @@ select
     combined.artemis_metric,
     combined.label,
     combined.value,
-    combined.unit,
+    coalesce(combined.unit, dmu.dim_unit) as unit,
     combined.statement_type,
     combined.statement_description,
     combined.presentation_order,
@@ -269,5 +277,7 @@ select
         else 'actual'
     end as value_type
 from combined
+left join dim_metric_units dmu
+    on combined.artemis_metric = dmu.metric_key
 left join ticker_ranges tr
     on combined.ticker = tr.ticker

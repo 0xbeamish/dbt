@@ -76,3 +76,9 @@ sources:
     schema: EQUITIES_METRIC_PRIORITIES
     tables:
       - name: EQUITIES_METRIC_PRIORITIES
+  - name: DLT_METRIC_UNITS
+    description: "Canonical metric units from the Modal pipeline"
+    database: DLT_LANDING
+    schema: EQUITIES_METRIC_UNITS
+    tables:
+      - name: EQUITIES_METRIC_UNITS
