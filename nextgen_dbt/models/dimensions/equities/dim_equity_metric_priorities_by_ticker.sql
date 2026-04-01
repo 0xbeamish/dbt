@@ -27,6 +27,7 @@ with raw as (
     from {{ source('DLT_METRIC_PRIORITIES', 'EQUITIES_METRIC_PRIORITIES') }}
     where ticker is not null
       and artemis_metric is not null
+    qualify _dlt_load_id = max(_dlt_load_id) over (partition by ticker)
 )
 
 select
@@ -39,7 +40,3 @@ select
     r.artemis_metric,
     r.priority
 from raw r
-qualify row_number() over (
-    partition by r.ticker, r.artemis_metric
-    order by r._dlt_load_id desc
-) = 1

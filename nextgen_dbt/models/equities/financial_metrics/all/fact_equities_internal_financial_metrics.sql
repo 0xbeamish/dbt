@@ -43,7 +43,7 @@ dim_companies as (
     where price_only is null
 ),
 
-{# ── QA corrections from latest DLT load ── #}
+{# ── QA corrections from latest DLT load per ticker ── #}
 qa_raw as (
     select
         ticker,
@@ -53,12 +53,9 @@ qa_raw as (
         try_cast(actual_fixed_value as number(38, 10)) as fixed_value,
         _dlt_load_id
     from {{ source('DLT_QA_CORRECTIONS', 'EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS') }}
-    where _dlt_load_id = (
-        select max(_dlt_load_id)
-        from {{ source('DLT_QA_CORRECTIONS', 'EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS') }}
-    )
-    and actual_fixed_value is not null
-    and try_cast(actual_fixed_value as number(38, 10)) is not null
+    where actual_fixed_value is not null
+      and try_cast(actual_fixed_value as number(38, 10)) is not null
+    qualify _dlt_load_id = max(_dlt_load_id) over (partition by ticker)
 ),
 
 {# ── Dedup QA corrections: one per (ticker, fy, fp, metric), most recent wins ── #}

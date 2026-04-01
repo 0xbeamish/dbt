@@ -38,16 +38,13 @@ dim_companies as (
     where price_only is null
 ),
 
-{# ── Fill results from latest DLT load ── #}
+{# ── Fill results from latest DLT load per ticker ── #}
 fill_raw as (
     select *
     from {{ source('DLT_FILL_RESULTS', 'EQUITIES_FINANCIAL_DATA_FILL_RESULTS') }}
-    where _dlt_load_id = (
-        select max(_dlt_load_id)
-        from {{ source('DLT_FILL_RESULTS', 'EQUITIES_FINANCIAL_DATA_FILL_RESULTS') }}
-    )
-    and found_value <> 'NULL'
-    and try_cast(found_value as number(38, 10)) is not null
+    where found_value <> 'NULL'
+      and try_cast(found_value as number(38, 10)) is not null
+    qualify _dlt_load_id = max(_dlt_load_id) over (partition by ticker)
 ),
 
 {# ── Clean source values and assign priority ── #}
