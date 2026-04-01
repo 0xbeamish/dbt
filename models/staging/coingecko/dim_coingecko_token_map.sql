@@ -30,7 +30,7 @@ with
             and address <> '' and chain is not null
             and decimals is not null
         )
-        union 
+        union
         select
             null as json
             , coingecko_token_id
@@ -40,6 +40,16 @@ with
             , decimals
             , 2 as priority
         from {{ ref("manually_added_tokens_seed") }}
+        union
+        select
+            null as json
+            , coingecko_token_id
+            , symbol
+            , chain
+            , contract_address as address
+            , decimals
+            , 0 as priority
+        from {{ ref("coingecko_token_corrections_seed") }}
     )
     , stellar_adjusted as (
         select
