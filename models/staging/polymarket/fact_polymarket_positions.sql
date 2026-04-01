@@ -2,8 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="POLYMARKET",
-        unique_key=["date", "address", "token_id"],
-        incremental_strategy="merge"
+        unique_key="date",
+        incremental_strategy="delete+insert"
     )
 }}
 
@@ -119,6 +119,9 @@ date_spine AS (
     FROM {{ ref("dim_date_spine") }}
     WHERE date >= '2024-01-01'
       AND date < CURRENT_DATE()
+    {% if is_incremental() %}
+      AND date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
 ),
 
 forward_filled AS (

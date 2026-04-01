@@ -2,8 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="POLYMARKET",
-        unique_key="transfer_id",
-        incremental_strategy="merge"
+        unique_key="date",
+        incremental_strategy="delete+insert"
     )
 }}
 
@@ -11,6 +11,9 @@ WITH date_spine AS (
     SELECT date
     FROM {{ ref("dim_date_spine") }}
     WHERE date >= '2024-01-01' AND date < to_date(sysdate())
+    {% if is_incremental() %}
+    AND date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
 ),
 
 ctf_events AS (
@@ -21,11 +24,11 @@ ctf_events AS (
         event_name,
         decoded_log
     FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
-    WHERE LOWER(contract_address) = LOWER('0x4D97DCd97eC945f40cF65F87097ACe5EA0476045')
+    WHERE contract_address = '0x4d97dcd97ec945f40cf65f87097ace5ea0476045'
     AND event_name IN ('TransferSingle', 'TransferBatch')
     AND block_timestamp >= '2024-01-01'
     {% if is_incremental() %}
-    AND DATE(block_timestamp) >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    AND block_timestamp >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
     {% endif %}
 ),
 
