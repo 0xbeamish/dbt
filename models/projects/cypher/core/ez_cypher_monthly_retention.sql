@@ -1,10 +1,12 @@
+-- Monthly cohort retention analysis for Cypher card users.
+-- Groups users by their first active month, then tracks what fraction return in subsequent months.
+-- retention_ratio is a 0-1 decimal (e.g. 0.45 = 45% retained).
 {{
     config(
         materialized="table",
         snowflake_warehouse="CYPHER",
-        database="CYPHER",
-        schema="core",
-        alias="ez_monthly_retention",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
 }}
 

@@ -1,10 +1,11 @@
+-- Overall daily metrics for Cypher card protocol (all chains/tokens combined).
+-- Metrics: dau, txns, transfer_volume. Sourced from agg_cypher_daily_metrics.
 {{
     config(
         materialized="incremental",
         snowflake_warehouse="CYPHER",
-        database="CYPHER",
-        schema="core",
-        alias="ez_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
@@ -18,29 +19,32 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
-with cypher_transfers as (
+with cypher_metrics as (
     select
-        date::date as date,
+        date,
+        sum(dau) as dau,
+        sum(txns) as txns,
         sum(transfer_volume) as transfer_volume
-    from {{ ref("fact_cypher_transfers") }}
+    from {{ ref("agg_cypher_daily_metrics") }}
     group by 1
 ),
 
 date_spine as (
     {{ custom_date_spine(ctes_list=[
-            'cypher_transfers'
+            'cypher_metrics'
         ]
     ) }}
 )
 
 select
     date_spine.date,
-    cypher_transfers.transfer_volume,
-    -- timestamp columns
+    cypher_metrics.dau,
+    cypher_metrics.txns,
+    cypher_metrics.transfer_volume,
     sysdate() as created_on,
     sysdate() as modified_on
 from date_spine
-left join cypher_transfers using (date)
+left join cypher_metrics using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
