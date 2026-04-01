@@ -27,3 +27,4 @@ tron,evm,eip155,728126428,eip155:728126428,TRX,6,layer-1,smart-contracts,tron,,T
 base,evm,eip155,8453,eip155:8453,ETH,18,layer-2,smart-contracts,ethereum,30,ETH,18,ethereum,1,op-stack,ethereum,Base,https://basescan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,
 zksync,evm,eip155,324,eip155:324,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,zkSync Era,https://era.zksync.network,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,
 sonic,evm,eip155,146,eip155:146,S,18,layer-1,smart-contracts,sonic-3,,S,18,sonic-3,,,,Sonic,https://sonicscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,
+provenance,cosmos,cosmos,pio-mainnet-1,cosmos:pio-mainnet-1,HASH,9,layer-1,smart-contracts,provenance-blockchain,,HASH,9,provenance-blockchain,,,,Provenance,https://explorer.provenance.io,FALSE,FALSE,FALSE,FALSE,TRUE,claude_migration,

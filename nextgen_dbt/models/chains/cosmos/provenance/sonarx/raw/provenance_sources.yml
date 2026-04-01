@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: SONARX_PROVENANCE
+    database: SONARX_PROVENANCE
+    schema: PROVENANCE_SHARE
+    description: "SonarX data share for Provenance blockchain (Cosmos SDK)"
+    tables:
+      - name: BLOCKS
+      - name: TRANSACTIONS
+      - name: EVENTS
+      - name: PRICED_TRANSFERS

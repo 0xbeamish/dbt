@@ -725,6 +725,37 @@ models:
           +database: GOLD
           +schema: EVM
           +materialized: incremental
+      # =========================================================================
+      # COSMOS CHAINS
+      # =========================================================================
+      cosmos:
+        # Provenance via SonarX
+        provenance:
+          +group: provenance
+          sonarx:
+            raw:
+              +database: RAW
+              +schema: PROVENANCE
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: PROVENANCE
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: PROVENANCE
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: PROVENANCE
+              +materialized: incremental
+        # Unified Cosmos fact tables (UNION ALL across chains)
+        _all:
+          +enabled: true
+          +group: cosmos_all
+          +database: GOLD
+          +schema: COSMOS
+          +materialized: incremental
 
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
@@ -849,6 +880,10 @@ vars:
   # Only run chains: When non-empty, restricts unified EVM runs to ONLY these chains.
   # All other enabled chains are excluded entirely. Default [] = all enabled chains.
   only_run_chains: []
+  # Cosmos chain controls (mirrors EVM pattern)
+  fully_backfill_cosmos_chains: []
+  only_run_cosmos_chains: []
+  allow_full_refresh_cosmos_unified: false
 
   # Legacy comparison tests - disabled by default
   # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'

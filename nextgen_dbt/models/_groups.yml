@@ -170,3 +170,15 @@ groups:
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz
+
+  # =========================================================================
+  # COSMOS CHAINS
+  # =========================================================================
+  - name: provenance
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: cosmos_all
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
