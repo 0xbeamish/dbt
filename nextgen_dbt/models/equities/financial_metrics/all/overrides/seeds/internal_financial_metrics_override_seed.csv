@@ -1,3 +1,4 @@
 ticker,fiscal_year,fiscal_period,artemis_metric,value,unit
 HOOD,2021,Q2,adjusted_operating_expenses_brokerage_and_transaction_non_gaap,30000000,currency
 HOOD,2021,Q1,adjusted_operating_expenses_brokerage_and_transaction_non_gaap,30000001,currency
+FIGR,2025,Q4,basic_shares_outstanding,216378454,share
