@@ -6,7 +6,7 @@
         materialized="incremental",
         snowflake_warehouse="CYPHER",
         incremental_strategy="merge",
-        unique_key=["tx_hash", "index"],
+        unique_key=["tx_hash", "index", "token"],
     )
 }}
 
@@ -15,6 +15,7 @@ select
     index,
     date,
     from_address::variant as from_address,
+    to_address,
     'arbitrum' as chain,
     symbol as token,
     transfer_volume

@@ -1,6 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="delete+insert",
+        unique_key=["date", "symbol"],
+        on_schema_change="append_new_columns",
         snowflake_warehouse="BACKED_FINANCE",
     )
 }}
@@ -27,4 +30,7 @@ WHERE b.amount > 0
       'S7vYFFWH6BjJyEsdrPQpqpYTqLTrPRK6KW3VwsJuRaS',
       'HmMxmEjTbpGqgDsCCmgNfQKCbeH6QcGe1xKn9UXqXFqk'
   )
+  {% if is_incremental() %}
+    AND b.balance_date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+  {% endif %}
 GROUP BY 1, 2

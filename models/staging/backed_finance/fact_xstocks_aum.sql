@@ -1,6 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="delete+insert",
+        unique_key=["date", "chain", "symbol"],
+        on_schema_change="append_new_columns",
         snowflake_warehouse="BACKED_FINANCE",
     )
 }}
@@ -39,6 +42,9 @@ WITH equity_prices AS (
           'S7vYFFWH6BjJyEsdrPQpqpYTqLTrPRK6KW3VwsJuRaS',
           'HmMxmEjTbpGqgDsCCmgNfQKCbeH6QcGe1xKn9UXqXFqk'
       )
+    {% if is_incremental() %}
+      AND b.balance_date >= (SELECT DATEADD('day', -5, MAX(date)) FROM {{ this }} WHERE chain = 'solana')
+    {% endif %}
     GROUP BY 1, 2
 )
 
@@ -116,6 +122,9 @@ WITH equity_prices AS (
         ON s.date = p.date
         AND LEFT(s.symbol, LENGTH(s.symbol) - 1) = p.ticker
     WHERE s.supply_native > 0
+    {% if is_incremental() %}
+      AND s.date >= (SELECT DATEADD('day', -5, MAX(date)) FROM {{ this }} WHERE chain = 'ethereum')
+    {% endif %}
 )
 
 {# ── Combined SVM + EVM ── #}
@@ -139,14 +148,22 @@ WITH equity_prices AS (
     FROM combined
 )
 
-SELECT
-    date
-    , chain
-    , symbol
-    , price
-    , supply_native
-    , supply_native - LAG(supply_native) OVER (PARTITION BY chain, symbol ORDER BY date) AS supply_native_net_change
-    , ROUND(supply_native * price, 2) AS aum
-    , ROUND(supply_native * price, 2) - LAG(ROUND(supply_native * price, 2)) OVER (PARTITION BY chain, symbol ORDER BY date) AS aum_net_change
-FROM with_filled_price
-WHERE price IS NOT NULL
+, final AS (
+    SELECT
+        date
+        , chain
+        , symbol
+        , price
+        , supply_native
+        , supply_native - LAG(supply_native) OVER (PARTITION BY chain, symbol ORDER BY date) AS supply_native_net_change
+        , ROUND(supply_native * price, 2) AS aum
+        , ROUND(supply_native * price, 2) - LAG(ROUND(supply_native * price, 2)) OVER (PARTITION BY chain, symbol ORDER BY date) AS aum_net_change
+    FROM with_filled_price
+    WHERE price IS NOT NULL
+)
+
+SELECT *
+FROM final
+{% if is_incremental() %}
+WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+{% endif %}

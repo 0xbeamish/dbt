@@ -1,6 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="delete+insert",
+        unique_key=["date", "label", "symbol"],
+        on_schema_change="append_new_columns",
         snowflake_warehouse="BACKED_FINANCE",
     )
 }}
@@ -19,6 +22,9 @@ WITH labeled_wallets AS (
 , equity_prices AS (
     SELECT date, ticker, MAX(close) AS price
     FROM GOLD.EQUITIES.GOLD_EQUITIES_PRICE_HISTORICAL_DATA
+    {% if is_incremental() %}
+    WHERE date >= (SELECT DATEADD('day', -7, MAX(date)) FROM {{ this }})
+    {% endif %}
     GROUP BY date, ticker
 )
 
@@ -35,6 +41,9 @@ WITH labeled_wallets AS (
     INNER JOIN labeled_wallets lw
         ON b.owner = lw.address
     WHERE b.amount > 0
+    {% if is_incremental() %}
+      AND b.balance_date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
     GROUP BY 1, 2, 3, 4
 )
 

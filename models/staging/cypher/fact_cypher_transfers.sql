@@ -5,7 +5,7 @@
         materialized="incremental",
         snowflake_warehouse="CYPHER",
         incremental_strategy="merge",
-        unique_key=["tx_hash", "index", "chain"],
+        unique_key=["tx_hash", "index", "chain", "token", "from_address", "to_address", "transfer_seq"],
     )
 }}
 

@@ -6,7 +6,7 @@
         materialized="incremental",
         snowflake_warehouse="CYPHER",
         incremental_strategy="merge",
-        unique_key=["tx_hash", "index"],
+        unique_key=["tx_hash", "index", "token", "from_address", "to_address", "transfer_seq"],
     )
 }}
 
@@ -15,9 +15,14 @@ select
     index,
     date,
     from_address,
+    to_address,
     'solana' as chain,
     symbol as token,
-    transfer_volume
+    transfer_volume,
+    row_number() over (
+        partition by tx_hash, symbol, from_address, to_address
+        order by index, transfer_volume
+    ) as transfer_seq
 from {{ ref("fact_solana_stablecoin_transfers") }}
 where
     (
