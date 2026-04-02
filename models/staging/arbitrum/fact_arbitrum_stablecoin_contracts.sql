@@ -32,5 +32,7 @@ from
             ('JTRSY', '0x8c213ee79581Ff4984583C6a801e5263418C4b86', 6, 'janus-henderson-anemoy-treasury-fund', 0),
             ('reUSD', '0x76ce01f0ef25aa66cc5f1e546a005e4a63b25609', 18, 're-protocol-reusd', 0),
             ('SBC', '0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798', 18, 'stable-coin-2', 0),
-            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0)
+            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0),
+            ('PGOLD', '0x3e76bb02286bfeaa89dd35f11253f2cbce634f91', 18, 'pleasing-gold', 0),
+            ('XAUT0', '0x40461291347e1eCbb09499F3371d3f17f10d7159', 6, 'tether-gold', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

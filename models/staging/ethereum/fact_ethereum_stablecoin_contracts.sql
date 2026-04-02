@@ -89,5 +89,8 @@ from
             ('SBC', '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16', 18, 'stable-coin-2', 0),
             ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0),
             ('FIDD', '0x7c135549504245b5eae64fc0e99fa5ebabb8e35d', 18, 'fidelity-digital-dollar', 0),
-            ('USAT', '0x07041776f5007aca2a54844f50503a18a72a8b68', 6, 'usa', 0)
+            ('USAT', '0x07041776f5007aca2a54844f50503a18a72a8b68', 6, 'usa', 0),
+            ('XAUM', '0x2103e845c5e135493bb6c2a4f0b8651956ea8682', 18, 'matrixdock-gold', 0),
+            ('PAXG', '0x45804880De22913dAFE09f4980848ECE6EcbAf78', 18, 'pax-gold', 0),
+            ('XAUt', '0x68749665FF8D2d112Fa859AA293F07A622782F38', 6, 'tether-gold', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

@@ -21,5 +21,6 @@ from
             ('BENJI', '0x408a634b8a8f0de729b48574a3a7ec3fe820b00a', 18, 'franklin-templeton-benji', 0), 
             ('OUSG', '0xbA11C5effA33c4D6F8f593CFA394241CfE925811', 18, 'ousg', 0),
             ('SBC', '0xfdcc3dd6671eab0709a4c0f3f53de9a333d80798', 18, 'stable-coin-2', 0),
-            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0)
+            ('USDGLO', '0x4f604735c1cf31399c6e711d5962b2b3e0225ad3', 18, 'glo-dollar', 0),
+            ('XAUT0', '0xF1815bd50389c46847f0Bda824eC8da914045D14', 6, 'tether-gold', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

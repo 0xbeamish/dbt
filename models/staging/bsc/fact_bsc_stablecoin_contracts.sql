@@ -28,5 +28,6 @@ from
             ('VBILL', '0x14d72634328C4D03bBA184A48081Df65F1911279', 6, 'vaneck-treasury-fund', 0),
             ('DUSD', '0xaf44a1e76f56ee12adbb7ba8acd3cbd474888122', 6, 're-protocol-reusd', 0),
             ('USDoN', '0x1f8955e640cbd9abc3c3bb408c9e2e1f5f20dfe6', 18, 'ondo-u-s-dollar-token', 0),
-            ('USDFALCON', '0xb3b02e4a9fb2bd28cc2ff97b0ab3f6b3ec1ee9d2', 18, 'falcon-finance', 0)
+            ('USDFALCON', '0xb3b02e4a9fb2bd28cc2ff97b0ab3f6b3ec1ee9d2', 18, 'falcon-finance', 0),
+            ('XAUt', '0x21cAef8A43163Eea865baeE23b9C2E327696A3bf', 6, 'tether-gold', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

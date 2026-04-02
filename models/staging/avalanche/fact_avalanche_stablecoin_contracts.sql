@@ -27,5 +27,6 @@ from
             ('reUSD', '0x180af87b47bf272b2df59dccf2d76a6eafa625bf', 18, 're-protocol-reusd', 0),
             ('avUSD', '0x24de8771bc5ddb3362db529fc3358f2df3a0e346', 18, 'avant-usd', 0),
             ('XSGD', '0xb2f85b7ab3c2b6f62df06de6ae7d09c010a5096e', 6, 'xsgd', 0),
-            ('SBC', '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16', 18, 'stable-coin-2', 0)
+            ('SBC', '0xf9fb20b8e097904f0ab7d12e9dbee88f2dcd0f16', 18, 'stable-coin-2', 0),
+            ('XAUT0', '0x2775d5105276781B4b85bA6eA6a6653bEeD1dd32', 6, 'tether-gold', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

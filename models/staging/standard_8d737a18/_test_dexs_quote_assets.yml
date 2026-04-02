@@ -41,7 +41,7 @@ models:
               config:
                 where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
           - accepted_values:
-              values: ['USDT', 'Quote assets for USDT', 'USDC', 'WBTC', 'WETH', 'SOL', 'Other stablecoins', 'Other crypto']
+              values: ['USDT', 'Quote assets for USDT', 'USDC', 'WBTC', 'WETH', 'SOL', 'Gold', 'Other stablecoins', 'Other crypto']
               config:
                 where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: QUOTE_VOLUME_USD

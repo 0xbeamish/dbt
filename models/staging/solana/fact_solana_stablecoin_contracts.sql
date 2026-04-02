@@ -45,5 +45,6 @@ from
             ('USDu', '9ckR7pPPvyPadACDTzLwK2ZAEeUJ3qGSnzPs8bVaHrSy', 6, 'uusdu', 0),
             ('KZTE', '7FpVvhn3wgd959qvJymnRSHT4XE48P4mfqm5KoFkVKFD', 6, 'placeholder-kzte', 0),
             ('AUDD', 'AUDDttiEpCydTm7joUMbYddm72jAWXZnCpPZtDoxqBSw', 6, 'novatti-australian-digital-dollar', 0),
-            ('cfUSD', '9Qh5igeYVb9ZC6s6BfNaffycTiNTqv9KhL432LdqyT4Y', 9, 'placeholder-cfusd', 0)
+            ('cfUSD', '9Qh5igeYVb9ZC6s6BfNaffycTiNTqv9KhL432LdqyT4Y', 9, 'placeholder-cfusd', 0),
+            ('XAUT0', 'AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P', 6, 'tether-gold', 0)
     ) as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)

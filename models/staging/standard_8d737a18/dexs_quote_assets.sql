@@ -21,6 +21,7 @@ SELECT
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
       WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      WHEN symbol_in IN ('XAUt', 'XAUT0', 'PAXG', 'XAUM', 'PGOLD') then 'Gold'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -54,6 +55,7 @@ SELECT
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
       WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      WHEN symbol_in IN ('XAUt', 'XAUT0', 'PAXG', 'XAUM', 'PGOLD') then 'Gold'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -85,6 +87,7 @@ SELECT
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
       WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      WHEN symbol_in IN ('XAUt', 'XAUT0', 'PAXG', 'XAUM', 'PGOLD') then 'Gold'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -118,6 +121,7 @@ SELECT
       WHEN symbol_in IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN symbol_in IN ('WETH', 'ETH') then 'WETH'
       WHEN symbol_in IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      WHEN symbol_in IN ('XAUt', 'XAUT0', 'PAXG', 'XAUM', 'PGOLD') then 'Gold'
       when symbol_in in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -149,6 +153,7 @@ SELECT
       WHEN swap_from_symbol IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN swap_from_symbol IN ('WETH', 'ETH') then 'WETH'
       WHEN swap_from_symbol IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      WHEN swap_from_symbol IN ('XAUt', 'XAUT0', 'PAXG', 'XAUM', 'PGOLD') then 'Gold'
       when swap_from_symbol in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -175,6 +180,7 @@ SELECT
       WHEN upper(swap_from_symbol) IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN upper(swap_from_symbol) IN ('WETH', 'ETH') then 'WETH'
       WHEN upper(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      WHEN upper(swap_from_symbol) IN ('XAUT', 'XAUT0', 'PAXG', 'XAUM', 'PGOLD') then 'Gold'
       when upper(swap_from_symbol) in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,
@@ -201,6 +207,7 @@ SELECT
       WHEN upper(swap_from_symbol) IN ('WBTC', 'BTC', 'cbBTC') then 'WBTC'
       WHEN upper(swap_from_symbol) IN ('WETH', 'ETH') then 'WETH'
       WHEN upper(swap_from_symbol) IN ('SOL', 'WSOL', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL') then 'SOL'
+      WHEN upper(swap_from_symbol) IN ('XAUT', 'XAUT0', 'PAXG', 'XAUM', 'PGOLD') then 'Gold'
       when upper(swap_from_symbol) in ('USDe', 'USDS', 'DAI', 'FDUSD', 'BUIDL', 'USDTB', 'USD0', 'PYUSD', 'sUSD', 'USDY') then 'Other stablecoins'
       ELSE 'Other crypto'
     END as quote_asset,

@@ -9,6 +9,7 @@ from (
         ('feUSD', '0x02c6a2fA58cC01A18B8D9E00eA48d65E4dF26c70', 18, 'felix-feusd', 0),
         ('USDe', '0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34', 18, 'ethena-usde', 0),
         ('USDXL', '0xca79db4B49f608eF54a5CB813FbEd3a6387bC645', 18, 'last-usd', 0),
-        ('USDHL', '0xb50A96253aBDF803D85efcDce07Ad8becBc52BD5', 6, 'hyper-usd', 0)
+        ('USDHL', '0xb50A96253aBDF803D85efcDce07Ad8becBc52BD5', 6, 'hyper-usd', 0),
+        ('XAUT0', '0xf4d9235269a96aadafc9adae454a0618ebe37949', 6, 'tether-gold', 0)
     as results(symbol, contract_address, num_decimals, coingecko_id, initial_supply)
 )
