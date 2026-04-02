@@ -23,6 +23,7 @@ These approaches have caused bad fixes in the past. **Do NOT use them:**
 - **Adjusting test thresholds** without understanding why the threshold is being hit.
 - **Disabling tests** to make alerts stop. Fix the underlying data issue.
 - **Guessing Snowflake FQNs** — always use Huntress to resolve actual table locations before writing any query.
+- **Giving up after one tool error.** A single "Entity not found" or empty result means you used the wrong identifier or tool — not that the investigation is impossible. Try a different approach.
 
 ## Fail-Fast Rules
 
@@ -70,6 +71,8 @@ If it fails, **stop**: "Cannot Investigate — Snowflake unreachable."
 If fast-path doesn't match → full procedure below.
 
 ### Step 1: Parse Alert Context
+
+**Important:** The **job name** (e.g., `daily_backed_finance_job`) is NOT the same as a model/entity name. Huntress entity tools (`get_dagster_runs`, `get_entity_details`, `get_lineage`) require a table name, FQN, or dbt unique_id — not a job name. Extract model names from the stdout file or `get_run_details` before calling entity tools.
 
 Extract: job name, error type, failed model(s), error message.
 
@@ -226,3 +229,9 @@ These override default behavior. Violations have caused bad fixes.
 - **Verify Dagster job existence before blaming test config.** Models may have tags but no `define_asset_job` → never materialized.
 - **Check upstream job timing.** Trace dependencies, verify upstream completes before downstream fires.
 - **Check for orphaned Dagster groups.** `CustomDagsterDbtTranslator.get_group_name()` assigns by tag then directory. No job → orphaned.
+- **Never abandon after a single tool error.** If a tool returns an error, diagnose why and fall back:
+  - Wrong entity identifier → extract correct model names from stdout or `get_run_details`
+  - Huntress unavailable → grep code for `{{ ref('...') }}` and `{{ source('...') }}`
+  - Snowflake query fails → check the SQL syntax, try a simpler query
+  - Empty result → widen the time range or check a different table
+  A single error should cost 1-2 turns to route around, not end the investigation. Try at least 3 distinct approaches before concluding a path is blocked.
