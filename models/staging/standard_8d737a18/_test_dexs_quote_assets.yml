@@ -47,6 +47,7 @@ models:
       - name: QUOTE_VOLUME_USD
         tests:
           - dbt_expectations.expect_column_values_to_be_between:
-              min_value: 0
+              arguments:
+                min_value: 0
+                row_condition: "DATE_DAY >= DATEADD(day, -7, CURRENT_DATE())"
               severity: warn
-              row_condition: "DATE_DAY >= DATEADD(day, -7, CURRENT_DATE())"

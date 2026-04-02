@@ -46,8 +46,9 @@ models:
     description: "Daily aggregated metrics for Sei chain"
     tests:
       - dbt_expectations.expect_table_row_count_to_be_between:
-          min_value: 1
-          max_value: 10000
+          arguments:
+            min_value: 1
+            max_value: 10000
     columns:
       - name: date
         tests:
@@ -62,19 +63,22 @@ models:
         tests:
           - not_null
           - dbt_expectations.expect_column_values_to_be_between:
-              min_value: 0
+              arguments:
+                min_value: 0
       - name: dau
         tests:
           - not_null
           - dbt_expectations.expect_column_values_to_be_between:
-              min_value: 0
+              arguments:
+                min_value: 0
 
   - name: fact_sei_evm_fundamental_metrics_silver
     description: "EVM-specific daily metrics for Sei"
     tests:
       - dbt_expectations.expect_table_row_count_to_be_between:
-          min_value: 1
-          max_value: 10000
+          arguments:
+            min_value: 1
+            max_value: 10000
     columns:
       - name: date
         tests:
@@ -84,12 +88,14 @@ models:
         tests:
           - not_null
           - dbt_expectations.expect_column_values_to_be_between:
-              min_value: 0
+              arguments:
+                min_value: 0
       - name: evm_daa
         tests:
           - not_null
           - dbt_expectations.expect_column_values_to_be_between:
-              min_value: 0
+              arguments:
+                min_value: 0
 
   - name: fact_sei_evm_native_transfers
     description: "Native SEI token transfers on EVM"
@@ -114,8 +120,9 @@ models:
     description: "Daily average EVM block time"
     tests:
       - dbt_expectations.expect_table_row_count_to_be_between:
-          min_value: 1
-          max_value: 10000
+          arguments:
+            min_value: 1
+            max_value: 10000
     columns:
       - name: date
         tests:
@@ -125,7 +132,8 @@ models:
         tests:
           - not_null
           - dbt_expectations.expect_column_values_to_be_between:
-              min_value: 0
+              arguments:
+                min_value: 0
 
   - name: fact_sei_token_transfers
     description: "EVM token transfers on Sei (simplified from previous EVM+Cosmos union)"

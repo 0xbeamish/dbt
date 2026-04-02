@@ -133,7 +133,8 @@ models:
           description: "Ensures that the date column is not null"
           severity: error
       - dbt_expectations.expect_column_to_exist:
-          column_name: symbol
+          arguments:
+            column_name: symbol
           severity: error
       - dbt_utils.recency:
           datepart: day
@@ -241,7 +242,8 @@ models:
           description: "Ensures that the date column is not null"
           severity: error
       - dbt_expectations.expect_column_to_exist:
-          column_name: pool_type
+          arguments:
+            column_name: pool_type
           severity: error
       - dbt_utils.recency:
           datepart: day

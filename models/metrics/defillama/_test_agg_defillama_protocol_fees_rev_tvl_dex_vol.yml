@@ -2,22 +2,25 @@ models:
 - name: agg_defillama_protocol_fees_rev_tvl_dex_vol
   tests:
   - dbt_expectations.expect_compound_columns_to_be_unique:
-      column_list: ["date", "defillama_protocol_id"]
+      arguments:
+        column_list: ["date", "defillama_protocol_id"]
   columns:
       - name: date
         tests:
           - not_null
           - dbt_expectations.expect_column_to_exist
           - dbt_expectations.expect_row_values_to_have_recent_data:
-              datepart: day
-              interval: 3
+              arguments:
+                datepart: day
+                interval: 3
               severity: warn
       - name: defillama_protocol_id
         tests:
           - not_null
           - dbt_expectations.expect_column_to_exist
           - dbt_expectations.expect_column_distinct_count_to_be_greater_than:
-              value: 800
+              arguments:
+                value: 800
       - name: fees
         tests:
           - dbt_expectations.expect_column_to_exist

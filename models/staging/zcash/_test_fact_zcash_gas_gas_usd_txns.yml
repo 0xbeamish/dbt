@@ -2,8 +2,9 @@ models:
   - name: fact_zcash_gas_gas_usd_txns
     tests:
       - "dbt_expectations.expect_table_row_count_to_be_between:":
-          min_value: 1
-          max_value: 1000000
+          arguments:
+            min_value: 1
+            max_value: 1000000
     columns:
       - name: CHAIN
         tests:
@@ -14,8 +15,9 @@ models:
           - not_null
           - dbt_expectations.expect_column_to_exist
           - dbt_expectations.expect_row_values_to_have_recent_data:
-              datepart: day
-              interval: 3
+              arguments:
+                datepart: day
+                interval: 3
               severity: warn
       - name: gas_usd
         tests:

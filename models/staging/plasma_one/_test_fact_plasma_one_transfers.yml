@@ -2,7 +2,8 @@ models:
 - name: fact_plasma_one_transfers
   tests:
   - 'dbt_expectations.expect_table_row_count_to_be_between:':
-      min_value: 1
+      arguments:
+        min_value: 1
   - dbt_utils.unique_combination_of_columns:
       combination_of_columns: [TX_HASH, INDEX]
   columns:
@@ -11,8 +12,9 @@ models:
     - not_null
     - dbt_expectations.expect_column_to_exist
     - dbt_expectations.expect_row_values_to_have_recent_data:
-        datepart: day
-        interval: 3
+        arguments:
+          datepart: day
+          interval: 3
         severity: warn
   - name: CHAIN
     tests:

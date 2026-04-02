@@ -20,7 +20,8 @@ models:
                 severity: warn
                 where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
           - dbt_expectations.expect_column_values_to_be_in_set:
-              value_set: ['DepositEvent', 'WithdrawEvent']
+              arguments:
+                value_set: ['DepositEvent', 'WithdrawEvent']
               config:
                 where: "DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
       - name: CHAIN_NAME

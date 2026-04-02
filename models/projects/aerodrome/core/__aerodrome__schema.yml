@@ -164,7 +164,8 @@ models:
           description: "Ensures that the pool type column is not null"
           severity: error
       - dbt_expectations.expect_column_to_exist:
-          column_name: pool_type
+          arguments:
+            column_name: pool_type
           severity: error
   - name: ez_aerodrome_metrics
     description: "This table stores metrics for the AERODROME protocol"
@@ -226,7 +227,8 @@ models:
           description: "Ensures that the category column is not null"
           severity: error
       - dbt_expectations.expect_column_to_exist:
-          column_name: category
+          arguments:
+            column_name: category
           severity: error
   - name: ez_aerodrome_metrics_by_chain
     description: "This table stores metrics for the AERODROME protocol"

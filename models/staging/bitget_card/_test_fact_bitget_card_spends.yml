@@ -2,16 +2,18 @@ models:
 - name: fact_bitget_card_spends
   tests:
   - 'dbt_expectations.expect_table_row_count_to_be_between:':
-      min_value: 1
+      arguments:
+        min_value: 1
   columns:
   - name: CURRENCY_CONTRACT
     tests:
     - dbt_expectations.expect_column_values_to_be_in_set:
-        value_set:
-          - '0xbe00f3db78688d9704bcb4e0a827aea3a9cc0d62'
-          - '0x2c5d06f591d0d8cd43ac232c2b654475a142c7da'
-          - '0xd41f1f0cf89fd239ca4c1f8e8ada46345c86b0a4'
-          - '0x7288ac74d211735374a23707d1518dcbbc0144fd'
+        arguments:
+          value_set:
+            - '0xbe00f3db78688d9704bcb4e0a827aea3a9cc0d62'
+            - '0x2c5d06f591d0d8cd43ac232c2b654475a142c7da'
+            - '0xd41f1f0cf89fd239ca4c1f8e8ada46345c86b0a4'
+            - '0x7288ac74d211735374a23707d1518dcbbc0144fd'
         severity: warn
   - name: TRANSFER_VOLUME
     tests:

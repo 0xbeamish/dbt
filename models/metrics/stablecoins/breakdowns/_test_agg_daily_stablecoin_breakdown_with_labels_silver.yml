@@ -2,11 +2,12 @@ models:
   - name: agg_daily_stablecoin_breakdown_with_labels_silver
     tests:
       - "dbt_expectations.expect_grouped_row_values_to_have_recent_data":
-          group_by: [CHAIN, SYMBOL]
-          timestamp_column: "DATE"
-          datepart: "day"
-          interval: 2
-          row_condition: "DATE >= DATEADD(day, -14, CURRENT_DATE()) AND CHAIN IN ('ethereum','arbitrum','tron','bsc','base','polygon','plasma','avalanche') AND SYMBOL != 'USYC' AND NOT (SYMBOL = 'JTRSY' AND CHAIN IN ('base','arbitrum')) AND NOT (SYMBOL = 'WTGXX' AND CHAIN IN ('avalanche','optimism'))"
+          arguments:
+            group_by: [CHAIN, SYMBOL]
+            timestamp_column: "DATE"
+            datepart: "day"
+            interval: 2
+            row_condition: "DATE >= DATEADD(day, -14, CURRENT_DATE()) AND CHAIN IN ('ethereum','arbitrum','tron','bsc','base','polygon','plasma','avalanche') AND SYMBOL != 'USYC' AND NOT (SYMBOL = 'JTRSY' AND CHAIN IN ('base','arbitrum')) AND NOT (SYMBOL = 'WTGXX' AND CHAIN IN ('avalanche','optimism'))"
     columns:
       - name: "DATE"
         tests:
