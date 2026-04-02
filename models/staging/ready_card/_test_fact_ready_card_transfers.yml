@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: fact_ready_card_transfers
+    description: "Ready card (Kulipa) USDC stablecoin transfers on Starknet"
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 1
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - TX_HASH
+            - EVENT_INDEX
+      - dbt_utils.recency:
+          datepart: day
+          interval: 60
+          field: date
+          description: "Ensures recent data within last 60 days"
+          severity: warn
+    columns:
+      - name: DATE
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: TX_HASH
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: EVENT_INDEX
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: FROM_ADDRESS
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: CHAIN
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: TOKEN
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
+      - name: TRANSFER_VOLUME
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_to_exist
