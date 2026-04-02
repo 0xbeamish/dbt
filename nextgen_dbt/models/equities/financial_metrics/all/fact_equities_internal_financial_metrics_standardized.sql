@@ -49,6 +49,27 @@ stg as (
       and (concept is null or concept not ilike 'dei:%' or concept ilike 'dei:EntityCommonStockSharesOutstanding')
 ),
 
+/* ── Label-based artemis_metric overrides ──
+   Seed file allows manual reassignment of artemis_metric by (label, ticker).
+   Takes priority over whatever the Modal pipeline assigned. */
+label_overrides as (
+    select
+        metric_label,
+        new_artemis_metric,
+        ticker
+    from {{ ref('metric_label_override_seed') }}
+),
+
+stg_overridden as (
+    select
+        s.* exclude (artemis_metric),
+        coalesce(lo.new_artemis_metric, s.artemis_metric) as artemis_metric
+    from stg s
+    left join label_overrides lo
+        on s.label = lo.metric_label
+        and s.ticker = lo.ticker
+),
+
 /* ── Period date fallback ──
    For rows missing period dates, borrow from any other row in the same
    (ticker, fiscal_year, fiscal_period) that has dates. Picks the most common date pair. */
@@ -60,7 +81,7 @@ period_date_counts as (
         period_start_date,
         period_end_date,
         count(*) as date_cnt
-    from stg
+    from stg_overridden
     where period_start_date is not null
       and period_end_date is not null
     group by ticker, fiscal_year, fiscal_period, period_start_date, period_end_date
@@ -89,7 +110,7 @@ deduped_by_id as (
             partition by unique_id
             order by ingested_at desc
         ) as _id_rn
-    from stg
+    from stg_overridden
 ),
 
 /* ── Dedup level 2: by artemis_metric ──
