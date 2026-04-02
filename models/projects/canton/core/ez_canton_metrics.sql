@@ -68,5 +68,5 @@ left join market_data using (date)
 left join txn_data using (date)
 left join dau_data using (date)
 where true
-{{ ez_metrics_incremental('date_spine.date', backfill_date) }}
+{{ ez_metrics_incremental('date_spine.date', backfill_date, custom_healing_days=7) }}
 and date_spine.date < to_date(sysdate())
