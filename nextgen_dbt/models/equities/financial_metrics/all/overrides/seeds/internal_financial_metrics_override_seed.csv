@@ -52,7 +52,11 @@ COIN,2025,Q2,trading_volume,237000000000,currency
 COIN,2024,Q1,net_revenue,1588000000,currency
 COIN,2024,Q3,net_revenue,1129000000,currency
 FIGR,2025,Q4,total_revenue,157600000,currency
+FIGR,2025,Q2,total_revenue,106770000,currency
+FIGR,2025,Q1,total_revenue,83830000,currency
 FIGR,2024,Q4,total_revenue,76600000,currency
 FIGR,2024,Q3,total_revenue,110000000,currency
-FIGR,2024,Q2,total_revenue,106770000,currency
-FIGR,2024,Q1,total_revenue,83830000,currency
+PYPL,2025,Q4,tpv_venmo,85793000000,currency
+PYPL,2025,Q3,tpv_venmo,85226000000,currency
+PYPL,2025,Q4,transaction_margin_dollars,4034000000,currency
+PYPL,2024,Q3,transaction_margin_dollars,3654000000,currency
