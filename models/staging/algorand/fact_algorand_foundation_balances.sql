@@ -1,21 +1,26 @@
 {{config(
     materialized = 'table',
-    snowflake_warehouse = 'ALGORAND'
+    snowflake_warehouse = 'ALGORAND',
+    pre_hook=[
+        "{{ refresh_iceberg_table('fact_algorand_foundation_address_flow_iceberg') }}",
+        "{{ create_iceberg_table('fact_algorand_foundation_address_flow_iceberg') }}",
+        "{{ refresh_iceberg_table_execute('fact_algorand_foundation_address_flow_iceberg') }}"
+    ]
 )}}
 
-WITH 
+WITH
     date_spine AS (
-        SELECT 
+        SELECT
             date
         FROM {{ ref('dim_date_spine') }}
         WHERE date >= '2019-06-11' AND date < sysdate()
     )
     , net_flows_by_address AS (
         SELECT
-            parquet_raw:date::date AS date
-            , parquet_raw:address::string AS address
-            , parquet_raw:net_flow::float AS net_flow
-        FROM {{ source('PROD_LANDING', 'raw_algorand_fact_algorand_foundation_address_flow_parquet') }}
+            date
+            , address
+            , net_flow
+        FROM {{ source('PC_DBT_DB', 'fact_algorand_foundation_address_flow_iceberg') }}
     )
     , sparse_balances_by_address AS (
             SELECT
@@ -28,20 +33,20 @@ WITH
         WITH distinct_address AS (
             SELECT DISTINCT address FROM sparse_balances_by_address
         )
-        SELECT 
+        SELECT
             date
             , address
         FROM date_spine
         CROSS JOIN distinct_address
     )
     , dense_balances_by_address AS (
-        SELECT 
+        SELECT
             adp.date
             , adp.address
-            , LAST_VALUE(sba.balance) IGNORE NULLS 
+            , LAST_VALUE(sba.balance) IGNORE NULLS
                 OVER (
-                    PARTITION BY adp.address 
-                    ORDER BY adp.date 
+                    PARTITION BY adp.address
+                    ORDER BY adp.date
                     ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                 ) AS balance
         FROM address_date_pairs AS adp
@@ -50,7 +55,7 @@ WITH
             AND adp.address = sba.address
     )
 
-SELECT 
+SELECT
     date
     , SUM(balance) AS balance
 FROM dense_balances_by_address

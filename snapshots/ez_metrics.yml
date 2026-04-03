@@ -245,12 +245,6 @@ snapshots:
       database: blast
       enabled: false
 
-  - name: ez_bluefin_metrics_snapshot
-    relation: ref('ez_bluefin_metrics')
-    config:
-      <<: *common_config
-      database: bluefin
-
   - name: ez_blur_metrics_snapshot
     relation: ref('ez_blur_metrics')
     config:
@@ -334,12 +328,6 @@ snapshots:
     config:
       <<: *common_config
       database: centrifuge
-
-  - name: ez_cetus_metrics_snapshot
-    relation: ref('ez_cetus_metrics')
-    config:
-      <<: *common_config
-      database: cetus
 
   - name: ez_ceur_metrics_snapshot
     relation: ref('ez_ceur_metrics')

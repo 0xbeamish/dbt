@@ -13,6 +13,20 @@ sources:
           meta:
             dagster:
               asset_key: ["PROD_LANDING", "bulk_load_fact_algorand_foundation_address_flow"]
+  - name: PC_DBT_DB
+    schema: PROD
+    database: PC_DBT_DB
+    tables:
+      - name: ez_algorand_metrics_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["ez_algorand_metrics_iceberg"]
+      - name: fact_algorand_foundation_address_flow_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["fact_algorand_foundation_address_flow_iceberg"]
   - name: MANUAL_STATIC_TABLES
     schema: prod
     database: pc_dbt_db

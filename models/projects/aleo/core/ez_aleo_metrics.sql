@@ -20,20 +20,18 @@
 with
     aleo_metrics as (
         select
-            parquet_raw:date::date AS date
-            , parquet_raw:txns::int AS txns
-            , parquet_raw:private_txns::int AS private_txns
-            , parquet_raw:dau::int AS dau
-            , parquet_raw:fees_native::float AS fees_native
-            , parquet_raw:token_incentives_native::float AS token_incentives_native
-            , parquet_raw:new_users::int AS new_users
-            , parquet_raw:new_returning_users_ratio::float AS new_returning_users_ratio
-            , parquet_raw:private_transfer_volume_native::float AS private_transfer_volume_native
-            , parquet_raw:active_contracts::int AS active_contracts
-            , parquet_raw:deployed_contracts::int AS deployed_contracts
-        from {{ source('PROD_LANDING', 'raw_aleo_ez_aleo_metrics_parquet') }}
-        qualify row_number() over (partition by date order by date desc) = 1 -- upstream table contains duplicates because of bulk load logic
-
+            date
+            , txns
+            , private_txns
+            , dau
+            , fees_native
+            , token_incentives_native
+            , new_users
+            , new_returning_users_ratio
+            , private_transfer_volume_native
+            , active_contracts
+            , deployed_contracts
+        from {{ ref('fact_aleo_fundamental_data') }}
     )
     , weekly_contracts AS (
     SELECT

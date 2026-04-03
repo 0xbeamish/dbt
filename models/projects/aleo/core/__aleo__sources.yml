@@ -7,3 +7,12 @@ sources:
         meta:
           dagster:
             asset_key: ["PROD_LANDING", "bulk_load_ez_aleo_metrics"]
+  - name: PC_DBT_DB
+    schema: PROD
+    database: PC_DBT_DB
+    tables:
+      - name: ez_aleo_metrics_bigquery_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["ez_aleo_metrics_bigquery_iceberg"]

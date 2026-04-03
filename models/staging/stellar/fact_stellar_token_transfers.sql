@@ -2,6 +2,11 @@
     materialized="incremental",
     unique_key="unique_id",
     snowflake_warehouse="STELLAR",
+    pre_hook=[
+        "{{ refresh_iceberg_table('fact_stellar_token_transfers_bigquery_iceberg') }}",
+        "{{ create_iceberg_table('fact_stellar_token_transfers_bigquery_iceberg') }}",
+        "{{ refresh_iceberg_table_execute('fact_stellar_token_transfers_bigquery_iceberg') }}"
+    ]
 ) }}
 
 with
@@ -15,20 +20,20 @@ with
         from prices
     ), token_transfers as (
         select
-            TO_TIMESTAMP_NTZ(parquet_raw:closed_at::bigint / 1000000) AS block_timestamp
-            , parquet_raw:ledger_sequence::bigint as block_number
-            , parquet_raw:transaction_hash::string as transaction_hash
-            , parquet_raw:transaction_id::string as transaction_index
-            , parquet_raw:operation_id::string as event_index
-            , concat(parquet_raw:asset_code::string, '-', parquet_raw:asset_issuer::string) as contract_address
-            , parquet_raw:event_topic::string as event_type
-            , parquet_raw:from_address::string as from_address
-            , parquet_raw:to_address::string as to_address
-            , parquet_raw:amount_raw::bigint as amount_raw
-            , parquet_raw:unique_key::string as unique_id
-        from {{ source("PROD_LANDING", "raw_stellar_fact_stellar_token_transfers_bigquery_parquet") }}
+            iceberg.closed_at::timestamp_ntz AS block_timestamp
+            , iceberg.ledger_sequence as block_number
+            , iceberg.transaction_hash as transaction_hash
+            , iceberg.transaction_id as transaction_index
+            , iceberg.operation_id as event_index
+            , concat(iceberg.asset_code, '-', iceberg.asset_issuer) as contract_address
+            , iceberg.event_topic as event_type
+            , iceberg.from_address as from_address
+            , iceberg.to_address as to_address
+            , iceberg.amount_raw::number(38,0) as amount_raw
+            , iceberg.unique_key as unique_id
+        from {{ source("PC_DBT_DB", "fact_stellar_token_transfers_bigquery_iceberg") }} iceberg
         {% if is_incremental() %}
-            where block_timestamp >= (
+            where iceberg.closed_at::timestamp_ntz >= (
                 select dateadd('day', -3, max(block_timestamp))
                 from {{ this }}
             )

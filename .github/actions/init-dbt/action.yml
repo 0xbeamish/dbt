@@ -30,4 +30,3 @@ runs:
       run: |
         mkdir -p ${{ inputs.project-path }}/target/
         wget https://artemis-xyz.github.io/${{ inputs.cache-path }}/manifest.json -P ${{ inputs.project-path }}/target/ || true
-        wget https://artemis-xyz.github.io/${{ inputs.cache-path }}/partial_parse.msgpack -P ${{ inputs.project-path }}/target/ || true

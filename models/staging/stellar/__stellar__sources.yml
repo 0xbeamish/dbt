@@ -12,3 +12,22 @@ sources:
       - name: ez_stellar_metrics_by_subcategory
       - name: raw_stellar_fact_stellar_issued_supply_and_float_parquet
       - name: raw_stellar_fact_stellar_token_transfers_bigquery_parquet
+  - name: PC_DBT_DB
+    schema: PROD
+    database: PC_DBT_DB
+    tables:
+      - name: fact_stellar_issued_supply_and_float_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["fact_stellar_issued_supply_and_float_iceberg"]
+      - name: fact_stellar_wisdomtree_rwas_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["fact_stellar_wisdomtree_rwas_iceberg"]
+      - name: fact_stellar_token_transfers_bigquery_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["fact_stellar_token_transfers_bigquery_iceberg"]

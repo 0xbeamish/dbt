@@ -19,13 +19,13 @@ with
     max_extraction as (
         select max(extraction_date) as max_date
         from {{ source("PROD_LANDING", "raw_cardano_supply_data") }}
-    ), 
+    ),
 
     date_spine as (
-        select date_trunc('day', block_time) as date, epoch_no
-        from {{ ref("fact_cardano_tx") }}
+        select date, epoch_no
+        from {{ ref("fact_cardano_fundamental_data") }}
         group by 1, 2
-    ), 
+    ),
     final as (
         select
             date,
@@ -33,7 +33,7 @@ with
             value:reserves::number / 1e6 as uncreated_supply_native,
             value:reward::number / 1e6 as locked_rewards,
             value:supply::number / 1e6 as total_supply_native,
-            value:treasury::number / 1e6 as treasury_native, 
+            value:treasury::number / 1e6 as treasury_native,
             45000000000 as max_supply_native
         from
             {{ source("PROD_LANDING", "raw_cardano_supply_data") }},
