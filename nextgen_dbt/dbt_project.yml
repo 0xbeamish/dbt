@@ -185,6 +185,8 @@ models:
     # =============================================================================
     chains:
       evm:
+        +meta:
+          domain: "crypto"
         # Ethereum via Flipside
         ethereum:
           +group: ethereum
@@ -206,7 +208,7 @@ models:
               +schema: ETHEREUM
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: ETHEREUM
               +materialized: incremental
@@ -231,7 +233,7 @@ models:
               +schema: KAIA
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: KAIA
               +materialized: incremental
@@ -256,7 +258,7 @@ models:
               +schema: ABSTRACT
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: ABSTRACT
               +materialized: incremental
@@ -281,7 +283,7 @@ models:
               +schema: HYPEREVM
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: HYPEREVM
               +materialized: incremental
@@ -306,7 +308,7 @@ models:
               +schema: ARBITRUM
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: ARBITRUM
               +materialized: incremental
@@ -331,7 +333,7 @@ models:
               +schema: AVALANCHE
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: AVALANCHE
               +materialized: incremental
@@ -356,7 +358,7 @@ models:
               +schema: BSC
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: BSC
               +materialized: incremental
@@ -381,7 +383,7 @@ models:
               +schema: POLYGON
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: POLYGON
               +materialized: incremental
@@ -406,7 +408,7 @@ models:
               +schema: BERACHAIN
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: BERACHAIN
               +materialized: incremental
@@ -433,7 +435,7 @@ models:
               +schema: LINEA
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: LINEA
               +materialized: incremental
@@ -458,7 +460,7 @@ models:
               +schema: SONEIUM
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: SONEIUM
               +materialized: incremental
@@ -483,7 +485,7 @@ models:
               +schema: OPTIMISM
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: OPTIMISM
               +materialized: incremental
@@ -508,7 +510,7 @@ models:
               +schema: SEI
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: SEI
               +materialized: incremental
@@ -534,7 +536,7 @@ models:
               +schema: STORY
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: STORY
               +materialized: incremental
@@ -559,7 +561,7 @@ models:
               +schema: UNICHAIN
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: UNICHAIN
               +materialized: incremental
@@ -584,7 +586,7 @@ models:
               +schema: INK
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: INK
               +materialized: incremental
@@ -609,7 +611,7 @@ models:
               +schema: CODEX
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: CODEX
               +materialized: incremental
@@ -634,7 +636,7 @@ models:
               +schema: CELO
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: CELO
               +materialized: incremental
@@ -659,7 +661,7 @@ models:
               +schema: PLASMA
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: PLASMA
               +materialized: incremental
@@ -684,7 +686,7 @@ models:
               +schema: PLUME
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: PLUME
               +materialized: incremental
@@ -709,7 +711,7 @@ models:
               +schema: WORLDCHAIN
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: WORLDCHAIN
               +materialized: incremental
@@ -738,7 +740,7 @@ models:
               +schema: GNOSIS
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: GNOSIS
               +materialized: incremental
@@ -758,7 +760,7 @@ models:
               +schema: MONAD
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: MONAD
               +materialized: incremental
@@ -783,7 +785,7 @@ models:
               +schema: TEMPO
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: TEMPO
               +materialized: incremental
@@ -808,7 +810,7 @@ models:
               +schema: TRON
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: TRON
               +materialized: incremental
@@ -833,7 +835,7 @@ models:
               +schema: BASE
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: BASE
               +materialized: incremental
@@ -858,7 +860,7 @@ models:
               +schema: ZKSYNC
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: ZKSYNC
               +materialized: incremental
@@ -883,7 +885,7 @@ models:
               +schema: SONIC
               +materialized: incremental
             gold:
-              +tags: ["production"]
+              +tags: ["production", "observation"]
               +database: GOLD
               +schema: SONIC
               +materialized: incremental

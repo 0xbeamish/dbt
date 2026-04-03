@@ -6,12 +6,14 @@ argument-hint: "<model_name | directory_path> [--domain ...] [--group ...] [--ta
 
 # Enrich Model Metadata
 
-Adds Huntress metadata to dbt models in schema.yml — `meta.domain` (routing), `meta.query_guidance` (per-table expert advice), `group` (ownership), and **tags** (search scoring + entity matching). During dbt sync, Huntress reads these fields and creates entity annotations that drive domain-based query routing, LLM prompt enrichment, and search result ranking.
+Adds Huntress metadata to dbt models — `meta.domain` (routing), `meta.query_guidance` (per-table expert advice), `group` (ownership), and **tags** (search scoring + entity matching). During dbt sync, Huntress reads these fields and creates entity annotations that drive domain-based query routing, LLM prompt enrichment, and search result ranking.
+
+**DRY principle: prefer `dbt_project.yml` for uniform values.** dbt supports `+meta:`, `+tags:`, and `+group:` at directory level — use these for bulk assignment. Only use `schema.yml` for per-model values that vary (query_guidance, canonical tag).
 
 Two modes depending on scope:
 
-- **Single model:** Research the table, draft guidance, iterate with user, write enriched meta
-- **Bulk directory:** Tag all models in a directory with the same domain (no guidance drafting)
+- **Single model:** Research the table, draft guidance, iterate with user, write enriched meta to schema.yml
+- **Bulk directory:** Apply uniform domain/tags via `dbt_project.yml` directory-level config (no per-file edits)
 
 ## Registered Domains
 
@@ -50,47 +52,39 @@ Entity tags improve search relevance — searching "ethereum" matches models tag
 
 ### Granularity Tags (Search Matching)
 
-Granularity tags tell Huntress (and humans) the grain of each model — what one row represents. Two orthogonal dimensions:
+Granularity tags tell Huntress the grain of each model. Two orthogonal dimensions:
 
-**Time granularity** — how time is bucketed:
+**Time granularity:**
 
 | Tag | When to Apply |
 |-----|---------------|
-| `observation` | No time bucketing — one row per event, block, transaction, or snapshot |
-| `hourly` | One row per hour |
+| `observation` | No time bucketing — one row per event, block, transaction, trace, or snapshot |
 | `daily` | One row per date (most ez_metrics models) |
-| `weekly` | One row per week |
-| `monthly` | One row per month |
-| `quarterly` | One row per quarter |
-| `yearly` | One row per year |
+| `hourly` / `weekly` / `monthly` | As named |
 
-**Dimension granularity** — the non-time grain columns that make a row unique:
+**Dimension granularity:**
 
-| Tag | When to Apply | Example Model |
-|-----|---------------|---------------|
-| `aggregate` | No dimension breakdown — top-level rollup | `ez_aave_metrics` (date only) |
-| `by-chain` | Broken down by chain | `ez_aave_metrics_by_chain` |
-| `by-token` | Broken down by individual token/asset | `ez_aave_metrics_by_token` |
-| `by-token-type` | Broken down by token category (e.g., ETH, BTC, Stablecoins, RWA) — NOT individual tokens | `ez_aave_metrics_by_token_type` |
-| `by-pool` | Broken down by liquidity pool | `ez_uniswap_metrics_by_pool` |
-| `by-version` | Broken down by protocol version | `ez_aave_metrics_by_version` |
-| `by-address` | Broken down by wallet/contract | fact tables with from/to addresses |
+| Tag | When to Apply |
+|-----|---------------|
+| `aggregate` | No dimension breakdown — top-level rollup |
+| `by-chain` | Broken down by chain |
+| `by-token` | Broken down by individual token/asset |
+| `by-token-type` | Broken down by token category (ETH, BTC, Stablecoins) — NOT individual tokens |
+| `by-pool` / `by-version` / `by-address` | As named |
 
-**`by-token` vs `by-token-type`:** These are distinct grains. `by-token` has one row per individual asset (WETH, USDC, DAI). `by-token-type` groups tokens into categories (ETH, BTC, Stablecoins, RWA, GHO, Others). A model named `_by_token_type` gets `by-token-type`, never `by-token`.
-
-**Derivation rules for bulk mode:**
-- Time granularity: check the model SQL or description. Most `ez_*_metrics` models are `daily`. Fact tables (events, transactions, blocks, traces) are `observation`.
-- Dimension granularity: parse from the model name suffix. Match the **longest suffix first** to avoid misclassification: `_by_token_type` → `by-token-type` (not `by-token`), `_by_token` → `by-token`, `_by_chain` → `by-chain`, `_by_pool` → `by-pool`, `_by_version` → `by-version`. Models with no `_by_*` suffix and a `date` column are `aggregate`.
-- Both tags always apply together — every model gets exactly one time tag and one dimension tag.
+**Derivation:** Most `ez_*_metrics` are `daily`. Fact tables (blocks, events, transactions, traces) are `observation`. Parse `_by_*` suffix for dimension tags (match longest first: `_by_token_type` → `by-token-type`, not `by-token`).
 
 ### Tag Placement Rules
 
 | Tag Type | Where | Mechanism |
 |----------|-------|-----------|
+| `meta.domain` (uniform subtree) | `dbt_project.yml` via `+meta:` | Directory-level, inherits to all children |
 | Lifecycle (layer-wide) | `dbt_project.yml` via `+tags` | Directory-level, covers all models in subtree |
+| Granularity (layer-wide) | `dbt_project.yml` via `+tags` | Directory-level, alongside lifecycle tags (e.g., `["production", "observation"]` on gold) |
 | Lifecycle (`canonical`) | `schema.yml` via `config: tags:` | Per-model, requires human judgment |
 | Entity (chain/protocol) | `dbt_project.yml` via `+tags` | Directory-level, auto-derived from path |
 | Per-model overrides | `schema.yml` via `config: tags:` | For exceptions and special cases |
+| `meta.query_guidance` | `schema.yml` via `meta:` | Always per-model — varies by table |
 | Operational (existing) | SQL `{{ config(tags=[...]) }}` | **Never touch** — reserved for pipeline orchestration |
 
 ### Tag Merge Behavior
@@ -279,23 +273,46 @@ Ask the user for ownership info if not obvious from context.
 
 ## Bulk Directory Workflow
 
-When given a directory path with `--domain`:
+When given a directory path:
 
 ```
-/enrich-model-metadata models/projects/x402/ --domain agentic-payments
+/enrich-model-metadata nextgen_dbt/models/chains/
 ```
 
-This is fast domain tagging — no guidance drafting, no per-model research:
+This is fast domain/tag assignment — no guidance drafting, no per-model research.
 
-1. **Find all schema.yml files** recursively in the directory
-2. **If no schema.yml files exist**, warn the user — domain/meta enrichment requires schema.yml. Suggest using `/update-schema-files` to generate them, or fall back to `dbt_project.yml` for tag-only operations
-3. **Validate domain** against registered list (warn on unknown)
-4. **If `--group` provided**, validate against `nextgen_dbt/models/_groups.yml` (nextgen only). If group is missing from `_groups.yml`, add it (ask user for owner info)
-5. **For each model** in each schema.yml: add/merge `meta.domain` (and `group` if provided)
-6. **If `--tags` provided**, add tags via `config: tags:` on each model
-7. **Skip models** that already have the same domain/tags set
-8. **Warn on conflicts** — list any models with a different domain already set
-9. **Report summary:** "Added meta.domain=agentic-payments to 7 models across 1 schema file"
+### Step 0: Choose the Right Mechanism (DRY Check)
+
+**Before touching any schema.yml files**, check if `dbt_project.yml` can handle the work. dbt supports `+meta:`, `+tags:`, and `+group:` at directory level — these inherit to ALL models in the subtree automatically.
+
+| What you're adding | Use `dbt_project.yml` | Use `schema.yml` |
+|--------------------|-----------------------|-------------------|
+| `meta.domain` (same for entire subtree) | `+meta: { domain: "crypto" }` at subtree root | Only if different models need different domains |
+| Lifecycle/granularity tags (layer-wide) | `+tags: ["production", "observation"]` | Only for per-model overrides like `canonical` |
+| Entity tags (chain/protocol name) | `+tags: ["ethereum"]` at chain node | Only for exceptions |
+| `group` (same for subtree) | `+group: <name>` at subtree root | Only for per-model overrides |
+| `meta.query_guidance` | N/A — always per-model | Per-model in schema.yml |
+| `canonical` tag | N/A — requires human judgment | Per-model in schema.yml |
+
+**Rule: If a value applies uniformly to a directory subtree, it goes in `dbt_project.yml`. Only use schema.yml for per-model values that vary.**
+
+This avoids:
+- Editing N files when 1 line in `dbt_project.yml` suffices
+- Bugs where models without `config:` blocks in schema.yml silently miss tags
+- Drift when new models are added (they auto-inherit from `dbt_project.yml`)
+
+### Steps (after DRY check)
+
+1. **If `dbt_project.yml` is the right mechanism**: Edit the project file directly. Add `+meta:`, `+tags:`, or `+group:` at the appropriate directory node. Done.
+2. **If schema.yml is needed** (per-model values like `query_guidance`, `canonical`, or mixed domains):
+   a. Find all schema.yml files recursively in the directory
+   b. If no schema.yml files exist, warn the user — suggest `/update-schema-files` to scaffold them
+   c. Validate domain against registered list (warn on unknown)
+   d. If `--group` provided, validate against `nextgen_dbt/models/_groups.yml`
+   e. For each model: add/merge the per-model fields
+   f. Skip models that already have the same values set
+   g. Warn on conflicts — list any models with a different domain already set
+3. **Report summary** with mechanism used: "Added +meta.domain=crypto at chains.evm level in dbt_project.yml (inherits to all 436 models)"
 
 ### Common Domain Mappings
 
@@ -308,43 +325,63 @@ This is fast domain tagging — no guidance drafting, no per-model research:
 | `models/staging/*/` | `crypto` (usually) |
 | `models/metrics/` | `crypto` |
 
-## Bulk Tagging via dbt_project.yml
+## Bulk Config via dbt_project.yml
 
-For directory-wide lifecycle and entity tags, edit `dbt_project.yml` directly using `+tags`. This is the most efficient bulk approach — one line covers all models in a subtree. **No schema.yml needed** — dbt_project.yml tags apply to all models in the directory tree regardless.
+For directory-wide metadata, edit `dbt_project.yml` directly using `+meta:`, `+tags:`, and `+group:`. This is the most efficient bulk approach — one line covers all models in a subtree. **No schema.yml needed** — dbt_project.yml config applies to all models in the directory tree regardless.
 
-### Nextgen Lifecycle Mapping
+### +meta for Domain Assignment
 
-The nextgen medallion architecture maps directly to lifecycle tags:
-
-| Directory Layer | Tag | Huntress Effect |
-|----------------|-----|----------------|
-| `raw/` | `+tags: ["staging"]` | 0.5x demote |
-| `bronze/` | `+tags: ["intermediate"]` | 0.5x demote |
-| `silver/` | `+tags: ["intermediate"]` | 0.5x demote |
-| `gold/` | `+tags: ["production"]` | 1.5x boost |
-
-Applied in `nextgen_dbt/dbt_project.yml` at each layer node under each chain/dimension.
-
-### Nextgen Entity Tags
-
-Chain entity tags go at the chain directory node (alongside existing `+group`):
+dbt supports `+meta:` at any directory node in `dbt_project.yml`. Use this for bulk domain assignment instead of editing every schema.yml:
 
 ```yaml
-ethereum:
-  +group: ethereum
-  +tags: ["ethereum"]
-  flipside:
-    raw:
-      +tags: ["staging"]
-      +database: RAW
-      ...
-    gold:
-      +tags: ["production"]
-      +database: GOLD
+chains:
+  evm:
+    +meta:
+      domain: "crypto"
+    ethereum:
       ...
 ```
 
-Tags cascade to children — `gold_ethereum_blocks` gets both `["ethereum", "production"]`.
+All models under `chains.evm` inherit `meta.domain: "crypto"` — raw, bronze, silver, gold, every chain. One line instead of N schema.yml edits. If a model later adds `meta.query_guidance` in schema.yml, dbt merges both — the directory-level domain and the model-level guidance coexist.
+
+### Nextgen Lifecycle + Granularity Mapping
+
+The nextgen medallion architecture maps directly to lifecycle and granularity tags:
+
+| Directory Layer | Tags | Huntress Effect |
+|----------------|------|----------------|
+| `raw/` | `+tags: ["staging"]` | 0.5x demote |
+| `bronze/` | `+tags: ["intermediate"]` | 0.5x demote |
+| `silver/` | `+tags: ["intermediate"]` | 0.5x demote |
+| `gold/` (chains) | `+tags: ["production", "observation"]` | 1.5x boost + granularity |
+| `gold/` (non-chains) | `+tags: ["production"]` | 1.5x boost (add granularity per context) |
+
+Applied in `nextgen_dbt/dbt_project.yml` at each layer node under each chain/dimension. Granularity tags (`observation`, `daily`, etc.) go alongside lifecycle tags at the directory level — NOT per-model in schema.yml.
+
+### Nextgen Entity Tags
+
+Chain entity tags go at the chain directory node (alongside existing `+group`). Domain goes at the VM-type level:
+
+```yaml
+chains:
+  evm:
+    +meta:
+      domain: "crypto"
+    ethereum:
+      +group: ethereum
+      +tags: ["ethereum"]
+      flipside:
+        raw:
+          +tags: ["staging"]
+          +database: RAW
+          ...
+        gold:
+          +tags: ["production", "observation"]
+          +database: GOLD
+          ...
+```
+
+Tags and meta cascade to children — `gold_ethereum_blocks` gets tags `["ethereum", "production", "observation"]` and `meta.domain: "crypto"` — all from `dbt_project.yml`, zero schema.yml edits needed.
 
 ### Nextgen Section Tags
 
