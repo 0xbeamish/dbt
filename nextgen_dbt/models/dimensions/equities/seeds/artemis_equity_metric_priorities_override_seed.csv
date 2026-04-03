@@ -1,0 +1,10 @@
+ticker,artemis_metric,priority
+COIN,average_usdc_held_in_coinbase_products,1
+COIN,average_off_platform_usdc_balances,1
+HOOD,equity_notional_volume,1
+HOOD,options_contracts_traded,1
+HOOD,crypto_notional_volume,1
+HOOD,equities_market_share,1
+HOOD,options_market_share,1
+HOOD,crypto_market_share,1
+HOOD,margin_market_share,1

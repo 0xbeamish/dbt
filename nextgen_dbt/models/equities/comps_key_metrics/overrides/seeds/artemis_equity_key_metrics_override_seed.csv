@@ -1,0 +1,4 @@
+ticker,key_metrics
+PYPL,"total_payment_volume,tpv_venmo,take_rate,active_accounts,transaction_margin_dollars,net_revenue,ebitda,transaction_margin_pct"
+FIGR,"total_revenue,adjusted_ebitda,adjusted_ebitda_margin,net_take_rate,consumer_loan_volume,figure_connect_volume"
+HOOD,"trading_volume,funded_accounts,gold_subscribers,total_platform_assets,net_deposits,monthly_active_users_mau"
