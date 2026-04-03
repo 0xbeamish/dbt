@@ -57,7 +57,12 @@
       'from_expr': "'0x0000000000000000000000000000000000000000'",
       'to_expr': "decoded_log:\"account\"::string",
       'amount_expr': "try_to_number(decoded_log:\"amount\"::string)"
-    }
+    },
+    'eip223_transfer': {
+      'from_expr': "decoded_log:\"_from\"::string",
+      'to_expr': "decoded_log:\"_to\"::string",
+      'amount_expr': "try_to_number(decoded_log:\"_amount\"::string)"
+    },
   } -%}
   {{ return(rules) }}
 {% endmacro %}

@@ -8,6 +8,7 @@
 {% set fully_backfill_events = var('fully_backfill_events', []) %}
 {% set fully_backfill_contracts = var('fully_backfill_contracts', []) %}
 {% set rules = token_transfer_extraction_config() %}
+{{ validate_token_transfer_extraction_coverage() }}
 
 {# Chain control: all enabled chains by default, only_run_chains as runtime override #}
 {% set only_run_chains = var('only_run_chains', []) %}
