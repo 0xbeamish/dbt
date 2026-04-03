@@ -1,6 +1,6 @@
 {{ config(
     materialized="table",
-    warehouse="DEBRIDGE",
+    snowflake_warehouse="DEBRIDGE",
     database="DEBRIDGE",
     schema="core",
         group="ez_metrics",

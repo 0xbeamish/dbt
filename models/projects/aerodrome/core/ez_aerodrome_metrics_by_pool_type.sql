@@ -3,7 +3,7 @@
         materialized="table",
         database="aerodrome",
         schema="core",
-        warehouse="AERODROME",
+        snowflake_warehouse="AERODROME",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
         alias="ez_metrics_by_pool_type",

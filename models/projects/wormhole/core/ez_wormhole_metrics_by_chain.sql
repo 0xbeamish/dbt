@@ -1,6 +1,6 @@
 {{ config(
     materialized="table",
-    warehouse="WORMHOLE",
+    snowflake_warehouse="WORMHOLE",
     database="WORMHOLE",
     schema="core",
         group="ez_metrics",

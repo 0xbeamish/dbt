@@ -1,90 +1,57 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  circulating_supply_native: &circulating_supply_native
-    name: circulating_supply_native
-    description: "The circulating supply of the underlying crypto token"
-
-  created_on: &created_on
-    name: created_on
-    description: "Timestamp when the record was created"
-
-  fdmc: &fdmc
-    name: fdmc
-    description: "The fully diluted market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  gross_emissions_native: &gross_emissions_native
-    name: gross_emissions_native
-    description: "The amount of native tokens emitted"
-
-  market_cap: &market_cap
-    name: market_cap
-    description: "The market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  modified_on: &modified_on
-    name: modified_on
-    description: "Timestamp when the record was last modified"
-
-  outstanding_supply_native: &outstanding_supply_native
-    name: outstanding_supply_native
-    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
-    tags:
-      - artemis_gaap
-
-  premine_unlocks_native: &premine_unlocks_native
-    name: premine_unlocks_native
-    description: "The amount of native tokens unlocked from premine"
-
-  price: &price
-    name: price
-    description: "Price of the asset in USD"
-
-  token_volume: &token_volume
-    name: token_volume
-    description: "The volume of a token in USD"
-    tags:
-      - artemis_gaap
-
-  total_supply_native: &total_supply_native
-    name: total_supply_native
-    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
-    tags:
-      - artemis_gaap
-
 models:
-  - name: ez_matic_metrics
-    description: "This table stores metrics for the MATIC protocol"
-    columns:
-      - *circulating_supply_native
-      - *created_on
-      - *fdmc
-      - *gross_emissions_native
-      - *market_cap
-      - *modified_on
-      - *outstanding_supply_native
-      - *premine_unlocks_native
-      - *price
-      - *token_volume
-      - *total_supply_native
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
+- name: ez_matic_metrics
+  description: "This table stores metrics for the MATIC protocol"
+  columns:
+  - name: circulating_supply_native
+    description: "The circulating supply of the underlying crypto token"
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: fdmc
+    description: "The fully diluted market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: gross_emissions_native
+    description: "The amount of native tokens emitted"
+  - name: market_cap
+    description: "The market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: outstanding_supply_native
+    description: "The outstanding supply of a token, equal to the total supply minus foundation or DAO held tokens."
+    config:
+      tags:
+      - artemis_gaap
+  - name: premine_unlocks_native
+    description: "The amount of native tokens unlocked from premine"
+  - name: price
+    description: "Price of the asset in USD"
+  - name: token_volume
+    description: "The volume of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: total_supply_native
+    description: "The total supply of a token, equal to the sum of all tokens created minus the sum of all tokens destroyed."
+    config:
+      tags:
+      - artemis_gaap
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error

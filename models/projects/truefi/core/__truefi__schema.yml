@@ -1,40 +1,26 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  created_on: &created_on
-    name: created_on
-    description: "Timestamp when the record was created"
-
-  lending_loans: &lending_loans
-    name: lending_loans
-    description: "The total outstanding loans (in USD) on a lending protocol"
-
-  modified_on: &modified_on
-    name: modified_on
-    description: "Timestamp when the record was last modified"
-
 models:
-  - name: ez_truefi_metrics
-    description: "This table stores metrics for the TRUEFI protocol"
-    columns:
-      - *created_on
-      - *lending_loans
-      - *modified_on
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
+- name: ez_truefi_metrics
+  description: "This table stores metrics for the TRUEFI protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: lending_loans
+    description: "The total outstanding loans (in USD) on a lending protocol"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error

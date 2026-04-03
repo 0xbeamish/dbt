@@ -3,7 +3,7 @@
         materialized="view",
         database="ton",
         schema="core",
-        name="ez_current_balances",
+        alias="ez_current_balances",
         snowflake_warehouse="TON_MD",
     )
 }}

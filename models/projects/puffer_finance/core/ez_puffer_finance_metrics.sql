@@ -2,9 +2,9 @@
     config(
         materialized="incremental",
         snowflake_warehouse="PUFFER_FINANCE",
-        databASe="puffer_finance",
+        database="puffer_finance",
         schema="core",
-        aliAS="ez_metrics",
+        alias="ez_metrics",
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",

@@ -1,105 +1,63 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  chain_dau: &chain_dau
-    name: chain_dau
-    description: "Daily unique users on a chain"
-
-  chain_tvl: &chain_tvl
-    name: chain_tvl
-    description: "The total value locked in a chain"
-
-  chain_txns: &chain_txns
-    name: chain_txns
-    description: "Daily transactions on a chain"
-
-  created_on: &created_on
-    name: created_on
-    description: "Timestamp when the record was created"
-
-  fdmc: &fdmc
-    name: fdmc
-    description: "The fully diluted market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  lending_loans: &lending_loans
-    name: lending_loans
-    description: "The total outstanding loans (in USD) on a lending protocol"
-
-  market_cap: &market_cap
-    name: market_cap
-    description: "The market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  modified_on: &modified_on
-    name: modified_on
-    description: "Timestamp when the record was last modified"
-
-  price: &price
-    name: price
-    description: "Price of the asset in USD"
-
-  token_turnover_circulating: &token_turnover_circulating
-    name: token_turnover_circulating
-    description: "The turnover of a token in USD, based on the token's circulating supply."
-    tags:
-      - artemis_gaap
-
-  token_turnover_fdv: &token_turnover_fdv
-    name: token_turnover_fdv
-    description: "The turnover of a token in USD, based on the token's fully diluted supply."
-    tags:
-      - artemis_gaap
-
-  token_volume: &token_volume
-    name: token_volume
-    description: "The volume of a token in USD"
-    tags:
-      - artemis_gaap
-
-  total_staked_native: &total_staked_native
-    name: total_staked_native
-    description: "The total amount of native tokens staked on a chain"
-
-  tvl: &tvl
-    name: tvl
-    description: "The total value locked in a protocol"
-
 models:
-  - name: ez_provenance_metrics
-    description: "This table stores metrics for the PROVENANCE protocol"
-    columns:
-      - *chain_dau
-      - *chain_tvl
-      - *chain_txns
-      - *created_on
-      - *fdmc
-      - *lending_loans
-      - *market_cap
-      - *modified_on
-      - *price
-      - *token_turnover_circulating
-      - *token_turnover_fdv
-      - *token_volume
-      - *total_staked_native
-      - *tvl
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
+- name: ez_provenance_metrics
+  description: "This table stores metrics for the PROVENANCE protocol"
+  columns:
+  - name: chain_dau
+    description: "Daily unique users on a chain"
+  - name: chain_tvl
+    description: "The total value locked in a chain"
+  - name: chain_txns
+    description: "Daily transactions on a chain"
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: fdmc
+    description: "The fully diluted market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: lending_loans
+    description: "The total outstanding loans (in USD) on a lending protocol"
+  - name: market_cap
+    description: "The market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: price
+    description: "Price of the asset in USD"
+  - name: token_turnover_circulating
+    description: "The turnover of a token in USD, based on the token's circulating supply."
+    config:
+      tags:
+      - artemis_gaap
+  - name: token_turnover_fdv
+    description: "The turnover of a token in USD, based on the token's fully diluted supply."
+    config:
+      tags:
+      - artemis_gaap
+  - name: token_volume
+    description: "The volume of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: total_staked_native
+    description: "The total amount of native tokens staked on a chain"
+  - name: tvl
+    description: "The total value locked in a protocol"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error

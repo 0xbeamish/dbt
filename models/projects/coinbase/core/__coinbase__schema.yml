@@ -1,143 +1,94 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  eq_adjusted_ebitda: &eq_adjusted_ebitda
-    name: eq_adjusted_ebitda
-    description: "The adjusted EBITDA of an equity"
-
-  eq_cash_and_cash_equivalents: &eq_cash_and_cash_equivalents
-    name: eq_cash_and_cash_equivalents
-    description: "The cash and cash equivalents of an equity"
-
-  eq_earnings_per_share: &eq_earnings_per_share
-    name: eq_earnings_per_share
-    description: "The earnings per share of an equity"
-
-  eq_ev: &eq_ev
-    name: eq_ev
-    description: "The enterprise value of an equity"
-
-  eq_ev_per_share: &eq_ev_per_share
-    name: eq_ev_per_share
-    description: "The enterprise value per share"
-
-  eq_gross_profit: &eq_gross_profit
-    name: eq_gross_profit
-    description: "The gross profit of an equity"
-
-  eq_net_income: &eq_net_income
-    name: eq_net_income
-    description: "The net income of an equity"
-
-  eq_outstanding_shares: &eq_outstanding_shares
-    name: eq_outstanding_shares
-    description: "The number of outstanding shares"
-
-  eq_revenue: &eq_revenue
-    name: eq_revenue
-    description: "The revenue of an equity"
-
-  eq_total_debt: &eq_total_debt
-    name: eq_total_debt
-    description: "The total debt of an equity"
-
-  lst_tvl: &lst_tvl
-    name: lst_tvl
-    description: "The total value locked in a liquid staking protocol"
-
-  mc: &mc
-    name: mc
-    description: "The market cap of an equity"
-
-  perp_volume: &perp_volume
-    name: perp_volume
-    description: "The total trading volume on a perpetuals exchange"
-
-  share_volume: &share_volume
-    name: share_volume
-    description: "The volume of shares traded"
-
-  spot_volume: &spot_volume
-    name: spot_volume
-    description: "The total volume on a spot dex"
-
 models:
-  - name: ez_coinbase_metrics_by_chain
-    description: "This table stores metrics for the COINBASE protocol"
-    columns:
-      - *lst_tvl
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-      - not_null:
-          column_name: chain
-          description: "Ensures that the chain column is not null for by_chain tables"
-          severity: error
-  - name: ez_coinbase_metrics
-    description: "This table stores metrics for the COINBASE protocol"
-    columns:
-      - *eq_adjusted_ebitda
-      - *eq_cash_and_cash_equivalents
-      - *eq_earnings_per_share
-      - *eq_ev
-      - *eq_ev_per_share
-      - *eq_gross_profit
-      - *eq_net_income
-      - *eq_outstanding_shares
-      - *eq_revenue
-      - *eq_total_debt
-      - *lst_tvl
-      - *mc
-      - *perp_volume
-      - *share_volume
-      - *spot_volume
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-  - name: ez_coinbase_metrics_by_token
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-      - not_null:
-          column_name: token
-          description: "Ensures that the token column is not null for by_token tables"
-          severity: error
+- name: ez_coinbase_metrics_by_chain
+  description: "This table stores metrics for the COINBASE protocol"
+  columns:
+  - name: lst_tvl
+    description: "The total value locked in a liquid staking protocol"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
+  - not_null:
+      column_name: chain
+      description: "Ensures that the chain column is not null for by_chain tables"
+      severity: error
+- name: ez_coinbase_metrics
+  description: "This table stores metrics for the COINBASE protocol"
+  columns:
+  - name: eq_adjusted_ebitda
+    description: "The adjusted EBITDA of an equity"
+  - name: eq_cash_and_cash_equivalents
+    description: "The cash and cash equivalents of an equity"
+  - name: eq_earnings_per_share
+    description: "The earnings per share of an equity"
+  - name: eq_ev
+    description: "The enterprise value of an equity"
+  - name: eq_ev_per_share
+    description: "The enterprise value per share"
+  - name: eq_gross_profit
+    description: "The gross profit of an equity"
+  - name: eq_net_income
+    description: "The net income of an equity"
+  - name: eq_outstanding_shares
+    description: "The number of outstanding shares"
+  - name: eq_revenue
+    description: "The revenue of an equity"
+  - name: eq_total_debt
+    description: "The total debt of an equity"
+  - name: lst_tvl
+    description: "The total value locked in a liquid staking protocol"
+  - name: mc
+    description: "The market cap of an equity"
+  - name: perp_volume
+    description: "The total trading volume on a perpetuals exchange"
+  - name: share_volume
+    description: "The volume of shares traded"
+  - name: spot_volume
+    description: "The total volume on a spot dex"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
+- name: ez_coinbase_metrics_by_token
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
+  - not_null:
+      column_name: token
+      description: "Ensures that the token column is not null for by_token tables"
+      severity: error

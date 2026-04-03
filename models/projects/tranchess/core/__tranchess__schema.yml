@@ -1,57 +1,37 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  created_on: &created_on
-    name: created_on
-    description: "Timestamp when the record was created"
-
-  fdmc: &fdmc
-    name: fdmc
-    description: "The fully diluted market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  market_cap: &market_cap
-    name: market_cap
-    description: "The market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  modified_on: &modified_on
-    name: modified_on
-    description: "Timestamp when the record was last modified"
-
-  price: &price
-    name: price
-    description: "Price of the asset in USD"
-
-  token_volume: &token_volume
-    name: token_volume
-    description: "The volume of a token in USD"
-    tags:
-      - artemis_gaap
-
-  tvl: &tvl
-    name: tvl
-    description: "The total value locked in a protocol"
-
 models:
-  - name: ez_tranchess_metrics
-    description: "This table stores metrics for the TRANCHESS protocol"
-    columns:
-      - *created_on
-      - *fdmc
-      - *market_cap
-      - *modified_on
-      - *price
-      - *token_volume
-      - *tvl
-  - name: ez_tranchess_metrics_by_chain
-    description: "This table stores metrics for the TRANCHESS protocol"
-    columns:
-      - *created_on
-      - *modified_on
-      - *tvl
+- name: ez_tranchess_metrics
+  description: "This table stores metrics for the TRANCHESS protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: fdmc
+    description: "The fully diluted market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: market_cap
+    description: "The market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: price
+    description: "Price of the asset in USD"
+  - name: token_volume
+    description: "The volume of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: tvl
+    description: "The total value locked in a protocol"
+- name: ez_tranchess_metrics_by_chain
+  description: "This table stores metrics for the TRANCHESS protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: tvl
+    description: "The total value locked in a protocol"

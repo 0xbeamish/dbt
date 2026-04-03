@@ -1,6 +1,6 @@
 {{ config(
     materialized="incremental",
-    warehouse="USDT0",
+    snowflake_warehouse="USDT0",
     database="USDT0",
     schema="core",
     alias="ez_metrics",

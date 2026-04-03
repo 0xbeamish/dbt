@@ -1,206 +1,123 @@
 version: 2
-
-column_definitions:
-  # Shared columns
-  unique_id: &unique_id
-    name: unique_id
-    description: "Unique identifier combining ticker/slug and platform"
-
-  platform: &platform
-    name: platform
-    description: "Prediction market platform ('kalshi' or 'polymarket')"
-
-  parent_market_id: &parent_market_id
-    name: parent_market_id
-    description: "Internal ID linking to the parent market record"
-
-  # fact_prediction_market_datahub columns
-  series_ticker: &series_ticker
-    name: series_ticker
-    description: "Series-level ticker grouping related events (Kalshi only)"
-
-  series_title: &series_title
-    name: series_title
-    description: "Human-readable title for the series (Kalshi only)"
-
-  event_ticker: &event_ticker
-    name: event_ticker
-    description: "Event-level ticker identifier"
-
-  event_description: &event_description
-    name: event_description
-    description: "Detailed description of the event (Polymarket only)"
-
-  event_subtitle: &event_subtitle
-    name: event_subtitle
-    description: "Additional context or subtitle for the event (Kalshi only)"
-
-  event_title: &event_title
-    name: event_title
-    description: "Human-readable title for the event/market"
-
-  category: &category
-    name: category
-    description: "Market category (e.g., Politics, Crypto, Sports)"
-
-  total_series_volume: &total_series_volume
-    name: total_series_volume
-    description: "Total trading volume across all events in the series (Kalshi only)"
-
-  total_volume: &total_volume
-    name: total_volume
-    description: "Total trading volume for this event"
-
-  total_market_count: &total_market_count
-    name: total_market_count
-    description: "Total number of sub-markets within this event (Kalshi only)"
-
-  active_market_count: &active_market_count
-    name: active_market_count
-    description: "Number of currently active sub-markets (Kalshi only)"
-
-  is_trending: &is_trending
-    name: is_trending
-    description: "Whether the market is currently trending/featured"
-
-  is_new: &is_new
-    name: is_new
-    description: "Whether the market is newly created"
-
-  # fact_prediction_market_submarket_datahub columns
-  ticker: &ticker
-    name: ticker
-    description: "Market ticker/slug identifier"
-
-  yes_subtitle: &yes_subtitle
-    name: yes_subtitle
-    description: "Label for the Yes outcome (e.g., candidate name, option name)"
-
-  no_subtitle: &no_subtitle
-    name: no_subtitle
-    description: "Label for the No outcome (Kalshi only)"
-
-  yes_bid: &yes_bid
-    name: yes_bid
-    description: "Current highest bid price for the Yes outcome (0-1 scale)"
-
-  yes_ask: &yes_ask
-    name: yes_ask
-    description: "Current lowest ask price for the Yes outcome (0-1 scale)"
-
-  last_price: &last_price
-    name: last_price
-    description: "Last traded price for the Yes outcome (0-1 scale)"
-
-  price_delta: &price_delta
-    name: price_delta
-    description: "Price change over the last hour or day"
-
-  close_ts: &close_ts
-    name: close_ts
-    description: "Timestamp when the market closes/closed"
-
-  open_ts: &open_ts
-    name: open_ts
-    description: "Timestamp when the market opened"
-
-  result: &result
-    name: result
-    description: "Market resolution ('yes', 'no', 'draw', or empty if unresolved)"
-
 models:
-  - name: fact_prediction_market_datahub
-    description: "Parent market/event level data from prediction market platforms (Kalshi and Polymarket)"
-    columns:
-      - *unique_id
-      - *series_ticker
-      - *series_title
-      - *event_ticker
-      - *event_description
-      - *event_subtitle
-      - *event_title
-      - *category
-      - *total_series_volume
-      - *total_volume
-      - *total_market_count
-      - *active_market_count
-      - *is_trending
-      - *is_new
-      - *platform
-      - *parent_market_id
-
-  - name: fact_coingecko_token_realtime_datahub
-    description: >
-      Realtime crypto token market data sourced from CoinGecko. Contains one row per token with the latest
-      snapshot of price, market cap, volume, supply, and historical extremes (ATH/ATL). Refreshed daily
-      from the most recent CoinGecko extraction. Tokens with total_supply >= 1e20 are excluded.
-    columns:
-      - name: date
-        description: "The date of the latest CoinGecko data extraction"
-      - name: token_id
-        description: "CoinGecko token identifier (e.g., 'bitcoin', 'ethereum')"
-      - name: token_symbol
-        description: "Token ticker symbol (e.g., 'btc', 'eth')"
-      - name: token_name
-        description: "Full token name (e.g., 'Bitcoin', 'Ethereum')"
-      - name: token_image
-        description: "URL to the token's logo image on CoinGecko"
-      - name: token_current_price
-        description: "Current token price in USD"
-      - name: token_market_cap
-        description: "Market capitalization in USD (price * circulating supply)"
-      - name: token_market_cap_rank
-        description: "CoinGecko market cap rank (1 = largest)"
-      - name: token_fully_diluted_valuation
-        description: "Fully diluted valuation in USD (price * max or total supply)"
-      - name: token_total_volume
-        description: "24-hour trading volume in USD"
-      - name: token_high_24h
-        description: "Highest price in the last 24 hours in USD"
-      - name: token_low_24h
-        description: "Lowest price in the last 24 hours in USD"
-      - name: token_price_change_24h
-        description: "Absolute price change in the last 24 hours in USD"
-      - name: token_price_change_percentage_24h
-        description: "Percentage price change in the last 24 hours"
-      - name: token_market_cap_change_24h
-        description: "Absolute market cap change in the last 24 hours in USD"
-      - name: token_market_cap_change_percentage_24h
-        description: "Percentage market cap change in the last 24 hours"
-      - name: token_circulating_supply
-        description: "Current circulating supply of the token"
-      - name: token_total_supply
-        description: "Total supply of the token (including locked/vesting)"
-      - name: token_max_supply
-        description: "Maximum possible supply of the token (null if uncapped)"
-      - name: token_ath
-        description: "All-time high price in USD"
-      - name: token_ath_change_percentage
-        description: "Percentage change from the all-time high"
-      - name: token_ath_date
-        description: "Date when the all-time high was reached"
-      - name: token_atl
-        description: "All-time low price in USD"
-      - name: token_atl_change_percentage
-        description: "Percentage change from the all-time low"
-      - name: token_atl_date
-        description: "Date when the all-time low was reached"
-      - name: token_last_updated
-        description: "Date when this token's data was last updated by CoinGecko"
-
-  - name: fact_prediction_market_submarket_datahub
-    description: "Individual market/contract level data from prediction market platforms (Kalshi and Polymarket)"
-    columns:
-      - *unique_id
-      - *ticker
-      - *yes_subtitle
-      - *no_subtitle
-      - *yes_bid
-      - *yes_ask
-      - *last_price
-      - *price_delta
-      - *close_ts
-      - *open_ts
-      - *result
-      - *platform
-      - *parent_market_id
+- name: fact_prediction_market_datahub
+  description: "Parent market/event level data from prediction market platforms (Kalshi and Polymarket)"
+  columns:
+  - name: unique_id
+    description: "Unique identifier combining ticker/slug and platform"
+  - name: series_ticker
+    description: "Series-level ticker grouping related events (Kalshi only)"
+  - name: series_title
+    description: "Human-readable title for the series (Kalshi only)"
+  - name: event_ticker
+    description: "Event-level ticker identifier"
+  - name: event_description
+    description: "Detailed description of the event (Polymarket only)"
+  - name: event_subtitle
+    description: "Additional context or subtitle for the event (Kalshi only)"
+  - name: event_title
+    description: "Human-readable title for the event/market"
+  - name: category
+    description: "Market category (e.g., Politics, Crypto, Sports)"
+  - name: total_series_volume
+    description: "Total trading volume across all events in the series (Kalshi only)"
+  - name: total_volume
+    description: "Total trading volume for this event"
+  - name: total_market_count
+    description: "Total number of sub-markets within this event (Kalshi only)"
+  - name: active_market_count
+    description: "Number of currently active sub-markets (Kalshi only)"
+  - name: is_trending
+    description: "Whether the market is currently trending/featured"
+  - name: is_new
+    description: "Whether the market is newly created"
+  - name: platform
+    description: "Prediction market platform ('kalshi' or 'polymarket')"
+  - name: parent_market_id
+    description: "Internal ID linking to the parent market record"
+- name: fact_coingecko_token_realtime_datahub
+  description: "Realtime crypto token market data sourced from CoinGecko. Contains one row per token with the latest snapshot\
+    \ of price, market cap, volume, supply, and historical extremes (ATH/ATL). Refreshed daily from the most recent CoinGecko\
+    \ extraction. Tokens with total_supply >= 1e20 are excluded.\n"
+  columns:
+  - name: date
+    description: "The date of the latest CoinGecko data extraction"
+  - name: token_id
+    description: "CoinGecko token identifier (e.g., 'bitcoin', 'ethereum')"
+  - name: token_symbol
+    description: "Token ticker symbol (e.g., 'btc', 'eth')"
+  - name: token_name
+    description: "Full token name (e.g., 'Bitcoin', 'Ethereum')"
+  - name: token_image
+    description: "URL to the token's logo image on CoinGecko"
+  - name: token_current_price
+    description: "Current token price in USD"
+  - name: token_market_cap
+    description: "Market capitalization in USD (price * circulating supply)"
+  - name: token_market_cap_rank
+    description: "CoinGecko market cap rank (1 = largest)"
+  - name: token_fully_diluted_valuation
+    description: "Fully diluted valuation in USD (price * max or total supply)"
+  - name: token_total_volume
+    description: "24-hour trading volume in USD"
+  - name: token_high_24h
+    description: "Highest price in the last 24 hours in USD"
+  - name: token_low_24h
+    description: "Lowest price in the last 24 hours in USD"
+  - name: token_price_change_24h
+    description: "Absolute price change in the last 24 hours in USD"
+  - name: token_price_change_percentage_24h
+    description: "Percentage price change in the last 24 hours"
+  - name: token_market_cap_change_24h
+    description: "Absolute market cap change in the last 24 hours in USD"
+  - name: token_market_cap_change_percentage_24h
+    description: "Percentage market cap change in the last 24 hours"
+  - name: token_circulating_supply
+    description: "Current circulating supply of the token"
+  - name: token_total_supply
+    description: "Total supply of the token (including locked/vesting)"
+  - name: token_max_supply
+    description: "Maximum possible supply of the token (null if uncapped)"
+  - name: token_ath
+    description: "All-time high price in USD"
+  - name: token_ath_change_percentage
+    description: "Percentage change from the all-time high"
+  - name: token_ath_date
+    description: "Date when the all-time high was reached"
+  - name: token_atl
+    description: "All-time low price in USD"
+  - name: token_atl_change_percentage
+    description: "Percentage change from the all-time low"
+  - name: token_atl_date
+    description: "Date when the all-time low was reached"
+  - name: token_last_updated
+    description: "Date when this token's data was last updated by CoinGecko"
+- name: fact_prediction_market_submarket_datahub
+  description: "Individual market/contract level data from prediction market platforms (Kalshi and Polymarket)"
+  columns:
+  - name: unique_id
+    description: "Unique identifier combining ticker/slug and platform"
+  - name: ticker
+    description: "Market ticker/slug identifier"
+  - name: yes_subtitle
+    description: "Label for the Yes outcome (e.g., candidate name, option name)"
+  - name: no_subtitle
+    description: "Label for the No outcome (Kalshi only)"
+  - name: yes_bid
+    description: "Current highest bid price for the Yes outcome (0-1 scale)"
+  - name: yes_ask
+    description: "Current lowest ask price for the Yes outcome (0-1 scale)"
+  - name: last_price
+    description: "Last traded price for the Yes outcome (0-1 scale)"
+  - name: price_delta
+    description: "Price change over the last hour or day"
+  - name: close_ts
+    description: "Timestamp when the market closes/closed"
+  - name: open_ts
+    description: "Timestamp when the market opened"
+  - name: result
+    description: "Market resolution ('yes', 'no', 'draw', or empty if unresolved)"
+  - name: platform
+    description: "Prediction market platform ('kalshi' or 'polymarket')"
+  - name: parent_market_id
+    description: "Internal ID linking to the parent market record"

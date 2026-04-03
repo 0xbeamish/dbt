@@ -2,7 +2,7 @@
     config(
         materialized="view",
         unique_key=["tx_hash", "event_index"],
-        warehouse="GMX",
+        snowflake_warehouse="GMX",
         database="gmx",
         schema="raw",
         alias="fact_perps_token_prices"

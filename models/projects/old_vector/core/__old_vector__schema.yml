@@ -1,140 +1,99 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  artemis_stablecoin_dau: &artemis_stablecoin_dau
-    name: artemis_stablecoin_dau
-    description: "The number of daily active users on a chain"
-    tags:
-      - artemis_gaap
-
-  artemis_stablecoin_mau: &artemis_stablecoin_mau
-    name: artemis_stablecoin_mau
-    description: "The number of monthly active users on a chain"
-    tags:
-      - artemis_gaap
-
-  artemis_stablecoin_transfer_volume: &artemis_stablecoin_transfer_volume
-    name: artemis_stablecoin_transfer_volume
-    description: "The total volume of stablecoin transfers on a chain"
-    tags:
-      - artemis_gaap
-
-  artemis_stablecoin_txns: &artemis_stablecoin_txns
-    name: artemis_stablecoin_txns
-    description: "The number of transactions on a chain"
-    tags:
-      - artemis_gaap
-
-  created_on: &created_on
-    name: created_on
-    description: "Timestamp when the record was created"
-
-  modified_on: &modified_on
-    name: modified_on
-    description: "Timestamp when the record was last modified"
-
-  p2p_stablecoin_dau: &p2p_stablecoin_dau
-    name: p2p_stablecoin_dau
-    description: "The number of daily active users on a chain"
-    tags:
-      - artemis_gaap
-
-  p2p_stablecoin_mau: &p2p_stablecoin_mau
-    name: p2p_stablecoin_mau
-    description: "The number of monthly active users on a chain"
-    tags:
-      - artemis_gaap
-
-  p2p_stablecoin_tokenholder_count: &p2p_stablecoin_tokenholder_count
-    name: p2p_stablecoin_tokenholder_count
-    description: "The number of unique tokenholders on a chain"
-    tags:
-      - artemis_gaap
-
-  p2p_stablecoin_transfer_volume: &p2p_stablecoin_transfer_volume
-    name: p2p_stablecoin_transfer_volume
-    description: "The total volume of stablecoin transfers on a chain"
-    tags:
-      - artemis_gaap
-
-  p2p_stablecoin_txns: &p2p_stablecoin_txns
-    name: p2p_stablecoin_txns
-    description: "The number of transactions on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_dau: &stablecoin_dau
-    name: stablecoin_dau
-    description: "The number of daily active users on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_mau: &stablecoin_mau
-    name: stablecoin_mau
-    description: "The number of monthly active users on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_tokenholder_count: &stablecoin_tokenholder_count
-    name: stablecoin_tokenholder_count
-    description: "The number of unique tokenholders on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_total_supply: &stablecoin_total_supply
-    name: stablecoin_total_supply
-    description: "The total supply of a stablecoin on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_transfer_volume: &stablecoin_transfer_volume
-    name: stablecoin_transfer_volume
-    description: "The total volume of stablecoin transfers on a chain"
-    tags:
-      - artemis_gaap
-
-  stablecoin_txns: &stablecoin_txns
-    name: stablecoin_txns
-    description: "The number of transactions on a chain"
-    tags:
-      - artemis_gaap
-
 models:
-  - name: ez_old_vector_metrics
-    description: "This table stores metrics for the OLD_VECTOR protocol"
-    columns:
-      - *artemis_stablecoin_dau
-      - *artemis_stablecoin_mau
-      - *artemis_stablecoin_transfer_volume
-      - *artemis_stablecoin_txns
-      - *created_on
-      - *modified_on
-      - *p2p_stablecoin_dau
-      - *p2p_stablecoin_mau
-      - *p2p_stablecoin_tokenholder_count
-      - *p2p_stablecoin_transfer_volume
-      - *p2p_stablecoin_txns
-      - *stablecoin_dau
-      - *stablecoin_mau
-      - *stablecoin_tokenholder_count
-      - *stablecoin_total_supply
-      - *stablecoin_transfer_volume
-      - *stablecoin_txns
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
+- name: ez_old_vector_metrics
+  description: "This table stores metrics for the OLD_VECTOR protocol"
+  columns:
+  - name: artemis_stablecoin_dau
+    description: "The number of daily active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: artemis_stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: artemis_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: artemis_stablecoin_txns
+    description: "The number of transactions on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: p2p_stablecoin_dau
+    description: "The number of daily active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: p2p_stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: p2p_stablecoin_tokenholder_count
+    description: "The number of unique tokenholders on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: p2p_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: p2p_stablecoin_txns
+    description: "The number of transactions on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_dau
+    description: "The number of daily active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_tokenholder_count
+    description: "The number of unique tokenholders on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_total_supply
+    description: "The total supply of a stablecoin on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_txns
+    description: "The number of transactions on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error

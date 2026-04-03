@@ -1,103 +1,102 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  created_on: &created_on
-    name: created_on
-    description: "Timestamp when the record was created"
-
-  modified_on: &modified_on
-    name: modified_on
-    description: "Timestamp when the record was last modified"
-
-  percent_gamed_txns: &percent_gamed_txns
-    name: percent_gamed_txns
-    description: "Ratio of gamed transactions to total transactions (0 to 1)"
-
-  percent_gamed_volume: &percent_gamed_volume
-    name: percent_gamed_volume
-    description: "Ratio of gamed volume to total volume (0 to 1)"
-
 models:
-  - name: ez_mpp_metrics
-    description: "This table stores metrics for the MPP protocol"
-    columns:
-      - *created_on
-      - *modified_on
-      - *percent_gamed_txns
-      - *percent_gamed_volume
-    tests:
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-  - name: ez_mpp_metrics_by_payment_type
-    description: "This table stores metrics for the MPP protocol"
-    columns:
-      - *created_on
-      - *modified_on
-      - *percent_gamed_txns
-      - *percent_gamed_volume
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [date, payment_type]
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-  - name: ez_mpp_metrics_by_token
-    description: "This table stores metrics for the MPP protocol"
-    columns:
-      - *created_on
-      - *modified_on
-      - *percent_gamed_txns
-      - *percent_gamed_volume
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [date, token]
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - not_null:
-          column_name: token
-          description: "Ensures that the token column is not null for by_token tables"
-          severity: error
-  - name: ez_mpp_metrics_by_version
-    description: "This table stores metrics for the MPP protocol"
-    columns:
-      - *created_on
-      - *modified_on
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [date, version]
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
+- name: ez_mpp_metrics
+  description: "This table stores metrics for the MPP protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: percent_gamed_txns
+    description: "Ratio of gamed transactions to total transactions (0 to 1)"
+  - name: percent_gamed_volume
+    description: "Ratio of gamed volume to total volume (0 to 1)"
+  tests:
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+- name: ez_mpp_metrics_by_payment_type
+  description: "This table stores metrics for the MPP protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: percent_gamed_txns
+    description: "Ratio of gamed transactions to total transactions (0 to 1)"
+  - name: percent_gamed_volume
+    description: "Ratio of gamed volume to total volume (0 to 1)"
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - payment_type
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+- name: ez_mpp_metrics_by_token
+  description: "This table stores metrics for the MPP protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: percent_gamed_txns
+    description: "Ratio of gamed transactions to total transactions (0 to 1)"
+  - name: percent_gamed_volume
+    description: "Ratio of gamed volume to total volume (0 to 1)"
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - token
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - not_null:
+      column_name: token
+      description: "Ensures that the token column is not null for by_token tables"
+      severity: error
+- name: ez_mpp_metrics_by_version
+  description: "This table stores metrics for the MPP protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - version
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error

@@ -1,30 +1,23 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  chain_dau: &chain_dau
-    name: chain_dau
-    description: "Daily unique users on a chain"
-
-  chain_txns: &chain_txns
-    name: chain_txns
-    description: "Daily transactions on a chain"
-
 models:
-  - name: ez_frequency_metrics_by_chain
-    description: "This table stores metrics for the FREQUENCY protocol"
-    columns:
-      - *chain_dau
-      - *chain_txns
-  - name: ez_frequency_metrics
-    description: "This table stores metrics for the FREQUENCY protocol"
-    columns:
-      - *chain_dau
-      - *chain_txns
-    tests:
-      - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_frequency_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
-          description: "Ensures that there are no nulls in the ez_frequency_metrics table occurring after consecutive non-null values"
-          severity: warn
+- name: ez_frequency_metrics_by_chain
+  description: "This table stores metrics for the FREQUENCY protocol"
+  columns:
+  - name: chain_dau
+    description: "Daily unique users on a chain"
+  - name: chain_txns
+    description: "Daily transactions on a chain"
+- name: ez_frequency_metrics
+  description: "This table stores metrics for the FREQUENCY protocol"
+  columns:
+  - name: chain_dau
+    description: "Daily unique users on a chain"
+  - name: chain_txns
+    description: "Daily transactions on a chain"
+  tests:
+  - dbt_utils.expression_is_true:
+      expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_frequency_metrics') }}) WHERE has_null_after_non_null
+        = TRUE) = 0
+      description: "Ensures that there are no nulls in the ez_frequency_metrics table occurring after consecutive non-null\
+        \ values"
+      severity: warn

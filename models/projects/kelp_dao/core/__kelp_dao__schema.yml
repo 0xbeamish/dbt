@@ -1,40 +1,39 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  lrt_tvl: &lrt_tvl
-    name: lrt_tvl
-    description: "The total value locked in a liquid restaking protocol"
-
-  tvl: &tvl
-    name: tvl
-    description: "The total value restaked in USD using the KelpDAO liquid restaking protocol"
-    tags:
-      - override
-
-  tvl_native: &tvl_native
-    name: tvl_native
-    description: "The total value restaked in the KelpDAO liquid restaking protocol in native units."
-    tags:
-      - override
-
 models:
-  - name: ez_kelp_dao_metrics_by_chain
-    description: "This table stores metrics for the KELP_DAO protocol"
-    columns:
-      - *lrt_tvl
-      - *tvl
-      - *tvl_native
-  - name: ez_kelp_dao_metrics
-    description: "This table stores metrics for the KELP_DAO protocol"
-    columns:
-      - *lrt_tvl
-      - *tvl
-      - *tvl_native
-    tests:
-      - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_kelp_dao_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
-          description: "Ensures that there are no nulls in the ez_kelp_dao_metrics table occurring after consecutive non-null values"
-          severity: warn
+- name: ez_kelp_dao_metrics_by_chain
+  description: "This table stores metrics for the KELP_DAO protocol"
+  columns:
+  - name: lrt_tvl
+    description: "The total value locked in a liquid restaking protocol"
+  - name: tvl
+    description: "The total value restaked in USD using the KelpDAO liquid restaking protocol"
+    config:
+      tags:
+      - override
+  - name: tvl_native
+    description: "The total value restaked in the KelpDAO liquid restaking protocol in native units."
+    config:
+      tags:
+      - override
+- name: ez_kelp_dao_metrics
+  description: "This table stores metrics for the KELP_DAO protocol"
+  columns:
+  - name: lrt_tvl
+    description: "The total value locked in a liquid restaking protocol"
+  - name: tvl
+    description: "The total value restaked in USD using the KelpDAO liquid restaking protocol"
+    config:
+      tags:
+      - override
+  - name: tvl_native
+    description: "The total value restaked in the KelpDAO liquid restaking protocol in native units."
+    config:
+      tags:
+      - override
+  tests:
+  - dbt_utils.expression_is_true:
+      expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_kelp_dao_metrics') }}) WHERE has_null_after_non_null
+        = TRUE) = 0
+      description: "Ensures that there are no nulls in the ez_kelp_dao_metrics table occurring after consecutive non-null\
+        \ values"
+      severity: warn

@@ -1,23 +1,17 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  price: &price
-    name: price
-    description: "The price of a token in USD"
-    tags:
-      - artemis_gaap
-
 models:
-  - name: ez_outerlands_metrics
-    description: "This table stores metrics for the OUTERLANDS protocol"
-    columns:
-      - *price
-    tests:
-      - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_outerlands_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
-          description: "Ensures that there are no nulls in the ez_outerlands_metrics table occurring after consecutive non-null values"
-          severity: warn
-
+- name: ez_outerlands_metrics
+  description: "This table stores metrics for the OUTERLANDS protocol"
+  columns:
+  - name: price
+    description: "The price of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  tests:
+  - dbt_utils.expression_is_true:
+      expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_outerlands_metrics') }}) WHERE has_null_after_non_null
+        = TRUE) = 0
+      description: "Ensures that there are no nulls in the ez_outerlands_metrics table occurring after consecutive non-null\
+        \ values"
+      severity: warn

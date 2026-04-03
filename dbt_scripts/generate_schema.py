@@ -1,3 +1,33 @@
+"""
+DEPRECATED: This script is deprecated and should not be used for new work.
+
+Schema files are now maintained directly. Use /enrich-model-metadata or
+/update-schema-files skills for schema enrichment instead.
+
+The global column definitions reference has been moved to:
+    dbt_scripts/reference/global_column_definitions.yml
+"""
+import sys
+import warnings
+
+warnings.warn(
+    "generate_schema.py is deprecated. Schema files are now maintained directly. "
+    "Use /enrich-model-metadata or /update-schema-files for schema enrichment.",
+    DeprecationWarning,
+    stacklevel=2,
+)
+
+if __name__ == "__main__":
+    print(
+        "ERROR: generate_schema.py is deprecated.\n"
+        "Schema files are now maintained directly.\n"
+        "Use /enrich-model-metadata or /update-schema-files for schema enrichment.\n"
+        "\n"
+        "The global column definitions reference has been moved to:\n"
+        "    dbt_scripts/reference/global_column_definitions.yml"
+    )
+    sys.exit(1)
+
 import yaml
 import re
 import os
@@ -260,7 +290,7 @@ def get_project_path():
     dbt_root = get_dbt_root()
 
     paths = {
-        'global_schema': os.path.join(dbt_root, 'models', '__global__schema.yml'),
+        'global_schema': os.path.join(dbt_root, 'dbt_scripts', 'reference', 'global_column_definitions.yml'),
     }
     return paths
 

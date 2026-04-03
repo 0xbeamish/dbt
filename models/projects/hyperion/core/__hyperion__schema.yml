@@ -1,103 +1,77 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  created_on: &created_on
-    name: created_on
-    description: "Timestamp when the record was created"
-
-  fdmc: &fdmc
-    name: fdmc
-    description: "The fully diluted market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  market_cap: &market_cap
-    name: market_cap
-    description: "The market cap of a token in USD"
-    tags:
-      - artemis_gaap
-
-  modified_on: &modified_on
-    name: modified_on
-    description: "Timestamp when the record was last modified"
-
-  price: &price
-    name: price
-    description: "Price of the asset in USD"
-
-  token_turnover_circulating: &token_turnover_circulating
-    name: token_turnover_circulating
-    description: "The turnover of a token in USD, based on the token's circulating supply."
-    tags:
-      - artemis_gaap
-
-  token_turnover_fdv: &token_turnover_fdv
-    name: token_turnover_fdv
-    description: "The turnover of a token in USD, based on the token's fully diluted supply."
-    tags:
-      - artemis_gaap
-
-  token_volume: &token_volume
-    name: token_volume
-    description: "The volume of a token in USD"
-    tags:
-      - artemis_gaap
-
-  tvl: &tvl
-    name: tvl
-    description: "The total value locked in a protocol"
-
 models:
-  - name: ez_hyperion_metrics_by_chain
-    description: "This table stores metrics for the HYPERION protocol"
-    columns:
-      - *tvl
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-      - not_null:
-          column_name: chain
-          description: "Ensures that the chain column is not null for by_chain tables"
-          severity: error
-  - name: ez_hyperion_metrics
-    description: "This table stores metrics for the HYPERION protocol"
-    columns:
-      - *created_on
-      - *fdmc
-      - *market_cap
-      - *modified_on
-      - *price
-      - *token_turnover_circulating
-      - *token_turnover_fdv
-      - *token_volume
-      - *tvl
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
+- name: ez_hyperion_metrics_by_chain
+  description: "This table stores metrics for the HYPERION protocol"
+  columns:
+  - name: tvl
+    description: "The total value locked in a protocol"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
+  - not_null:
+      column_name: chain
+      description: "Ensures that the chain column is not null for by_chain tables"
+      severity: error
+- name: ez_hyperion_metrics
+  description: "This table stores metrics for the HYPERION protocol"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: fdmc
+    description: "The fully diluted market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: market_cap
+    description: "The market cap of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: price
+    description: "Price of the asset in USD"
+  - name: token_turnover_circulating
+    description: "The turnover of a token in USD, based on the token's circulating supply."
+    config:
+      tags:
+      - artemis_gaap
+  - name: token_turnover_fdv
+    description: "The turnover of a token in USD, based on the token's fully diluted supply."
+    config:
+      tags:
+      - artemis_gaap
+  - name: token_volume
+    description: "The volume of a token in USD"
+    config:
+      tags:
+      - artemis_gaap
+  - name: tvl
+    description: "The total value locked in a protocol"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error

@@ -1,7 +1,7 @@
 
 {{ config(
     materialized="table",
-    warehouse="USDT0",
+    snowflake_warehouse="USDT0",
     database="USDT0",
     schema="core",
         group="ez_metrics",

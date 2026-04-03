@@ -3,7 +3,7 @@
         materialized='table',
         database='base',
         schema='core',
-        warehouse='BASE',
+        snowflake_warehouse='BASE',
         alias='ez_metrics_by_protocol',
         tags=["ai_agent_enabled", "production"]
     )

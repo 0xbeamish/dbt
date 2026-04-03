@@ -1,87 +1,40 @@
 version: 2
-
-column_definitions:
-  date: &date
-    name: date
-    description: "Date in YYYY-MM-DD format"
-
-  chain: &chain
-    name: chain
-    description: "The blockchain network where the aggregated stablecoin activity is being recorded"
-
-  symbol: &symbol
-    name: symbol
-    description: "The symbol of the stablecoin token (e.g., USDC, USDT)"
-
-  contract_address: &contract_address
-    name: contract_address
-    description: "The contract address of the stablecoin token"
-
-  from_address: &from_address
-    name: from_address
-    description: "The address sending the stablecoin tokens"
-
-  from_application: &from_application
-    name: from_application
-    description: "The application friendly name associated with the sender's address could be null if not identified these are cleaned up names of from_app we use this for display purposes"
-
-  from_app: &from_app
-    name: from_app
-    description: "The application id associated with the sender's address usally all lowercase no spaces"
-
-  from_category: &from_category
-    name: from_category
-    description: "The category of the application associated with the sender's address (e.g., Exchange, DeFi, Wallet)"
-
-  from_icon: &from_icon
-    name: from_icon
-    description: "The icon URL of the application associated with the sender's address"
-
-  to_address: &to_address
-    name: to_address
-    description: "The address receiving the stablecoin tokens"
-
-  to_application: &to_application
-    name: to_application
-    description: "The application friendly name associated with the receiver's address could be null if not identified these are cleaned up names of to_app we use this for display purposes"
-
-  to_app: &to_app
-    name: to_app
-    description: "The application id associated with the receiver's address usally all lowercase no spaces"
-
-  to_category: &to_category
-    name: to_category
-    description: "The category of the application associated with the receiver's address (e.g., Exchange, DeFi, Wallet)"
-
-  to_icon: &to_icon
-    name: to_icon
-    description: "The icon URL of the application associated with the receiver's address"
-
-  inflow: &inflow
-    name: inflow
-    description: "The total amount of stablecoin tokens received by the from_address over the last 30 days"
-
-  transfer_volume: &transfer_volume
-    name: transfer_volume
-    description: "The total volume of stablecoin tokens transferred from the from_address to the to_address over the last 30 days"
-
 models:
-  - name: agg_stablecoin_transfers_l30d
-    description: "This table stores aggregated metrics by address level for stablecoin transfers over the last 30 days."
-    columns:
-      - *date
-      - *chain
-      - *symbol
-      - *contract_address
-      - *from_address
-      - *from_application
-      - *from_app
-      - *from_category
-      - *from_icon
-      - *to_address
-      - *to_application
-      - *to_app
-      - *to_category
-      - *to_icon
-      - *inflow
-      - *transfer_volume
+- name: agg_stablecoin_transfers_l30d
+  description: "This table stores aggregated metrics by address level for stablecoin transfers over the last 30 days."
+  columns:
+  - name: date
+    description: "Date in YYYY-MM-DD format"
+  - name: chain
+    description: "The blockchain network where the aggregated stablecoin activity is being recorded"
+  - name: symbol
+    description: "The symbol of the stablecoin token (e.g., USDC, USDT)"
+  - name: contract_address
+    description: "The contract address of the stablecoin token"
+  - name: from_address
+    description: "The address sending the stablecoin tokens"
+  - name: from_application
+    description: "The application friendly name associated with the sender's address could be null if not identified these\
+      \ are cleaned up names of from_app we use this for display purposes"
+  - name: from_app
+    description: "The application id associated with the sender's address usally all lowercase no spaces"
+  - name: from_category
+    description: "The category of the application associated with the sender's address (e.g., Exchange, DeFi, Wallet)"
+  - name: from_icon
+    description: "The icon URL of the application associated with the sender's address"
+  - name: to_address
+    description: "The address receiving the stablecoin tokens"
+  - name: to_application
+    description: "The application friendly name associated with the receiver's address could be null if not identified these\
+      \ are cleaned up names of to_app we use this for display purposes"
+  - name: to_app
+    description: "The application id associated with the receiver's address usally all lowercase no spaces"
+  - name: to_category
+    description: "The category of the application associated with the receiver's address (e.g., Exchange, DeFi, Wallet)"
+  - name: to_icon
+    description: "The icon URL of the application associated with the receiver's address"
+  - name: inflow
+    description: "The total amount of stablecoin tokens received by the from_address over the last 30 days"
+  - name: transfer_volume
+    description: "The total volume of stablecoin tokens transferred from the from_address to the to_address over the last\
+      \ 30 days"

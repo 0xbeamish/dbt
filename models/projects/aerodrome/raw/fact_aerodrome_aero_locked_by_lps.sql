@@ -3,7 +3,7 @@
         materialized='table',
         database='aerodrome',
         schema='raw',
-        warehouse='AERODROME',
+        snowflake_warehouse='AERODROME',
     )
 }}
 

@@ -1,71 +1,55 @@
-# This file is auto-generated from the global schema definitions.
-# To override a column definition, add the 'override' tag to that column.
-
 version: 2
-
-column_definitions:
-  bridge_dau: &bridge_dau
-    name: bridge_dau
-    description: "The number of daily active addresses on a bridge"
-
-  bridge_volume: &bridge_volume
-    name: bridge_volume
-    description: "The total volume on a bridge"
-
-  inflow: &inflow
-    name: inflow
-    description: "The amount (in USD) flowing into a chain"
-
-  outflow: &outflow
-    name: outflow
-    description: "The amount (in USD) flowing out of a chain"
-
 models:
-  - name: ez_cctp_metrics
-    description: "This table stores metrics for the CCTP protocol"
-    columns:
-      - *bridge_dau
-      - *bridge_volume
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: "(SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_cctp_metrics') }}) WHERE has_null_after_non_null = TRUE) = 0"
-          description: "Ensures that there are no nulls in the ez_cctp_metrics table occurring after consecutive non-null values"
-          severity: warn
-  - name: ez_cctp_metrics_by_chain
-    description: "This table stores metrics for the CCTP protocol"
-    columns:
-      - *inflow
-      - *outflow
-    tests:
-      - not_null:
-          column_name: date
-          description: "Ensures that the date column is not null"
-          severity: error
-      - dbt_utils.recency:
-          datepart: day
-          interval: 2
-          field: date
-          description: "Ensures that the date column contains at least one record from the last 2 days"
-          severity: error
-      - dbt_utils.expression_is_true:
-          expression: date = cast(date as date)
-          description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-          severity: error
-      - not_null:
-          column_name: chain
-          description: "Ensures that the chain column is not null for by_chain tables"
-          severity: error
+- name: ez_cctp_metrics
+  description: "This table stores metrics for the CCTP protocol"
+  columns:
+  - name: bridge_dau
+    description: "The number of daily active addresses on a bridge"
+  - name: bridge_volume
+    description: "The total volume on a bridge"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: (SELECT COUNT(*) FROM ({{ detect_ez_metrics_nulls('ez_cctp_metrics') }}) WHERE has_null_after_non_null =
+        TRUE) = 0
+      description: "Ensures that there are no nulls in the ez_cctp_metrics table occurring after consecutive non-null values"
+      severity: warn
+- name: ez_cctp_metrics_by_chain
+  description: "This table stores metrics for the CCTP protocol"
+  columns:
+  - name: inflow
+    description: "The amount (in USD) flowing into a chain"
+  - name: outflow
+    description: "The amount (in USD) flowing out of a chain"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
+  - not_null:
+      column_name: chain
+      description: "Ensures that the chain column is not null for by_chain tables"
+      severity: error
