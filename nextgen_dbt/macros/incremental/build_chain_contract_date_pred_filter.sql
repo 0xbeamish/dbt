@@ -70,7 +70,7 @@
             {%- endfor -%}
             {%- do return("(" ~ base_pred ~ ") AND " ~ prefix ~ "chain IN (" ~ (only_names|join(", ")) ~ ")") -%}
         {%- else -%}
-            {%- do return(base_pred) -%}
+            {%- do return("(" ~ base_pred ~ ")") -%}
         {%- endif -%}
     {%- endif -%}
 {% endmacro %}
