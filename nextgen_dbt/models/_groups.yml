@@ -179,7 +179,12 @@ groups:
       name: Horace Liu
       email: horace@artemisanalytics.xyz
 
-  - name: nextgen_equities_pricing
+  - name: nextgen_equities_historical_pricing
+    owner:
+      name: Crystal
+      email: crystal@artemisanalytics.xyz
+
+  - name: nextgen_equities_snapshot_pricing
     owner:
       name: Crystal
       email: crystal@artemisanalytics.xyz
