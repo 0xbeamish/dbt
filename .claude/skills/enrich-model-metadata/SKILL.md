@@ -48,6 +48,41 @@ Entity tags improve search relevance — searching "ethereum" matches models tag
 | Protocol names | `aave`, `uniswap`, `lido` | From model/directory names |
 | Asset class | `equities`, `stablecoins` | Manual assignment |
 
+### Granularity Tags (Search Matching)
+
+Granularity tags tell Huntress (and humans) the grain of each model — what one row represents. Two orthogonal dimensions:
+
+**Time granularity** — how time is bucketed:
+
+| Tag | When to Apply |
+|-----|---------------|
+| `observation` | No time bucketing — one row per event, block, transaction, or snapshot |
+| `hourly` | One row per hour |
+| `daily` | One row per date (most ez_metrics models) |
+| `weekly` | One row per week |
+| `monthly` | One row per month |
+| `quarterly` | One row per quarter |
+| `yearly` | One row per year |
+
+**Dimension granularity** — the non-time grain columns that make a row unique:
+
+| Tag | When to Apply | Example Model |
+|-----|---------------|---------------|
+| `aggregate` | No dimension breakdown — top-level rollup | `ez_aave_metrics` (date only) |
+| `by-chain` | Broken down by chain | `ez_aave_metrics_by_chain` |
+| `by-token` | Broken down by individual token/asset | `ez_aave_metrics_by_token` |
+| `by-token-type` | Broken down by token category (e.g., ETH, BTC, Stablecoins, RWA) — NOT individual tokens | `ez_aave_metrics_by_token_type` |
+| `by-pool` | Broken down by liquidity pool | `ez_uniswap_metrics_by_pool` |
+| `by-version` | Broken down by protocol version | `ez_aave_metrics_by_version` |
+| `by-address` | Broken down by wallet/contract | fact tables with from/to addresses |
+
+**`by-token` vs `by-token-type`:** These are distinct grains. `by-token` has one row per individual asset (WETH, USDC, DAI). `by-token-type` groups tokens into categories (ETH, BTC, Stablecoins, RWA, GHO, Others). A model named `_by_token_type` gets `by-token-type`, never `by-token`.
+
+**Derivation rules for bulk mode:**
+- Time granularity: check the model SQL or description. Most `ez_*_metrics` models are `daily`. Fact tables (events, transactions, blocks, traces) are `observation`.
+- Dimension granularity: parse from the model name suffix. Match the **longest suffix first** to avoid misclassification: `_by_token_type` → `by-token-type` (not `by-token`), `_by_token` → `by-token`, `_by_chain` → `by-chain`, `_by_pool` → `by-pool`, `_by_version` → `by-version`. Models with no `_by_*` suffix and a `date` column are `aggregate`.
+- Both tags always apply together — every model gets exactly one time tag and one dimension tag.
+
 ### Tag Placement Rules
 
 | Tag Type | Where | Mechanism |

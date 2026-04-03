@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_aave_metrics
   description: "This table stores metrics for the AAVE protocol"
+  config:
+    tags: ["canonical", "production", "aave", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
@@ -220,6 +224,10 @@ models:
       severity: warn
 - name: ez_aave_metrics_by_token
   description: "This table stores metrics for the AAVE protocol"
+  config:
+    tags: ["production", "aave", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -290,6 +298,10 @@ models:
 - name: ez_aave_metrics_by_token_type
   description: "This table stores metrics for the AAVE protocol broken down by token type (ETH, BTC, Stablecoins, RWA, GHO,\
     \ Others)"
+  config:
+    tags: ["production", "aave", "daily", "by-token-type"]
+  meta:
+    domain: "crypto"
   columns:
   - name: lending_deposits
     description: "The total amount of tokens deposited (in USD) on a lending protocol"
@@ -318,6 +330,10 @@ models:
       severity: error
 - name: ez_aave_metrics_by_version
   description: "This table stores metrics for the AAVE protocol broken down by version (V2, V3, Horizon)"
+  config:
+    tags: ["production", "aave", "daily", "by-version"]
+  meta:
+    domain: "crypto"
   columns:
   - name: lending_deposits
     description: "The total amount of tokens deposited (in USD) on a lending protocol"
@@ -349,6 +365,10 @@ models:
       severity: error
 - name: ez_aave_metrics_by_chain
   description: "This table stores metrics for the AAVE protocol"
+  config:
+    tags: ["production", "aave", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_lido_metrics_by_token
   description: "This table stores metrics for the LIDO protocol"
+  config:
+    tags: ["production", "lido", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   columns:
   - name: net_treasury_native
     description: "The native value of tokens in the protocol's treasury excluding the protocol's own tokens"
@@ -46,6 +50,10 @@ models:
       severity: error
 - name: ez_lido_metrics
   description: "This table stores metrics for the LIDO protocol"
+  config:
+    tags: ["canonical", "production", "lido", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
@@ -178,6 +186,10 @@ models:
       severity: warn
 - name: ez_lido_metrics_by_chain
   description: "This table stores metrics for the LIDO protocol"
+  config:
+    tags: ["production", "lido", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
