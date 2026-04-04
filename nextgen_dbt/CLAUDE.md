@@ -87,9 +87,22 @@ If the events metadata dim is full-refreshed, ALL rows get a fresh `effective_st
 1. First run after rebuild: detection skipped (rebuild detected), lookback-only, watermarks advance
 2. Next run: watermarks current, detection sees 0 new events, steady state
 
+### Materialization Boundary
+
+Base tables do NOT store dim classifications. Only extraction artifacts are materialized:
+
+| Model | Dim Columns on Base Table | NOT on Base Table (view-resolved) |
+|-------|--------------------------|-----------------------------------|
+| fact_evm_decoded_events | (none — pure decode artifact) | event_name, event_type, event_category, event_subtype |
+| fact_evm_token_transfers | event_name, event_subtype (→ transfer_category) | event_type, event_category |
+
+**Decision rule:** Before triggering a backfill for a dim change, check if ANY output column on the base table would change. If only view-resolved columns changed, skip the backfill — views already reflect the update.
+
+Detection uses inline `tt_output_hash` (MD5 of `event_name + event_subtype`) to automatically suppress false-positive detections where only non-output columns changed (e.g., `event_type` renames).
+
 ### Known Edge Cases
 
-1. **Event reclassified AWAY from token_transfer**: Old rows beyond lookback window become orphans. No automatic detection. Requires periodic audit or `fully_backfill_chains`.
+1. **Event reclassified AWAY from token_transfer**: Orphan detection automatically finds events whose previous SCD2 version was `token_transfer` but current version is not, and adds their `topic_0` to the backfill list for cleanup.
 2. **token_transfers runs before decoded_events for new events**: Historical data for new events missed if decoded_events hasn't decoded them yet. Dagster must enforce ordering.
 3. **Old watermark drag**: One stale chain's watermark can drag `MIN()` down, causing over-detection. Performance impact only, not correctness.
 4. **`effective_start_ts` must be monotonically increasing**: SCD2 dims must never backdate this field, or detection will miss entries.

@@ -24,6 +24,8 @@
     ) -%}
 
     {%- if recency_relation is not none -%}
+        {{ set_detection_warehouse('NEXTGEN_EVM_XL') }}
+
         {#- Check for missing recency rows (chains without rows get epoch watermark → detect all events) -#}
         {%- if only_run_chains | length > 0 -%}
             {%- set missing_check_query -%}

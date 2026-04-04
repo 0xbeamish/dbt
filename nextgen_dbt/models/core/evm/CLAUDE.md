@@ -1,0 +1,318 @@
+# Core EVM Models — Operational Guide
+
+## dbt Execution Order
+
+dbt renders a model file **twice**. Understanding which code runs when is critical — getting this wrong causes silent data corruption.
+
+### Parse phase (execute=False)
+
+dbt renders the full Jinja template to extract config and build the manifest. `{% if execute %}` blocks are skipped. All runtime variables (`detected_event_topics`, `orphan_events`) hold their initialization values (`[]`). Post-hook strings are compiled and stored in the manifest at this point.
+
+**Consequence:** Post-hooks cannot use variables set in execute blocks. They see `[]`, not the runtime values. This is why `cleanup_orphan_token_transfers` uses EXECUTE IMMEDIATE with its own SQL queries instead of reading from Jinja variables.
+
+### Run phase (execute=True)
+
+dbt renders the template again. This time execute blocks fire `run_query()` calls against Snowflake. The full sequence for `fact_evm_token_transfers`:
+
+```
+PHASE 1 — JINJA RENDERING (Snowflake queries via run_query)
+│
+├─ 1a. Variable initialization
+│      Set lookback_days, fully_backfill_*, only_run_chains from vars
+│
+├─ 1b. Detection block (inside {% if is_incremental() and needs_model_build() %})
+│      ├─ USE WAREHOUSE (set_detection_warehouse)
+│      ├─ Missing chain check (only if only_run_chains set)
+│      ├─ Watermark lookup: MIN(synced_through_ts) from metadata_recency
+│      ├─ Detection count: NOT EXISTS with tt_output_hash suppression
+│      ├─ Topic fetch: get detected topic_zero values (if count > 0)
+│      └─ Orphan detection: artemis_event_ids reclassified away (for logging only)
+│
+├─ 1c. Detection logging (dbt log output)
+│
+└─ 1d. Config block renders
+       ├─ incremental_predicates: detected topics flow to pred filter
+       ├─ post_hook strings: compiled with parse-time values (not 1b values)
+       └─ pre_hook: dynamic_warehouse_prehook renders
+
+PHASE 2 — PRE-HOOK
+│
+└─ 2a. USE WAREHOUSE NEXTGEN_EVM_LARGE (or 2XL for full refresh)
+
+PHASE 3 — MODEL EXECUTION (inside BEGIN/COMMIT transaction)
+│
+├─ 3a. CREATE TEMP TABLE token_transfers__dbt_tmp AS (SELECT ...)
+│      CTE filter widens source: lookback window + detected topics + new chains
+│
+├─ 3b. DELETE FROM target
+│      WHERE (unique_key) IN (staging) AND pred_filter
+│      Safe: only deletes rows with replacements in staging
+│
+├─ 3c. INSERT INTO target FROM staging
+│
+└─ 3d. COMMIT
+
+PHASE 4 — POST-HOOKS (sequential, outside transaction)
+│
+├─ 4a. cleanup_orphan_token_transfers (EXECUTE IMMEDIATE)
+│      ├─ Own watermark lookup (cannot read Phase 1b variables)
+│      ├─ DELETE WHERE artemis_event_id IN (reclassified) AND chain IN (...)
+│      └─ No-op when subquery returns empty set (<1s)
+│
+├─ 4b. set_clustering_key
+│      ALTER TABLE CLUSTER BY (artemis_chain_id, block_date)
+│
+└─ 4c. update_metadata_recency (EXECUTE IMMEDIATE)
+       UPDATE synced_through_ts = MAX(effective_start_ts) from dim
+       Watermark advances — next run detects only newer changes
+```
+
+### Warehouse assignment: two mechanisms, two timing windows
+
+| Mechanism | When it runs | How it works | Used by |
+|-----------|-------------|--------------|---------|
+| `set_detection_warehouse` | Phase 1b (Jinja rendering) | `run_query("USE WAREHOUSE X")` — executes immediately | Detection queries |
+| `dynamic_warehouse_prehook` | Phase 2 (pre-hook) | Renders to `USE WAREHOUSE X` string at parse time via `var()` + `flags` | Model execution (CTAS, DELETE, INSERT) |
+
+`dynamic_warehouse_prehook` works as a pre-hook because it only uses parse-time inputs (`var('override_warehouse')`, `var('test_mode')`, `flags.FULL_REFRESH`). No `run_query()` — it's pure Jinja that resolves to a SQL string.
+
+`set_detection_warehouse` exists because detection queries run BEFORE pre-hooks fire. Without it, detection runs on whatever warehouse was last active (often the default SMALL).
+
+### Other key timing implications
+
+- **Post-hooks run AFTER the transaction commits.** If a post-hook fails, the incremental data is already written. The orphan cleanup and watermark update are not transactional with the main model.
+- **Post-hook order matters.** Orphan cleanup reads the watermark BEFORE `update_metadata_recency` advances it. This ensures it uses the same baseline as detection.
+- **The CTE new-chain check (`SELECT DISTINCT chain FROM target`) runs during Phase 1** — takes ~35-50s against the 66B-row target. Gated by `needs_model_build()` so it only fires during `dbt run`/`dbt build`, not `dbt compile` or `dbt test`.
+
+## Validation Ethos
+
+**Trace compiled SQL, not dbt logs.** The dbt log tells you what Jinja decided. Snowflake query history tells you what actually executed. Always validate both:
+
+1. **dbt log**: detection counts, orphan counts, chain filters, timing
+2. **Snowflake query history**: actual SQL text, rows affected, scan statistics
+
+A correct dbt log with wrong compiled SQL is worse than an error — it's a silent data corruption. The `topic_0 IN (...)` vs `artemis_event_id IN (...)` bug was invisible in dbt logs but deleted 66B rows.
+
+**Test at the grain.** The dim is keyed on `(topic_zero, indexed_topic_count)` → `artemis_event_id`. Any operation that uses `topic_0` alone conflates distinct dim entries. Before writing a DELETE, ask: "does this column uniquely identify what I want to delete?"
+
+**Scope DELETEs to what you're processing.** If `only_run_chains` restricts the incremental to ethereum, the orphan DELETE must also include `AND chain IN ('ethereum')`. An unscoped DELETE on a 66B-row table touches every chain's partitions.
+
+**Verify idempotency.** Run the model twice in succession. The second run should be fast and change nothing meaningful. If it re-triggers expensive operations (orphan DELETEs, backfill scans), something isn't advancing — check watermarks and inequality operators (`>` vs `>=`).
+
+## Validation Workflow
+
+### Running token_transfers
+
+```bash
+# Per-chain (scoped detection + orphan cleanup)
+dbt run -s fact_evm_token_transfers --target prod --vars '{"only_run_chains": ["ethereum"]}' --threads 1
+
+# Global (all chains, all watermarks advance)
+dbt run -s fact_evm_token_transfers --target prod --threads 1
+```
+
+### Verifying via Snowflake Query History
+
+After a run, pull the full query chain to validate every step:
+
+```sql
+-- Real-time (cross-session, current user, last 10 min)
+SELECT query_id, LEFT(query_text, 200) as preview, execution_status,
+       total_elapsed_time/1000 as secs, rows_produced, start_time
+FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY_BY_USER(RESULT_LIMIT => 100))
+WHERE start_time >= DATEADD('minutes', -20, CURRENT_TIMESTAMP())
+  AND (query_text ILIKE '%token_transfers%'
+    OR query_text ILIKE '%NEXTGEN_EVM%'
+    OR query_text ILIKE '%metadata_recency%'
+    OR query_text ILIKE '%events_metadata%')
+ORDER BY start_time ASC;
+
+-- Full query text for a specific query (after ACCOUNT_USAGE catches up, ~45 min)
+SELECT query_text, execution_status, total_elapsed_time/1000 as secs, rows_produced
+FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+WHERE query_id = '<query_id>';
+```
+
+**Key distinction:** `INFORMATION_SCHEMA.QUERY_HISTORY()` (no args) = current session only. `QUERY_HISTORY_BY_USER()` = all sessions for the current user. dbt runs on a separate connection, so always use the user-scoped variant.
+
+### Expected Query Sequence
+
+A normal incremental run produces this query chain:
+
+| Phase | Query | Expected Time |
+|-------|-------|---------------|
+| **Detection** | `USE WAREHOUSE NEXTGEN_EVM_LARGE` | <1s |
+| | `SELECT COUNT(*) FROM metadata_recency` (missing chain check) | <1s |
+| | `SELECT COALESCE(MIN(synced_through_ts)...)` (watermark) | <1s |
+| | `SELECT COUNT(*) ... NOT EXISTS ...` (detection count w/ tt_output_hash) | <1s |
+| | `SELECT DISTINCT prev.artemis_event_id ...` (orphan detection) | <1s |
+| **CTE Filter** | `SELECT DISTINCT chain FROM token_transfers` (new chain check) | ~35-50s |
+| | `SELECT DISTINCT chain, artemis_chain_id FROM decoded_events` | <1s |
+| **Pre-hook** | `USE WAREHOUSE NEXTGEN_EVM_LARGE` (dynamic_warehouse_prehook) | <1s |
+| **Incremental** | `CREATE TEMP TABLE token_transfers__dbt_tmp` (CTAS staging) | 5-30s |
+| | `DELETE FROM ... dbt_internal_dest` (delete+insert DELETE) | 3-15s |
+| | `INSERT INTO token_transfers` (delete+insert INSERT) | 3-15s |
+| **Post-hooks** | `EXECUTE IMMEDIATE $$ ... $$` (orphan cleanup) | <2s steady state |
+| | → watermark lookup (child) | <1s |
+| | → DELETE only if orphans found (child) | 0s or varies |
+| | `ALTER TABLE ... CLUSTER BY` (set_clustering_key) | <1s |
+| | `EXECUTE IMMEDIATE $$ ... $$` (update_metadata_recency) | <2s |
+
+**Steady state total: ~60-120s for 26 chains, ~98M rows.**
+
+### What to Validate in Compiled SQL
+
+**Detection block (queries 1-5):**
+- Warehouse should be NEXTGEN_EVM_LARGE (or override_warehouse if set)
+- `Detected events: None` in steady state
+- `ORPHAN CLEANUP: 0` in steady state (after initial cleanup pass)
+
+**Incremental DELETE:**
+- Must have `AND chain IN (...)` when `only_run_chains` is set
+- Pred filter must be parenthesized: `AND (block_date >= ... OR ...)` not `AND block_date >= ... OR ...`
+- `rows_produced` should roughly match the INSERT count
+
+**Orphan cleanup DELETE (inside EXECUTE IMMEDIATE):**
+- Must use `artemis_event_id IN (...)` NOT `topic_0 IN (...)`
+- Must have `AND chain IN (...)` when `only_run_chains` is set
+- In steady state: orphan count = 0, DELETE should not appear as a child query
+- If DELETE fires with `rows_produced = NULL` (0 rows), investigate — likely a `>=` vs `>` boundary issue
+
+## Architecture: Two Separate DELETEs
+
+A token_transfers run can execute two independent DELETE operations:
+
+### DELETE #1: Incremental delete+insert (dbt-managed)
+
+```sql
+DELETE FROM target
+WHERE (artemis_chain_id, block_date) IN (SELECT DISTINCT ... FROM staging)
+AND <pred_filter>
+```
+
+- Scoped by unique_key subquery (only partitions in staging)
+- Pred filter adds lookback window + any backfill clauses
+- Safe: can only delete rows that have replacements in staging
+- Runs INSIDE the dbt transaction (BEGIN/COMMIT)
+
+### DELETE #2: Orphan cleanup (post-hook, outside transaction)
+
+```sql
+DELETE FROM target
+WHERE artemis_event_id IN (SELECT ... FROM dim WHERE reclassified)
+AND chain IN ('ethereum')  -- when only_run_chains is set
+```
+
+- Targets specific reclassified artemis_event_ids
+- NOT scoped by staging — reaches all history
+- Chain-scoped when `only_run_chains` is set (enables partition pruning via cluster key)
+- Runs AFTER the dbt transaction completes
+
+### Why artemis_event_id, not topic_0
+
+The dim is keyed on `(topic_zero, indexed_topic_count)` → `artemis_event_id`. A single `topic_zero` like `0xddf252...` (Transfer) has variants:
+- `indexed_topic_count=2` → ERC-20 Transfer (token_transfer) — **KEEP**
+- `indexed_topic_count=3` → ERC-721 Transfer (other) — **DELETE**
+
+Using `topic_0 IN (...)` deletes ALL variants including legitimate rows. Using `artemis_event_id IN (...)` targets only the specific reclassified variant. This distinction prevented a 66B-row deletion in production.
+
+## Detection System
+
+### tt_output_hash (inline, not stored)
+
+Token transfers detection suppresses false positives via `NOT EXISTS` with an inline hash:
+
+```sql
+md5(concat_ws('|', coalesce(event_name, ''), coalesce(event_subtype, '')))
+```
+
+Only `event_name` and `event_subtype` affect the base table output. Changes to `event_type` (extraction routing label) or `event_category` (filter) that don't change these two columns are suppressed.
+
+### Orphan detection
+
+Events reclassified FROM `token_transfer` TO another category are detected by comparing previous and current SCD2 versions. Uses strict `>` (not `>=`) on `effective_end_ts` vs the watermark to ensure already-processed reclassifications don't re-trigger on subsequent runs.
+
+This runs in both places:
+1. **Compile-time** (in the model's execute block) — for logging only
+2. **Post-hook** (in EXECUTE IMMEDIATE) — for the actual DELETE
+
+The compile-time detection CANNOT feed into the post-hook because dbt compiles post_hook strings at parse time (`execute=False`). The post-hook must re-run the query independently via Snowflake scripting.
+
+### Watermark behavior
+
+`synced_through_ts` = `MAX(effective_start_ts) FROM gold_events_metadata WHERE is_current = TRUE`. This tracks the dim's latest entry, not the clock. It only advances when new ABI signatures are added or reclassified in the dim.
+
+Post-hooks execute in order:
+1. `cleanup_orphan_token_transfers` — reads watermark (still pre-run value)
+2. `set_clustering_key`
+3. `update_metadata_recency` — advances watermark to current `MAX(effective_start_ts)`
+
+### Inequality operators matter
+
+| Query | Operator | Why |
+|-------|----------|-----|
+| Main detection (`effective_start_ts`) | `>` | Watermark IS the max start_ts; `>` excludes already-processed |
+| NOT EXISTS prior version (`effective_end_ts`) | `>=` | Need to find the version current at sync time (boundary inclusive) |
+| Orphan detection (`effective_end_ts`) | `>` | Must exclude already-cleaned reclassifications at the boundary |
+
+Getting `>=` vs `>` wrong causes either missed detections or repeated 40s DELETE scans that find 0 rows.
+
+## Time Travel Recovery
+
+Token transfers is a **transient table** with **1-day retention**. If a run corrupts data, you have until the same time tomorrow to restore via zero-copy clone.
+
+### Quick restore
+
+```sql
+-- 1. Check pre-run row count to confirm the restore point is good
+SELECT COUNT(*) FROM GOLD.EVM.TOKEN_TRANSFERS
+  AT(TIMESTAMP => '2026-04-03 00:00:00 -0400'::TIMESTAMP_TZ);
+
+-- 2. Rename the damaged table (keeps it around for inspection)
+ALTER TABLE GOLD.EVM.TOKEN_TRANSFERS RENAME TO GOLD.EVM.TOKEN_TRANSFERS_DAMAGED;
+
+-- 3. Clone from the restore point (must be TRANSIENT to match)
+CREATE TRANSIENT TABLE GOLD.EVM.TOKEN_TRANSFERS
+  CLONE GOLD.EVM.TOKEN_TRANSFERS_DAMAGED
+  AT(TIMESTAMP => '2026-04-03 00:00:00 -0400'::TIMESTAMP_TZ);
+
+-- 4. Verify
+SELECT COUNT(*) FROM GOLD.EVM.TOKEN_TRANSFERS;
+
+-- 5. Clean up once satisfied
+DROP TABLE GOLD.EVM.TOKEN_TRANSFERS_DAMAGED;
+```
+
+### Key details
+
+- **Transient tables require `CREATE TRANSIENT TABLE ... CLONE`** — `CREATE TABLE ... CLONE` fails with "Transient object cannot be cloned to a permanent object"
+- **Zero-copy**: the clone is instant regardless of table size (66B+ rows). No data movement
+- **1-day retention**: the clock starts from when the data was written. After retention expires, the historical micro-partitions are purged
+- **Timestamp must include timezone**: use `'YYYY-MM-DD HH:MM:SS -0400'::TIMESTAMP_TZ`
+- **After restore**: run a normal incremental to backfill the gap between the restore point and now. The 3-day lookback window covers most scenarios
+
+## Materialization Boundary
+
+| Column | On Base Table? | Used For |
+|--------|---------------|----------|
+| `event_name` | YES | Output column |
+| `event_subtype` | INDIRECT | Drives `transfer_category` |
+| `event_type` | NO | Extraction CASE routing only |
+| `event_category` | NO | WHERE filter only |
+
+Views (`vw_evm_token_transfers_enriched`) re-join to the dim at query time for all classification columns. Dim-only changes (event_type renames, category changes that don't add/remove from the universe) are reflected instantly via views without base table rebuilds.
+
+## Scale Reference
+
+From production validation on 2026-04-03:
+
+| Metric | Value |
+|--------|-------|
+| Total rows | ~66.6B |
+| 3-day incremental (26 chains) | ~98M rows, ~42s CTAS+DELETE+INSERT |
+| Partitions | ~317K |
+| Cluster key | `(artemis_chain_id, block_date)` |
+| Orphan cleanup (when 0 orphans) | <1s |
+| Orphan cleanup (189 artemis_event_ids, global) | ~40s (scans all partitions) |
+| Orphan cleanup (189 artemis_event_ids, 1 chain) | ~3.5 min (cluster pruning) |
+| CTE new-chain check (`SELECT DISTINCT chain`) | ~35-50s (full table scan, unavoidable) |

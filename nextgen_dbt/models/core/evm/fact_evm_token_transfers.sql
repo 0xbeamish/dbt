@@ -1,6 +1,40 @@
 -- depends_on: {{ ref('fact_evm_events') }}
 
-{# Full refresh protection: see fact_evm_decoded_events.sql for rationale #}
+{# ============================================================================
+   EXECUTION ORDER (see models/core/evm/CLAUDE.md for full details)
+
+   dbt renders this file twice. On the FIRST pass (parse, execute=False), it
+   extracts config and builds the manifest — execute blocks are skipped, all
+   runtime variables default to []. On the SECOND pass (run, execute=True),
+   execute blocks fire run_query() calls against Snowflake, populating
+   detection variables that flow into the config block.
+
+   Phase 1 — JINJA RENDERING (execute=True)
+     1a. Variable initialization + full refresh protection
+     1b. Detection: USE WAREHOUSE, watermark lookup, NOT EXISTS count,
+         topic fetch, orphan detection (all via run_query)
+     1c. Detection logging
+     1d. Config block renders — detected topics flow to pred filter + CTE filter,
+         post-hooks render (but post-hook Jinja vars from 1b are NOT available
+         in post-hooks because they compiled to strings at parse time)
+
+   Phase 2 — PRE-HOOK
+     2a. dynamic_warehouse_prehook: USE WAREHOUSE for model execution
+
+   Phase 3 — MODEL EXECUTION (inside BEGIN/COMMIT transaction)
+     3a. CREATE TEMP TABLE (CTAS staging — the SELECT query below)
+     3b. DELETE from target WHERE unique_key IN (staging) AND pred_filter
+     3c. INSERT INTO target FROM staging
+     3d. COMMIT
+
+   Phase 4 — POST-HOOKS (sequential, outside transaction)
+     4a. cleanup_orphan_token_transfers: EXECUTE IMMEDIATE with its own
+         watermark lookup + DELETE (independent of Phase 1b variables)
+     4b. set_clustering_key: ALTER TABLE CLUSTER BY
+     4c. update_metadata_recency: advances synced_through_ts watermark
+   ============================================================================ #}
+
+{# --- Phase 1a: Variable initialization --- #}
 {% set _raw_lookback = get_lookback_days() %}
 {% set _protected = flags.FULL_REFRESH and not var("allow_full_refresh_evm_token_transfers", false) %}
 {% set lookback_days = 3 if (_protected and _raw_lookback is none) else _raw_lookback %}
@@ -9,19 +43,19 @@
 {% set fully_backfill_contracts = var('fully_backfill_contracts', []) %}
 {% set rules = token_transfer_extraction_config() %}
 {{ validate_token_transfer_extraction_coverage() }}
-
-{# Chain control: all enabled chains by default, only_run_chains as runtime override #}
 {% set only_run_chains = var('only_run_chains', []) %}
 
-{# Execute-time detection: new/changed token transfer events since last sync #}
-{# Runs BEFORE config block so detected topics flow to CTE filter #}
+{# --- Phase 1b: Detection (execute-time only) --- #}
 {% set detected_event_topics = [] %}
+{% set orphan_events = [] %}
 {% if is_incremental() and needs_model_build() %}
     {%- set recency_relation = adapter.get_relation(
         database='CORE', schema='REGISTRY', identifier='metadata_recency'
     ) -%}
 
     {%- if recency_relation is not none -%}
+        {{ set_detection_warehouse('NEXTGEN_EVM_LARGE') }}
+
         {%- if only_run_chains | length > 0 -%}
             {%- set missing_check_query -%}
                 SELECT COUNT(*) FROM CORE.REGISTRY.metadata_recency
@@ -55,15 +89,29 @@
 
     {%- set detection_skipped_reason = none -%}
     {%- if synced_through != '1970-01-01' and synced_through | string != '1970-01-01 00:00:00' -%}
+        {#- Detection uses inline tt_output_hash (event_name + event_subtype) to suppress
+            false positives where only non-output columns changed (e.g. event_type rename).
+            NOT EXISTS checks if the prior SCD2 version had the same output hash — if so,
+            the base table would produce byte-identical rows, so detection is suppressed. -#}
         {%- set detection_check_query -%}
             SELECT
                 COUNT(*) as detected_count,
                 (SELECT COUNT(*) FROM {{ ref('gold_events_metadata') }} WHERE is_current = TRUE AND event_category = 'token_transfer') as total_dim_count,
-                COUNT(DISTINCT effective_start_ts) as distinct_ts
-            FROM {{ ref('gold_events_metadata') }}
-            WHERE is_current = TRUE
-              AND event_category = 'token_transfer'
-              AND effective_start_ts > '{{ synced_through }}'
+                COUNT(DISTINCT curr.effective_start_ts) as distinct_ts
+            FROM {{ ref('gold_events_metadata') }} curr
+            WHERE curr.is_current = TRUE
+              AND curr.event_category = 'token_transfer'
+              AND curr.effective_start_ts > '{{ synced_through }}'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM {{ ref('gold_events_metadata') }} prev
+                  WHERE prev.artemis_event_id = curr.artemis_event_id
+                    AND prev.is_current = FALSE
+                    AND prev.effective_end_ts >= '{{ synced_through }}'
+                    AND prev.event_category = 'token_transfer'
+                    AND md5(concat_ws('|', coalesce(prev.event_name, ''), coalesce(prev.event_subtype, '')))
+                        = md5(concat_ws('|', coalesce(curr.event_name, ''), coalesce(curr.event_subtype, '')))
+              )
         {%- endset -%}
         {%- set check_result = run_query(detection_check_query) -%}
         {%- set detected_count = check_result.columns[0].values()[0] | int -%}
@@ -78,16 +126,53 @@
             {%- set detection_skipped_reason = 'too_many' -%}
         {%- else -%}
             {%- set new_events_query -%}
-                SELECT topic_zero
-                FROM {{ ref('gold_events_metadata') }}
-                WHERE is_current = TRUE
-                  AND event_category = 'token_transfer'
-                  AND effective_start_ts > '{{ synced_through }}'
+                SELECT curr.topic_zero
+                FROM {{ ref('gold_events_metadata') }} curr
+                WHERE curr.is_current = TRUE
+                  AND curr.event_category = 'token_transfer'
+                  AND curr.effective_start_ts > '{{ synced_through }}'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM {{ ref('gold_events_metadata') }} prev
+                      WHERE prev.artemis_event_id = curr.artemis_event_id
+                        AND prev.is_current = FALSE
+                        AND prev.effective_end_ts >= '{{ synced_through }}'
+                        AND prev.event_category = 'token_transfer'
+                        AND md5(concat_ws('|', coalesce(prev.event_name, ''), coalesce(prev.event_subtype, '')))
+                            = md5(concat_ws('|', coalesce(curr.event_name, ''), coalesce(curr.event_subtype, '')))
+                  )
             {%- endset -%}
             {%- set new_events_result = run_query(new_events_query) -%}
             {%- if new_events_result | length > 0 -%}
                 {%- set detected_event_topics = new_events_result.columns[0].values() | list -%}
             {%- endif -%}
+        {%- endif -%}
+
+        {#- Orphan detection: find events reclassified AWAY from token_transfer since last sync.
+            These events are invisible to the main detection query (which filters event_category = 'token_transfer')
+            because the current SCD2 version no longer matches.
+
+            Orphan cleanup is handled via post-hook DELETE (not via the backfill machinery) because
+            dbt's delete+insert scopes DELETE by unique_key IN (staging). Since the dim join filters
+            out reclassified events, staging has zero rows for orphan topics — the unique_key subquery
+            can't reach historical orphan rows. A direct post-hook DELETE bypasses this limitation. -#}
+        {%- if detection_skipped_reason is none -%}
+            {%- set orphan_query -%}
+                SELECT DISTINCT prev.artemis_event_id
+                FROM {{ ref('gold_events_metadata') }} prev
+                INNER JOIN {{ ref('gold_events_metadata') }} curr
+                    ON prev.artemis_event_id = curr.artemis_event_id
+                    AND curr.is_current = TRUE
+                WHERE prev.event_category = 'token_transfer'
+                  AND curr.event_category != 'token_transfer'
+                  AND prev.is_current = FALSE
+                  AND prev.effective_end_ts > '{{ synced_through }}'
+                  AND prev.effective_end_ts < to_timestamp_ntz('9999-12-31')
+            {%- endset -%}
+            {%- set orphan_result = run_query(orphan_query) -%}
+            {%- set orphan_events = orphan_result.columns[0].values() | list if orphan_result | length > 0 else [] -%}
+        {%- else -%}
+            {%- set orphan_events = [] -%}
         {%- endif -%}
     {%- endif -%}
 
@@ -109,6 +194,9 @@
     {%- else %}
     {{ log("  Detected events: None (synced through: " ~ synced_through ~ ")", info=true) }}
     {%- endif %}
+    {%- if orphan_events | length > 0 %}
+    {{ log("  ORPHAN CLEANUP: " ~ orphan_events | length ~ " artemis_event_id(s) reclassified away from token_transfer", info=true) }}
+    {%- endif %}
     {%- if fully_backfill_chains | length > 0 %}
     {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
     {%- endif %}
@@ -122,7 +210,7 @@
     {{ log("", info=true) }}
 {% endif %}
 
-{# Combine forced + detected events for both pred filter and CTE filter #}
+{# --- Phase 1c→1d: Combine detections, render config --- #}
 {% set all_backfill_events = fully_backfill_events + (detected_event_topics | list) %}
 
 {{ config(
@@ -134,6 +222,7 @@
         build_chain_contract_date_pred_filter(lookback_days, fully_backfill_chains, all_backfill_events, fully_backfill_contracts, only_run_chains)
     ],
     post_hook=[
+        cleanup_orphan_token_transfers('token_transfers', only_run_chains),
         "{{ set_clustering_key(['artemis_chain_id', 'block_date']) }}",
         update_metadata_recency('events_metadata', 'token_transfers', 'GOLD.EVENTS_METADATA.events', only_run_chains)
     ],
@@ -147,6 +236,7 @@
     group="evm_core"
 ) }}
 
+{# --- Phase 3a: Model SQL (becomes the CTAS staging table) --- #}
 -- GOLD.EVM: Unified token transfers — pure extraction
 --
 -- Reads from decoded_events, extracts from/to/amount_raw via config-driven rules.
