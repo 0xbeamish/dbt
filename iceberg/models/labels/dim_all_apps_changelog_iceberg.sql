@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE (last_updated_timestamp),
     last_updated_timestamp::TIMESTAMP_NTZ(6) AS last_updated_timestamp
-FROM PC_DBT_DB.PROD.DIM_ALL_APPS_CHANGELOG
+FROM {{ source('prod', 'dim_all_apps_changelog') }}

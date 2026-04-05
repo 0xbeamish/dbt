@@ -12,7 +12,7 @@
 
 {% set backfill_date = var('backfill_date', none) %}
 
-select * from PC_DBT_DB.PROD.FACT_APTOS_STABLECOIN_WITHDRAW_DEPOSIT_TRANSFERS_8D737A18
+select * from {{ source('prod', 'fact_aptos_stablecoin_withdraw_deposit_transfers_8d737a18') }}
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and date_day >= (

@@ -1,0 +1,41 @@
+version: 2
+
+sources:
+  - name: prod
+    database: PC_DBT_DB
+    schema: PROD
+    tables:
+      - name: agg_daily_stablecoin_breakdown_binance_bridge_standard_8d737a18
+      - name: agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18
+      - name: agg_daily_stablecoin_breakdown_datahub
+      - name: agg_daily_stablecoin_breakdown_symbol_chain_standard_8d737a18
+      - name: agg_daily_stablecoin_breakdown_with_labels_precomputed
+      - name: agg_monthly_stablecoin_breakdown_datahub
+      - name: agg_stablecoin_flows_breakdown_application
+      - name: agg_stablecoin_flows_breakdown_category
+      - name: agg_stablecoin_flows_breakdown_chain
+      - name: agg_stablecoin_flows_breakdown_symbol
+      - name: agg_stablecoin_tiles_breakdown_chain
+      - name: agg_stablecoin_tiles_breakdown_symbol
+      - name: agg_weekly_stablecoin_breakdown_datahub
+      - name: all_chains_gas_dau_txns_by_contract_v2
+      - name: dexs_quote_assets
+      - name: dexs_quote_assets_v2
+      - name: dexs_swap_pairs
+      - name: dim_all_addresses_labeled_changelog
+      - name: dim_all_addresses_labeled_gold
+      - name: dim_all_apps_changelog
+      - name: dim_stablecoin_table_breakdown_precomputed
+      - name: fact_aptos_stablecoin_withdraw_deposit_transfers_8d737a18
+      - name: fact_aptos_transfers_standard_8d737a18
+      - name: fact_celo_stablecoin_transfers_standard_8d737a18
+      - name: fact_celo_transfers_standard_8d737a18
+      - name: fact_daily_bam_datahub_v2
+      - name: fact_hyperevm_stablecoin_transfers_standard_8d737a18
+      - name: fact_hyperevm_transfers_standard_8d737a18
+      - name: fact_kaia_stablecoin_transfers_standard_8d737a18
+      - name: fact_kaia_transfers_standard_8d737a18
+      - name: fact_plasma_stablecoin_transfers_standard_8d737a18
+      - name: fact_plasma_transfers_standard_8d737a18
+      - name: minipay_registered_addresses
+      - name: perp_quote_assets

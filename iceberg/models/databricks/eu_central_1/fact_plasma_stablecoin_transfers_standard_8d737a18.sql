@@ -12,7 +12,7 @@
 
 {% set backfill_date = var('backfill_date', none) %}
 
-select * from PC_DBT_DB.PROD.FACT_PLASMA_STABLECOIN_TRANSFERS_STANDARD_8D737A18
+select * from {{ source('prod', 'fact_plasma_stablecoin_transfers_standard_8d737a18') }}
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and date_day >= (

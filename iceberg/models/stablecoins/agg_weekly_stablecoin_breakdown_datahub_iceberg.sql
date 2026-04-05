@@ -15,4 +15,4 @@
 
 SELECT
     *
-FROM PC_DBT_DB.PROD.agg_weekly_stablecoin_breakdown_datahub
+FROM {{ source('prod', 'agg_weekly_stablecoin_breakdown_datahub') }}

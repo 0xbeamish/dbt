@@ -12,7 +12,7 @@
 
 {% set backfill_date = var('backfill_date', none) %}
 
-select * from PC_DBT_DB.PROD.MINIPAY_REGISTERED_ADDRESSES
+select * from {{ source('prod', 'minipay_registered_addresses') }}
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and first_tx >= (

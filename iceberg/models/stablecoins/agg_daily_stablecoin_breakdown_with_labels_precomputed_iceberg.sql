@@ -16,4 +16,4 @@
 select
     * EXCLUDE(path),
     to_json(path) AS path
-from PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_precomputed
+from {{ source('prod', 'agg_daily_stablecoin_breakdown_with_labels_precomputed') }}

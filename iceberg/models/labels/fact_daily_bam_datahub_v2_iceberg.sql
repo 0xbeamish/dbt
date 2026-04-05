@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE (date),
     date::TIMESTAMP_NTZ(6) AS date
-FROM PC_DBT_DB.PROD.FACT_DAILY_BAM_DATAHUB_V2
+FROM {{ source('prod', 'fact_daily_bam_datahub_v2') }}

@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE (last_updated),
     last_updated::TIMESTAMP_NTZ(6) AS last_updated
-FROM PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD
+FROM {{ source('prod', 'dim_all_addresses_labeled_gold') }}

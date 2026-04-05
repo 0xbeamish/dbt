@@ -12,7 +12,7 @@
 
 {% set backfill_date = var('backfill_date', none) %}
 
-select * from PC_DBT_DB.PROD.DEXS_QUOTE_ASSETS_V2
+select * from {{ source('prod', 'dexs_quote_assets_v2') }}
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and date_day >= (

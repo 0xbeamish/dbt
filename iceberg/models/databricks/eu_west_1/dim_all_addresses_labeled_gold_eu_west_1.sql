@@ -15,7 +15,7 @@
 select
     * exclude (last_updated),
     last_updated::timestamp_ntz(6) as last_updated
-from PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD
+from {{ source('prod', 'dim_all_addresses_labeled_gold') }}
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and "LAST_UPDATED" >= (
