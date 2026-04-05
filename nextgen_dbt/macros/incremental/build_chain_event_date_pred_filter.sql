@@ -70,7 +70,7 @@
 
         {# Add backfill event topics if specified #}
         {%- if fully_backfill_events|length > 0 -%}
-            {%- do clauses.append(prefix ~ "topic_0 IN (" ~ get_forced_event_topics_sql(fully_backfill_events) ~ ")") -%}
+            {%- do clauses.append(format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', prefix ~ 'indexed_topic_count')) -%}
         {%- endif -%}
 
         {# Build the base predicate from OR clauses #}

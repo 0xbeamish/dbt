@@ -25,7 +25,7 @@ PHASE 1 — JINJA RENDERING (Snowflake queries via run_query)
 │      ├─ Missing chain check (only if only_run_chains set)
 │      ├─ Watermark lookup: MIN(synced_through_ts) from metadata_recency
 │      ├─ Detection count: NOT EXISTS with tt_output_hash suppression
-│      ├─ Topic fetch: get detected topic_zero values (if count > 0)
+│      ├─ Topic fetch: get detected (topic_zero, itc) pairs (if count > 0)
 │      └─ Orphan detection: artemis_event_ids reclassified away (for logging only)
 │
 ├─ 1c. Detection logging (dbt log output)
@@ -218,15 +218,21 @@ Using `topic_0 IN (...)` deletes ALL variants including legitimate rows. Using `
 
 ## Detection System
 
-### tt_output_hash (inline, not stored)
+### Output-hash suppression (inline, not stored)
 
-Token transfers detection suppresses false positives via `NOT EXISTS` with an inline hash:
+Both models suppress false-positive detections where only classification columns changed but base table output would be identical.
 
+**token_transfers — tt_output_hash:**
 ```sql
 md5(concat_ws('|', coalesce(event_name, ''), coalesce(event_subtype, '')))
 ```
+Only `event_name` and `event_subtype` affect extraction output. Changes to `event_type` (routing label) or `event_category` (filter) are suppressed.
 
-Only `event_name` and `event_subtype` affect the base table output. Changes to `event_type` (extraction routing label) or `event_category` (filter) that don't change these two columns are suppressed.
+**decoded_events — de_output_hash:**
+```sql
+md5(concat_ws('|', coalesce(event_name, ''), coalesce(event_info::varchar, '')))
+```
+Only `event_name` and `event_info` (ABI definition) affect decode output. Changes to `event_category`, `event_type`, `event_subtype` are view-resolved and suppressed. On 2026-04-04, this suppressed 570/571 classification-only changes that would have caused a 14+ TB full-history scan.
 
 ### Orphan detection
 
@@ -266,7 +272,7 @@ Token transfers is a **transient table** with **1-day retention**. If a run corr
 ```sql
 -- 1. Check pre-run row count to confirm the restore point is good
 SELECT COUNT(*) FROM GOLD.EVM.TOKEN_TRANSFERS
-  AT(TIMESTAMP => '2026-04-03 00:00:00 -0400'::TIMESTAMP_TZ);
+  AT(TIMESTAMP => '<YYYY-MM-DD HH:MM:SS -TZOFFSET>'::TIMESTAMP_TZ);
 
 -- 2. Rename the damaged table (keeps it around for inspection)
 ALTER TABLE GOLD.EVM.TOKEN_TRANSFERS RENAME TO GOLD.EVM.TOKEN_TRANSFERS_DAMAGED;
@@ -274,7 +280,7 @@ ALTER TABLE GOLD.EVM.TOKEN_TRANSFERS RENAME TO GOLD.EVM.TOKEN_TRANSFERS_DAMAGED;
 -- 3. Clone from the restore point (must be TRANSIENT to match)
 CREATE TRANSIENT TABLE GOLD.EVM.TOKEN_TRANSFERS
   CLONE GOLD.EVM.TOKEN_TRANSFERS_DAMAGED
-  AT(TIMESTAMP => '2026-04-03 00:00:00 -0400'::TIMESTAMP_TZ);
+  AT(TIMESTAMP => '<YYYY-MM-DD HH:MM:SS -TZOFFSET>'::TIMESTAMP_TZ);
 
 -- 4. Verify
 SELECT COUNT(*) FROM GOLD.EVM.TOKEN_TRANSFERS;
@@ -304,7 +310,7 @@ Views (`vw_evm_token_transfers_enriched`) re-join to the dim at query time for a
 
 ## Scale Reference
 
-From production validation on 2026-04-03:
+From production validation (last updated 2026-04-03):
 
 | Metric | Value |
 |--------|-------|

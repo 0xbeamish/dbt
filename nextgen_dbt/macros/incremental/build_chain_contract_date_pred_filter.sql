@@ -50,7 +50,7 @@
         {%- endif -%}
 
         {%- if fully_backfill_events|length > 0 -%}
-            {%- do clauses.append(prefix ~ "topic_0 IN (" ~ get_forced_event_topics_sql(fully_backfill_events) ~ ")") -%}
+            {%- do clauses.append(format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', artemis_event_id_column=prefix ~ 'artemis_event_id')) -%}
         {%- endif -%}
 
         {%- if fully_backfill_contracts|length > 0 -%}

@@ -23,6 +23,7 @@
         {% set results = [] %}
 
         {# Test each pred filter macro with OR-producing inputs #}
+        {% set test_event = [{'topic_zero': '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef', 'itc': 2}] %}
         {% set test_cases = [
             {
                 'name': 'build_chain_date_pred_filter with backfill chains',
@@ -30,11 +31,11 @@
             },
             {
                 'name': 'build_chain_event_date_pred_filter with backfill events',
-                'result': build_chain_event_date_pred_filter(3, [], ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'])
+                'result': build_chain_event_date_pred_filter(3, [], test_event)
             },
             {
                 'name': 'build_chain_contract_date_pred_filter with backfill events',
-                'result': build_chain_contract_date_pred_filter(3, [], ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'], [], [])
+                'result': build_chain_contract_date_pred_filter(3, [], test_event, [], [])
             }
         ] %}
 

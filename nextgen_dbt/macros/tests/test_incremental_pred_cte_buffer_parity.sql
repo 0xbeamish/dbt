@@ -21,7 +21,7 @@
             dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "only_run_chains": ["ethereum", "kaia"]}'
 
             # With backfill chains and events
-            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "fully_backfill_chains": ["ethereum"], "fully_backfill_events": ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"]}'
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "fully_backfill_chains": ["ethereum"], "fully_backfill_events": [{"topic_zero": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", "itc": 2}]}'
     -#}
 
     {% if execute %}
@@ -117,8 +117,9 @@
         {% set event_cte_has_correct_buffer = cte_expected in event_cte_result and pred_expected not in event_cte_result %}
         {% set event_pred_has_chains = "chain IN" in event_pred_result if fully_backfill_chains|length > 0 else true %}
         {% set event_cte_has_chains = "chain IN" in event_cte_result if fully_backfill_chains|length > 0 else true %}
-        {% set event_pred_has_topics = "topic_0 IN" in event_pred_result if fully_backfill_events|length > 0 else true %}
-        {% set event_cte_has_topics = "topic_0 IN" in event_cte_result if fully_backfill_events|length > 0 else true %}
+        {#- New dict format produces (topic_0, indexed_topic_count) IN tuples or artemis_event_id IN -#}
+        {% set event_pred_has_topics = ("topic_0" in event_pred_result or "artemis_event_id" in event_pred_result) if fully_backfill_events|length > 0 else true %}
+        {% set event_cte_has_topics = ("topic_0" in event_cte_result or "artemis_event_id" in event_cte_result) if fully_backfill_events|length > 0 else true %}
         
         {{ log("SAFETY BUFFER VERIFICATION:", info=true) }}
         {{ log("  Predicate buffer (" ~ pred_expected ~ " days):", info=true) }}

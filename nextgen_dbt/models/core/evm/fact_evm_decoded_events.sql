@@ -1,6 +1,42 @@
 -- depends_on: {{ ref('fact_evm_events') }}
 
-{# Configuration variables #}
+{# ============================================================================
+   EXECUTION ORDER (mirrors fact_evm_token_transfers.sql — see models/core/evm/CLAUDE.md)
+
+   dbt renders this file twice. On the FIRST pass (parse, execute=False), it
+   extracts config and builds the manifest — execute blocks are skipped, all
+   runtime variables default to []. On the SECOND pass (run, execute=True),
+   execute blocks fire run_query() calls against Snowflake, populating
+   detection variables that flow into the config block.
+
+   Phase 1 — JINJA RENDERING (execute=True)
+     1a. Variable initialization + full refresh protection
+     1b. Detection: USE WAREHOUSE, watermark lookup, ratio-based rebuild check,
+         (topic_zero, itc) pair fetch (all via run_query)
+         de_output_hash suppression: skips classification-only changes where
+         event_name + event_info are identical (event_category/event_type are
+         view-resolved, don't affect base table output).
+         NOTE: No orphan detection (unlike token_transfers) — decoded_events
+         doesn't filter by event_category, so reclassifications don't create orphans.
+     1c. Detection logging
+     1d. Config block renders — detected topics flow to pred filter + CTE filter
+
+   Phase 2 — PRE-HOOK
+     2a. dynamic_warehouse_prehook: USE WAREHOUSE for model execution
+
+   Phase 3 — MODEL EXECUTION (inside BEGIN/COMMIT transaction)
+     3a. CREATE TEMP TABLE (CTAS staging — the SELECT query below)
+         CTE pipeline: existing_decoded → events_with_dim → decode_decision → final_decoded
+     3b. DELETE from target WHERE unique_key IN (staging) AND pred_filter
+     3c. INSERT INTO target FROM staging
+     3d. COMMIT
+
+   Phase 4 — POST-HOOKS (sequential, outside transaction)
+     4a. set_clustering_key: ALTER TABLE CLUSTER BY
+     4b. update_metadata_recency: advances synced_through_ts watermark
+   ============================================================================ #}
+
+{# --- Phase 1a: Variable initialization --- #}
 {# Full refresh protection: when --full-refresh is passed but allow var is false,
    get_lookback_days() would return none (scan all data). Override to default lookback
    so the model runs as a normal incremental even if someone accidentally passes the flag. #}
@@ -10,13 +46,12 @@
 {% set decode_udf_version = var('decode_udf_version', 'v5.0') %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set fully_backfill_events = var('fully_backfill_events', []) %}
-
-{# Chain control: only_run_chains restricts processing to specific chains.
-   When empty (default), all chains in fact_evm_events are processed. #}
 {% set only_run_chains = var('only_run_chains', []) %}
 
-{# Execute-time detection: new/changed events since last sync #}
-{# Runs BEFORE config block so detected topics flow to both pred filter and CTE filter #}
+{# --- Phase 1b: Detection (execute-time only) --- #}
+{# Runs BEFORE config block so detected (topic_zero, itc) pairs flow to both
+   pred filter and CTE filter. Unlike token_transfers, decoded_events detects
+   ALL changed events regardless of category — no event_category filter. #}
 {% set detected_event_topics = [] %}
 {% if is_incremental() and needs_model_build() %}
     {%- set recency_relation = adapter.get_relation(
@@ -70,14 +105,20 @@
             - > 50% of dim changed → rebuild, not organic growth → skip detection
             - ≤ 50% but > 10K → safety cap (IN clause too large) → skip detection
             - ≤ 10K → normal detection, fetch topic_0s -#}
+        {#- Detection uses inline de_output_hash (event_name + event_info) to suppress
+            false positives where only classification columns changed (event_category,
+            event_type). These don't affect the base table — views resolve them.
+            NOT EXISTS checks if the prior SCD2 version had the same output hash — if so,
+            the base table would produce byte-identical decoded_log, so detection is suppressed. -#}
         {%- set detection_check_query -%}
             SELECT
                 COUNT(*) as detected_count,
                 (SELECT COUNT(*) FROM {{ ref('gold_events_metadata') }} WHERE is_current = TRUE) as total_dim_count,
-                COUNT(DISTINCT effective_start_ts) as distinct_ts
-            FROM {{ ref('gold_events_metadata') }}
-            WHERE is_current = TRUE
-              AND effective_start_ts > '{{ synced_through }}'
+                COUNT(DISTINCT curr.effective_start_ts) as distinct_ts
+            FROM {{ ref('gold_events_metadata') }} curr
+            WHERE curr.is_current = TRUE
+              AND curr.effective_start_ts > '{{ synced_through }}'
+              {{ de_output_hash_not_exists(synced_through) }}
         {%- endset -%}
         {%- set check_result = run_query(detection_check_query) -%}
         {%- set detected_count = check_result.columns[0].values()[0] | int -%}
@@ -96,20 +137,29 @@
                 This prevents Snowflake compilation issues. -#}
             {%- set detection_skipped_reason = 'too_many' -%}
         {%- else -%}
-            {#- Normal detection: fetch the actual topic_0s -#}
+            {#- Normal detection: fetch (topic_zero, indexed_topic_count) pairs
+                with de_output_hash suppression (same filter as count query above) -#}
             {%- set new_events_query -%}
-                SELECT topic_zero
-                FROM {{ ref('gold_events_metadata') }}
-                WHERE is_current = TRUE
-                  AND effective_start_ts > '{{ synced_through }}'
+                SELECT curr.topic_zero, curr.indexed_topic_count
+                FROM {{ ref('gold_events_metadata') }} curr
+                WHERE curr.is_current = TRUE
+                  AND curr.effective_start_ts > '{{ synced_through }}'
+                  {{ de_output_hash_not_exists(synced_through) }}
             {%- endset -%}
             {%- set new_events_result = run_query(new_events_query) -%}
             {%- if new_events_result | length > 0 -%}
-                {%- set detected_event_topics = new_events_result.columns[0].values() | list -%}
+                {%- set detected_event_topics = [] -%}
+                {%- for i in range(new_events_result.columns[0].values() | length) -%}
+                    {%- do detected_event_topics.append({
+                        'topic_zero': new_events_result.columns[0].values()[i],
+                        'itc': new_events_result.columns[1].values()[i] | int
+                    }) -%}
+                {%- endfor -%}
             {%- endif -%}
         {%- endif -%}
     {%- endif -%}
 
+    {# --- Phase 1c: Detection logging --- #}
     {{ log("", info=true) }}
     {{ log("============================================================", info=true) }}
     {{ log("DECODED EVENTS: Model-Level Detection", info=true) }}
@@ -124,7 +174,7 @@
     {{ log("  ⚠ DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " events detected (safety cap: 10,000). Falling back to lookback-only.", info=true) }}
     {{ log("    For historical backfill, use fully_backfill_events.", info=true) }}
     {%- elif detected_event_topics | length > 0 %}
-    {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " topic_0s since " ~ synced_through, info=true) }}
+    {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " (topic_zero, itc) pairs since " ~ synced_through, info=true) }}
     {%- else %}
     {{ log("  Detected events: None (synced through: " ~ synced_through ~ ")", info=true) }}
     {%- endif %}
@@ -132,13 +182,13 @@
     {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
     {%- endif %}
     {%- if fully_backfill_events | length > 0 %}
-    {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " topic_0s", info=true) }}
+    {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " event identifier(s)", info=true) }}
     {%- endif %}
     {{ log("============================================================", info=true) }}
     {{ log("", info=true) }}
 {% endif %}
 
-{# Combine forced + detected events for both pred filter and CTE filter #}
+{# --- Phase 1c→1d: Combine detections, render config --- #}
 {% set all_backfill_events = fully_backfill_events + (detected_event_topics | list) %}
 
 {{ config(
@@ -163,6 +213,7 @@
     group="evm_core"
 ) }}
 
+{# --- Phase 3a: Model SQL (becomes the CTAS staging table) --- #}
 -- Decoded EVM event logs
 --
 -- Incremental strategy: delete+insert with partition-level keys (artemis_chain_id, block_date)
@@ -246,10 +297,16 @@ events_with_dim as (
         on e.topic_0 = ed.topic_zero
         and (array_size(e.topics) - 1) = ed.indexed_topic_count
         and ed.is_current = true
+    {# itc_expression: fact_evm_events does not have indexed_topic_count as a column.
+       It IS derivable from the topics array: array_size(topics) - 1 gives the count
+       of indexed parameters (topics[0] is the signature, topics[1..N] are indexed).
+       This lets the CTE filter generate (topic_0, array_size(topics) - 1) IN (tuples)
+       for grain-correct event filtering. #}
     where {{ build_chain_event_date_cte_filter(
         lookback_days, fully_backfill_chains, all_backfill_events,
         detect_new_chains=true, detect_new_events=false,
-        only_run_chains=only_run_chains
+        only_run_chains=only_run_chains,
+        itc_expression='array_size(topics) - 1'
     ) }}
 ),
 

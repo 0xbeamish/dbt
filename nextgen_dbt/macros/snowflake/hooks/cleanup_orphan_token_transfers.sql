@@ -55,9 +55,17 @@ BEGIN
       AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
       {%- endif %};
 
+    -- Epoch guard: if this consumer has never synced, there's no meaningful baseline
+    -- to detect reclassifications against. Skip to avoid matching ALL historical rows.
+    IF (:recency_ts = '1970-01-01'::TIMESTAMP_NTZ) THEN
+        RETURN;
+    END IF;
+
     -- Delete orphan rows where the dim reclassified events away from token_transfer.
     -- When the subquery returns 0 artemis_event_ids (steady state), Snowflake
     -- resolves the IN to an empty set and skips the table scan entirely (<1s).
+    {# COUPLING: Hardcoded FQN must match model config (database=GOLD, schema=EVM,
+       alias=token_transfers). ref() does not resolve inside EXECUTE IMMEDIATE. #}
     DELETE FROM GOLD.EVM.token_transfers
     WHERE artemis_event_id IN (
         SELECT DISTINCT prev.artemis_event_id

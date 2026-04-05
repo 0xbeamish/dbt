@@ -102,16 +102,7 @@
             WHERE curr.is_current = TRUE
               AND curr.event_category = 'token_transfer'
               AND curr.effective_start_ts > '{{ synced_through }}'
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM {{ ref('gold_events_metadata') }} prev
-                  WHERE prev.artemis_event_id = curr.artemis_event_id
-                    AND prev.is_current = FALSE
-                    AND prev.effective_end_ts >= '{{ synced_through }}'
-                    AND prev.event_category = 'token_transfer'
-                    AND md5(concat_ws('|', coalesce(prev.event_name, ''), coalesce(prev.event_subtype, '')))
-                        = md5(concat_ws('|', coalesce(curr.event_name, ''), coalesce(curr.event_subtype, '')))
-              )
+              {{ tt_output_hash_not_exists(synced_through) }}
         {%- endset -%}
         {%- set check_result = run_query(detection_check_query) -%}
         {%- set detected_count = check_result.columns[0].values()[0] | int -%}
@@ -126,25 +117,22 @@
             {%- set detection_skipped_reason = 'too_many' -%}
         {%- else -%}
             {%- set new_events_query -%}
-                SELECT curr.topic_zero
+                SELECT curr.topic_zero, curr.indexed_topic_count
                 FROM {{ ref('gold_events_metadata') }} curr
                 WHERE curr.is_current = TRUE
                   AND curr.event_category = 'token_transfer'
                   AND curr.effective_start_ts > '{{ synced_through }}'
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM {{ ref('gold_events_metadata') }} prev
-                      WHERE prev.artemis_event_id = curr.artemis_event_id
-                        AND prev.is_current = FALSE
-                        AND prev.effective_end_ts >= '{{ synced_through }}'
-                        AND prev.event_category = 'token_transfer'
-                        AND md5(concat_ws('|', coalesce(prev.event_name, ''), coalesce(prev.event_subtype, '')))
-                            = md5(concat_ws('|', coalesce(curr.event_name, ''), coalesce(curr.event_subtype, '')))
-                  )
+                  {{ tt_output_hash_not_exists(synced_through) }}
             {%- endset -%}
             {%- set new_events_result = run_query(new_events_query) -%}
             {%- if new_events_result | length > 0 -%}
-                {%- set detected_event_topics = new_events_result.columns[0].values() | list -%}
+                {%- set detected_event_topics = [] -%}
+                {%- for i in range(new_events_result.columns[0].values() | length) -%}
+                    {%- do detected_event_topics.append({
+                        'topic_zero': new_events_result.columns[0].values()[i],
+                        'itc': new_events_result.columns[1].values()[i] | int
+                    }) -%}
+                {%- endfor -%}
             {%- endif -%}
         {%- endif -%}
 
@@ -190,7 +178,7 @@
     {{ log("  ⚠ DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " events detected (safety cap: 10,000). Falling back to lookback-only.", info=true) }}
     {{ log("    For historical backfill, use fully_backfill_events.", info=true) }}
     {%- elif detected_event_topics | length > 0 %}
-    {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " topic_0s since " ~ synced_through, info=true) }}
+    {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " (topic_zero, itc) pairs since " ~ synced_through, info=true) }}
     {%- else %}
     {{ log("  Detected events: None (synced through: " ~ synced_through ~ ")", info=true) }}
     {%- endif %}
@@ -201,7 +189,7 @@
     {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
     {%- endif %}
     {%- if fully_backfill_events | length > 0 %}
-    {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " topic_0s", info=true) }}
+    {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " event identifier(s)", info=true) }}
     {%- endif %}
     {%- if fully_backfill_contracts | length > 0 %}
     {{ log("  BACKFILL CONTRACTS: " ~ fully_backfill_contracts | length ~ " contract_addresses", info=true) }}

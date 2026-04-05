@@ -116,7 +116,7 @@ All passed via `--vars '{...}'`:
 |----------|---------|--------|
 | `only_run_chains` | `[]` (use config macro) | Restrict to specific chains |
 | `fully_backfill_chains` | `[]` | Force full reprocessing for named chains |
-| `fully_backfill_events` | `[]` | Force full reprocessing for named topic_0s |
+| `fully_backfill_events` | `[]` | Force full reprocessing for specific (topic_zero, itc) pairs: `[{"topic_zero": "0x...", "itc": 2}]` |
 | `lookback_days` | `3` | Override incremental lookback window |
 | `allow_full_refresh_evm_decoded_events` | `false` | Must be `true` to allow `--full-refresh` on decoded_events |
 | `allow_full_refresh_evm_token_transfers` | `false` | Must be `true` to allow `--full-refresh` on token_transfers |
@@ -164,7 +164,7 @@ ORDER BY consumer_model, chain;
 ### Force Backfill Specific Events
 
 ```bash
-dbt run -s fact_evm_decoded_events --vars '{"fully_backfill_events": ["0xddf252ad..."]}'
+dbt run -s fact_evm_decoded_events --vars '{"fully_backfill_events": [{"topic_zero": "0xddf252ad...", "itc": 2}]}'
 ```
 
 ### Force Backfill Specific Chains

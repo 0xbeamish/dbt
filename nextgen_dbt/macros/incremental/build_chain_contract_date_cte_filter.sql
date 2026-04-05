@@ -26,7 +26,8 @@
     table_alias=none,
     detect_new_chains=false,
     detect_new_events=false,
-    only_run_chains=[]
+    only_run_chains=[],
+    itc_expression='indexed_topic_count'
 ) %}
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
 
@@ -93,7 +94,7 @@
                 {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
             {%- endif -%}
             {%- if fully_backfill_events | length > 0 -%}
-                {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " topic_0s", info=true) }}
+                {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " (topic_zero, itc) pairs", info=true) }}
             {%- endif -%}
             {%- if fully_backfill_contracts | length > 0 -%}
                 {{ log("  BACKFILL CONTRACTS: " ~ fully_backfill_contracts | length ~ " contract_addresses", info=true) }}
@@ -113,13 +114,13 @@
     OR {{ prefix }}chain IN ({{ "'" ~ (detected_chains | join("', '")) ~ "'" }})
         {%- endif %}
         {%- if detected_topic_0s | length > 0 %}
-    OR {{ prefix }}topic_0 IN ({{ detected_topic_0s | map("tojson") | join(", ") }})
+    OR {{ format_event_identifier_filter(detected_topic_0s, prefix ~ 'topic_0', prefix ~ itc_expression) }}
         {%- endif %}
         {%- if fully_backfill_chains | length > 0 %}
     OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
         {%- endif %}
         {%- if fully_backfill_events | length > 0 %}
-    OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(fully_backfill_events) }})
+    OR {{ format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', prefix ~ itc_expression) }}
         {%- endif %}
         {%- if fully_backfill_contracts | length > 0 %}
     OR {{ prefix }}contract_address IN ({{ "'" ~ (fully_backfill_contracts | map('lower') | list | join("', '")) ~ "'" }})

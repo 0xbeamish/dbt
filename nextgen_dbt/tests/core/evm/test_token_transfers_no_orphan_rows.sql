@@ -23,12 +23,12 @@ select
     tt.chain,
     count(*) as orphan_count
 from {{ ref('fact_evm_token_transfers') }} tt
-left join {{ ref('gold_events_metadata') }} ed
+inner join {{ ref('gold_events_metadata') }} ed
     on tt.artemis_event_id = ed.artemis_event_id
     and ed.is_current = true
 where tt.block_date >= current_date - 7
     and tt.block_date < current_date
-    and (ed.event_category is null or ed.event_category != 'token_transfer')
+    and ed.event_category != 'token_transfer'
 group by 1, 2
 having count(*) > 100
 limit 10

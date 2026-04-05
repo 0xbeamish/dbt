@@ -6,7 +6,8 @@
     table_alias=none,
     detect_new_chains=false,
     detect_new_events=false,
-    only_run_chains=[]
+    only_run_chains=[],
+    itc_expression='indexed_topic_count'
 ) %}
     {#-
         Builds WHERE clause filter for CTEs with date-based incremental logic.
@@ -129,14 +130,17 @@
                 {#- Skip when synced_through is epoch (all chains are new → no meaningful baseline) -#}
                 {%- if synced_through != '1970-01-01' and synced_through | string != '1970-01-01 00:00:00' -%}
                     {%- set new_events_query -%}
-                        SELECT topic_zero
+                        SELECT topic_zero, indexed_topic_count
                         FROM {{ ref('gold_events_metadata') }}
                         WHERE is_current = TRUE
                         AND effective_start_ts > '{{ synced_through }}'
                     {%- endset -%}
                     {%- set new_events_result = run_query(new_events_query) -%}
                     {%- if new_events_result | length > 0 -%}
-                        {%- set detected_topic_0s = new_events_result.columns[0].values() -%}
+                        {%- set detected_topic_0s = [] -%}
+                        {%- for i in range(new_events_result.columns[0].values() | length) -%}
+                            {%- do detected_topic_0s.append({'topic_zero': new_events_result.columns[0].values()[i], 'itc': new_events_result.columns[1].values()[i] | int}) -%}
+                        {%- endfor -%}
                     {%- endif -%}
                 {%- endif -%}
             {%- endif -%}
@@ -161,7 +165,7 @@
 
             {%- if detect_new_events -%}
                 {%- if detected_topic_0s | length > 0 -%}
-                    {{ log("  NEW EVENTS (metadata recency): " ~ detected_topic_0s | length ~ " topic_0s since " ~ synced_through, info=true) }}
+                    {{ log("  NEW EVENTS (metadata recency): " ~ detected_topic_0s | length ~ " (topic_zero, itc) pairs since " ~ synced_through, info=true) }}
                 {%- else -%}
                     {{ log("  New events: None detected (synced through: " ~ synced_through ~ ")", info=true) }}
                 {%- endif -%}
@@ -171,7 +175,7 @@
                 {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
             {%- endif -%}
             {%- if fully_backfill_events | length > 0 -%}
-                {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " topic_0s", info=true) }}
+                {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " (topic_zero, itc) pairs", info=true) }}
             {%- endif -%}
 
             {{ log("============================================================", info=true) }}
@@ -191,13 +195,13 @@
     OR {{ prefix }}chain IN ({{ "'" ~ (detected_chains | join("', '")) ~ "'" }})
         {%- endif %}
         {%- if detected_topic_0s | length > 0 %}
-    OR {{ prefix }}topic_0 IN ({{ detected_topic_0s | map("tojson") | join(", ") }})
+    OR {{ format_event_identifier_filter(detected_topic_0s, prefix ~ 'topic_0', prefix ~ itc_expression) }}
         {%- endif %}
         {%- if fully_backfill_chains | length > 0 %}
     OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
         {%- endif %}
         {%- if fully_backfill_events | length > 0 %}
-    OR {{ prefix }}topic_0 IN ({{ get_forced_event_topics_sql(fully_backfill_events) }})
+    OR {{ format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', prefix ~ itc_expression) }}
         {%- endif %}
         {%- if only_run_chains | length > 0 and has_or_clauses %}
     )
