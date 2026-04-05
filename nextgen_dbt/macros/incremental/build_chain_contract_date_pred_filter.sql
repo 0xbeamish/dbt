@@ -49,6 +49,8 @@
             {%- do clauses.append(prefix ~ "chain IN (" ~ (chain_names|join(", ")) ~ ")") -%}
         {%- endif -%}
 
+        {#- artemis_event_id mode: token_transfers target has artemis_event_id but no indexed_topic_count column,
+            so we compute md5(topic_zero || '-' || itc) at query time to match the stored surrogate key -#}
         {%- if fully_backfill_events|length > 0 -%}
             {%- do clauses.append(format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', artemis_event_id_column=prefix ~ 'artemis_event_id')) -%}
         {%- endif -%}
