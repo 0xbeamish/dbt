@@ -423,4 +423,60 @@ models:
       - name: ingested_at
         description: "Timestamp when the record was last ingested"
 
+  - name: dim_fiscal_periods
+    description: |
+      Fiscal calendar dimension. One row per (cik, fiscal_year, fiscal_period, fiscal_year_end).
+      Discovers FYE regimes per company from DEI XBRL data, generates 7 period rows
+      (FY, Q1-Q4, YTD_Q2, YTD_Q3) per fiscal year per regime.
+      Period dates use calendar month-end boundaries.
+      Both old and new calendar rows coexist during FYE transitions.
 
+    config:
+      tags: ['nextgen_equities']
+      group: nextgen_equities
+
+    columns:
+      - name: cik
+        description: SEC Central Index Key
+        tests:
+          - not_null
+      - name: ticker
+        description: Stock ticker symbol (from latest filing in the regime)
+      - name: fiscal_year
+        description: Fiscal year (e.g., 2024)
+        tests:
+          - not_null
+      - name: fiscal_period
+        description: "Fiscal period: FY, Q1, Q2, Q3, Q4, YTD_Q2, YTD_Q3"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['FY', 'Q1', 'Q2', 'Q3', 'Q4', 'YTD_Q2', 'YTD_Q3']
+      - name: fiscal_quarter_number
+        description: "Quarter number (1-4) for Q periods, null for FY/YTD"
+      - name: fiscal_year_end
+        description: "2-digit FYE month (e.g., '09' for September, '12' for December)"
+        tests:
+          - not_null
+      - name: period_start_date
+        description: First day of the period (calendar month-end boundaries)
+        tests:
+          - not_null
+      - name: period_end_date
+        description: Last day of the period (calendar month-end boundaries)
+        tests:
+          - not_null
+      - name: period_months
+        description: "Duration in months: 3 (Q), 6 (YTD_Q2), 9 (YTD_Q3), 12 (FY)"
+        tests:
+          - not_null
+
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - cik
+            - fiscal_year
+            - fiscal_period
+            - fiscal_year_end
+      - dbt_utils.expression_is_true:
+          expression: "period_end_date >= period_start_date"
