@@ -1,40 +1,37 @@
 # Decoded Events Validation: Polygon
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-20 | PASS | Initial validation |
-
-**Date:** 2026-03-28
-**Status:** PASS
+**Date:** 2026-04-05
+**Status:** WARN
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2020-05-30 to 2026-03-27 (2110 days)
-- Total rows: 41,247,592,198 decoded / 42,676,536,247 source (96.65% decode coverage)
-- Date gaps: 18 days (upstream source gaps)
+- Date range: 2020-05-30 to 2026-04-05 (2,119 days)
+- Total rows: 42.3B decoded / 43.8B source (96.7% decode coverage)
+- Date gaps: 18 (early 2020, upstream)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros; 04-01 filled (140M backfilled)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 81.6% (55,721,052 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| other | other | 192,591,241 | 63.60% |
-| token_transfer | erc20_transfer | 65,294,939 | 21.56% |
-| approval | single_approval | 41,950,161 | 13.85% |
+- Success rate: 82.11% (17.89% failure)
+- Top failing events: TransferSingle/ERC-1155 (170,613,793), ApprovalForAll (1,149,831), Swap (969,519)
+- Event categories (top 5):
+  - other: 63.60%
+  - erc20_transfer: 21.89%
+  - single_approval: 13.51%
+  - generic_swap: 0.88%
+  - all_approval: 0.12%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+WARN status due to 17.89% decode failure rate, almost entirely caused by ERC-1155 TransferSingle events (170.6M failures). This is a known UDF limitation with variable-length ABI encoding used by the ERC-1155 standard. 18 date gaps in early 2020 are upstream data gaps near chain genesis.

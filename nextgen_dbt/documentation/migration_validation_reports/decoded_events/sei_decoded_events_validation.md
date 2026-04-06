@@ -1,40 +1,36 @@
 # Decoded Events Validation: Sei
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-19 | PASS | Initial validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2024-05-27 to 2026-03-27 (670 days)
-- Total rows: 931,207,086 decoded / 1,673,710,532 source (55.64% decode coverage)
+- Date range: 2024-05-27 to 2026-04-05 (679 days)
+- Total rows: 937M decoded / 1.70B source (55.2% decode coverage)
 - Date gaps: None
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros across daily diff; 04-01 filled
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 97.61% (29,811 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| other | other | 857,863 | 68.67% |
-| token_transfer | erc20_transfer | 279,115 | 22.34% |
-| swap | generic_swap | 94,113 | 7.53% |
+- Success rate: 97.55% (2.45% failure)
+- Top failing events: Swap (104K), Withdrawal (9.5K), Transfer/EIP-223 (4.6K)
+- Event categories (top 5):
+  - other: 71.3%
+  - erc20_transfer: 19.4%
+  - generic_swap: 7.7%
+  - single_approval: 1.6%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean (1.95M NULL-safe checked)
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+Low 55% decode coverage driven by limited dim topic coverage for Sei. Many Sei-native event signatures are not yet classified in the events metadata dimension, resulting in unmatched rows that bypass decoding. This is a dim coverage gap, not a pipeline issue.

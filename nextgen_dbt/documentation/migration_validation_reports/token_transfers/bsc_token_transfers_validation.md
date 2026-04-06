@@ -1,36 +1,35 @@
-# Token Transfers Validation: Bsc
+# Token Transfers Validation: BSC
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
-
-**Date:** 2026-03-29
-**Status:** PASS
+**Date:** 2026-04-05
+**Status:** WARN
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2020-08-31 to 2026-03-27 (2035 days)
-- Total rows: 21,692,348,492
+- Date range: 2020-08-31 to 2026-04-05 (2,044 days)
+- Total rows: 21.922B transfers / 21.894B upstream token_transfer events
+- Extraction filter rate: +28.5M rows from historical dim changes
 - Date gaps: None
 
-## Extraction Quality (3-day window: 58,698,709 rows)
-- Transfer categories: transfer 98.33%, mint 1.05%, burn 0.62%
-- NULL from_address: 26,104, NULL to_address: 25,936, NULL amount_raw: 32,181
+## Extraction Quality
+- Transfer categories: transfer 98.15%, mint 1.23%, burn 0.62%
+- Event types: erc20_transfer 100%, tether_nonstandard_burn (45), eip223_transfer (7), tether_nonstandard_mint (1)
+- Dim rejoin: aligned
 
-## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
-- Priced: 65.17% (38,255,101 / 58,698,709)
-- Distinct symbols: 2497
+## Pricing
+- Priced: 49.77% (39.9M priced / 80.2M total)
+- Distinct symbols: 2,558
+- Top tokens: WBNB ($160B), DDM ($59B -- inflated), BSC-USD ($9.8B)
+- Anomalies: DDM inflated USD volume
 
 ## Data Integrity
-- NULL critical columns: from_address: 26,104, to_address: 25,936, amount_raw: 32,181 (nonstandard event extraction failures)
+- NULL critical columns: 19 null from/to/src_hash, 1,502 null amount_raw
 - Duplicates: 0
 - Orphan rows: 0
+- Address validation: 48,211 zero-to-zero
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 10:22:59
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: last_synced_at = 2026-04-05 09:16:23
 
-## Legacy Comparison
-- Token transfers core: **N/A** — `FACT_BSC_TOKEN_TRANSFERS` never existed in legacy. Test in schema.yml should be removed.
-- Stablecoin transfers: **ERROR (auth timeout)**
-- Stablecoin volume: **WARN (expected — pricing source differences)**
+## Notes
+WARN status due to null amounts. 19 null from/to/src_hash rows originate from EIP-223 extraction failures where the 4-argument Transfer event has malformed data. 1,502 null amount_raw rows are within acceptable tolerance for a 21.9B row dataset. DDM pricing artifact inflates top token USD volume. 48,211 zero-to-zero address pairs reflect BSC's high volume of contract-internal token mechanics.

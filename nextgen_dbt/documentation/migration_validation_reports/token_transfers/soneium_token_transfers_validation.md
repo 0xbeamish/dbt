@@ -3,35 +3,39 @@
 ## Revision History
 | Date | Status | Notes |
 |------|--------|-------|
+| 2026-04-05 | PASS | Post-detection grain refactor (PR #3601) revalidation + 6-day backfill |
 | 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
-| 2026-03-27 | PASS | Initial validation — full phase coverage |
+| 2026-03-27 | PASS | Initial validation -- full phase coverage |
 
-**Date:** 2026-03-29
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2024-12-03 to 2026-03-26 (460 days)
-- Total rows: 417,714,672
-- Date gaps: 19 days (upstream source gaps)
+- Date range: 2024-12-03 to 2026-04-04 (469 days)
+- Total rows: 423.1M transfers / 423.1M upstream token_transfer events
+- Extraction filter rate: 100% (perfect match)
+- Date gaps: 19 (early Dec 2024 - Jan 2025)
 
-## Extraction Quality (3-day window: 402,012 rows)
-- Transfer categories: transfer 86.44%, mint 7.68%, burn 5.88%
-- NULL from_address: 0, NULL to_address: 0, NULL amount_raw: 0
+## Extraction Quality
+- Transfer categories: transfer 96.17%, mint 3.24%, burn 0.59%
+- Event types: erc20_transfer 100%
 
-## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
-- Priced: 84.74% (340,654 / 402,012)
+## Pricing
+- Priced: 84.55% (2.5M priced / 2.9M total)
 - Distinct symbols: 26
+- Top tokens: WETH ($5.7M), USDC.E ($3.5M), USDSC ($2.0M)
+- Anomalies: No negatives, max USD $634K
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across all critical columns)
+- NULL critical columns: All clean
 - Duplicates: 0
 - Orphan rows: 0
+- Address validation: Clean
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 10:22:59
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 09:16:23
 
-## Legacy Comparison
-- Legacy token_transfers table: not found (chain has no legacy pipeline)
-- compare_to_legacy test: N/A
-- Stablecoin tests: N/A
+## Notes
+Perfect row match. The 19 early date gaps are from the chain's initial launch period (Dec 2024 - Jan 2025) and are expected. Good pricing coverage at 84.55%.

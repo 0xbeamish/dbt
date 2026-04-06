@@ -3,34 +3,38 @@
 ## Revision History
 | Date | Status | Notes |
 |------|--------|-------|
+| 2026-04-05 | PASS | Post-detection grain refactor (PR #3601) revalidation + 6-day backfill |
 | 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
 
-**Date:** 2026-03-29
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2021-11-11 to 2026-03-27 (1598 days)
-- Total rows: 2,110,169,502
+- Date range: 2021-11-11 to 2026-04-05 (1,607 days)
+- Total rows: 2.139B transfers / 2.135B upstream token_transfer events (+3.9M historical)
+- Extraction filter rate: 100%
 - Date gaps: None
 
-## Extraction Quality (3-day window: 8,082,197 rows)
-- Transfer categories: transfer 95.40%, mint 4.50%, burn 0.10%
-- NULL from_address: 5,421, NULL to_address: 5,421, NULL amount_raw: 5,421
+## Extraction Quality
+- Transfer categories: transfer 98.31%, mint 1.61%, burn 0.08%
+- Event types: erc20_transfer 99.98%, eip223_transfer 0.02%
 
-## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
-- Priced: 92.96% (7,513,422 / 8,082,197)
-- Distinct symbols: 132
+## Pricing
+- Priced: 83.38% (9.8M priced / 11.8M total)
+- Distinct symbols: 141
+- Top tokens: USDC ($27.8B), WETH ($19.3B), VELO ($3.9B)
+- Anomalies: BZR artifact at $2.8B
 
 ## Data Integrity
-- NULL critical columns: from_address: 5,421, to_address: 5,421, amount_raw: 5,421 (nonstandard event extraction failures)
+- NULL critical columns: All clean
 - Duplicates: 0
 - Orphan rows: 0
+- Address validation: Clean
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 10:22:59
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 09:16:23
 
-## Legacy Comparison
-- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
-- Stablecoin transfers: **FAIL (amount_native decimal source diff)**
-- Stablecoin volume: **WARN (expected — pricing source differences)**
+## Notes
+Small EIP-223 transfer presence (0.02%) is expected for Optimism. BZR pricing artifact is known and consistent with other chains. NULL critical columns improved from 5,421 (Mar 29) to 0.

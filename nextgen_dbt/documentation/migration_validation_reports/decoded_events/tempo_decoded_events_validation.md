@@ -1,40 +1,37 @@
 # Decoded Events Validation: Tempo
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-18 | PASS | Initial v2 schema validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2026-01-16 to 2026-03-27 (70 days)
-- Total rows: 3,306,233 decoded / 3,541,722 source (93.35% decode coverage)
-- Date gaps: 1 days (upstream source gaps)
+- Date range: 2026-01-16 to 2026-04-05 (79 days)
+- Total rows: 4.74M decoded / 5.09M source (93.0% decode coverage)
+- Date gaps: 1 (2026-01-18 — upstream gap)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros across daily diff; 04-01 filled
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 99.78% (267 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| token_transfer | erc20_transfer | 93,236 | 75.94% |
-| other | other | 19,184 | 15.62% |
-| approval | single_approval | 9,881 | 8.05% |
+- Success rate: 99.72% (0.28% failure)
+- Top failing events: ApprovalForAll (2.7K), CommitReportAccepted (723), RedeemedDelegation (108)
+- Event categories (top 5):
+  - erc20_transfer: 67.2%
+  - other: 18.2%
+  - single_approval: 11.2%
+  - generic_swap: 3.1%
+  - all_approval: 0.24%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean (834K NULL-safe checked)
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+Newest chain in the validation set at only 79 days of history. High decode success rate (99.72%) and strong coverage (93.0%). Small total volume makes this a low-risk chain.

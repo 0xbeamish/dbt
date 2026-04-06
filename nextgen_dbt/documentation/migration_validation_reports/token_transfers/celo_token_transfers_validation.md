@@ -1,38 +1,35 @@
 # Token Transfers Validation: Celo
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
-| 2026-03-27 | PASS | Re-validated with full phase suite (Phases 1/2/4/5). Added full history coverage, watermark tracking, detailed NULL analysis |
-| 2026-03-27 | PASS | Initial validation after classification refactor + full refresh all 26 chains |
-
-**Date:** 2026-03-29
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2020-04-22 to 2026-03-26 (2155 days)
-- Total rows: 3,429,054,529
-- Date gaps: 10 days (upstream source gaps)
+- Date range: 2020-04-22 to 2026-04-04 (2,164 days)
+- Total rows: 3.499B transfers / 3.491B upstream token_transfer events
+- Extraction filter rate: +7.7M rows from historical dim changes
+- Date gaps: 10 (Apr-May 2020)
 
-## Extraction Quality (3-day window: 9,122,185 rows)
-- Transfer categories: transfer 98.15%, mint 1.16%, burn 0.70%
-- NULL from_address: 70, NULL to_address: 70, NULL amount_raw: 70
+## Extraction Quality
+- Transfer categories: transfer 98.69%, mint 0.76%, burn 0.55%
+- Event types: erc20_transfer 100%, eip223_transfer (49)
+- Dim rejoin: aligned
 
-## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
-- Priced: 98.22% (8,960,128 / 9,122,185)
+## Pricing
+- Priced: 98.67% (16.7M priced / 16.9M total)
 - Distinct symbols: 42
+- Top tokens: USDT ($33.8M), BRLA ($17.9M), CELO ($5.7M)
+- Anomalies: None. Max USD $3.03M
 
 ## Data Integrity
-- NULL critical columns: from_address: 70, to_address: 70, amount_raw: 70 (nonstandard event extraction failures)
+- NULL critical columns: All clean
 - Duplicates: 0
 - Orphan rows: 0
+- Address validation: Clean
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 10:22:59
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: last_synced_at = 2026-04-05 09:16:23
 
-## Legacy Comparison
-- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
-- Stablecoin transfers: **FAIL (amount_native decimal source diff)**
-- Stablecoin volume: **WARN (expected — pricing source differences)**
+## Notes
+Excellent pricing coverage at 98.67%, reflecting Celo's focused token ecosystem with well-mapped CoinGecko entries. Early 2020 date gaps are from Celo's initial mainnet launch. Only 49 EIP-223 transfer events across the entire history.

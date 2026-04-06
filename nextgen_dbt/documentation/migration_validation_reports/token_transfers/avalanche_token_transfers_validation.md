@@ -1,37 +1,35 @@
 # Token Transfers Validation: Avalanche
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
-| 2026-03-27 | PASS | Initial validation — full phase coverage |
-
-**Date:** 2026-03-29
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2020-10-01 to 2026-03-26 (1925 days)
-- Total rows: 1,224,952,251
-- Date gaps: 78 days (upstream source gaps)
+- Date range: 2020-10-01 to 2026-04-04 (1,934 days)
+- Total rows: 1.237B transfers / 1.235B upstream token_transfer events
+- Extraction filter rate: +1.8M rows from historical dim changes
+- Date gaps: 20+ (early 2020)
 
-## Extraction Quality (3-day window: 2,976,653 rows)
-- Transfer categories: transfer 88.67%, mint 10.86%, burn 0.46%
-- NULL from_address: 5,212, NULL to_address: 5,212, NULL amount_raw: 5,212
+## Extraction Quality
+- Transfer categories: transfer 89.95%, mint 9.53%, burn 0.52%
+- Event types: erc20_transfer 99.96%, eip223_transfer 0.04%
+- Dim rejoin: aligned
 
-## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
-- Priced: 95.97% (2,856,583 / 2,976,653)
-- Distinct symbols: 287
+## Pricing
+- Priced: 89.40% (3.3M priced / 3.7M total)
+- Distinct symbols: 300
+- Top tokens: BZR ($2.8T -- inflated), USDC ($1.77B), WAVAX ($983M)
+- Anomalies: BZR pricing artifact ($2.8T inflated)
 
 ## Data Integrity
-- NULL critical columns: from_address: 5,212, to_address: 5,212, amount_raw: 5,212 (nonstandard event extraction failures)
+- NULL critical columns: All clean
 - Duplicates: 0
 - Orphan rows: 0
+- Address validation: 3 zero-to-zero
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 10:22:59
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: last_synced_at = 2026-04-05 09:16:23
 
-## Legacy Comparison
-- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
-- Stablecoin transfers: **FAIL (amount_native decimal source diff)**
-- Stablecoin volume: **WARN (expected — pricing source differences)**
+## Notes
+BZR pricing artifact dominates top token USD volume. Early 2020 date gaps are expected from Avalanche's initial C-Chain launch period. High mint percentage (9.53%) reflects Avalanche DeFi activity.

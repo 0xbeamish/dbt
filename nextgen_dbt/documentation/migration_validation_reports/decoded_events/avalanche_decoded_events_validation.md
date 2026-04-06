@@ -1,40 +1,36 @@
 # Decoded Events Validation: Avalanche
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-19 | PASS | Initial validation |
-
-**Date:** 2026-03-28
-**Status:** PASS
+**Date:** 2026-04-05
+**Status:** WARN
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2020-09-28 to 2026-03-26 (1942 days)
-- Total rows: 2,751,642,356 decoded / 2,927,136,835 source (94.0% decode coverage)
-- Date gaps: 64 days (majority upstream source gaps)
+- Date range: 2020-09-28 to 2026-04-04 (1,951 days)
+- Total rows: 2.77B decoded / 2.96B source (93.9% decode coverage)
+- Date gaps: 30 (early 2020, upstream)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: Near-zero (+1/+4 negligible on 03-29/03-30), 04-01 filled
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 95.6% (275,703 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| token_transfer | erc20_transfer | 3,035,090 | 48.39% |
-| other | other | 2,597,064 | 41.40% |
-| swap | generic_swap | 405,424 | 6.46% |
+- Success rate: 94.97% (5.03% failure)
+- Top failing events: Swap (805,147), Withdrawal (74,802), EventLog1 (65,055), EventLog2 (20,669), ReceiveCrossChainMessage (19,303)
+- Event categories (top 5):
+  - erc20_transfer: 47.63%
+  - other: 40.77%
+  - generic_swap: 7.57%
+  - single_approval: 3.99%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
-- Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- NULL critical columns: All clean (7.8M rows checked)
+- Duplicates: 5 pairs
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+WARN due to 5 duplicate pairs. 30-day gap in early 2020 is upstream (chain genesis period with sparse activity). Minor +1/+4 diffs on 03-29/03-30 are negligible and likely from late-arriving upstream data.

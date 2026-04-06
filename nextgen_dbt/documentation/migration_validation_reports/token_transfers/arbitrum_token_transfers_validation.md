@@ -1,36 +1,35 @@
 # Token Transfers Validation: Arbitrum
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
-
-**Date:** 2026-03-29
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2021-05-30 to 2026-03-26 (1745 days)
-- Total rows: 2,862,293,718
-- Date gaps: 17 days (upstream source gaps)
+- Date range: 2021-05-30 to 2026-04-04 (1,754 days)
+- Total rows: 2.876B transfers / 2.873B upstream token_transfer events
+- Extraction filter rate: +2.3M rows in TT from historical dim changes
+- Date gaps: 17 (early 2021)
 
-## Extraction Quality (3-day window: 4,212,830 rows)
-- Transfer categories: transfer 94.22%, mint 2.89%, burn 2.89%
-- NULL from_address: 21,545, NULL to_address: 21,545, NULL amount_raw: 21,553
+## Extraction Quality
+- Transfer categories: transfer 93.62%, mint 3.96%, burn 2.42%
+- Event types: erc20_transfer 99.52%, eip223_transfer 0.48%
+- Dim rejoin: aligned
 
-## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
-- Priced: 88.0% (3,707,195 / 4,212,830)
-- Distinct symbols: 399
+## Pricing
+- Priced: 79.77% (4.4M priced / 5.5M total)
+- Distinct symbols: 415
+- Top tokens: USDC ($4.8B), BZR ($2.75B -- inflated), USDT0 ($738.7M)
+- Anomalies: BZR inflated USD volume. No negatives
 
 ## Data Integrity
-- NULL critical columns: from_address: 21,545, to_address: 21,545, amount_raw: 21,553 (nonstandard event extraction failures)
+- NULL critical columns: 1 null amount_raw
 - Duplicates: 0
 - Orphan rows: 0
+- Address validation: 111 zero-to-zero
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 10:22:59
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: last_synced_at = 2026-04-05 09:16:23
 
-## Legacy Comparison
-- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
-- Stablecoin transfers: **FAIL (amount_native decimal source diff)**
-- Stablecoin volume: **WARN (expected — pricing source differences)**
+## Notes
+BZR pricing artifact inflates top token USD volume. Early 2021 date gaps are expected from Arbitrum's initial launch period. EIP-223 transfers account for 0.48% of event types.

@@ -1,40 +1,37 @@
 # Decoded Events Validation: Worldchain
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-19 | PASS | Initial validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2024-06-27 to 2026-03-27 (623 days)
-- Total rows: 6,299,674,097 decoded / 7,246,293,004 source (86.94% decode coverage)
-- Date gaps: 16 days (upstream source gaps)
+- Date range: 2024-06-27 to 2026-04-05 (632 days)
+- Total rows: 6.37B decoded / 7.32B source (87.0% decode coverage)
+- Date gaps: 16 (Jun-Jul 2024 — upstream gaps from early testnet/mainnet period)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros across daily diff; 04-01 filled
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 98.52% (261,626 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| other | other | 10,191,234 | 57.83% |
-| token_transfer | erc20_transfer | 6,213,299 | 35.26% |
-| approval | single_approval | 703,274 | 3.99% |
+- Success rate: 98.48% (1.52% failure)
+- Top failing events: Swap (749K), Withdrawn (32K), Withdrawal (17K), TransferReference (7.4K), Claim (4K)
+- Event categories (top 5):
+  - other: 57.2%
+  - erc20_transfer: 36.0%
+  - single_approval: 3.9%
+  - generic_swap: 2.9%
+  - eip223_transfer: <0.01%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean (23M NULL-safe checked)
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+16 date gaps are concentrated in Jun-Jul 2024, corresponding to the early testnet/mainnet transition period. All recent data is gap-free. Worldchain is one of the highest-volume chains at 6.37B decoded rows with a strong 98.48% success rate.

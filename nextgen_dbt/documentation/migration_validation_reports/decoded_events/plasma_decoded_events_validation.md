@@ -1,40 +1,36 @@
 # Decoded Events Validation: Plasma
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-18 | PASS | Initial validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2025-09-04 to 2026-03-27 (204 days)
-- Total rows: 860,286,203 decoded / 873,140,424 source (98.53% decode coverage)
-- Date gaps: 1 days (upstream source gaps)
+- Date range: 2025-09-04 to 2026-04-05 (213 days)
+- Total rows: 1.006B decoded / 1.019B source (98.7% decode coverage)
+- Date gaps: 1 (2025-09-07, upstream)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros; 04-01 filled (490K backfilled)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 95.83% (32,884 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| token_transfer | erc20_transfer | 364,435 | 46.25% |
-| other | other | 250,071 | 31.73% |
-| approval | single_approval | 89,311 | 11.33% |
+- Success rate: 99.91% (0.09% failure)
+- Top failing events: Swap (191,737), Withdrawal (6,115), CommitReportAccepted (4,724)
+- Event categories (top 5):
+  - erc20_transfer: 99.34%
+  - other: 0.37%
+  - generic_swap: 0.19%
+  - single_approval: 0.11%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+Previous hash mismatches (2,363) are now fully resolved after backfill. 99.34% of decoded events are erc20_transfer, reflecting Plasma's transfer-dominated activity. Near-perfect 99.91% decode success rate.

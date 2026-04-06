@@ -1,40 +1,37 @@
 # Decoded Events Validation: Monad
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-18 | PASS | Initial validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2025-07-08 to 2026-03-25 (218 days)
-- Total rows: 517,531,355 decoded / 831,760,713 source (62.22% decode coverage)
-- Date gaps: 43 days (upstream source gaps)
+- Date range: 2025-07-08 to 2026-04-03 (227 days)
+- Total rows: 547M decoded / 910M source (60.1% decode coverage)
+- Date gaps: 43 (early testnet Jul-Sep 2025, all upstream)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros; 04-01 filled (3.6M backfilled)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 96.9% (138,026 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| other | other | 2,433,773 | 54.60% |
-| token_transfer | erc20_transfer | 1,415,827 | 31.77% |
-| approval | single_approval | 334,814 | 7.51% |
+- Success rate: 97.13% (2.87% failure)
+- Top failing events: Withdrawal (294,953), Swap (273,280), RedeemedDelegation (14,731)
+- Event categories (top 5):
+  - other: 61.32%
+  - erc20_transfer: 27.17%
+  - single_approval: 5.87%
+  - generic_swap: 5.63%
+  - all_approval: 0.00%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+43 date gaps are all upstream testnet-era gaps from Jul-Sep 2025. Max date is 04-03 because upstream has not yet ingested 04-04+. 60.1% decode coverage reflects limited dim topic coverage for Monad's ecosystem.

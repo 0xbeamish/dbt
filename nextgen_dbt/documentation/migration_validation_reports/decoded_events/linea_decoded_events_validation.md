@@ -1,40 +1,37 @@
 # Decoded Events Validation: Linea
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-18 | PASS | Initial validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2023-07-06 to 2026-03-27 (992 days)
-- Total rows: 710,097,800 decoded / 789,583,262 source (89.93% decode coverage)
-- Date gaps: 4 days (upstream source gaps)
+- Date range: 2023-07-06 to 2026-04-05 (1,001 days)
+- Total rows: 711M decoded / 790M source (89.9% decode coverage)
+- Date gaps: 4 (2023-07-07 to 2023-07-10, upstream)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros; 04-01 filled (96K backfilled)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 91.56% (17,629 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| other | other | 96,380 | 46.12% |
-| token_transfer | erc20_transfer | 81,122 | 38.82% |
-| swap | generic_swap | 20,218 | 9.67% |
+- Success rate: 91.83% (8.17% failure)
+- Top failing events: Swap (41,074), Withdrawal (8,778), CommitReportAccepted (2,694)
+- Event categories (top 5):
+  - other: 46.30%
+  - erc20_transfer: 38.60%
+  - generic_swap: 9.55%
+  - single_approval: 5.49%
+  - all_approval: 0.06%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+4 date gaps at chain genesis (2023-07-07 through 2023-07-10) are upstream data gaps with no dim-matchable events on those dates.

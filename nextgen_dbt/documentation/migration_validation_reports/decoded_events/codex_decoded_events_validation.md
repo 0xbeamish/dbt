@@ -1,40 +1,34 @@
 # Decoded Events Validation: Codex
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-18 | PASS | Initial validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2024-10-14 to 2026-03-25 (306 days)
-- Total rows: 49,617 decoded / 51,375 source (96.58% decode coverage)
-- Date gaps: 222 days (majority upstream source gaps)
+- Date range: 2024-10-14 to 2026-04-03 (316 days)
+- Total rows: 50,112 decoded / 51,733 source (96.9% decode coverage)
+- Date gaps: 220+ (sparse chain, most days have zero events)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros, 04-01 filled (17 rows)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 100.0% (0 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| token_transfer | erc20_transfer | 14 | 48.28% |
-| other | other | 13 | 44.83% |
-| approval | single_approval | 2 | 6.90% |
+- Success rate: 100%
+- Top failing events: N/A
+- Event categories (top 5):
+  - other: 55.56%
+  - erc20_transfer: 44.44%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+Extremely low-volume chain (~50K total decoded events over 316 days). 220+ day gaps are expected -- most days have zero on-chain events. 100% decode success rate due to simple event mix (only erc20_transfer and other categories). 04-01 backfill processed just 17 rows.

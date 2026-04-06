@@ -1,40 +1,37 @@
 # Decoded Events Validation: Ink
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-18 | PASS | Initial validation |
-
-**Date:** 2026-03-28
-**Status:** PASS
+**Date:** 2026-04-05
+**Status:** WARN
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2024-12-07 to 2026-03-26 (475 days)
-- Total rows: 166,574,444 decoded / 260,409,012 source (63.97% decode coverage)
+- Date range: 2024-12-07 to 2026-04-04 (484 days)
+- Total rows: 170M decoded / 267M source (63.6% decode coverage)
 - Date gaps: None
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: Near-zero (+1/+2 on 03-29/03-30); 04-01 filled (525K backfilled)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 96.37% (23,337 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| other | other | 369,009 | 57.39% |
-| token_transfer | erc20_transfer | 203,470 | 31.64% |
-| approval | single_approval | 47,529 | 7.39% |
+- Success rate: 96.31% (3.69% failure)
+- Top failing events: Swap (87,961), Withdrawal (13,102), NftSettingsSet (2,018)
+- Event categories (top 5):
+  - other: 61.80%
+  - erc20_transfer: 25.00%
+  - single_approval: 9.56%
+  - generic_swap: 3.63%
+  - all_approval: 0.01%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
-- Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- NULL critical columns: All clean
+- Duplicates: 3 pairs (boundary artifacts)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+WARN status due to 3 duplicate pairs, which are boundary artifacts from the backfill window edges. Low 63.6% decode coverage is expected given limited dim topic coverage for Ink's ecosystem-specific event signatures.

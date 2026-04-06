@@ -1,40 +1,36 @@
 # Decoded Events Validation: Ethereum
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-19 | PASS | Initial validation |
-
-**Date:** 2026-03-28
-**Status:** PASS
+**Date:** 2026-04-05
+**Status:** WARN
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2015-08-08 to 2026-03-27 (3885 days)
-- Total rows: 6,296,454,725 decoded / 6,495,422,668 source (96.94% decode coverage)
+- Date range: 2015-08-08 to 2026-04-05 (3,894 days)
+- Total rows: 6.65B decoded / 6.56B source (101.4% decode coverage)
 - Date gaps: None
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: Small positive diffs on 03-29/03-30 (+52K/+75K) from override expansion, 04-01 filled (5.4M rows)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 96.2% (428,262 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| token_transfer | erc20_transfer | 7,860,641 | 69.83% |
-| other | other | 2,249,520 | 19.98% |
-| swap | generic_swap | 656,760 | 5.83% |
+- Success rate: 98.21% (1.79% failure)
+- Top failing events: Swap (703,911), Withdrawal (342,538), Swap/V4 (34,481), ApprovalForAll (21,273), CommitReportAccepted (14,160)
+- Event categories (top 5):
+  - erc20_transfer: 71.63%
+  - other: 23.64%
+  - generic_swap: 2.63%
+  - single_approval: 2.06%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
-- Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- NULL critical columns: All clean (28.2M rows checked)
+- Duplicates: 10 pairs
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+WARN due to 10 duplicate pairs. 101.4% coverage (decoded > source) is expected -- pre-decoded overrides in additional_chain_metadata generate decoded rows for events that would otherwise fail standard ABI matching. +52K/+75K diffs on 03-29/03-30 are from override expansion (new event signatures added to the override set), not pipeline issues. Longest continuous history of any chain (3,894 days from Frontier launch).

@@ -1,40 +1,37 @@
-# Decoded Events Validation: Hyperevm
+# Decoded Events Validation: HyperEVM
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-18 | PASS | Initial validation |
-
-**Date:** 2026-03-28
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2025-02-18 to 2026-03-27 (403 days)
-- Total rows: 441,442,474 decoded / 486,997,642 source (90.65% decode coverage)
+- Date range: 2025-02-18 to 2026-04-05 (412 days)
+- Total rows: 447M decoded / 494M source (90.6% decode coverage)
 - Date gaps: None
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros; 04-01 filled (923K backfilled)
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 83.2% (283,300 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| token_transfer | erc20_transfer | 810,331 | 48.06% |
-| other | other | 482,457 | 28.61% |
-| swap | generic_swap | 285,103 | 16.91% |
+- Success rate: 85.54% (14.46% failure)
+- Top failing events: Swap (813,422), Withdrawal (35,683), RewardAdded (5,049)
+- Event categories (top 5):
+  - erc20_transfer: 46.12%
+  - other: 32.34%
+  - generic_swap: 14.72%
+  - single_approval: 6.80%
+  - all_approval: 0.02%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+14.5% decode failure rate is driven by Swap UDF decode issues. This is a known limitation of the current decode UDF with certain DEX swap signatures on HyperEVM.

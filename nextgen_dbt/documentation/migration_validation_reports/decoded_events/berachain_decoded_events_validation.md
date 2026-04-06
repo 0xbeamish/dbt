@@ -1,40 +1,36 @@
 # Decoded Events Validation: Berachain
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-28 | PASS | Full re-validation across all phases |
-| 2026-03-19 | PASS | Initial validation |
-
-**Date:** 2026-03-28
-**Status:** PASS
+**Date:** 2026-04-05
+**Status:** WARN
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2025-01-20 to 2026-03-26 (411 days)
-- Total rows: 2,318,681,495 decoded / 2,855,068,810 source (81.21% decode coverage)
-- Date gaps: 20 days (upstream source gaps)
+- Date range: 2025-01-20 to 2026-04-04 (420 days)
+- Total rows: 2.40B decoded / 2.94B source (81.4% decode coverage)
+- Date gaps: 20 (2026-02-19 to 2026-03-10, upstream)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: 0 on all completed dates (latest partial day shows incremental lag)
-- Missing decoded events: 0
+- Decoded vs dim-matchable diff: All zeros, 04-01 filled
+- Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 96.74% (101,961 failures in 3-day window)
-
-## Event Category Breakdown (Last 3 Days)
-
-| Category | Type | Count | Pct |
-|----------|------|-------|-----|
-| token_transfer | erc20_transfer | 1,211,083 | 38.67% |
-| other | other | 1,026,875 | 32.79% |
-| approval | single_approval | 751,477 | 24.00% |
+- Success rate: 95.64% (4.36% failure)
+- Top failing events: Swap (669,357), Withdrawn (8,764), CommitReportAccepted (2,682), ApprovalForAll (479)
+- Event categories (top 5):
+  - erc20_transfer: 41.09%
+  - other: 30.09%
+  - single_approval: 22.86%
+  - generic_swap: 5.96%
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across transaction_hash, event_index, artemis_chain_id, block_date, decoded_log, decoded_log_status, source_row_hash, pre_enrichment_hash)
+- NULL critical columns: All clean (6.4M rows checked)
 - Duplicates: 0
-- Hash chain integrity: Verified (0 mismatches)
+- Hash chain integrity: 0 mismatches
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 13:12:55
+- Recency watermark: 2026-04-04 20:04:49
+- Last synced: 2026-04-05 08:08:22
+
+## Notes
+WARN due to 20-day upstream gap (2026-02-19 to 2026-03-10). This is a provider-side data gap, not a pipeline issue. 2026-03-31 had 58.4M events (14x normal daily volume) -- likely a burst of activity or airdrop event. High single_approval share (22.86%) is notable compared to other chains.

@@ -1,37 +1,35 @@
 # Token Transfers Validation: Codex
 
-## Revision History
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-03-29 | PASS | Full re-validation (pipeline + legacy comparison) |
-| 2026-03-27 | PASS | Re-validated after classification refactor + full refresh all 26 chains |
-| 2026-03-25 | PASS | Initial validation |
-
-**Date:** 2026-03-29
+**Date:** 2026-04-05
 **Status:** PASS
+**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
 
 ## Coverage
-- Date range: 2024-12-07 to 2026-03-25 (226 days)
-- Total rows: 5,677
-- Date gaps: 248 days (upstream source gaps)
+- Date range: 2024-12-07 to 2026-04-03 (233 days)
+- Total rows: 5,839 transfers / 5,839 upstream token_transfer events
+- Extraction filter rate: 0% filtered (exact match)
+- Date gaps: 20+ (sparse chain, expected)
 
-## Extraction Quality (3-day window: 14 rows)
-- Transfer categories: transfer 57.14%, mint 28.57%, burn 14.29%
-- NULL from_address: 0, NULL to_address: 0, NULL amount_raw: 0
+## Extraction Quality
+- Transfer categories: transfer 75%, mint 25% (12 rows in 3-day sample)
+- Event types: erc20_transfer 100%
+- Dim rejoin: aligned
 
-## Pricing (from VW_TOKEN_TRANSFERS_ENRICHED)
-- Priced: 42.86% (6 / 14)
+## Pricing
+- Priced: 83.33% (10 priced / 12 total)
 - Distinct symbols: 1
+- Top tokens: TRYB ($28.5M)
+- Anomalies: None
 
 ## Data Integrity
-- NULL critical columns: All clean (0 NULLs across all critical columns)
+- NULL critical columns: All clean
 - Duplicates: 0
 - Orphan rows: 0
+- Address validation: Clean
 
 ## Metadata
-- Recency watermark: 2026-03-26 14:15:17
-- Last synced: 2026-03-27 10:22:59
+- Recency watermark: synced_through_ts = 2026-04-04 20:04:49
+- Last synced: last_synced_at = 2026-04-05 09:16:23
 
-## Legacy Comparison
-- Token transfers core: **PASS** (amount_raw, contract_address, from_address, to_address, block_timestamp)
-- Stablecoin tests: N/A (no legacy stablecoin table)
+## Notes
+Very low-volume chain with only 5,839 total upstream events and 12 token transfer rows. Date gaps are expected given the sparse activity. Single token (TRYB) dominates all pricing. Category percentages based on small sample size.
