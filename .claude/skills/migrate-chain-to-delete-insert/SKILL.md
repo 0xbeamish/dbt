@@ -91,6 +91,8 @@ Same config changes as Bronze. Remove trailing hash filter.
 | `merge_exclude_columns` | present | **remove entirely** |
 | `cluster_by` | `["block_date"]` | unchanged (aligns with unique_key) |
 
+**Prerequisite check:** Before removing the hash filter, verify each Gold model's CTE already has `build_date_cte_filter`. Without it, the staging table reads the ENTIRE upstream table (billions of rows at Ethereum scale). The hash filter was the only thing scoping the data — removing it without a CTE date filter is a performance disaster.
+
 **SQL changes:**
 - Remove `where {{ build_hash_based_filter(...) }}` or `and {{ build_hash_based_filter(...) }}`
 - **Watch for `and` vs `where`:** Models reading directly from bronze with inline WHERE (no CTE) use `and` for the hash filter. Remove only the `and` line, keeping the `where {{ build_date_cte_filter(...) }}`.
@@ -110,6 +112,8 @@ grep -rn 'incremental_strategy: merge' nextgen_dbt/models/chains/evm/<chain>/**/
 
 If any results remain, update them. Stale schema docs are misleading even though dbt defers to the model SQL config.
 
+**Note:** Not all layers' schema.yml files have `merge_exclude_columns` — gold and raw may never have had it. Only remove where present; absence is not an error.
+
 ## Step 7: Verify
 
 ```bash
@@ -124,9 +128,9 @@ Check compiled SQL in `target/compiled/` for each model:
 4. Predicates intact with `dbt_internal_dest.` prefix
 5. Genesis model uses `build_date_cte_filter` (not `NOT IN`)
 
-Optional dev run:
+Dev run — `+` pulls all upstream (RAW → Bronze → Silver → Gold):
 ```bash
-dbt run -s <chain_raw_model> <chain_bronze_model> <chain_gold_model> --vars '{"lookback_days": 1}'
+dbt run -s +gold_<chain>_blocks +gold_<chain>_transactions +gold_<chain>_traces +gold_<chain>_events --vars '{"lookback_days": 1}'
 ```
 
 ## ingested_at Semantic Change
@@ -146,3 +150,4 @@ Update `ingested_at` descriptions in `schema.yml` from "never changes" to reflec
 | Using `and` instead of `where` (or vice versa) for hash filter removal | Check if the hash filter is the first or additional WHERE clause |
 | Forgetting to update `schema.yml` config blocks | Search for `incremental_strategy: merge` in all schema.yml files for the chain |
 | Leaving `merge_exclude_columns` in `schema.yml` | Remove entirely — not applicable to delete+insert |
+| Removing hash filter from Gold without CTE date filter | Verify Gold CTE has `build_date_cte_filter` BEFORE removing hash filter — without it staging reads the entire upstream table |
