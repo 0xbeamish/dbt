@@ -8,6 +8,7 @@
 {% set hip3_filter %}
     base_asset ILIKE '%xyz%' OR base_asset ILIKE '%flx%' OR base_asset ILIKE '%vntl%'
     OR base_asset ILIKE '%hyna%' OR base_asset ILIKE '%km%' OR base_asset ILIKE '%cash%'
+    OR base_asset ILIKE '%para%'
 {% endset %}
 
 WITH trades_classified AS (
@@ -42,6 +43,7 @@ SELECT
     , count(*) AS total_dau
     , sum(CASE WHEN traded_hip3 = 0 THEN 1 ELSE 0 END) AS native_only_dau
     , sum(traded_hip3) AS hip3_dau
-    , sum(CASE WHEN traded_hip3 = 1 AND traded_native = 1 THEN 1 ELSE 0 END) AS overlap_dau
+    , sum(CASE WHEN traded_hip3 = 1 AND traded_native = 1 THEN 1 ELSE 0 END)
+        AS overlap_dau
 FROM per_address_per_day
 GROUP BY 1

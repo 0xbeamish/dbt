@@ -10,252 +10,516 @@
     )
 }}
 
-with 
-    distinct_tokens as (
-        select distinct base_asset as token_raw
-        from {{ ref('fact_hyperliquid_trades') }}
-    )
-    , distinct_tokens_canonical as (
-        select distinct
-            case
-                when upper(token_raw) in ('USOL','UPUMP','UXPL','UFART','UBTC','UETH','UBONK','UMON','UENA')
-                    then substr(token_raw, 2)
-                when upper(token_raw) ilike 'HYNA:%'
-                    then substr(token_raw, 6)
-                else upper(token_raw)
-            end as token
-        from distinct_tokens
-    )
-    , date_token_spine as (
-        select
-            ds.date,
-            dt.token
-        from {{ ref('dim_date_spine') }} ds
-        cross join distinct_tokens_canonical dt
-        where ds.date >= '2023-06-13'
-          and ds.date < to_date(sysdate())
-    )
-    , perp_volume_data as (
-        select date, trading_volume as perp_volume,
-        case
-            when upper(token) in ('USOL','UPUMP','UXPL','UFART','UBTC','UETH','UBONK','UMON','UENA')
-                then substr(upper(token), 2)
-            when upper(token) ilike 'HYNA:%'
-                then substr(upper(token), 6)
-            else upper(token)
-        end as token
-        from {{ ref('fact_hyperliquid_perp_volume') }}
-    )
-    , open_interest_data as (
-        select date, open_interest,
-        case
-            when upper(token) in ('USOL','UPUMP','UXPL','UFART','UBTC','UETH','UBONK','UMON','UENA')
-                then substr(upper(token), 2)
-            when upper(token) ilike 'HYNA:%'
-                then substr(upper(token), 6)
-            else upper(token)
-        end as token
-        from {{ ref('fact_hyperliquid_open_interest') }}
-    )
-    , daily_transactions_data as (
-        select date, count(*) as trades, base_asset as token
-        from {{ ref('fact_hyperliquid_perp_trades') }}
-        group by date, base_asset
-    )
-    , perp_dau_data as (
-        select date, total_unique_traders, token
-        from {{ ref('fact_hyperliquid_perp_dau') }}
-    )
-    , liquidation_data as (
-        select date, token, liquidation
-        from {{ ref('fact_hyperliquid_liquidation') }}
-    )
-    , volume_by_base_asset_and_trade_type as (
-        select 
-            date
-            , case
-                when upper(token) in ('UBTC','UETH','USOL','UAVAX','UBNB','UATOM','UDOGE','UBONK','UMON','UPUMP','UXPL','UFART','UENA')
-                    then substr(upper(token), 2)
-                when upper(token) ilike 'HYNA:%'
-                    then substr(upper(token), 6)
-                else upper(token)
-            end as token
-            , trade_type
-            , volume
-        from {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type') }}
-    )
-    , oi_and_funding_custom_dexs as (
-        select date, upper(symbol) as token, open_interest as custom_dex_open_interest, funding_rate
-        from {{ ref('fact_hyperliquid_oi_and_funding_custom_dexs') }}
-    )
-    , combined_data as (
-        select
-            ds.date
-            , ds.token
-            , sv.volume as spot_volume
-            , pv.perp_volume
-            , oi.open_interest
-            , tx.trades
-            , dau.total_unique_traders
-            , liq.liquidation
-            , hip3.custom_dex_open_interest
-        from date_token_spine ds
+WITH
+distinct_tokens AS (
+    SELECT DISTINCT base_asset AS token_raw
+    FROM {{ ref('fact_hyperliquid_trades') }}
+)
 
-        left join open_interest_data oi
-            on ds.date = oi.date and ds.token = oi.token
+, distinct_tokens_canonical AS (
+    SELECT DISTINCT
+        CASE
+            WHEN
+                upper(token_raw) IN (
+                    'USOL'
+                    , 'UPUMP'
+                    , 'UXPL'
+                    , 'UFART'
+                    , 'UBTC'
+                    , 'UETH'
+                    , 'UBONK'
+                    , 'UMON'
+                    , 'UENA'
+                )
+                THEN substr(token_raw, 2)
+            ELSE upper(token_raw)
+        END AS token
+    FROM distinct_tokens
+)
 
-        left join daily_transactions_data tx
-            on ds.date = tx.date and ds.token = tx.token
+, date_token_spine AS (
+    SELECT
+        ds.date
+        , dt.token
+    FROM {{ ref('dim_date_spine') }} AS ds
+    CROSS JOIN distinct_tokens_canonical AS dt
+    WHERE
+        ds.date >= '2023-06-13'
+        AND ds.date < to_date(sysdate())
+)
 
-        left join perp_dau_data dau
-            on ds.date = dau.date and ds.token = dau.token
+, perp_volume_data AS (
+    SELECT
+        date
+        , trading_volume AS perp_volume
+        , CASE
+            WHEN
+                upper(token) IN (
+                    'USOL'
+                    , 'UPUMP'
+                    , 'UXPL'
+                    , 'UFART'
+                    , 'UBTC'
+                    , 'UETH'
+                    , 'UBONK'
+                    , 'UMON'
+                    , 'UENA'
+                )
+                THEN substr(upper(token), 2)
+            ELSE upper(token)
+        END AS token
+    FROM {{ ref('fact_hyperliquid_perp_volume') }}
+    WHERE token NOT ILIKE '%:%'
+)
 
-        left join perp_volume_data pv
-            on ds.date = pv.date and ds.token = pv.token
+, open_interest_data AS (
+    SELECT
+        date
+        , open_interest
+        , CASE
+            WHEN
+                upper(token) IN (
+                    'USOL'
+                    , 'UPUMP'
+                    , 'UXPL'
+                    , 'UFART'
+                    , 'UBTC'
+                    , 'UETH'
+                    , 'UBONK'
+                    , 'UMON'
+                    , 'UENA'
+                )
+                THEN substr(upper(token), 2)
+            ELSE upper(token)
+        END AS token
+    FROM {{ ref('fact_hyperliquid_open_interest') }}
+    WHERE token NOT ILIKE '%:%'
+)
 
-        left join liquidation_data liq
-            on ds.date = liq.date and ds.token = liq.token
+, daily_transactions_data AS (
+    SELECT
+        date
+        , base_asset AS token
+        , count(*) AS trades
+    FROM {{ ref('fact_hyperliquid_perp_trades') }}
+    GROUP BY date, base_asset
+)
 
-        left join oi_and_funding_custom_dexs hip3
-            on ds.date = hip3.date and ds.token = hip3.token
+, perp_dau_data AS (
+    SELECT
+        date
+        , total_unique_traders
+        , token
+    FROM {{ ref('fact_hyperliquid_perp_dau') }}
+)
 
-        left join volume_by_base_asset_and_trade_type sv
-            on ds.date = sv.date
-           and ds.token = sv.token
-           and sv.trade_type = 'spot'
+, liquidation_data AS (
+    SELECT
+        date
+        , token
+        , liquidation
+    FROM {{ ref('fact_hyperliquid_liquidation') }}
+)
+
+, volume_by_base_asset_and_trade_type AS (
+    SELECT
+        date
+        , trade_type
+        , volume
+        , CASE
+            WHEN
+                upper(token) IN (
+                    'UBTC'
+                    , 'UETH'
+                    , 'USOL'
+                    , 'UAVAX'
+                    , 'UBNB'
+                    , 'UATOM'
+                    , 'UDOGE'
+                    , 'UBONK'
+                    , 'UMON'
+                    , 'UPUMP'
+                    , 'UXPL'
+                    , 'UFART'
+                    , 'UENA'
+                )
+                THEN substr(upper(token), 2)
+            ELSE upper(token)
+        END AS token
+    FROM {{ ref('fact_hyperliquid_volume_by_base_asset_and_trade_type') }}
+)
+
+, hip3_data AS (
+    SELECT
+        date
+        , volume AS perp_volume
+        , perp_txns
+        , perp_dau
+        , open_interest
+        , upper(provider) || ':' || upper(base_asset_clean) AS token
+    FROM {{ ref('fact_hyperliquid_hip3_metrics') }}
+)
+
+, combined_data AS (
+    SELECT
+        ds.date
+        , ds.token
+        , sv.volume AS spot_volume
+        , liq.liquidation
+        , coalesce(pv.perp_volume, hip3.perp_volume) AS perp_volume
+        , coalesce(oi.open_interest, hip3.open_interest) AS open_interest
+        , coalesce(tx.trades, hip3.perp_txns) AS trades
+        , coalesce(dau.total_unique_traders, hip3.perp_dau)
+            AS total_unique_traders
+    FROM date_token_spine AS ds
+
+    LEFT JOIN open_interest_data AS oi
+        ON ds.date = oi.date AND ds.token = oi.token
+
+    LEFT JOIN daily_transactions_data AS tx
+        ON ds.date = tx.date AND ds.token = tx.token
+
+    LEFT JOIN perp_dau_data AS dau
+        ON ds.date = dau.date AND ds.token = dau.token
+
+    LEFT JOIN perp_volume_data AS pv
+        ON ds.date = pv.date AND ds.token = pv.token
+
+    LEFT JOIN liquidation_data AS liq
+        ON ds.date = liq.date AND ds.token = liq.token
+
+    LEFT JOIN hip3_data AS hip3
+        ON ds.date = hip3.date AND ds.token = hip3.token
+
+    LEFT JOIN volume_by_base_asset_and_trade_type AS sv
+        ON
+            ds.date = sv.date
+            AND ds.token = sv.token
+            AND sv.trade_type = 'spot'
+)
+
+, token_groups AS (
+    WITH base AS (
+        SELECT DISTINCT token
+        FROM combined_data
     )
-    , token_groups as (
-        with base as (
-            select distinct token
-            from combined_data
-        )
-        , norm as (
-            select
-                token
-                , case
-                    when position(':' in upper(token)) > 0 then split_part(upper(token), ':', 1)
-                    else null
-                end as namespace_u
-                , case
-                    when position(':' in upper(token)) > 0 then split_part(upper(token), ':', 2)
-                    else upper(token)
-                end as sym_raw
-                , case
-                    when position(':' in upper(token)) > 0
-                        then trim(split_part(upper(token), ':', 2))
-                    else regexp_replace(upper(token), '[0-9]+$', '')
-                end as sym_no_suffix
-            from base
-        )
-        , final as (
-            select
-                token
-                , namespace_u
-                , case
-                    when sym_no_suffix in (
-                        'UBTC','UETH','USOL','UAVAX','UBNB','UATOM','UDOGE','UBONK','UMON','UPUMP','UXPL','UFART','UENA'
-                    )
-                        then substr(sym_no_suffix, 2)
-                    else sym_no_suffix
-                end as sym
-            from norm
-        )
-        select
+
+    , norm AS (
+        SELECT
             token
-            , case
-                /* ===== Majors ===== */
-                when sym in ('ETH','BTC','SOL','HYPE') then sym
+            , CASE
+                WHEN
+                    position(':' IN upper(token)) > 0
+                    THEN split_part(upper(token), ':', 1)
+            END AS namespace_u
+            , CASE
+                WHEN
+                    position(':' IN upper(token)) > 0
+                    THEN split_part(upper(token), ':', 2)
+                ELSE upper(token)
+            END AS sym_raw
+            , CASE
+                WHEN position(':' IN upper(token)) > 0
+                    THEN trim(split_part(upper(token), ':', 2))
+                ELSE regexp_replace(upper(token), '[0-9]+$', '')
+            END AS sym_no_suffix
+        FROM base
+    )
 
-                /* ===== Commodities ===== */
-                when (namespace_u in ('FLX','XYZ') and sym in ('GOLD','SILVER','OIL','WTI','BRENT'))
-                  or sym in ('PAXG','XAUT','GOLD','SILVER')
-                then 'Commodities'
+    , final AS (
+        SELECT
+            token
+            , namespace_u
+            , CASE
+                WHEN
+                    sym_no_suffix IN (
+                        'UBTC'
+                        , 'UETH'
+                        , 'USOL'
+                        , 'UAVAX'
+                        , 'UBNB'
+                        , 'UATOM'
+                        , 'UDOGE'
+                        , 'UBONK'
+                        , 'UMON'
+                        , 'UPUMP'
+                        , 'UXPL'
+                        , 'UFART'
+                        , 'UENA'
+                    )
+                    THEN substr(sym_no_suffix, 2)
+                ELSE sym_no_suffix
+            END AS sym
+        FROM norm
+    )
+
+    SELECT
+        token
+        , CASE
+            /* ===== Majors ===== */
+            WHEN sym IN ('ETH', 'BTC', 'SOL', 'HYPE') THEN sym
+
+            /* ===== Commodities ===== */
+            WHEN (namespace_u IN ('FLX', 'XYZ', 'KM', 'CASH') AND sym IN (
+                'GOLD'
+                , 'SILVER'
+                , 'OIL'
+                , 'WTI'
+                , 'BRENT'
+                , 'BRENTOIL'
+                , 'CL'
+                , 'NATGAS'
+                , 'USOIL'
+                , 'CRUDE'
+                , 'NG'
+                , 'GAS'
+                , 'COPPER'
+                , 'PLATINUM'
+                , 'PALLADIUM'
+                , 'ALUMINIUM', 'ALUMINUM', 'URANIUM'
+            ))
+            OR sym IN (
+                'PAXG', 'XAUT', 'GOLD', 'SILVER', 'BRENTOIL', 'CL', 'NATGAS'
+                , 'CRUDE', 'COPPER', 'URANIUM'
+            )
+                THEN 'Commodities'
 
                 /* ===== Forex ===== */
-                when sym in ('USD','EUR','JPY','GBP','AUD','CAD','CHF','CNY','HKD','SGD')
-                  or regexp_like(sym, '^(USD|EUR|JPY|GBP|AUD|CAD|CHF|CNY|HKD|SGD)[A-Z]{3}$')
-                then 'Forex'
-
-                /* ===== Equities ===== */
-                when namespace_u in ('XYZ','VNTL','FLX') then 'Equities'
-
-                /* ===== Stablecoins ===== */
-                when sym in (
-                    'USDC','USDT','DAI','TUSD','FDUSD','PYUSD','GUSD','LUSD','FRAX',
-                    'USDE','USDH','USDHL','USR','USUAL','USDXL','USH'
+            WHEN
+                sym IN (
+                    'USD'
+                    , 'EUR'
+                    , 'JPY'
+                    , 'GBP'
+                    , 'AUD'
+                    , 'CAD'
+                    , 'CHF'
+                    , 'CNY'
+                    , 'HKD'
+                    , 'SGD'
                 )
-                  or regexp_like(sym, '^USD[A-Z0-9]{0,4}$')
-                then 'Stablecoins'
+                OR regexp_like(
+                    sym, '^(USD|EUR|JPY|GBP|AUD|CAD|CHF|CNY|HKD|SGD)[A-Z]{3}$'
+                )
+                THEN 'Forex'
 
-                /* ===== Privacy Coins ===== */
-                when sym in ('XMR','ZEC','SCR','FIRO','ZEN','ROSE') then 'Privacy Coin'
+            /* ===== Indices ===== */
+            WHEN
+                sym IN (
+                    'USA500'
+                    , 'US500'
+                    , 'SPX500'
+                    , 'SP500'
+                    , 'XYZ100'
+                    , 'NDX'
+                    , 'QQQ'
+                    , 'NQ'
+                    , 'SMALL2000'
+                    , 'RUT'
+                    , 'RTY'
+                    , 'IWM'
+                    , 'MAG7'
+                    , 'DJI', 'DOW', 'YM', 'USTECH', 'USA100'
+                )
+                THEN 'Indices'
 
-                /* ===== Oracle ===== */
-                when sym in ('LINK','PYTH','TRB','UMA') then 'Oracle'
+            /* ===== Thematic Baskets (sector-level, not individual stocks) ===== */
+            WHEN
+                sym IN (
+                    'SEMIS', 'BIOTECH', 'NUCLEAR', 'DEFENSE', 'ROBOT'
+                    , 'ENERGY', 'INFOTECH'
+                )
+                THEN 'Thematic'
 
-                /* ===== Bridge ===== */
-                when sym in ('STG','AXL','OMNIX','BRIDGE','WORMHOLE') then 'Bridge'
+            /* ===== Pre-IPO (private companies) ===== */
+            WHEN
+                sym IN ('OPENAI', 'ANTHROPIC', 'SPACEX')
+                THEN 'Pre-IPO'
 
-                /* ===== DePIN ===== */
-                when sym in ('FIL','AR','AKT','IO','GRASS','HEMI','HNT') then 'DePIN'
+            /* ===== ETFs / Sector Funds ===== */
+            WHEN
+                sym IN (
+                    'EWJ', 'EWY', 'KWEB', 'SEMI', 'URNM'
+                    , 'USENERGY', 'USBOND', 'GLDMINE'
+                )
+                THEN 'ETFs'
 
-                /* ===== Gaming ===== */
-                when sym in ('IMX','GALA','YGG','BIGTIME','PIXEL','ILV','NFT') then 'Gaming'
+            /* ===== Crypto Indices (PARA provider) ===== */
+            WHEN
+                sym IN ('BTCD', 'TOTAL2', 'OTHERS')
+                THEN 'Crypto Indices'
 
-                /* ===== RWA ===== */
-                when sym in ('ONDO','PROVE','THBILL','PAXG','XAUT') then 'RWA'
+            /* ===== Stablecoins ===== */
+            WHEN
+                sym IN (
+                    'USDC'
+                    , 'USDT'
+                    , 'DAI'
+                    , 'TUSD'
+                    , 'FDUSD'
+                    , 'PYUSD'
+                    , 'GUSD'
+                    , 'LUSD'
+                    , 'FRAX'
+                    , 'USDE', 'USDH', 'USDHL', 'USR', 'USDXL', 'USH'
+                )
+                OR regexp_like(sym, '^USD[A-Z0-9]{0,4}$')
+                THEN 'Stablecoins'
 
-                /* ===== L1s ===== */
-                when sym in (
-                    'BNB','AVAX','NEAR','SUI','SEI','APT','ATOM','DOT','TON','ADA',
-                    'TRX','ICP','LTC','BCH','XLM','STX','MINA','CFX','BERA'
-                ) then 'L1'
+            /* ===== Privacy Coins ===== */
+            WHEN
+                sym IN ('XMR', 'ZEC', 'SCR', 'FIRO', 'ZEN', 'ROSE')
+                THEN 'Privacy Coin'
 
-                /* ===== L2s ===== */
-                when sym in ('OP','ARB','STRK','ZK','BLAST','LINEA','BASE','MNT')
-                then 'L2'
+            /* ===== Oracle ===== */
+            WHEN sym IN ('LINK', 'PYTH', 'TRB', 'UMA') THEN 'Oracle'
 
-                /* ===== DeFi ===== */
-                when sym in (
-                    'AAVE','UNI','COMP','MKR','CRV','SNX','PENDLE','MORPHO',
-                    'LDO','RUNE','GMX','SUSHI','BAL','ENA'
-                ) then 'Lending/Borrowing'
+            /* ===== Bridge ===== */
+            WHEN
+                sym IN ('STG', 'AXL', 'OMNIX', 'BRIDGE', 'WORMHOLE')
+                THEN 'Bridge'
 
-                /* ===== Memecoins ===== */
-                when sym in (
-                    'DOGE','FARTCOIN','kPEPE','kSHIB','kBONK','CHILLGUY','WIF','kFLOKI','kDOGS','PURR',
-                    'TRUMP','MELANIA','PENGU','GOAT','VINE','BOME','HMSTR','GRIFFAIN','ANIME',
-                    'POPCAT','MEME','MEW','TURBO'
-                ) then 'Memecoins'
+            /* ===== DePIN ===== */
+            WHEN
+                sym IN ('FIL', 'AR', 'AKT', 'IO', 'GRASS', 'HEMI', 'HNT')
+                THEN 'DePIN'
 
-                else 'Others'
-            end as token_grouped
-        from final
-    )
-    , combined_data_by_token_group as (
-        select
-            date
-            , coalesce(token_grouped, 'Others') as token_type
-            , sum(spot_volume) as spot_volume
-            , sum(perp_volume) as perp_volume
-            , sum(open_interest) as open_interest
-            , sum(trades) as perp_txns
-            , max(total_unique_traders) as perp_dau
-            , sum(liquidation) as liquidation
-            , sum(custom_dex_open_interest) as hip3_open_interest
-        from combined_data
-        left join token_groups using (token)
-        group by date, token_type
-    )
+            /* ===== Gaming ===== */
+            WHEN
+                sym IN ('GALA', 'YGG', 'BIGTIME', 'PIXEL', 'ILV', 'NFT')
+                THEN 'Gaming'
 
-select
+            /* ===== RWA ===== */
+            WHEN sym IN ('ONDO', 'PROVE', 'THBILL') THEN 'RWA'
+
+            /* ===== L1s ===== */
+            WHEN sym IN (
+                'BNB'
+                , 'AVAX'
+                , 'NEAR'
+                , 'SUI'
+                , 'SEI'
+                , 'APT'
+                , 'ATOM'
+                , 'DOT'
+                , 'TON'
+                , 'ADA'
+                , 'TRX'
+                , 'ICP'
+                , 'LTC'
+                , 'BCH'
+                , 'XLM'
+                , 'XRP'
+                , 'STX'
+                , 'MINA'
+                , 'CFX'
+                , 'BERA'
+                , 'HBAR'
+                , 'ALGO'
+                , 'EOS'
+                , 'FTM'
+                , 'EGLD'
+                , 'VET'
+                , 'INJ'
+                , 'TIA'
+                , 'KAS'
+                , 'MONAD'
+                , 'IP'
+                , 'XPL'
+            ) THEN 'L1'
+
+            /* ===== L2s ===== */
+            WHEN
+                sym IN (
+                    'OP', 'ARB', 'STRK', 'ZK', 'BLAST', 'LINEA', 'BASE', 'MNT'
+                    , 'METIS', 'SCROLL', 'TAIKO', 'MODE', 'IMX', 'MATIC'
+                )
+                THEN 'L2'
+
+            /* ===== DeFi ===== */
+            WHEN sym IN (
+                'AAVE', 'UNI', 'COMP', 'MKR', 'CRV', 'SNX', 'PENDLE', 'MORPHO'
+                , 'LDO', 'RUNE', 'GMX', 'SUSHI', 'BAL', 'ENA', 'ETHFI', 'JUP'
+                , 'RAY', 'DYDX', 'YFI', '1INCH', 'FXS', 'RPL', 'GRT', 'WLD'
+                , 'DRIFT', 'ORCA', 'HUMA', 'USUAL', 'SKY', 'LIGHTER'
+            ) THEN 'DeFi'
+
+            /* ===== Memecoins ===== */
+            WHEN sym IN (
+                'DOGE'
+                , 'FARTCOIN'
+                , 'kPEPE'
+                , 'KPEPE'
+                , '1000PEPE'
+                , 'kSHIB'
+                , 'KSHIB'
+                , '1000SHIB', 'kBONK', 'KBONK', '1000BONK', 'CHILLGUY', 'WIF'
+                , 'kFLOKI', 'KFLOKI', 'kDOGS', 'KDOGS', 'PURR'
+                , 'TRUMP'
+                , 'MELANIA'
+                , 'PENGU'
+                , 'GOAT'
+                , 'VINE'
+                , 'BOME'
+                , 'HMSTR'
+                , 'GRIFFAIN'
+                , 'ANIME'
+                , 'POPCAT', 'MEME', 'MEW', 'TURBO', 'PUMP', 'BRETT', 'MOG'
+                , 'SPX', 'NEIRO', 'MOTHER', 'PNUT', 'SLERF', 'MYRO', 'GIGA'
+                , 'SIGMA', 'AI16Z', 'FWOG', 'MOODENG', 'DOGS', 'BONK'
+                , 'PEPE', 'SHIB', 'FLOKI', 'BASED'
+            ) THEN 'Memecoins'
+
+            /* ===== AI / Compute ===== */
+            WHEN sym IN (
+                'RENDER', 'RNDR', 'TAO', 'FET', 'AIOZ'
+                , 'VIRTUAL', 'KAITO', 'COOKIE', 'ALCH', 'ZEREBRO'
+            ) THEN 'AI'
+
+            /* ===== Korea Stocks ===== */
+            WHEN sym IN ('SMSN', 'HYUNDAI', 'SKHX')
+                THEN 'Korea Stocks'
+
+            /* ===== China Stocks ===== */
+            WHEN sym IN ('BABA')
+                THEN 'China Stocks'
+
+            /* ===== Taiwan Stocks ===== */
+            WHEN sym IN ('TSM')
+                THEN 'Taiwan Stocks'
+
+            /* ===== HIP-3 Equities (remaining US stocks after all other categories) ===== */
+            WHEN namespace_u IN ('XYZ', 'VNTL', 'FLX', 'KM', 'CASH', 'PARA')
+                THEN 'Equities'
+
+            ELSE 'Others'
+        END AS token_grouped
+    FROM final
+)
+
+, combined_data_by_token_group AS (
+    SELECT
+        date
+        , coalesce(token_grouped, 'Others') AS token_type
+        , sum(spot_volume) AS spot_volume
+        , sum(perp_volume) AS perp_volume
+        , sum(open_interest) AS open_interest
+        , sum(trades) AS perp_txns
+        , max(total_unique_traders) AS perp_dau
+        , sum(liquidation) AS liquidation
+    FROM combined_data
+    LEFT JOIN token_groups ON combined_data.token = token_groups.token
+    GROUP BY date, token_type
+)
+
+SELECT
     date
     , token_type
     , spot_volume
     , perp_volume
-    , coalesce(open_interest, hip3_open_interest) as open_interest
+    , open_interest
     , perp_txns
     , perp_dau
-    , liquidation as perp_liquidation
-from combined_data_by_token_group
-order by date, token_type
+    , liquidation AS perp_liquidation
+FROM combined_data_by_token_group
+ORDER BY date, token_type
