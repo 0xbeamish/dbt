@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
@@ -39,4 +38,3 @@ with silver_transactions as (
 select
     {{ gold_columns('evm', 'transactions') }}
 from silver_transactions
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

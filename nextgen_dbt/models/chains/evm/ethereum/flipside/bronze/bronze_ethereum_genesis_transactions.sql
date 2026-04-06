@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_genesis_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -27,11 +26,7 @@
 
 with raw_genesis as (
     select * from {{ ref("raw_ethereum_genesis_transactions") }}
-    -- Genesis transactions are static (single date: 2015-07-29)
-    -- Only need to filter on first run or if source changes
-    {% if is_incremental() %}
-        where tx_hash not in (select transaction_hash from {{ this }})  -- RAW uses tx_hash, target uses transaction_hash
-    {% endif %}
+    where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
 chain_assignment as (
@@ -99,4 +94,3 @@ select
     )) as source_row_hash
 from raw_genesis rt
 cross join chain_assignment c
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

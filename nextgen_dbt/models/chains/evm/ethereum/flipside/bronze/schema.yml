@@ -5,9 +5,8 @@ models:
     description: "Bronze layer for Ethereum blocks - normalized addresses, computed block_date, builder enrichment, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: [block_number]
-      incremental_strategy: merge
-      merge_exclude_columns: [block_number, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: ETHEREUM
     tests:
@@ -133,7 +132,7 @@ models:
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
@@ -146,9 +145,8 @@ models:
     description: "Bronze layer for Ethereum transactions - normalized addresses, computed block_date, gas price standardization to Wei, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: [transaction_hash]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: ETHEREUM
     tests:
@@ -267,7 +265,7 @@ models:
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
@@ -284,9 +282,8 @@ models:
       the 12 missing columns (tx_type, input_data, EIP-1559/4844/7702 fields, signature fields).
     config:
       materialized: incremental
-      unique_key: [transaction_hash]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: ETHEREUM
     columns:
@@ -360,7 +357,7 @@ models:
         description: "Source system identifier - always 'genesis_parquet' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
@@ -373,9 +370,8 @@ models:
     description: "Bronze layer for Ethereum events - normalized addresses, computed block_date and topic_data, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, event_index]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, event_index, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: ETHEREUM
     tests:
@@ -463,7 +459,7 @@ models:
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
@@ -476,9 +472,8 @@ models:
     description: "Bronze layer for Ethereum traces - normalized addresses, computed block_date, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, trace_index]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, trace_index, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: ETHEREUM
     tests:
@@ -588,7 +583,7 @@ models:
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"

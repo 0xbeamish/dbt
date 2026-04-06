@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["block_number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ETHEREUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ETHEREUM_SMALL', 'NEXTGEN_ETHEREUM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -116,12 +115,8 @@ select
             coalesce(bt.builder_entity, ''),
             coalesce(bt.builder_category, '')
         )) as source_row_hash
--- Reference: flipside/raw/raw_ethereum_blocks.sql
--- No incremental filter here - hash-based filter below handles incremental logic
 from raw_blocks rb
 cross join chain_assignment c
 left join builder_tags bt
     on lower(rb.miner) = bt.address  -- Normalize miner to match seed file (addresses already lowercase)
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh
 

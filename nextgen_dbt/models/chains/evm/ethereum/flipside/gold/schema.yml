@@ -5,8 +5,8 @@ models:
     description: "Gold layer for Ethereum blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [block_number]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: ETHEREUM
     tests:
@@ -102,7 +102,7 @@ models:
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
@@ -115,8 +115,8 @@ models:
     description: "Gold layer for Ethereum transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Silver)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: ETHEREUM
     tests:
@@ -209,7 +209,7 @@ models:
         description: "Hex-encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: source_row_hash
         description: "MD5 hash of mutable/correctable content fields for incremental change detection"
@@ -219,8 +219,8 @@ models:
     description: "Gold layer for Ethereum events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, event_index]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: ETHEREUM
     tests:
@@ -316,7 +316,7 @@ models:
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
@@ -332,8 +332,8 @@ models:
     description: "Gold layer for Ethereum traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, trace_index]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: ETHEREUM
     tests:
@@ -442,7 +442,7 @@ models:
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"

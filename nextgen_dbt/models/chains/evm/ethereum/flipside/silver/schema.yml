@@ -10,9 +10,8 @@ models:
     description: "ACTIVE - Silver layer for Ethereum transactions. Exception to optimization pattern: unions bronze_ethereum_transactions with bronze_ethereum_genesis_transactions. Genesis transactions are from 2015-07-29 (8,893 rows) and only included on full refresh. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
     config:
       materialized: incremental
-      unique_key: ["transaction_hash"]
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: SILVER
       schema: ETHEREUM
     tests:
@@ -138,7 +137,7 @@ models:
         description: "Source system identifier - 'flipside' for regular transactions, 'genesis_parquet' for genesis"
         data_type: varchar(16777216)
       - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        description: "Timestamp when the record was last written to this layer (refreshes on each delete+insert cycle within lookback window)"
         data_type: timestamp_ntz(9)
       - name: updated_at
         description: "Timestamp when the record was last updated (updates on every write)"
