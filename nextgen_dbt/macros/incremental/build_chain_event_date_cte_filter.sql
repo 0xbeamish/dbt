@@ -1,13 +1,13 @@
 {% macro build_chain_event_date_cte_filter(
     lookback_days,
     fully_backfill_chains=[],
-    fully_backfill_events=[],
     date_column='block_date',
     table_alias=none,
     detect_new_chains=false,
     detect_new_events=false,
     only_run_chains=[],
-    itc_expression='indexed_topic_count'
+    itc_expression='indexed_topic_count',
+    detected_events_table=none
 ) %}
     {#-
         Builds WHERE clause filter for CTEs with date-based incremental logic.
@@ -15,32 +15,34 @@
 
         Supports:
           - Standard lookback window filtering
-          - Backfill chain/event overrides
+          - Backfill chain overrides
+          - Backfill event overrides via detected_events_table (bridge temp table)
           - Optional compile-time detection of new chains (target inspection)
           - Optional compile-time detection of new events (chain-level metadata recency)
           - only_run_chains: Restricts processing to specific chains
+
+        EVENT BACKFILL:
+          detected_events_table references a session temp table created by
+          create_detected_events_bridge(). Both CTE and pred filter reference
+          the same table — single source of truth for event backfill.
 
         Detection (when enabled):
           - New chains: compares chain identifiers in source vs {{ this }}
           - New events: compares gold_events_metadata effective_start_ts vs chain-level synced_through_ts
           - Detected chains/events are appended to the backfill lists, widening the WHERE
 
-        Chain-level recency:
-          - When only_run_chains is set: queries MIN(synced_through_ts) across those chains only
-          - When empty: queries MIN(synced_through_ts) across all chains
-          - Each chain maintains independent watermark in int_metadata_recency
-
         When lookback_days is none (--full-refresh), returns 1=1 to load all data.
 
         Args:
             lookback_days: Number of days to look back (exact, no buffer added), or none for all data
             fully_backfill_chains: List of chain names to force full reprocessing
-            fully_backfill_events: List of topic_0 hashes to force full reprocessing
             date_column: Column name for date filtering (default: 'block_date')
             table_alias: Optional table alias prefix (e.g., "e" → "e.block_date")
             detect_new_chains: Run compile-time target inspection for new chains (default: false)
             detect_new_events: Run compile-time metadata recency check for new events (default: false)
             only_run_chains: List of chain names to restrict processing to (default: [])
+            itc_expression: Column or expression for indexed_topic_count
+            detected_events_table: Name of session temp table with (topic_zero, indexed_topic_count) pairs
 
         Returns:
             SQL WHERE clause conditions (without "WHERE" keyword)
@@ -174,8 +176,8 @@
             {%- if fully_backfill_chains | length > 0 -%}
                 {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
             {%- endif -%}
-            {%- if fully_backfill_events | length > 0 -%}
-                {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " (topic_zero, itc) pairs", info=true) }}
+            {%- if detected_events_table is not none -%}
+                {{ log("  BACKFILL EVENTS: via bridge table " ~ detected_events_table, info=true) }}
             {%- endif -%}
 
             {{ log("============================================================", info=true) }}
@@ -184,7 +186,7 @@
 
         {#- Generate WHERE clause -#}
         {#- When only_run_chains is set, wrap OR clauses in parens and AND with chain filter -#}
-        {%- set has_or_clauses = (detected_chains | length > 0) or (detected_topic_0s | length > 0) or (fully_backfill_chains | length > 0) or (fully_backfill_events | length > 0) -%}
+        {%- set has_or_clauses = (detected_chains | length > 0) or (detected_topic_0s | length > 0) or (fully_backfill_chains | length > 0) or (detected_events_table is not none) -%}
         {%- if only_run_chains | length > 0 and has_or_clauses %}
     (
         {%- endif %}
@@ -200,8 +202,10 @@
         {%- if fully_backfill_chains | length > 0 %}
     OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
         {%- endif %}
-        {%- if fully_backfill_events | length > 0 %}
-    OR {{ format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', prefix ~ itc_expression) }}
+        {%- if detected_events_table is not none %}
+    OR ({{ prefix }}topic_0, {{ prefix }}{{ itc_expression }}) IN (
+        SELECT topic_zero, indexed_topic_count FROM {{ detected_events_table }}
+    )
         {%- endif %}
         {%- if only_run_chains | length > 0 and has_or_clauses %}
     )

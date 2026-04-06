@@ -57,9 +57,9 @@ Both `decoded_events` and `token_transfers` have self-healing detection that aut
 
 2. **Model-level detection** (execute block, before config): Queries `MIN(synced_through_ts)` across processing chains, then detects dim entries with `effective_start_ts > synced_through`.
 
-3. **CTE filter widening**: Detected topics are passed as `all_backfill_events` to `build_chain_event_date_cte_filter`, generating `OR topic_0 IN (...)` to pull historical data.
+3. **Detection bridge**: Detected topics + manual `fully_backfill_events` are materialized into a session temp table via `create_detected_events_bridge()`. This table is the single source of truth for "which events need historical backfill."
 
-4. **Pred filter widening**: Same topics passed to `build_chain_event_date_pred_filter`, generating `OR dbt_internal_dest.topic_0 IN (...)` for surgical deletion of old rows.
+4. **CTE + pred filter alignment**: Both filters reference the bridge table via SQL subquery: `OR (topic_0, itc) IN (SELECT ... FROM _de_detected_events)`. One table, two consumers, zero drift. The bridge exists because `config()` is a no-op at run time — pred filter SQL is locked at parse time when detected events are `[]`. The subquery is evaluated by Snowflake at DELETE time, when the temp table exists.
 
 5. **Post-hook watermark update**: After successful run, `update_metadata_recency` advances `synced_through_ts` to the current global `MAX(effective_start_ts)`.
 

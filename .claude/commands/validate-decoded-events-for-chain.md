@@ -252,19 +252,48 @@ WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 3;
 
 **Expected:** All NULL counts = 0.
 
-### Step 4.2: Duplicate Check
+### Step 4.2: Duplicate Check (Full History)
+
+Run on a sized-up warehouse (2XL+) — this scans the chain's full history.
+Dupes self-reinforce through the existing_decoded LEFT JOIN, so even a small
+number of dupes will persist and multiply on every incremental run until cleaned.
 
 ```sql
-SELECT
-    transaction_hash, event_index, artemis_chain_id, COUNT(*) as dupes
-FROM GOLD.EVM.DECODED_EVENTS
-WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 7
-GROUP BY 1, 2, 3
-HAVING COUNT(*) > 1
-LIMIT 10;
+USE WAREHOUSE NEXTGEN_EVM_2XL;
+
+-- Global dupe count for the chain
+SELECT COUNT(*) as total_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
 ```
 
-**Expected:** Zero rows.
+If dupes are found, get the date distribution:
+
+```sql
+WITH dupes AS (
+    SELECT block_date, transaction_hash, event_index, artemis_chain_id, COUNT(*) as cnt
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3, 4
+    HAVING COUNT(*) > 1
+)
+SELECT
+    MIN(block_date) as earliest_dupe,
+    MAX(block_date) as latest_dupe,
+    COUNT(*) as total_dupe_pairs,
+    COUNT(DISTINCT block_date) as dates_affected,
+    SUM(cnt - 1) as excess_rows
+FROM dupes;
+```
+
+**Expected:** Zero dupe pairs. Any dupes are CRITICAL — they self-reinforce on every run.
+
+**If dupes found:** Dedup in Snowflake (see Phase 6.5), then re-run the chain to verify clean.
 
 ### Step 4.3: Hash Chain Integrity (Spot Check)
 
@@ -468,24 +497,51 @@ ORDER BY de.block_date;
 
 When Step 4.2 finds duplicates:
 
+**CRITICAL:** Dupes in decoded_events are self-reinforcing. The `existing_decoded` CTE
+reads from `{{ this }}` via LEFT JOIN — duplicate rows fan out, propagating into staging,
+which the INSERT writes back. Every incremental run perpetuates them. They must be cleaned
+externally, then the GROUP BY guard in `existing_decoded` prevents recurrence.
+
+**Identify which events are duped:**
+
 ```sql
--- Which dates have duplicates?
-WITH dupes AS (
-    SELECT block_date, transaction_hash, event_index, artemis_chain_id, COUNT(*) as cnt
-    FROM GOLD.EVM.DECODED_EVENTS
-    WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 30
-    GROUP BY 1, 2, 3, 4
-    HAVING COUNT(*) > 1
-)
-SELECT block_date, COUNT(*) as duplicate_pairs, SUM(cnt - 1) as excess_rows
-FROM dupes
-GROUP BY block_date
-ORDER BY block_date;
+SELECT topic_0, indexed_topic_count, COUNT(*) as row_count,
+       COUNT(*) - COUNT(DISTINCT source_row_hash) as extra_copies
+FROM GOLD.EVM.DECODED_EVENTS
+WHERE chain = '<chain>'
+GROUP BY 1, 2
+HAVING COUNT(*) != COUNT(DISTINCT source_row_hash)
+ORDER BY extra_copies DESC
+LIMIT 20;
 ```
 
-**Decision tree:**
-- Duplicates cluster on 1-2 dates → overlapping incremental windows during a backfill. Fix: re-run with `lookback_days` covering affected dates.
-- Duplicates spread across many dates → pred filter or unique_key issue. Investigate compiled SQL.
+**Fix — bulk dedup in Snowflake (run on 2XL+ warehouse):**
+
+```sql
+USE WAREHOUSE NEXTGEN_EVM_3XL;
+
+-- Step 1: Create clean deduped copy
+CREATE OR REPLACE TEMPORARY TABLE _chain_decoded_deduped AS
+SELECT *
+FROM GOLD.EVM.DECODED_EVENTS
+WHERE chain = '<chain>'
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY transaction_hash, event_index, artemis_chain_id
+    ORDER BY processed_at DESC
+) = 1;
+
+-- Step 2: Delete all chain rows
+DELETE FROM GOLD.EVM.DECODED_EVENTS WHERE chain = '<chain>';
+
+-- Step 3: Insert clean rows back
+INSERT INTO GOLD.EVM.DECODED_EVENTS SELECT * FROM _chain_decoded_deduped;
+```
+
+**IMPORTANT:** Run Steps 2 and 3 back-to-back — the temp table is session-scoped.
+If your session drops between steps, the temp table is lost.
+
+After cleanup, re-run Step 4.2 to verify zero dupes. Then run a normal incremental
+to confirm the GROUP BY guard in `existing_decoded` prevents recurrence.
 
 ---
 

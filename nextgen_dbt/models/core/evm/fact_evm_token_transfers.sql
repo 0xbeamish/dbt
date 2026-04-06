@@ -196,18 +196,21 @@
     {%- endif %}
     {{ log("============================================================", info=true) }}
     {{ log("", info=true) }}
+
+    {# Bridge: materialize backfill events into temp table for CTE + pred filter alignment.
+       Both filters reference this table via SQL subquery — single source of truth.
+       See create_detected_events_bridge.sql for why this exists. #}
+    {{ create_detected_events_bridge('_tt_detected_events', fully_backfill_events, detected_event_topics) }}
 {% endif %}
 
-{# --- Phase 1c→1d: Combine detections, render config --- #}
-{% set all_backfill_events = fully_backfill_events + (detected_event_topics | list) %}
-
+{# --- Phase 1c→1d: Bridge + render config --- #}
 {{ config(
     alias="token_transfers",
     materialized="incremental",
     unique_key=["artemis_chain_id", "block_date"],
     incremental_strategy="delete+insert",
     incremental_predicates=[
-        build_chain_contract_date_pred_filter(lookback_days, fully_backfill_chains, all_backfill_events, fully_backfill_contracts, only_run_chains)
+        build_chain_contract_date_pred_filter(lookback_days, fully_backfill_chains, fully_backfill_contracts, only_run_chains, detected_events_table='_tt_detected_events')
     ],
     post_hook=[
         cleanup_orphan_token_transfers('token_transfers', only_run_chains),
@@ -281,7 +284,7 @@ with token_transfers_raw as (
         and de.indexed_topic_count = ed.indexed_topic_count
         and ed.is_current = true
     where ed.event_category = 'token_transfer'
-        and {{ build_chain_contract_date_cte_filter(lookback_days, fully_backfill_chains, all_backfill_events, fully_backfill_contracts, detect_new_chains=true, detect_new_events=false, only_run_chains=only_run_chains) }}
+        and {{ build_chain_contract_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_contracts=fully_backfill_contracts, detect_new_chains=true, detect_new_events=false, only_run_chains=only_run_chains, detected_events_table='_tt_detected_events') }}
 ),
 
 standardized_transfers as (

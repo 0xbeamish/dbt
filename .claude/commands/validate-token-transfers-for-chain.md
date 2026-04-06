@@ -296,19 +296,47 @@ WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 3;
 
 **Expected:** All NULL counts = 0 (the model filters out NULL amounts in the WHERE clause).
 
-### Step 4.2: Duplicate Check
+### Step 4.2: Duplicate Check (Full History)
+
+Run on a sized-up warehouse (2XL+) — this scans the chain's full history.
+Token_transfers reads from decoded_events — if upstream has dupes, they cascade here.
 
 ```sql
-SELECT
-    transaction_hash, event_index, artemis_chain_id, COUNT(*) as dupes
-FROM GOLD.EVM.TOKEN_TRANSFERS
-WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 7
-GROUP BY 1, 2, 3
-HAVING COUNT(*) > 1
-LIMIT 10;
+USE WAREHOUSE NEXTGEN_EVM_2XL;
+
+-- Global dupe count for the chain
+SELECT COUNT(*) as total_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
 ```
 
-**Expected:** Zero rows.
+If dupes are found, get the date distribution:
+
+```sql
+WITH dupes AS (
+    SELECT block_date, transaction_hash, event_index, artemis_chain_id, COUNT(*) as cnt
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3, 4
+    HAVING COUNT(*) > 1
+)
+SELECT
+    MIN(block_date) as earliest_dupe,
+    MAX(block_date) as latest_dupe,
+    COUNT(*) as total_dupe_pairs,
+    COUNT(DISTINCT block_date) as dates_affected,
+    SUM(cnt - 1) as excess_rows
+FROM dupes;
+```
+
+**Expected:** Zero dupe pairs.
+
+**If dupes found:** Check decoded_events first — dupes cascade downstream. Fix upstream, then re-run token_transfers.
 
 ### Step 4.3: Orphan Check (vs decoded_events)
 
@@ -599,24 +627,44 @@ GROUP BY 1;
 
 When Step 4.2 finds duplicates:
 
+**First check:** Are there dupes in decoded_events for this chain? Token_transfers reads
+from decoded_events — upstream dupes cascade downstream. Always fix upstream first.
+
 ```sql
--- Which dates have duplicates? (cluster pattern = overlapping backfill windows)
-WITH dupes AS (
-    SELECT block_date, transaction_hash, event_index, artemis_chain_id, COUNT(*) as cnt
-    FROM GOLD.EVM.TOKEN_TRANSFERS
-    WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 30
-    GROUP BY 1, 2, 3, 4
+SELECT COUNT(*) as upstream_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
     HAVING COUNT(*) > 1
-)
-SELECT block_date, COUNT(*) as duplicate_pairs, SUM(cnt - 1) as excess_rows
-FROM dupes
-GROUP BY block_date
-ORDER BY block_date;
+);
 ```
 
+**If upstream is clean but token_transfers has dupes — bulk dedup:**
+
+```sql
+USE WAREHOUSE NEXTGEN_EVM_3XL;
+
+CREATE OR REPLACE TEMPORARY TABLE _chain_tt_deduped AS
+SELECT *
+FROM GOLD.EVM.TOKEN_TRANSFERS
+WHERE chain = '<chain>'
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY transaction_hash, event_index, artemis_chain_id
+    ORDER BY block_date DESC
+) = 1;
+
+DELETE FROM GOLD.EVM.TOKEN_TRANSFERS WHERE chain = '<chain>';
+
+INSERT INTO GOLD.EVM.TOKEN_TRANSFERS SELECT * FROM _chain_tt_deduped;
+```
+
+**IMPORTANT:** Run DELETE and INSERT back-to-back — temp table is session-scoped.
+
 **Decision tree:**
-- Duplicates cluster on 1-2 dates → overlapping incremental windows during a backfill. Fix: re-run with `lookback_days` covering the affected dates (delete+insert naturally deduplicates).
-- Duplicates spread across many dates → systemic issue with pred filter or unique_key. Investigate compiled SQL.
+- Upstream (decoded_events) has dupes → fix there first (see decoded_events validation skill 6.5), then re-run token_transfers.
+- Upstream clean, token_transfers has dupes → dedup token_transfers directly, then re-run to verify.
 
 ### 6.6: Pricing Anomalies
 

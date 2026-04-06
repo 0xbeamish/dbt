@@ -146,6 +146,7 @@ A normal incremental run produces this query chain:
 | | `SELECT COALESCE(MIN(synced_through_ts)...)` (watermark) | <1s |
 | | `SELECT COUNT(*) ... NOT EXISTS ...` (detection count w/ tt_output_hash) | <1s |
 | | `SELECT DISTINCT prev.artemis_event_id ...` (orphan detection) | <1s |
+| | `CREATE OR REPLACE TEMPORARY TABLE _tt_detected_events ...` (bridge) | <1s |
 | **CTE Filter** | `SELECT DISTINCT chain FROM token_transfers` (new chain check) | ~35-50s |
 | | `SELECT DISTINCT chain, artemis_chain_id FROM decoded_events` | <1s |
 | **Pre-hook** | `USE WAREHOUSE NEXTGEN_EVM_LARGE` (dynamic_warehouse_prehook) | <1s |
@@ -170,6 +171,7 @@ A normal incremental run produces this query chain:
 **Incremental DELETE:**
 - Must have `AND chain IN (...)` when `only_run_chains` is set
 - Pred filter must be parenthesized: `AND (block_date >= ... OR ...)` not `AND block_date >= ... OR ...`
+- Must include bridge subquery: `OR (topic_0, indexed_topic_count) IN (SELECT ... FROM _de/_tt_detected_events)`
 - `rows_produced` should roughly match the INSERT count
 
 **Orphan cleanup DELETE (inside EXECUTE IMMEDIATE):**
@@ -177,6 +179,44 @@ A normal incremental run produces this query chain:
 - Must have `AND chain IN (...)` when `only_run_chains` is set
 - In steady state: orphan count = 0, DELETE should not appear as a child query
 - If DELETE fires with `rows_produced = NULL` (0 rows), investigate — likely a `>=` vs `>` boundary issue
+
+## Detection Bridge Pattern
+
+Both `decoded_events` and `token_transfers` use a **session temp table** to bridge execute-time detection results into parse-time SQL strings.
+
+### Why this exists
+
+dbt's `config()` is a no-op at run time (`RuntimeConfigObject.__call__()` returns `""`). The manifest config (including `incremental_predicates`) is locked at parse time, when `detected_event_topics = []`. Without the bridge, the pred filter's event clause is always empty — the DELETE can't surgically reach historical dates for detected events, creating duplicates.
+
+### How it works
+
+```
+Phase 1b:  Detection populates Jinja list
+           create_detected_events_bridge('_de_detected_events', manual_events, detected_events)
+           → CREATE TEMP TABLE with (topic_zero, indexed_topic_count) pairs
+
+Phase 3a:  CTE filter (CTAS staging):
+           OR (topic_0, itc) IN (SELECT ... FROM _de_detected_events)
+
+Phase 3b:  Pred filter (DELETE):
+           OR (topic_0, itc) IN (SELECT ... FROM _de_detected_events)
+```
+
+Both filters reference the same table via SQL subquery. The subquery is a static string in the manifest (parse-safe), evaluated by Snowflake at query time (when the temp table exists).
+
+### Invariants
+
+- Bridge table = `fully_backfill_events` (manual var) + `detected_event_topics` (auto)
+- Both CTE and pred filter reference the same bridge table — single source of truth
+- Bridge is always created during incremental runs (empty if no events to backfill)
+- Bridge is session-scoped — automatically cleaned up when the Snowflake session ends
+
+### Table names
+
+| Model | Bridge table |
+|-------|-------------|
+| decoded_events | `_de_detected_events` |
+| token_transfers | `_tt_detected_events` |
 
 ## Architecture: Two Separate DELETEs
 

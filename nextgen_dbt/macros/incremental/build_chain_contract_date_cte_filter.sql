@@ -5,29 +5,33 @@
     fully_backfill_contracts parameter. Contract-level backfill is token_transfers-specific
     (used for pricing re-computation when new token mappings are added).
 
+    Uses detected_events_table (bridge temp table) for event backfill — same
+    single source of truth as the pred filter. See create_detected_events_bridge.sql.
+
     Paired with build_chain_contract_date_pred_filter (target-side DELETE predicate).
     Both must include the same contract_address list for safe delete+insert.
 
     Usage:
         WHERE {{ build_chain_contract_date_cte_filter(
-            lookback_days, fully_backfill_chains, all_backfill_events,
+            lookback_days, fully_backfill_chains,
             fully_backfill_contracts=fully_backfill_contracts,
             detect_new_chains=true, detect_new_events=false,
-            only_run_chains=only_run_chains
+            only_run_chains=only_run_chains,
+            detected_events_table='_tt_detected_events'
         ) }}
 #}
 
 {% macro build_chain_contract_date_cte_filter(
     lookback_days,
     fully_backfill_chains=[],
-    fully_backfill_events=[],
     fully_backfill_contracts=[],
     date_column='block_date',
     table_alias=none,
     detect_new_chains=false,
     detect_new_events=false,
     only_run_chains=[],
-    itc_expression='indexed_topic_count'
+    itc_expression='indexed_topic_count',
+    detected_events_table=none
 ) %}
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
 
@@ -93,8 +97,8 @@
             {%- if fully_backfill_chains | length > 0 -%}
                 {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
             {%- endif -%}
-            {%- if fully_backfill_events | length > 0 -%}
-                {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " (topic_zero, itc) pairs", info=true) }}
+            {%- if detected_events_table is not none -%}
+                {{ log("  BACKFILL EVENTS: via bridge table " ~ detected_events_table, info=true) }}
             {%- endif -%}
             {%- if fully_backfill_contracts | length > 0 -%}
                 {{ log("  BACKFILL CONTRACTS: " ~ fully_backfill_contracts | length ~ " contract_addresses", info=true) }}
@@ -103,7 +107,7 @@
             {{ log("", info=true) }}
         {%- endif -%}
 
-        {%- set has_or_clauses = (detected_chains | length > 0) or (detected_topic_0s | length > 0) or (fully_backfill_chains | length > 0) or (fully_backfill_events | length > 0) or (fully_backfill_contracts | length > 0) -%}
+        {%- set has_or_clauses = (detected_chains | length > 0) or (detected_topic_0s | length > 0) or (fully_backfill_chains | length > 0) or (detected_events_table is not none) or (fully_backfill_contracts | length > 0) -%}
         {%- if only_run_chains | length > 0 and has_or_clauses %}
     (
         {%- endif %}
@@ -119,8 +123,10 @@
         {%- if fully_backfill_chains | length > 0 %}
     OR {{ prefix }}chain IN ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
         {%- endif %}
-        {%- if fully_backfill_events | length > 0 %}
-    OR {{ format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', prefix ~ itc_expression) }}
+        {%- if detected_events_table is not none %}
+    OR ({{ prefix }}topic_0, {{ prefix }}{{ itc_expression }}) IN (
+        SELECT topic_zero, indexed_topic_count FROM {{ detected_events_table }}
+    )
         {%- endif %}
         {%- if fully_backfill_contracts | length > 0 %}
     OR {{ prefix }}contract_address IN ({{ "'" ~ (fully_backfill_contracts | map('lower') | list | join("', '")) ~ "'" }})

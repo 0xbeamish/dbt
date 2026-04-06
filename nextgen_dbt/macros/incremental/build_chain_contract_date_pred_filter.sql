@@ -5,8 +5,8 @@
     fully_backfill_contracts parameter. Contract-level backfill is token_transfers-specific
     (used for pricing re-computation when new token mappings are added).
 
-    Paired with build_chain_contract_date_cte_filter (source-side CTE filter).
-    Both must include the same contract_address list for safe delete+insert.
+    Uses detected_events_table (bridge temp table) for event backfill — same
+    single source of truth as the CTE filter. See create_detected_events_bridge.sql.
 
     IMPORTANT: Uses return() to avoid recursion in config blocks.
 
@@ -14,14 +14,15 @@
         {{ config(
             incremental_predicates=[
                 build_chain_contract_date_pred_filter(
-                    lookback_days, fully_backfill_chains, all_backfill_events,
-                    fully_backfill_contracts, only_run_chains
+                    lookback_days, fully_backfill_chains,
+                    fully_backfill_contracts, only_run_chains,
+                    detected_events_table='_tt_detected_events'
                 )
             ]
         ) }}
 #}
 
-{% macro build_chain_contract_date_pred_filter(lookback_days, fully_backfill_chains=[], fully_backfill_events=[], fully_backfill_contracts=[], only_run_chains=[]) %}
+{% macro build_chain_contract_date_pred_filter(lookback_days, fully_backfill_chains=[], fully_backfill_contracts=[], only_run_chains=[], detected_events_table=none) %}
     {%- if lookback_days is none -%}
         {%- if only_run_chains|length > 0 -%}
             {%- set only_names = [] -%}
@@ -49,10 +50,14 @@
             {%- do clauses.append(prefix ~ "chain IN (" ~ (chain_names|join(", ")) ~ ")") -%}
         {%- endif -%}
 
-        {#- artemis_event_id mode: token_transfers target has artemis_event_id but no indexed_topic_count column,
-            so we compute md5(topic_zero || '-' || itc) at query time to match the stored surrogate key -#}
-        {%- if fully_backfill_events|length > 0 -%}
-            {%- do clauses.append(format_event_identifier_filter(fully_backfill_events, prefix ~ 'topic_0', artemis_event_id_column=prefix ~ 'artemis_event_id')) -%}
+        {#- Bridge table subquery for backfill events (manual + auto-detected).
+            Token_transfers target has artemis_event_id but no indexed_topic_count,
+            so compute md5(topic_zero || '-' || itc) at query time to match. -#}
+        {%- if detected_events_table is not none -%}
+            {%- do clauses.append(
+                prefix ~ "artemis_event_id IN ("
+                ~ "SELECT md5(topic_zero || '-' || indexed_topic_count::varchar) FROM " ~ detected_events_table ~ ")"
+            ) -%}
         {%- endif -%}
 
         {%- if fully_backfill_contracts|length > 0 -%}

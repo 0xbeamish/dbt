@@ -186,18 +186,21 @@
     {%- endif %}
     {{ log("============================================================", info=true) }}
     {{ log("", info=true) }}
+
+    {# Bridge: materialize backfill events into temp table for CTE + pred filter alignment.
+       Both filters reference this table via SQL subquery — single source of truth.
+       See create_detected_events_bridge.sql for why this exists. #}
+    {{ create_detected_events_bridge('_de_detected_events', fully_backfill_events, detected_event_topics) }}
 {% endif %}
 
-{# --- Phase 1c→1d: Combine detections, render config --- #}
-{% set all_backfill_events = fully_backfill_events + (detected_event_topics | list) %}
-
+{# --- Phase 1c→1d: Bridge + render config --- #}
 {{ config(
     alias="decoded_events",
     materialized="incremental",
     unique_key=["artemis_chain_id", "block_date"],
     incremental_strategy="delete+insert",
     incremental_predicates=[
-        build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains, all_backfill_events, only_run_chains)
+        build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains, only_run_chains, detected_events_table='_de_detected_events')
     ],
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_XL', 'NEXTGEN_EVM_2XL')],
     post_hook=[
@@ -232,20 +235,28 @@
 
 with existing_decoded as (
     {%- if is_incremental() %}
+        {# GROUP BY on the join key prevents self-reinforcing duplicates.
+           If the target has dupe rows (same tx_hash + event_index + chain_id),
+           a bare SELECT would cause the downstream LEFT JOIN to fan out,
+           propagating dupes into staging → INSERT → permanent dupes.
+           GROUP BY collapses them. On unique data (steady state), the optimizer
+           recognizes no aggregation is needed — effectively zero overhead. #}
         select
             transaction_hash,
             event_index,
             artemis_chain_id,
-            pre_enrichment_hash as existing_pre_enrichment_hash,
-            decoded_log as existing_decoded_log,
-            decoded_log_status as existing_decoded_log_status
+            max(pre_enrichment_hash) as existing_pre_enrichment_hash,
+            max(decoded_log) as existing_decoded_log,
+            max(decoded_log_status) as existing_decoded_log_status
         from {{ this }}
         where
             {{ build_chain_event_date_cte_filter(
-                lookback_days, fully_backfill_chains, all_backfill_events,
+                lookback_days, fully_backfill_chains,
                 detect_new_chains=false, detect_new_events=false,
-                only_run_chains=only_run_chains
+                only_run_chains=only_run_chains,
+                detected_events_table='_de_detected_events'
             ) }}
+        group by transaction_hash, event_index, artemis_chain_id
     {%- else %}
         select
             null::varchar as transaction_hash,
@@ -303,10 +314,11 @@ events_with_dim as (
        This lets the CTE filter generate (topic_0, array_size(topics) - 1) IN (tuples)
        for grain-correct event filtering. #}
     where {{ build_chain_event_date_cte_filter(
-        lookback_days, fully_backfill_chains, all_backfill_events,
+        lookback_days, fully_backfill_chains,
         detect_new_chains=true, detect_new_events=false,
         only_run_chains=only_run_chains,
-        itc_expression='array_size(topics) - 1'
+        itc_expression='array_size(topics) - 1',
+        detected_events_table='_de_detected_events'
     ) }}
 ),
 
