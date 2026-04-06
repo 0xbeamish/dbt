@@ -196,7 +196,7 @@ APPN,Appian,6512739,1441683,USD,,,Public Company,,,,,,,,
 ASAN,Asana,81838153,1477720,USD,,,Public Company,,,,,,,,
 AVPT,AvePoint,30118868,1777921,USD,,,Public Company,,,,,,,,
 AXON,Axon Enterprise,885779,1069183,USD,,,Public Company,,,,,,,,
-BIGC,BigCommerce,254921437,,USD,,,Public Company,,,,,,,,
+BIGC,BigCommerce,254921437,1770787,USD,,,Public Company,,,,,,,,
 BILL,Bill.com,37326955,1786352,USD,,,Public Company,,,,,,,,
 BL,BlackLine,46422711,1666134,USD,,,Public Company,,,,,,,,
 BLKB,Blackbaud,97706,1280058,USD,,,Public Company,,,,,,,,
@@ -353,92 +353,92 @@ TTMI,TTM Technologies,93196,1116942,USD,,,Public Company,,,,,,,,
 PONY,Pony AI,1860345669,1969302,CNY,,,Public Company,,,,,,,,
 FICO,Fair Isaac Corp,270427,814547,USD,,,Public Company,,,,,,,,
 RIVN,Rivian Automotive,144746614,1874178,USD,,,Public Company,,,,,,,,
-AEM,Agnico Eagle Mines,,,USD,,,Public Company,,,,,,,,true
-AGI,Alamos Gold,,,USD,,,Public Company,,,,,,,,true
-AJG,Arthur J. Gallagher,,,USD,,,Public Company,,,,,,,,true
-AON,Aon,,,USD,,,Public Company,,,,,,,,true
-APO,Apollo Global Management,,,USD,,,Public Company,,,,,,,,true
-ARES,Ares Management,,,USD,,,Public Company,,,,,,,,true
-AU,AngloGold Ashanti,,,USD,,,Public Company,,,,,,,,true
-BIDU,Baidu,,,USD,,,Public Company,,,,,,,,true
-BILI,Bilibili,,,USD,,,Public Company,,,,,,,,true
-BR,Broadridge Financial,,,USD,,,Public Company,,,,,,,,true
-BRO,Brown & Brown,,,USD,,,Public Company,,,,,,,,true
-BX,Blackstone,,,USD,,,Public Company,,,,,,,,true
-BZ,Kanzhun (BOSS Zhipin),,,USD,,,Public Company,,,,,,,,true
-CBRE,CBRE Group,,,USD,,,Public Company,,,,,,,,true
-CG,Carlyle Group,,,USD,,,Public Company,,,,,,,,true
-CHRW,C.H. Robinson,,,USD,,,Public Company,,,,,,,,true
-COP,ConocoPhillips,,,USD,,,Public Company,,,,,,,,true
-CTRA,Coterra Energy,,,USD,,,Public Company,,,,,,,,true
-CTSH,Cognizant,,,USD,,,Public Company,,,,,,,,true
-CWK,Cushman & Wakefield,,,USD,,,Public Company,,,,,,,,true
-DVN,Devon Energy,,,USD,,,Public Company,,,,,,,,true
-EOG,EOG Resources,,,USD,,,Public Company,,,,,,,,true
-EQT,EQT Corp,,,USD,,,Public Company,,,,,,,,true
-EVR,Evercore,,,USD,,,Public Company,,,,,,,,true
-EXLS,ExlService Holdings,,,USD,,,Public Company,,,,,,,,true
-EXPD,Expeditors International,,,USD,,,Public Company,,,,,,,,true
-EXPI,eXp World Holdings,,,USD,,,Public Company,,,,,,,,true
-FANG,Diamondback Energy,,,USD,,,Public Company,,,,,,,,true
-FDS,FactSet,,,USD,,,Public Company,,,,,,,,true
-FDX,FedEx,,,USD,,,Public Company,,,,,,,,true
-FIS,FIS,,,USD,,,Public Company,,,,,,,,true
-FNV,Franco-Nevada,,,USD,,,Public Company,,,,,,,,true
-FSK,FS KKR Capital,,,USD,,,Public Company,,,,,,,,true
-GBDC,Golub Capital BDC,,,USD,,,Public Company,,,,,,,,true
-GFI,Gold Fields,,,USD,,,Public Company,,,,,,,,true
-GOLD,Barrick Gold,,,USD,,,Public Company,,,,,,,,true
-GS,Goldman Sachs,,,USD,,,Public Company,,,,,,,,true
-GSHD,Goosehead Insurance,,,USD,,,Public Company,,,,,,,,true
-GXO,GXO Logistics,,,USD,,,Public Company,,,,,,,,true
-HLI,Houlihan Lokey,,,USD,,,Public Company,,,,,,,,true
-INFY,Infosys,,,USD,,,Public Company,,,,,,,,true
-IT,Gartner,,,USD,,,Public Company,,,,,,,,true
-JBHT,J.B. Hunt Transport,,,USD,,,Public Company,,,,,,,,true
-JD,JD.com,,,USD,,,Public Company,,,,,,,,true
-JKHY,Jack Henry & Associates,,,USD,,,Public Company,,,,,,,,true
-JLL,Jones Lang LaSalle,,,USD,,,Public Company,,,,,,,,true
-KC,Kingsoft Cloud,,,USD,,,Public Company,,,,,,,,true
-KGC,Kinross Gold,,,USD,,,Public Company,,,,,,,,true
-KKR,KKR & Co,,,USD,,,Public Company,,,,,,,,true
-KNSL,Kinsale Capital,,,USD,,,Public Company,,,,,,,,true
-LAZ,Lazard,,,USD,,,Public Company,,,,,,,,true
-LI,Li Auto,,,USD,,,Public Company,,,,,,,,true
-LNG,Cheniere Energy,,,USD,,,Public Company,,,,,,,,true
-LPLA,LPL Financial,,,USD,,,Public Company,,,,,,,,true
-LPRO,Open Lending,,,USD,,,Public Company,,,,,,,,true
-MAIN,Main Street Capital,,,USD,,,Public Company,,,,,,,,true
-MC,Moelis & Company,,,USD,,,Public Company,,,,,,,,true
-MORN,Morningstar,,,USD,,,Public Company,,,,,,,,true
-MPC,Marathon Petroleum,,,USD,,,Public Company,,,,,,,,true
-MS,Morgan Stanley,,,USD,,,Public Company,,,,,,,,true
-NEM,Newmont,,,USD,,,Public Company,,,,,,,,true
-NIO,NIO,,,USD,,,Public Company,,,,,,,,true
-NTAP,NetApp,,,USD,,,Public Company,,,,,,,,true
-NTES,NetEase,,,USD,,,Public Company,,,,,,,,true
-OBDC,Owl Rock / Blue Owl,,,USD,,,Public Company,,,,,,,,true
-ODFL,Old Dominion Freight,,,USD,,,Public Company,,,,,,,,true
-OXY,Occidental Petroleum,,,USD,,,Public Company,,,,,,,,true
-PJT,PJT Partners,,,USD,,,Public Company,,,,,,,,true
-PSTG,Pure Storage,,,USD,,,Public Company,,,,,,,,true
-RGLD,Royal Gold,,,USD,,,Public Company,,,,,,,,true
-RJF,Raymond James,,,USD,,,Public Company,,,,,,,,true
-RYAN,Ryan Specialty,,,USD,,,Public Company,,,,,,,,true
-SAIA,Saia Inc,,,USD,,,Public Company,,,,,,,,true
-SF,Stifel Financial,,,USD,,,Public Company,,,,,,,,true
-STX,Seagate Technology,,,USD,,,Public Company,,,,,,,,true
-TCOM,Trip.com,,,USD,,,Public Company,,,,,,,,true
-UPS,United Parcel Service,,,USD,,,Public Company,,,,,,,,true
-VIRT,Virtu Financial,,,USD,,,Public Company,,,,,,,,true
-VLO,Valero Energy,,,USD,,,Public Company,,,,,,,,true
-VRSK,Verisk Analytics,,,USD,,,Public Company,,,,,,,,true
-WDC,Western Digital,,,USD,,,Public Company,,,,,,,,true
-WIT,Wipro,,,USD,,,Public Company,,,,,,,,true
-WPM,Wheaton Precious Metals,,,USD,,,Public Company,,,,,,,,true
-WTW,Willis Towers Watson,,,USD,,,Public Company,,,,,,,,true
-XOM,ExxonMobil,,,USD,,,Public Company,,,,,,,,true
-XPEV,XPeng,,,USD,,,Public Company,,,,,,,,true
-XPO,XPO,,,USD,,,Public Company,,,,,,,,true
-YMM,Full Truck Alliance,,,USD,,,Public Company,,,,,,,,true
-ZTO,ZTO Express,,,USD,,,Public Company,,,,,,,,true
+AEM,Agnico Eagle Mines,,2809,USD,,,Public Company,,,,,,,,true
+AGI,Alamos Gold,,1178819,USD,,,Public Company,,,,,,,,true
+AJG,Arthur J. Gallagher,,354190,USD,,,Public Company,,,,,,,,true
+AON,Aon,,315293,USD,,,Public Company,,,,,,,,true
+APO,Apollo Global Management,,1858681,USD,,,Public Company,,,,,,,,true
+ARES,Ares Management,,1176948,USD,,,Public Company,,,,,,,,true
+AU,AngloGold Ashanti,,1973832,USD,,,Public Company,,,,,,,,true
+BIDU,Baidu,,1329099,USD,,,Public Company,,,,,,,,true
+BILI,Bilibili,,1723690,USD,,,Public Company,,,,,,,,true
+BR,Broadridge Financial,,1383312,USD,,,Public Company,,,,,,,,true
+BRO,Brown & Brown,,79282,USD,,,Public Company,,,,,,,,true
+BX,Blackstone,,1393818,USD,,,Public Company,,,,,,,,true
+BZ,Kanzhun (BOSS Zhipin),,1842827,USD,,,Public Company,,,,,,,,true
+CBRE,CBRE Group,,1138118,USD,,,Public Company,,,,,,,,true
+CG,Carlyle Group,,1527166,USD,,,Public Company,,,,,,,,true
+CHRW,C.H. Robinson,,1043277,USD,,,Public Company,,,,,,,,true
+COP,ConocoPhillips,,1163165,USD,,,Public Company,,,,,,,,true
+CTRA,Coterra Energy,,858470,USD,,,Public Company,,,,,,,,true
+CTSH,Cognizant,,1058290,USD,,,Public Company,,,,,,,,true
+CWK,Cushman & Wakefield,,1628369,USD,,,Public Company,,,,,,,,true
+DVN,Devon Energy,,1090012,USD,,,Public Company,,,,,,,,true
+EOG,EOG Resources,,821189,USD,,,Public Company,,,,,,,,true
+EQT,EQT Corp,,33213,USD,,,Public Company,,,,,,,,true
+EVR,Evercore,,1360901,USD,,,Public Company,,,,,,,,true
+EXLS,ExlService Holdings,,1297989,USD,,,Public Company,,,,,,,,true
+EXPD,Expeditors International,,746515,USD,,,Public Company,,,,,,,,true
+EXPI,eXp World Holdings,,1495932,USD,,,Public Company,,,,,,,,true
+FANG,Diamondback Energy,,1539838,USD,,,Public Company,,,,,,,,true
+FDS,FactSet,,1013237,USD,,,Public Company,,,,,,,,true
+FDX,FedEx,,1048911,USD,,,Public Company,,,,,,,,true
+FIS,FIS,,1136893,USD,,,Public Company,,,,,,,,true
+FNV,Franco-Nevada,,1456346,USD,,,Public Company,,,,,,,,true
+FSK,FS KKR Capital,,1422183,USD,,,Public Company,,,,,,,,true
+GBDC,Golub Capital BDC,,1476765,USD,,,Public Company,,,,,,,,true
+GFI,Gold Fields,,1172724,USD,,,Public Company,,,,,,,,true
+GOLD,Barrick Gold,,1591588,USD,,,Public Company,,,,,,,,true
+GS,Goldman Sachs,,886982,USD,,,Public Company,,,,,,,,true
+GSHD,Goosehead Insurance,,1726978,USD,,,Public Company,,,,,,,,true
+GXO,GXO Logistics,,1852244,USD,,,Public Company,,,,,,,,true
+HLI,Houlihan Lokey,,1302215,USD,,,Public Company,,,,,,,,true
+INFY,Infosys,,1067491,USD,,,Public Company,,,,,,,,true
+IT,Gartner,,749251,USD,,,Public Company,,,,,,,,true
+JBHT,J.B. Hunt Transport,,728535,USD,,,Public Company,,,,,,,,true
+JD,JD.com,,1549802,USD,,,Public Company,,,,,,,,true
+JKHY,Jack Henry & Associates,,779152,USD,,,Public Company,,,,,,,,true
+JLL,Jones Lang LaSalle,,1037976,USD,,,Public Company,,,,,,,,true
+KC,Kingsoft Cloud,,1795589,USD,,,Public Company,,,,,,,,true
+KGC,Kinross Gold,,701818,USD,,,Public Company,,,,,,,,true
+KKR,KKR & Co,,1404912,USD,,,Public Company,,,,,,,,true
+KNSL,Kinsale Capital,,1669162,USD,,,Public Company,,,,,,,,true
+LAZ,Lazard,,1311370,USD,,,Public Company,,,,,,,,true
+LI,Li Auto,,1791706,USD,,,Public Company,,,,,,,,true
+LNG,Cheniere Energy,,3570,USD,,,Public Company,,,,,,,,true
+LPLA,LPL Financial,,1397911,USD,,,Public Company,,,,,,,,true
+LPRO,Open Lending,,1806201,USD,,,Public Company,,,,,,,,true
+MAIN,Main Street Capital,,1396440,USD,,,Public Company,,,,,,,,true
+MC,Moelis & Company,,1596967,USD,,,Public Company,,,,,,,,true
+MORN,Morningstar,,1289419,USD,,,Public Company,,,,,,,,true
+MPC,Marathon Petroleum,,1510295,USD,,,Public Company,,,,,,,,true
+MS,Morgan Stanley,,895421,USD,,,Public Company,,,,,,,,true
+NEM,Newmont,,1164727,USD,,,Public Company,,,,,,,,true
+NIO,NIO,,1736541,USD,,,Public Company,,,,,,,,true
+NTAP,NetApp,,1002047,USD,,,Public Company,,,,,,,,true
+NTES,NetEase,,1110646,USD,,,Public Company,,,,,,,,true
+OBDC,Owl Rock / Blue Owl,,1655888,USD,,,Public Company,,,,,,,,true
+ODFL,Old Dominion Freight,,878927,USD,,,Public Company,,,,,,,,true
+OXY,Occidental Petroleum,,797468,USD,,,Public Company,,,,,,,,true
+PJT,PJT Partners,,1626115,USD,,,Public Company,,,,,,,,true
+PSTG,Pure Storage,,1474432,USD,,,Public Company,,,,,,,,true
+RGLD,Royal Gold,,85535,USD,,,Public Company,,,,,,,,true
+RJF,Raymond James,,720005,USD,,,Public Company,,,,,,,,true
+RYAN,Ryan Specialty,,1849253,USD,,,Public Company,,,,,,,,true
+SAIA,Saia Inc,,1177702,USD,,,Public Company,,,,,,,,true
+SF,Stifel Financial,,720672,USD,,,Public Company,,,,,,,,true
+STX,Seagate Technology,,1137789,USD,,,Public Company,,,,,,,,true
+TCOM,Trip.com,,1269238,USD,,,Public Company,,,,,,,,true
+UPS,United Parcel Service,,1090727,USD,,,Public Company,,,,,,,,true
+VIRT,Virtu Financial,,1592386,USD,,,Public Company,,,,,,,,true
+VLO,Valero Energy,,1035002,USD,,,Public Company,,,,,,,,true
+VRSK,Verisk Analytics,,1442145,USD,,,Public Company,,,,,,,,true
+WDC,Western Digital,,106040,USD,,,Public Company,,,,,,,,true
+WIT,Wipro,,1123799,USD,,,Public Company,,,,,,,,true
+WPM,Wheaton Precious Metals,,1323404,USD,,,Public Company,,,,,,,,true
+WTW,Willis Towers Watson,,1140536,USD,,,Public Company,,,,,,,,true
+XOM,ExxonMobil,,34088,USD,,,Public Company,,,,,,,,true
+XPEV,XPeng,,1810997,USD,,,Public Company,,,,,,,,true
+XPO,XPO,,1166003,USD,,,Public Company,,,,,,,,true
+YMM,Full Truck Alliance,,1838413,USD,,,Public Company,,,,,,,,true
+ZTO,ZTO Express,,1677250,USD,,,Public Company,,,,,,,,true
