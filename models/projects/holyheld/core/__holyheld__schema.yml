@@ -23,6 +23,12 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_holyheld_metrics_by_chain
+  description: "This table stores metrics for the Holyheld card protocol broken down by chain"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
   tests:
   - not_null:
       column_name: date
@@ -43,6 +49,12 @@ models:
       description: "Ensures that the chain column is not null for by_chain tables"
       severity: error
 - name: ez_holyheld_metrics_by_token
+  description: "This table stores metrics for the Holyheld card protocol broken down by token"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
   tests:
   - not_null:
       column_name: date

@@ -1,0 +1,21 @@
+{{
+    config(
+        materialized="table",
+        table_format="iceberg",
+        database="ARTEMIS_ICEBERG",
+        schema="HOLYHELD",
+        external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+        alias="EZ_METRICS_BY_CHAIN",
+        post_hook = "{{ merge_tags_dict({
+            'duckdb': 'true',
+            'order_by': 'date, chain'
+        }) }}"
+    )
+}}
+
+SELECT
+    * EXCLUDE(DATE, CREATED_ON, MODIFIED_ON),
+    DATE::TIMESTAMP_NTZ(6) AS DATE,
+    CREATED_ON::TIMESTAMP_NTZ(6) AS CREATED_ON,
+    MODIFIED_ON::TIMESTAMP_NTZ(6) AS MODIFIED_ON
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.EZ_HOLYHELD_METRICS_BY_CHAIN
