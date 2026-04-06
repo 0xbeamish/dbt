@@ -60,3 +60,4 @@ PYPL,2025,Q4,tpv_venmo,85793000000,currency
 PYPL,2025,Q3,tpv_venmo,85226000000,currency
 PYPL,2025,Q4,transaction_margin_dollars,4034000000,currency
 PYPL,2024,Q3,transaction_margin_dollars,3654000000,currency
+V,2025,Q3,basic_shares_outstanding,1709000000,share
