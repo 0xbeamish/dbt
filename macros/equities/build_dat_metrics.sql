@@ -1,6 +1,6 @@
 {% macro build_dat_metrics(ticker, coingecko_id, use_intrinio_fallback=false) %}
 
-{%- set dlt_landing_tickers = ['sbet', 'bmnr'] -%}
+    {%- set dlt_landing_tickers = ['sbet', 'bmnr', 'mara'] -%}
 
 with source_data as (
 {% if ticker | lower in dlt_landing_tickers %}
@@ -31,13 +31,13 @@ with source_data as (
         latest_cash,
         equity_awards as eq_equity_awards
     from {{ ref(ticker ~ '_datadump') }}
-{% endif %}
+    {% endif %}
 )
 , share_price_volume as (
     {% if use_intrinio_fallback %}
-    {{ get_intrinio_equity_data_with_latest(ticker) }}
+        {{ get_intrinio_equity_data_with_latest(ticker) }}
     {% else %}
-    {{ get_equity_data_with_latest(ticker) }}
+        {{ get_equity_data_with_latest(ticker) }}
     {% endif %}
 )
 , data_spine as (
@@ -63,7 +63,7 @@ with source_data as (
     from data_spine ds
     left join source_data sd on ds.date = sd.report_date
 )
-, token_price as ({{get_coingecko_price_with_current_day(coingecko_id)}})
+, token_price as ({{ get_coingecko_price_with_current_day(coingecko_id) }})
 , forward_fill_data as (
     select
         date,

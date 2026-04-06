@@ -151,6 +151,11 @@ with date_spine as (
     from {{ ref('ez_abtc_metrics') }}
 )
 
+, mara as (
+    select date, eq_market_cap, eq_nav, eq_num_of_tokens, eq_share_volume, eq_fully_diluted_market_cap, eq_historical_volatility
+    from {{ ref('ez_mara_metrics') }}
+)
+
 -- SOL DAT CTEs
 , dfdv as (
     select date, eq_market_cap, eq_nav, eq_num_of_tokens, eq_share_volume, eq_fully_diluted_market_cap, eq_historical_volatility
@@ -224,12 +229,12 @@ with date_spine as (
     select
         date_spine.date
         , 'BTC' as token
-        , coalesce(microstrategy.eq_market_cap, 0) + coalesce(metaplanet.eq_market_cap, 0) + coalesce(xxi.eq_market_cap, 0) + coalesce(bstr.eq_market_cap, 0) + coalesce(naka.eq_market_cap, 0) + coalesce(abtc.eq_market_cap, 0) as eq_market_cap
-        , coalesce(microstrategy.eq_fully_diluted_market_cap, 0) + coalesce(metaplanet.eq_fully_diluted_market_cap, 0) + coalesce(xxi.eq_fully_diluted_market_cap, 0) + coalesce(bstr.eq_fully_diluted_market_cap, 0) + coalesce(naka.eq_fully_diluted_market_cap, 0) + coalesce(abtc.eq_fully_diluted_market_cap, 0) as eq_fully_diluted_market_cap
-        , coalesce(microstrategy.eq_nav, 0) + coalesce(metaplanet.eq_nav, 0) + coalesce(xxi.eq_nav, 0) + coalesce(bstr.eq_nav, 0) + coalesce(naka.eq_nav, 0) + coalesce(abtc.eq_nav, 0) as eq_nav
-        , coalesce(microstrategy.eq_num_of_tokens, 0) + coalesce(metaplanet.eq_num_of_tokens, 0) + coalesce(xxi.eq_num_of_tokens, 0) + coalesce(bstr.eq_num_of_tokens, 0) + coalesce(naka.eq_num_of_tokens, 0) + coalesce(abtc.eq_num_of_tokens, 0) as eq_num_of_tokens
-        , coalesce(microstrategy.eq_share_volume, 0) + coalesce(metaplanet.eq_share_volume, 0) + coalesce(xxi.eq_share_volume, 0) + coalesce(bstr.eq_share_volume, 0) + coalesce(naka.eq_share_volume, 0) + coalesce(abtc.eq_share_volume, 0) as eq_share_volume
-        , coalesce((coalesce(microstrategy.eq_market_cap, 0) * coalesce(microstrategy.eq_historical_volatility, 0) + coalesce(metaplanet.eq_market_cap, 0) * coalesce(metaplanet.eq_historical_volatility, 0) + coalesce(xxi.eq_market_cap, 0) * coalesce(xxi.eq_historical_volatility, 0) + coalesce(bstr.eq_market_cap, 0) * coalesce(bstr.eq_historical_volatility, 0) + coalesce(naka.eq_market_cap, 0) * coalesce(naka.eq_historical_volatility, 0) + coalesce(abtc.eq_market_cap, 0) * coalesce(abtc.eq_historical_volatility, 0)) / nullif(coalesce(microstrategy.eq_market_cap, 0) + coalesce(metaplanet.eq_market_cap, 0) + coalesce(xxi.eq_market_cap, 0) + coalesce(bstr.eq_market_cap, 0) + coalesce(naka.eq_market_cap, 0) + coalesce(abtc.eq_market_cap, 0), 0), 0) as eq_historical_volatility
+        , coalesce(microstrategy.eq_market_cap, 0) + coalesce(metaplanet.eq_market_cap, 0) + coalesce(xxi.eq_market_cap, 0) + coalesce(bstr.eq_market_cap, 0) + coalesce(naka.eq_market_cap, 0) + coalesce(abtc.eq_market_cap, 0) + coalesce(mara.eq_market_cap, 0) as eq_market_cap
+        , coalesce(microstrategy.eq_fully_diluted_market_cap, 0) + coalesce(metaplanet.eq_fully_diluted_market_cap, 0) + coalesce(xxi.eq_fully_diluted_market_cap, 0) + coalesce(bstr.eq_fully_diluted_market_cap, 0) + coalesce(naka.eq_fully_diluted_market_cap, 0) + coalesce(abtc.eq_fully_diluted_market_cap, 0) + coalesce(mara.eq_fully_diluted_market_cap, 0) as eq_fully_diluted_market_cap
+        , coalesce(microstrategy.eq_nav, 0) + coalesce(metaplanet.eq_nav, 0) + coalesce(xxi.eq_nav, 0) + coalesce(bstr.eq_nav, 0) + coalesce(naka.eq_nav, 0) + coalesce(abtc.eq_nav, 0) + coalesce(mara.eq_nav, 0) as eq_nav
+        , coalesce(microstrategy.eq_num_of_tokens, 0) + coalesce(metaplanet.eq_num_of_tokens, 0) + coalesce(xxi.eq_num_of_tokens, 0) + coalesce(bstr.eq_num_of_tokens, 0) + coalesce(naka.eq_num_of_tokens, 0) + coalesce(abtc.eq_num_of_tokens, 0) + coalesce(mara.eq_num_of_tokens, 0) as eq_num_of_tokens
+        , coalesce(microstrategy.eq_share_volume, 0) + coalesce(metaplanet.eq_share_volume, 0) + coalesce(xxi.eq_share_volume, 0) + coalesce(bstr.eq_share_volume, 0) + coalesce(naka.eq_share_volume, 0) + coalesce(abtc.eq_share_volume, 0) + coalesce(mara.eq_share_volume, 0) as eq_share_volume
+        , coalesce((coalesce(microstrategy.eq_market_cap, 0) * coalesce(microstrategy.eq_historical_volatility, 0) + coalesce(metaplanet.eq_market_cap, 0) * coalesce(metaplanet.eq_historical_volatility, 0) + coalesce(xxi.eq_market_cap, 0) * coalesce(xxi.eq_historical_volatility, 0) + coalesce(bstr.eq_market_cap, 0) * coalesce(bstr.eq_historical_volatility, 0) + coalesce(naka.eq_market_cap, 0) * coalesce(naka.eq_historical_volatility, 0) + coalesce(abtc.eq_market_cap, 0) * coalesce(abtc.eq_historical_volatility, 0) + coalesce(mara.eq_market_cap, 0) * coalesce(mara.eq_historical_volatility, 0)) / nullif(coalesce(microstrategy.eq_market_cap, 0) + coalesce(metaplanet.eq_market_cap, 0) + coalesce(xxi.eq_market_cap, 0) + coalesce(bstr.eq_market_cap, 0) + coalesce(naka.eq_market_cap, 0) + coalesce(abtc.eq_market_cap, 0) + coalesce(mara.eq_market_cap, 0), 0), 0) as eq_historical_volatility
         , btc_price.price as token_price
         , btc_supply.circulating_supply_native
     from date_spine
@@ -239,6 +244,7 @@ with date_spine as (
     left join bstr on date_spine.date = bstr.date
     left join naka on date_spine.date = naka.date
     left join abtc on date_spine.date = abtc.date
+    left join mara on date_spine.date = mara.date
     left join btc_price on date_spine.date = btc_price.date
     left join btc_supply on date_spine.date = btc_supply.date
 )
