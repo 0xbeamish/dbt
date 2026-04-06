@@ -9,6 +9,11 @@
 }}
 
 WITH
+    xstocks_token_addresses AS (
+        SELECT address, symbol
+        FROM {{ ref("xstocks_tokens") }}
+    ),
+
     new_changed_balances AS (
         SELECT
             block_timestamp
@@ -18,8 +23,8 @@ WITH
             , amount_unadj AS balance_raw
             , amount AS balance_native
         FROM {{ ref("fact_solana_address_balances_by_token") }} ab
-        INNER JOIN {{ ref("xstocks_tokens") }} stocks
-            ON LOWER(ab.contract_address) = LOWER(stocks.address)
+        INNER JOIN xstocks_token_addresses stocks
+            ON ab.contract_address = stocks.address
         {% if is_incremental() %}
             WHERE DATE(block_timestamp) >= (
                 SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }}
@@ -114,13 +119,16 @@ WITH
     )
 
     , prices AS (
-        SELECT 
+        SELECT
             DATE(hour) AS date
             , token_address AS contract_address
             , symbol
             , AVG(price) AS price
         FROM {{ source("SOLANA_FLIPSIDE_PRICE", "ez_prices_hourly") }}
-        WHERE token_address IN (SELECT address FROM {{ ref("xstocks_tokens") }})
+        WHERE token_address IN (SELECT address FROM xstocks_token_addresses)
+        {% if is_incremental() %}
+            AND DATE(hour) >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+        {% endif %}
         GROUP BY 1, 2, 3
     )
 
@@ -137,8 +145,8 @@ WITH
             , 'solana' AS chain
             , b.date || '-' || b.address || '-' || b.contract_address AS unique_id
         FROM backfilled_balances b
-        LEFT JOIN {{ ref("xstocks_tokens") }} s
-            ON LOWER(b.contract_address) = LOWER(s.address)
+        LEFT JOIN xstocks_token_addresses s
+            ON b.contract_address = s.address
         LEFT JOIN prices p
             USING (date, contract_address)
     )

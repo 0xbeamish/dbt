@@ -25,9 +25,8 @@ with bitpay_transfers as (
 select
     date_spine.date,
     date_spine.token,
-    bitpay_transfers.transfer_volume
+    coalesce(bitpay_transfers.transfer_volume, 0) as transfer_volume
 from date_spine
 left join bitpay_transfers
     on date_spine.date = bitpay_transfers.date
     and date_spine.token = bitpay_transfers.token
-where {{ filter_null_metrics(['bitpay_transfers']) }}

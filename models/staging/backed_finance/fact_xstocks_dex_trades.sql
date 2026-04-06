@@ -9,6 +9,14 @@
 }}
 
 WITH
+    pool_accounts AS (
+        SELECT
+            xstocks_pool_account,
+            xstocks_token_contract_address,
+            application_id
+        FROM {{ ref("dim_xstocks_token_pool_accounts") }}
+    ),
+
     all_transfers_from_xstocks_pool AS (
         SELECT DISTINCT
             DATE(t.block_timestamp) AS date,
@@ -22,13 +30,14 @@ WITH
             t.amount AS amount,
             t.price AS price
         FROM {{ ref("fact_solana_token_transfers") }} t
-        INNER JOIN {{ ref("dim_xstocks_token_pool_accounts") }} x
-            ON LOWER(x.xstocks_pool_account) = LOWER(t.from_address)
+        INNER JOIN pool_accounts x
+            ON x.xstocks_pool_account = t.from_address
         {% if is_incremental() %}
-            where DATE(t.block_timestamp) >= (select dateadd('day', -3, max(date)) from {{ this }})
+            WHERE DATE(t.block_timestamp) >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
         {% endif %}
-    )
-    , all_transfers_to_xstocks_pool AS (
+    ),
+
+    all_transfers_to_xstocks_pool AS (
         SELECT DISTINCT
             DATE(t.block_timestamp) AS date,
             x.application_id,
@@ -40,12 +49,13 @@ WITH
             t.amount AS amount,
             t.price AS price
         FROM {{ ref("fact_solana_token_transfers") }} t
-        INNER JOIN {{ ref("dim_xstocks_token_pool_accounts") }} x
-            ON LOWER(x.xstocks_pool_account) = LOWER(t.to_address)
+        INNER JOIN pool_accounts x
+            ON x.xstocks_pool_account = t.to_address
         {% if is_incremental() %}
-            where DATE(t.block_timestamp) >= (select dateadd('day', -3, max(date)) from {{ this }})
+            WHERE DATE(t.block_timestamp) >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
         {% endif %}
     )
+
 SELECT DISTINCT
     t_from.date,
     t_from.application_id AS application_id,
@@ -69,6 +79,6 @@ JOIN all_transfers_to_xstocks_pool t_to
     AND t_from.from_address = t_to.to_address
     AND t_from.to_address = t_to.from_address
     AND t_from.contract_address != t_to.contract_address
-INNER JOIN {{ ref("dim_xstocks_token_pool_accounts") }} x
+INNER JOIN pool_accounts x
     ON t_from.contract_address = x.xstocks_token_contract_address OR t_to.contract_address = x.xstocks_token_contract_address
 QUALIFY ROW_NUMBER() OVER (PARTITION BY t_from.unique_id ORDER BY t_from.date DESC, t_from.transaction_hash) = 1

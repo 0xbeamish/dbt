@@ -1,6 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="merge",
+        unique_key=["date", "protocol", "symbol"],
+        on_schema_change="append_new_columns",
         snowflake_warehouse="BACKED_FINANCE",
     )
 }}
@@ -14,15 +17,12 @@
 
     Uses dim_xstocks_token_pool_accounts for known pool addresses
     and Flipside DIM_LABELS for protocol identification.
+
+    Converted from table to incremental to avoid full-scan of
+    fact_token_daily_balances (275B rows) on every run.
 #}
 
-WITH equity_prices AS (
-    SELECT date, ticker, MAX(close) AS price
-    FROM GOLD.EQUITIES.GOLD_EQUITIES_PRICE_HISTORICAL_DATA
-    GROUP BY date, ticker
-)
-
-, known_defi_addresses AS (
+WITH known_defi_addresses AS (
     {# DEX pool accounts (Raydium, Orca, Meteora) #}
     SELECT
         xstocks_pool_account AS address
@@ -37,6 +37,11 @@ WITH equity_prices AS (
     ) AS t(address, protocol)
 )
 
+, xstocks_mints AS (
+    SELECT address, symbol
+    FROM {{ ref("xstocks_tokens") }}
+)
+
 , defi_balances AS (
     SELECT
         b.balance_date AS date
@@ -44,12 +49,24 @@ WITH equity_prices AS (
         , xt.symbol
         , SUM(b.amount) AS balance_native
     FROM {{ source("SOLANA_FLIPSIDE", "fact_token_daily_balances") }} b
-    INNER JOIN {{ ref("xstocks_tokens") }} xt
+    INNER JOIN xstocks_mints xt
         ON b.mint = xt.address
     INNER JOIN known_defi_addresses da
         ON b.owner = da.address
     WHERE b.amount > 0
+    {% if is_incremental() %}
+        AND b.balance_date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
     GROUP BY 1, 2, 3
+)
+
+, equity_prices AS (
+    SELECT date, ticker, MAX(close) AS price
+    FROM GOLD.EQUITIES.GOLD_EQUITIES_PRICE_HISTORICAL_DATA
+    {% if is_incremental() %}
+        WHERE date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
+    {% endif %}
+    GROUP BY date, ticker
 )
 
 , with_price AS (
