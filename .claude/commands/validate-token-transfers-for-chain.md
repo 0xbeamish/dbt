@@ -46,7 +46,6 @@ INNER JOIN GOLD.EVENTS_METADATA.EVENTS ed
     AND ed.is_current = TRUE
 WHERE de.chain = '<chain>'
     AND ed.event_category = 'token_transfer'
-    AND de.has_event_data
 UNION ALL
 SELECT
     'token_transfers',
@@ -77,7 +76,6 @@ FROM (
         AND ed.is_current = TRUE
     WHERE de.chain = '<chain>'
         AND ed.event_category = 'token_transfer'
-        AND de.has_event_data
         AND de.block_date >= CURRENT_DATE - 7
     GROUP BY de.block_date
 ) de
@@ -347,7 +345,7 @@ WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 3;
 
 ---
 
-## Phase 5: Metadata Recency
+## Phase 5: Metadata & Pipeline Health
 
 ### Step 5.1: Check Recency Watermark
 
@@ -361,9 +359,320 @@ WHERE dimension_name = 'events_metadata'
 
 **Expected:** `synced_through_ts` should be recent. `last_synced_at` should match the model run time.
 
+### Step 5.2: Watermark vs Freshness Divergence
+
+Compare the watermark (detection system is current) against actual data freshness across the full pipeline (fact_events → decoded_events → token_transfers):
+
+<!-- TODO: The CROSS JOIN subqueries do full-table MAX(block_date) scans filtered only by chain.
+     On large chains (ethereum, arbitrum) these are expensive. Adding block_date >= CURRENT_DATE - 30
+     would be much cheaper and still diagnostic. Keeping full scans for now for correctness
+     (a chain with only old data would show wrong max_date with a window filter). -->
+
+```sql
+SELECT
+    mr.chain,
+    mr.synced_through_ts as watermark,
+    mr.last_synced_at as last_synced,
+    fe.max_date as fact_events_max_date,
+    de.max_date as decoded_events_max_date,
+    tt.max_date as token_transfers_max_date,
+    DATEDIFF(day, tt.max_date, CURRENT_DATE) as days_stale,
+    CASE
+        WHEN DATEDIFF(day, fe.max_date, CURRENT_DATE) > 3
+        THEN 'UPSTREAM STALE — fact_events behind, not a token_transfers problem'
+        WHEN DATEDIFF(day, de.max_date, CURRENT_DATE) > 3
+        THEN 'DECODED_EVENTS STALE — fix decoded_events first, then token_transfers will follow'
+        WHEN DATEDIFF(day, tt.max_date, CURRENT_DATE) > 3
+             AND mr.last_synced_at > DATEADD(day, -2, CURRENT_TIMESTAMP())
+        THEN 'DIVERGENT — watermark advancing but token_transfers data not flowing'
+        WHEN DATEDIFF(day, tt.max_date, CURRENT_DATE) > 3
+        THEN 'STALE — pipeline not running'
+        ELSE 'OK'
+    END as health_status
+FROM CORE.REGISTRY.METADATA_RECENCY mr
+CROSS JOIN (
+    SELECT MAX(block_date) as max_date
+    FROM GOLD.EVM.FACT_EVENTS
+    WHERE chain = '<chain>'
+) fe
+CROSS JOIN (
+    SELECT MAX(block_date) as max_date
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+) de
+CROSS JOIN (
+    SELECT MAX(block_date) as max_date
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>'
+) tt
+WHERE mr.dimension_name = 'events_metadata'
+  AND mr.consumer_model = 'token_transfers'
+  AND mr.chain = '<chain>';
+```
+
+**Expected:** `health_status = 'OK'`. The CASE evaluates upstream-first so the diagnosis points to the actual bottleneck:
+- UPSTREAM STALE → ingestion issue (Goldsky/Flipside/Dune)
+- DECODED_EVENTS STALE → fix decoded_events pipeline first
+- DIVERGENT → token_transfers model runs but produces no rows — investigate event_category join, CTE filter window
+- STALE → pipeline not running for this chain
+
+### Step 5.3: has_event_data Distribution
+
+Check the `has_event_data` distribution. This flag indicates whether the raw event `data` field has a non-empty payload (`data IS NOT NULL AND data != '0x'`). Some chains (e.g., tron) use 100% pre-decoded overrides where `data = '0x'` on all rows — these still have valid `decoded_log` from the override path.
+
+```sql
+SELECT
+    has_event_data,
+    COUNT(*) as cnt,
+    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 2) as pct
+FROM GOLD.EVM.DECODED_EVENTS
+WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 3
+GROUP BY 1;
+```
+
+**Expected:** Informational only — `has_event_data` is not used as a filter in token_transfers. Note the distribution for diagnostic context (e.g., 100% FALSE indicates an override-path chain).
+
 ---
 
-## Phase 6: Legacy Comparison Tests
+## Phase 6: Root Cause Diagnosis
+
+**This phase runs ONLY when earlier phases detected issues.** For each issue found, trace the root cause using the decision trees below. Skip this phase entirely if all prior phases passed.
+
+### 6.1: Stale Data (max_date behind by >3 days)
+
+When Step 1.1 shows token_transfers max_date is significantly behind:
+
+```sql
+-- Is decoded_events also stale, or just token_transfers?
+SELECT
+    'decoded_events' as table_name,
+    MAX(block_date) as max_date
+FROM GOLD.EVM.DECODED_EVENTS WHERE chain = '<chain>'
+UNION ALL
+SELECT 'fact_events', MAX(block_date)
+FROM GOLD.EVM.FACT_EVENTS WHERE chain = '<chain>'
+UNION ALL
+SELECT 'token_transfers', MAX(block_date)
+FROM GOLD.EVM.TOKEN_TRANSFERS WHERE chain = '<chain>';
+```
+
+**Decision tree:**
+- If fact_events is stale → upstream ingestion issue (Goldsky/Flipside/Dune). Not a token_transfers problem.
+- If decoded_events is stale but fact_events is current → decoded_events pipeline issue. Fix upstream first.
+- If decoded_events is current but token_transfers is stale → token_transfers pipeline issue. Check:
+  1. Step 5.2 (watermark divergence) — is the model running but producing nothing?
+  2. Step 5.3 (has_event_data) — is the filter blocking all rows?
+  3. Does the CTE filter lookback window cover the gap? Try `lookback_days` override.
+
+### 6.2: Orphan Rows (token_transfers rows with no upstream decoded_events)
+
+When Step 4.3 finds orphans:
+
+```sql
+-- Which dates have orphans, and does decoded_events have data on those dates?
+WITH orphan_dates AS (
+    SELECT tt.block_date, COUNT(*) as orphan_count
+    FROM GOLD.EVM.TOKEN_TRANSFERS tt
+    LEFT JOIN GOLD.EVM.DECODED_EVENTS de
+        ON tt.transaction_hash = de.transaction_hash
+        AND tt.event_index = de.event_index
+        AND tt.artemis_chain_id = de.artemis_chain_id
+        AND de.block_date = tt.block_date
+    WHERE tt.chain = '<chain>'
+        AND tt.block_date >= CURRENT_DATE - 30
+        AND de.transaction_hash IS NULL
+    GROUP BY tt.block_date
+)
+SELECT
+    od.block_date,
+    od.orphan_count,
+    COALESCE(de.de_count, 0) as decoded_events_rows,
+    CASE
+        WHEN COALESCE(de.de_count, 0) = 0 THEN 'UPSTREAM WIPE — decoded_events empty on this date'
+        WHEN COALESCE(de.de_count, 0) < od.orphan_count THEN 'PARTIAL UPSTREAM LOSS — decoded_events has fewer rows'
+        ELSE 'RECLASSIFICATION — upstream exists but orphans remain (check dim changes)'
+    END as root_cause
+FROM orphan_dates od
+LEFT JOIN (
+    SELECT block_date, COUNT(*) as de_count
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY block_date
+) de ON od.block_date = de.block_date
+ORDER BY od.block_date;
+```
+
+**Decision tree:**
+- UPSTREAM WIPE → decoded_events was re-processed and skipped this date. Fix: backfill decoded_events first, then re-run token_transfers with `fully_backfill_chains`.
+- PARTIAL UPSTREAM LOSS → decoded_events lost some rows. Same fix as above.
+- RECLASSIFICATION → dim changed, orphan cleanup post-hook should handle this. If it didn't, check watermark timing.
+
+### 6.3: Extraction Gap (upstream has data, token_transfers doesn't)
+
+When Step 1.2 shows upstream_rows >> transfer_rows for specific dates:
+
+```sql
+-- Check if the gap dates fall outside the detection/lookback window
+SELECT
+    de.block_date,
+    de.upstream_rows,
+    COALESCE(tt.transfer_rows, 0) as transfer_rows,
+    de.upstream_rows - COALESCE(tt.transfer_rows, 0) as gap_rows,
+    CASE
+        WHEN de.block_date >= CURRENT_DATE - 3 THEN 'WITHIN lookback window — should have been picked up'
+        ELSE 'OUTSIDE lookback window — needs fully_backfill_chains or lookback_days override'
+    END as window_status
+FROM (
+    SELECT de.block_date, COUNT(*) as upstream_rows
+    FROM GOLD.EVM.DECODED_EVENTS de
+    INNER JOIN GOLD.EVENTS_METADATA.EVENTS ed
+        ON de.topic_0 = ed.topic_zero
+        AND de.indexed_topic_count = ed.indexed_topic_count
+        AND ed.is_current = TRUE
+    WHERE de.chain = '<chain>'
+        AND ed.event_category = 'token_transfer'
+        AND de.block_date >= CURRENT_DATE - 30
+    GROUP BY de.block_date
+) de
+LEFT JOIN (
+    SELECT block_date, COUNT(*) as transfer_rows
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 30
+    GROUP BY block_date
+) tt ON de.block_date = tt.block_date
+WHERE COALESCE(tt.transfer_rows, 0) < de.upstream_rows * 0.5
+ORDER BY de.block_date;
+```
+
+**Decision tree:**
+- WITHIN lookback window → model ran but failed to extract. Check has_event_data filter, event_category join, extraction config.
+- OUTSIDE lookback window → normal incremental wouldn't cover this date. Fix: `fully_backfill_chains: ["<chain>"]` or `lookback_days: N`.
+
+### 6.4: Spurious Rows (wrong topic_0s in token_transfers)
+
+When row counts seem inflated or event_type distribution looks wrong:
+
+```sql
+-- Check topic_0 distribution in token_transfers vs dim classification
+SELECT
+    tt.topic_0,
+    ed.event_name,
+    ed.event_category,
+    COUNT(*) as tt_rows,
+    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 2) as pct
+FROM GOLD.EVM.TOKEN_TRANSFERS tt
+LEFT JOIN GOLD.EVENTS_METADATA.EVENTS ed
+    ON tt.topic_0 = ed.topic_zero
+    AND ed.indexed_topic_count = 2  -- most common ERC-20
+    AND ed.is_current = TRUE
+WHERE tt.chain = '<chain>'
+    AND tt.block_date >= CURRENT_DATE - 7
+GROUP BY 1, 2, 3
+ORDER BY tt_rows DESC
+LIMIT 20;
+```
+
+**Expected:** All topic_0s should have `event_category = 'token_transfer'`. If non-token-transfer events appear (approval, swap, deposit, sync), the chain has spurious historical rows from a backfill before the event_category filter was in place.
+
+**If spurious rows found:** Check if the issue is historical-only or ongoing:
+
+```sql
+-- Are recent rows (last 3 days) clean?
+SELECT
+    ed.event_category,
+    COUNT(*) as cnt
+FROM GOLD.EVM.TOKEN_TRANSFERS tt
+INNER JOIN GOLD.EVENTS_METADATA.EVENTS ed
+    ON tt.topic_0 = ed.topic_zero
+    AND ed.indexed_topic_count = 2
+    AND ed.is_current = TRUE
+WHERE tt.chain = '<chain>'
+    AND tt.block_date >= CURRENT_DATE - 3
+    AND ed.event_category != 'token_transfer'
+GROUP BY 1;
+```
+
+- If recent data is clean → historical backfill issue. Fix: `fully_backfill_chains: ["<chain>"]` to replace all partitions.
+- If recent data also has spurious rows → active pipeline issue. Investigate CTE filter and dim join.
+
+### 6.5: Duplicates (>1 row per unique key)
+
+When Step 4.2 finds duplicates:
+
+```sql
+-- Which dates have duplicates? (cluster pattern = overlapping backfill windows)
+WITH dupes AS (
+    SELECT block_date, transaction_hash, event_index, artemis_chain_id, COUNT(*) as cnt
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 30
+    GROUP BY 1, 2, 3, 4
+    HAVING COUNT(*) > 1
+)
+SELECT block_date, COUNT(*) as duplicate_pairs, SUM(cnt - 1) as excess_rows
+FROM dupes
+GROUP BY block_date
+ORDER BY block_date;
+```
+
+**Decision tree:**
+- Duplicates cluster on 1-2 dates → overlapping incremental windows during a backfill. Fix: re-run with `lookback_days` covering the affected dates (delete+insert naturally deduplicates).
+- Duplicates spread across many dates → systemic issue with pred filter or unique_key. Investigate compiled SQL.
+
+### 6.6: Pricing Anomalies
+
+When Step 3.3 shows extreme max_usd values:
+
+```sql
+-- Identify the specific token causing the anomaly
+SELECT
+    contract_address,
+    token_symbol,
+    decimals,
+    price_usd,
+    MAX(amount_usd) as max_usd,
+    COUNT(*) as transfer_count
+FROM GOLD.EVM.VW_TOKEN_TRANSFERS_ENRICHED
+WHERE chain = '<chain>'
+    AND block_date >= CURRENT_DATE - 7
+    AND amount_usd > 1e9  -- > $1B per transfer
+GROUP BY 1, 2, 3, 4
+ORDER BY max_usd DESC
+LIMIT 10;
+```
+
+**Decision tree:**
+- Wrong decimals (e.g., 18 instead of 8) → inflated amount_native. Check `coingecko_token_corrections_seed.csv` for an override or investigate the CoinGecko source.
+- Low-liquidity token with unreliable price → cosmetic issue. Consider adding to a pricing exclusion list (no existing mechanism — flag as enhancement).
+- Correct decimals, correct price, genuinely large transfer → not a bug.
+
+---
+
+## Phase 7: Triage Summary
+
+**Generate this section ONLY when Phase 6 identified issues.** For each issue, produce a triage entry:
+
+```markdown
+### Issue: <one-line description>
+
+| Field | Value |
+|-------|-------|
+| **Severity** | CRITICAL / HIGH / LOW |
+| **Chain** | <chain> |
+| **Root Cause** | <diagnosis from Phase 6> |
+| **Impact** | <what downstream consumers see> |
+| **Fix Type** | Code change / Operational (dbt run) / Seed update / Manual SQL |
+| **Fix Command** | `<exact command or code change needed>` |
+| **Verification** | `<query to confirm the fix worked>` |
+```
+
+**Severity guide:**
+- **CRITICAL:** Data is actively wrong for downstream consumers (spurious rows, wrong pricing affecting aggregates)
+- **HIGH:** Data is stale or incomplete (gaps, stale max_date, orphans visible in base table)
+- **LOW:** Cosmetic issues invisible to view-based consumers (duplicates deduped by views, base-table-only artifacts)
+
+---
+
+## Phase 8: Legacy Comparison Tests (Previously Phase 6)
 
 Run existing `compare_to_legacy` dbt tests to validate the chain against legacy. Tests are already configured for all 23 chains with legacy token_transfers tables. Run via tag selectors.
 
@@ -374,7 +683,7 @@ Run existing `compare_to_legacy` dbt tests to validate the chain against legacy.
 
 **Known difference:** `amount_native` is NOT compared in token_transfers tests (except tempo). Nextgen and legacy use different decimal sources (CoinGecko contract metadata vs Flipside), causing systematic mismatches even when `amount_raw` matches perfectly. The on-chain truth (`amount_raw`) is the correct comparison point.
 
-### Step 6.1: Run Existing Tests
+### Step 8.1: Run Existing Tests
 
 Tests are pre-configured for all chains with legacy tables. Run them:
 
@@ -396,7 +705,7 @@ dbt test -s "tag:legacy_comparison,tag:<chain>" \
 **Chains with token_transfers only (no stablecoin tests):** abstract, berachain, codex, ink, plume, unichain.
 **Tron stablecoins excluded:** Base58 addresses need hex conversion investigation.
 
-### Step 6.2: Interpret Results
+### Step 8.2: Interpret Results
 
 **PASS** — row-level data matches on overlapping rows within tolerance.
 
@@ -410,7 +719,7 @@ dbt test -s "tag:legacy_comparison,tag:<chain>" \
 
 **Row count differences (NEW > LEGACY)** — expected. Nextgen keeps NULL/negative amounts for observability while legacy filters them out. The test only compares overlapping rows (inner join on transaction_hash + event_index), so extra nextgen rows don't cause failures.
 
-### Step 6.3: Adding Tests for New Chains
+### Step 8.3: Adding Tests for New Chains
 
 If a chain doesn't have tests yet, add them following this pattern.
 
@@ -451,7 +760,7 @@ If a chain doesn't have tests yet, add them following this pattern.
 - **`numeric_tolerance: 1e-6`** — allows FLOAT vs NUMBER precision drift while catching material issues (wrong decimals = 10x+ difference).
 - **Tags**: Use `legacy_comparison_core` (not `legacy_comparison_<chain>`). Add the chain name as a standalone tag for intersection selectors.
 
-### Step 6.5: Add Stablecoin Subset Comparison Test (if applicable)
+### Step 8.5: Add Stablecoin Subset Comparison Test (if applicable)
 
 If the chain has a legacy stablecoin_transfers table, add a filtered comparison. This catches stablecoin-specific regressions that might be masked in the full token transfers comparison.
 
@@ -501,7 +810,7 @@ Then add the test:
 - `extra_where`: Filters the nextgen side to only stablecoin contracts. Get addresses from the legacy table (Step 6.5 query above).
 - `column_mappings`: Legacy stablecoin tables often have different column names than legacy token_transfers tables. Check both schemas.
 
-### Step 6.6: Add Aggregate Volume Comparison Test (if applicable)
+### Step 8.6: Add Aggregate Volume Comparison Test (if applicable)
 
 If the chain has a legacy `stablecoin_metrics_all` table, add a standalone aggregate test.
 This compares daily USD volume and transaction counts — catches pricing or filtering divergence.
@@ -577,7 +886,7 @@ order by block_date, contract_address
 - Tolerance: 0.01 USD for volume (pricing source differences), 0 for transaction count (must match exactly).
 - Also register `fact_<chain>_stablecoin_metrics_all` in `legacy_sources.yml`.
 
-### Step 6.7: Run and Verify
+### Step 8.7: Run and Verify
 
 ```bash
 # Run token_transfers comparison for this chain
@@ -633,9 +942,24 @@ Save to: `nextgen_dbt/documentation/migration_validation_reports/token_transfers
 - Orphan rows: 0
 - Address validation: Clean
 
-## Metadata
+## Pipeline Health
 - Recency watermark: <timestamp>
 - Last synced: <timestamp>
+- Watermark vs freshness: OK / DIVERGENT / STALE
+- has_event_data coverage: <pct>% TRUE (if <100%, note override-path chain)
+
+## Triage (if issues found)
+
+For each issue, include:
+
+| Field | Value |
+|-------|-------|
+| **Severity** | CRITICAL / HIGH / LOW |
+| **Root Cause** | <one-line diagnosis from Phase 6> |
+| **Impact** | <what downstream consumers see> |
+| **Fix Type** | Code change / Operational (dbt run) / Seed update / Manual SQL |
+| **Fix Command** | `<exact command or code change needed>` |
+| **Verification** | `<query to confirm the fix worked>` |
 
 ## Legacy Comparison
 - Legacy token_transfers table: exists / not found

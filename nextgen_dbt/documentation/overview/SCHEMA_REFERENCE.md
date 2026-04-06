@@ -107,7 +107,7 @@ decoded_log_status        BOOLEAN        -- Decoding success status
 -- Hash chain and processing metadata
 upstream_source_row_hash  VARCHAR        -- Links to fact_evm_events.source_row_hash
 pre_enrichment_hash       VARCHAR        -- For incremental change detection
-has_event_data            BOOLEAN        -- data != '0x' (token_transfers filter)
+has_event_data            BOOLEAN        -- data IS NOT NULL AND data != '0x' (informational flag)
 processed_at              TIMESTAMP_NTZ  -- Processing timestamp
 dbt_invocation_id         VARCHAR        -- dbt run ID
 

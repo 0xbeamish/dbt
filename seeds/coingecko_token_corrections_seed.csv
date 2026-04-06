@@ -1,2 +1,3 @@
 coingecko_token_id,symbol,chain,contract_address,decimals
 midas-hyperithm-btc,mhyperbtc,monad,0xf7cf282ec810fded974f99c0163e792f432892bc,18
+dextf,dextf,zksync,0x9929bcac4417a21d7e6fc86f6dae1cc7f27a2e41,18

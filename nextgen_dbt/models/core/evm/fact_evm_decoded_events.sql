@@ -375,7 +375,7 @@ final_decoded as (
             when additional_chain_metadata:decoded_event_data is not null then true
             else _udf_result[1]::boolean
         end as decoded_log_status,
-        coalesce(data != '0x', false) as has_event_data,
+        (data is not null and data != '0x') as has_event_data,
 
         -- PIPELINE METADATA
         source_system,

@@ -287,7 +287,7 @@ WHERE de.chain = '<chain>'
 
 ---
 
-## Phase 5: Metadata Recency
+## Phase 5: Metadata & Pipeline Health
 
 ### Step 5.1: Check Recency Watermark
 
@@ -300,6 +300,220 @@ WHERE dimension_name = 'events_metadata'
 ```
 
 **Expected:** `synced_through_ts` should be recent (within last few hours if model just ran). `last_synced_at` should match the model run time.
+
+### Step 5.2: Watermark vs Freshness Divergence
+
+<!-- TODO: The CROSS JOIN subqueries do full-table MAX(block_date) scans filtered only by chain.
+     On large chains (ethereum, arbitrum) these are expensive. Adding block_date >= CURRENT_DATE - 30
+     would be much cheaper and still diagnostic. Keeping full scans for now for correctness
+     (a chain with only old data would show wrong max_date with a window filter). -->
+
+Compare the watermark against actual data freshness:
+
+```sql
+SELECT
+    mr.chain,
+    mr.synced_through_ts as watermark,
+    mr.last_synced_at as last_synced,
+    de.max_date as data_max_date,
+    fe.max_date as upstream_max_date,
+    DATEDIFF(day, de.max_date, CURRENT_DATE) as days_stale,
+    CASE
+        WHEN DATEDIFF(day, de.max_date, CURRENT_DATE) > 3
+             AND DATEDIFF(day, fe.max_date, CURRENT_DATE) > 3
+        THEN 'UPSTREAM STALE — fact_events also behind'
+        WHEN DATEDIFF(day, de.max_date, CURRENT_DATE) > 3
+             AND mr.last_synced_at > DATEADD(day, -2, CURRENT_TIMESTAMP())
+        THEN 'DIVERGENT — watermark advancing but data not flowing'
+        WHEN DATEDIFF(day, de.max_date, CURRENT_DATE) > 3
+        THEN 'STALE — pipeline not running'
+        ELSE 'OK'
+    END as health_status
+FROM CORE.REGISTRY.METADATA_RECENCY mr
+CROSS JOIN (
+    SELECT MAX(block_date) as max_date
+    FROM GOLD.EVM.DECODED_EVENTS WHERE chain = '<chain>'
+) de
+CROSS JOIN (
+    SELECT MAX(block_date) as max_date
+    FROM GOLD.EVM.FACT_EVENTS WHERE chain = '<chain>'
+) fe
+WHERE mr.dimension_name = 'events_metadata'
+  AND mr.consumer_model = 'decoded_events'
+  AND mr.chain = '<chain>';
+```
+
+**Expected:** `health_status = 'OK'`. If UPSTREAM STALE, the problem is in fact_events ingestion (Goldsky/Flipside/Dune), not the decoded_events pipeline. If DIVERGENT, the model runs but produces no rows — investigate dim join, has_event_data, or detection window.
+
+---
+
+## Phase 6: Root Cause Diagnosis
+
+**This phase runs ONLY when earlier phases detected issues.** For each issue found, trace the root cause using the decision trees below. Skip this phase entirely if all prior phases passed.
+
+### 6.1: Stale Data (max_date behind by >3 days)
+
+When Step 1.1 shows decoded_events max_date is significantly behind:
+
+```sql
+-- Trace staleness through the pipeline
+SELECT
+    'fact_events' as table_name, MAX(block_date) as max_date
+FROM GOLD.EVM.FACT_EVENTS WHERE chain = '<chain>'
+UNION ALL
+SELECT 'decoded_events', MAX(block_date)
+FROM GOLD.EVM.DECODED_EVENTS WHERE chain = '<chain>';
+```
+
+**Decision tree:**
+- If fact_events is stale → upstream ingestion issue (Goldsky/Flipside/Dune). Not a decoded_events problem.
+- If fact_events is current but decoded_events is stale → decoded_events pipeline issue. Check:
+  1. Step 5.2 (watermark divergence)
+  2. Is the chain enabled in `evm_chains_config()`?
+  3. Does `only_run_chains` exclude this chain in the Dagster config?
+  4. Does the CTE filter lookback window cover the gap? Try `lookback_days` override.
+
+### 6.2: Date Gaps
+
+When Step 1.3 finds missing dates:
+
+```sql
+-- For each gap date, check if fact_events also has a gap
+WITH de_gap_dates AS (
+    -- paste gap dates from Step 1.3 results
+    SELECT column1 as gap_date FROM VALUES
+        ('2026-03-24'::DATE)
+        -- add more dates as needed
+)
+SELECT
+    g.gap_date,
+    COALESCE(fe.fe_count, 0) as fact_events_rows,
+    CASE
+        WHEN COALESCE(fe.fe_count, 0) = 0 THEN 'SOURCE GAP — fact_events also missing this date'
+        ELSE 'PIPELINE GAP — fact_events has data but decoded_events does not'
+    END as root_cause
+FROM de_gap_dates g
+LEFT JOIN (
+    SELECT block_date, COUNT(*) as fe_count
+    FROM GOLD.EVM.FACT_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY block_date
+) fe ON g.gap_date = fe.block_date
+ORDER BY g.gap_date;
+```
+
+**Decision tree:**
+- SOURCE GAP → upstream ingestion issue. Check Goldsky/Flipside/Dune data availability for these dates.
+- PIPELINE GAP → decoded_events skipped these dates. Fix: `fully_backfill_chains: ["<chain>"]` or `lookback_days: N` to cover the gap.
+
+### 6.3: Missing Decoded Events (dim-matchable but not decoded)
+
+When Step 2.1 finds events in fact_events that match the dim but aren't in decoded_events:
+
+```sql
+-- Are the missing events from specific topic_0s?
+SELECT
+    e.topic_0,
+    ed.event_name,
+    ed.event_category,
+    COUNT(*) as missing_rows
+FROM GOLD.EVM.FACT_EVENTS e
+INNER JOIN GOLD.EVENTS_METADATA.EVENTS ed
+    ON e.topic_0 = ed.topic_zero
+    AND (array_size(e.topics) - 1) = ed.indexed_topic_count
+    AND ed.is_current = TRUE
+LEFT JOIN GOLD.EVM.DECODED_EVENTS de
+    ON e.transaction_hash = de.transaction_hash
+    AND e.event_index = de.event_index
+    AND e.artemis_chain_id = de.artemis_chain_id
+    AND de.block_date = e.block_date
+WHERE e.chain = '<chain>'
+    AND e.block_date >= CURRENT_DATE - 3
+    AND de.transaction_hash IS NULL
+GROUP BY 1, 2, 3
+ORDER BY missing_rows DESC
+LIMIT 20;
+```
+
+**Decision tree:**
+- Missing events are ALL from recently-added dim entries → detection hasn't picked them up yet. Wait for next run or force with `fully_backfill_events`.
+- Missing events span many topic_0s on specific dates → those dates weren't processed. Check gap diagnosis (6.2).
+- Missing events are from a specific category → check if a filter is excluding them (e.g., `has_event_data` for override-path chains).
+
+### 6.4: Orphan Rows (decoded_events with no upstream fact_events)
+
+When Step 2.2 finds orphans:
+
+```sql
+-- Which dates have orphans?
+SELECT de.block_date, COUNT(*) as orphan_count
+FROM GOLD.EVM.DECODED_EVENTS de
+LEFT JOIN GOLD.EVM.FACT_EVENTS fe
+    ON de.transaction_hash = fe.transaction_hash
+    AND de.event_index = fe.event_index
+    AND de.artemis_chain_id = fe.artemis_chain_id
+    AND fe.block_date = de.block_date
+WHERE de.chain = '<chain>'
+    AND de.block_date >= CURRENT_DATE - 7
+    AND fe.transaction_hash IS NULL
+GROUP BY de.block_date
+ORDER BY de.block_date;
+```
+
+**Decision tree:**
+- Orphans cluster on 1-2 dates → fact_events was re-processed and those dates lost data, orphaning decoded_events. Fix: backfill fact_events, then re-run decoded_events with `fully_backfill_chains`.
+- Orphans spread across many dates → systemic issue. Check if fact_events had a schema change or full refresh.
+
+### 6.5: Duplicates
+
+When Step 4.2 finds duplicates:
+
+```sql
+-- Which dates have duplicates?
+WITH dupes AS (
+    SELECT block_date, transaction_hash, event_index, artemis_chain_id, COUNT(*) as cnt
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 30
+    GROUP BY 1, 2, 3, 4
+    HAVING COUNT(*) > 1
+)
+SELECT block_date, COUNT(*) as duplicate_pairs, SUM(cnt - 1) as excess_rows
+FROM dupes
+GROUP BY block_date
+ORDER BY block_date;
+```
+
+**Decision tree:**
+- Duplicates cluster on 1-2 dates → overlapping incremental windows during a backfill. Fix: re-run with `lookback_days` covering affected dates.
+- Duplicates spread across many dates → pred filter or unique_key issue. Investigate compiled SQL.
+
+---
+
+## Phase 7: Triage Summary
+
+**Generate this section ONLY when Phase 6 identified issues.** For each issue, produce a triage entry:
+
+```markdown
+### Issue: <one-line description>
+
+| Field | Value |
+|-------|-------|
+| **Severity** | CRITICAL / HIGH / LOW |
+| **Chain** | <chain> |
+| **Root Cause** | <diagnosis from Phase 6> |
+| **Impact** | <what downstream consumers see — decoded_events feeds token_transfers, so gaps cascade> |
+| **Fix Type** | Code change / Operational (dbt run) / Upstream (ingestion) |
+| **Fix Command** | `<exact command or code change needed>` |
+| **Downstream Impact** | <does token_transfers need re-run after this fix?> |
+| **Verification** | `<query to confirm the fix worked>` |
+```
+
+**Severity guide:**
+- **CRITICAL:** Data gap cascading to token_transfers (missing decoded events = missing token transfers)
+- **HIGH:** Data quality issue (duplicates, orphans, decode failures >1%)
+- **LOW:** Cosmetic or contained issues (orphans on old dates, minor decode failures)
+
+**Downstream cascade note:** Decoded events feeds token_transfers. Any gap or data issue in decoded_events will cascade downstream. When diagnosing, always note whether token_transfers also needs attention after the fix.
 
 ---
 
@@ -332,7 +546,22 @@ Save to: `nextgen_dbt/documentation/migration_validation_reports/decoded_events/
 - Duplicates: 0
 - Hash chain integrity: Verified
 
-## Metadata
+## Pipeline Health
 - Recency watermark: <timestamp>
 - Last synced: <timestamp>
+- Watermark vs freshness: OK / DIVERGENT / UPSTREAM STALE / STALE
+
+## Triage (if issues found)
+
+For each issue, include:
+
+| Field | Value |
+|-------|-------|
+| **Severity** | CRITICAL / HIGH / LOW |
+| **Root Cause** | <one-line diagnosis from Phase 6> |
+| **Impact** | <what downstream consumers see — decoded_events feeds token_transfers> |
+| **Fix Type** | Code change / Operational (dbt run) / Upstream (ingestion) |
+| **Fix Command** | `<exact command needed>` |
+| **Downstream Impact** | <does token_transfers also need re-run?> |
+| **Verification** | `<query to confirm the fix worked>` |
 ```
