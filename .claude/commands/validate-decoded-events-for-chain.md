@@ -603,7 +603,21 @@ FROM (
 ```
 
 **IMPORTANT:** All steps must run in the same session — temp tables are session-scoped.
-If your session drops between steps, the temp table is lost.
+If your session drops between steps, the temp table is lost. Snowflake UI can show
+"Something went wrong" on long-running queries while the query continues server-side —
+check Query History to confirm status before re-running.
+
+**Timing expectations (on 2XL/3XL):**
+- Option A (targeted): Minutes regardless of chain size (only touches duped rows)
+- Option B CTAS: ~3 min per 1B rows. Chains >20B rows can take 1+ hours.
+- INSERT back: ~25 min for 22B rows, proportional for smaller chains.
+- DELETE (full chain): seconds (metadata-only operation).
+
+**Concurrency:** Snowflake MVCC allows dedup on multiple chains in parallel worksheets
+safely. Reads see a consistent snapshot from before concurrent writes started.
+
+**After dedup:** Always check `GOLD.EVM.TOKEN_TRANSFERS` for cascaded dupes on the same
+chain. Decoded_events dupes can propagate downstream.
 
 After cleanup, re-run Step 4.2 to verify zero dupes. Then run a normal incremental
 to confirm the GROUP BY guard in `existing_decoded` prevents recurrence.

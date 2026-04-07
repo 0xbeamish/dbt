@@ -722,6 +722,15 @@ FROM (
 ```
 
 **IMPORTANT:** All steps must run in the same session — temp tables are session-scoped.
+If your session drops between steps, the temp table is lost. Snowflake UI can show
+"Something went wrong" on long-running queries while the query continues server-side —
+check Query History to confirm status before re-running.
+
+**Timing expectations (on 2XL/3XL):**
+- Option A (targeted): Minutes regardless of chain size (only touches duped rows)
+- Option B CTAS: ~3 min per 1B rows. Chains >20B rows can take 1+ hours.
+
+**Concurrency:** Snowflake MVCC allows dedup on multiple chains in parallel worksheets safely.
 
 **Decision tree:**
 - Upstream (decoded_events) has dupes → fix there first (see decoded_events validation skill 6.5), then re-run token_transfers.
