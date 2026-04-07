@@ -1,7 +1,7 @@
 # Decoded Events Validation: Sonic
 
 **Date:** 2026-04-06
-**Status:** PASS
+**Status:** WARN
 **Context:** Full-history dedup audit (#3623)
 
 ## Coverage
@@ -26,7 +26,7 @@
 
 ## Data Integrity
 - NULL critical columns: All clean (1.34M NULL-safe checked)
-- Duplicates: 8 pairs (8 excess rows) across 5 dates (2025-06-07 to 2026-02-02) — negligible on 1.015B rows
+- Duplicates: 8 pairs (8 excess rows) across 5 dates (2025-06-07 to 2026-02-02) — negligible on 1.015B rows but WARN for consistency
 - Hash chain integrity: Verified
 
 ## Metadata

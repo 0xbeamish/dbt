@@ -423,6 +423,11 @@ chains:
     +meta:
       domains:
         - crypto
+    # Multi-domain at directory level:
+    # +meta:
+    #   domains:
+    #     - crypto
+    #     - equities
     ethereum:
       ...
 ```

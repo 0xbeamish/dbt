@@ -1,7 +1,7 @@
 # Decoded Events Validation: Unichain
 
 **Date:** 2026-04-06
-**Status:** PASS
+**Status:** WARN
 **Context:** Full-history dedup audit (#3623)
 
 ## Coverage
@@ -25,7 +25,7 @@
 
 ## Data Integrity
 - NULL critical columns: All clean (651K NULL-safe checked)
-- Duplicates: 14 pairs (14 excess rows) across 6 dates (2025-12-19 to 2026-02-08) — negligible on 383M rows
+- Duplicates: 14 pairs (14 excess rows) across 6 dates (2025-12-19 to 2026-02-08) — negligible on 383M rows but WARN for consistency
 - Hash chain integrity: Verified
 
 ## Metadata

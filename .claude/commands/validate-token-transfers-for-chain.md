@@ -667,7 +667,7 @@ INNER JOIN _<chain>_tt_dupe_keys k
 WHERE d.chain = '<chain>'
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY d.transaction_hash, d.event_index, d.artemis_chain_id
-    ORDER BY d.block_date DESC
+    ORDER BY d.ingested_at DESC
 ) = 1;
 
 -- Step 3: Delete ONLY the duped rows (both copies)
@@ -703,12 +703,22 @@ FROM GOLD.EVM.TOKEN_TRANSFERS
 WHERE chain = '<chain>'
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY transaction_hash, event_index, artemis_chain_id
-    ORDER BY block_date DESC
+    ORDER BY ingested_at DESC
 ) = 1;
 
 DELETE FROM GOLD.EVM.TOKEN_TRANSFERS WHERE chain = '<chain>';
 
 INSERT INTO GOLD.EVM.TOKEN_TRANSFERS SELECT * FROM _<chain>_tt_deduped;
+
+-- Step 4: Verify
+SELECT COUNT(*) as remaining_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
 ```
 
 **IMPORTANT:** All steps must run in the same session — temp tables are session-scoped.

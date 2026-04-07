@@ -41,7 +41,7 @@
 | **Root Cause** | Self-reinforcing dupe fan-out via existing_decoded LEFT JOIN. 195 dates affected spanning 4.5 years |
 | **Impact** | 915 excess rows across 195 dates. Cascades to token_transfers if dupe rows match transfer events |
 | **Fix Type** | Operational (Snowflake dedup) |
-| **Fix Command** | CTAS dedup → DELETE → INSERT on NEXTGEN_EVM_3XL |
+| **Fix Command** | Targeted dedup (Option A) on NEXTGEN_EVM_2XL |
 | **Downstream Impact** | Re-validate token_transfers after dedup |
 | **Verification** | Re-run Phase 4.2 full-history dupe check, expect 0 |
 
