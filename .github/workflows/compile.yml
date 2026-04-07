@@ -131,7 +131,7 @@ jobs:
     steps:
       - name: Generate a Github App token
         id: generate_token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
           private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
@@ -201,9 +201,18 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     steps:
+      - name: Generate CI Bot token
+        id: ci-bot-token
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+        with:
+          app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
+          private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
+          repositories: gokustats-back-end
+          owner: ${{ github.repository_owner }}
+
       - name: Trigger gokustats-back-end data workflow
         env:
-          GH_TOKEN: ${{ secrets.GOKUSTATS_REPO_PAT }}
+          GH_TOKEN: ${{ steps.ci-bot-token.outputs.token }}
           HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           PR_NUM=$(echo "$HEAD_COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
@@ -228,7 +237,7 @@ jobs:
 
       - name: Generate a Github App token
         id: generate_token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
           private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
