@@ -6,7 +6,16 @@ This file provides guidance to Claude Code when working with the Artemis dbt rep
 
 **These rules must NEVER be violated:**
 
-- **NEVER run `dbt run` or `dbt build` with `--target prod`** - Only recommend production write commands for manual user execution. `dbt test --target prod` and `dbt compile --target prod` are safe (read-only) and permitted.
+- **Production target safety** — follow this table for `--target prod` operations:
+
+  | Command | Safe? | Why |
+  |---------|-------|-----|
+  | `dbt compile --target prod` | **Yes** | Read-only, generates SQL only |
+  | `dbt test --target prod` | **Yes** | Read-only queries |
+  | `dbt run --target prod` (views) | **Yes** | Views are metadata-only, no data movement |
+  | `dbt run --target prod` (tables/incremental) | **No — ask first** | Writes data to production, can be expensive and hard to reverse |
+  | `dbt build --target prod` | **No — ask first** | Combines run + test; may include table/incremental models |
+  | `dbt run --target prod --full-refresh` | **No — ask first** | Drops and recreates tables, irreversible |
 - **NEVER use relative paths in models** - Always use `{{ ref('model_name') }}` or `{{ source('source_name', 'table_name') }}`
 - **NEVER execute DROP or CREATE statements in Snowflake** - These DDL operations should only be performed by dbt or manually by the user. This includes `DROP TABLE`, `DROP VIEW`, `DROP SCHEMA`, `CREATE TABLE`, `CREATE VIEW`, `CREATE SCHEMA`, and all variants.
 - **NEVER put SQL comments (`--`) inside Jinja `{{ config() }}` blocks** - dbt parses these as Python function calls where `--` is invalid syntax. Use Jinja comments (`{# ... #}`) outside the config block instead.

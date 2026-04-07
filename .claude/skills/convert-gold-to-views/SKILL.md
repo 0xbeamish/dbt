@@ -165,45 +165,13 @@ post_hook=["{{ set_clustering_key(['block_date']) }}"],
 
 Only the `post_hook` line is added. Everything else is unchanged.
 
-## Step 4: Update schema.yml for VW Models
+## Step 4: Append Production SQL (Clustering)
 
-For each VW model created, add an entry to the chain's gold `schema.yml` file (same directory as the VW model).
+Write clustering registration SQL to a **per-chain file**: `nextgen_dbt/documentation/gold_view_migration/clustering/<chain>_clusters.sql`.
 
-Add under the `models:` list:
+Create the `clustering/` directory if it doesn't exist. Use one file per chain to avoid merge conflicts when multiple chains are migrated concurrently.
 
-```yaml
-  - name: gold_<chain>_<type>_vw
-    description: "Shadow view for <chain> <type> — validates Gold-to-view migration (selects from <parent_layer>)"
-    config:
-      materialized: view
-      database: GOLD
-      schema: <CHAIN_UPPER>
-```
-
-No tests on VW models during the shadow period — they'll inherit tests when they replace the table models at cutover.
-
-## Step 5: Append Production SQL (Clustering)
-
-Append clustering registration SQL to `nextgen_dbt/documentation/gold_view_migration/production_sql_clusters.sql`.
-
-If the file doesn't exist yet, create it with this header:
-
-```sql
--- ============================================================
--- GOLD VIEW MIGRATION: Clustering Registration
--- ============================================================
--- Run the ALTER TABLE statements BEFORE deploying views
--- to ensure clustering is in place for day-1 performance.
---
--- After clustering converges (check with SYSTEM$CLUSTERING_INFORMATION),
--- merge the PR and run dbt to deploy the shadow views.
---
--- IMPORTANT: These statements only REGISTER clustering keys.
--- No tables are dropped. No Gold tables are modified.
--- ============================================================
-```
-
-Then append a per-chain section:
+File content:
 
 ```sql
 
@@ -227,7 +195,17 @@ Where:
 
 **Only include ALTER TABLE CLUSTER BY statements. No DROP TABLE. No modifications to existing Gold tables.**
 
-## Step 6: Compile and Verify
+**Print the clustering SQL to the user** so they can review and run it immediately:
+
+> The following SQL needs to be run in Snowflake to register clustering on parent tables:
+> ```sql
+> ALTER TABLE <DATABASE>.<CHAIN_UPPER>.FACT_EVENTS CLUSTER BY (block_date);
+> ALTER TABLE <DATABASE>.<CHAIN_UPPER>.FACT_BLOCKS CLUSTER BY (block_date);
+> ...
+> ```
+> These have been written to `gold_view_migration/clustering/<chain>_clusters.sql`.
+
+## Step 5: Compile and Verify
 
 Compile **both** the new VW models and the modified parent models:
 
@@ -246,6 +224,26 @@ Check compiled output in `target/compiled/`:
 5. **Existing Gold models are completely unchanged** — compile one to verify
 
 If the chain has fewer than 4 fact types (e.g., no traces), adjust the compile command accordingly. Check `evm_chains_config()` for the chain's `available_facts`.
+
+## Step 6: Deploy Shadow Views
+
+After compilation passes, deploy the VW views to Snowflake so they can be validated:
+
+```bash
+cd ~/dbt/nextgen_dbt && source syncenv
+dbt run -s gold_<chain>_events_vw gold_<chain>_blocks_vw gold_<chain>_transactions_vw gold_<chain>_traces_vw --target prod
+```
+
+Adjust the model list for the chain's available fact types.
+
+**This creates views only** — no compute, no data movement. Views are instant to create and cost nothing.
+
+After deployment, print a summary for the user:
+
+> **Shadow views deployed.** Next steps:
+> 1. Run the clustering SQL above in Snowflake (if not already done)
+> 2. Wait for clustering to converge (1-4 hours, check with `SYSTEM$CLUSTERING_INFORMATION`)
+> 3. Run `/validate-gold-view-migration <chain>` to validate before cutover
 
 ## Common Mistakes
 

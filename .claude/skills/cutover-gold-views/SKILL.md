@@ -9,9 +9,9 @@ argument-hint: "<chain_name> (e.g., ethereum, arbitrum, linea)"
 Replace materialized Gold table models with their view equivalents and clean up shadow `_vw` models. This is the final step after shadow views have been validated.
 
 **Run this ONLY after:**
-- Shadow `_vw` models deployed and validated (via `/convert-gold-to-views`)
+- Shadow `_vw` models deployed and validated (via `/validate-gold-view-migration <chain>`)
 - Parent table clustering converged (`average_depth < 5`)
-- Queries against VW models confirmed equivalent to table queries
+- Validation report generated with PASS status
 
 ## How the UNION ALL References Work
 
@@ -96,7 +96,9 @@ Changes:
 
 ## Step 3: Update schema.yml
 
-For each Gold model's schema.yml entry, update the config to reflect view materialization:
+For each Gold model's schema.yml entry:
+
+**Update config** — remove incremental-specific keys, set view materialization:
 
 **Remove** from config:
 - `unique_key`
@@ -121,62 +123,11 @@ For each Gold model's schema.yml entry, update the config to reflect view materi
       schema: <CHAIN_UPPER>
 ```
 
-## Step 4: Migrate Tests from Gold to Upstream Parent
+**Strip all tests** from Gold entries — `columns:` tests, `data_tests:`, everything. Views would full-scan the underlying table on every test run, which is expensive and redundant. Tests belong on the materialized parent (Bronze or Silver).
 
-Views don't need their own data tests — the underlying table is the source of truth. Move tests from the Gold model's schema.yml to the parent (Bronze or Silver) model's schema.yml.
+After stripping, verify parent models already have equivalent test coverage. Flag any gaps but don't auto-migrate — the parent schema.yml should be reviewed manually.
 
-### Process
-
-1. Read the Gold model's schema.yml entry. Identify all tests (under `columns:` or `data_tests:`).
-2. Read the parent model's schema.yml entry. Check which tests already exist there.
-3. **Copy missing tests** from Gold to parent. Adjust column names if Bronze/Silver uses different names (e.g., `tx_hash` in Bronze vs `transaction_hash` in Gold — but after `gold_columns` projection, names should match).
-4. **Remove tests** from the Gold model's schema.yml entry (the view version doesn't need them).
-5. Verify test parity: `dbt test --select <parent_model>` should pass with the migrated tests.
-
-### What to Migrate
-
-| Test Type | Action |
-|-----------|--------|
-| `unique` / `not_null` on columns | Move to parent — these validate source data integrity |
-| `unique_combination_of_columns` | Move to parent — validates grain at the source |
-| `accepted_values` | Move to parent — validates data quality at source |
-| `relationships` (foreign key) | Move to parent — validates referential integrity |
-| `legacy_comparison` tagged tests | **Remove** — these compare Gold table to legacy; not applicable to views |
-
-### Example
-
-**Before** (Gold schema.yml):
-```yaml
-  - name: gold_ethereum_events
-    columns:
-      - name: transaction_hash
-        tests:
-          - not_null
-      - name: block_date
-        tests:
-          - not_null
-    data_tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, event_index]
-```
-
-**After** (parent Bronze schema.yml gets the tests, Gold entry stripped):
-```yaml
-  # In bronze schema.yml — tests added here
-  - name: bronze_ethereum_events
-    columns:
-      - name: transaction_hash
-        tests:
-          - not_null
-      - name: block_date
-        tests:
-          - not_null
-    data_tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, event_index]
-```
-
-## Step 5: Delete Shadow VW Models
+## Step 4: Delete Shadow VW Models
 
 Remove the shadow `_vw` files — they're no longer needed since the main Gold models are now views:
 
@@ -184,30 +135,23 @@ Remove the shadow `_vw` files — they're no longer needed since the main Gold m
 rm nextgen_dbt/models/chains/evm/<chain>/*/gold/gold_<chain>_*_vw.sql
 ```
 
-Also remove their schema.yml entries (added by `/convert-gold-to-views`).
-
-## Step 6: Append DROP TABLE SQL
-
-Append to `nextgen_dbt/documentation/gold_view_migration/production_sql_drop_tables.sql`.
-
-If the file doesn't exist yet, create it with this header:
+**Orphan VW views in Snowflake:** The `_vw` views (`GOLD.<CHAIN>.FACT_EVENTS_VW`, etc.) will persist in Snowflake after the files are deleted — dbt no longer manages them. Add DROP VIEW statements to the production SQL drop file alongside the DROP TABLE statements:
 
 ```sql
--- ============================================================
--- GOLD VIEW MIGRATION: Drop Old Gold Tables
--- ============================================================
--- Run AFTER cutover PR is merged and dbt has deployed views.
---
--- dbt should handle the materialization switch (DROP TABLE + CREATE VIEW)
--- automatically when it detects the model changed from incremental to view.
--- These statements are provided as FALLBACK to reclaim storage if tables
--- persist after dbt deploy.
---
--- ONLY run after confirming views are live and working.
--- ============================================================
+-- Clean up orphan shadow views
+DROP VIEW IF EXISTS GOLD.<CHAIN_UPPER>.FACT_EVENTS_VW;
+DROP VIEW IF EXISTS GOLD.<CHAIN_UPPER>.FACT_BLOCKS_VW;
+DROP VIEW IF EXISTS GOLD.<CHAIN_UPPER>.FACT_TRANSACTIONS_VW;
+DROP VIEW IF EXISTS GOLD.<CHAIN_UPPER>.FACT_TRACES_VW;
 ```
 
-Append per-chain:
+## Step 5: Append DROP TABLE SQL
+
+Write to a **per-chain file**: `nextgen_dbt/documentation/gold_view_migration/cleanup/<chain>_cleanup.sql`.
+
+Create the `cleanup/` directory if it doesn't exist. Per-chain files avoid merge conflicts when multiple chains are cut over concurrently.
+
+File content:
 
 ```sql
 
@@ -220,7 +164,7 @@ DROP TABLE IF EXISTS GOLD.<CHAIN_UPPER>.FACT_TRACES;
 
 Only include fact types that exist for the chain (check `evm_chains_config()` `available_facts`).
 
-## Step 7: Compile and Verify
+## Step 6: Compile and Verify
 
 ```bash
 cd ~/dbt/nextgen_dbt && source syncenv
@@ -233,12 +177,18 @@ Verify:
 3. Compile the unified model to confirm UNION ALL resolves: `dbt compile -s fact_evm_events`
 4. The UNION ALL branch for this chain references the same model name as before
 
+## Dagster Pipeline Note
+
+After cutover, Gold models are views — they no longer need incremental runs. Dagster jobs that trigger `dbt run` on Gold per-chain models will still work (dbt refreshes the view definition, which is a no-op), but the compute is wasted. Consider removing cut-over chains from Gold-layer Dagster jobs, or note that the runs will be trivially fast (~0s per view).
+
+The parent Bronze/Silver models still need their regular incremental runs — those are unchanged.
+
 ## Common Mistakes
 
 | Mistake | Fix |
 |---------|-----|
 | Changing the alias to include `_vw` | Alias must stay `fact_<type>` (no suffix) so the Snowflake object name is unchanged |
 | Forgetting to delete `_vw` shadow models | They'll cause duplicate views in Snowflake if left behind |
-| Not removing `_vw` entries from schema.yml | Orphan schema entries cause dbt warnings |
+| Leaving tests on Gold view entries | Views full-scan underlying table — strip all tests, verify parent has coverage |
 | Running DROP TABLE before dbt deploy | dbt needs the table to exist so it can drop it during view creation |
 | Modifying `evm_chains_config` model_ref | Not needed — the filename didn't change, so the ref resolves the same way |
