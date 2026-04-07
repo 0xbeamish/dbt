@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["block_number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_BASE_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BASE_SMALL', 'NEXTGEN_BASE_XL')],
     database="BRONZE",
@@ -19,7 +18,6 @@
 -- Standardized Bronze schema: no NULL-padding, additional_chain_metadata for chain-specific fields
 -- Base (OP Stack L2): has blob fields (EIP-4844), beacon fields, and withdrawals
 -- Dropped: network (always 'mainnet' — redundant with chain metadata)
-
 
 with raw_blocks as (
     select * from {{ ref("raw_base_blocks") }}
@@ -97,8 +95,5 @@ select
             coalesce(rb.blob_gas_used::varchar, ''),
             coalesce(rb.excess_blob_gas::varchar, '')
         )) as source_row_hash
--- Reference: flipside/raw/raw_base_blocks.sql
 from raw_blocks rb
 cross join chain_assignment c
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

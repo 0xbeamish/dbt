@@ -5,8 +5,8 @@ models:
     description: "Raw layer incremental table over Flipside fact_traces for Gnosis Chain with explicit type enforcement"
     config:
       materialized: incremental
-      unique_key: ["tx_hash", "trace_index"]
-      incremental_strategy: merge
+      unique_key: block_timestamp::date
+      incremental_strategy: delete+insert
       database: RAW
       schema: GNOSIS
     columns:
@@ -99,8 +99,8 @@ models:
     description: "Raw layer incremental table over Flipside fact_blocks for Gnosis Chain with explicit type enforcement"
     config:
       materialized: incremental
-      unique_key: ["block_number"]
-      incremental_strategy: merge
+      unique_key: block_timestamp::date
+      incremental_strategy: delete+insert
       database: RAW
       schema: GNOSIS
     # NOTE: Legacy comparison tests are on Gold layer (gold_gnosis_blocks)
@@ -207,8 +207,8 @@ models:
     description: "Raw layer incremental table over Flipside fact_transactions for Gnosis Chain with explicit type enforcement"
     config:
       materialized: incremental
-      unique_key: ["tx_hash"]
-      incremental_strategy: merge
+      unique_key: block_timestamp::date
+      incremental_strategy: delete+insert
       database: RAW
       schema: GNOSIS
     columns:
@@ -301,8 +301,8 @@ models:
     description: "Raw layer incremental table over Flipside fact_event_logs for Gnosis Chain with explicit type enforcement"
     config:
       materialized: incremental
-      unique_key: ["tx_hash", "event_index"]
-      incremental_strategy: merge
+      unique_key: block_timestamp::date
+      incremental_strategy: delete+insert
       database: RAW
       schema: GNOSIS
     columns:

@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["transaction_hash", "trace_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ZKSYNC_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_MEDIUM', 'NEXTGEN_ZKSYNC_2XL')],
     database="BRONZE",
@@ -22,7 +21,6 @@
 -- ZkSync differences from Kaia:
 --   - No TX_FROM/TX_FROM_HEX, TX_TO/TX_TO_HEX in source — NULL-padded
 --   - No REVERT_REASON in source — NULL-padded
-
 
 with raw_traces as (
     select * from {{ ref("raw_zksync_traces") }}
@@ -142,9 +140,7 @@ traces_with_index as (
     from traces_with_hash
 )
 
--- Reference: dune/raw/raw_zksync_traces.sql
 -- Timestamp filter applied on source (raw_traces CTE) for performance
--- Hash-based filter below handles change detection
 select
     block_number,
     block_timestamp,
@@ -182,5 +178,3 @@ select
     updated_at,
     source_row_hash
 from traces_with_index
-where {{ build_hash_based_filter(['transaction_hash', 'trace_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

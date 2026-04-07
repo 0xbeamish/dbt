@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     snowflake_warehouse='NEXTGEN_GNOSIS_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_GNOSIS_SMALL', 'NEXTGEN_GNOSIS_XL')],
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["block_number", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     database="BRONZE",
     schema="GNOSIS",
@@ -99,10 +98,5 @@ select
         coalesce(rb.blob_gas_used::varchar, ''),
         coalesce(rb.excess_blob_gas::varchar, '')
     )) as source_row_hash
--- Reference: flipside/raw/raw_gnosis_blocks.sql
--- Date-based incremental filter applied on source (raw_blocks CTE) for performance
--- Hash-based filter below handles change detection
 from raw_blocks rb
 cross join chain_assignment c
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["block_number", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TEMPO_SMALL', 'NEXTGEN_TEMPO_XL')],
@@ -30,4 +29,3 @@ with bronze_blocks as (
 select
     {{ gold_columns('evm', 'blocks') }}
 from bronze_blocks
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}

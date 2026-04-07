@@ -3,13 +3,12 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["transaction_hash", "trace_index"],
+    unique_key="block_date",
     full_refresh=var("allow_full_refresh_chains", false),
-    incremental_strategy="merge",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_SONIC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
@@ -29,7 +28,6 @@
 --   identifier: Mapped from trace_address in Bronze
 --   origin_function_signature: Always NULL (Dune doesn't provide) - SCHEMA ALIGNMENT ONLY
 
-
 with bronze_traces as (
     -- Reference: dune/bronze/bronze_sonic_traces.sql
     select * from {{ ref("bronze_sonic_traces") }}
@@ -43,5 +41,3 @@ with bronze_traces as (
 select
     {{ gold_columns('evm', 'traces') }}
 from bronze_traces
-where {{ build_hash_based_filter(['transaction_hash', 'trace_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

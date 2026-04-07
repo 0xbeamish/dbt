@@ -1,0 +1,14 @@
+-- ============================================================
+-- GOLD VIEW MIGRATION: Clustering Registration
+-- ============================================================
+-- Run the ALTER TABLE statements BEFORE deploying views
+-- to ensure clustering is in place for day-1 performance.
+--
+-- After clustering converges (check with SYSTEM$CLUSTERING_INFORMATION),
+-- merge the PR and run dbt to deploy the shadow views.
+--
+-- IMPORTANT: These statements only REGISTER clustering keys.
+-- No tables are dropped. No Gold tables are modified.
+-- ============================================================
+
+-- Chains will be appended below by /convert-gold-to-views skill runs.

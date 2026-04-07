@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["TX_HASH_HEX", "INDEX"],
-    incremental_strategy="merge",
+    unique_key="BLOCK_DATE",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'BLOCK_DATE')
     ],
-    merge_exclude_columns=["TX_HASH_HEX", "INDEX", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     snowflake_warehouse='NEXTGEN_SONIC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
@@ -22,7 +21,6 @@
 -- Incremental: Uses get_lookback_days() for consistent date filtering
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
-
 
 -- Column order matches Dune logs table
 -- Explicit type casting to enforce schema contract from Dune

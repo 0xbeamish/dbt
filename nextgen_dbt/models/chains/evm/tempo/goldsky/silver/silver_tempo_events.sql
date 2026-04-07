@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TEMPO_SMALL', 'NEXTGEN_TEMPO_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -22,7 +21,6 @@
 --
 -- TIP-20 decoded event data arrives pre-packed as additional_chain_metadata from Bronze tip20 model
 -- Silver attaches via COALESCE (tip20 takes precedence over base event metadata)
-
 
 with bronze_events as (
     -- Reference: goldsky/bronze/bronze_tempo_events.sql
@@ -104,12 +102,10 @@ events_enriched as (
     left join bronze_transactions t
         on e.transaction_hash = t.transaction_hash
         and e.block_number = t.block_number
-    -- TIP-20 join is 1:1: bronze_tip20_transfers has unique_key=[transaction_hash, event_index]
+    -- TIP-20 join is 1:1: bronze_tip20_transfers has unique_key="block_date"
     left join bronze_tip20_transfers tip20
         on e.transaction_hash = tip20.transaction_hash
         and e.event_index = tip20.event_index
 )
 
 select * from events_enriched
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

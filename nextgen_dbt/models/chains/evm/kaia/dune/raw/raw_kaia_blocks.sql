@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key=["NUMBER"],
-    incremental_strategy="merge",
+    unique_key="DATE",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'DATE')],
-    merge_exclude_columns=["NUMBER", "ingested_at"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -20,7 +19,6 @@
 -- Incremental: Uses get_lookback_days() for consistent date filtering
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
-
 
 -- Column order matches Dune blocks table
 -- Explicit type casting to enforce schema contract from Dune

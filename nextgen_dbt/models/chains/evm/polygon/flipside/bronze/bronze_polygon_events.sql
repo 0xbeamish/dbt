@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_POLYGON_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_POLYGON_MEDIUM', 'NEXTGEN_POLYGON_2XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -17,7 +16,6 @@
 
 -- Bronze layer: Flipside-specific normalization for Polygon events
 -- Inline approach: all logic visible, easy to copy for other chains
-
 
 with raw_events as (
     select * from {{ ref("raw_polygon_events") }}
@@ -85,8 +83,5 @@ select
         coalesce(e.topic_3, ''),
         coalesce(e.data, '')
     )) as source_row_hash
--- Reference: flipside/raw/raw_polygon_events.sql
 from raw_events e
 cross join chain_assignment c
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_KAIA_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_KAIA_SMALL', 'NEXTGEN_KAIA_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -20,7 +19,6 @@
 -- Dune provides VALUE_BINARY as hex string for precise value conversion
 -- Kaia-specific: fee_payer (delegated fee payer), priority_fee_per_gas → additional_chain_metadata
 -- Kaia tx_type: Klaytn-specific string types (TxTypeLegacyTransaction, etc.) → numeric
-
 
 with raw_transactions as (
     select * from {{ ref("raw_kaia_transactions") }}
@@ -188,4 +186,3 @@ select
     )) as source_row_hash
 from converted_values rt  -- aliased 'rt' to keep all existing column references unchanged
 cross join chain_assignment c
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

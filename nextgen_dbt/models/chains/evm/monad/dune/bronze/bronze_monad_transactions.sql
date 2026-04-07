@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_MONAD_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_MONAD_SMALL', 'NEXTGEN_MONAD_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -20,7 +19,6 @@
 -- Dune provides VALUE_BINARY as hex string for precise value conversion
 -- Monad-specific: authorization_list → eip7702_delegation_data domain
 -- Monad is an L1 chain (Dune includes L1 settlement columns in common schema, but they are always NULL)
-
 
 with raw_transactions as (
     select * from {{ ref("raw_monad_transactions") }}
@@ -193,4 +191,3 @@ select
     )) as source_row_hash
 from converted_values rt  -- aliased 'rt' to keep all existing column references unchanged
 cross join chain_assignment c
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

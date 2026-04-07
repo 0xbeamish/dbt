@@ -5,8 +5,8 @@ models:
     description: "Gold layer for BASE blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [block_number]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: BASE
     tests:
@@ -109,8 +109,8 @@ models:
     description: "Gold layer for BASE transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: BASE
     tests:
@@ -124,7 +124,7 @@ models:
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
           legacy_table: fact_base_transactions_v2
-          unique_key: [transaction_hash]
+          unique_key: block_date
           include_columns: [transaction_hash, from_address, tx_fee, block_timestamp]
           column_mappings:
             transaction_hash: tx_hash
@@ -223,8 +223,8 @@ models:
     description: "Gold layer for BASE events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, event_index]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: BASE
     tests:
@@ -239,7 +239,7 @@ models:
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
           legacy_table: fact_base_events
-          unique_key: [transaction_hash, event_index]
+          unique_key: block_date
           include_columns: [contract_address, topics, topic_0, data, block_timestamp]
           column_mappings:
             topic_0: topic_zero
@@ -345,8 +345,8 @@ models:
     description: "Gold layer for BASE traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, trace_index]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: GOLD
       schema: BASE
     tests:

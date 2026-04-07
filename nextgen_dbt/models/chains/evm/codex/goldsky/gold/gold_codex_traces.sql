@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["transaction_hash", "trace_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_CODEX_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CODEX_SMALL', 'NEXTGEN_CODEX_XL')],
@@ -18,7 +17,6 @@
 
 -- Gold layer: Production-grade traces (incremental, from Silver)
 -- Column schema: gold_columns('evm', 'traces')
-
 
 with silver_traces as (
     -- Reference: goldsky/silver/silver_codex_traces.sql
@@ -34,5 +32,3 @@ with silver_traces as (
 select
     {{ gold_columns('evm', 'traces') }}
 from silver_traces
-where {{ build_hash_based_filter(['transaction_hash', 'trace_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

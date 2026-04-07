@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_UNICHAIN_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_UNICHAIN_MEDIUM', 'NEXTGEN_UNICHAIN_2XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -17,7 +16,6 @@
 
 -- Bronze layer: Goldsky-specific normalization for Unichain events
 -- Goldsky provides topics as comma-separated string, need to parse into array
-
 
 with raw_events as (
     select * from {{ ref("raw_unichain_events") }}
@@ -81,4 +79,3 @@ cross join chain_assignment c
 )
 
 select * from events_with_hash
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}

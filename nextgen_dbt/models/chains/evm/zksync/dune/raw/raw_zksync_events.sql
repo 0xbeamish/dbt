@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["TX_HASH_HEX", "INDEX"],
-    incremental_strategy="merge",
+    unique_key="BLOCK_DATE",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'BLOCK_DATE')
     ],
-    merge_exclude_columns=["TX_HASH_HEX", "INDEX", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ZKSYNC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_SMALL', 'NEXTGEN_ZKSYNC_XL')],
     database="RAW",
@@ -22,7 +21,6 @@
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 -- NOTE: ZkSync logs have 27 cols vs Kaia's 25 — extra L1_BATCH_NUMBER, L1_BATCH_TX_INDEX
-
 
 -- Column order matches Dune logs table
 -- Explicit type casting to enforce schema contract from Dune

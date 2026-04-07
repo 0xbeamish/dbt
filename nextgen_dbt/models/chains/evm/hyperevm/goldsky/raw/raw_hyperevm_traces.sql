@@ -3,8 +3,8 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["trace_id"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
@@ -24,7 +24,6 @@
 -- - No renames: Keep original field names from source
 -- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
-
 
 -- Column order matches Goldsky parquet structure
 -- Extract from parquet_raw JSON column and cast to appropriate types

@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_epoch_reward_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -26,12 +25,8 @@
 -- - origin_function_signature = NULL (no originating transaction)
 -- - tx_succeeded = NULL (no originating transaction)
 
-
 with raw_epoch_rewards as (
     select * from {{ ref("raw_celo_epoch_reward_events") }}
-    {% if is_incremental() %}
-        where block_number not in (select distinct block_number from {{ this }})
-    {% endif %}
 ),
 
 bronze_blocks as (
@@ -39,6 +34,7 @@ bronze_blocks as (
         block_number,
         block_timestamp
     from {{ ref("bronze_celo_blocks") }}
+    where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
 chain_assignment as (
@@ -93,4 +89,3 @@ from raw_epoch_rewards re
 inner join bronze_blocks b
     on re.block_number = b.block_number
 cross join chain_assignment c
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}

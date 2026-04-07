@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["block_number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_MONAD_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_MONAD_SMALL', 'NEXTGEN_MONAD_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -19,7 +18,6 @@
 -- No NULL-padding: Only columns that exist in RAW are output
 -- Dune NONCE_HEX is hex string with 0x prefix - converted to number via hex format pattern
 -- Monad L1 blocks include EIP-4844 blob fields and parent_beacon_block_root from Dune
-
 
 with raw_blocks as (
     select * from {{ ref("raw_monad_blocks") }}
@@ -117,4 +115,3 @@ select
     )) as source_row_hash
 from raw_blocks rb
 cross join chain_assignment c
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}

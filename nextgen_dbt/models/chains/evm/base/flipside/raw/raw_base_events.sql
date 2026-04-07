@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["tx_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_timestamp')
     ],
-    merge_exclude_columns=["tx_hash", "event_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_BASE_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BASE_MEDIUM', 'NEXTGEN_BASE_2XL')],
     database="RAW",
@@ -21,7 +20,6 @@
 -- Incremental: Uses get_lookback_days() for consistent date filtering
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
-
 
 -- Column order matches Flipside fact_event_logs schema
 -- Explicit type casting to enforce schema contract from Flipside

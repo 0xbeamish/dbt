@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["transaction_hash", "trace_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_MONAD_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_MONAD_SMALL', 'NEXTGEN_MONAD_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -18,7 +17,6 @@
 -- Bronze layer: Normalize raw traces + address normalization + row hashing
 -- Schema alignment: Map Dune columns to standardized schema
 -- Transformations: LOWER(), CONVERT_TIMEZONE(), value conversions, trace_index computation
-
 
 with raw_traces as (
     select * from {{ ref("raw_monad_traces") }}
@@ -143,9 +141,7 @@ traces_with_index as (
     from traces_with_hash
 )
 
--- Reference: dune/raw/raw_monad_traces.sql
 -- Timestamp filter applied on source (raw_traces CTE) for performance
--- Hash-based filter below handles change detection
 select
     block_number,
     block_timestamp,
@@ -183,5 +179,3 @@ select
     updated_at,
     source_row_hash
 from traces_with_index
-where {{ build_hash_based_filter(['transaction_hash', 'trace_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

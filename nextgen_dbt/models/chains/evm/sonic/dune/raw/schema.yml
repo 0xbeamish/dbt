@@ -5,8 +5,8 @@ models:
     description: "Raw layer incremental table over Dune blocks - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. Sonic has 4 extra columns vs Kaia: BLOB_GAS_USED, EXCESS_BLOB_GAS, PARENT_BEACON_BLOCK_ROOT, PARENT_BEACON_BLOCK_ROOT_HEX."
     config:
       materialized: incremental
-      unique_key: ["NUMBER"]
-      incremental_strategy: merge
+      unique_key: DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: SONIC
     columns:
@@ -102,8 +102,8 @@ models:
     description: "Raw layer incremental table over Dune transactions - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. Sonic does NOT have Kaia's fee_payer/fee_payer_hex columns."
     config:
       materialized: incremental
-      unique_key: ["HASH_HEX"]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: RAW
       schema: SONIC
     columns:
@@ -202,8 +202,8 @@ models:
     description: "Raw layer incremental table over Dune logs (events) with explicit type enforcement. Preserves Dune column names AS-IS (uppercase). All renames happen in BRONZE layer. Identical schema to Kaia logs."
     config:
       materialized: incremental
-      unique_key: ["TX_HASH_HEX", "INDEX"]
-      incremental_strategy: merge
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: SONIC
     columns:
@@ -293,8 +293,8 @@ models:
     description: "Raw layer incremental table over Dune traces - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. Identical schema to Kaia traces."
     config:
       materialized: incremental
-      unique_key: ["TX_HASH_HEX", "TRACE_ADDRESS"]
-      incremental_strategy: merge
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: SONIC
     columns:

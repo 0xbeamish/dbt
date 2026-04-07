@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_missing_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_HYPEREVM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_HYPEREVM_SMALL', 'NEXTGEN_HYPEREVM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -19,7 +18,6 @@
 -- Schema-aligned with bronze_hyperevm_events for seamless UNION in Silver
 -- Missing data is static (133K rows) - use incremental to load once and skip on subsequent runs
 -- Only included on full refresh in Silver layer
-
 
 with raw_missing as (
     select * from {{ ref("raw_hyperevm_missing_events") }}
@@ -87,5 +85,3 @@ select
     )) as source_row_hash
 from raw_missing re
 cross join chain_assignment c
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

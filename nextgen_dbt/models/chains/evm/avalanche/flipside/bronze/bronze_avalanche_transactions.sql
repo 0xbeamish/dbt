@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_AVALANCHE_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_AVALANCHE_SMALL', 'NEXTGEN_AVALANCHE_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -18,7 +17,6 @@
 -- Bronze layer: Provider normalization (Flipside) + address normalization + row hashing
 -- No NULL-padding: Only columns that exist in RAW are output
 -- Avalanche RAW does NOT have: blob fields, authorization_list, L1 fields
-
 
 with raw_transactions as (
     select * from {{ ref("raw_avalanche_transactions") }}
@@ -100,5 +98,3 @@ select
     )) as source_row_hash
 from raw_transactions
 cross join chain_assignment c
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

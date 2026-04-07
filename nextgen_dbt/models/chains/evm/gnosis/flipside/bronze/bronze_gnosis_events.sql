@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     snowflake_warehouse='NEXTGEN_GNOSIS_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_GNOSIS_SMALL', 'NEXTGEN_GNOSIS_XL')],
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     database="BRONZE",
     schema="GNOSIS",
@@ -18,7 +17,6 @@
 
 -- Bronze layer: Flipside-specific normalization for Gnosis events
 -- Inline approach: all logic visible, easy to copy for other chains
-
 
 with raw_events as (
     select * from {{ ref("raw_gnosis_events") }}
@@ -116,10 +114,6 @@ select
         coalesce(e.topic_3, ''),
         coalesce(e.data, '')
     )) as source_row_hash
--- Reference: flipside/raw/raw_gnosis_events.sql
 -- Date-based incremental filter applied on source (raw_events CTE) for performance (works with timestamp columns)
--- Hash-based filter below handles change detection
 from raw_events e
 cross join chain_assignment c
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

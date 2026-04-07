@@ -5,9 +5,8 @@ models:
     description: "Bronze layer for Gnosis blocks - standardized schema with no NULL-padding, includes chain-specific consensus domain for AUTHOR field"
     config:
       materialized: incremental
-      unique_key: [block_number]
-      incremental_strategy: merge
-      merge_exclude_columns: [block_number, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: GNOSIS
     tests:
@@ -137,9 +136,8 @@ models:
     description: "Bronze layer for Gnosis transactions - normalized addresses, computed block_date, gas price standardization to Wei, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: [transaction_hash]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: GNOSIS
     tests:
@@ -260,9 +258,8 @@ models:
     description: "Bronze layer for Gnosis events - normalized addresses, computed block_date and topic_data, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, event_index]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, event_index, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: GNOSIS
     tests:
@@ -366,9 +363,8 @@ models:
     description: "Bronze layer for Gnosis traces - normalized addresses, computed block_date, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, trace_index]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, trace_index, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: GNOSIS
     tests:

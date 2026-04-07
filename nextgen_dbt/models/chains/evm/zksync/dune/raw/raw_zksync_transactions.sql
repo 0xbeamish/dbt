@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key=["hash_hex"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["hash_hex", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ZKSYNC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_SMALL', 'NEXTGEN_ZKSYNC_XL')],
     database="RAW",
@@ -24,7 +23,6 @@
 -- NOTE: ZkSync transactions have 28 cols vs Kaia's 30
 -- ZkSync-specific: GAS_PRICE as NUMBER(19,0), L1_BATCH_NUMBER, L1_BATCH_TX_INDEX
 -- Missing from Kaia: GAS_PRICE (FLOAT), GAS_PRICE_BINARY, FEE_PAYER/FEE_PAYER_HEX, CHAIN_ID
-
 
 -- Column order matches Dune transactions table
 -- Explicit type casting to enforce schema contract from Dune

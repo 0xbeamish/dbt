@@ -1,8 +1,8 @@
 {{ config(
     alias="fact_l1_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -29,7 +29,6 @@
 -- Note: This parquet does NOT contain L2 fields (receipt_l1_*), blob fields,
 -- gateway_fee/gateway_fee_recipient, or receipt_contract_address/receipt_root_hash
 -- These are NULL-padded in Bronze for schema alignment
-
 
 with source_data as (
     select

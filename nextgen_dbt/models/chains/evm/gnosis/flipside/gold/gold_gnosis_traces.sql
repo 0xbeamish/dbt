@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["transaction_hash", "trace_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "trace_index", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_GNOSIS_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_GNOSIS_SMALL', 'NEXTGEN_GNOSIS_XL')],
@@ -27,7 +26,6 @@
 --   identifier: Mapped from trace_address in Bronze
 --   origin_function_signature: Flipside provides (has data)
 
-
 with bronze_traces as (
     -- Reference: flipside/bronze/bronze_gnosis_traces.sql
     select * from {{ ref("bronze_gnosis_traces") }}
@@ -41,5 +39,3 @@ with bronze_traces as (
 select
     {{ gold_columns('evm', 'traces') }}
 from bronze_traces
-where {{ build_hash_based_filter(['transaction_hash', 'trace_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

@@ -5,9 +5,8 @@ models:
     description: "Gold layer for Monad blocks - production-grade blocks from Bronze minus pipeline internals (incremental). Includes real EIP-4844 blob fields and parent_beacon_block_root from Dune."
     config:
       materialized: incremental
-      unique_key: block_number
-      incremental_strategy: merge
-      merge_exclude_columns: [block_number, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       cluster_by: [block_date]
       database: GOLD
       schema: MONAD
@@ -109,9 +108,8 @@ models:
     description: "Gold layer for Monad transactions - consumer-facing 24-column slim schema. Reads from Bronze directly (no Silver needed). l1_fee extraction returns NULL (Monad is L1)."
     config:
       materialized: incremental
-      unique_key: transaction_hash
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       cluster_by: ["block_date"]
       database: GOLD
       schema: MONAD
@@ -128,7 +126,7 @@ models:
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
           legacy_table: fact_monad_transactions_v2
-          unique_key: [transaction_hash]
+          unique_key: block_date
           include_columns: [transaction_hash, from_address, block_timestamp]
           column_mappings:
             transaction_hash: tx_hash
@@ -215,9 +213,8 @@ models:
     description: "Gold layer for Monad events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, event_index]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, event_index, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       cluster_by: [block_date]
       database: GOLD
       schema: MONAD
@@ -232,7 +229,7 @@ models:
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
           legacy_table: fact_monad_events
-          unique_key: [transaction_hash, event_index]
+          unique_key: block_date
           include_columns: [contract_address, topics, topic_0, data, block_timestamp]
           column_mappings:
             topic_0: topic_zero
@@ -325,9 +322,8 @@ models:
     description: "Gold layer for Monad traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
     config:
       materialized: incremental
-      unique_key: [transaction_hash, trace_index]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, trace_index, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       cluster_by: [block_date]
       database: GOLD
       schema: MONAD

@@ -5,9 +5,8 @@ models:
     description: "Bronze layer for Kaia blocks - provider normalization (Dune), address normalization, hex-to-number nonce conversion, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: block_number
-      incremental_strategy: merge
-      merge_exclude_columns: ["block_number", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: KAIA
     tests:
@@ -106,9 +105,8 @@ models:
     description: "Bronze layer for Kaia transactions - normalized addresses, computed block_date, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: transaction_hash
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: KAIA
     tests:
@@ -230,9 +228,8 @@ models:
     description: "Bronze layer for Kaia events - normalized addresses, computed block_date and topic_data, and row hashing for incremental efficiency. Dune simplification: tx_to_address and tx_from_address already in logs!"
     config:
       materialized: incremental
-      unique_key: ["transaction_hash", "event_index"]
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "event_index", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: KAIA
     tests:
@@ -338,9 +335,8 @@ models:
     description: "Bronze layer for Kaia traces - normalized addresses, computed block_date, and row hashing for incremental efficiency"
     config:
       materialized: incremental
-      unique_key: ["transaction_hash", "trace_index"]
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "trace_index", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: KAIA
     tests:

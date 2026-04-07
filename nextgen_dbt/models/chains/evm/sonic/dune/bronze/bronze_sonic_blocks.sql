@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["block_number", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     snowflake_warehouse='NEXTGEN_SONIC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
@@ -22,7 +21,6 @@
 -- Dune NONCE_HEX is hex string with 0x prefix - converted to number via hex format pattern
 -- Sonic has blob fields and beacon fields packed into additional_chain_metadata
 -- Sonic HAS state_root, transactions_root, receipts_root (mapped normally, no NULL-pad)
-
 
 with raw_blocks as (
     select * from {{ ref("raw_sonic_blocks") }}
@@ -123,4 +121,3 @@ select
     )) as source_row_hash
 from raw_blocks rb
 cross join chain_assignment c
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}

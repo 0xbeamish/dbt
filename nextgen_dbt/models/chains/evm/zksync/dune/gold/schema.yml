@@ -5,9 +5,8 @@ models:
     description: "Gold layer for ZkSync blocks - production-grade blocks from Bronze minus pipeline internals (incremental). NULL-pads state_root, transactions_root, receipts_root."
     config:
       materialized: incremental
-      unique_key: block_number
-      incremental_strategy: merge
-      merge_exclude_columns: [block_number, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       cluster_by: [block_date]
       database: GOLD
       schema: ZKSYNC
@@ -99,9 +98,8 @@ models:
     description: "Gold layer for ZkSync transactions - consumer-facing 24-column slim schema. Reads from Bronze directly (no Silver needed). additional_chain_metadata contains zk_rollup and chain_specific_fees domains."
     config:
       materialized: incremental
-      unique_key: transaction_hash
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       cluster_by: ["block_date"]
       database: GOLD
       schema: ZKSYNC
@@ -114,7 +112,7 @@ models:
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
           legacy_table: fact_zksync_transactions
-          unique_key: [transaction_hash]
+          unique_key: block_date
           include_columns: [transaction_hash, from_address, value, tx_fee, block_timestamp]
           column_mappings:
             transaction_hash: tx_hash
@@ -203,9 +201,8 @@ models:
     description: "Gold layer for ZkSync events - production-grade events ready for EVM unified layer stacking (incremental from Bronze). additional_chain_metadata contains zk_rollup domain."
     config:
       materialized: incremental
-      unique_key: [transaction_hash, event_index]
-      incremental_strategy: merge
-      merge_exclude_columns: [transaction_hash, event_index, ingested_at]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       cluster_by: [block_date]
       database: GOLD
       schema: ZKSYNC
@@ -220,7 +217,7 @@ models:
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
           legacy_table: fact_zksync_events
-          unique_key: [transaction_hash, event_index]
+          unique_key: block_date
           include_columns: [topic_0, topics, data, contract_address, block_timestamp]
           column_mappings:
             topic_0: topic_zero

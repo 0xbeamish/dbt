@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["TX_HASH_HEX", "TRACE_ADDRESS"],
-    incremental_strategy="merge",
+    unique_key="BLOCK_DATE",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'BLOCK_DATE')
     ],
-    merge_exclude_columns=["TX_HASH_HEX", "TRACE_ADDRESS", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ZKSYNC_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_MEDIUM', 'NEXTGEN_ZKSYNC_2XL')],
     database="RAW",
@@ -23,7 +22,6 @@
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 -- NOTE: ZkSync traces have 33 cols vs Kaia's 38 — missing TX_FROM/TX_FROM_HEX, TX_TO/TX_TO_HEX, REVERT_REASON
 -- RAW is 1:1 with source: do NOT include columns that don't exist in source
-
 
 -- Column order matches Dune traces table
 -- Explicit type casting to enforce schema contract from Dune

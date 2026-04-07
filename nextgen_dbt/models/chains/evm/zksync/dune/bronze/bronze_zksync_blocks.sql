@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["block_number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ZKSYNC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_SMALL', 'NEXTGEN_ZKSYNC_XL')],
     database="BRONZE",
@@ -20,7 +19,6 @@
 -- NULL-padding: state_root, transactions_root, receipts_root (ZkSync blocks lack Merkle roots)
 -- Dune NONCE_HEX is hex string with 0x prefix - converted to number via hex format pattern
 -- ZkSync L2 blocks have no chain-specific metadata beyond universal block header fields
-
 
 with raw_blocks as (
     select * from {{ ref("raw_zksync_blocks") }}
@@ -112,4 +110,3 @@ select
     )) as source_row_hash
 from raw_blocks rb
 cross join chain_assignment c
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}

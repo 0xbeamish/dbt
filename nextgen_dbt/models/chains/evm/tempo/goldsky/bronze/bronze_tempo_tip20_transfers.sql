@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_tip20_transfers",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TEMPO_SMALL', 'NEXTGEN_TEMPO_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -19,7 +18,6 @@
 -- TIP-20 is Tempo's enshrined stablecoin token standard optimized for payments
 -- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
 -- Note: Chain metadata join deferred to later implementation phase
-
 
 with raw_tip20_transfers as (
     select * from {{ ref("raw_tempo_tip20_transfers") }}
@@ -75,8 +73,4 @@ select
         coalesce(lower(ct.recipient), ''),
         coalesce(ct.amount_converted::varchar, '')
     )) as source_row_hash
--- Reference: goldsky/raw/raw_tempo_tip20_transfers.sql
--- Date-based incremental filter applied on source (raw_tip20_transfers CTE) for performance
--- Hash-based filter below handles change detection
 from converted_transfers ct
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}

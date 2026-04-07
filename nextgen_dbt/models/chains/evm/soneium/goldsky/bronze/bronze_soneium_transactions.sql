@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_SONEIUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONEIUM_SMALL', 'NEXTGEN_SONEIUM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -21,7 +20,6 @@
 -- Goldsky provides all values as strings (VARCHAR) in RAW, convert to proper types here
 -- Uses goldsky_hex_to_number macro for consistent hex/decimal string conversion
 -- L1 fields, blobs → additional_chain_metadata VARIANT
-
 
 with raw_transactions as (
     select * from {{ ref("raw_soneium_transactions") }}
@@ -203,9 +201,5 @@ select
         coalesce(ct.receipt_l1_blob_base_fee_scalar::varchar, ''),  -- Already number(38,0) in RAW
         coalesce(ct.receipt_l1_base_fee_scalar::varchar, '')  -- Already number(38,0) in RAW
     )) as source_row_hash
--- Reference: goldsky/raw/raw_soneium_transactions.sql
--- Date-based incremental filter applied on source (raw_transactions CTE) for performance
--- Hash-based filter below handles change detection
 from converted_transactions ct
 cross join chain_assignment c
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

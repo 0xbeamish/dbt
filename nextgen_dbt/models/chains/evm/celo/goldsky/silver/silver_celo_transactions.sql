@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_CELO_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CELO_SMALL', 'NEXTGEN_CELO_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -21,7 +20,6 @@
 -- On full refresh: exclude pre-31M blocks from main source + substitute L1 backup
 -- On incremental: only main source runs (no new data below 31M)
 -- See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md
-
 
 with bronze_transactions as (
     select * from {{ ref("bronze_celo_transactions") }}
@@ -83,4 +81,3 @@ select
     current_timestamp::timestamp_ntz as updated_at,
     source_row_hash
 from unified_txns
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

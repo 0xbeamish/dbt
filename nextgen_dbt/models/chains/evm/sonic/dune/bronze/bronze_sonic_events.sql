@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_events",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["transaction_hash", "event_index", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     snowflake_warehouse='NEXTGEN_SONIC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
@@ -22,7 +21,6 @@
 -- Transformations: LOWER(), CONVERT_TIMEZONE(), topics array construction
 -- DUNE SIMPLIFICATION: BLOCK_DATE, TX_FROM_HEX, TX_TO_HEX already in logs!
 -- Identical to Kaia events (Sonic logs schema matches Kaia exactly)
-
 
 with raw_events as (
     select * from {{ ref("raw_sonic_events") }}
@@ -102,10 +100,6 @@ select
         coalesce(re.TOPIC3_HEX, ''),
         coalesce(re.DATA_HEX, '')
     )) as source_row_hash
--- Reference: dune/raw/raw_sonic_events.sql
 -- Timestamp filter applied on source (raw_events CTE) for performance
--- Hash-based filter below handles change detection
 from raw_events re
 cross join chain_assignment c
-where {{ build_hash_based_filter(['transaction_hash', 'event_index'], hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

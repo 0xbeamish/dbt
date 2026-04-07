@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key=["number"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
-    merge_exclude_columns=["number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ABSTRACT_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ABSTRACT_SMALL', 'NEXTGEN_ABSTRACT_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -25,7 +24,6 @@
 -- - No renames: Keep original field names from source
 -- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
-
 
 -- Column order matches Goldsky parquet structure
 -- Extract from parquet_raw JSON column and cast to appropriate types

@@ -5,9 +5,8 @@ models:
     description: "Bronze layer for Monad blocks - provider normalization (Dune), address normalization, hex-to-number nonce conversion, and row hashing for incremental efficiency. Includes EIP-4844 blob fields and parent_beacon_block_root from Dune."
     config:
       materialized: incremental
-      unique_key: block_number
-      incremental_strategy: merge
-      merge_exclude_columns: ["block_number", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: MONAD
     tests:
@@ -112,9 +111,8 @@ models:
     description: "Bronze layer for Monad transactions - normalized addresses, value conversions from hex, EIP-7702 authorization list, and row hashing for incremental efficiency. Monad is an L1 chain sourced from Dune."
     config:
       materialized: incremental
-      unique_key: transaction_hash
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: MONAD
     tests:
@@ -237,9 +235,8 @@ models:
     description: "Bronze layer for Monad events - normalized addresses, computed block_date and topic_data, and row hashing for incremental efficiency. Dune simplification: tx_to_address and tx_from_address already in logs!"
     config:
       materialized: incremental
-      unique_key: ["transaction_hash", "event_index"]
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "event_index", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: MONAD
     tests:
@@ -345,9 +342,8 @@ models:
     description: "Bronze layer for Monad traces - normalized addresses, value conversions from Wei, computed trace_index, and row hashing for incremental efficiency. Dune simplification: tx_from_address and tx_to_address already in traces!"
     config:
       materialized: incremental
-      unique_key: ["transaction_hash", "trace_index"]
-      incremental_strategy: merge
-      merge_exclude_columns: ["transaction_hash", "trace_index", "ingested_at"]
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: BRONZE
       schema: MONAD
     tests:

@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key="block_number",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["block_number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_UNICHAIN_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_UNICHAIN_MEDIUM', 'NEXTGEN_UNICHAIN_2XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -116,10 +115,5 @@ select
         coalesce(lower(cb.miner), ''),
         coalesce(cb.base_fee_per_gas_converted::varchar, '')
     )) as source_row_hash
--- Reference: goldsky/raw/raw_unichain_blocks.sql
--- Date-based incremental filter applied on source (raw_blocks CTE) for performance
--- Hash-based filter below handles change detection
 from converted_blocks cb
 cross join chain_assignment c
-where {{ build_hash_based_filter('block_number', hash_column='source_row_hash', lookback_days=lookback_days) }}
--- Returns hash check on incremental, 1=1 on --full-refresh

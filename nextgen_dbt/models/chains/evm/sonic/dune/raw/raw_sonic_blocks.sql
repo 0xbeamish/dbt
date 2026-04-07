@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key=["NUMBER"],
-    incremental_strategy="merge",
+    unique_key="DATE",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'DATE')
     ],
-    merge_exclude_columns=["NUMBER", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     snowflake_warehouse='NEXTGEN_SONIC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
@@ -23,7 +22,6 @@
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 -- Sonic has 4 extra columns vs Kaia: BLOB_GAS_USED, EXCESS_BLOB_GAS, PARENT_BEACON_BLOCK_ROOT, PARENT_BEACON_BLOCK_ROOT_HEX
-
 
 -- Column order matches Dune blocks table
 -- Explicit type casting to enforce schema contract from Dune

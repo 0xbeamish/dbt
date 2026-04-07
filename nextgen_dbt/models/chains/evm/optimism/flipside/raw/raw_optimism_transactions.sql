@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key=["tx_hash"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
-    merge_exclude_columns=["tx_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_OPTIMISM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_OPTIMISM_SMALL', 'NEXTGEN_OPTIMISM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),

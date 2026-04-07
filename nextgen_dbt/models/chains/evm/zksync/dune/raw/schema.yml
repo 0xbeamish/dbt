@@ -5,8 +5,8 @@ models:
     description: "Raw layer incremental table over Dune blocks - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. ZkSync blocks have 17 cols (vs Kaia 23) - missing STATE_ROOT, TRANSACTIONS_ROOT, RECEIPTS_ROOT."
     config:
       materialized: incremental
-      unique_key: ["NUMBER"]
-      incremental_strategy: merge
+      unique_key: DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: ZKSYNC
     columns:
@@ -74,8 +74,8 @@ models:
     description: "Raw layer incremental table over Dune transactions - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. ZkSync has GAS_PRICE as NUMBER(19,0) and L1_BATCH_NUMBER/L1_BATCH_TX_INDEX; lacks value_binary, gas_price_binary, fee_payer, chain_id."
     config:
       materialized: incremental
-      unique_key: ["HASH_HEX"]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: RAW
       schema: ZKSYNC
     columns:
@@ -172,8 +172,8 @@ models:
     description: "Raw layer incremental table over Dune logs (events) with explicit type enforcement. Preserves Dune column names AS-IS (uppercase). All renames happen in BRONZE layer. ZkSync logs have 27 cols (vs Kaia 25) - extra L1_BATCH_NUMBER, L1_BATCH_TX_INDEX."
     config:
       materialized: incremental
-      unique_key: ["TX_HASH_HEX", "INDEX"]
-      incremental_strategy: merge
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: ZKSYNC
     columns:
@@ -269,8 +269,8 @@ models:
     description: "Raw layer incremental table over Dune traces - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer. ZkSync traces have 33 cols (vs Kaia 38) - missing TX_FROM/TX_FROM_HEX, TX_TO/TX_TO_HEX, REVERT_REASON."
     config:
       materialized: incremental
-      unique_key: ["TX_HASH_HEX", "TRACE_ADDRESS"]
-      incremental_strategy: merge
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: ZKSYNC
     columns:

@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["tx_hash", "trace_index"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
-    merge_exclude_columns=["tx_hash", "trace_index", "ingested_at"],
     snowflake_warehouse='NEXTGEN_AVALANCHE_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_AVALANCHE_SMALL', 'NEXTGEN_AVALANCHE_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -20,7 +19,6 @@
 -- Incremental: Uses get_lookback_days() for consistent date filtering
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
-
 
 -- Column order matches Flipside fact_traces schema
 -- Explicit type casting to enforce schema contract from Flipside

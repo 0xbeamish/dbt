@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_traces",
     materialized="incremental",
-    unique_key=["tx_hash", "trace_index"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     snowflake_warehouse='NEXTGEN_GNOSIS_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_GNOSIS_SMALL', 'NEXTGEN_GNOSIS_XL')],
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
-    merge_exclude_columns=["tx_hash", "trace_index", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="GNOSIS",
@@ -21,7 +20,6 @@
 -- Incremental: Uses get_lookback_days() for consistent date filtering
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
-
 
 -- Column order matches Flipside fact_traces schema (standard across Flipside chains)
 -- Explicit type casting to enforce schema contract from Flipside

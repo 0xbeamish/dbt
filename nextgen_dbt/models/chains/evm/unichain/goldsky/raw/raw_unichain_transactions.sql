@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key=["transaction_hash"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_UNICHAIN_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_UNICHAIN_MEDIUM', 'NEXTGEN_UNICHAIN_2XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -23,7 +22,6 @@
 -- - No renames: Keep original field names from source
 -- - Type casting only: Extract from parquet_raw JSON and cast to appropriate types
 -- - Preserve nulls: Don't coalesce to 0 or default values (that's Bronze layer responsibility)
-
 
 with source_data as (
     select

@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key=["hash_hex"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["hash_hex", "ingested_at"],
     snowflake_warehouse='NEXTGEN_SEI_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SEI_SMALL', 'NEXTGEN_SEI_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -25,7 +24,6 @@
 -- - No renames: Keep original field names from source
 -- - Type casting only: No LOWER(), no value conversions, no coalesce
 -- - Preserve nulls: Don't coalesce to 0 or default values
-
 
 -- Column order matches Dune zksync_dune.sei.transactions schema exactly
 -- Explicit type casting to enforce schema contract from Dune

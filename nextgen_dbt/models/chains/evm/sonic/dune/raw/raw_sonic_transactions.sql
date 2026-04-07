@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key=["hash_hex"],
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["hash_hex", "ingested_at"],
     full_refresh=var("allow_full_refresh_chains", false),
     snowflake_warehouse='NEXTGEN_SONIC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
@@ -23,7 +22,6 @@
 -- Dev runs: Use --vars '{"test_mode": true}' for 1-day window + small warehouse
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 -- Sonic does NOT have fee_payer/fee_payer_hex (Kaia-specific delegated fee feature)
-
 
 -- Column order matches Dune transactions table
 -- Explicit type casting to enforce schema contract from Dune

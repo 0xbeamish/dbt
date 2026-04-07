@@ -5,8 +5,8 @@ models:
     description: "Raw layer incremental table over Dune blocks - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer."
     config:
       materialized: incremental
-      unique_key: ["NUMBER"]
-      incremental_strategy: merge
+      unique_key: DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: KAIA
     columns:
@@ -90,8 +90,8 @@ models:
     description: "Raw layer incremental table over Dune transactions - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer."
     config:
       materialized: incremental
-      unique_key: ["HASH_HEX"]
-      incremental_strategy: merge
+      unique_key: block_date
+      incremental_strategy: delete+insert
       database: RAW
       schema: KAIA
     columns:
@@ -196,8 +196,8 @@ models:
     description: "Raw layer incremental table over Dune logs (events) with explicit type enforcement. Preserves Dune column names AS-IS (uppercase). All renames happen in BRONZE layer."
     config:
       materialized: incremental
-      unique_key: ["TX_HASH_HEX", "INDEX"]
-      incremental_strategy: merge
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: KAIA
     columns:
@@ -287,8 +287,8 @@ models:
     description: "Raw layer incremental table over Dune traces - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer."
     config:
       materialized: incremental
-      unique_key: ["TX_HASH_HEX", "TRACE_ADDRESS"]
-      incremental_strategy: merge
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
       database: RAW
       schema: KAIA
     columns:

@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
     ],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ZKSYNC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_SMALL', 'NEXTGEN_ZKSYNC_XL')],
     database="BRONZE",
@@ -22,7 +21,6 @@
 --   - No value_binary — value is VARCHAR scientific notation, converted via try_to_double
 --   - No gas_price_binary, fee_payer, chain_id
 --   - ZkSync-specific: l1_batch_number, l1_batch_tx_index → additional_chain_metadata 'zk_rollup' domain
-
 
 with raw_transactions as (
     select * from {{ ref("raw_zksync_transactions") }}
@@ -170,4 +168,3 @@ select
     )) as source_row_hash
 from converted_values rt  -- aliased 'rt' to keep all existing column references unchanged
 cross join chain_assignment c
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}

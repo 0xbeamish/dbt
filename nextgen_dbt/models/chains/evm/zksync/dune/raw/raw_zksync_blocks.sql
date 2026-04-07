@@ -3,12 +3,11 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key=["NUMBER"],
-    incremental_strategy="merge",
+    unique_key="DATE",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'DATE')
     ],
-    merge_exclude_columns=["NUMBER", "ingested_at"],
     snowflake_warehouse='NEXTGEN_ZKSYNC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ZKSYNC_SMALL', 'NEXTGEN_ZKSYNC_XL')],
     database="RAW",
@@ -23,7 +22,6 @@
 -- Custom: Use --vars '{"lookback_days": 7}' to override window size
 -- NOTE: ZkSync blocks have 17 cols vs Kaia's 23 — missing STATE_ROOT, TRANSACTIONS_ROOT, RECEIPTS_ROOT
 -- RAW is 1:1 with source: do NOT include columns that don't exist in source
-
 
 -- Column order matches Dune blocks table
 -- Explicit type casting to enforce schema contract from Dune

@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_blocks",
     materialized="incremental",
-    unique_key=["block_number"],
-    incremental_strategy="merge",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
-    merge_exclude_columns=["block_number", "ingested_at"],
     snowflake_warehouse='NEXTGEN_BERACHAIN_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BERACHAIN_SMALL', 'NEXTGEN_BERACHAIN_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
@@ -27,7 +26,6 @@
 --
 -- NOTE: Berachain parquet uses standard 'block_number' and 'block_hash' field names
 -- (unlike Ink/Unichain which use 'number'/'hash')
-
 
 -- Column order matches Goldsky parquet structure
 -- Extract from parquet_raw JSON column and cast to appropriate types

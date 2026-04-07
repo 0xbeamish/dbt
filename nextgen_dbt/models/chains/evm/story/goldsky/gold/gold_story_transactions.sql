@@ -3,10 +3,9 @@
 {{ config(
     alias="fact_transactions",
     materialized="incremental",
-    unique_key="transaction_hash",
-    incremental_strategy="merge",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
     incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    merge_exclude_columns=["transaction_hash", "ingested_at"],
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_STORY_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STORY_SMALL', 'NEXTGEN_STORY_XL')],
@@ -26,7 +25,6 @@
 -- Calldata (1): input_data
 -- Operational (2): ingested_at, source_row_hash
 
-
 with bronze_transactions as (
     select * from {{ ref("bronze_story_transactions") }}
     where {{ build_date_cte_filter(
@@ -38,4 +36,3 @@ with bronze_transactions as (
 select
     {{ gold_columns('evm', 'transactions') }}
 from bronze_transactions
-where {{ build_hash_based_filter('transaction_hash', hash_column='source_row_hash', lookback_days=lookback_days) }}
