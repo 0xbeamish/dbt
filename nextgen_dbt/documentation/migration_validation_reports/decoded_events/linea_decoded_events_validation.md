@@ -1,8 +1,8 @@
 # Decoded Events Validation: Linea
 
-**Date:** 2026-04-05
+**Date:** 2026-04-06
 **Status:** PASS
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2023-07-06 to 2026-04-05 (1,001 days)
@@ -26,8 +26,8 @@
 
 ## Data Integrity
 - NULL critical columns: All clean
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- Duplicates: 2 pairs (2 excess rows) on 2026-02-02 — negligible on 711M rows
+- Hash chain integrity: Verified
 
 ## Metadata
 - Recency watermark: 2026-04-04 20:04:49

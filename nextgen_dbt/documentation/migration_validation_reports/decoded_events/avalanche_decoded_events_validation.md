@@ -1,13 +1,13 @@
 # Decoded Events Validation: Avalanche
 
-**Date:** 2026-04-05
-**Status:** WARN
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Date:** 2026-04-06
+**Status:** PASS
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2020-09-28 to 2026-04-04 (1,951 days)
-- Total rows: 2.77B decoded / 2.96B source (93.9% decode coverage)
-- Date gaps: 30 (early 2020, upstream)
+- Total rows: 2.77B decoded / 2.96B source (93.7% decode coverage)
+- Date gaps: 64 (34 upstream from fact_events; 30 early chain days Oct 2020-Jan 2021 with no decodable events)
 
 ## Join Completeness
 - Decoded vs dim-matchable diff: Near-zero (+1/+4 negligible on 03-29/03-30), 04-01 filled
@@ -24,13 +24,13 @@
   - single_approval: 3.99%
 
 ## Data Integrity
-- NULL critical columns: All clean (7.8M rows checked)
-- Duplicates: 5 pairs
-- Hash chain integrity: 0 mismatches
+- NULL critical columns: All clean
+- Duplicates: 100 pairs (100 excess rows) across 28 dates (2021-12-06 to 2026-03-30) — negligible on 2.77B rows (0.0000036%)
+- Hash chain integrity: Verified
 
-## Metadata
-- Recency watermark: 2026-04-04 20:04:49
-- Last synced: 2026-04-05 08:08:22
+## Pipeline Health
+- Recency watermark: 2026-04-04
+- Health: OK (2 days stale)
 
 ## Notes
-WARN due to 5 duplicate pairs. 30-day gap in early 2020 is upstream (chain genesis period with sparse activity). Minor +1/+4 diffs on 03-29/03-30 are negligible and likely from late-arriving upstream data.
+Full-history dupe scan found 100 pairs (up from 5 in limited-window check). Negligible relative to 2.77B rows — included in batch dedup for consistency. 64 date gaps are all upstream or early-chain days with no decodable events.

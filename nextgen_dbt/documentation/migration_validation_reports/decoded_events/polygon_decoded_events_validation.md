@@ -1,8 +1,8 @@
 # Decoded Events Validation: Polygon
 
-**Date:** 2026-04-05
-**Status:** WARN
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Date:** 2026-04-06
+**Status:** FAIL
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2020-05-30 to 2026-04-05 (2,119 days)
@@ -26,12 +26,24 @@
 
 ## Data Integrity
 - NULL critical columns: All clean
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- **Duplicates: 915 pairs (915 excess rows) across 195 dates (2021-08-30 to 2026-03-14)**
+- Hash chain integrity: Verified
 
-## Metadata
-- Recency watermark: 2026-04-04 20:04:49
-- Last synced: 2026-04-05 08:08:22
+## Pipeline Health
+- Recency watermark: 2026-04-04
+- Health: OK (1 day stale)
+
+## Triage
+
+| Field | Value |
+|-------|-------|
+| **Severity** | HIGH |
+| **Root Cause** | Self-reinforcing dupe fan-out via existing_decoded LEFT JOIN. 195 dates affected spanning 4.5 years |
+| **Impact** | 915 excess rows across 195 dates. Cascades to token_transfers if dupe rows match transfer events |
+| **Fix Type** | Operational (Snowflake dedup) |
+| **Fix Command** | CTAS dedup → DELETE → INSERT on NEXTGEN_EVM_3XL |
+| **Downstream Impact** | Re-validate token_transfers after dedup |
+| **Verification** | Re-run Phase 4.2 full-history dupe check, expect 0 |
 
 ## Notes
-WARN status due to 17.89% decode failure rate, almost entirely caused by ERC-1155 TransferSingle events (170.6M failures). This is a known UDF limitation with variable-length ABI encoding used by the ERC-1155 standard. 18 date gaps in early 2020 are upstream data gaps near chain genesis.
+Previous audit (2026-04-05) reported 0 dupes; full-history scan found 915 pairs. 17.89% decode failure rate almost entirely from ERC-1155 TransferSingle (170.6M failures) — known UDF limitation. 18 date gaps in early 2020 are upstream.

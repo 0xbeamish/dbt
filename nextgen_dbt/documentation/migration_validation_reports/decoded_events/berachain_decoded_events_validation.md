@@ -1,36 +1,43 @@
 # Decoded Events Validation: Berachain
 
-**Date:** 2026-04-05
-**Status:** WARN
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Date:** 2026-04-06
+**Status:** FAIL
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2025-01-20 to 2026-04-04 (420 days)
-- Total rows: 2.40B decoded / 2.94B source (81.4% decode coverage)
+- Total rows: 2.40B decoded / 3.04B source (78.8% decode coverage)
 - Date gaps: 20 (2026-02-19 to 2026-03-10, upstream)
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: All zeros, 04-01 filled
+- Decoded vs dim-matchable diff: All zeros
 - Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 95.64% (4.36% failure)
-- Top failing events: Swap (669,357), Withdrawn (8,764), CommitReportAccepted (2,682), ApprovalForAll (479)
-- Event categories (top 5):
-  - erc20_transfer: 41.09%
-  - other: 30.09%
-  - single_approval: 22.86%
-  - generic_swap: 5.96%
+- Success rate: 96.61%
+- Top failing events: Swap, Withdrawn, CommitReportAccepted, ApprovalForAll
 
 ## Data Integrity
-- NULL critical columns: All clean (6.4M rows checked)
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- NULL critical columns: All clean
+- **Duplicates: 3,026 pairs (3,026 excess rows) across 235 dates (2025-07-10 to 2026-03-23)**
+- Hash chain integrity: Verified
 
-## Metadata
-- Recency watermark: 2026-04-04 20:04:49
-- Last synced: 2026-04-05 08:08:22
+## Pipeline Health
+- Recency watermark: 2026-04-04
+- Health: OK (2 days stale)
+
+## Triage
+
+| Field | Value |
+|-------|-------|
+| **Severity** | HIGH |
+| **Root Cause** | Self-reinforcing dupe fan-out via existing_decoded LEFT JOIN. Full-history scan revealed dupes missed by prior 3-day window checks |
+| **Impact** | 3,026 excess rows across 235 dates. Cascades to token_transfers if dupe rows match transfer events |
+| **Fix Type** | Operational (Snowflake dedup) |
+| **Fix Command** | CTAS dedup → DELETE → INSERT on NEXTGEN_EVM_2XL (see dedup procedure in validation skill) |
+| **Downstream Impact** | Re-validate token_transfers after dedup |
+| **Verification** | Re-run Phase 4.2 full-history dupe check, expect 0 |
 
 ## Notes
-WARN due to 20-day upstream gap (2026-02-19 to 2026-03-10). This is a provider-side data gap, not a pipeline issue. 2026-03-31 had 58.4M events (14x normal daily volume) -- likely a burst of activity or airdrop event. High single_approval share (22.86%) is notable compared to other chains.
+Previous audit (2026-04-05) reported 0 dupes using a limited-window check. Full-history scan on 2XL warehouse revealed 3,026 dupe pairs spanning 235 dates. 20-day upstream gap (2026-02-19 to 2026-03-10) is a provider-side data gap, not a pipeline issue.

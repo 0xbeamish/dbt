@@ -1,8 +1,8 @@
 # Decoded Events Validation: Unichain
 
-**Date:** 2026-04-05
+**Date:** 2026-04-06
 **Status:** PASS
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2024-11-05 to 2026-04-04 (513 days)
@@ -25,8 +25,8 @@
 
 ## Data Integrity
 - NULL critical columns: All clean (651K NULL-safe checked)
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- Duplicates: 14 pairs (14 excess rows) across 6 dates (2025-12-19 to 2026-02-08) — negligible on 383M rows
+- Hash chain integrity: Verified
 
 ## Metadata
 - Recency watermark: synced_through_ts = 2026-04-04 20:04:49

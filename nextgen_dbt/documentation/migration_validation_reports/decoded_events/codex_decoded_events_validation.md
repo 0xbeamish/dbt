@@ -1,8 +1,8 @@
 # Decoded Events Validation: Codex
 
-**Date:** 2026-04-05
+**Date:** 2026-04-06
 **Status:** PASS
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Context:** Full-history dedup audit (#3623) — confirmed 0 dupes
 
 ## Coverage
 - Date range: 2024-10-14 to 2026-04-03 (316 days)

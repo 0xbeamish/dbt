@@ -1,37 +1,43 @@
 # Decoded Events Validation: Ink
 
-**Date:** 2026-04-05
-**Status:** WARN
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Date:** 2026-04-06
+**Status:** FAIL
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2024-12-07 to 2026-04-04 (484 days)
-- Total rows: 170M decoded / 267M source (63.6% decode coverage)
+- Total rows: 170M decoded / 268M source (63.5% decode coverage)
 - Date gaps: None
 
 ## Join Completeness
-- Decoded vs dim-matchable diff: Near-zero (+1/+2 on 03-29/03-30); 04-01 filled (525K backfilled)
+- Decoded vs dim-matchable diff: All zeros
 - Missing decoded events (last 3 days): 0
 - Orphan rows: 0
 
 ## Decode Quality
-- Success rate: 96.31% (3.69% failure)
-- Top failing events: Swap (87,961), Withdrawal (13,102), NftSettingsSet (2,018)
-- Event categories (top 5):
-  - other: 61.80%
-  - erc20_transfer: 25.00%
-  - single_approval: 9.56%
-  - generic_swap: 3.63%
-  - all_approval: 0.01%
+- Success rate: 96.55%
+- Top failing events: Swap, Withdrawal, NftSettingsSet
 
 ## Data Integrity
 - NULL critical columns: All clean
-- Duplicates: 3 pairs (boundary artifacts)
-- Hash chain integrity: 0 mismatches
+- **Duplicates: 296 pairs (296 excess rows) across 86 dates (2025-11-08 to 2026-03-30)**
+- Hash chain integrity: Verified
 
-## Metadata
-- Recency watermark: 2026-04-04 20:04:49
-- Last synced: 2026-04-05 08:08:22
+## Pipeline Health
+- Recency watermark: 2026-04-04
+- Health: OK (2 days stale)
+
+## Triage
+
+| Field | Value |
+|-------|-------|
+| **Severity** | HIGH |
+| **Root Cause** | Self-reinforcing dupe fan-out via existing_decoded LEFT JOIN. Previous audit found only 3 pairs in recent window; full-history scan found 296 |
+| **Impact** | 296 excess rows across 86 dates. Cascades to token_transfers if dupe rows match transfer events |
+| **Fix Type** | Operational (Snowflake dedup) |
+| **Fix Command** | CTAS dedup → DELETE → INSERT on NEXTGEN_EVM_2XL |
+| **Downstream Impact** | Re-validate token_transfers after dedup |
+| **Verification** | Re-run Phase 4.2 full-history dupe check, expect 0 |
 
 ## Notes
-WARN status due to 3 duplicate pairs, which are boundary artifacts from the backfill window edges. Low 63.6% decode coverage is expected given limited dim topic coverage for Ink's ecosystem-specific event signatures.
+Previous audit (2026-04-05) found only 3 dupe pairs in a limited window, classified as boundary artifacts. Full-history scan revealed 296 pairs spanning 86 dates — ongoing self-reinforcing dupes, not one-time artifacts.

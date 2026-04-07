@@ -1,8 +1,8 @@
 # Decoded Events Validation: Base
 
-**Date:** 2026-04-05
-**Status:** PASS
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Date:** 2026-04-06
+**Status:** FAIL
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2023-06-15 to 2026-04-04 (1,010 days)
@@ -24,13 +24,25 @@
   - generic_swap: 2.65%
 
 ## Data Integrity
-- NULL critical columns: All clean (152.8M rows checked)
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- NULL critical columns: All clean
+- **Duplicates: 247 pairs (247 excess rows) across 69 dates (2023-08-18 to 2026-03-18)**
+- Hash chain integrity: Verified
 
-## Metadata
-- Recency watermark: 2026-04-04 20:04:49
-- Last synced: 2026-04-05 08:08:22
+## Pipeline Health
+- Recency watermark: 2026-04-04
+- Health: OK (2 days stale)
+
+## Triage
+
+| Field | Value |
+|-------|-------|
+| **Severity** | MEDIUM |
+| **Root Cause** | Self-reinforcing dupe fan-out via existing_decoded LEFT JOIN |
+| **Impact** | 247 excess rows across 69 dates. Negligible on 22.3B rows but should be cleaned for consistency |
+| **Fix Type** | Operational (Snowflake dedup) |
+| **Fix Command** | CTAS dedup → DELETE → INSERT on NEXTGEN_EVM_3XL |
+| **Downstream Impact** | Re-validate token_transfers after dedup |
+| **Verification** | Re-run Phase 4.2 full-history dupe check, expect 0 |
 
 ## Notes
-Largest chain by decoded row count (22.3B). 15-day gap in Jun-Jul 2023 is upstream (chain launched 2023-06-15, early testnet period). 04-01 backfill processed 54M rows cleanly. "other" category dominates due to high bot/MEV activity on Base.
+Largest chain by decoded row count (22.3B). Previous audit reported 0 dupes; full-history scan found 247 pairs. 15-day gap in Jun-Jul 2023 is upstream.

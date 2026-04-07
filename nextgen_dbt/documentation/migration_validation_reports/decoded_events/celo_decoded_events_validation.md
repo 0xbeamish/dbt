@@ -1,8 +1,8 @@
 # Decoded Events Validation: Celo
 
-**Date:** 2026-04-05
+**Date:** 2026-04-06
 **Status:** PASS
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2020-04-22 to 2026-04-04 (2,174 days)
@@ -25,8 +25,8 @@
 
 ## Data Integrity
 - NULL critical columns: All clean (18.9M rows checked)
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- Duplicates: 7 pairs (7 excess rows) across 3 dates (2024-12-04 to 2025-04-16) — negligible on 4.82B rows
+- Hash chain integrity: Verified
 
 ## Metadata
 - Recency watermark: 2026-04-04 20:04:49

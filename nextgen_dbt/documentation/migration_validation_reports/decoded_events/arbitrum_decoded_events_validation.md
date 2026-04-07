@@ -1,8 +1,8 @@
 # Decoded Events Validation: Arbitrum
 
-**Date:** 2026-04-05
-**Status:** PASS
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Date:** 2026-04-06
+**Status:** FAIL
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2021-05-29 to 2026-04-04 (1,772 days)
@@ -24,13 +24,25 @@
   - single_approval: 6.60%
 
 ## Data Integrity
-- NULL critical columns: All clean (10.3M rows checked)
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- NULL critical columns: All clean
+- **Duplicates: 3,132 pairs (3,132 excess rows) across 108 dates (2023-08-11 to 2026-02-02)**
+- Hash chain integrity: Verified
 
-## Metadata
-- Recency watermark: 2026-04-04 20:04:49
-- Last synced: 2026-04-05 08:08:22
+## Pipeline Health
+- Recency watermark: 2026-04-04
+- Health: OK (2 days stale)
+
+## Triage
+
+| Field | Value |
+|-------|-------|
+| **Severity** | HIGH |
+| **Root Cause** | Self-reinforcing dupe fan-out via existing_decoded LEFT JOIN. Full-history scan revealed dupes missed by prior limited-window checks |
+| **Impact** | 3,132 excess rows across 108 dates. Cascades to token_transfers if dupe rows match transfer events |
+| **Fix Type** | Operational (Snowflake dedup) |
+| **Fix Command** | CTAS dedup → DELETE → INSERT on NEXTGEN_EVM_3XL |
+| **Downstream Impact** | Re-validate token_transfers after dedup |
+| **Verification** | Re-run Phase 4.2 full-history dupe check, expect 0 |
 
 ## Notes
-Higher failure rate (8.13%) driven primarily by Swap and Stylus EventLog1/EventLog2 events that lack standard ABI signatures. No data gaps across the full 1,772-day range.
+Previous audit (2026-04-05) reported 0 dupes using limited-window check. Full-history scan found 3,132 pairs spanning 108 dates. All dupes are exactly 2x (no triple+ dupes). Higher decode failure rate (8.13%) driven by Swap and Stylus EventLog1/EventLog2 events.

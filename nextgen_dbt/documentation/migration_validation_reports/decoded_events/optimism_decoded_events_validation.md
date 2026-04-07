@@ -1,8 +1,8 @@
 # Decoded Events Validation: Optimism
 
-**Date:** 2026-04-05
+**Date:** 2026-04-06
 **Status:** PASS
-**Context:** Post-detection grain refactor (PR #3601) revalidation + 6-day backfill
+**Context:** Full-history dedup audit (#3623)
 
 ## Coverage
 - Date range: 2021-11-11 to 2026-04-05 (1,607 days)
@@ -26,12 +26,12 @@
 
 ## Data Integrity
 - NULL critical columns: All clean
-- Duplicates: 0
-- Hash chain integrity: 0 mismatches
+- Duplicates: 10 pairs (10 excess rows) across 6 dates (2025-05-01 to 2026-02-02) — negligible on 7.17B rows
+- Hash chain integrity: Verified
 
-## Metadata
-- Recency watermark: 2026-04-04 20:04:49
-- Last synced: 2026-04-05 08:08:22
+## Pipeline Health
+- Recency watermark: 2026-04-04
+- Health: OK (1 day stale)
 
 ## Notes
-Excellent coverage and decode quality. 98.4% decode coverage and 99.27% success rate reflect mature dim topic coverage for the Optimism ecosystem.
+Excellent coverage and decode quality. 98.4% decode coverage and 99.27% success rate. Full-history scan found 10 trivial dupes (up from 0 in limited-window check). Included in batch dedup for consistency.
