@@ -515,13 +515,68 @@ ORDER BY extra_copies DESC
 LIMIT 20;
 ```
 
-**Fix — bulk dedup in Snowflake (run on 2XL+ warehouse):**
+**Fix — choose approach based on chain size:**
+
+**Option A: Targeted dedup (RECOMMENDED for chains with >5B rows — bsc, polygon, base, arbitrum, etc.):**
+
+Only touches the duplicated rows. Avoids full-table CTAS which spills to disk and can fail on large chains.
 
 ```sql
-USE WAREHOUSE NEXTGEN_EVM_3XL;
+USE WAREHOUSE NEXTGEN_EVM_2XL;
+
+-- Step 1: Find just the duplicate keys
+CREATE OR REPLACE TEMPORARY TABLE _<chain>_dupe_keys AS
+SELECT transaction_hash, event_index, artemis_chain_id
+FROM GOLD.EVM.DECODED_EVENTS
+WHERE chain = '<chain>'
+GROUP BY 1, 2, 3
+HAVING COUNT(*) > 1;
+
+-- Step 2: Save deduplicated versions of ONLY the duped rows
+CREATE OR REPLACE TEMPORARY TABLE _<chain>_dupe_fixes AS
+SELECT d.*
+FROM GOLD.EVM.DECODED_EVENTS d
+INNER JOIN _<chain>_dupe_keys k
+    ON d.transaction_hash = k.transaction_hash
+    AND d.event_index = k.event_index
+    AND d.artemis_chain_id = k.artemis_chain_id
+WHERE d.chain = '<chain>'
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY d.transaction_hash, d.event_index, d.artemis_chain_id
+    ORDER BY d.processed_at DESC
+) = 1;
+
+-- Step 3: Delete ONLY the duped rows (both copies)
+DELETE FROM GOLD.EVM.DECODED_EVENTS d
+USING _<chain>_dupe_keys k
+WHERE d.transaction_hash = k.transaction_hash
+  AND d.event_index = k.event_index
+  AND d.artemis_chain_id = k.artemis_chain_id
+  AND d.chain = '<chain>';
+
+-- Step 4: Insert back the clean single copies
+INSERT INTO GOLD.EVM.DECODED_EVENTS SELECT * FROM _<chain>_dupe_fixes;
+
+-- Step 5: Verify
+SELECT COUNT(*) as remaining_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
+```
+
+**Option B: Full-table CTAS (OK for chains with <5B rows):**
+
+Simpler but copies all rows. Will spill and fail on large chains (BSC at 44B failed on 3XL with 22TB spill).
+
+```sql
+USE WAREHOUSE NEXTGEN_EVM_2XL;
 
 -- Step 1: Create clean deduped copy
-CREATE OR REPLACE TEMPORARY TABLE _chain_decoded_deduped AS
+CREATE OR REPLACE TEMPORARY TABLE _<chain>_decoded_deduped AS
 SELECT *
 FROM GOLD.EVM.DECODED_EVENTS
 WHERE chain = '<chain>'
@@ -534,10 +589,20 @@ QUALIFY ROW_NUMBER() OVER (
 DELETE FROM GOLD.EVM.DECODED_EVENTS WHERE chain = '<chain>';
 
 -- Step 3: Insert clean rows back
-INSERT INTO GOLD.EVM.DECODED_EVENTS SELECT * FROM _chain_decoded_deduped;
+INSERT INTO GOLD.EVM.DECODED_EVENTS SELECT * FROM _<chain>_decoded_deduped;
+
+-- Step 4: Verify
+SELECT COUNT(*) as remaining_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
 ```
 
-**IMPORTANT:** Run Steps 2 and 3 back-to-back — the temp table is session-scoped.
+**IMPORTANT:** All steps must run in the same session — temp tables are session-scoped.
 If your session drops between steps, the temp table is lost.
 
 After cleanup, re-run Step 4.2 to verify zero dupes. Then run a normal incremental

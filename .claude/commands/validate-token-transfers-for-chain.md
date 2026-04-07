@@ -641,12 +641,63 @@ FROM (
 );
 ```
 
-**If upstream is clean but token_transfers has dupes — bulk dedup:**
+**If upstream is clean but token_transfers has dupes — choose approach based on chain size:**
+
+**Option A: Targeted dedup (RECOMMENDED for chains with >5B rows):**
 
 ```sql
-USE WAREHOUSE NEXTGEN_EVM_3XL;
+USE WAREHOUSE NEXTGEN_EVM_2XL;
 
-CREATE OR REPLACE TEMPORARY TABLE _chain_tt_deduped AS
+-- Step 1: Find just the duplicate keys
+CREATE OR REPLACE TEMPORARY TABLE _<chain>_tt_dupe_keys AS
+SELECT transaction_hash, event_index, artemis_chain_id
+FROM GOLD.EVM.TOKEN_TRANSFERS
+WHERE chain = '<chain>'
+GROUP BY 1, 2, 3
+HAVING COUNT(*) > 1;
+
+-- Step 2: Save deduplicated versions of ONLY the duped rows
+CREATE OR REPLACE TEMPORARY TABLE _<chain>_tt_dupe_fixes AS
+SELECT d.*
+FROM GOLD.EVM.TOKEN_TRANSFERS d
+INNER JOIN _<chain>_tt_dupe_keys k
+    ON d.transaction_hash = k.transaction_hash
+    AND d.event_index = k.event_index
+    AND d.artemis_chain_id = k.artemis_chain_id
+WHERE d.chain = '<chain>'
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY d.transaction_hash, d.event_index, d.artemis_chain_id
+    ORDER BY d.block_date DESC
+) = 1;
+
+-- Step 3: Delete ONLY the duped rows (both copies)
+DELETE FROM GOLD.EVM.TOKEN_TRANSFERS d
+USING _<chain>_tt_dupe_keys k
+WHERE d.transaction_hash = k.transaction_hash
+  AND d.event_index = k.event_index
+  AND d.artemis_chain_id = k.artemis_chain_id
+  AND d.chain = '<chain>';
+
+-- Step 4: Insert back the clean single copies
+INSERT INTO GOLD.EVM.TOKEN_TRANSFERS SELECT * FROM _<chain>_tt_dupe_fixes;
+
+-- Step 5: Verify
+SELECT COUNT(*) as remaining_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
+```
+
+**Option B: Full-table CTAS (OK for chains with <5B rows):**
+
+```sql
+USE WAREHOUSE NEXTGEN_EVM_2XL;
+
+CREATE OR REPLACE TEMPORARY TABLE _<chain>_tt_deduped AS
 SELECT *
 FROM GOLD.EVM.TOKEN_TRANSFERS
 WHERE chain = '<chain>'
@@ -657,10 +708,10 @@ QUALIFY ROW_NUMBER() OVER (
 
 DELETE FROM GOLD.EVM.TOKEN_TRANSFERS WHERE chain = '<chain>';
 
-INSERT INTO GOLD.EVM.TOKEN_TRANSFERS SELECT * FROM _chain_tt_deduped;
+INSERT INTO GOLD.EVM.TOKEN_TRANSFERS SELECT * FROM _<chain>_tt_deduped;
 ```
 
-**IMPORTANT:** Run DELETE and INSERT back-to-back — temp table is session-scoped.
+**IMPORTANT:** All steps must run in the same session — temp tables are session-scoped.
 
 **Decision tree:**
 - Upstream (decoded_events) has dupes → fix there first (see decoded_events validation skill 6.5), then re-run token_transfers.

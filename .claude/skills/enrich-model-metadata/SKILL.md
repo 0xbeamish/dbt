@@ -1,12 +1,12 @@
 ---
 name: enrich-model-metadata
-description: Use when enriching dbt models with Huntress metadata — adds meta.domain, meta.query_guidance, group, and discovery tags to schema.yml and dbt_project.yml files. Single-model deep enrichment or bulk domain tagging by directory.
-argument-hint: "<model_name | directory_path> [--domain ...] [--group ...] [--tags production,canonical,<chain>]"
+description: Use when enriching dbt models with Huntress metadata — adds meta.domains (list), meta.query_guidance, group, and discovery tags to schema.yml and dbt_project.yml files. Single-model deep enrichment or bulk domain tagging by directory.
+argument-hint: "<model_name | directory_path> [--domains ...] [--group ...] [--tags production,canonical,<chain>]"
 ---
 
 # Enrich Model Metadata
 
-Adds Huntress metadata to dbt models — `meta.domain` (routing), `meta.query_guidance` (per-table expert advice), `group` (ownership), and **tags** (search scoring + entity matching). During dbt sync, Huntress reads these fields and creates entity annotations that drive domain-based query routing, LLM prompt enrichment, and search result ranking.
+Adds Huntress metadata to dbt models — `meta.domains` (routing), `meta.query_guidance` (per-table expert advice), `group` (ownership), and **tags** (search scoring + entity matching). During dbt sync, Huntress reads these fields and creates entity annotations that drive domain-based query routing, LLM prompt enrichment, and search result ranking.
 
 **DRY principle: prefer `dbt_project.yml` for uniform values.** dbt supports `+meta:`, `+tags:`, and `+group:` at directory level — use these for bulk assignment. Only use `schema.yml` for per-model values that vary (query_guidance, canonical tag).
 
@@ -24,6 +24,61 @@ Two modes depending on scope:
 | `agentic-payments` | Agentic Payments |
 
 Unknown domains are stored with a warning — they won't route to context guides until registered in Huntress.
+
+## Multi-Domain Support
+
+Huntress supports multi-domain assignments via `meta.domains` (a YAML list). Domains are enum-enforced — they must exist in the Huntress domains table.
+
+### Format
+
+Always use the list form:
+
+```yaml
+meta:
+  domains:
+    - crypto
+```
+
+For entities that belong to multiple domains:
+
+```yaml
+meta:
+  domains:
+    - crypto
+    - equities
+```
+
+**Backward compatibility:** `meta.domain: "crypto"` (singular string) still works — Huntress normalizes it to `["crypto"]` during sync. But always generate the list form (`meta.domains`) going forward.
+
+### When Is an Entity Multi-Domain?
+
+The key question: **is this entity's data relevant to analysts in both domains?**
+
+The rule: if the model has both crypto metrics (TVL, DAU, gas fees) AND equity metrics (`eq_*` columns like `eq_revenue`, `eq_market_cap`), it's multi-domain.
+
+**Multi-domain examples:**
+- **Coinbase** (`domains: [crypto, equities]`) — crypto exchange that is also a publicly traded company with equity data (`eq_*` columns)
+- **Robinhood** (`domains: [crypto, equities]`) — trading platform spanning both crypto and traditional equities
+- **Block** (`domains: [crypto, equities]`) — fintech company (formerly Square) with both crypto and equity exposure
+- **Bitpay, Bybit, Bitstamp** (`domains: [crypto, equities]`) — crypto-native companies with equity data
+
+**Single-domain examples:**
+- **Aave, Uniswap, Ethereum** (`domains: [crypto]`) — purely crypto/DeFi, no equity data
+- **Charles Schwab, Chime** (`domains: [equities]`) — purely TradFi, no crypto business
+
+### Domain Assignment by Directory
+
+| Directory Pattern | Default Domain | May Be Multi-Domain? |
+|-------------------|----------------|----------------------|
+| `models/projects/*/core/` | `[crypto]` | Yes — check for `eq_*` columns |
+| `models/staging/*/` | `[crypto]` | Rarely |
+| `models/metrics/` | `[crypto]` | Rarely |
+| `models/gold/equities/` | `[equities]` | No |
+| `models/silver/equities/` | `[equities]` | No |
+
+### Domains Are Domains, Tags Are Tags
+
+Do NOT encode domain membership in tags. If an entity belongs to two domains, use `meta.domains: [crypto, equities]`. Tags serve a different purpose (search scoring and entity matching).
 
 ## Tag Taxonomy
 
@@ -78,7 +133,7 @@ Granularity tags tell Huntress the grain of each model. Two orthogonal dimension
 
 | Tag Type | Where | Mechanism |
 |----------|-------|-----------|
-| `meta.domain` (uniform subtree) | `dbt_project.yml` via `+meta:` | Directory-level, inherits to all children |
+| `meta.domains` (uniform subtree) | `dbt_project.yml` via `+meta:` | Directory-level, inherits to all children |
 | Lifecycle (layer-wide) | `dbt_project.yml` via `+tags` | Directory-level, covers all models in subtree |
 | Granularity (layer-wide) | `dbt_project.yml` via `+tags` | Directory-level, alongside lifecycle tags (e.g., `["production", "observation"]` on gold) |
 | Lifecycle (`canonical`) | `schema.yml` via `config: tags:` | Per-model, requires human judgment |
@@ -91,6 +146,12 @@ Granularity tags tell Huntress the grain of each model. Two orthogonal dimension
 
 dbt tags are **additive** across all sources (SQL config, schema.yml, dbt_project.yml). A model gets the union of all tags. Adding `+tags: ["production"]` in dbt_project.yml will NOT interfere with existing `tags=["evm_core"]` in SQL config blocks. There are no conflicts.
 
+### Meta Merge Behavior
+
+**Important:** `+meta` merge is **dict-level, last-writer-wins per key** — NOT additive for lists. If `dbt_project.yml` sets `domains: [crypto]` at directory level and a model's `schema.yml` sets `domains: [crypto, equities]`, the schema.yml value **fully overrides** the directory-level value. The model gets `[crypto, equities]`, not `[crypto, crypto, equities]`.
+
+This is the desired behavior for multi-domain overrides: set the default at directory level, override at model level for exceptions. But be aware that the model-level `domains` replaces, not extends, the parent.
+
 ## What query_guidance Is
 
 2-5 sentences of critical context for one specific table. The minimum an LLM needs to avoid catastrophic query mistakes.
@@ -98,7 +159,8 @@ dbt tags are **additive** across all sources (SQL config, schema.yml, dbt_projec
 **Good query_guidance:**
 ```yaml
 meta:
-  domain: "agentic-payments"
+  domains:
+    - agentic-payments
   query_guidance: >
     Daily aggregate of x402 payment metrics — one row per date.
     ~33% of transactions are gamed. Use real_* columns for clean
@@ -155,7 +217,7 @@ Gather information to draft guidance — start with the richest sources:
 ### 3. Draft the Meta Block
 
 Based on research, draft the full `meta:` block including:
-- `domain` — which Huntress domain this table belongs to
+- `domains` — which Huntress domains this table belongs to (list form)
 - `query_guidance` — 2-5 sentences of expert advice (prioritize: mandatory filters, non-obvious joins, enum meanings, gotchas)
 
 Also determine:
@@ -163,6 +225,7 @@ Also determine:
 - **What tags the model already inherits** from `dbt_project.yml` (check the chain/layer/section it lives under)
 - Whether `canonical` should be added — is this THE definitive table for a topic? (e.g., the one table someone should query for Ethereum token transfers)
 - Whether any entity tags are missing (e.g., protocol name not covered by directory-level tags)
+- **Whether this is multi-domain** — check for both crypto metrics (TVL, DAU, gas fees) AND equity metrics (`eq_*` columns)
 
 ### 4. Present Draft and Iterate
 
@@ -173,7 +236,8 @@ Model: ez_x402_metrics
 Proposed changes:
   group: x402
   meta:
-    domain: "agentic-payments"
+    domains:
+      - agentic-payments
     query_guidance: >
       Daily aggregate of x402 payment metrics — one row per date.
       ~33% of transactions are gamed. Use real_* columns for clean
@@ -189,7 +253,7 @@ Ask the user:
 - Does this capture the critical gotchas?
 - Anything missing that trips people up?
 - Too verbose? Too terse?
-- Is the domain correct?
+- Are the domains correct?
 
 Revise based on feedback. Only proceed to step 5 when the user approves. The user knows the data — the skill drafts, the user validates.
 
@@ -205,7 +269,8 @@ models:
     config:
       tags: ["canonical"]
     meta:
-      domain: "agentic-payments"
+      domains:
+        - agentic-payments
       query_guidance: >
         Daily aggregate of x402 payment metrics — one row per date...
     columns:
@@ -216,11 +281,12 @@ models:
 - `group:` after `name:`, before `description:`
 - `config:` after `description:`, before `meta:`
 - `meta:` after `config:` (or after `description:` if no config), before `columns:`
-- Within `meta:`, `domain` first, then `query_guidance`
+- Within `meta:`, `domains` first, then `query_guidance`
 
 **Merge rules:**
 - If `meta:` exists, add new fields alongside existing ones — never remove
-- If `meta.domain` already set to a DIFFERENT value, warn and ask before overwriting
+- If `meta.domains` already set to a DIFFERENT value, warn and ask before overwriting
+- If legacy `meta.domain` (singular) exists, migrate it to `meta.domains` (list form) and remove the old key
 - If `group:` already set, warn and ask before overwriting
 - If `config:` exists, add `tags` key alongside existing keys — never remove existing config
 - If `config.tags` already has values, merge new tags with existing (no duplicates)
@@ -246,7 +312,8 @@ models:
     config:
       tags: ["canonical"]
     meta:
-      domain: "<domain>"
+      domains:
+        - <domain>
       query_guidance: >
         <guidance text>
 ```
@@ -287,7 +354,7 @@ This is fast domain/tag assignment — no guidance drafting, no per-model resear
 
 | What you're adding | Use `dbt_project.yml` | Use `schema.yml` |
 |--------------------|-----------------------|-------------------|
-| `meta.domain` (same for entire subtree) | `+meta: { domain: "crypto" }` at subtree root | Only if different models need different domains |
+| `meta.domains` (same for entire subtree) | `+meta: { domains: [crypto] }` at subtree root | Only if different models need different domains |
 | Lifecycle/granularity tags (layer-wide) | `+tags: ["production", "observation"]` | Only for per-model overrides like `canonical` |
 | Entity tags (chain/protocol name) | `+tags: ["ethereum"]` at chain node | Only for exceptions |
 | `group` (same for subtree) | `+group: <name>` at subtree root | Only for per-model overrides |
@@ -307,23 +374,40 @@ This avoids:
 2. **If schema.yml is needed** (per-model values like `query_guidance`, `canonical`, or mixed domains):
    a. Find all schema.yml files recursively in the directory
    b. If no schema.yml files exist, warn the user — suggest `/update-schema-files` to scaffold them
-   c. Validate domain against registered list (warn on unknown)
+   c. Validate domains against registered list (warn on unknown)
    d. If `--group` provided, validate against `nextgen_dbt/models/_groups.yml`
    e. For each model: add/merge the per-model fields
    f. Skip models that already have the same values set
-   g. Warn on conflicts — list any models with a different domain already set
-3. **Report summary** with mechanism used: "Added +meta.domain=crypto at chains.evm level in dbt_project.yml (inherits to all 436 models)"
+   g. Warn on conflicts — list any models with different domains already set
+3. **Report summary** with mechanism used: "Added +meta.domains=[crypto] at chains.evm level in dbt_project.yml (inherits to all 436 models)"
+
+### Multi-Domain Validation Checkpoint
+
+At the end of every bulk enrichment session, the agent **MUST** present a summary table of all multi-domain assignments for human validation before committing:
+
+```
+## Multi-Domain Assignments (requires validation)
+
+| Model | Domains | Reasoning |
+|-------|---------|-----------|
+| ez_coinbase_metrics | crypto, equities | Has eq_revenue, eq_market_cap columns |
+| ez_robinhood_metrics | crypto, equities | Trading platform spanning both |
+
+Please confirm these are correct before I commit.
+```
+
+Single-domain assignments (`[crypto]` only or `[equities]` only) do not need explicit validation — they're the default and low-risk. Only surface the multi-domain ones.
 
 ### Common Domain Mappings
 
-| Directory Pattern | Domain |
-|-------------------|--------|
-| `models/projects/x402/` | `agentic-payments` |
-| `nextgen_dbt/models/equities/` | `equities` |
-| `nextgen_dbt/models/chains/` | `crypto` |
-| `models/projects/*/` (most protocols) | `crypto` |
-| `models/staging/*/` | `crypto` (usually) |
-| `models/metrics/` | `crypto` |
+| Directory Pattern | Default Domains | Notes |
+|-------------------|-----------------|-------|
+| `models/projects/x402/` | `[agentic-payments]` | |
+| `nextgen_dbt/models/equities/` | `[equities]` | |
+| `nextgen_dbt/models/chains/` | `[crypto]` | |
+| `models/projects/*/` (most protocols) | `[crypto]` | Check for `eq_*` columns — may be multi-domain |
+| `models/staging/*/` | `[crypto]` | Usually |
+| `models/metrics/` | `[crypto]` | |
 
 ## Bulk Config via dbt_project.yml
 
@@ -337,12 +421,24 @@ dbt supports `+meta:` at any directory node in `dbt_project.yml`. Use this for b
 chains:
   evm:
     +meta:
-      domain: "crypto"
+      domains:
+        - crypto
     ethereum:
       ...
 ```
 
-All models under `chains.evm` inherit `meta.domain: "crypto"` — raw, bronze, silver, gold, every chain. One line instead of N schema.yml edits. If a model later adds `meta.query_guidance` in schema.yml, dbt merges both — the directory-level domain and the model-level guidance coexist.
+All models under `chains.evm` inherit `meta.domains: [crypto]` — raw, bronze, silver, gold, every chain. One line instead of N schema.yml edits. If a model later adds `meta.query_guidance` in schema.yml, dbt merges the meta dict — directory-level `domains` and model-level `query_guidance` coexist. But if a model sets its own `domains` in schema.yml, that **fully overrides** the directory-level value (see [Meta Merge Behavior](#meta-merge-behavior)).
+
+For multi-domain entities at the project level:
+
+```yaml
+projects:
+  coinbase:
+    +meta:
+      domains:
+        - crypto
+        - equities
+```
 
 ### Nextgen Lifecycle + Granularity Mapping
 
@@ -360,13 +456,14 @@ Applied in `nextgen_dbt/dbt_project.yml` at each layer node under each chain/dim
 
 ### Nextgen Entity Tags
 
-Chain entity tags go at the chain directory node (alongside existing `+group`). Domain goes at the VM-type level:
+Chain entity tags go at the chain directory node (alongside existing `+group`). Domains go at the VM-type level:
 
 ```yaml
 chains:
   evm:
     +meta:
-      domain: "crypto"
+      domains:
+        - crypto
     ethereum:
       +group: ethereum
       +tags: ["ethereum"]
@@ -381,7 +478,7 @@ chains:
           ...
 ```
 
-Tags and meta cascade to children — `gold_ethereum_blocks` gets tags `["ethereum", "production", "observation"]` and `meta.domain: "crypto"` — all from `dbt_project.yml`, zero schema.yml edits needed.
+Tags and meta cascade to children — `gold_ethereum_blocks` gets tags `["ethereum", "production", "observation"]` and `meta.domains: [crypto]` — all from `dbt_project.yml`, zero schema.yml edits needed.
 
 ### Nextgen Section Tags
 
@@ -422,7 +519,8 @@ models:
     config:
       tags: ["canonical"]
     meta:
-      domain: "crypto"
+      domains:
+        - crypto
     columns:
       - *active_revenue
 ```
@@ -436,7 +534,8 @@ models:
     config:
       tags: ["canonical"]
     meta:
-      domain: "crypto"
+      domains:
+        - crypto
       query_guidance: >
         One row per Celo block...
     columns:
