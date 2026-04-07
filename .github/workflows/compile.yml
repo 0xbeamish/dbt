@@ -166,8 +166,36 @@ jobs:
           user-name: 'Artemis CI'
           commit-message: 'update DBT manifests (nextgen)'
 
+  push-manifest-to-s3:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Download manifest artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: manifest-*
+          path: artifacts/
+
+      - name: Upload root manifest to S3
+        run: |
+          aws s3 cp artifacts/manifest-root/target/manifest.json s3://artemis-internal/dbt-artifacts/dbt/manifest.json
+          aws s3 cp artifacts/manifest-root/target/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/dbt/partial_parse.msgpack
+
+      - name: Upload nextgen manifest to S3
+        run: |
+          aws s3 cp artifacts/manifest-nextgen_dbt/nextgen_dbt/target/manifest.json s3://artemis-internal/dbt-artifacts/nextgen_dbt/manifest.json
+          aws s3 cp artifacts/manifest-nextgen_dbt/nextgen_dbt/target/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/nextgen_dbt/partial_parse.msgpack
+
   trigger-gokustats:
-    needs: push-manifest-to-pages
+    needs: [push-manifest-to-pages, push-manifest-to-s3]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     steps:
