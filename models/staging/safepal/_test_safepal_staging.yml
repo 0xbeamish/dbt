@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: fact_safepal_mints
+    description: "SafePal Card NFT mints identified via anchor approval + transfer join"
+    columns:
+      - name: TX_HASH
+        tests:
+          - not_null
+      - name: WALLET_ADDRESS
+        tests:
+          - not_null
+  - name: fact_safepal_spends
+    description: "SafePal card spend (Authorized) events from Fiat24 settlement contract"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - TX_HASH
+            - EVENT_INDEX
+    columns:
+      - name: TX_HASH
+        tests:
+          - not_null
+      - name: EVENT_INDEX
+        tests:
+          - not_null
+      - name: DATE
+        tests:
+          - not_null
+  - name: fact_safepal_transfers
+    description: "SafePal card transfers filtered to verified cardholders only"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - TX_HASH
+            - EVENT_INDEX
+      - dbt_utils.recency:
+          datepart: day
+          interval: 60
+          field: date
+          description: "Ensures recent data within last 60 days"
+          severity: warn
+    columns:
+      - name: TX_HASH
+        tests:
+          - not_null
+      - name: EVENT_INDEX
+        tests:
+          - not_null
+      - name: DATE
+        tests:
+          - not_null
+      - name: FROM_ADDRESS
+        tests:
+          - not_null
+      - name: CHAIN
+        tests:
+          - not_null
+      - name: TOKEN
+        tests:
+          - not_null
+      - name: TRANSFER_VOLUME
+        tests:
+          - not_null
