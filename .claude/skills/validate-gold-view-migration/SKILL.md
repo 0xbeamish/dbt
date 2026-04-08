@@ -10,7 +10,7 @@ Run after `/convert-gold-to-views <chain>` and before `/cutover-gold-views <chai
 
 **Prerequisites:**
 - VW shadow model files exist in the repo (created by `/convert-gold-to-views`)
-- Parent clustering ALTER TABLE has been executed (from `production_sql_clusters.sql`)
+- Parent clustering ALTER TABLE has been executed (from `gold_view_migration/clustering/<chain>_clusters.sql`)
 - Clustering has had time to converge (typically 1-4 hours depending on table size)
 
 **Note:** VW views do NOT need to be deployed to Snowflake before running this skill — Step 1 checks and deploys them automatically if missing.
@@ -75,7 +75,7 @@ Parse the JSON result and extract:
 - If any table fails, report it but continue validation — note which tables need more time
 
 **If clustering hasn't been registered yet** (returns error or very high depth), stop and report:
-> "Parent table clustering not registered or not converged. Run the ALTER TABLE statements from production_sql_clusters.sql first, then wait for convergence."
+> "Parent table clustering not registered or not converged. Run the ALTER TABLE statements from `gold_view_migration/clustering/<chain>_clusters.sql` first, then wait for convergence."
 
 ## Step 3: Row Count Parity
 
@@ -323,7 +323,7 @@ Write results to `nextgen_dbt/documentation/gold_view_migration/validation_repor
 | Issue | Cause | Fix |
 |-------|-------|-----|
 | VW view doesn't exist in Snowflake | VW models not deployed yet | Run `dbt run -s gold_<chain>_*_vw` first |
-| Clustering depth very high (>100) | ALTER TABLE not run or just registered | Run ALTER TABLE from production_sql_clusters.sql, wait 1-4 hours |
+| Clustering depth very high (>100) | ALTER TABLE not run or just registered | Run ALTER TABLE from `gold_view_migration/clustering/<chain>_clusters.sql`, wait 1-4 hours |
 | Row count off by small amount | Incremental timing — Gold caught rows VW's parent hasn't | Re-check after next incremental run |
 | `updated_at` columns differ | Expected — Gold stores write time, VW evaluates at query time | Not a failure. Unified table overwrites this column. |
 | `ingested_at` columns differ | Expected — Gold stores its write time, VW passes through parent's | Not a failure. Compare `source_row_hash` for data correctness. |

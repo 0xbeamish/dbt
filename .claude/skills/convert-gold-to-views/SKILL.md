@@ -245,6 +245,10 @@ After deployment, print a summary for the user:
 > 2. Wait for clustering to converge (1-4 hours, check with `SYSTEM$CLUSTERING_INFORMATION`)
 > 3. Run `/validate-gold-view-migration <chain>` to validate before cutover
 
+## After Completion
+
+Commit the code changes (VW model files, parent post-hook additions, clustering SQL file) to a branch. The VW views have been deployed to Snowflake, but the code must be committed so `/validate-gold-view-migration` and `/cutover-gold-views` can find the VW model files.
+
 ## Common Mistakes
 
 | Mistake | Fix |
