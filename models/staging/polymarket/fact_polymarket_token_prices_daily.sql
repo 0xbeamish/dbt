@@ -54,7 +54,7 @@ date_spine AS (
     SELECT date
     FROM {{ ref("dim_date_spine") }}
     WHERE date >= '2024-01-01'
-      AND date < CURRENT_DATE()
+      AND date < to_date(sysdate())
     {% if is_incremental() %}
       AND date >= (SELECT DATEADD('day', -7, MAX(date)) FROM {{ this }})
     {% endif %}

@@ -64,16 +64,16 @@ transfer_balance_changes AS (
 
 carried_forward AS (
     SELECT
-        (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }}) AS date,
+        (SELECT DATEADD('day', -4, MAX(date)) FROM {{ this }}) AS date,
         lb.address,
         lb.token_id,
         lb.balance_raw AS balance,
-        CAST(NULL AS DATE) AS next_update_date
+        (
+            SELECT MIN(nt.date)
+            FROM new_transfers nt
+            WHERE nt.address = lb.address AND nt.token_id = lb.token_id
+        ) AS next_update_date
     FROM last_known_balances lb
-    WHERE NOT EXISTS (
-        SELECT 1 FROM new_transfers nt
-        WHERE nt.address = lb.address AND nt.token_id = lb.token_id
-    )
 ),
 
 balance_changes AS (
@@ -118,7 +118,7 @@ date_spine AS (
     SELECT date
     FROM {{ ref("dim_date_spine") }}
     WHERE date >= '2024-01-01'
-      AND date < CURRENT_DATE()
+      AND date < to_date(sysdate())
     {% if is_incremental() %}
       AND date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
     {% endif %}
