@@ -1,6 +1,9 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        incremental_strategy="merge",
+        unique_key=["date", "symbol"],
+        on_schema_change="append_new_columns",
         snowflake_warehouse="BACKED_FINANCE",
     )
 }}
@@ -32,6 +35,11 @@ WITH equity_prices AS (
       AND t.from_address != '11111111111111111111111111111111'
       AND t.to_address != '11111111111111111111111111111111'
       AND t.amount > 0
+      {% if is_incremental() %}
+          AND t.block_timestamp >= DATEADD('day', -3, (SELECT MAX(date) FROM {{ this }}))
+      {% else %}
+          AND t.block_timestamp >= '2025-06-01'
+      {% endif %}
 )
 
 , daily_volume AS (
