@@ -44,7 +44,8 @@ select
     sysdate() as created_on,
     sysdate() as modified_on
 from date_spine
-left join solcard_metrics using (date)
+left join solcard_metrics
+    on date_spine.date = solcard_metrics.date
 where {{ filter_null_metrics(['solcard_metrics']) }}
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())

@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: fact_solayer_transfers
+    description: "Solayer card stablecoin transfers on Solana"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - TX_HASH
+            - INDEX
+      - dbt_utils.recency:
+          datepart: day
+          interval: 60
+          field: date
+          description: "Ensures recent data within last 60 days"
+          severity: warn
+    columns:
+      - name: TX_HASH
+        tests:
+          - not_null
+      - name: INDEX
+        tests:
+          - not_null
+      - name: DATE
+        tests:
+          - not_null
+      - name: FROM_ADDRESS
+        tests:
+          - not_null
+      - name: TOKEN
+        tests:
+          - not_null
+      - name: TRANSFER_VOLUME
+        tests:
+          - not_null
