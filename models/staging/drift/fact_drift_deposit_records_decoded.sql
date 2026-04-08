@@ -31,5 +31,5 @@ WITH base AS (
 )
 SELECT
     *,
-    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(drift_idl.idl::STRING, encoded_data)) AS decoded_data
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH_V2(drift_idl.idl::STRING, encoded_data)) AS decoded_data
 FROM base, drift_idl

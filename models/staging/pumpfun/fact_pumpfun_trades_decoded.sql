@@ -54,14 +54,14 @@ with encoded_data as (
 , decoded_data AS (
   SELECT
     encoded_data.*,
-    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl.idl::STRING, encoded_data)) AS decoded_data
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH_V2(pump_idl.idl::STRING, encoded_data)) AS decoded_data
   FROM encoded_data, pump_idl
   where encoded_data.block_id < 373986961
 )
 , decoded_data_v2 AS (
   SELECT
     encoded_data.*,
-    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl_v2.idl::STRING, encoded_data)) AS decoded_data
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH_V2(pump_idl_v2.idl::STRING, encoded_data)) AS decoded_data
   FROM encoded_data, pump_idl_v2
   WHERE encoded_data.block_id >= 373986961
     AND substr(encoded_data, 0, 9) IN ('2zjR1PvPv', '2w2Yw47Qf')
@@ -69,7 +69,7 @@ with encoded_data as (
 , decoded_data_v3 AS (
   SELECT
     encoded_data.*,
-    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH(pump_idl_v3.idl::STRING, encoded_data)) AS decoded_data
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH_V2(pump_idl_v3.idl::STRING, encoded_data)) AS decoded_data
   FROM encoded_data, pump_idl_v3
   WHERE encoded_data.block_id >= 399428267
     AND substr(encoded_data, 0, 9) IN ('5jRcjdixR', 'AJTQ2h9DX', '5eVwnpSsk', '244PPAPdR', 'PSwAUEdYw', 'i43WeUBGK', '6CKGW8fUn')

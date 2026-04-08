@@ -45,7 +45,7 @@ decoded_data_cte as (
         , block_timestamp
         , log_message
         , encoded_data
-        , PARSE_JSON(PC_DBT_DB.PROD.DECODE_SOLANA_INNER_INSTRUCTION_BATCH(drift_idl.idl::STRING, encoded_data)) AS decoded_data
+        , PARSE_JSON(PC_DBT_DB.PROD.DECODE_SOLANA_INNER_INSTRUCTION_BATCH_V2(drift_idl.idl::STRING, encoded_data)) AS decoded_data
     FROM encoded_data, drift_idl
 )
 SELECT

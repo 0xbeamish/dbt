@@ -32,5 +32,5 @@ with swaps as (
 )
 SELECT
     swaps.*
-    , PARSE_JSON(pc_dbt_db.prod.DECODE_SOLANA_INNER_INSTRUCTION_BATCH(idl::STRING, encoded_data)) as decoded_data
+    , PARSE_JSON(pc_dbt_db.prod.DECODE_SOLANA_INNER_INSTRUCTION_BATCH_V2(idl::STRING, encoded_data)) as decoded_data
 FROM swaps, meteora_dbc_idl
