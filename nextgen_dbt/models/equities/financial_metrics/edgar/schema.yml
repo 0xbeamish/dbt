@@ -428,7 +428,9 @@ models:
       Fiscal calendar dimension. One row per (cik, fiscal_year, fiscal_period, fiscal_year_end).
       Discovers FYE regimes per company from DEI XBRL data, generates 7 period rows
       (FY, Q1-Q4, YTD_Q2, YTD_Q3) per fiscal year per regime.
-      Period dates use calendar month-end boundaries.
+      Period dates use actual dates from DEI filing fields when available (via end-date chaining),
+      falling back to synthetic calendar month-end boundaries for unfiled future periods.
+      The dates_source column indicates provenance.
       Both old and new calendar rows coexist during FYE transitions.
 
     config:
@@ -459,17 +461,23 @@ models:
         tests:
           - not_null
       - name: period_start_date
-        description: First day of the period (calendar month-end boundaries)
+        description: "First day of the period. Actual date from DEI end-date chaining when available, otherwise synthetic calendar boundary."
         tests:
           - not_null
       - name: period_end_date
-        description: Last day of the period (calendar month-end boundaries)
+        description: "Last day of the period. Actual date from DEI end-date chaining when available, otherwise synthetic calendar boundary."
         tests:
           - not_null
       - name: period_months
         description: "Duration in months: 3 (Q), 6 (YTD_Q2), 9 (YTD_Q3), 12 (FY)"
         tests:
           - not_null
+      - name: dates_source
+        description: "Date provenance: 'actual' (from DEI end-date chaining) or 'synthetic' (calendar arithmetic fallback)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['actual', 'synthetic']
 
     tests:
       - dbt_utils.unique_combination_of_columns:

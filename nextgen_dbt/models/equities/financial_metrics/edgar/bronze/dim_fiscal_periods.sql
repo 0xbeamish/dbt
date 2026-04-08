@@ -80,6 +80,46 @@ dei_fields as (
     group by accession_number
 ),
 
+{# -- Raw DEI end dates: one per (cik, fiscal_period, actual_end_date).
+     No fiscal_year used — we match to dim rows by date proximity
+     and then chain within the dim's own fiscal_year structure.
+     Latest filing wins when multiple filings report the same end date. -- #}
+dei_period_end_dates as (
+    select accession_number, max(value) as period_end_date_str
+    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_facts') }}
+    where concept = 'dei:DocumentPeriodEndDate'
+    {% if is_incremental() %}
+        and accession_number in (select accession_number from incremental_filing_metadata)
+    {% endif %}
+    group by accession_number
+),
+
+dei_period_focus as (
+    select accession_number, max(value) as fiscal_period_focus
+    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_facts') }}
+    where concept = 'dei:DocumentFiscalPeriodFocus'
+    {% if is_incremental() %}
+        and accession_number in (select accession_number from incremental_filing_metadata)
+    {% endif %}
+    group by accession_number
+),
+
+dei_end_dates as (
+    select
+        fm.cik,
+        dp.fiscal_period_focus as fiscal_period,
+        try_cast(de.period_end_date_str as date) as actual_end_date
+    from filing_metadata fm
+    inner join dei_period_end_dates de on fm.accession_number = de.accession_number
+    inner join dei_period_focus dp on fm.accession_number = dp.accession_number
+    where dp.fiscal_period_focus in ('FY', 'Q1', 'Q2', 'Q3')
+      and try_cast(de.period_end_date_str as date) is not null
+    qualify row_number() over (
+        partition by fm.cik, dp.fiscal_period_focus, try_cast(de.period_end_date_str as date)
+        order by fm.filing_date desc
+    ) = 1
+),
+
 {# -- One row per filing with normalized 2-digit FYE month.
      DEI preferred; metadata fallback. Normalized to month-only to
      collapse 52/53-week variance (AAPL --09-24/--09-28 → '09').
@@ -282,17 +322,109 @@ calendar_expansion as (
 
     from regime_years_dated rd
     cross join period_spine ps
+),
+
+{# -- Step 1: Match each DEI end date to a dim row by date proximity.
+     Only match FY, Q1, Q2, Q3 — Q4/YTD derive from those.
+     QUALIFY picks closest synthetic end when multiple candidates exist
+     (e.g. near a regime boundary). 15-day window is generous for
+     52/53-week variance (~7 days max) but tight enough to never
+     false-match (next same-period end is ~365 days away). -- #}
+dim_matched_ends as (
+    select
+        ce.cik,
+        ce.fiscal_year,
+        ce.fiscal_year_end,
+        ce.fiscal_period,
+        ded.actual_end_date
+    from calendar_expansion ce
+    inner join dei_end_dates ded
+        on ce.cik = ded.cik
+        and ce.fiscal_period = ded.fiscal_period
+        and abs(datediff('day', ded.actual_end_date, ce.period_end_date)) <= 15
+    where ce.fiscal_period in ('FY', 'Q1', 'Q2', 'Q3')
+    qualify row_number() over (
+        partition by ce.cik, ce.fiscal_year, ce.fiscal_period, ce.fiscal_year_end
+        order by abs(datediff('day', ded.actual_end_date, ce.period_end_date))
+    ) = 1
+),
+
+{# -- Step 2: Pivot actual end dates within dim's fiscal_year.
+     One row per (cik, fiscal_year, fiscal_year_end) with up to 4 end dates. -- #}
+dim_fy_actual_ends as (
+    select
+        cik,
+        fiscal_year,
+        fiscal_year_end,
+        max(case when fiscal_period = 'Q1' then actual_end_date end) as q1_end,
+        max(case when fiscal_period = 'Q2' then actual_end_date end) as q2_end,
+        max(case when fiscal_period = 'Q3' then actual_end_date end) as q3_end,
+        max(case when fiscal_period = 'FY' then actual_end_date end) as fy_end
+    from dim_matched_ends
+    group by cik, fiscal_year, fiscal_year_end
+),
+
+{# -- Step 3: Chain start dates from consecutive FY end dates.
+     LAG operates within the dim's own fiscal_year ordering,
+     partitioned by fiscal_year_end to separate regimes. -- #}
+dim_fy_chained as (
+    select
+        f.*,
+        lag(fy_end) over (
+            partition by cik, fiscal_year_end order by fiscal_year
+        ) as prior_fy_end
+    from dim_fy_actual_ends f
+),
+
+{# -- Step 4: Expand to 7 period rows with actual start/end dates.
+     Chaining in dim space guarantees start < end — no convention
+     mismatch possible. Periods with missing chain links fall back
+     to synthetic via the COALESCE in the final SELECT. -- #}
+actual_period_dates as (
+    select cik, fiscal_year, fiscal_year_end, 'FY' as fiscal_period,
+        dateadd('day', 1, prior_fy_end) as actual_start, fy_end as actual_end
+    from dim_fy_chained where prior_fy_end is not null and fy_end is not null
+    union all
+    select cik, fiscal_year, fiscal_year_end, 'Q1',
+        dateadd('day', 1, prior_fy_end), q1_end
+    from dim_fy_chained where prior_fy_end is not null and q1_end is not null
+    union all
+    select cik, fiscal_year, fiscal_year_end, 'Q2',
+        dateadd('day', 1, q1_end), q2_end
+    from dim_fy_chained where q1_end is not null and q2_end is not null
+    union all
+    select cik, fiscal_year, fiscal_year_end, 'Q3',
+        dateadd('day', 1, q2_end), q3_end
+    from dim_fy_chained where q2_end is not null and q3_end is not null
+    union all
+    select cik, fiscal_year, fiscal_year_end, 'Q4',
+        dateadd('day', 1, q3_end), fy_end
+    from dim_fy_chained where q3_end is not null and fy_end is not null
+    union all
+    select cik, fiscal_year, fiscal_year_end, 'YTD_Q2',
+        dateadd('day', 1, prior_fy_end), q2_end
+    from dim_fy_chained where prior_fy_end is not null and q2_end is not null
+    union all
+    select cik, fiscal_year, fiscal_year_end, 'YTD_Q3',
+        dateadd('day', 1, prior_fy_end), q3_end
+    from dim_fy_chained where prior_fy_end is not null and q3_end is not null
 )
 
 select
-    cik,
-    ticker,
-    fiscal_year,
-    fiscal_period,
-    fiscal_quarter_number,
-    fiscal_year_end,
-    period_start_date,
-    period_end_date,
-    period_months,
-    ingested_at
-from calendar_expansion
+    ce.cik,
+    ce.ticker,
+    ce.fiscal_year,
+    ce.fiscal_period,
+    ce.fiscal_quarter_number,
+    ce.fiscal_year_end,
+    coalesce(ap.actual_start, ce.period_start_date) as period_start_date,
+    coalesce(ap.actual_end,   ce.period_end_date)   as period_end_date,
+    ce.period_months,
+    case when ap.actual_end is not null then 'actual' else 'synthetic' end as dates_source,
+    ce.ingested_at
+from calendar_expansion ce
+left join actual_period_dates ap
+    on ce.cik = ap.cik
+    and ce.fiscal_year = ap.fiscal_year
+    and ce.fiscal_period = ap.fiscal_period
+    and ce.fiscal_year_end = ap.fiscal_year_end
