@@ -1,153 +1,191 @@
 ---
 name: fix-data-alerts
-description: "Investigate and fix a single Dagster/dbt data alert: read thread, diagnose root cause, check for existing PRs, apply fix."
+description: "Use when a Dagster or dbt data alert fires in #data-alerts and needs end-to-end resolution. Triggers: run failure, stale metrics, failed dbt tests, compilation errors, timeout errors."
 argument-hint: "[thread context is provided automatically]"
 ---
 
-# Fix Data Alerts (Single-Alert)
+# Fix Data Alerts (Orchestrator)
 
-Investigate and fix a single Dagster/dbt data alert. One alert thread = one investigation = one PR.
+End-to-end pipeline: investigate a data alert, apply the fix, and create a PR. One alert thread = one investigation = one PR.
 
 **Persona:** Senior data engineer. Methodical, evidence-driven, zero wasted work.
 
 **Reference files** (read on demand, not every run):
-- `solution-principles.md` — error pattern → fix approach lookup tables, upstream staleness layer guide
-- `dev-rules.md` — dev environment rules, feedback handling
+- `investigation-procedure.md` — shared investigation procedure (anti-patterns, fail-fast, Steps 1-8)
+- `solution-principles.md` — error pattern -> fix approach lookup tables, upstream staleness layer guide
+- `dev-rules.md` — dev environment rules, Phase 4 failure handling
 
-## Anti-Patterns
+---
 
-These approaches have caused bad fixes in the past. **Do NOT use them:**
+## Phase 1: Investigation
 
-- **Adding `WHERE x IS NOT NULL` downstream** to suppress null test failures. Always trace upstream and fix the source.
-- **Setting `ignore_time_component: true`** on recency tests when the real issue is a missing Dagster job.
-- **Adjusting test thresholds** without understanding why the threshold is being hit.
-- **Disabling tests** to make alerts stop. Fix the underlying data issue.
-- **Guessing Snowflake FQNs** — always use Huntress to resolve actual table locations before writing any query.
-- **Giving up after one tool error.** A single "Entity not found" or empty result means you used the wrong identifier or tool — not that the investigation is impossible. Try a different approach.
+Read and follow `investigation-procedure.md` for the full procedure (anti-patterns, fail-fast rules, Steps 1-8).
 
-## Fail-Fast Rules
+**Budget for this skill:** 25 turns general, 15 turns Snowflake-unreachable.
 
-These run at the start. If any fail, **stop immediately** and write to `/artifacts/output/fix_summary.md`.
+After fast-path or Step 8 completes, proceed to Phase 2.
 
-### 1. Run logs are required
+---
 
-Check in this order:
-1. **Huntress** — if a run ID is in the prompt: `mcp__huntress__get_run_details(run_id="...")`
-2. **Local file** — `ls /tmp/user_images/*.txt 2>/dev/null`
-3. **Inline text** — check prompt for `[Attached file: ...]` blocks
+## Phase 2: Decision Gate
 
-If none available, **stop**: "Cannot Investigate — no run logs. Provide the run ID or attach the stdout .txt file."
+Based on the investigation, decide:
 
-### 2. Snowflake must be reachable
+- **`no_fix_needed`** — upstream staleness at Layer 1 (external source), transient error that resolved, or issue outside our codebase -> write "No Fix Needed" summary to `/artifacts/output/fix_summary.md` -> **STOP** (do not proceed to Phase 3 or 4)
+- **`fix_needed`** — bug in our code (dbt model, Dagster job, extractor, macro) -> continue to Phase 3
+- **`inconclusive`** — could not determine root cause within budget -> write partial findings to `/artifacts/output/fix_summary.md` -> **STOP**
 
-Test early with `get_snowflake_data_tool(query="SELECT CURRENT_DATE()", database="PC_DBT_DB")`.
+---
 
-If it fails, **stop**: "Cannot Investigate — Snowflake unreachable."
+## Phase 3: Apply Fix & Verify
 
-**Known bug:** `'NoneType' object has no attribute 'find'` = MCP tool runtime bug, not connectivity. Flag as "Snowflake MCP tool broken" and rely on Huntress.
+### Apply Fix
 
-### 3. Budget
+Edit files in `/repos/dbt/` and/or `/repos/gokustats-back-end/`. Keep changes minimal and surgical.
 
-- **General budget: 25 turns max** without root cause → stop, write partial findings, flag as Low confidence
-- **Snowflake-unreachable budget: hard stop at 15 turns** if Snowflake is unreachable
-- **Hard stop** if the same tool errors 3 times in a row
-
-## Procedure
-
-### Fast-Path: Triage Context or Build Succeeded + Tests Failed
-
-**With triage context** (from orchestrator): root cause category and layer are already identified. Confirm with one `MAX(date)` query and write the summary. **3-5 turns.**
-
-**Without triage context**, check for the most common pattern (**5-8 turns**):
-1. Check stdout: builds succeeded (row counts) + tests failed (`Failure in test`)
-2. Identify which tests failed and on which models:
-   - **recency/not_null on `ez_*_metrics`** → likely upstream staleness. Query `MAX(date)` to confirm.
-   - **unique test failures** → possible incremental model bug (duplicate keys, bad `unique_key` config)
-   - **not_null on non-metrics columns** → possible schema change or bad upstream transformation
-   - **threshold/custom tests** → check if the threshold is still appropriate for current data volumes
-3. For staleness: use Huntress to resolve FQN, then: `get_snowflake_data_tool(query="SELECT MAX(date) FROM <FQN> LIMIT 1", database="<DB>")`
-4. If `MAX(date)` >1 day behind → confirmed staleness. Read `solution-principles.md` to determine the layer (external vs. our code), write summary, **stop**
-
-If fast-path doesn't match → full procedure below.
-
-### Step 1: Parse Alert Context
-
-**Important:** The **job name** (e.g., `daily_backed_finance_job`) is NOT the same as a model/entity name. Huntress entity tools (`get_dagster_runs`, `get_entity_details`, `get_lineage`) require a table name, FQN, or dbt unique_id — not a job name. Extract model names from the stdout file or `get_run_details` before calling entity tools.
-
-Extract: job name, error type, failed model(s), error message.
-
-### Step 2: Get Run Logs
-
-**Preferred:** `mcp__huntress__get_run_details(run_id="<run_id>")` — returns job name, status, failed steps, error messages, and filtered stdout error lines.
-
-**Fallback:** Read from `/tmp/user_images/*.txt` — but **never read the entire file**. Grep first:
-```bash
-grep -n 'ERROR\|FAIL\|Traceback' /tmp/user_images/*.txt
-```
-Then read only the relevant lines with offset/limit.
-
-### Step 3: DAG Lineage (MANDATORY — Huntress First)
-
-If you're using Glob/Grep to trace refs and sources, **STOP** — use Huntress instead.
-
-1. **Resolve FQN**: `mcp__huntress__search_entities(query="<model_name>")`
-2. **Trace upstream**: `mcp__huntress__get_lineage(identifier="<FQN>", direction="upstream", depth=3)`
-3. **Check run history**: `mcp__huntress__get_dagster_runs(identifier="<FQN>", days=7)`
-
-Fallback: grep for `{{ ref('...') }}` and `{{ source('...') }}` in model files.
-
-### Step 4: Categorize
-
-| Category | Signal |
-|----------|--------|
-| `compilation` | "Compilation Error", syntax errors |
-| `runtime` | "Runtime Error", "Database Error" |
-| `test-failure` | "Failure in test" |
-| `freshness` | "Freshness check", "stale" |
-| `timeout` | "max_runtime_seconds", "timed out" |
-| `crash` | Python traceback, OOM |
-
-### Step 5: Check Solution Principles
-
-Read `solution-principles.md` for known fix patterns matching this error type and job type. If a pattern matches, apply directly. If novel, proceed with full investigation.
-
-### Step 6: Check for Existing PRs
-
-```bash
-cd /repos/dbt && gh pr list --state open --json title,number,url,files --jq '.[] | select(.files[].path | contains("<model_name>"))'
-cd /repos/gokustats-back-end && gh pr list --state open --json title,number,url,files --jq '.[] | select(.files[].path | contains("<job_name>"))'
-```
-
-If a PR exists, write: "An open PR already addresses this: \<title\> (\<url\>)" and stop.
-
-Also check recently merged PRs. If a fix was merged but the alert recurred: "Previous fix didn't hold: \<PR url\>".
-
-### Step 7: Git History
-
-```bash
-cd /repos/dbt && git log --oneline --since="3 days ago" -- models/**/<model>*.sql macros/**/*.sql
-cd /repos/gokustats-back-end && git log --oneline --since="3 days ago" -- artemis_dagster/jobs/ artemis_dagster/sensors/
-```
-
-### Step 8: Investigate
-
-**Phase 1: Parse Error** — model names, error type, locate files
-**Phase 2: Dependency Analysis** — use Huntress lineage from Step 3 (don't re-trace)
-**Phase 3: Diagnostic Queries** — use Huntress for discovery, `get_snowflake_data_tool` for data validation (always LIMIT 100)
-**Phase 4: Git History** — identify the commit/PR that introduced the bug
-**Phase 5: Root Cause Summary** — what failed, why, when introduced, the fix
-**Phase 6: Apply Fix** — edit files in `/repos/`, leave uncommitted
-
-### Step 9: Verify
+### Verify
 
 Verify via Snowflake and Huntress only:
 - Spot-check fix logic via `get_snowflake_data_tool` (always LIMIT 100)
 - Use Huntress to confirm columns exist if fix changes column references
 - Read and trace macro logic manually if fix changes a macro
 
-### Step 10: Post Summary
+### Write Summary
 
-Write to `/artifacts/output/fix_summary.md` using the appropriate template below.
+Write to `/artifacts/output/fix_summary.md` using the "Fix Applied" template (see Output Templates below).
+
+---
+
+## Phase 4: Create PR
+
+**This phase runs ONLY if Phase 3 applied a fix.** If Phase 2 stopped with `no_fix_needed` or `inconclusive`, this phase is skipped entirely.
+
+**Auth:** Uses the `milo-bot` GitHub App credentials (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_INSTALLATION_ID`) to generate a fresh installation token at PR creation time. This is more robust than relying on a pre-set `$GITHUB_TOKEN` which may have expired. The app has `contents: write` and `pull_requests: write` permissions.
+
+### Step 0: Generate GitHub Token
+
+Generate a fresh GitHub App installation token using the App credentials available in the sandbox:
+
+```bash
+GITHUB_TOKEN=$(python3 -c "
+import json, os, time, urllib.request, jwt
+now = int(time.time())
+payload = {'iat': now - 60, 'exp': now + 600, 'iss': os.environ['GITHUB_APP_ID']}
+tok = jwt.encode(payload, os.environ['GITHUB_APP_PRIVATE_KEY'], algorithm='RS256')
+url = f\"https://api.github.com/app/installations/{os.environ['GITHUB_APP_INSTALLATION_ID']}/access_tokens\"
+req = urllib.request.Request(url, data=b'{}', headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github+json'}, method='POST')
+print(json.loads(urllib.request.urlopen(req).read())['token'])
+")
+```
+
+If this fails (missing env vars or PyJWT), check `dev-rules.md` Phase 4 failure handling.
+
+### Step 1: Detect Changes
+
+Set the date once (avoid midnight race if Phase 4 spans date boundary):
+
+```bash
+BRANCH_DATE=$(date +%Y-%m-%d)
+```
+
+Check both repos for uncommitted changes:
+
+```bash
+cd /repos/dbt && git status --porcelain
+cd /repos/gokustats-back-end && git status --porcelain
+```
+
+If no changes detected in either repo, skip PR creation — the investigation was diagnosis-only.
+
+### Step 2: Create Branch, Commit, and Push
+
+For **each repo** with changes, run the following sequence:
+
+```bash
+# 1. Create branch
+cd /repos/<repo>
+BRANCH_NAME="fix/data-alert-<job_name>-$BRANCH_DATE"
+git checkout -b "$BRANCH_NAME"
+
+# 2. Stage specific changed files (never git add -A)
+git add <file1> <file2> ...
+
+# 3. Commit with conventional format
+git commit -m "fix(<scope>): <root cause summary>
+
+Investigated via #data-alerts thread.
+
+Co-Authored-By: Milo <noreply@artemis.xyz>"
+
+# 4. Push directly to authenticated URL (avoids leaving token in .git/config)
+git push "https://x-access-token:$GITHUB_TOKEN@github.com/Artemis-xyz/<repo>.git" "HEAD:refs/heads/$BRANCH_NAME"
+```
+
+**Scope rules for commit message:**
+- Changes in `models/` -> scope is the project/chain name (e.g., `fix(ethereum):`)
+- Changes in `macros/` -> scope is the macro area (e.g., `fix(stablecoin-macros):`)
+- Changes in `artemis_dagster/` -> scope is the component (e.g., `fix(dagster-sensors):`)
+
+### Step 3: Create PR via GitHub API
+
+For **each repo** that was pushed:
+
+```bash
+REPO_NAME="<dbt|gokustats-back-end>"
+BRANCH_NAME="fix/data-alert-<job_name>-$BRANCH_DATE"
+PR_TITLE="fix(<scope>): <root cause summary>"
+PR_BODY="## Alert Fix
+
+**Alert:** <job_name> — <error_type>
+**Root Cause:** <1-line summary>
+**Confidence:** <High|Medium|Low>
+
+## Changes
+
+<bullet list of what changed and why>
+
+## Post-Merge
+
+<models to rebuild in dependency order>
+
+---
+Investigated by Milo via #data-alerts"
+
+# Build JSON payload with jq to handle escaping correctly
+PR_PAYLOAD=$(jq -n \
+  --arg title "$PR_TITLE" \
+  --arg head "$BRANCH_NAME" \
+  --arg body "$PR_BODY" \
+  '{title: $title, head: $head, base: "main", body: $body, draft: true}')
+
+PR_RESPONSE=$(curl -s -X POST \
+  -H "Authorization: token $GITHUB_TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/Artemis-xyz/$REPO_NAME/pulls" \
+  -d "$PR_PAYLOAD")
+
+PR_URL=$(echo "$PR_RESPONSE" | jq -r '.html_url')
+```
+
+If `PR_URL` is `null` or the curl fails, report the error in the summary but do NOT retry — the changes are already pushed to the branch.
+
+### Step 4: Cross-Reference (if changes span both repos)
+
+If PRs were created in both `dbt` and `gokustats-back-end`:
+- Add a comment to each PR referencing the other: "Related: <other PR URL>"
+
+### Step 5: Update Summary
+
+Append to `/artifacts/output/fix_summary.md`:
+
+```markdown
+## PR Created
+
+- **dbt:** <PR URL> (draft)
+- **gokustats-back-end:** <PR URL> (draft)
+```
+
+---
 
 ## Output Templates
 
@@ -172,7 +210,8 @@ Write to `/artifacts/output/fix_summary.md` using the appropriate template below
   "fix_applied": true,
   "files_changed": ["<path1>", "<path2>"],
   "confidence": "<high|medium|low>",
-  "status": "fix_applied"
+  "status": "fix_applied",
+  "pr_urls": ["<url1>", "<url2>"]
 }
 -->
 
@@ -187,6 +226,46 @@ Do NOT include dbt commands — the engineer will decide how to re-run.
 
 **Validation query:**
 <SQL to confirm the fix worked>
+
+---
+
+> **Was this fix correct?** Reply in this thread with feedback and I'll learn from it:
+> - *Wrong fix?* Tell me what was wrong — I'll update the PR and improve for next time.
+> - *Spot a pattern?* Share it — I'll add it to my playbook so I catch it faster.
+> - *Looks good?* A quick thumbs-up helps me know what's working.
+```
+
+### Inconclusive
+
+```markdown
+## Alert Investigation — Inconclusive
+
+**Alert:** <job_name> — <error_type>
+**Status:** Inconclusive — could not determine root cause within budget
+**Turns Used:** <N> / <budget>
+**Partial Findings:** <what was established so far>
+**Blocked By:** <what prevented further progress — tool errors, missing data, novel failure mode>
+
+<!-- MACHINE_HEADER
+{
+  "alert_type": "<category>",
+  "job_name": "<job_name>",
+  "root_cause": "inconclusive",
+  "fix_applied": false,
+  "confidence": "low",
+  "status": "inconclusive",
+  "turns_used": <N>,
+  "blocked_by": "<reason>"
+}
+-->
+
+**Recommended Next Steps:**
+1. <what a human should investigate next>
+2. <specific queries or logs to check>
+
+---
+
+> **Can you help?** Reply in this thread with what you know about this failure — I'll pick it up from there.
 ```
 
 ### No Fix Needed
@@ -219,19 +298,12 @@ Do NOT include dbt commands — the engineer will decide how to re-run.
 SELECT MAX(date) FROM <FQN>;
 
 **Re-run:** Re-materialize the job in Dagster Cloud UI
+
+---
+
+> **Was this diagnosis correct?** Reply in this thread with feedback and I'll learn from it:
+> - *Wrong root cause?* Tell me what was actually going on — I'll update my playbook.
+> - *Know a shortcut?* Share the pattern — I'll catch it faster next time.
+> - *Looks right?* A quick thumbs-up helps me know what's working.
 ```
 
-## Investigation Principles
-
-These override default behavior. Violations have caused bad fixes.
-
-- **Fix at the source, never mask downstream.** Don't add `WHERE x IS NOT NULL` — find why bad data exists.
-- **Verify Dagster job existence before blaming test config.** Models may have tags but no `define_asset_job` → never materialized.
-- **Check upstream job timing.** Trace dependencies, verify upstream completes before downstream fires.
-- **Check for orphaned Dagster groups.** `CustomDagsterDbtTranslator.get_group_name()` assigns by tag then directory. No job → orphaned.
-- **Never abandon after a single tool error.** If a tool returns an error, diagnose why and fall back:
-  - Wrong entity identifier → extract correct model names from stdout or `get_run_details`
-  - Huntress unavailable → grep code for `{{ ref('...') }}` and `{{ source('...') }}`
-  - Snowflake query fails → check the SQL syntax, try a simpler query
-  - Empty result → widen the time range or check a different table
-  A single error should cost 1-2 turns to route around, not end the investigation. Try at least 3 distinct approaches before concluding a path is blocked.

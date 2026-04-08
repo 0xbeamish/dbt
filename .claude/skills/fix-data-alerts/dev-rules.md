@@ -1,4 +1,4 @@
-# Dev Rules & Feedback Handling
+# Dev Rules
 
 ## Critical Dev Rules
 
@@ -6,28 +6,20 @@
 
 For jobs with many models (e.g., `daily_ez_metrics_job` with 3000+ models), grep the stdout file for `ERROR|FAIL` lines to identify specific failing models. Investigate and fix only those.
 
-## Handling Feedback
+## Feedback Handling
 
-When an engineer replies with feedback on your fix:
+When an engineer replies with feedback on your fix, use `/user-feedback fix-data-alerts` to process it. The user-feedback skill will:
+1. Parse the feedback and categorize it
+2. Correct the fix if needed (pushes to the existing PR branch)
+3. Update `solution-principles.md` and/or `SKILL.md` with new patterns
+4. Commit skill file updates to the same PR
 
-1. **Parse the feedback** — Identify what was correct, what was wrong, and any new patterns learned.
+## Phase 4 Failure Handling
 
-2. **If the fix was wrong** — Update the fix in `dbt/` or `gokustats-back-end/` and leave changes uncommitted. The bot will update the existing PR.
+If PR creation fails during Phase 4:
 
-3. **Update the skill source file** — Edit the source at:
-   `dbt/.claude/skills/fix-data-alerts/solution-principles.md`
+- **Push rejected** (e.g., branch already exists): try a different branch name with a numeric suffix (`-2`, `-3`). If still failing, leave changes committed locally and report the branch name in the summary so an engineer can push manually.
+- **GitHub API error** (e.g., token expired, rate limit): the changes are already pushed to the branch. Report the branch name in the summary — the engineer can create the PR manually via `gh pr create`.
+- **No $GITHUB_TOKEN**: changes are committed locally but cannot be pushed. Report this clearly in the summary.
 
-   Update the appropriate section:
-   - **New error pattern recognized** → Add a row to the relevant Solution Principles table in `solution-principles.md`
-   - **Fix approach worked well** → Add it as a known pattern
-   - **Fix approach failed** → Add to "Anti-Patterns" section in SKILL.md
-   - **New job type/category** → Add a new table under Solution Principles
-   - **Investigation shortcut** → Add to the relevant investigation phase
-
-4. **Write learning summary** — Write to `/artifacts/output/fix_summary.md`:
-   ```
-   ## Learning Applied
-   **Feedback:** <summary of engineer's feedback>
-   **Skill update:** <what was added/changed in the skill files>
-   **Fix update:** <what was changed in the fix, if anything>
-   ```
+In all failure cases, **still write the fix_summary.md** with all diagnostic info. The investigation and fix are not wasted — only the PR automation failed.
