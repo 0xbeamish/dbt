@@ -7,7 +7,7 @@ models:
     database: SILVER
     schema: ABSTRACT
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('bronze_abstract_blocks')
       name: silver_blocks_rowcount_matches_bronze
 - name: silver_abstract_transactions
@@ -17,7 +17,7 @@ models:
     database: SILVER
     schema: ABSTRACT
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('bronze_abstract_transactions')
       name: silver_transactions_rowcount_matches_bronze
 - name: silver_abstract_events

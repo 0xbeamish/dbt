@@ -13,7 +13,7 @@ models:
       database: SILVER
       schema: STORY
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('bronze_story_blocks')
           name: silver_blocks_rowcount_matches_bronze
 
@@ -24,7 +24,7 @@ models:
       database: SILVER
       schema: STORY
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('bronze_story_transactions')
           name: silver_transactions_rowcount_matches_bronze
 

@@ -4,7 +4,7 @@ models:
   description: Bronze Tron blocks — SonarX normalization, chain metadata cross join, row hashing. Many EVM fields NULL-padded
     (Tron uses DPoS, not gas-based consensus). Tron-specific data packed into additional_chain_metadata.
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('raw_tron_blocks')
   - timestamp_range_match:
       upstream_model: ref('raw_tron_blocks')
@@ -104,7 +104,7 @@ models:
   description: Bronze Tron transactions — SonarX normalization with EVM-format addresses, chain metadata cross join, row hashing.
     Gas fields NULL-padded (Tron uses energy/bandwidth). Tron-specific data packed into additional_chain_metadata.
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('raw_tron_transactions')
       config:
         snowflake_warehouse: NEXTGEN_TRON_2XL
@@ -231,7 +231,7 @@ models:
   description: Bronze Tron token transfers — SonarX normalization with EVM addresses, decoded_event_data in additional_chain_metadata.
     Analogous to Tempo's bronze_tip20_transfers. Silver maps these to the standard events schema.
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('raw_tron_token_transfers')
       config:
         snowflake_warehouse: NEXTGEN_TRON_XL

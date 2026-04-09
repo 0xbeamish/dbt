@@ -14,7 +14,7 @@ models:
     constructs synthetic EVM-compatible topics (Transfer event signature + padded addresses). For TRC10/TRC721/Internal: NULL
     topics.'
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('bronze_tron_token_transfers')
       config:
         snowflake_warehouse: NEXTGEN_TRON_XL

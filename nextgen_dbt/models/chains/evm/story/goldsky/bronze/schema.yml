@@ -14,7 +14,7 @@ models:
       database: BRONZE
       schema: STORY
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_story_blocks')
           name: bronze_blocks_rowcount_matches_raw
       - timestamp_range_match:
@@ -98,7 +98,7 @@ models:
       database: BRONZE
       schema: STORY
     tests:
-      - dbt_utils.equal_rowcount:
+      - date_bounded_rowcount:
           compare_model: ref('raw_story_transactions')
           name: bronze_transactions_rowcount_matches_raw
       - timestamp_range_match:

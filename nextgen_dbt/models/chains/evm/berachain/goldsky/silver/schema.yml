@@ -7,7 +7,7 @@ models:
     database: SILVER
     schema: BERACHAIN
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('bronze_berachain_blocks')
       name: silver_blocks_rowcount_matches_bronze
 - name: silver_berachain_transactions
@@ -17,7 +17,7 @@ models:
     database: SILVER
     schema: BERACHAIN
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('bronze_berachain_transactions')
       name: silver_transactions_rowcount_matches_bronze
 - name: silver_berachain_events

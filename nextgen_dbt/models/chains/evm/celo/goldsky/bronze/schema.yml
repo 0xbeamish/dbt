@@ -7,7 +7,7 @@ models:
     database: BRONZE
     schema: CELO
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('raw_celo_blocks')
       name: bronze_blocks_rowcount_matches_raw
   - timestamp_range_match:
@@ -125,7 +125,7 @@ models:
     database: BRONZE
     schema: CELO
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('raw_celo_transactions')
       name: bronze_transactions_rowcount_matches_raw
   - timestamp_range_match:
@@ -167,7 +167,7 @@ models:
     database: BRONZE
     schema: CELO
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('raw_celo_traces')
       name: bronze_traces_rowcount_matches_raw
   - timestamp_range_match:
@@ -180,7 +180,7 @@ models:
     database: BRONZE
     schema: CELO
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('raw_celo_l1_transactions')
       name: bronze_l1_transactions_rowcount_matches_raw
   columns:

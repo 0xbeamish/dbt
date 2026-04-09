@@ -203,6 +203,6 @@ models:
     schema: WORLDCHAIN
     enabled: false
   tests:
-  - dbt_utils.equal_rowcount:
+  - date_bounded_rowcount:
       compare_model: ref('bronze_worldchain_blocks')
       name: silver_blocks_rowcount_matches_bronze
