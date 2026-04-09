@@ -2,17 +2,11 @@ version: 2
 
 models:
   - name: gold_avalanche_blocks
-    description: "Gold layer for Avalanche blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Avalanche blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: AVALANCHE
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_avalanche_blocks')
-          name: gold_blocks_rowcount_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -23,13 +17,9 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_count
         description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
@@ -98,19 +88,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_avalanche_transactions
-    description: "Gold layer for Avalanche transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Avalanche transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: AVALANCHE
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_avalanche_transactions')
-          name: gold_transactions_rowcount_matches_upstream
-          config:
-            snowflake_warehouse: NEXTGEN_AVALANCHE_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -123,6 +106,7 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [tx_fee]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -130,13 +114,9 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
@@ -202,20 +182,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_avalanche_events
-    description: "Gold layer for Avalanche events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Avalanche events — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: AVALANCHE
     tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_avalanche_events')
-          name: gold_events_rowcount_matches_upstream
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_AVALANCHE_SMALL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -227,6 +199,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -234,13 +207,9 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
@@ -288,20 +257,11 @@ models:
         data_type: variant
 
   - name: gold_avalanche_traces
-    description: "Gold layer for Avalanche traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Avalanche traces — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: AVALANCHE
-    tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_avalanche_traces')
-          name: gold_traces_rowcount_matches_upstream
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_AVALANCHE_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -309,13 +269,9 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)

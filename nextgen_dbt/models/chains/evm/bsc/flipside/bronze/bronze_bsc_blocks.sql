@@ -9,6 +9,7 @@
     snowflake_warehouse='NEXTGEN_BSC_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BSC_SMALL', 'NEXTGEN_BSC_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
     database="BRONZE",
     schema="BSC",
     group="bsc"

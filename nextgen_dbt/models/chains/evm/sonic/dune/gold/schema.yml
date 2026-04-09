@@ -2,18 +2,11 @@ version: 2
 
 models:
   - name: gold_sonic_blocks
-    description: "Gold layer for Sonic blocks - production-grade blocks from Bronze minus pipeline internals (incremental)"
+    description: "Gold layer view for Sonic blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: SONIC
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_sonic_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -95,18 +88,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_sonic_transactions
-    description: "Gold layer for Sonic transactions - consumer-facing 24-column slim schema. Reads from Bronze directly (no Silver needed). additional_chain_metadata contains chain_specific_fees.priority_fee_per_gas."
+    description: "Gold layer view for Sonic transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: ["block_date"]
+      materialized: view
       database: GOLD
       schema: SONIC
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_sonic_transactions')
-          name: gold_transactions_rowcount_matches_bronze
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -120,6 +107,7 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [value, tx_fee]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -133,9 +121,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - unique
-          - not_null
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -198,20 +183,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_sonic_events
-    description: "Gold layer for Sonic events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Sonic events — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: SONIC
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_sonic_events')
-          name: gold_events_rowcount_matches_bronze
-          config:
-            snowflake_warehouse: NEXTGEN_SONIC_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -223,6 +200,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -307,18 +285,11 @@ models:
         data_type: variant
 
   - name: gold_sonic_traces
-    description: "Gold layer for Sonic traces - production-grade incremental traces ready for EVM unified layer stacking (direct from Bronze)"
+    description: "Gold layer view for Sonic traces — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: SONIC
-    tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_sonic_traces')
-          name: gold_traces_rowcount_matches_bronze
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_SONIC_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

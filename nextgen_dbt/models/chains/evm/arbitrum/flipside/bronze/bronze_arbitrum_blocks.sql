@@ -9,6 +9,7 @@
     snowflake_warehouse='NEXTGEN_ARBITRUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_ARBITRUM_SMALL', 'NEXTGEN_ARBITRUM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
     database="BRONZE",
     schema="ARBITRUM",
     group="arbitrum"

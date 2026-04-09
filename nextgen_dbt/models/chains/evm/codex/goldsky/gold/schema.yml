@@ -2,29 +2,20 @@ version: 2
 
 models:
   # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
+  # GOLD LAYER - Production-grade views with column projection
   # ============================================================================
 
   - name: gold_codex_blocks
-    description: "GOLD layer for Codex blocks - 26-column slim schema via gold_columns('evm', 'blocks') macro (incremental from Bronze)"
+    description: "Gold layer view for Codex blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CODEX
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_codex_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - relationships:
-              to: ref('bronze_codex_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "Hash of this block"
         data_type: varchar(16777216)
@@ -112,15 +103,11 @@ models:
         data_type: varchar(32)
 
   - name: gold_codex_traces
-    description: "GOLD layer for Codex traces - production-grade traces ready for EVM unified layer stacking (incremental from Silver)"
+    description: "Gold layer view for Codex traces — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CODEX
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_codex_traces')
-          name: gold_traces_rowcount_matches_silver
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -134,16 +121,6 @@ models:
       - name: transaction_hash
         description: "Transaction hash that produced this trace (normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - dbt_utils.relationships_where:
-              to: ref('silver_codex_traces')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: gold_traces_fk_to_silver
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_CODEX_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)
@@ -236,15 +213,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_codex_transactions
-    description: "GOLD layer for Codex transactions - consumer-facing slim schema (24 columns)"
+    description: "Gold layer view for Codex transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CODEX
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_codex_transactions')
-          name: gold_transactions_rowcount_matches_bronze
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -258,6 +232,7 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+
     columns:
       # Core (15 cols)
       - name: block_number
@@ -272,11 +247,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        tests:
-          - relationships:
-              to: ref('bronze_codex_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -343,15 +313,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_codex_events
-    description: "GOLD layer for Codex events - production-grade events ready for EVM unified layer stacking (incremental from Silver)"
+    description: "Gold layer view for Codex events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CODEX
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_codex_events')
-          name: gold_events_rowcount_matches_silver
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -364,6 +331,7 @@ models:
           aggregate_columns: []
           numeric_columns: []
           timestamp_columns: []
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

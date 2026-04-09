@@ -9,6 +9,7 @@
     snowflake_warehouse='NEXTGEN_PLASMA_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_PLASMA_MEDIUM', 'NEXTGEN_PLASMA_2XL')],
     full_refresh=var("allow_full_refresh_chains", false),
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
     database="SILVER",
     schema="PLASMA",
     group="plasma"

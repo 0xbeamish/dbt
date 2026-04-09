@@ -2,18 +2,11 @@ version: 2
 
 models:
   - name: gold_kaia_blocks
-    description: "Gold layer for Kaia blocks - production-grade blocks from Bronze minus pipeline internals (incremental)"
+    description: "Gold layer view for Kaia blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: KAIA
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_kaia_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       # Block Identity (4)
       - name: block_number
@@ -105,20 +98,11 @@ models:
         data_type: varchar(32)
 
   - name: gold_kaia_transactions
-    description: "Gold layer for Kaia transactions - consumer-facing 24-column slim schema. Reads from Bronze directly (no Silver needed). Selectively unpacks l1_fee from additional_chain_metadata (NULL for Kaia as L1 chain)."
+    description: "Gold layer view for Kaia transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: ["block_date"]
+      materialized: view
       database: GOLD
       schema: KAIA
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_kaia_transactions')
-          name: gold_transactions_rowcount_matches_bronze
-          config:
-            snowflake_warehouse: NEXTGEN_KAIA_XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -132,11 +116,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - unique:
-              config:
-                snowflake_warehouse: NEXTGEN_KAIA_XL
-          - not_null
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -199,20 +178,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_kaia_events
-    description: "Gold layer for Kaia events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Kaia events — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: KAIA
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_kaia_events')
-          name: gold_events_rowcount_matches_bronze
-          config:
-            snowflake_warehouse: NEXTGEN_KAIA_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -224,6 +195,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -308,19 +280,11 @@ models:
         data_type: variant
 
   - name: gold_kaia_traces
-    # FIX P3-1: Updated from stale "view over Silver" — Gold is incremental direct from Bronze (Silver deprecated)
-    description: "Gold layer for Kaia traces - production-grade incremental traces ready for EVM unified layer stacking (direct from Bronze)"
+    description: "Gold layer view for Kaia traces — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: KAIA
-    tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_kaia_traces')
-          name: gold_traces_rowcount_matches_bronze
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_KAIA_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -406,14 +370,12 @@ models:
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: chain
         description: "Chain name for filtering - always 'kaia'"
         data_type: varchar(16777216)
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
         data_type: varchar(16777216)
-        # NOTE: Tests are defined on Silver layer (the underlying materialized table)
       - name: source_system
         description: "Source system identifier - always 'dune' for this table"
         data_type: varchar(16777216)

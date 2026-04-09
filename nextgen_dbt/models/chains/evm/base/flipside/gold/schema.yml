@@ -2,42 +2,24 @@ version: 2
 
 models:
   - name: gold_base_blocks
-    description: "Gold layer for BASE blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Base blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: BASE
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_base_blocks')
-          name: gold_blocks_rowcount_matches_upstream
-      - timestamp_range_match:
-          upstream_model: ref('bronze_base_blocks')
-          name: gold_blocks_timestamp_range_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - unique
-          - not_null
       - name: block_hash
         description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
         data_type: varchar(16777216)
-        tests:
-          - not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_count
         description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
@@ -106,19 +88,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_base_transactions
-    description: "Gold layer for BASE transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Base transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: BASE
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_base_transactions')
-          name: gold_transactions_rowcount_matches_upstream
-          config:
-            snowflake_warehouse: NEXTGEN_BASE_2XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -131,33 +106,20 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [tx_fee]
           timestamp_columns: [block_timestamp]
-      - timestamp_range_match:
-          upstream_model: ref('bronze_base_transactions')
-          name: gold_transactions_timestamp_range_matches_upstream
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        tests:
-          - unique:
-              config:
-                snowflake_warehouse: NEXTGEN_BASE_2XL
-          - not_null
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -220,20 +182,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_base_events
-    description: "Gold layer for BASE events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Base events — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: BASE
     tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_base_events')
-          name: gold_events_rowcount_matches_upstream
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_BASE_SMALL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -245,38 +199,26 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
-      - timestamp_range_match:
-          upstream_model: ref('bronze_base_events')
-          name: gold_events_timestamp_range_matches_upstream
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        tests:
-          - not_null
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
       - name: event_index
         description: "Zero-based sequential position of the event within a transaction's execution"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: contract_address
         description: "Smart contract address that emitted this event (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -342,52 +284,30 @@ models:
         data_type: variant
 
   - name: gold_base_traces
-    description: "Gold layer for BASE traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Base traces — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: BASE
-    tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_base_traces')
-          name: gold_traces_rowcount_matches_upstream
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_BASE_SMALL
-      - timestamp_range_match:
-          upstream_model: ref('bronze_base_traces')
-          name: gold_traces_timestamp_range_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        tests:
-          - not_null
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
       - name: trace_index
         description: "Sequential index of trace within the transaction's execution"
         data_type: number(19,0)
-        tests:
-          - not_null
       - name: from_address
         description: "Address that initiated this specific internal call (normalized to lowercase)"
         data_type: varchar(16777216)

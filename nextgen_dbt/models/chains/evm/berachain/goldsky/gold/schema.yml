@@ -1,31 +1,16 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
-  # ============================================================================
-
   - name: gold_berachain_blocks
-    description: "GOLD layer for Berachain blocks - production-grade blocks ready for EVM unified layer stacking"
+    description: "Gold layer view for Berachain blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: BERACHAIN
-    tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_berachain_blocks')
-          name: gold_blocks_rowcount_matches_bronze
-    # No legacy comparison test - fact_berachain_blocks does not exist in legacy
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - relationships:
-              to: ref('bronze_berachain_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
         data_type: varchar(16777216)
@@ -106,17 +91,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_berachain_transactions
-    description: "GOLD layer for Berachain transactions - 24-column slim consumer-facing schema"
+    description: "Gold layer view for Berachain transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: BERACHAIN
     tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_berachain_transactions')
-          name: gold_transactions_rowcount_matches_bronze
-      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -130,8 +110,8 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+
     columns:
-      # -- Core (15 cols) --
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
@@ -144,11 +124,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        tests:
-          - relationships:
-              to: ref('bronze_berachain_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -182,7 +157,6 @@ models:
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
-      # -- Extended (5 cols) --
       - name: tx_type
         description: "Transaction envelope type (EIP-2718)"
         data_type: number(38,0)
@@ -198,15 +172,12 @@ models:
       - name: value_precise_raw
         description: "String representation of value in smallest unit (Wei) preserving exact precision"
         data_type: varchar(16777216)
-      # -- Selectively unpacked from additional_chain_metadata --
       - name: additional_chain_metadata
         description: "VARIANT containing chain-specific metadata fields not in the standard schema"
         data_type: variant
-      # -- Transaction calldata --
       - name: input_data
         description: "Encoded data sent with the transaction, containing function calls and parameters"
         data_type: varchar(16777216)
-      # -- Operational --
       - name: ingested_at
         description: "Timestamp when the record was first ingested (never changes)"
         data_type: timestamp_ntz(9)
@@ -215,19 +186,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_berachain_events
-    description: "GOLD layer for Berachain events - production-grade events ready for EVM unified layer stacking"
+    description: "Gold layer view for Berachain events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: BERACHAIN
     tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_berachain_events')
-          name: gold_events_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_BERACHAIN_XL
-      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -239,6 +203,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

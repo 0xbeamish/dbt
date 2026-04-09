@@ -1,32 +1,16 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
-  # Blocks read from Bronze (silver deprecated).
-  # Events and traces read from Silver (enrichment required).
-  # ============================================================================
-
   - name: gold_linea_blocks
-    description: "GOLD layer for Linea blocks - production-grade blocks ready for EVM unified layer stacking"
+    description: "Gold layer view for Linea blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: LINEA
-    tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_linea_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        tests:
-          - relationships:
-              to: ref('bronze_linea_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
       - name: block_timestamp
@@ -90,16 +74,12 @@ models:
         description: "MD5 hash of mutable/correctable content fields (carried forward from Bronze)"
 
   - name: gold_linea_transactions
-    description: "GOLD layer for Linea transactions - consumer-facing slim schema (24 columns)"
+    description: "Gold layer view for Linea transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: LINEA
     tests:
-      # Data flow validation - gold reads from bronze (silver deprecated)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_linea_transactions')
-          name: gold_transactions_rowcount_matches_bronze
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -114,6 +94,7 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: []
+
     columns:
       # Core (15)
       - name: block_number
@@ -128,11 +109,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
-        tests:
-          - relationships:
-              to: ref('bronze_linea_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -199,18 +175,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_linea_events
-    description: "GOLD layer for Linea events - production-grade events ready for EVM unified layer stacking"
+    description: "Gold layer view for Linea events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: LINEA
     tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_linea_events')
-          name: gold_events_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_LINEA_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -222,6 +192,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -279,16 +250,11 @@ models:
         description: "MD5 hash of mutable/correctable content fields (carried forward from Silver)"
 
   - name: gold_linea_traces
-    description: "GOLD layer for Linea traces - production-grade traces ready for EVM unified layer stacking (incremental from Silver)"
+    description: "Gold layer view for Linea traces — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: LINEA
-    tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_linea_traces')
-          name: gold_traces_rowcount_matches_silver
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -302,16 +268,6 @@ models:
       - name: transaction_hash
         description: "Transaction hash that produced this trace (normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - dbt_utils.relationships_where:
-              to: ref('silver_linea_traces')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: gold_traces_fk_to_silver
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_LINEA_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)

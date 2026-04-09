@@ -1,248 +1,258 @@
 version: 2
-
 models:
-  # ============================================================================
-  # SILVER LAYER - Data flow validation
-  # Transactions and blocks skip silver layer (direct bronze -> gold)
-  # Events and traces are enriched with tx data via join
-  # ============================================================================
-
-  - name: silver_unichain_transactions
-    description: "SILVER layer for Unichain transactions - DEPRECATED (disabled)"
-    config:
-      enabled: false
-
-  - name: silver_unichain_blocks
-    description: "SILVER layer for Unichain blocks - DEPRECATED (disabled). Gold reads directly from Bronze."
-    config:
-      enabled: false
-
-  - name: silver_unichain_events
-    description: "SILVER layer for Unichain events - enriched with tx_from/tx_to from transactions"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: UNICHAIN
+- name: silver_unichain_transactions
+  description: SILVER layer for Unichain transactions - DEPRECATED (disabled)
+  config:
+    enabled: false
+- name: silver_unichain_blocks
+  description: SILVER layer for Unichain blocks - DEPRECATED (disabled). Gold reads directly from Bronze.
+  config:
+    enabled: false
+- name: silver_unichain_events
+  description: SILVER layer for Unichain events - enriched with tx_from/tx_to from transactions
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: UNICHAIN
+  tests:
+  - timestamp_range_match:
+      upstream_model: ref('bronze_unichain_events')
+      name: silver_events_timestamp_range_matches_bronze
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_unichain_events')
+      name: silver_events_rowcount_matches_bronze
+      config:
+        severity: warn
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced by validators/miners
+    data_type: timestamp_ntz
     tests:
-      - timestamp_range_match:
-          upstream_model: ref('bronze_unichain_events')
-          name: silver_events_timestamp_range_matches_bronze
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
-        data_type: varchar(16777216)
-        tests:
-          - dbt_utils.relationships_where:
-              to: ref('bronze_unichain_transactions')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: silver_events_tx_exists_in_bronze_transactions
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_UNICHAIN_SMALL
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: event_index
-        description: "Zero-based sequential position of the event within a transaction's execution"
-        data_type: number(38,0)
-      - name: contract_address
-        description: "Smart contract address that emitted this event (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: topics
-        description: "Array containing all indexed parameters of the event"
-        data_type: variant
-      - name: topic_0
-        description: "Event signature hash - keccak256 of the event declaration"
-        data_type: varchar(16777216)
-      - name: topic_1
-        description: "First indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: topic_2
-        description: "Second indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: topic_3
-        description: "Third indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: data
-        description: "Hex-encoded non-indexed event parameters"
-        data_type: varchar(16777216)
-      - name: event_removed
-        description: "Boolean flag indicating if the event was removed due to chain reorganization"
-        data_type: boolean
-      - name: origin_function_signature
-        description: "Function signature (first 4 bytes) of the called method - passed through from Bronze (NULL for Goldsky events)"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Boolean indicator of transaction success - passed through from Bronze (NULL for Goldsky events)"
-        data_type: boolean
-      - name: topic_data
-        description: "Concatenation of topic_1, topic_2, topic_3 hex values (without 0x prefix) for efficient lookups"
-        data_type: varchar(16777216)
-      - name: tx_from_address
-        description: "Transaction sender address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions"
-        data_type: varchar(16777216)
-      - name: tx_to_address
-        description: "Transaction recipient address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions"
-        data_type: varchar(16777216)
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'unichain'"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table - always 'evm' for Unichain"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata - passed through from Bronze (NULL for events)"
-        data_type: variant
-      - name: source_system
-        description: "Source system identifier - always 'goldsky' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz
-      - name: source_row_hash
-        description: "MD5 hash recomputed to include tx_from_address and tx_to_address from the transaction join (hash-chained from Bronze source_row_hash)"
-        data_type: varchar(32)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz
-
-  - name: silver_unichain_traces
-    description: "SILVER layer for Unichain traces - enriched with tx_from/tx_to/tx_succeeded addresses via INNER JOIN to bronze_transactions"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: UNICHAIN
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
     tests:
-      - timestamp_range_match:
-          upstream_model: ref('bronze_unichain_traces')
-          name: silver_traces_timestamp_range_matches_bronze
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_hash
-        description: "Transaction hash that produced this trace (normalized to lowercase)"
-        data_type: varchar(16777216)
-        tests:
-          - dbt_utils.relationships_where:
-              to: ref('bronze_unichain_transactions')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: silver_traces_tx_exists_in_bronze_transactions
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_UNICHAIN_SMALL
-      - name: transaction_index
-        description: "Zero-indexed position of the parent transaction within its block"
-        data_type: number(38,0)
-      - name: trace_index
-        description: "Sequential position of this trace within its transaction"
-        data_type: number(19,0)
-      - name: from_address
-        description: "Sender address of this trace call (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: to_address
-        description: "Recipient address of this trace call (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: input
-        description: "Input data for this trace call as hex string"
-        data_type: varchar(16777216)
-      - name: output
-        description: "Output data returned from this trace call as hex string"
-        data_type: varchar(16777216)
-      - name: type
-        description: "Trace type (coalesce of trace_type, call_type, reward_type)"
-        data_type: varchar(16777216)
-      - name: identifier
-        description: "Position in the call tree as bracketed string (e.g., '[0,1,0]')"
-        data_type: varchar(16777216)
-      - name: sub_traces
-        description: "Number of child traces spawned by this trace"
-        data_type: number(38,0)
-      - name: value
-        description: "Value transferred in ETH (converted from Wei, divided by 1e18)"
-        data_type: float
-      - name: value_precise_raw
-        description: "Value in Wei as numeric for downstream comparisons"
-        data_type: number(38,0)
-      - name: value_precise
-        description: "Value in ETH as string for precision"
-        data_type: varchar(16777216)
-      - name: value_hex
-        description: "Original hex value if provided by source, otherwise NULL"
-        data_type: varchar(16777216)
-      - name: gas
-        description: "Gas provided for this trace"
-        data_type: number(38,0)
-      - name: gas_used
-        description: "Gas consumed by this trace"
-        data_type: number(38,0)
-      - name: tx_from_address
-        description: "Transaction sender address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions"
-        data_type: varchar(16777216)
-      - name: tx_to_address
-        description: "Transaction recipient address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature - NULL (not provided by Goldsky)"
-        data_type: varchar(16777216)
-      - name: trace_succeeded
-        description: "Boolean indicating if this trace executed successfully"
-        data_type: boolean
-      - name: error_reason
-        description: "Error message if this trace reverted"
-        data_type: varchar(16777216)
-      - name: revert_reason
-        description: "Revert reason - NULL (not provided by Goldsky)"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Transaction success status - enriched via INNER JOIN to bronze_transactions"
-        data_type: boolean
-      - name: source_unique_id
-        description: "Goldsky-assigned unique identifier (from id field) - passed through from Bronze"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata - passed through from Bronze (NULL for traces)"
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'unichain'"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table - always 'evm' for Unichain"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'goldsky' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz
-      - name: source_row_hash
-        description: "MD5 hash recomputed to include tx_from_address, tx_to_address, tx_succeeded from the transaction join (hash-chained from Bronze source_row_hash)"
-        data_type: varchar(32)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz
+    - not_null
+  - name: transaction_hash
+    description: Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)
+    data_type: varchar(16777216)
+    tests:
+    - dbt_utils.relationships_where:
+        to: ref('bronze_unichain_transactions')
+        field: transaction_hash
+        from_condition: block_date >= dateadd(day, -7, current_date())
+        to_condition: block_date >= dateadd(day, -7, current_date())
+        name: silver_events_tx_exists_in_bronze_transactions
+        config:
+          severity: warn
+          snowflake_warehouse: NEXTGEN_UNICHAIN_SMALL
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: event_index
+    description: Zero-based sequential position of the event within a transaction's execution
+    data_type: number(38,0)
+  - name: contract_address
+    description: Smart contract address that emitted this event (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: topics
+    description: Array containing all indexed parameters of the event
+    data_type: variant
+  - name: topic_0
+    description: Event signature hash - keccak256 of the event declaration
+    data_type: varchar(16777216)
+  - name: topic_1
+    description: First indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: topic_2
+    description: Second indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: topic_3
+    description: Third indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: data
+    description: Hex-encoded non-indexed event parameters
+    data_type: varchar(16777216)
+  - name: event_removed
+    description: Boolean flag indicating if the event was removed due to chain reorganization
+    data_type: boolean
+  - name: origin_function_signature
+    description: Function signature (first 4 bytes) of the called method - passed through from Bronze (NULL for Goldsky events)
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Boolean indicator of transaction success - passed through from Bronze (NULL for Goldsky events)
+    data_type: boolean
+  - name: topic_data
+    description: Concatenation of topic_1, topic_2, topic_3 hex values (without 0x prefix) for efficient lookups
+    data_type: varchar(16777216)
+  - name: tx_from_address
+    description: Transaction sender address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions
+    data_type: varchar(16777216)
+  - name: tx_to_address
+    description: Transaction recipient address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions
+    data_type: varchar(16777216)
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name for filtering - always 'unichain'
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table - always 'evm' for Unichain
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT containing chain-specific metadata - passed through from Bronze (NULL for events)
+    data_type: variant
+  - name: source_system
+    description: Source system identifier - always 'goldsky' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz
+  - name: source_row_hash
+    description: MD5 hash recomputed to include tx_from_address and tx_to_address from the transaction join (hash-chained
+      from Bronze source_row_hash)
+    data_type: varchar(32)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz
+- name: silver_unichain_traces
+  description: SILVER layer for Unichain traces - enriched with tx_from/tx_to/tx_succeeded addresses via INNER JOIN to bronze_transactions
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: UNICHAIN
+  tests:
+  - timestamp_range_match:
+      upstream_model: ref('bronze_unichain_traces')
+      name: silver_traces_timestamp_range_matches_bronze
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_unichain_traces')
+      name: silver_traces_rowcount_matches_bronze
+      config:
+        severity: warn
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced by validators/miners
+    data_type: timestamp_ntz
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Transaction hash that produced this trace (normalized to lowercase)
+    data_type: varchar(16777216)
+    tests:
+    - dbt_utils.relationships_where:
+        to: ref('bronze_unichain_transactions')
+        field: transaction_hash
+        from_condition: block_date >= dateadd(day, -7, current_date())
+        to_condition: block_date >= dateadd(day, -7, current_date())
+        name: silver_traces_tx_exists_in_bronze_transactions
+        config:
+          severity: warn
+          snowflake_warehouse: NEXTGEN_UNICHAIN_SMALL
+  - name: transaction_index
+    description: Zero-indexed position of the parent transaction within its block
+    data_type: number(38,0)
+  - name: trace_index
+    description: Sequential position of this trace within its transaction
+    data_type: number(19,0)
+  - name: from_address
+    description: Sender address of this trace call (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: to_address
+    description: Recipient address of this trace call (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: input
+    description: Input data for this trace call as hex string
+    data_type: varchar(16777216)
+  - name: output
+    description: Output data returned from this trace call as hex string
+    data_type: varchar(16777216)
+  - name: type
+    description: Trace type (coalesce of trace_type, call_type, reward_type)
+    data_type: varchar(16777216)
+  - name: identifier
+    description: Position in the call tree as bracketed string (e.g., '[0,1,0]')
+    data_type: varchar(16777216)
+  - name: sub_traces
+    description: Number of child traces spawned by this trace
+    data_type: number(38,0)
+  - name: value
+    description: Value transferred in ETH (converted from Wei, divided by 1e18)
+    data_type: float
+  - name: value_precise_raw
+    description: Value in Wei as numeric for downstream comparisons
+    data_type: number(38,0)
+  - name: value_precise
+    description: Value in ETH as string for precision
+    data_type: varchar(16777216)
+  - name: value_hex
+    description: Original hex value if provided by source, otherwise NULL
+    data_type: varchar(16777216)
+  - name: gas
+    description: Gas provided for this trace
+    data_type: number(38,0)
+  - name: gas_used
+    description: Gas consumed by this trace
+    data_type: number(38,0)
+  - name: tx_from_address
+    description: Transaction sender address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions
+    data_type: varchar(16777216)
+  - name: tx_to_address
+    description: Transaction recipient address (normalized to lowercase) - enriched via INNER JOIN to bronze_transactions
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: Function signature - NULL (not provided by Goldsky)
+    data_type: varchar(16777216)
+  - name: trace_succeeded
+    description: Boolean indicating if this trace executed successfully
+    data_type: boolean
+  - name: error_reason
+    description: Error message if this trace reverted
+    data_type: varchar(16777216)
+  - name: revert_reason
+    description: Revert reason - NULL (not provided by Goldsky)
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Transaction success status - enriched via INNER JOIN to bronze_transactions
+    data_type: boolean
+  - name: source_unique_id
+    description: Goldsky-assigned unique identifier (from id field) - passed through from Bronze
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT containing chain-specific metadata - passed through from Bronze (NULL for traces)
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name for filtering - always 'unichain'
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table - always 'evm' for Unichain
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier - always 'goldsky' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz
+  - name: source_row_hash
+    description: MD5 hash recomputed to include tx_from_address, tx_to_address, tx_succeeded from the transaction join (hash-chained
+      from Bronze source_row_hash)
+    data_type: varchar(32)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz

@@ -9,6 +9,7 @@
     snowflake_warehouse='NEXTGEN_OPTIMISM_LARGE',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_OPTIMISM_LARGE', 'NEXTGEN_OPTIMISM_3XL')],
     full_refresh=var("allow_full_refresh_chains", false),
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
     database="BRONZE",
     schema="OPTIMISM",
     group="optimism"

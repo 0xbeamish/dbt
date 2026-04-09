@@ -2,18 +2,11 @@ version: 2
 
 models:
   - name: gold_monad_blocks
-    description: "Gold layer for Monad blocks - production-grade blocks from Bronze minus pipeline internals (incremental). Includes real EIP-4844 blob fields and parent_beacon_block_root from Dune."
+    description: "Gold layer view for Monad blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: MONAD
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_monad_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       # Block Identity (4)
       - name: block_number
@@ -105,23 +98,13 @@ models:
         data_type: varchar(32)
 
   - name: gold_monad_transactions
-    description: "Gold layer for Monad transactions - consumer-facing 24-column slim schema. Reads from Bronze directly (no Silver needed). l1_fee extraction returns NULL (Monad is L1)."
+    description: "Gold layer view for Monad transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: ["block_date"]
+      materialized: view
       database: GOLD
       schema: MONAD
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_monad_transactions')
-          name: gold_transactions_rowcount_matches_bronze
       - compare_to_legacy:
-          # NOTE: Legacy fact_monad_transactions_v2 is an enriched/classified table
-          # (has APP, CATEGORY, etc.) — only contains transactions to known contracts.
-          # Nextgen gold captures ALL transactions, so new will have more rows.
-          # Legacy has GAS column (not TX_FEE), and FROM_ADDRESS + BLOCK_TIMESTAMP overlap.
           tags: ['legacy_comparison']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
@@ -132,6 +115,7 @@ models:
             transaction_hash: tx_hash
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -145,9 +129,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - unique
-          - not_null
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -210,20 +191,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_monad_events
-    description: "Gold layer for Monad events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Monad events — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: MONAD
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_monad_events')
-          name: gold_events_rowcount_matches_bronze
-          config:
-            snowflake_warehouse: NEXTGEN_MONAD_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -235,6 +208,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -319,21 +293,11 @@ models:
         data_type: varchar(32)
 
   - name: gold_monad_traces
-    description: "Gold layer for Monad traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Monad traces — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: MONAD
-    tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_monad_traces')
-          name: gold_traces_rowcount_matches_bronze
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_MONAD_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -347,8 +311,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - not_null
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)

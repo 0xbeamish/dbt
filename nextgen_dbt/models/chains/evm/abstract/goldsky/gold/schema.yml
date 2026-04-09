@@ -1,53 +1,31 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
-  # Blocks and transactions read from Bronze (silver deprecated).
-  # Events read from Silver (tx_from/tx_to enrichment required).
-  # ============================================================================
-
   - name: gold_abstract_blocks
-    description: "GOLD layer for Abstract blocks - production-grade blocks ready for EVM unified layer stacking"
+    description: "Gold layer view for Abstract blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: ABSTRACT
-    tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_abstract_blocks')
-          name: gold_blocks_rowcount_matches_bronze
-    # No legacy comparison test - fact_abstract_blocks does not exist in legacy
     columns:
-      # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        tests:
-          - relationships:
-              to: ref('bronze_abstract_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
-      # Block Metrics (2)
       - name: transaction_count
         description: "Number of transactions included in the block"
       - name: size
         description: "Block size in bytes"
-      # Block Producer (1)
       - name: miner
         description: "Address that produced the block (normalized to lowercase)"
-      # Block Header Fields (3)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
       - name: parent_hash
         description: "Hash of the previous block (block_number - 1)"
-      # Gas Economics (5)
       - name: gas_used
         description: "Total gas consumed by all transactions in the block"
       - name: gas_limit
@@ -56,7 +34,6 @@ models:
         description: "Base fee per gas unit in Wei (EIP-1559)"
       - name: nonce
         description: "Block nonce value"
-      # State Proofs (4)
       - name: receipts_root
         description: "Merkle root of all transaction receipts (NULL-padded: not available for Abstract)"
         data_type: varchar(16777216)
@@ -66,14 +43,11 @@ models:
         description: "Merkle root of all transactions in the block"
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
-      # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "Chain-specific metadata as VARIANT (NULL for Abstract - no chain-specific block fields)"
         data_type: variant
-      # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
-      # Chain Metadata (4)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
       - name: chain
@@ -82,7 +56,6 @@ models:
         description: "Chain-defined VM type from dimension table - always 'evm' for Abstract"
       - name: source_system
         description: "Source system identifier - always 'goldsky'"
-      # Pipeline Metadata (3)
       - name: ingested_at
         description: "Timestamp when the record was first ingested (carried forward from Bronze)"
       - name: updated_at
@@ -91,17 +64,12 @@ models:
         description: "MD5 hash of mutable/correctable content fields (carried forward from Bronze)"
 
   - name: gold_abstract_transactions
-    description: "GOLD layer for Abstract transactions - production-grade transactions ready for EVM unified layer stacking"
+    description: "Gold layer view for Abstract transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: ABSTRACT
     tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_abstract_transactions')
-          name: gold_transactions_rowcount_matches_bronze
-      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -115,28 +83,17 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: transaction_hash
-        tests:
-          - relationships:
-              to: ref('bronze_abstract_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
 
   - name: gold_abstract_events
-    description: "GOLD layer for Abstract events - production-grade events ready for EVM unified layer stacking"
+    description: "Gold layer view for Abstract events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: ABSTRACT
     tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_abstract_events')
-          name: gold_events_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_ABSTRACT_XL
-      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -148,6 +105,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

@@ -10,6 +10,7 @@
     ],
     snowflake_warehouse='NEXTGEN_BASE_MEDIUM',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_BASE_MEDIUM', 'NEXTGEN_BASE_2XL')],
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
     database="BRONZE",
     schema="BASE",
     group="base"

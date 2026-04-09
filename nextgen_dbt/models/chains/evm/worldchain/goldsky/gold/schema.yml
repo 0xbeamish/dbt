@@ -1,24 +1,13 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
-  # ============================================================================
-
   - name: gold_worldchain_transactions
-    description: "GOLD layer for World Chain transactions - production-grade transactions ready for EVM unified layer stacking"
+    description: "Gold layer view for World Chain transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: WORLDCHAIN
     tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_worldchain_transactions')
-          name: gold_transactions_rowcount_matches_bronze
-          config:
-            snowflake_warehouse: NEXTGEN_WORLDCHAIN_XL
-      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -32,30 +21,17 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: transaction_hash
-        tests:
-          - relationships:
-              to: ref('bronze_worldchain_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
-              config:
-                snowflake_warehouse: NEXTGEN_WORLDCHAIN_XL
 
   - name: gold_worldchain_events
-    description: "GOLD layer for World Chain events - production-grade events ready for EVM unified layer stacking"
+    description: "Gold layer view for World Chain events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: WORLDCHAIN
     tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_worldchain_events')
-          name: gold_events_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_WORLDCHAIN_2XL
-      # Legacy comparison test (disabled by default)
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -67,6 +43,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -124,19 +101,11 @@ models:
         description: "Recomputed MD5 hash including Bronze hash + enriched tx_from/tx_to addresses"
 
   - name: gold_worldchain_traces
-    description: "GOLD layer for World Chain traces - production-grade traces ready for EVM unified layer stacking"
+    description: "Gold layer view for World Chain traces — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: WORLDCHAIN
-    tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_worldchain_traces')
-          name: gold_traces_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_WORLDCHAIN_3XL
-      # No legacy comparison - worldchain traces are new (no legacy fact_worldchain_traces exists)
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -209,27 +178,15 @@ models:
         description: "Recomputed MD5 hash including Bronze hash + enriched tx_from/tx_to addresses + tx_succeeded"
 
   - name: gold_worldchain_blocks
-    description: "GOLD layer for World Chain blocks - production-grade blocks ready for EVM unified layer stacking"
+    description: "Gold layer view for World Chain blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: WORLDCHAIN
-    tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_worldchain_blocks')
-          name: gold_blocks_rowcount_matches_bronze
-      # No legacy comparison - worldchain blocks are new (no legacy fact_worldchain_blocks exists)
     columns:
-      # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - relationships:
-              to: ref('bronze_worldchain_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
         data_type: varchar(16777216)
@@ -239,25 +196,21 @@ models:
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-      # Block Metrics (2)
       - name: transaction_count
         description: "Number of transactions included in the block"
         data_type: number(38,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
-      # Block Producer (1)
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
-      # Block Header Fields (3)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
         data_type: varchar(16777216)
       - name: parent_hash
         description: "Hash of the previous block (block_number - 1)"
         data_type: varchar(16777216)
-      # Gas Economics (5)
       - name: gas_used
         description: "Total gas consumed by all transactions in the block"
         data_type: number(38,0)
@@ -270,7 +223,6 @@ models:
       - name: nonce
         description: "Proof-of-Work nonce value. Post-merge and PoS chains typically show 0"
         data_type: number(38,0)
-      # State Proofs (4)
       - name: receipts_root
         description: "Merkle root of all transaction receipts (NULL-padded: not available for Worldchain)"
         data_type: varchar(16777216)
@@ -283,15 +235,12 @@ models:
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
         data_type: varchar(16777216)
-      # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "Chain-specific metadata as VARIANT (NULL for Worldchain - no chain-specific block fields)"
         data_type: variant
-      # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (native token burned in block)"
         data_type: number(38,0)
-      # Chain Metadata (4)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -304,7 +253,6 @@ models:
       - name: source_system
         description: "Source system identifier - always 'goldsky'"
         data_type: varchar(16777216)
-      # Pipeline Metadata (3)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz(9)

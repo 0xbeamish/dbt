@@ -1,291 +1,314 @@
 version: 2
-
 models:
-  - name: bronze_tron_blocks
-    description: "Bronze Tron blocks — SonarX normalization, chain metadata cross join, row hashing. Many EVM fields NULL-padded (Tron uses DPoS, not gas-based consensus). Tron-specific data packed into additional_chain_metadata."
+- name: bronze_tron_blocks
+  description: Bronze Tron blocks — SonarX normalization, chain metadata cross join, row hashing. Many EVM fields NULL-padded
+    (Tron uses DPoS, not gas-based consensus). Tron-specific data packed into additional_chain_metadata.
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('raw_tron_blocks')
+  - timestamp_range_match:
+      upstream_model: ref('raw_tron_blocks')
+      timestamp_column: block_timestamp
+      upstream_timestamp_column: datetime
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('raw_tron_blocks')
-      - timestamp_range_match:
-          upstream_model: ref('raw_tron_blocks')
-          timestamp_column: block_timestamp
-          upstream_timestamp_column: datetime
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-        tests:
-          - not_null
-          - unique
-      - name: block_hash
-        description: "Hash of the block"
-        data_type: varchar(16777216)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by the Super Representative"
-        data_type: timestamp_ntz
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_count
-        description: "Number of transactions in the block (renamed from transactions_count)"
-        data_type: number(38,0)
-      - name: size
-        description: "Block size in bytes — NULL for Tron (not reported by SonarX)"
-        data_type: number(38,0)
-      - name: miner
-        description: "Tron T-prefix address of the Super Representative (witness) — only format available for blocks, normalized to lowercase"
-        data_type: varchar(16777216)
-      - name: extra_data
-        description: "Arbitrary data included by block producer — NULL for Tron"
-        data_type: varchar(16777216)
-      - name: parent_hash
-        description: "Hash of the previous block (block_number - 1)"
-        data_type: varchar(16777216)
-      - name: logs_bloom
-        description: "Bloom filter for log addresses and topics — NULL for Tron"
-        data_type: varchar(16777216)
-      - name: nonce
-        description: "Proof-of-Work nonce — NULL for Tron (DPoS consensus)"
-        data_type: number(38,0)
-      - name: gas_used
-        description: "Total gas consumed — NULL for Tron (uses Energy/Bandwidth)"
-        data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas allowed — NULL for Tron (uses Energy/Bandwidth)"
-        data_type: number(38,0)
-      - name: base_fee_per_gas
-        description: "Base fee per gas unit — NULL for Tron (no EIP-1559)"
-        data_type: number(38,0)
-      - name: receipts_root
-        description: "Merkle root of transaction receipts — NULL for Tron"
-        data_type: varchar(16777216)
-      - name: state_root
-        description: "Merkle root of blockchain state — NULL for Tron"
-        data_type: varchar(16777216)
-      - name: transactions_root
-        description: "Merkle root of all transactions in the block (from SonarX tx_trie_root)"
-        data_type: varchar(16777216)
-      - name: block_burn
-        description: "TRX burned in this block in Sun (1 TRX = 1e6 Sun). SonarX provides in TRX; converted to Sun for cross-chain consistency with Ethereum's Wei."
-        data_type: number(38,0)
-      - name: additional_chain_metadata
-        description: "VARIANT containing tron_consensus (version, witness_signature, is_reorg) and tron_resources (bandwidth_consumption, energy_consumption)"
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar
-      - name: chain
-        description: "Chain identifier — always 'tron'"
-        data_type: varchar
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table — 'evm' for Tron"
-        data_type: varchar
-      - name: source_system
-        description: "Data source identifier — always 'sonarx'"
-        data_type: varchar
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz
-      - name: source_row_hash
-        description: "MD5 hash of mutable fields (transactions_count, witness_address, trx_burned, bandwidth, energy) for incremental change detection"
-        data_type: varchar(32)
-
-  - name: bronze_tron_transactions
-    description: "Bronze Tron transactions — SonarX normalization with EVM-format addresses, chain metadata cross join, row hashing. Gas fields NULL-padded (Tron uses energy/bandwidth). Tron-specific data packed into additional_chain_metadata."
+    - not_null
+    - unique
+  - name: block_hash
+    description: Hash of the block
+    data_type: varchar(16777216)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced by the Super Representative
+    data_type: timestamp_ntz
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('raw_tron_transactions')
-          config:
-            snowflake_warehouse: NEXTGEN_TRON_2XL
-      - timestamp_range_match:
-          upstream_model: ref('raw_tron_transactions')
-          timestamp_column: block_timestamp
-          upstream_timestamp_column: datetime
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp of the transaction"
-        data_type: timestamp_ntz
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique transaction hash (normalized to lowercase)"
-        data_type: varchar(16777216)
-        tests:
-          - not_null
-          - unique:
-              config:
-                snowflake_warehouse: NEXTGEN_TRON_2XL
-      - name: from_address
-        description: "Transaction initiator in EVM 0x format — COALESCE(evm_from_address, evm_owner_address), normalized to lowercase"
-        data_type: varchar(16777216)
-      - name: to_address
-        description: "Transaction recipient in EVM 0x format — COALESCE(evm_to_address, evm_receiver_address, evm_contract_address), normalized to lowercase"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "4-byte function selector (0x + 8 hex chars) from parameter_value:data for TriggerSmartContract; NULL for other transaction types. Note: raw_data_hex is protobuf, NOT EVM calldata."
-        data_type: varchar(16777216)
-      - name: value
-        description: "Transfer value in TRX (SonarX provides pre-calculated, not raw SUN)"
-        data_type: float
-      - name: value_precise_raw
-        description: "Raw SUN value as string preserving exact precision"
-        data_type: varchar
-      - name: value_precise
-        description: "TRX value as string for human readability while maintaining precision"
-        data_type: varchar
-      - name: tx_fee
-        description: "Transaction fee in TRX (SonarX provides pre-calculated)"
-        data_type: float
-      - name: tx_fee_precise
-        description: "Exact transaction fee in SUN as string to prevent floating-point precision loss"
-        data_type: varchar
-      - name: tx_succeeded
-        description: "Whether the transaction succeeded (derived from info_result = 'SUCCESS')"
-        data_type: boolean
-      - name: tx_type
-        description: "Transaction envelope type — NULL for Tron (uses contract_type in additional_chain_metadata instead)"
-        data_type: number(38,0)
-      - name: nonce
-        description: "Sequential counter of transactions — NULL for Tron (uses different sequencing)"
-        data_type: number(38,0)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: input_data
-        description: "ABI-encoded calldata (0x-prefixed) from parameter_value:data for TriggerSmartContract; NULL for other transaction types. Note: raw_data_hex is the protobuf-serialized tx envelope, NOT EVM calldata."
-        data_type: varchar(16777216)
-      - name: gas_price
-        description: "Price per gas unit — NULL for Tron (uses Energy/Bandwidth)"
-        data_type: float
-      - name: effective_gas_price
-        description: "Actual price paid per gas unit — NULL for Tron"
-        data_type: float
-      - name: gas_used
-        description: "Actual gas units consumed — NULL for Tron"
-        data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas units — NULL for Tron"
-        data_type: number(38,0)
-      - name: cumulative_gas_used
-        description: "Running total of gas consumed — NULL for Tron"
-        data_type: number(38,0)
-      - name: max_fee_per_gas
-        description: "Maximum total fee per gas — NULL for Tron (no EIP-1559)"
-        data_type: float
-      - name: max_priority_fee_per_gas
-        description: "Maximum tip per gas — NULL for Tron (no EIP-1559)"
-        data_type: float
-      - name: receipt_contract_address
-        description: "Contract address from receipt — NULL for Tron"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT containing all Tron-specific source columns not mapped to standard Bronze schema. Domains: tron_transaction_data (contract_type, info_result, fees, block_hash), tron_receipt, tron_addresses (T-prefix + creator/account EVM addresses), tron_execution (info_contract_result, ret, signature, scripts, parameter_value, raw_data_hex), tron_staking (withdraw/unfreeze/exchange amounts), tron_assets (asset_name_hex, token_address, asset_issue_id), tron_reference (expiration, ref_block_*, data)"
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar
-      - name: chain
-        description: "Chain identifier — always 'tron'"
-        data_type: varchar
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table — 'evm' for Tron"
-        data_type: varchar
-      - name: source_system
-        description: "Data source identifier — always 'sonarx'"
-        data_type: varchar
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz
-      - name: source_row_hash
-        description: "MD5 hash of mutable fields for incremental change detection"
-        data_type: varchar(32)
-
-  - name: bronze_tron_token_transfers
-    description: "Bronze Tron token transfers — SonarX normalization with EVM addresses, decoded_event_data in additional_chain_metadata. Analogous to Tempo's bronze_tip20_transfers. Silver maps these to the standard events schema."
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('raw_tron_token_transfers')
-          config:
-            snowflake_warehouse: NEXTGEN_TRON_XL
-      - timestamp_range_match:
-          upstream_model: ref('raw_tron_token_transfers')
-          timestamp_column: block_timestamp
-          upstream_timestamp_column: datetime
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp of the transfer"
-        data_type: timestamp_ntz
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_hash
-        description: "Transaction hash containing this transfer (normalized to lowercase)"
-        data_type: varchar(16777216)
-        tests:
-          - not_null
-      - name: transaction_index
-        description: "Zero-indexed position of the parent transaction within its block"
-        data_type: number(38,0)
-      - name: event_index
-        description: "Log index of the transfer within the transaction (mapped from SonarX log_index)"
-        data_type: number(38,0)
-        tests:
-          - not_null
-      - name: contract_address
-        description: "Token contract address in EVM 0x format. Hex-only filter: only 0x-prefixed evm_token_address values are used (TRC20/TRC721), falling back to evm_contract_address (Internal). TRC10 tokens have numeric TokenIds, not hex addresses, so contract_address is NULL for TRC10. The raw TokenId is preserved in additional_chain_metadata.decoded_log.trx_token_address."
-        data_type: varchar(16777216)
-      - name: sender
-        description: "Transfer sender in EVM 0x format (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: recipient
-        description: "Transfer recipient in EVM 0x format (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: transfer_type
-        description: "Transfer type: TRC20, TRC10, TRC721, or Internal"
-        data_type: varchar(16777216)
-      - name: token_symbol
-        description: "Token symbol (e.g., USDT, TRX)"
-        data_type: varchar(16777216)
-      - name: token_name
-        description: "Token name (e.g., Tether USD)"
-        data_type: varchar(16777216)
-      - name: transaction_info_result
-        description: "Parent transaction result status (e.g., 'SUCCESS')"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT containing decoded_event_data (event_type e.g. 'trc20_transfer', decoded_log with from, to, value in atomic units, value_human in token units, symbol, token_name, token_address in hex, trx_token_address preserving raw SonarX address including numeric TRC10 TokenIds) and tron_transfer_metadata (block_hash, internal_transaction_index, transaction_info_result, T-prefix addresses)"
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar
-      - name: chain
-        description: "Chain identifier — always 'tron'"
-        data_type: varchar
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table — 'evm' for Tron"
-        data_type: varchar
-      - name: source_system
-        description: "Data source identifier — always 'sonarx'"
-        data_type: varchar
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz
-      - name: source_row_hash
-        description: "MD5 hash of mutable fields (contract_address, sender, recipient, value, type) for incremental change detection"
-        data_type: varchar(32)
+    - not_null
+  - name: transaction_count
+    description: Number of transactions in the block (renamed from transactions_count)
+    data_type: number(38,0)
+  - name: size
+    description: Block size in bytes — NULL for Tron (not reported by SonarX)
+    data_type: number(38,0)
+  - name: miner
+    description: Tron T-prefix address of the Super Representative (witness) — only format available for blocks, normalized
+      to lowercase
+    data_type: varchar(16777216)
+  - name: extra_data
+    description: Arbitrary data included by block producer — NULL for Tron
+    data_type: varchar(16777216)
+  - name: parent_hash
+    description: Hash of the previous block (block_number - 1)
+    data_type: varchar(16777216)
+  - name: logs_bloom
+    description: Bloom filter for log addresses and topics — NULL for Tron
+    data_type: varchar(16777216)
+  - name: nonce
+    description: Proof-of-Work nonce — NULL for Tron (DPoS consensus)
+    data_type: number(38,0)
+  - name: gas_used
+    description: Total gas consumed — NULL for Tron (uses Energy/Bandwidth)
+    data_type: number(38,0)
+  - name: gas_limit
+    description: Maximum gas allowed — NULL for Tron (uses Energy/Bandwidth)
+    data_type: number(38,0)
+  - name: base_fee_per_gas
+    description: Base fee per gas unit — NULL for Tron (no EIP-1559)
+    data_type: number(38,0)
+  - name: receipts_root
+    description: Merkle root of transaction receipts — NULL for Tron
+    data_type: varchar(16777216)
+  - name: state_root
+    description: Merkle root of blockchain state — NULL for Tron
+    data_type: varchar(16777216)
+  - name: transactions_root
+    description: Merkle root of all transactions in the block (from SonarX tx_trie_root)
+    data_type: varchar(16777216)
+  - name: block_burn
+    description: TRX burned in this block in Sun (1 TRX = 1e6 Sun). SonarX provides in TRX; converted to Sun for cross-chain
+      consistency with Ethereum's Wei.
+    data_type: number(38,0)
+  - name: additional_chain_metadata
+    description: VARIANT containing tron_consensus (version, witness_signature, is_reorg) and tron_resources (bandwidth_consumption,
+      energy_consumption)
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar
+  - name: chain
+    description: Chain identifier — always 'tron'
+    data_type: varchar
+  - name: vm_type
+    description: Chain-defined VM type from dimension table — 'evm' for Tron
+    data_type: varchar
+  - name: source_system
+    description: Data source identifier — always 'sonarx'
+    data_type: varchar
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz
+  - name: source_row_hash
+    description: MD5 hash of mutable fields (transactions_count, witness_address, trx_burned, bandwidth, energy) for incremental
+      change detection
+    data_type: varchar(32)
+- name: bronze_tron_transactions
+  description: Bronze Tron transactions — SonarX normalization with EVM-format addresses, chain metadata cross join, row hashing.
+    Gas fields NULL-padded (Tron uses energy/bandwidth). Tron-specific data packed into additional_chain_metadata.
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('raw_tron_transactions')
+      config:
+        snowflake_warehouse: NEXTGEN_TRON_2XL
+  - timestamp_range_match:
+      upstream_model: ref('raw_tron_transactions')
+      timestamp_column: block_timestamp
+      upstream_timestamp_column: datetime
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp of the transaction
+    data_type: timestamp_ntz
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Unique transaction hash (normalized to lowercase)
+    data_type: varchar(16777216)
+    tests:
+    - not_null
+    - unique:
+        config:
+          snowflake_warehouse: NEXTGEN_TRON_2XL
+  - name: from_address
+    description: Transaction initiator in EVM 0x format — COALESCE(evm_from_address, evm_owner_address), normalized to lowercase
+    data_type: varchar(16777216)
+  - name: to_address
+    description: Transaction recipient in EVM 0x format — COALESCE(evm_to_address, evm_receiver_address, evm_contract_address),
+      normalized to lowercase
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: '4-byte function selector (0x + 8 hex chars) from parameter_value:data for TriggerSmartContract; NULL for
+      other transaction types. Note: raw_data_hex is protobuf, NOT EVM calldata.'
+    data_type: varchar(16777216)
+  - name: value
+    description: Transfer value in TRX (SonarX provides pre-calculated, not raw SUN)
+    data_type: float
+  - name: value_precise_raw
+    description: Raw SUN value as string preserving exact precision
+    data_type: varchar
+  - name: value_precise
+    description: TRX value as string for human readability while maintaining precision
+    data_type: varchar
+  - name: tx_fee
+    description: Transaction fee in TRX (SonarX provides pre-calculated)
+    data_type: float
+  - name: tx_fee_precise
+    description: Exact transaction fee in SUN as string to prevent floating-point precision loss
+    data_type: varchar
+  - name: tx_succeeded
+    description: Whether the transaction succeeded (derived from info_result = 'SUCCESS')
+    data_type: boolean
+  - name: tx_type
+    description: Transaction envelope type — NULL for Tron (uses contract_type in additional_chain_metadata instead)
+    data_type: number(38,0)
+  - name: nonce
+    description: Sequential counter of transactions — NULL for Tron (uses different sequencing)
+    data_type: number(38,0)
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: input_data
+    description: 'ABI-encoded calldata (0x-prefixed) from parameter_value:data for TriggerSmartContract; NULL for other transaction
+      types. Note: raw_data_hex is the protobuf-serialized tx envelope, NOT EVM calldata.'
+    data_type: varchar(16777216)
+  - name: gas_price
+    description: Price per gas unit — NULL for Tron (uses Energy/Bandwidth)
+    data_type: float
+  - name: effective_gas_price
+    description: Actual price paid per gas unit — NULL for Tron
+    data_type: float
+  - name: gas_used
+    description: Actual gas units consumed — NULL for Tron
+    data_type: number(38,0)
+  - name: gas_limit
+    description: Maximum gas units — NULL for Tron
+    data_type: number(38,0)
+  - name: cumulative_gas_used
+    description: Running total of gas consumed — NULL for Tron
+    data_type: number(38,0)
+  - name: max_fee_per_gas
+    description: Maximum total fee per gas — NULL for Tron (no EIP-1559)
+    data_type: float
+  - name: max_priority_fee_per_gas
+    description: Maximum tip per gas — NULL for Tron (no EIP-1559)
+    data_type: float
+  - name: receipt_contract_address
+    description: Contract address from receipt — NULL for Tron
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: 'VARIANT containing all Tron-specific source columns not mapped to standard Bronze schema. Domains: tron_transaction_data
+      (contract_type, info_result, fees, block_hash), tron_receipt, tron_addresses (T-prefix + creator/account EVM addresses),
+      tron_execution (info_contract_result, ret, signature, scripts, parameter_value, raw_data_hex), tron_staking (withdraw/unfreeze/exchange
+      amounts), tron_assets (asset_name_hex, token_address, asset_issue_id), tron_reference (expiration, ref_block_*, data)'
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar
+  - name: chain
+    description: Chain identifier — always 'tron'
+    data_type: varchar
+  - name: vm_type
+    description: Chain-defined VM type from dimension table — 'evm' for Tron
+    data_type: varchar
+  - name: source_system
+    description: Data source identifier — always 'sonarx'
+    data_type: varchar
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz
+  - name: source_row_hash
+    description: MD5 hash of mutable fields for incremental change detection
+    data_type: varchar(32)
+- name: bronze_tron_token_transfers
+  description: Bronze Tron token transfers — SonarX normalization with EVM addresses, decoded_event_data in additional_chain_metadata.
+    Analogous to Tempo's bronze_tip20_transfers. Silver maps these to the standard events schema.
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('raw_tron_token_transfers')
+      config:
+        snowflake_warehouse: NEXTGEN_TRON_XL
+  - timestamp_range_match:
+      upstream_model: ref('raw_tron_token_transfers')
+      timestamp_column: block_timestamp
+      upstream_timestamp_column: datetime
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp of the transfer
+    data_type: timestamp_ntz
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+  - name: transaction_hash
+    description: Transaction hash containing this transfer (normalized to lowercase)
+    data_type: varchar(16777216)
+    tests:
+    - not_null
+  - name: transaction_index
+    description: Zero-indexed position of the parent transaction within its block
+    data_type: number(38,0)
+  - name: event_index
+    description: Log index of the transfer within the transaction (mapped from SonarX log_index)
+    data_type: number(38,0)
+    tests:
+    - not_null
+  - name: contract_address
+    description: 'Token contract address in EVM 0x format. Hex-only filter: only 0x-prefixed evm_token_address values are
+      used (TRC20/TRC721), falling back to evm_contract_address (Internal). TRC10 tokens have numeric TokenIds, not hex addresses,
+      so contract_address is NULL for TRC10. The raw TokenId is preserved in additional_chain_metadata.decoded_log.trx_token_address.'
+    data_type: varchar(16777216)
+  - name: sender
+    description: Transfer sender in EVM 0x format (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: recipient
+    description: Transfer recipient in EVM 0x format (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: transfer_type
+    description: 'Transfer type: TRC20, TRC10, TRC721, or Internal'
+    data_type: varchar(16777216)
+  - name: token_symbol
+    description: Token symbol (e.g., USDT, TRX)
+    data_type: varchar(16777216)
+  - name: token_name
+    description: Token name (e.g., Tether USD)
+    data_type: varchar(16777216)
+  - name: transaction_info_result
+    description: Parent transaction result status (e.g., 'SUCCESS')
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT containing decoded_event_data (event_type e.g. 'trc20_transfer', decoded_log with from, to, value
+      in atomic units, value_human in token units, symbol, token_name, token_address in hex, trx_token_address preserving
+      raw SonarX address including numeric TRC10 TokenIds) and tron_transfer_metadata (block_hash, internal_transaction_index,
+      transaction_info_result, T-prefix addresses)
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar
+  - name: chain
+    description: Chain identifier — always 'tron'
+    data_type: varchar
+  - name: vm_type
+    description: Chain-defined VM type from dimension table — 'evm' for Tron
+    data_type: varchar
+  - name: source_system
+    description: Data source identifier — always 'sonarx'
+    data_type: varchar
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz
+  - name: source_row_hash
+    description: MD5 hash of mutable fields (contract_address, sender, recipient, value, type) for incremental change detection
+    data_type: varchar(32)

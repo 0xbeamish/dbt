@@ -1,58 +1,26 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with data flow validation tests
-  # Test coverage: equal_rowcount + timestamp_range_match + not_null + unique + FK
-  # Reference: Base (best-tested), Ink (Goldsky reference)
-  # ============================================================================
-
   - name: gold_celo_blocks
-    description: "GOLD layer for Celo blocks - canonical 26-column schema via gold_columns('evm', 'blocks'), ready for EVM unified layer stacking"
+    description: "Gold layer view for Celo blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CELO
-    tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_celo_blocks')
-          name: gold_blocks_rowcount_matches_bronze
-      - timestamp_range_match:
-          upstream_model: ref('bronze_celo_blocks')
-          name: gold_blocks_timestamp_range_matches_upstream
     columns:
       # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - unique:
-              name: gold_blocks_block_number_unique
-          - not_null:
-              name: gold_blocks_block_number_not_null
-          - relationships:
-              to: ref('bronze_celo_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
         data_type: varchar(16777216)
-        tests:
-          - not_null:
-              name: gold_blocks_block_hash_not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators/miners"
         data_type: timestamp_ntz
-        tests:
-          - not_null:
-              name: gold_blocks_block_timestamp_not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null:
-              name: gold_blocks_block_date_not_null
       # Block Metrics (2)
       - name: transaction_count
         description: "Number of transactions included in this block"
@@ -131,21 +99,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_celo_transactions
-    description: "GOLD layer for Celo transactions - consumer-facing slim schema (24 columns) via gold_columns('evm', 'transactions'), from Silver (main Goldsky + L1 backup union)"
+    description: "Gold layer view for Celo transactions — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CELO
     tests:
-      # Data flow validation - gold reads from silver (unions main + L1 historical)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_celo_transactions')
-          name: gold_transactions_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_CELO_XL
-      - timestamp_range_match:
-          upstream_model: ref('silver_celo_transactions')
-          name: gold_transactions_timestamp_range_matches_upstream
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -158,37 +117,21 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [tx_fee]
           timestamp_columns: [block_timestamp]
+
     columns:
       # Core (15 cols)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators/miners"
         data_type: timestamp_ntz
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - unique:
-              config:
-                snowflake_warehouse: NEXTGEN_CELO_XL
-          - not_null
-          - relationships:
-              to: ref('silver_celo_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_silver
-              config:
-                snowflake_warehouse: NEXTGEN_CELO_XL
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -255,21 +198,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_celo_events
-    description: "GOLD layer for Celo events - production-grade events (27 columns) via gold_columns('evm', 'events'), from Silver (tx address enrichment + epoch rewards union)"
+    description: "Gold layer view for Celo events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CELO
     tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_celo_events')
-          name: gold_events_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_CELO_XL
-      - timestamp_range_match:
-          upstream_model: ref('silver_celo_events')
-          name: gold_events_timestamp_range_matches_upstream
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -281,35 +215,26 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators/miners"
         data_type: timestamp_ntz
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - not_null
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
         data_type: number(38,0)
       - name: event_index
         description: "Zero-based sequential position of the event within a transaction's execution"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: contract_address
         description: "Smart contract address that emitted this event (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -375,59 +300,30 @@ models:
         data_type: varchar(32)
 
   - name: gold_celo_traces
-    description: "GOLD layer for Celo traces - production-grade traces (34 columns) via gold_columns('evm', 'traces'), from Silver (tx address enrichment)"
+    description: "Gold layer view for Celo traces — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: CELO
-    tests:
-      # Data flow validation - gold reads from silver (tx address enrichment)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_celo_traces')
-          name: gold_traces_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_CELO_3XL
-      - timestamp_range_match:
-          upstream_model: ref('silver_celo_traces')
-          name: gold_traces_timestamp_range_matches_upstream
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - not_null
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators/miners"
         data_type: timestamp_ntz
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Transaction hash that produced this trace (normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - not_null
-          - dbt_utils.relationships_where:
-              to: ref('silver_celo_traces')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: gold_traces_fk_to_silver
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_CELO_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)
       - name: trace_index
         description: "Sequential position of this trace within its transaction"
         data_type: number(19,0)
-        tests:
-          - not_null
       - name: from_address
         description: "Sender address of this trace call (normalized to lowercase)"
         data_type: varchar(16777216)

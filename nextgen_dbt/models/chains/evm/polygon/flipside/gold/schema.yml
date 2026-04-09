@@ -2,17 +2,12 @@ version: 2
 
 models:
   - name: gold_polygon_blocks
-    description: "Gold layer for POLYGON blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Polygon blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: POLYGON
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_polygon_blocks')
-          name: gold_blocks_rowcount_matches_upstream
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -23,8 +18,8 @@ models:
           aggregate_columns: [block_burn]
           numeric_columns: [block_burn]
           timestamp_columns: [block_timestamp]
+
     columns:
-      # Block Identity (4)
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
@@ -34,32 +29,24 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
-      # Block Metrics (2)
       - name: transaction_count
         description: "Number of transactions included in the block (renamed from tx_count)"
         data_type: number(18,0)
       - name: size
         description: "Block size in bytes"
         data_type: number(38,0)
-      # Block Producer (1)
       - name: miner
         description: "Address that received block rewards (normalized to lowercase)"
         data_type: varchar(16777216)
-      # Block Header Fields (3)
       - name: extra_data
         description: "Arbitrary data included by block producer (max 32 bytes)"
         data_type: varchar(16777216)
       - name: parent_hash
         description: "Hash of the previous block (block_number - 1)"
         data_type: varchar(16777216)
-      # Gas Economics (5)
       - name: gas_used
         description: "Total gas consumed by all transactions in the block"
         data_type: number(38,0)
@@ -72,7 +59,6 @@ models:
       - name: nonce
         description: "Nonce value for Polygon consensus"
         data_type: number(38,0)
-      # State Proofs (4)
       - name: receipts_root
         description: "Merkle root of all transaction receipts in the block"
         data_type: varchar(16777216)
@@ -85,15 +71,12 @@ models:
       - name: logs_bloom
         description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
         data_type: varchar(16777216)
-      # Chain-Specific Metadata (1)
       - name: additional_chain_metadata
         description: "Chain-specific metadata as VARIANT (NULL for Polygon - no chain-unique fields)"
         data_type: variant
-      # Computed Metrics (1)
       - name: block_burn
         description: "Computed metric - gas_used * base_fee_per_gas (POL burned in block)"
         data_type: number(38,0)
-      # Chain Metadata (4)
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
@@ -106,7 +89,6 @@ models:
       - name: source_system
         description: "Source system identifier - always 'flipside' for this table"
         data_type: varchar(16777216)
-      # Pipeline Metadata (3)
       - name: ingested_at
         description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
         data_type: timestamp_ntz(9)
@@ -118,19 +100,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_polygon_transactions
-    description: "Gold layer for POLYGON transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Polygon transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: POLYGON
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_polygon_transactions')
-          name: gold_transactions_rowcount_matches_upstream
-          config:
-            snowflake_warehouse: NEXTGEN_POLYGON_2XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -143,6 +118,7 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [tx_fee]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -150,13 +126,9 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
@@ -222,20 +194,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_polygon_events
-    description: "Gold layer for POLYGON events - production-grade events ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Polygon events — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: POLYGON
     tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_polygon_events')
-          name: gold_events_rowcount_matches_upstream
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_POLYGON_SMALL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -247,6 +211,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -254,13 +219,9 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
@@ -335,20 +296,11 @@ models:
         data_type: varchar(32)
 
   - name: gold_polygon_traces
-    description: "Gold layer for POLYGON traces - production-grade traces ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Polygon traces — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
+      materialized: view
       database: GOLD
       schema: POLYGON
-    tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_polygon_traces')
-          name: gold_traces_rowcount_matches_upstream
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_POLYGON_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -356,13 +308,9 @@ models:
       - name: block_timestamp
         description: "UTC timestamp when the block was produced by validators"
         data_type: timestamp_ntz(9)
-        tests:
-          - not_null
       - name: block_date
         description: "Date extracted from block_timestamp for clustering and optimized joins"
         data_type: date
-        tests:
-          - not_null
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)

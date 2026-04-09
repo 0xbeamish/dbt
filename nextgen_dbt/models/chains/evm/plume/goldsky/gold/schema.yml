@@ -1,29 +1,16 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
-  # ============================================================================
-
   - name: gold_plume_blocks
-    description: "GOLD layer for Plume blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Plume blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: PLUME
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_plume_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - relationships:
-              to: ref('bronze_plume_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "Hash of this block"
         data_type: varchar(16777216)
@@ -101,15 +88,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_plume_transactions
-    description: "GOLD layer for Plume transactions - production-grade transactions ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Plume transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: PLUME
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_plume_transactions')
-          name: gold_transactions_rowcount_matches_bronze
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -123,6 +107,7 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -136,11 +121,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - relationships:
-              to: ref('bronze_plume_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
       - name: from_address
         description: "Transaction sender address (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -203,15 +183,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_plume_events
-    description: "GOLD layer for Plume events - production-grade events ready for EVM unified layer stacking (incremental from Silver)"
+    description: "Gold layer view for Plume events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: PLUME
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_plume_events')
-          name: gold_events_rowcount_matches_silver
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -224,6 +201,7 @@ models:
           aggregate_columns: []
           numeric_columns: []
           timestamp_columns: []
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

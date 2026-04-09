@@ -1,40 +1,11 @@
-{% set lookback_days = get_lookback_days() %}
-
 {{ config(
     alias="fact_transactions",
-    materialized="incremental",
-    unique_key="block_date",
-    full_refresh=var("allow_full_refresh_chains", false),
-    incremental_strategy="delete+insert",
-    incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
-    ],
-    cluster_by=["block_date"],
-    snowflake_warehouse='NEXTGEN_SONIC_SMALL',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONIC_SMALL', 'NEXTGEN_SONIC_XL')],
+    materialized="view",
     database="GOLD",
     schema="SONIC",
     group="sonic"
 ) }}
 
--- Gold layer: Consumer-facing slim transactions (24 columns)
--- Passes through additional_chain_metadata VARIANT for downstream analytics
--- Drops pipeline metadata, precision variants, signature fields, and niche gas fields
--- Column schema: gold_columns('evm', 'transactions') — see macros/config/gold_schema.sql
--- Core (15): block_number through artemis_chain_id
--- Extended (5): tx_type through value_precise_raw
--- Chain metadata (1): additional_chain_metadata VARIANT
--- Calldata (1): input_data
--- Operational (2): ingested_at, source_row_hash
-
-with bronze_transactions as (
-    select * from {{ ref("bronze_sonic_transactions") }}
-    where {{ build_date_cte_filter(
-        date_column='block_date',
-        lookback_days=lookback_days
-    ) }}
-)
-
 select
     {{ gold_columns('evm', 'transactions') }}
-from bronze_transactions
+from {{ ref("bronze_sonic_transactions") }}

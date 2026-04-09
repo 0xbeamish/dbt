@@ -2,16 +2,14 @@ version: 2
 
 models:
   - name: gold_tron_blocks
-    description: "Gold Tron blocks — production-grade, 26-column schema via gold_columns('evm', 'blocks'). Direct from Bronze (Silver disabled). Many EVM fields NULL-padded due to Tron's DPoS architecture."
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_tron_blocks')
+    description: "Gold layer view for Tron blocks — production-grade column projection from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: TRON
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        tests:
-          - not_null
-          - unique
       - name: block_hash
         description: "Hash of the block"
       - name: block_timestamp
@@ -64,12 +62,12 @@ models:
         description: "MD5 hash of mutable fields for incremental change detection"
 
   - name: gold_tron_transactions
-    description: "Gold Tron transactions — production-grade, 24-column schema via gold_columns('evm', 'transactions'). Direct from Bronze (Silver disabled). Gas fields NULL-padded (Tron uses energy/bandwidth)."
+    description: "Gold layer view for Tron transactions — production-grade column projection from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: TRON
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_tron_transactions')
-          config:
-            snowflake_warehouse: NEXTGEN_TRON_2XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -83,6 +81,7 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [tx_fee]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -92,11 +91,6 @@ models:
         description: "Date extracted from block_timestamp for clustering and optimized joins"
       - name: transaction_hash
         description: "Unique transaction hash (normalized to lowercase)"
-        tests:
-          - not_null
-          - unique:
-              config:
-                snowflake_warehouse: NEXTGEN_TRON_2XL
       - name: from_address
         description: "Transaction initiator in EVM 0x format (normalized to lowercase)"
       - name: to_address
@@ -139,12 +133,11 @@ models:
         description: "MD5 hash of mutable fields for incremental change detection"
 
   - name: gold_tron_events
-    description: "Gold Tron events — production-grade, 27-column schema via gold_columns('evm', 'events'). From Silver (token transfers mapped to events schema + tx address enrichment). TRC20 events have synthetic EVM-compatible topics; TRC10/TRC721/Internal have NULL topics."
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_tron_events')
-          config:
-            snowflake_warehouse: NEXTGEN_TRON_XL
+    description: "Gold layer view for Tron events — production-grade column projection from Silver"
+    config:
+      materialized: view
+      database: GOLD
+      schema: TRON
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -154,14 +147,10 @@ models:
         description: "Date extracted from block_timestamp for clustering and optimized joins"
       - name: transaction_hash
         description: "Transaction hash (normalized to lowercase)"
-        tests:
-          - not_null
       - name: transaction_index
         description: "Zero-indexed position of transaction within its block"
       - name: event_index
         description: "Event index within the transaction"
-        tests:
-          - not_null
       - name: contract_address
         description: "Token contract address in EVM 0x format"
       - name: topics

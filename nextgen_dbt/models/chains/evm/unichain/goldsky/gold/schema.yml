@@ -1,20 +1,13 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
-  # ============================================================================
-
   - name: gold_unichain_transactions
-    description: "GOLD layer for Unichain transactions - production-grade transactions ready for EVM unified layer stacking"
+    description: "Gold layer view for Unichain transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: UNICHAIN
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_unichain_transactions')
-          name: gold_transactions_rowcount_matches_bronze
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -28,6 +21,7 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -41,11 +35,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - relationships:
-              to: ref('bronze_unichain_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -168,15 +157,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_unichain_events
-    description: "GOLD layer for Unichain events - production-grade events ready for EVM unified layer stacking"
+    description: "Gold layer view for Unichain events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: UNICHAIN
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_unichain_events')
-          name: gold_events_rowcount_matches_silver
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -189,6 +175,7 @@ models:
           aggregate_columns: []
           numeric_columns: []
           timestamp_columns: []
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -273,24 +260,15 @@ models:
         data_type: varchar(32)
 
   - name: gold_unichain_blocks
-    description: "GOLD layer for Unichain blocks - production-grade blocks ready for EVM unified layer stacking (incremental from Bronze)"
+    description: "Gold layer view for Unichain blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: UNICHAIN
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_unichain_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - relationships:
-              to: ref('bronze_unichain_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "Hash of this block"
         data_type: varchar(16777216)
@@ -371,17 +349,11 @@ models:
         data_type: varchar(32)
 
   - name: gold_unichain_traces
-    description: "GOLD layer for Unichain traces - production-grade traces ready for EVM unified layer stacking (incremental from Silver)"
+    description: "Gold layer view for Unichain traces — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: UNICHAIN
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_unichain_traces')
-          name: gold_traces_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_UNICHAIN_XL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -395,16 +367,6 @@ models:
       - name: transaction_hash
         description: "Transaction hash that produced this trace (normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - dbt_utils.relationships_where:
-              to: ref('silver_unichain_traces')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: gold_traces_fk_to_silver
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_UNICHAIN_SMALL
       - name: transaction_index
         description: "Zero-indexed position of the parent transaction within its block"
         data_type: number(38,0)

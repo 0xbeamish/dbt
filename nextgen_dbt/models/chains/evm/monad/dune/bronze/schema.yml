@@ -1,465 +1,493 @@
 version: 2
-
 models:
-  - name: bronze_monad_blocks
-    description: "Bronze layer for Monad blocks - provider normalization (Dune), address normalization, hex-to-number nonce conversion, and row hashing for incremental efficiency. Includes EIP-4844 blob fields and parent_beacon_block_root from Dune."
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: MONAD
+- name: bronze_monad_blocks
+  description: Bronze layer for Monad blocks - provider normalization (Dune), address normalization, hex-to-number nonce conversion,
+    and row hashing for incremental efficiency. Includes EIP-4844 blob fields and parent_beacon_block_root from Dune.
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: MONAD
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('raw_monad_blocks')
+      name: bronze_blocks_rowcount_matches_raw
+  - timestamp_range_match:
+      upstream_model: ref('raw_monad_blocks')
+      timestamp_column: block_date
+      upstream_timestamp_column: DATE
+      name: bronze_blocks_date_range_matches_raw
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_hash
+    description: The unique 32-byte Keccak-256 hash of the block header (lowercase hex from Dune HASH_HEX)
+    data_type: varchar(16777216)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
+    data_type: timestamp_ntz(9)
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('raw_monad_blocks')
-          name: bronze_blocks_rowcount_matches_raw
-      - timestamp_range_match:
-          upstream_model: ref('raw_monad_blocks')
-          timestamp_column: block_date
-          upstream_timestamp_column: DATE
-          name: bronze_blocks_date_range_matches_raw
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_hash
-        description: "The unique 32-byte Keccak-256 hash of the block header (lowercase hex from Dune HASH_HEX)"
-        data_type: varchar(16777216)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date provided directly by Dune for clustering and optimized joins"
-        data_type: date
-      - name: size
-        description: "Block size in bytes"
-        data_type: number(38,0)
-      - name: miner
-        description: "Address that received block rewards (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: parent_hash
-        description: "Hash of the previous block (block_number - 1)"
-        data_type: varchar(16777216)
-      - name: gas_used
-        description: "Total gas consumed by all transactions in the block"
-        data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas allowed for all transactions in this block"
-        data_type: number(38,0)
-      - name: base_fee_per_gas
-        description: "Base fee per gas unit in wei (EIP-1559)"
-        data_type: number(38,0)
-      - name: difficulty
-        description: "Mining difficulty at block production time"
-        data_type: number(38,0)
-      - name: total_difficulty
-        description: "Cumulative difficulty of the chain up to and including this block"
-        data_type: number(38,0)
-      - name: nonce
-        description: "Block nonce converted from hex (NONCE_HEX) to number using hex format pattern"
-        data_type: number(38,0)
-      - name: receipts_root
-        description: "Merkle root of all transaction receipts in the block"
-        data_type: varchar(16777216)
-      - name: state_root
-        description: "Merkle root of the entire blockchain state after executing this block"
-        data_type: varchar(16777216)
-      - name: transactions_root
-        description: "Merkle root of all transactions in the block"
-        data_type: varchar(16777216)
-      - name: blob_gas_used
-        description: "Gas consumed by blob transactions in the block (EIP-4844)"
-        data_type: number(38,0)
-      - name: excess_blob_gas
-        description: "Excess blob gas above target (EIP-4844)"
-        data_type: number(38,0)
-      - name: parent_beacon_block_root
-        description: "Root hash of the parent beacon chain block"
-        data_type: varchar(16777216)
-      - name: source_unique_id
-        description: "Block hash (lowercase HASH_HEX) as natural unique identifier for Dune blocks"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT for chain-specific metadata — NULL for Monad L1 (no chain-specific block fields)"
-        data_type: variant
-      - name: block_burn
-        description: "Computed metric — gas_used * base_fee_per_gas (MON burned in block)"
-        data_type: number(38,0)
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name from dimension table (always 'monad' for this model)"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier — always 'dune' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
-        data_type: varchar(32)
-
-  - name: bronze_monad_transactions
-    description: "Bronze layer for Monad transactions - normalized addresses, value conversions from hex, EIP-7702 authorization list, and row hashing for incremental efficiency. Monad is an L1 chain sourced from Dune."
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: MONAD
+    - not_null
+  - name: block_date
+    description: Date provided directly by Dune for clustering and optimized joins
+    data_type: date
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('raw_monad_transactions')
-          name: bronze_transactions_rowcount_matches_raw
-      - timestamp_range_match:
-          upstream_model: ref('raw_monad_transactions')
-          timestamp_column: block_date
-          upstream_timestamp_column: BLOCK_DATE
-          name: bronze_transactions_date_range_matches_raw
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
-        data_type: varchar(16777216)
-        tests:
-          - unique
-          - not_null
-      - name: from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature (first 4 bytes / 10 hex chars) of the called method, extracted from input data"
-        data_type: varchar(16777216)
-      - name: value
-        description: "Amount of native tokens transferred, in token units (not Wei). Converted from hex VALUE_BINARY via Wei (divided by 1e18)"
-        data_type: float
-      - name: value_precise_raw
-        description: "String representation of transaction value in Wei preserving exact precision (converted from hex VALUE_BINARY to numeric string)"
-        data_type: varchar(16777216)
-      - name: value_precise
-        description: "String representation of transaction value in native token units adjusted for human readability while maintaining precision"
-        data_type: varchar(16777216)
-      - name: tx_fee
-        description: "Total fee paid for transaction execution in native token units (gas_used * effective_gas_price / 1e18)"
-        data_type: float
-      - name: tx_fee_precise
-        description: "Exact transaction fee in Wei as string to prevent floating-point precision loss (gas_used * effective_gas_price)"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Boolean indicator of transaction success"
-        data_type: boolean
-      - name: tx_type
-        description: "Transaction envelope type (EIP-2718) - converted from Dune string format to numeric (0=Legacy, 1=AccessList, 2=DynamicFee, 3=Blob)"
-        data_type: number(38,0)
-      - name: nonce
-        description: "Sequential counter of transactions sent by the from_address"
-        data_type: number(38,0)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: input_data
-        description: "Hex-encoded data sent with the transaction, containing function calls and parameters"
-        data_type: varchar(16777216)
-      - name: gas_price
-        description: "Price per gas unit in Wei. Dune provides in Wei, so no conversion needed (unlike Flipside which provides in Gwei)"
-        data_type: float
-      - name: effective_gas_price
-        description: "Actual price paid per gas unit in Wei. In Dune, gas_price already IS the effective gas price (actual price paid per gas unit)"
-        data_type: float
-      - name: gas_used
-        description: "Actual gas units consumed by transaction execution"
-        data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas units the sender is willing to consume for this transaction"
-        data_type: number(38,0)
-      - name: cumulative_gas_used
-        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
-        data_type: number(38,0)
-      - name: max_fee_per_gas
-        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
-        data_type: float
-      - name: max_priority_fee_per_gas
-        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
-        data_type: float
-      - name: access_list
-        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: source_unique_id
-        description: "Unique identifier from source system (hash_hex from Dune)"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific fields organized by domain: chain_specific_fees (priority_fee_per_gas), eip7702_delegation_data (authorization_list). No l1_settlement_data — Monad is an L1 chain."
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name from dimension table (always 'monad' for this model)"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'dune' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
-        data_type: varchar(32)
-
-  - name: bronze_monad_events
-    description: "Bronze layer for Monad events - normalized addresses, computed block_date and topic_data, and row hashing for incremental efficiency. Dune simplification: tx_to_address and tx_from_address already in logs!"
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: MONAD
+    - not_null
+  - name: size
+    description: Block size in bytes
+    data_type: number(38,0)
+  - name: miner
+    description: Address that received block rewards (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: parent_hash
+    description: Hash of the previous block (block_number - 1)
+    data_type: varchar(16777216)
+  - name: gas_used
+    description: Total gas consumed by all transactions in the block
+    data_type: number(38,0)
+  - name: gas_limit
+    description: Maximum gas allowed for all transactions in this block
+    data_type: number(38,0)
+  - name: base_fee_per_gas
+    description: Base fee per gas unit in wei (EIP-1559)
+    data_type: number(38,0)
+  - name: difficulty
+    description: Mining difficulty at block production time
+    data_type: number(38,0)
+  - name: total_difficulty
+    description: Cumulative difficulty of the chain up to and including this block
+    data_type: number(38,0)
+  - name: nonce
+    description: Block nonce converted from hex (NONCE_HEX) to number using hex format pattern
+    data_type: number(38,0)
+  - name: receipts_root
+    description: Merkle root of all transaction receipts in the block
+    data_type: varchar(16777216)
+  - name: state_root
+    description: Merkle root of the entire blockchain state after executing this block
+    data_type: varchar(16777216)
+  - name: transactions_root
+    description: Merkle root of all transactions in the block
+    data_type: varchar(16777216)
+  - name: blob_gas_used
+    description: Gas consumed by blob transactions in the block (EIP-4844)
+    data_type: number(38,0)
+  - name: excess_blob_gas
+    description: Excess blob gas above target (EIP-4844)
+    data_type: number(38,0)
+  - name: parent_beacon_block_root
+    description: Root hash of the parent beacon chain block
+    data_type: varchar(16777216)
+  - name: source_unique_id
+    description: Block hash (lowercase HASH_HEX) as natural unique identifier for Dune blocks
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT for chain-specific metadata — NULL for Monad L1 (no chain-specific block fields)
+    data_type: variant
+  - name: block_burn
+    description: Computed metric — gas_used * base_fee_per_gas (MON burned in block)
+    data_type: number(38,0)
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name from dimension table (always 'monad' for this model)
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier — always 'dune' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection
+    data_type: varchar(32)
+- name: bronze_monad_transactions
+  description: Bronze layer for Monad transactions - normalized addresses, value conversions from hex, EIP-7702 authorization
+    list, and row hashing for incremental efficiency. Monad is an L1 chain sourced from Dune.
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: MONAD
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('raw_monad_transactions')
+      name: bronze_transactions_rowcount_matches_raw
+  - timestamp_range_match:
+      upstream_model: ref('raw_monad_transactions')
+      timestamp_column: block_date
+      upstream_timestamp_column: BLOCK_DATE
+      name: bronze_transactions_date_range_matches_raw
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
+    data_type: timestamp_ntz(9)
     tests:
-      - date_bounded_rowcount:
-          compare_model: ref('raw_monad_events')
-          date_column: block_date
-          name: bronze_events_rowcount_matches_raw
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_MONAD_SMALL
-      - timestamp_range_match:
-          upstream_model: ref('raw_monad_events')
-          timestamp_column: block_date
-          upstream_timestamp_column: BLOCK_DATE
-          name: bronze_events_date_range_matches_raw
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: event_index
-        description: "Zero-based sequential position of the event within a transaction's execution"
-        data_type: number(38,0)
-      - name: contract_address
-        description: "Smart contract address that emitted this event (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: topics
-        description: "Array containing all indexed parameters of the event"
-        data_type: variant
-      - name: topic_0
-        description: "Event signature hash - keccak256 of the event declaration"
-        data_type: varchar(16777216)
-      - name: topic_1
-        description: "First indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: topic_2
-        description: "Second indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: topic_3
-        description: "Third indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: data
-        description: "Hex-encoded non-indexed event parameters"
-        data_type: varchar(16777216)
-      - name: event_removed
-        description: "Boolean flag indicating if the event was removed due to chain reorganization (always false for Dune)"
-        data_type: boolean
-      - name: tx_from_address
-        description: "Transaction sender address (Dune simplification: already in logs, no join needed in Silver)"
-        data_type: varchar(16777216)
-      - name: tx_to_address
-        description: "Transaction recipient address (Dune simplification: already in logs, no join needed in Silver)"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature (first 4 bytes) of the called method - always NULL (Dune doesn't provide in logs)"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Boolean indicator of transaction success - always NULL (Dune doesn't provide in logs)"
-        data_type: boolean
-      - name: topic_data
-        description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
-        data_type: varchar(16777216)
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name from gold_chains_metadata dimension table (always 'monad')"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: source_unique_id
-        description: "MD5 hash of natural composite key (transaction_hash, event_index) - Dune doesn't provide a dedicated event ID"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT for chain-specific metadata - NULL for Monad (no chain-specific event fields)"
-        data_type: variant
-      - name: source_system
-        description: "Source system identifier - always 'dune' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
-        data_type: varchar(32)
-
-  - name: bronze_monad_traces
-    description: "Bronze layer for Monad traces - normalized addresses, value conversions from Wei, computed trace_index, and row hashing for incremental efficiency. Dune simplification: tx_from_address and tx_to_address already in traces!"
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: MONAD
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)
+    data_type: date
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('raw_monad_traces')
-          name: bronze_traces_rowcount_matches_raw
-          config:
-            snowflake_warehouse: NEXTGEN_MONAD_XL
-      - timestamp_range_match:
-          upstream_model: ref('raw_monad_traces')
-          timestamp_column: block_date
-          upstream_timestamp_column: BLOCK_DATE
-          name: bronze_traces_date_range_matches_raw
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: trace_index
-        description: "Sequential index of trace within the transaction's execution (computed from TRACE_ADDRESS ordering)"
-        data_type: number(19,0)
-      - name: from_address
-        description: "Address that initiated this specific internal call (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: to_address
-        description: "Destination address for this internal call (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: input
-        description: "Hex-encoded input data for this trace (function call data)"
-        data_type: varchar(16777216)
-      - name: output
-        description: "Hex-encoded output data from trace execution"
-        data_type: varchar(16777216)
-      - name: type
-        description: "The type of EVM operation performed (e.g., 'CALL', 'DELEGATECALL', 'STATICCALL')"
-        data_type: varchar(16777216)
-      - name: identifier
-        description: "Array describing the trace's position in the execution tree (mapped from TRACE_ADDRESS)"
-        data_type: varchar(16777216)
-      - name: sub_traces
-        description: "Count of immediate child traces spawned by this trace"
-        data_type: number(18,0)
-      - name: value
-        description: "Amount of native tokens transferred, in token units (not Wei). Converted from Wei (divided by 1e18)"
-        data_type: float
-      - name: value_precise_raw
-        description: "Numeric representation of value preserving exact precision (converted from VARCHAR to NUMERIC in Bronze)"
-        data_type: number(38,0)
-      - name: value_precise
-        description: "String representation of numeric values adjusted for human readability while maintaining precision"
-        data_type: varchar(16777216)
-      - name: value_hex
-        description: "Hexadecimal representation of transaction values as provided by the blockchain RPC"
-        data_type: varchar(16777216)
-      - name: gas
-        description: "Gas allocated to this specific trace execution"
-        data_type: number(38,0)
-      - name: gas_used
-        description: "Actual gas consumed by this trace execution"
-        data_type: number(38,0)
-      - name: tx_from_address
-        description: "Transaction sender address (Dune simplification: already in traces, no join needed)"
-        data_type: varchar(16777216)
-      - name: tx_to_address
-        description: "Transaction recipient address (Dune simplification: already in traces, no join needed)"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature (first 4 bytes) of the called method - always NULL (Dune doesn't provide in traces)"
-        data_type: varchar(16777216)
-      - name: trace_succeeded
-        description: "Boolean indicating if the trace executed successfully"
-        data_type: boolean
-      - name: error_reason
-        description: "Technical reason for trace failure"
-        data_type: varchar(16777216)
-      - name: revert_reason
-        description: "Human-readable revert message from contract require/revert statements"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Boolean indicator of transaction success"
-        data_type: boolean
-      - name: source_unique_id
-        description: "MD5 hash of natural composite key (transaction_hash, trace_address) - Dune doesn't provide a dedicated trace ID"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT column for chain-specific fields. NULL for Monad traces (no chain-specific trace data)."
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name from dimension table (always 'monad' for this model)"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'dune' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
-        data_type: varchar(32)
+    - not_null
+  - name: transaction_hash
+    description: Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)
+    data_type: varchar(16777216)
+    tests:
+    - unique
+    - not_null
+  - name: from_address
+    description: The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: to_address
+    description: The destination address for the transaction - either an EOA or contract address (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: Function signature (first 4 bytes / 10 hex chars) of the called method, extracted from input data
+    data_type: varchar(16777216)
+  - name: value
+    description: Amount of native tokens transferred, in token units (not Wei). Converted from hex VALUE_BINARY via Wei (divided
+      by 1e18)
+    data_type: float
+  - name: value_precise_raw
+    description: String representation of transaction value in Wei preserving exact precision (converted from hex VALUE_BINARY
+      to numeric string)
+    data_type: varchar(16777216)
+  - name: value_precise
+    description: String representation of transaction value in native token units adjusted for human readability while maintaining
+      precision
+    data_type: varchar(16777216)
+  - name: tx_fee
+    description: Total fee paid for transaction execution in native token units (gas_used * effective_gas_price / 1e18)
+    data_type: float
+  - name: tx_fee_precise
+    description: Exact transaction fee in Wei as string to prevent floating-point precision loss (gas_used * effective_gas_price)
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Boolean indicator of transaction success
+    data_type: boolean
+  - name: tx_type
+    description: Transaction envelope type (EIP-2718) - converted from Dune string format to numeric (0=Legacy, 1=AccessList,
+      2=DynamicFee, 3=Blob)
+    data_type: number(38,0)
+  - name: nonce
+    description: Sequential counter of transactions sent by the from_address
+    data_type: number(38,0)
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: input_data
+    description: Hex-encoded data sent with the transaction, containing function calls and parameters
+    data_type: varchar(16777216)
+  - name: gas_price
+    description: Price per gas unit in Wei. Dune provides in Wei, so no conversion needed (unlike Flipside which provides
+      in Gwei)
+    data_type: float
+  - name: effective_gas_price
+    description: Actual price paid per gas unit in Wei. In Dune, gas_price already IS the effective gas price (actual price
+      paid per gas unit)
+    data_type: float
+  - name: gas_used
+    description: Actual gas units consumed by transaction execution
+    data_type: number(38,0)
+  - name: gas_limit
+    description: Maximum gas units the sender is willing to consume for this transaction
+    data_type: number(38,0)
+  - name: cumulative_gas_used
+    description: Running total of gas consumed by all transactions up to and including this transaction within the block
+    data_type: number(38,0)
+  - name: max_fee_per_gas
+    description: Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei
+    data_type: float
+  - name: max_priority_fee_per_gas
+    description: Maximum tip per gas unit for validator (EIP-1559), in Wei
+    data_type: float
+  - name: access_list
+    description: Array of addresses and storage keys for optimized gas costs (EIP-2930)
+    data_type: variant
+  - name: source_unique_id
+    description: Unique identifier from source system (hash_hex from Dune)
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: 'VARIANT containing chain-specific fields organized by domain: chain_specific_fees (priority_fee_per_gas),
+      eip7702_delegation_data (authorization_list). No l1_settlement_data — Monad is an L1 chain.'
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name from dimension table (always 'monad' for this model)
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier - always 'dune' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields
+      and unique keys)
+    data_type: varchar(32)
+- name: bronze_monad_events
+  description: 'Bronze layer for Monad events - normalized addresses, computed block_date and topic_data, and row hashing
+    for incremental efficiency. Dune simplification: tx_to_address and tx_from_address already in logs!'
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: MONAD
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('raw_monad_events')
+      date_column: block_date
+      name: bronze_events_rowcount_matches_raw
+      config:
+        severity: warn
+        snowflake_warehouse: NEXTGEN_MONAD_SMALL
+  - timestamp_range_match:
+      upstream_model: ref('raw_monad_events')
+      timestamp_column: block_date
+      upstream_timestamp_column: BLOCK_DATE
+      name: bronze_events_date_range_matches_raw
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
+    data_type: timestamp_ntz(9)
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: event_index
+    description: Zero-based sequential position of the event within a transaction's execution
+    data_type: number(38,0)
+  - name: contract_address
+    description: Smart contract address that emitted this event (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: topics
+    description: Array containing all indexed parameters of the event
+    data_type: variant
+  - name: topic_0
+    description: Event signature hash - keccak256 of the event declaration
+    data_type: varchar(16777216)
+  - name: topic_1
+    description: First indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: topic_2
+    description: Second indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: topic_3
+    description: Third indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: data
+    description: Hex-encoded non-indexed event parameters
+    data_type: varchar(16777216)
+  - name: event_removed
+    description: Boolean flag indicating if the event was removed due to chain reorganization (always false for Dune)
+    data_type: boolean
+  - name: tx_from_address
+    description: 'Transaction sender address (Dune simplification: already in logs, no join needed in Silver)'
+    data_type: varchar(16777216)
+  - name: tx_to_address
+    description: 'Transaction recipient address (Dune simplification: already in logs, no join needed in Silver)'
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: Function signature (first 4 bytes) of the called method - always NULL (Dune doesn't provide in logs)
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Boolean indicator of transaction success - always NULL (Dune doesn't provide in logs)
+    data_type: boolean
+  - name: topic_data
+    description: Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)
+    data_type: varchar(16777216)
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name from gold_chains_metadata dimension table (always 'monad')
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    data_type: varchar(16777216)
+  - name: source_unique_id
+    description: MD5 hash of natural composite key (transaction_hash, event_index) - Dune doesn't provide a dedicated event
+      ID
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT for chain-specific metadata - NULL for Monad (no chain-specific event fields)
+    data_type: variant
+  - name: source_system
+    description: Source system identifier - always 'dune' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields
+      and unique keys)
+    data_type: varchar(32)
+- name: bronze_monad_traces
+  description: 'Bronze layer for Monad traces - normalized addresses, value conversions from Wei, computed trace_index, and
+    row hashing for incremental efficiency. Dune simplification: tx_from_address and tx_to_address already in traces!'
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: MONAD
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('raw_monad_traces')
+      name: bronze_traces_rowcount_matches_raw
+      config:
+        snowflake_warehouse: NEXTGEN_MONAD_XL
+  - timestamp_range_match:
+      upstream_model: ref('raw_monad_traces')
+      timestamp_column: block_date
+      upstream_timestamp_column: BLOCK_DATE
+      name: bronze_traces_date_range_matches_raw
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
+    data_type: timestamp_ntz(9)
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: trace_index
+    description: Sequential index of trace within the transaction's execution (computed from TRACE_ADDRESS ordering)
+    data_type: number(19,0)
+  - name: from_address
+    description: Address that initiated this specific internal call (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: to_address
+    description: Destination address for this internal call (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: input
+    description: Hex-encoded input data for this trace (function call data)
+    data_type: varchar(16777216)
+  - name: output
+    description: Hex-encoded output data from trace execution
+    data_type: varchar(16777216)
+  - name: type
+    description: The type of EVM operation performed (e.g., 'CALL', 'DELEGATECALL', 'STATICCALL')
+    data_type: varchar(16777216)
+  - name: identifier
+    description: Array describing the trace's position in the execution tree (mapped from TRACE_ADDRESS)
+    data_type: varchar(16777216)
+  - name: sub_traces
+    description: Count of immediate child traces spawned by this trace
+    data_type: number(18,0)
+  - name: value
+    description: Amount of native tokens transferred, in token units (not Wei). Converted from Wei (divided by 1e18)
+    data_type: float
+  - name: value_precise_raw
+    description: Numeric representation of value preserving exact precision (converted from VARCHAR to NUMERIC in Bronze)
+    data_type: number(38,0)
+  - name: value_precise
+    description: String representation of numeric values adjusted for human readability while maintaining precision
+    data_type: varchar(16777216)
+  - name: value_hex
+    description: Hexadecimal representation of transaction values as provided by the blockchain RPC
+    data_type: varchar(16777216)
+  - name: gas
+    description: Gas allocated to this specific trace execution
+    data_type: number(38,0)
+  - name: gas_used
+    description: Actual gas consumed by this trace execution
+    data_type: number(38,0)
+  - name: tx_from_address
+    description: 'Transaction sender address (Dune simplification: already in traces, no join needed)'
+    data_type: varchar(16777216)
+  - name: tx_to_address
+    description: 'Transaction recipient address (Dune simplification: already in traces, no join needed)'
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: Function signature (first 4 bytes) of the called method - always NULL (Dune doesn't provide in traces)
+    data_type: varchar(16777216)
+  - name: trace_succeeded
+    description: Boolean indicating if the trace executed successfully
+    data_type: boolean
+  - name: error_reason
+    description: Technical reason for trace failure
+    data_type: varchar(16777216)
+  - name: revert_reason
+    description: Human-readable revert message from contract require/revert statements
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Boolean indicator of transaction success
+    data_type: boolean
+  - name: source_unique_id
+    description: MD5 hash of natural composite key (transaction_hash, trace_address) - Dune doesn't provide a dedicated trace
+      ID
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT column for chain-specific fields. NULL for Monad traces (no chain-specific trace data).
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name from dimension table (always 'monad' for this model)
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier - always 'dune' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields
+      and unique keys)
+    data_type: varchar(32)

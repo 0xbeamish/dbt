@@ -1,31 +1,11 @@
-{% set lookback_days = get_lookback_days() %}
-
 {{ config(
     alias="fact_transactions",
-    materialized="incremental",
-    unique_key="block_date",
-    incremental_strategy="delete+insert",
-    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
-    cluster_by=["block_date"],
-    snowflake_warehouse='NEXTGEN_CODEX_SMALL',
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_CODEX_SMALL', 'NEXTGEN_CODEX_XL')],
-    full_refresh=var("allow_full_refresh_chains", false),
+    materialized="view",
     database="GOLD",
     schema="CODEX",
     group="codex"
 ) }}
 
--- Gold layer: Consumer-facing slim transactions (24 columns)
--- Column schema: gold_columns('evm', 'transactions')
-
-with bronze_transactions as (
-    select * from {{ ref("bronze_codex_transactions") }}
-    where {{ build_date_cte_filter(
-        date_column='block_date',
-        lookback_days=lookback_days
-    ) }}
-)
-
 select
     {{ gold_columns('evm', 'transactions') }}
-from bronze_transactions
+from {{ ref("bronze_codex_transactions") }}

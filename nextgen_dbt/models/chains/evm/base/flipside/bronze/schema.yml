@@ -1,426 +1,475 @@
 version: 2
-
 models:
-  - name: bronze_base_blocks
-    description: "Bronze layer for BASE blocks - normalized addresses, computed block_date, blob/beacon metadata packing, and row hashing for incremental efficiency"
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: BASE
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_hash
-        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
-        data_type: varchar(16777216)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_count
-        description: "Number of transactions included in the block (renamed from tx_count)"
-        data_type: number(18,0)
-      - name: size
-        description: "Block size in bytes"
-        data_type: number(38,0)
-      - name: miner
-        description: "Address that received block rewards (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: extra_data
-        description: "Arbitrary data included by block producer (max 32 bytes)"
-        data_type: varchar(16777216)
-      - name: parent_hash
-        description: "Hash of the previous block (block_number - 1)"
-        data_type: varchar(16777216)
-      - name: gas_used
-        description: "Total gas consumed by all transactions in the block"
-        data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas allowed for all transactions in this block"
-        data_type: number(38,0)
-      - name: base_fee_per_gas
-        description: "Base fee per gas unit in wei (EIP-1559)"
-        data_type: number(38,0)
-      - name: logs_bloom
-        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
-        data_type: varchar(16777216)
-      - name: nonce
-        description: "Nonce value for Base consensus"
-        data_type: number(38,0)
-      - name: receipts_root
-        description: "Merkle root of all transaction receipts in the block"
-        data_type: varchar(16777216)
-      - name: state_root
-        description: "Merkle root of the entire blockchain state after executing this block"
-        data_type: varchar(16777216)
-      - name: transactions_root
-        description: "Merkle root of all transactions in the block"
-        data_type: varchar(16777216)
-      - name: block_burn
-        description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
-        data_type: number(38,0)
-      - name: additional_chain_metadata
-        description: "VARIANT containing Base-specific block metadata (domains: blobs.blob_gas_used/excess_blob_gas, consensus.difficulty/mix_hash/sha3_uncles/uncle_blocks/parent_beacon_block_root/withdrawals/withdrawals_root)"
-        data_type: variant
-      - name: source_unique_id
-        description: "Unique identifier from the source system (Flipside fact_blocks_id)"
-        data_type: varchar(32)
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'base' for this table"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'flipside' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
-        data_type: varchar(32)
-
-  - name: bronze_base_transactions
-    description: "Bronze layer for BASE transactions - normalized addresses, computed block_date, gas price conversion (Gwei to Wei), OP Stack L1 fee metadata packing, and row hashing for incremental efficiency"
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: BASE
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
-        data_type: varchar(16777216)
-      - name: from_address
-        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: to_address
-        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
-        data_type: varchar(16777216)
-      - name: value
-        description: "Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)"
-        data_type: float
-      - name: value_precise_raw
-        description: "String representation of numeric values preserving exact precision without any adjustments"
-        data_type: varchar(16777216)
-      - name: value_precise
-        description: "String representation of numeric values adjusted for human readability while maintaining precision"
-        data_type: varchar(16777216)
-      - name: tx_fee
-        description: "Total fee paid for transaction execution in native token units"
-        data_type: float
-      - name: tx_fee_precise
-        description: "Exact transaction fee as string to prevent floating-point precision loss"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Boolean indicator of transaction success"
-        data_type: boolean
-      - name: tx_type
-        description: "Transaction envelope type (EIP-2718)"
-        data_type: number(38,0)
-      - name: nonce
-        description: "Sequential counter of transactions sent by the from_address"
-        data_type: number(38,0)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: input_data
-        description: "Encoded data sent with the transaction, containing function calls and parameters"
-        data_type: varchar(16777216)
-      - name: gas_price
-        description: "Price per gas unit in Wei (1e18), standardized from provider format (Gwei for Flipside)"
-        data_type: float
-      - name: effective_gas_price
-        description: "Actual price paid per gas unit for EIP-1559 transactions, in Wei (1e18)"
-        data_type: float
-      - name: gas_used
-        description: "Actual gas units consumed by transaction execution"
-        data_type: number(38,0)
-      - name: gas_limit
-        description: "Maximum gas units the sender is willing to consume for this transaction"
-        data_type: number(38,0)
-      - name: cumulative_gas_used
-        description: "Running total of gas consumed by all transactions up to and including this transaction within the block"
-        data_type: number(38,0)
-      - name: max_fee_per_gas
-        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei (1e18)"
-        data_type: float
-      - name: max_priority_fee_per_gas
-        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18)"
-        data_type: float
-      - name: y_parity
-        description: "Y coordinate parity for signature recovery (EIP-2098)"
-        data_type: number(38,0)
-      - name: access_list
-        description: "Array of addresses and storage keys for optimized gas costs (EIP-2930)"
-        data_type: variant
-      - name: r
-        description: "R component of ECDSA signature (32 bytes)"
-        data_type: varchar(16777216)
-      - name: s
-        description: "S component of ECDSA signature (32 bytes)"
-        data_type: varchar(16777216)
-      - name: v
-        description: "Recovery identifier for ECDSA signature"
-        data_type: number(38,0)
-      - name: source_unique_id
-        description: "Unique identifier from the source system (Flipside fact_transactions_id)"
-        data_type: varchar(32)
-      - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata (domains: l1_settlement_data.l1_fee/l1_fee_precise_raw/l1_fee_precise/l1_fee_scalar/l1_gas_used/l1_gas_price/l1_base_fee_scalar/l1_blob_base_fee/l1_blob_base_fee_scalar; l1_to_l2_deposits_data.mint/mint_precise_raw/mint_precise/source_hash)"
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'base' for this table"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'flipside' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
-        data_type: varchar(32)
-
-  - name: bronze_base_events
-    description: "Bronze layer for BASE events - normalized addresses, computed block_date and topic_data, and row hashing for incremental efficiency"
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: BASE
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
-        data_type: varchar(16777216)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: event_index
-        description: "Zero-based sequential position of the event within a transaction's execution"
-        data_type: number(38,0)
-      - name: contract_address
-        description: "Smart contract address that emitted this event (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: topics
-        description: "Array containing all indexed parameters of the event"
-        data_type: variant
-      - name: topic_0
-        description: "Event signature hash - keccak256 of the event declaration"
-        data_type: varchar(16777216)
-      - name: topic_1
-        description: "First indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: topic_2
-        description: "Second indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: topic_3
-        description: "Third indexed parameter of the event (if exists)"
-        data_type: varchar(16777216)
-      - name: data
-        description: "Hex-encoded non-indexed event parameters"
-        data_type: varchar(16777216)
-      - name: event_removed
-        description: "Boolean flag indicating if the event was removed due to chain reorganization"
-        data_type: boolean
-      - name: tx_from_address
-        description: "Transaction sender address (normalized to lowercase, renamed from origin_from_address)"
-        data_type: varchar(16777216)
-      - name: tx_to_address
-        description: "Transaction recipient address (normalized to lowercase, renamed from origin_to_address)"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Boolean indicator of transaction success"
-        data_type: boolean
-      - name: source_unique_id
-        description: "Unique identifier from the source system (Flipside fact_event_logs_id)"
-        data_type: varchar(32)
-      - name: topic_data
-        description: "Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
-        data_type: varchar(16777216)
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'base' for this table"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'flipside' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
-        data_type: varchar(32)
-      - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific event metadata. NULL for Base — no chain-specific event fields exist."
-        data_type: variant
-
-  - name: bronze_base_traces
-    description: "Bronze layer for BASE traces - normalized addresses, computed block_date, and row hashing for incremental efficiency"
-    config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      database: BRONZE
-      schema: BASE
-    columns:
-      - name: block_number
-        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
-        data_type: number(38,0)
-      - name: block_timestamp
-        description: "UTC timestamp when the block was produced by validators/miners"
-        data_type: timestamp_ntz(9)
-      - name: block_date
-        description: "Date extracted from block_timestamp for clustering and optimized joins"
-        data_type: date
-      - name: transaction_hash
-        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
-        data_type: varchar(16777216)
-      - name: transaction_index
-        description: "Zero-indexed position of transaction within its block"
-        data_type: number(38,0)
-      - name: trace_index
-        description: "Sequential index of trace within the transaction's execution"
-        data_type: number(19,0)
-      - name: from_address
-        description: "Address that initiated this specific internal call (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: to_address
-        description: "Destination address for this internal call (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: input
-        description: "Hex-encoded input data for this trace (function call data)"
-        data_type: varchar(16777216)
-      - name: output
-        description: "Hex-encoded output data from trace execution"
-        data_type: varchar(16777216)
-      - name: type
-        description: "The type of EVM operation performed (e.g., 'CALL', 'DELEGATECALL', 'STATICCALL')"
-        data_type: varchar(16777216)
-      - name: identifier
-        description: "Array describing the trace's position in the execution tree (mapped from trace_address)"
-        data_type: varchar(16777216)
-      - name: sub_traces
-        description: "Count of immediate child traces spawned by this trace"
-        data_type: number(18,0)
-      - name: value
-        description: "Amount of native tokens transferred, in token units (not Wei)"
-        data_type: float
-      - name: value_precise_raw
-        description: "Numeric representation of value preserving exact precision"
-        data_type: number(38,0)
-      - name: value_precise
-        description: "String representation of numeric values adjusted for human readability while maintaining precision"
-        data_type: varchar(16777216)
-      - name: value_hex
-        description: "Hexadecimal representation of transaction values as provided by the blockchain RPC"
-        data_type: varchar(16777216)
-      - name: gas
-        description: "Gas allocated to this specific trace execution"
-        data_type: number(38,0)
-      - name: gas_used
-        description: "Actual gas consumed by this trace execution"
-        data_type: number(38,0)
-      - name: tx_from_address
-        description: "Transaction sender address (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: tx_to_address
-        description: "Transaction recipient address (normalized to lowercase)"
-        data_type: varchar(16777216)
-      - name: origin_function_signature
-        description: "Function signature (first 4 bytes) of the called method (0x + 8 hex characters)"
-        data_type: varchar(16777216)
-      - name: trace_succeeded
-        description: "Boolean indicating if the trace executed successfully"
-        data_type: boolean
-      - name: error_reason
-        description: "Technical reason for trace failure"
-        data_type: varchar(16777216)
-      - name: revert_reason
-        description: "Human-readable revert message from contract require/revert statements"
-        data_type: varchar(16777216)
-      - name: tx_succeeded
-        description: "Boolean indicator of transaction success"
-        data_type: boolean
-      - name: source_unique_id
-        description: "Unique identifier from source system (Flipside fact_traces_id)"
-        data_type: varchar(32)
-      - name: additional_chain_metadata
-        description: "VARIANT column for chain-specific fields. NULL for Base traces (no chain-specific trace data)."
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
-        data_type: varchar(16777216)
-      - name: chain
-        description: "Chain name for filtering - always 'base' for this table"
-        data_type: varchar(16777216)
-      - name: vm_type
-        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
-        data_type: varchar(16777216)
-      - name: source_system
-        description: "Source system identifier - always 'flipside' for this table"
-        data_type: varchar(16777216)
-      - name: ingested_at
-        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
-        data_type: timestamp_ntz(9)
-      - name: updated_at
-        description: "Timestamp when the record was last updated (updates on every write)"
-        data_type: timestamp_ntz(9)
-      - name: source_row_hash
-        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
-        data_type: varchar(32)
+- name: bronze_base_blocks
+  description: Bronze layer for BASE blocks - normalized addresses, computed block_date, blob/beacon metadata packing, and
+    row hashing for incremental efficiency
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: BASE
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+    tests:
+    - unique
+  - name: block_hash
+    description: The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'
+    data_type: varchar(16777216)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced by validators/miners
+    data_type: timestamp_ntz(9)
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_count
+    description: Number of transactions included in the block (renamed from tx_count)
+    data_type: number(18,0)
+  - name: size
+    description: Block size in bytes
+    data_type: number(38,0)
+  - name: miner
+    description: Address that received block rewards (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: extra_data
+    description: Arbitrary data included by block producer (max 32 bytes)
+    data_type: varchar(16777216)
+  - name: parent_hash
+    description: Hash of the previous block (block_number - 1)
+    data_type: varchar(16777216)
+  - name: gas_used
+    description: Total gas consumed by all transactions in the block
+    data_type: number(38,0)
+  - name: gas_limit
+    description: Maximum gas allowed for all transactions in this block
+    data_type: number(38,0)
+  - name: base_fee_per_gas
+    description: Base fee per gas unit in wei (EIP-1559)
+    data_type: number(38,0)
+  - name: logs_bloom
+    description: 2048-bit bloom filter containing all log addresses and topics from the block's transactions
+    data_type: varchar(16777216)
+  - name: nonce
+    description: Nonce value for Base consensus
+    data_type: number(38,0)
+  - name: receipts_root
+    description: Merkle root of all transaction receipts in the block
+    data_type: varchar(16777216)
+  - name: state_root
+    description: Merkle root of the entire blockchain state after executing this block
+    data_type: varchar(16777216)
+  - name: transactions_root
+    description: Merkle root of all transactions in the block
+    data_type: varchar(16777216)
+  - name: block_burn
+    description: Computed metric - gas_used * base_fee_per_gas (ETH burned in block)
+    data_type: number(38,0)
+  - name: additional_chain_metadata
+    description: 'VARIANT containing Base-specific block metadata (domains: blobs.blob_gas_used/excess_blob_gas, consensus.difficulty/mix_hash/sha3_uncles/uncle_blocks/parent_beacon_block_root/withdrawals/withdrawals_root)'
+    data_type: variant
+  - name: source_unique_id
+    description: Unique identifier from the source system (Flipside fact_blocks_id)
+    data_type: varchar(32)
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name for filtering - always 'base' for this table
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier - always 'flipside' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields
+      and unique keys)
+    data_type: varchar(32)
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('raw_base_blocks')
+      name: bronze_blocks_recent_rowcount_matches_upstream
+      config:
+        severity: warn
+        snowflake_warehouse: NEXTGEN_BASE_SMALL
+- name: bronze_base_transactions
+  description: Bronze layer for BASE transactions - normalized addresses, computed block_date, gas price conversion (Gwei
+    to Wei), OP Stack L1 fee metadata packing, and row hashing for incremental efficiency
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: BASE
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced by validators/miners
+    data_type: timestamp_ntz(9)
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Unique 66-character identifier for the transaction (0x + 64 hex chars)
+    data_type: varchar(16777216)
+    tests:
+    - unique
+  - name: from_address
+    description: The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: to_address
+    description: The destination address for the transaction - either an EOA or contract address (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: Function signature (first 4 bytes) of the called method (0x + 8 hex characters)
+    data_type: varchar(16777216)
+  - name: value
+    description: Amount of native tokens transferred, in token units (not Wei). Already converted from Wei (divided by 1e18)
+    data_type: float
+  - name: value_precise_raw
+    description: String representation of numeric values preserving exact precision without any adjustments
+    data_type: varchar(16777216)
+  - name: value_precise
+    description: String representation of numeric values adjusted for human readability while maintaining precision
+    data_type: varchar(16777216)
+  - name: tx_fee
+    description: Total fee paid for transaction execution in native token units
+    data_type: float
+  - name: tx_fee_precise
+    description: Exact transaction fee as string to prevent floating-point precision loss
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Boolean indicator of transaction success
+    data_type: boolean
+  - name: tx_type
+    description: Transaction envelope type (EIP-2718)
+    data_type: number(38,0)
+  - name: nonce
+    description: Sequential counter of transactions sent by the from_address
+    data_type: number(38,0)
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: input_data
+    description: Encoded data sent with the transaction, containing function calls and parameters
+    data_type: varchar(16777216)
+  - name: gas_price
+    description: Price per gas unit in Wei (1e18), standardized from provider format (Gwei for Flipside)
+    data_type: float
+  - name: effective_gas_price
+    description: Actual price paid per gas unit for EIP-1559 transactions, in Wei (1e18)
+    data_type: float
+  - name: gas_used
+    description: Actual gas units consumed by transaction execution
+    data_type: number(38,0)
+  - name: gas_limit
+    description: Maximum gas units the sender is willing to consume for this transaction
+    data_type: number(38,0)
+  - name: cumulative_gas_used
+    description: Running total of gas consumed by all transactions up to and including this transaction within the block
+    data_type: number(38,0)
+  - name: max_fee_per_gas
+    description: Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei (1e18)
+    data_type: float
+  - name: max_priority_fee_per_gas
+    description: Maximum tip per gas unit for validator (EIP-1559), in Wei (1e18)
+    data_type: float
+  - name: y_parity
+    description: Y coordinate parity for signature recovery (EIP-2098)
+    data_type: number(38,0)
+  - name: access_list
+    description: Array of addresses and storage keys for optimized gas costs (EIP-2930)
+    data_type: variant
+  - name: r
+    description: R component of ECDSA signature (32 bytes)
+    data_type: varchar(16777216)
+  - name: s
+    description: S component of ECDSA signature (32 bytes)
+    data_type: varchar(16777216)
+  - name: v
+    description: Recovery identifier for ECDSA signature
+    data_type: number(38,0)
+  - name: source_unique_id
+    description: Unique identifier from the source system (Flipside fact_transactions_id)
+    data_type: varchar(32)
+  - name: additional_chain_metadata
+    description: 'VARIANT containing chain-specific metadata (domains: l1_settlement_data.l1_fee/l1_fee_precise_raw/l1_fee_precise/l1_fee_scalar/l1_gas_used/l1_gas_price/l1_base_fee_scalar/l1_blob_base_fee/l1_blob_base_fee_scalar;
+      l1_to_l2_deposits_data.mint/mint_precise_raw/mint_precise/source_hash)'
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name for filtering - always 'base' for this table
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier - always 'flipside' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection
+    data_type: varchar(32)
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('raw_base_transactions')
+      name: bronze_transactions_recent_rowcount_matches_upstream
+      config:
+        severity: warn
+        snowflake_warehouse: NEXTGEN_BASE_SMALL
+- name: bronze_base_events
+  description: Bronze layer for BASE events - normalized addresses, computed block_date and topic_data, and row hashing for
+    incremental efficiency
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: BASE
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced by validators/miners
+    data_type: timestamp_ntz(9)
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Unique 66-character identifier for the transaction (0x + 64 hex chars)
+    data_type: varchar(16777216)
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: event_index
+    description: Zero-based sequential position of the event within a transaction's execution
+    data_type: number(38,0)
+  - name: contract_address
+    description: Smart contract address that emitted this event (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: topics
+    description: Array containing all indexed parameters of the event
+    data_type: variant
+  - name: topic_0
+    description: Event signature hash - keccak256 of the event declaration
+    data_type: varchar(16777216)
+  - name: topic_1
+    description: First indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: topic_2
+    description: Second indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: topic_3
+    description: Third indexed parameter of the event (if exists)
+    data_type: varchar(16777216)
+  - name: data
+    description: Hex-encoded non-indexed event parameters
+    data_type: varchar(16777216)
+  - name: event_removed
+    description: Boolean flag indicating if the event was removed due to chain reorganization
+    data_type: boolean
+  - name: tx_from_address
+    description: Transaction sender address (normalized to lowercase, renamed from origin_from_address)
+    data_type: varchar(16777216)
+  - name: tx_to_address
+    description: Transaction recipient address (normalized to lowercase, renamed from origin_to_address)
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: Function signature (first 4 bytes) of the called method (0x + 8 hex characters)
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Boolean indicator of transaction success
+    data_type: boolean
+  - name: source_unique_id
+    description: Unique identifier from the source system (Flipside fact_event_logs_id)
+    data_type: varchar(32)
+  - name: topic_data
+    description: Computed column - concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)
+    data_type: varchar(16777216)
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name for filtering - always 'base' for this table
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier - always 'flipside' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection
+    data_type: varchar(32)
+  - name: additional_chain_metadata
+    description: VARIANT containing chain-specific event metadata. NULL for Base — no chain-specific event fields exist.
+    data_type: variant
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('raw_base_events')
+      name: bronze_events_recent_rowcount_matches_upstream
+      config:
+        severity: warn
+        snowflake_warehouse: NEXTGEN_BASE_SMALL
+- name: bronze_base_traces
+  description: Bronze layer for BASE traces - normalized addresses, computed block_date, and row hashing for incremental efficiency
+  config:
+    materialized: incremental
+    unique_key: block_date
+    incremental_strategy: delete+insert
+    database: BRONZE
+    schema: BASE
+  columns:
+  - name: block_number
+    description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
+    data_type: number(38,0)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced by validators/miners
+    data_type: timestamp_ntz(9)
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Unique 66-character identifier for the transaction (0x + 64 hex chars)
+    data_type: varchar(16777216)
+  - name: transaction_index
+    description: Zero-indexed position of transaction within its block
+    data_type: number(38,0)
+  - name: trace_index
+    description: Sequential index of trace within the transaction's execution
+    data_type: number(19,0)
+  - name: from_address
+    description: Address that initiated this specific internal call (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: to_address
+    description: Destination address for this internal call (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: input
+    description: Hex-encoded input data for this trace (function call data)
+    data_type: varchar(16777216)
+  - name: output
+    description: Hex-encoded output data from trace execution
+    data_type: varchar(16777216)
+  - name: type
+    description: The type of EVM operation performed (e.g., 'CALL', 'DELEGATECALL', 'STATICCALL')
+    data_type: varchar(16777216)
+  - name: identifier
+    description: Array describing the trace's position in the execution tree (mapped from trace_address)
+    data_type: varchar(16777216)
+  - name: sub_traces
+    description: Count of immediate child traces spawned by this trace
+    data_type: number(18,0)
+  - name: value
+    description: Amount of native tokens transferred, in token units (not Wei)
+    data_type: float
+  - name: value_precise_raw
+    description: Numeric representation of value preserving exact precision
+    data_type: number(38,0)
+  - name: value_precise
+    description: String representation of numeric values adjusted for human readability while maintaining precision
+    data_type: varchar(16777216)
+  - name: value_hex
+    description: Hexadecimal representation of transaction values as provided by the blockchain RPC
+    data_type: varchar(16777216)
+  - name: gas
+    description: Gas allocated to this specific trace execution
+    data_type: number(38,0)
+  - name: gas_used
+    description: Actual gas consumed by this trace execution
+    data_type: number(38,0)
+  - name: tx_from_address
+    description: Transaction sender address (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: tx_to_address
+    description: Transaction recipient address (normalized to lowercase)
+    data_type: varchar(16777216)
+  - name: origin_function_signature
+    description: Function signature (first 4 bytes) of the called method (0x + 8 hex characters)
+    data_type: varchar(16777216)
+  - name: trace_succeeded
+    description: Boolean indicating if the trace executed successfully
+    data_type: boolean
+  - name: error_reason
+    description: Technical reason for trace failure
+    data_type: varchar(16777216)
+  - name: revert_reason
+    description: Human-readable revert message from contract require/revert statements
+    data_type: varchar(16777216)
+  - name: tx_succeeded
+    description: Boolean indicator of transaction success
+    data_type: boolean
+  - name: source_unique_id
+    description: Unique identifier from source system (Flipside fact_traces_id)
+    data_type: varchar(32)
+  - name: additional_chain_metadata
+    description: VARIANT column for chain-specific fields. NULL for Base traces (no chain-specific trace data).
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships (primary identifier)
+    data_type: varchar(16777216)
+  - name: chain
+    description: Chain name for filtering - always 'base' for this table
+    data_type: varchar(16777216)
+  - name: vm_type
+    description: Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)
+    data_type: varchar(16777216)
+  - name: source_system
+    description: Source system identifier - always 'flipside' for this table
+    data_type: varchar(16777216)
+  - name: ingested_at
+    description: Timestamp when the record was first ingested into Bronze layer (never changes)
+    data_type: timestamp_ntz(9)
+  - name: updated_at
+    description: Timestamp when the record was last updated (updates on every write)
+    data_type: timestamp_ntz(9)
+  - name: source_row_hash
+    description: MD5 hash of mutable/correctable content fields for incremental change detection
+    data_type: varchar(32)
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('raw_base_traces')
+      name: bronze_traces_recent_rowcount_matches_upstream
+      config:
+        severity: warn
+        snowflake_warehouse: NEXTGEN_BASE_SMALL

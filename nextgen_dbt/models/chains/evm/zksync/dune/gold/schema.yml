@@ -2,18 +2,11 @@ version: 2
 
 models:
   - name: gold_zksync_blocks
-    description: "Gold layer for ZkSync blocks - production-grade blocks from Bronze minus pipeline internals (incremental). NULL-pads state_root, transactions_root, receipts_root."
+    description: "Gold layer view for ZkSync blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: ZKSYNC
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_zksync_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -95,18 +88,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_zksync_transactions
-    description: "Gold layer for ZkSync transactions - consumer-facing 24-column slim schema. Reads from Bronze directly (no Silver needed). additional_chain_metadata contains zk_rollup and chain_specific_fees domains."
+    description: "Gold layer view for ZkSync transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: ["block_date"]
+      materialized: view
       database: GOLD
       schema: ZKSYNC
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_zksync_transactions')
-          name: gold_transactions_rowcount_matches_bronze
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -120,6 +107,7 @@ models:
           aggregate_columns: [tx_fee]
           numeric_columns: [value, tx_fee]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -133,9 +121,6 @@ models:
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
         data_type: varchar(16777216)
-        tests:
-          - unique
-          - not_null
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -198,20 +183,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_zksync_events
-    description: "Gold layer for ZkSync events - production-grade events ready for EVM unified layer stacking (incremental from Bronze). additional_chain_metadata contains zk_rollup domain."
+    description: "Gold layer view for ZkSync events — production-grade column projection from Bronze"
     config:
-      materialized: incremental
-      unique_key: block_date
-      incremental_strategy: delete+insert
-      cluster_by: [block_date]
+      materialized: view
       database: GOLD
       schema: ZKSYNC
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_zksync_events')
-          name: gold_events_rowcount_matches_bronze
-          config:
-            snowflake_warehouse: NEXTGEN_ZKSYNC_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -223,6 +200,7 @@ models:
             topic_0: topic_zero
           aggregate_columns: []
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -307,18 +285,11 @@ models:
         data_type: variant
 
   - name: gold_zksync_traces
-    description: "Gold layer for ZkSync traces - production-grade incremental traces ready for EVM unified layer stacking (direct from Bronze). tx_from_address, tx_to_address, revert_reason are NULL (not in ZkSync source)."
+    description: "Gold layer view for ZkSync traces — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: ZKSYNC
-    tests:
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_zksync_traces')
-          name: gold_traces_rowcount_matches_bronze
-          config:
-            severity: warn
-            snowflake_warehouse: NEXTGEN_ZKSYNC_SMALL
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

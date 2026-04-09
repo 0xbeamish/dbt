@@ -1,87 +1,108 @@
 version: 2
-
 models:
-  # ============================================================================
-  # SILVER LAYER - Data flow validation (events/traces enriched with tx data)
-  # Note: Blocks and transactions skip silver layer (direct bronze -> gold)
-  # ============================================================================
-
-  - name: silver_plasma_blocks
-    description: "SILVER layer for Plasma blocks - pass-through from bronze (deprecated for optimization)"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: PLASMA
+- name: silver_plasma_blocks
+  description: SILVER layer for Plasma blocks - pass-through from bronze (deprecated for optimization)
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: PLASMA
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('bronze_plasma_blocks')
+      name: silver_blocks_rowcount_matches_bronze
+- name: silver_plasma_transactions
+  description: SILVER layer for Plasma transactions - pass-through from bronze (deprecated for optimization)
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: PLASMA
+  tests:
+  - dbt_utils.equal_rowcount:
+      compare_model: ref('bronze_plasma_transactions')
+      name: silver_transactions_rowcount_matches_bronze
+- name: silver_plasma_events
+  description: SILVER layer for Plasma events - enriched with tx_from/tx_to from transactions
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: PLASMA
+  tests:
+  - timestamp_range_match:
+      upstream_model: ref('bronze_plasma_events')
+      name: silver_events_timestamp_range_matches_bronze
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_plasma_events')
+      name: silver_events_rowcount_matches_bronze
+      config:
+        severity: warn
+  columns:
+  - name: transaction_hash
+    description: Transaction hash - must exist in bronze_transactions for enrichment join
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_plasma_blocks')
-          name: silver_blocks_rowcount_matches_bronze
-
-  - name: silver_plasma_transactions
-    description: "SILVER layer for Plasma transactions - pass-through from bronze (deprecated for optimization)"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: PLASMA
+    - dbt_utils.relationships_where:
+        to: ref('bronze_plasma_transactions')
+        field: transaction_hash
+        from_condition: block_date >= dateadd(day, -7, current_date())
+        to_condition: block_date >= dateadd(day, -7, current_date())
+        name: silver_events_tx_exists_in_bronze_transactions
+        config:
+          severity: warn
+          snowflake_warehouse: NEXTGEN_PLASMA_SMALL
+  - name: source_unique_id
+    description: Unique identifier from the source system (Goldsky internal id, passed through from Bronze)
+  - name: additional_chain_metadata
+    description: VARIANT containing chain-specific metadata (NULL for Plasma L2, passed through from Bronze)
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced
+    data_type: timestamp_ntz
     tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_plasma_transactions')
-          name: silver_transactions_rowcount_matches_bronze
-
-  - name: silver_plasma_events
-    description: "SILVER layer for Plasma events - enriched with tx_from/tx_to from transactions"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: PLASMA
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
     tests:
-      - timestamp_range_match:
-          upstream_model: ref('bronze_plasma_events')
-          name: silver_events_timestamp_range_matches_bronze
-    columns:
-      - name: transaction_hash
-        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
-        tests:
-          - dbt_utils.relationships_where:
-              to: ref('bronze_plasma_transactions')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: silver_events_tx_exists_in_bronze_transactions
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_PLASMA_SMALL
-      - name: source_unique_id
-        description: "Unique identifier from the source system (Goldsky internal id, passed through from Bronze)"
-      - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata (NULL for Plasma L2, passed through from Bronze)"
-
-  - name: silver_plasma_traces
-    description: "SILVER layer for Plasma traces - enriched with tx_from/tx_to from transactions"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: PLASMA
+    - not_null
+- name: silver_plasma_traces
+  description: SILVER layer for Plasma traces - enriched with tx_from/tx_to from transactions
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: PLASMA
+  tests:
+  - timestamp_range_match:
+      upstream_model: ref('bronze_plasma_traces')
+      name: silver_traces_timestamp_range_matches_bronze
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_plasma_traces')
+      name: silver_traces_rowcount_matches_bronze
+      config:
+        severity: warn
+  columns:
+  - name: transaction_hash
+    description: Transaction hash - must exist in bronze_transactions for enrichment join
     tests:
-      - timestamp_range_match:
-          upstream_model: ref('bronze_plasma_traces')
-          name: silver_traces_timestamp_range_matches_bronze
-    columns:
-      - name: transaction_hash
-        description: "Transaction hash - must exist in bronze_transactions for enrichment join"
-        tests:
-          - dbt_utils.relationships_where:
-              to: ref('bronze_plasma_transactions')
-              field: transaction_hash
-              from_condition: "block_date >= dateadd(day, -7, current_date())"
-              to_condition: "block_date >= dateadd(day, -7, current_date())"
-              name: silver_traces_tx_exists_in_bronze_transactions
-              config:
-                severity: warn
-                snowflake_warehouse: NEXTGEN_PLASMA_SMALL
-      - name: source_unique_id
-        description: "Unique identifier from source system (Goldsky internal id, passed through from Bronze)"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT column for chain-specific fields. NULL for Plasma traces (passed through from Bronze)."
-        data_type: variant
+    - dbt_utils.relationships_where:
+        to: ref('bronze_plasma_transactions')
+        field: transaction_hash
+        from_condition: block_date >= dateadd(day, -7, current_date())
+        to_condition: block_date >= dateadd(day, -7, current_date())
+        name: silver_traces_tx_exists_in_bronze_transactions
+        config:
+          severity: warn
+          snowflake_warehouse: NEXTGEN_PLASMA_SMALL
+  - name: source_unique_id
+    description: Unique identifier from source system (Goldsky internal id, passed through from Bronze)
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT column for chain-specific fields. NULL for Plasma traces (passed through from Bronze).
+    data_type: variant
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced
+    data_type: timestamp_ntz
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null

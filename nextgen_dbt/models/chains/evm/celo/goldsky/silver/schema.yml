@@ -1,63 +1,97 @@
 version: 2
-
 models:
-  # ============================================================================
-  # SILVER LAYER - Data flow validation
-  # Transactions: ACTIVE (unions main Goldsky + L1 backup for corrected historical data)
-  # Events: ACTIVE (enriches with tx_from/tx_to + unions epoch reward events)
-  # Traces: ACTIVE (enriches with tx_from/tx_to from transactions - Goldsky traces need this)
-  # Blocks: Skip silver layer (direct bronze -> gold)
-  # ============================================================================
-
-  - name: silver_celo_blocks
-    description: "SILVER layer for Celo blocks - DEPRECATED (disabled)"
-    config:
-      enabled: false
-
-  - name: silver_celo_transactions
-    description: "SILVER layer for Celo transactions - unions bronze_celo_transactions (blocks >= 31M) with bronze_celo_l1_transactions (corrected historical data)"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: CELO
-    columns:
-      - name: transaction_hash
-        tests:
-          - not_null:
-              name: silver_transactions_tx_hash_not_null
-      - name: block_timestamp
-        tests:
-          - not_null:
-              name: silver_transactions_block_timestamp_not_null
-
-  - name: silver_celo_events
-    description: "SILVER layer for Celo events - enriched with tx_from/tx_to from transactions + epoch reward events"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: CELO
-    columns:
-      - name: transaction_hash
-        tests:
-          - not_null:
-              name: silver_events_tx_hash_not_null
-      - name: event_index
-        tests:
-          - not_null:
-              name: silver_events_event_index_not_null
-
-  - name: silver_celo_traces
-    description: "SILVER layer for Celo traces - LEFT JOIN with transactions for tx_from/tx_to address enrichment (Goldsky traces do not include tx addresses)"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: CELO
-    columns:
-      - name: transaction_hash
-        tests:
-          - not_null:
-              name: silver_traces_tx_hash_not_null
-      - name: trace_index
-        tests:
-          - not_null:
-              name: silver_traces_trace_index_not_null
+- name: silver_celo_blocks
+  description: SILVER layer for Celo blocks - DEPRECATED (disabled)
+  config:
+    enabled: false
+- name: silver_celo_transactions
+  description: SILVER layer for Celo transactions - unions bronze_celo_transactions (blocks >= 31M) with bronze_celo_l1_transactions
+    (corrected historical data)
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: CELO
+  columns:
+  - name: transaction_hash
+    tests:
+    - not_null:
+        name: silver_transactions_tx_hash_not_null
+    - unique
+  - name: block_timestamp
+    tests:
+    - not_null:
+        name: silver_transactions_block_timestamp_not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_celo_transactions')
+      name: silver_transactions_rowcount_matches_bronze
+      config:
+        severity: warn
+- name: silver_celo_events
+  description: SILVER layer for Celo events - enriched with tx_from/tx_to from transactions + epoch reward events
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: CELO
+  columns:
+  - name: transaction_hash
+    tests:
+    - not_null:
+        name: silver_events_tx_hash_not_null
+  - name: event_index
+    tests:
+    - not_null:
+        name: silver_events_event_index_not_null
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced
+    data_type: timestamp_ntz
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_celo_events')
+      name: silver_events_rowcount_matches_bronze
+      config:
+        severity: warn
+- name: silver_celo_traces
+  description: SILVER layer for Celo traces - LEFT JOIN with transactions for tx_from/tx_to address enrichment (Goldsky traces
+    do not include tx addresses)
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: CELO
+  columns:
+  - name: transaction_hash
+    tests:
+    - not_null:
+        name: silver_traces_tx_hash_not_null
+  - name: trace_index
+    tests:
+    - not_null:
+        name: silver_traces_trace_index_not_null
+  - name: block_timestamp
+    description: UTC timestamp when the block was produced
+    data_type: timestamp_ntz
+    tests:
+    - not_null
+  - name: block_date
+    description: Date extracted from block_timestamp for clustering and optimized joins
+    data_type: date
+    tests:
+    - not_null
+  tests:
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_celo_traces')
+      name: silver_traces_rowcount_matches_bronze
+      config:
+        severity: warn

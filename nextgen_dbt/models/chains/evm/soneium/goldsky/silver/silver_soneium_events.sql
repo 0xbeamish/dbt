@@ -9,6 +9,7 @@
     snowflake_warehouse='NEXTGEN_SONEIUM_SMALL',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_SONEIUM_SMALL', 'NEXTGEN_SONEIUM_XL')],
     full_refresh=var("allow_full_refresh_chains", false),
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
     database="SILVER",
     schema="SONEIUM",
     group="soneium"

@@ -9,6 +9,7 @@
     snowflake_warehouse='NEXTGEN_POLYGON_LARGE',
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_POLYGON_LARGE', 'NEXTGEN_POLYGON_3XL')],
     full_refresh=var("allow_full_refresh_chains", false),
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
     database="BRONZE",
     schema="POLYGON",
     group="polygon"

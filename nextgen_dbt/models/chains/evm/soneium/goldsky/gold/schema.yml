@@ -1,29 +1,16 @@
 version: 2
 
 models:
-  # ============================================================================
-  # GOLD LAYER - Final production data with legacy comparison tests
-  # ============================================================================
-
   - name: gold_soneium_blocks
-    description: "GOLD layer for Soneium blocks - canonical 26-column schema for cross-chain UNION ALL stacking (incremental from Bronze)"
+    description: "Gold layer view for Soneium blocks — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: SONEIUM
-    tests:
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_soneium_blocks')
-          name: gold_blocks_rowcount_matches_bronze
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
         data_type: number(38,0)
-        tests:
-          - relationships:
-              to: ref('bronze_soneium_blocks')
-              field: block_number
-              name: gold_blocks_fk_to_bronze
       - name: block_hash
         description: "Hash of this block"
         data_type: varchar(16777216)
@@ -101,18 +88,12 @@ models:
         data_type: varchar(32)
 
   - name: gold_soneium_transactions
-    description: "GOLD layer for Soneium transactions - production-grade transactions ready for EVM unified layer stacking"
+    description: "Gold layer view for Soneium transactions — production-grade column projection from Bronze"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: SONEIUM
     tests:
-      # Data flow validation - gold reads from bronze (skips silver)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('bronze_soneium_transactions')
-          name: gold_transactions_rowcount_matches_bronze
-          config:
-            snowflake_warehouse: NEXTGEN_SONEIUM_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -126,6 +107,7 @@ models:
           aggregate_columns: [gas_used]
           numeric_columns: [gas_used]
           timestamp_columns: [block_timestamp]
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
@@ -135,11 +117,6 @@ models:
         description: "Date extracted from block_timestamp for clustering and optimized joins"
       - name: transaction_hash
         description: "Unique 66-character identifier for the transaction (normalized to lowercase)"
-        tests:
-          - relationships:
-              to: ref('bronze_soneium_transactions')
-              field: transaction_hash
-              name: gold_transactions_fk_to_bronze
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
       - name: to_address
@@ -183,18 +160,12 @@ models:
         description: "MD5 hash of mutable/correctable content fields (carried forward from Bronze)"
 
   - name: gold_soneium_events
-    description: "GOLD layer for Soneium events - production-grade events ready for EVM unified layer stacking"
+    description: "Gold layer view for Soneium events — production-grade column projection from Silver"
     config:
-      materialized: incremental
+      materialized: view
       database: GOLD
       schema: SONEIUM
     tests:
-      # Data flow validation - gold reads from silver (enrichment required)
-      - dbt_utils.equal_rowcount:
-          compare_model: ref('silver_soneium_events')
-          name: gold_events_rowcount_matches_silver
-          config:
-            snowflake_warehouse: NEXTGEN_SONEIUM_XL
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
@@ -207,6 +178,7 @@ models:
           aggregate_columns: []
           numeric_columns: []
           timestamp_columns: []
+
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

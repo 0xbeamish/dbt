@@ -1,208 +1,194 @@
 version: 2
-
 models:
-  # ============================================================================
-  # SILVER LAYER - Data flow validation (events/traces only - enriched with tx data)
-  # Note: Blocks and transactions skip silver layer (direct bronze -> gold)
-  # ============================================================================
-
-  - name: silver_hyperevm_blocks
-    description: "SILVER layer for HyperEVM blocks - DEPRECATED (disabled)"
-    config:
-      enabled: false
-
-  - name: silver_hyperevm_transactions
-    description: "SILVER layer for HyperEVM transactions - DEPRECATED (disabled)"
-    config:
-      enabled: false
-
-  - name: silver_hyperevm_events
-    description: |
-      SILVER layer for HyperEVM events with three-source UNION and priority-based deduplication.
-
-      ## Why Silver is Active for Events
-      Goldsky does not provide tx_from/tx_to in log records, so we must join to transactions
-      to enrich events with sender/recipient addresses. This enrichment happens at Silver layer.
-
-      ## Three-Source Architecture
-      HyperEVM events come from three sources with different purposes:
-        1. bronze_hyperevm_events - Main Goldsky stream (ongoing data)
-        2. bronze_hyperevm_backfill_events - Historical gap-fill from Goldsky backfill export
-        3. bronze_hyperevm_missing_events - Manual gap-fill for known missing events
-
-      ## Priority-Based Deduplication
-      When the same transaction_hash exists in multiple sources, we use this priority:
-        - HIGHEST: backfill (authoritative historical data)
-        - MEDIUM: main bronze_events (ongoing stream)
-        - LOWEST: missing (manual gap-fill, only used if not in other sources)
-
-      The anti-join logic excludes lower-priority duplicates:
-        - bronze_events: excluded if tx_hash exists in backfill
-        - missing: excluded if tx_hash exists in bronze_events OR backfill
-
-      ## Incremental vs Full Refresh Behavior
-      - INCREMENTAL RUNS: Only process bronze_events (main stream). Backfill/missing are
-        static historical data and don't need re-processing on every run.
-      - FULL REFRESH: Include all three sources with deduplication. Required for:
-        - Initial deployment
-        - After adding new records to backfill/missing sources
-        - After schema changes
-
-      ## Assumptions
-        1. Backfill and missing sources are STATIC - they don't receive new data after initial load
-        2. If new gaps are discovered, records are added to sources and full refresh is triggered
-        3. The unique key (transaction_hash, event_index) is sufficient for deduplication
-        4. Backfill data is authoritative for any overlapping transactions with main stream
-
-      See: documentation/overview/SPECIAL_CASES.md (Case 9: HyperEVM Backfill & Missing Events)
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: HYPEREVM
+- name: silver_hyperevm_blocks
+  description: SILVER layer for HyperEVM blocks - DEPRECATED (disabled)
+  config:
+    enabled: false
+- name: silver_hyperevm_transactions
+  description: SILVER layer for HyperEVM transactions - DEPRECATED (disabled)
+  config:
+    enabled: false
+- name: silver_hyperevm_events
+  description: "SILVER layer for HyperEVM events with three-source UNION and priority-based deduplication.\n\n## Why Silver\
+    \ is Active for Events\nGoldsky does not provide tx_from/tx_to in log records, so we must join to transactions\nto enrich\
+    \ events with sender/recipient addresses. This enrichment happens at Silver layer.\n\n## Three-Source Architecture\nHyperEVM\
+    \ events come from three sources with different purposes:\n  1. bronze_hyperevm_events - Main Goldsky stream (ongoing\
+    \ data)\n  2. bronze_hyperevm_backfill_events - Historical gap-fill from Goldsky backfill export\n  3. bronze_hyperevm_missing_events\
+    \ - Manual gap-fill for known missing events\n\n## Priority-Based Deduplication\nWhen the same transaction_hash exists\
+    \ in multiple sources, we use this priority:\n  - HIGHEST: backfill (authoritative historical data)\n  - MEDIUM: main\
+    \ bronze_events (ongoing stream)\n  - LOWEST: missing (manual gap-fill, only used if not in other sources)\n\nThe anti-join\
+    \ logic excludes lower-priority duplicates:\n  - bronze_events: excluded if tx_hash exists in backfill\n  - missing: excluded\
+    \ if tx_hash exists in bronze_events OR backfill\n\n## Incremental vs Full Refresh Behavior\n- INCREMENTAL RUNS: Only\
+    \ process bronze_events (main stream). Backfill/missing are\n  static historical data and don't need re-processing on\
+    \ every run.\n- FULL REFRESH: Include all three sources with deduplication. Required for:\n  - Initial deployment\n  -\
+    \ After adding new records to backfill/missing sources\n  - After schema changes\n\n## Assumptions\n  1. Backfill and\
+    \ missing sources are STATIC - they don't receive new data after initial load\n  2. If new gaps are discovered, records\
+    \ are added to sources and full refresh is triggered\n  3. The unique key (transaction_hash, event_index) is sufficient\
+    \ for deduplication\n  4. Backfill data is authoritative for any overlapping transactions with main stream\n\nSee: documentation/overview/SPECIAL_CASES.md\
+    \ (Case 9: HyperEVM Backfill & Missing Events)\n"
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: HYPEREVM
+  tests:
+  - timestamp_range_match:
+      upstream_model: ref('bronze_hyperevm_events')
+      name: silver_events_timestamp_range_matches_bronze
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_hyperevm_events')
+      name: silver_events_rowcount_matches_bronze
+      config:
+        severity: warn
+  columns:
+  - name: block_number
+    description: Block number containing this event
+  - name: block_timestamp
+    description: Timestamp of the block
     tests:
-      # Silver events join to transactions for enrichment - validate the join worked
-      # Note: On full refresh, includes backfill + missing events, so rowcount may differ
-      - timestamp_range_match:
-          upstream_model: ref('bronze_hyperevm_events')
-          name: silver_events_timestamp_range_matches_bronze
-    columns:
-      - name: block_number
-        description: "Block number containing this event"
-      - name: block_timestamp
-        description: "Timestamp of the block"
-      - name: block_date
-        description: "Date of the block (for clustering and optimized joins)"
-      - name: transaction_hash
-        description: "Hash of the transaction (lowercased)"
-      - name: transaction_index
-        description: "Position of the transaction within the block"
-      - name: event_index
-        description: "Position of the event within the block"
-      - name: contract_address
-        description: "Address of the contract that emitted the event (lowercased)"
-      - name: topics
-        description: "Array of indexed event topics"
-      - name: topic_0
-        description: "Event signature hash"
-      - name: topic_1
-        description: "First indexed parameter"
-      - name: topic_2
-        description: "Second indexed parameter"
-      - name: topic_3
-        description: "Third indexed parameter"
-      - name: data
-        description: "Non-indexed event data"
-      - name: event_removed
-        description: "Whether the event was removed due to reorg"
-      - name: origin_function_signature
-        description: "Function signature (NULL for Goldsky)"
-      - name: tx_succeeded
-        description: "Transaction success status (NULL for Goldsky)"
-      - name: topic_data
-        description: "Concatenated topics 1-3 without 0x prefix"
-      - name: tx_from_address
-        description: "Transaction sender address (enriched from transactions)"
-      - name: tx_to_address
-        description: "Transaction recipient address (enriched from transactions)"
-      - name: source_unique_id
-        description: "Unique identifier from the source system (Goldsky internal ID, passed through from Bronze)"
-      - name: additional_chain_metadata
-        description: "VARIANT containing chain-specific metadata (NULL for HyperEVM, passed through from Bronze)"
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships"
-      - name: chain
-        description: "Chain name for filtering"
-      - name: vm_type
-        description: "VM type (evm, movevm, hypercore, etc.)"
-      - name: source_system
-        description: "Data source system"
-      - name: ingested_at
-        description: "Timestamp when the record was ingested"
-      - name: source_row_hash
-        description: "MD5 hash including Bronze hash + tx addresses"
-      - name: updated_at
-        description: "Timestamp when the record was last updated"
-
-  - name: silver_hyperevm_traces
-    description: "SILVER layer for HyperEVM traces - enriched with tx_from/tx_to from transactions"
-    config:
-      materialized: incremental
-      database: SILVER
-      schema: HYPEREVM
+    - not_null
+  - name: block_date
+    description: Date of the block (for clustering and optimized joins)
     tests:
-      - timestamp_range_match:
-          upstream_model: ref('bronze_hyperevm_traces')
-          name: silver_traces_timestamp_range_matches_bronze
-    columns:
-      - name: block_number
-        description: "Block number containing this trace"
-      - name: block_timestamp
-        description: "Timestamp of the block"
-      - name: block_date
-        description: "Date of the block (for clustering and optimized joins)"
-      - name: transaction_hash
-        description: "Hash of the transaction (lowercased)"
-      - name: transaction_index
-        description: "Position of the transaction within the block"
-      - name: trace_index
-        description: "Index of the trace within the transaction"
-      - name: from_address
-        description: "Address that initiated the internal call (lowercased)"
-      - name: to_address
-        description: "Address that received the internal call (lowercased)"
-      - name: input
-        description: "Input data for the internal call"
-      - name: output
-        description: "Output data from the internal call"
-      - name: type
-        description: "Type of trace (call, create, suicide, etc.)"
-      - name: identifier
-        description: "Trace address as identifier"
-      - name: sub_traces
-        description: "Number of child traces"
-      - name: value
-        description: "Value transferred in native token units"
-      - name: value_precise_raw
-        description: "Value transferred in Wei"
-      - name: value_precise
-        description: "Value transferred in native token units (string)"
-      - name: value_hex
-        description: "Original hex value if available"
-      - name: gas
-        description: "Gas provided for the internal call"
-      - name: gas_used
-        description: "Gas used by the internal call"
-      - name: tx_from_address
-        description: "Transaction sender address (enriched from transactions)"
-      - name: tx_to_address
-        description: "Transaction recipient address (enriched from transactions)"
-      - name: origin_function_signature
-        description: "Function signature (NULL for Goldsky)"
-      - name: trace_succeeded
-        description: "Whether the trace succeeded"
-      - name: error_reason
-        description: "Error message if the trace failed"
-      - name: revert_reason
-        description: "Revert reason (NULL for Goldsky)"
-      - name: tx_succeeded
-        description: "Transaction success status (enriched from transactions)"
-      - name: source_unique_id
-        description: "Unique identifier from source system (Goldsky internal id, passed through from Bronze)"
-        data_type: varchar(16777216)
-      - name: additional_chain_metadata
-        description: "VARIANT column for chain-specific fields. NULL for HyperEVM traces (passed through from Bronze)."
-        data_type: variant
-      - name: artemis_chain_id
-        description: "Immutable Artemis chain ID for PK/FK relationships"
-      - name: chain
-        description: "Chain name for filtering"
-      - name: vm_type
-        description: "VM type (evm, movevm, hypercore, etc.)"
-      - name: source_system
-        description: "Data source system (goldsky)"
-      - name: ingested_at
-        description: "Timestamp when the record was ingested"
-      - name: source_row_hash
-        description: "MD5 hash including Bronze hash + tx data"
-      - name: updated_at
-        description: "Timestamp when the record was last updated"
+    - not_null
+  - name: transaction_hash
+    description: Hash of the transaction (lowercased)
+  - name: transaction_index
+    description: Position of the transaction within the block
+  - name: event_index
+    description: Position of the event within the block
+  - name: contract_address
+    description: Address of the contract that emitted the event (lowercased)
+  - name: topics
+    description: Array of indexed event topics
+  - name: topic_0
+    description: Event signature hash
+  - name: topic_1
+    description: First indexed parameter
+  - name: topic_2
+    description: Second indexed parameter
+  - name: topic_3
+    description: Third indexed parameter
+  - name: data
+    description: Non-indexed event data
+  - name: event_removed
+    description: Whether the event was removed due to reorg
+  - name: origin_function_signature
+    description: Function signature (NULL for Goldsky)
+  - name: tx_succeeded
+    description: Transaction success status (NULL for Goldsky)
+  - name: topic_data
+    description: Concatenated topics 1-3 without 0x prefix
+  - name: tx_from_address
+    description: Transaction sender address (enriched from transactions)
+  - name: tx_to_address
+    description: Transaction recipient address (enriched from transactions)
+  - name: source_unique_id
+    description: Unique identifier from the source system (Goldsky internal ID, passed through from Bronze)
+  - name: additional_chain_metadata
+    description: VARIANT containing chain-specific metadata (NULL for HyperEVM, passed through from Bronze)
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships
+  - name: chain
+    description: Chain name for filtering
+  - name: vm_type
+    description: VM type (evm, movevm, hypercore, etc.)
+  - name: source_system
+    description: Data source system
+  - name: ingested_at
+    description: Timestamp when the record was ingested
+  - name: source_row_hash
+    description: MD5 hash including Bronze hash + tx addresses
+  - name: updated_at
+    description: Timestamp when the record was last updated
+- name: silver_hyperevm_traces
+  description: SILVER layer for HyperEVM traces - enriched with tx_from/tx_to from transactions
+  config:
+    materialized: incremental
+    database: SILVER
+    schema: HYPEREVM
+  tests:
+  - timestamp_range_match:
+      upstream_model: ref('bronze_hyperevm_traces')
+      name: silver_traces_timestamp_range_matches_bronze
+  - date_bounded_rowcount:
+      compare_model: ref('bronze_hyperevm_traces')
+      name: silver_traces_rowcount_matches_bronze
+      config:
+        severity: warn
+  columns:
+  - name: block_number
+    description: Block number containing this trace
+  - name: block_timestamp
+    description: Timestamp of the block
+    tests:
+    - not_null
+  - name: block_date
+    description: Date of the block (for clustering and optimized joins)
+    tests:
+    - not_null
+  - name: transaction_hash
+    description: Hash of the transaction (lowercased)
+  - name: transaction_index
+    description: Position of the transaction within the block
+  - name: trace_index
+    description: Index of the trace within the transaction
+  - name: from_address
+    description: Address that initiated the internal call (lowercased)
+  - name: to_address
+    description: Address that received the internal call (lowercased)
+  - name: input
+    description: Input data for the internal call
+  - name: output
+    description: Output data from the internal call
+  - name: type
+    description: Type of trace (call, create, suicide, etc.)
+  - name: identifier
+    description: Trace address as identifier
+  - name: sub_traces
+    description: Number of child traces
+  - name: value
+    description: Value transferred in native token units
+  - name: value_precise_raw
+    description: Value transferred in Wei
+  - name: value_precise
+    description: Value transferred in native token units (string)
+  - name: value_hex
+    description: Original hex value if available
+  - name: gas
+    description: Gas provided for the internal call
+  - name: gas_used
+    description: Gas used by the internal call
+  - name: tx_from_address
+    description: Transaction sender address (enriched from transactions)
+  - name: tx_to_address
+    description: Transaction recipient address (enriched from transactions)
+  - name: origin_function_signature
+    description: Function signature (NULL for Goldsky)
+  - name: trace_succeeded
+    description: Whether the trace succeeded
+  - name: error_reason
+    description: Error message if the trace failed
+  - name: revert_reason
+    description: Revert reason (NULL for Goldsky)
+  - name: tx_succeeded
+    description: Transaction success status (enriched from transactions)
+  - name: source_unique_id
+    description: Unique identifier from source system (Goldsky internal id, passed through from Bronze)
+    data_type: varchar(16777216)
+  - name: additional_chain_metadata
+    description: VARIANT column for chain-specific fields. NULL for HyperEVM traces (passed through from Bronze).
+    data_type: variant
+  - name: artemis_chain_id
+    description: Immutable Artemis chain ID for PK/FK relationships
+  - name: chain
+    description: Chain name for filtering
+  - name: vm_type
+    description: VM type (evm, movevm, hypercore, etc.)
+  - name: source_system
+    description: Data source system (goldsky)
+  - name: ingested_at
+    description: Timestamp when the record was ingested
+  - name: source_row_hash
+    description: MD5 hash including Bronze hash + tx data
+  - name: updated_at
+    description: Timestamp when the record was last updated
