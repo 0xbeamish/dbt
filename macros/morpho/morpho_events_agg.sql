@@ -402,6 +402,10 @@ base AS (
   LEFT JOIN prices_daily pc
     ON (pc.token = b.collateral_token or lower(pc.token) = lower(p.yield_token))
    AND pc.day = DATE_TRUNC('day', b.time)
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY b.hash, b.event_index, b.action
+    ORDER BY CASE WHEN pc.token = b.collateral_token THEN 0 ELSE 1 END
+  ) = 1
 {% else %}
   LEFT JOIN prices_daily pc
     ON pc.token = b.collateral_token
