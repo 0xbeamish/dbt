@@ -13,11 +13,26 @@ Replace materialized Gold table models with their view equivalents and clean up 
 - Parent table clustering converged (`average_depth < 5`)
 - Validation report generated with PASS status
 
+## Before Starting: Pause Dagster Gold Jobs
+
+**If Dagster runs Gold models from main while this skill is executing, it will DROP your views and create 3-day tables -- data loss.**
+
+Before starting the cutover:
+1. **Pause any Dagster jobs that run Gold per-chain models** (e.g., `dbt run -s gold_<chain>_*`). This is not optional.
+2. Keep Dagster paused until the PR with `materialized: view` is merged to main (Step 11).
+
+**Two distinct windows to understand:**
+- **User-facing outage** (~10-30 seconds): Between Step 6 (rename) and Step 7 (views created), queries against `GOLD.<CHAIN>.FACT_*` fail. This is brief and unavoidable.
+- **Dagster risk window** (hours): From Step 6 until the PR is merged to main. If Dagster runs old incremental code from main during this window, it detects a type mismatch (VIEW where it expects TABLE), drops the views, and creates new tables with only 3 days of data.
+
+This was learned from the Ethereum batch cutover where 7 chains were affected: views were deployed successfully, but the code wasn't merged yet. Dagster ran the old incremental models from main, detected a type mismatch (VIEW where it expected TABLE), dropped the views, and created new tables with only 3 days of data.
+
 ## Execution Order (Critical)
 
 This skill makes **both code changes and Snowflake changes**. The ordering prevents data loss:
 
 ```
+Step 0:    Pause Dagster Gold jobs
 Steps 1-4: Code changes (local files only)
 Step 5:    Compile and verify (confirm code is correct)
 Step 6:    Rename Gold tables in Snowflake (backup)
@@ -25,9 +40,12 @@ Step 7:    Deploy views via dbt run --target prod
 Step 8:    Verify views serve data correctly
 Step 9:    Write cleanup SQL to file (for later manual execution)
 Step 10:   Commit code changes (only after Snowflake state is correct)
+Step 11:   Merge PR and resume Dagster jobs
 ```
 
 **Why this order:** Code changes must be in place before `dbt run`, but Snowflake must be correct before code is committed. If Dagster auto-deploys from a merged PR before the rename runs, dbt would DROP the Gold table with no backup — permanent data loss. By executing rename + deploy within the skill, we guarantee the backup exists before any table is replaced.
+
+**Why Dagster must be paused:** Even after Step 7 deploys views, if the PR isn't merged yet, Dagster still runs old code from main. The old code expects incremental tables, sees views instead, drops them, and recreates 3-day tables. Dagster must stay paused until the PR with `materialized: view` is merged to main.
 
 ## How the UNION ALL References Work
 
@@ -310,16 +328,22 @@ Only include fact types that exist for the chain. Print the cleanup SQL to the u
 
 If the commit is part of a PR, note in the PR description that the Snowflake cutover has already been executed — the PR is capturing code state, not triggering a deploy.
 
-## Dagster Pipeline Note
+## Step 11: Merge PR and Resume Dagster
 
-After cutover, Gold models are views — they no longer need incremental runs. Dagster jobs that trigger `dbt run` on Gold per-chain models will still work (dbt refreshes the view definition, which is a no-op), but the compute is wasted. Consider removing cut-over chains from Gold-layer Dagster jobs, or note that the runs will be trivially fast (~0s per view).
+**Do this immediately after Step 10.** The Dagster risk window is open until the PR is merged.
 
-The parent Bronze/Silver models still need their regular incremental runs — those are unchanged.
+1. Push the branch and open (or update) the PR
+2. Merge the PR to main — this is the critical step that closes the Dagster risk window
+3. Verify Dagster picks up the new code: the next Gold job run should show `materialized: view` (trivially fast, ~0s per model)
+4. Resume Dagster Gold jobs that were paused in Step 0
+
+**After merge,** Dagster Gold runs are harmless no-ops — dbt refreshes the view definition (~0s). The parent Bronze/Silver models still need their regular incremental runs — those are unchanged. Consider removing cut-over chains from Gold-layer Dagster jobs to avoid wasted compute, or leave them (trivially fast).
 
 ## Common Mistakes
 
 | Mistake | Fix |
 |---------|-----|
+| Not pausing Dagster before cutover | Dagster runs old incremental code from main, drops views, creates 3-day tables. Pause Gold jobs before Step 6, resume after PR merge |
 | Committing code before executing Snowflake rename + deploy | Follow execution order: code changes → compile → rename → deploy → verify → THEN commit |
 | Changing the alias to include `_vw` | Alias must stay `fact_<type>` (no suffix) so the Snowflake object name is unchanged |
 | Forgetting to delete `_vw` shadow models | They'll cause duplicate views in Snowflake if left behind |
