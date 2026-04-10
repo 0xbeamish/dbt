@@ -175,55 +175,93 @@ These differences are expected and not a failure. The proof doc confirms `update
 
 ## Step 5: Query Performance Comparison
 
-Run the same benchmark queries from the proof-of-concept. Use `NEXTGEN_<CHAIN>_SMALL` warehouse for consistency.
+**This step is mandatory — do not skip it.** Performance regression is the primary risk of the Gold-to-views migration.
 
-### Test 1: Recent 3-day COUNT(*)
+Focus on **events** (largest fact type per chain). Run two tests: recent 3-day and historical 3-day. Use `NEXTGEN_<CHAIN>_SMALL` warehouse (or `NEXTGEN_ETHEREUM_SMALL` for batch runs).
 
-```sql
--- Gold table
-SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_<TYPE>
-WHERE block_date >= CURRENT_DATE - 3;
+### Cache Isolation (Critical)
 
--- VW view
-SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_<TYPE>_VW
-WHERE block_date >= CURRENT_DATE - 3;
-```
+Gold and VW queries MUST run as **separate Snowflake statements** — never in the same UNION ALL. Within a single statement, Snowflake shares micro-partition cache between subqueries, making VW appear artificially faster.
 
-### Test 2: Historical 3-day query (6 months back)
+Between Gold and VW runs, **suspend and resume the warehouse** to clear the local SSD cache:
 
 ```sql
--- Gold table
-SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_<TYPE>
-WHERE block_date BETWEEN CURRENT_DATE - 183 AND CURRENT_DATE - 180;
-
--- VW view
-SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_<TYPE>_VW
-WHERE block_date BETWEEN CURRENT_DATE - 183 AND CURRENT_DATE - 180;
+ALTER WAREHOUSE <WH> SUSPEND;
+ALTER WAREHOUSE <WH> RESUME;
 ```
 
-After each query, note the elapsed time from snowsql output. For bytes scanned, check query history (has ~45min latency):
+### Single-Chain Mode
+
+Run 4 separate queries with cache clears between Gold and VW:
+
+```sql
+-- 1. Gold recent (after cache clear)
+SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_EVENTS WHERE block_date >= CURRENT_DATE - 3;
+
+-- 2. VW recent (after cache clear)
+SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_EVENTS_VW WHERE block_date >= CURRENT_DATE - 3;
+
+-- 3. Gold historical (after cache clear)
+SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_EVENTS WHERE block_date BETWEEN CURRENT_DATE - 183 AND CURRENT_DATE - 180;
+
+-- 4. VW historical (after cache clear)
+SELECT COUNT(*) FROM GOLD.<CHAIN_UPPER>.FACT_EVENTS_VW WHERE block_date BETWEEN CURRENT_DATE - 183 AND CURRENT_DATE - 180;
+```
+
+### Batch Mode (Multiple Chains)
+
+When validating many chains at once, batch all Gold queries into one UNION ALL and all VW queries into a separate UNION ALL. Each batch is one Snowflake statement. Run them as 4 separate statements with cache clears:
+
+```sql
+-- Statement 1: ALL Gold recent (after cache clear)
+ALTER WAREHOUSE <WH> SUSPEND;
+ALTER WAREHOUSE <WH> RESUME;
+SELECT '<chain1>' as chain, COUNT(*) as cnt FROM GOLD.<CHAIN1>.FACT_EVENTS WHERE block_date >= CURRENT_DATE - 3
+UNION ALL SELECT '<chain2>', COUNT(*) FROM GOLD.<CHAIN2>.FACT_EVENTS WHERE block_date >= CURRENT_DATE - 3
+-- ... all chains
+ORDER BY chain;
+
+-- Statement 2: ALL VW recent (after cache clear)
+ALTER WAREHOUSE <WH> SUSPEND;
+ALTER WAREHOUSE <WH> RESUME;
+SELECT '<chain1>' as chain, COUNT(*) as cnt FROM GOLD.<CHAIN1>.FACT_EVENTS_VW WHERE block_date >= CURRENT_DATE - 3
+UNION ALL SELECT '<chain2>', COUNT(*) FROM GOLD.<CHAIN2>.FACT_EVENTS_VW WHERE block_date >= CURRENT_DATE - 3
+-- ... all chains
+ORDER BY chain;
+
+-- Statement 3: ALL Gold historical (after cache clear) — same pattern, BETWEEN CURRENT_DATE - 183 AND CURRENT_DATE - 180
+-- Statement 4: ALL VW historical (after cache clear) — same pattern
+```
+
+Compare total elapsed time for Statement 1 vs 2 (recent) and Statement 3 vs 4 (historical). The UNION ALL within each statement is safe because all subqueries hit the same source type (all Gold or all VW).
+
+### Partition Scan Verification
+
+After running benchmarks, check `ACCOUNT_USAGE.QUERY_HISTORY` for bytes scanned and partition metrics. This has ~45min latency — run benchmarks early, check later:
 
 ```sql
 SELECT LEFT(query_text, 80) AS query_snippet,
        ROUND(bytes_scanned / 1e9, 2) AS gb_scanned,
-       ROUND(total_elapsed_time / 1000, 2) AS elapsed_sec
+       ROUND(total_elapsed_time / 1000, 2) AS elapsed_sec,
+       partitions_scanned,
+       partitions_total,
+       ROUND(partitions_scanned / NULLIF(partitions_total, 0) * 100, 1) AS pct_scanned
 FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
-WHERE start_time >= DATEADD('minutes', -60, CURRENT_TIMESTAMP())
-  AND query_text ILIKE '%FACT_<TYPE>%'
+WHERE start_time >= DATEADD('hours', -2, CURRENT_TIMESTAMP())
+  AND warehouse_name = '<WAREHOUSE>'
+  AND query_text ILIKE '%FACT_EVENTS%'
   AND query_text NOT ILIKE '%ACCOUNT_USAGE%'
   AND query_type = 'SELECT'
 ORDER BY start_time DESC
-LIMIT 6;
+LIMIT 10;
 ```
 
-**Note:** `ACCOUNT_USAGE.QUERY_HISTORY` has ~45min latency. If bytes scanned data isn't available yet, use elapsed times from the benchmark run and reference the proof doc for authoritative bytes-scanned ratios.
+### Pass Criteria
 
-**Pass criteria:**
-- Recent queries: VW bytes scanned within **2x** of Gold table (typically 1.0-1.5x)
-- Historical queries: VW bytes scanned within **2x** of Gold table **IF clustering converged**
-- If historical VW scan is >5x Gold table, clustering hasn't converged — flag as blocking
-
-**Focus performance tests on `events` fact type** (largest table, most impactful). Run blocks/transactions/traces only if events passes.
+- **Elapsed time:** VW within **2x** of Gold for both recent and historical
+- **Bytes scanned:** VW within **2x** of Gold (when available from query history)
+- **Partition pruning:** `pct_scanned` should be similar between Gold and VW — if VW scans >5x more partitions, clustering hasn't converged
+- If historical VW is >5x Gold, clustering hasn't converged — flag as **blocking**
 
 ## Step 6: UNION ALL Compilation Check
 

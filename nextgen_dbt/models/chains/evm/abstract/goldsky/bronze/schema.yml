@@ -9,6 +9,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_abstract_blocks')
+      date_column: block_timestamp
       name: bronze_blocks_rowcount_matches_raw
   - timestamp_range_match:
       upstream_model: ref('raw_abstract_blocks')
@@ -90,6 +91,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_abstract_transactions')
+      date_column: block_timestamp
       name: bronze_transactions_rowcount_matches_raw
   - timestamp_range_match:
       upstream_model: ref('raw_abstract_transactions')

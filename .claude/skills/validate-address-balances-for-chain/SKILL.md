@@ -479,3 +479,15 @@ Generate the validation report.
 ```
 
 Write the report to `nextgen_dbt/documentation/address_balances_rollout/{chain}_validation.md`.
+
+---
+
+## Phase 8: Update Rollout Overview
+
+Read `nextgen_dbt/documentation/address_balances_rollout/00_OVERVIEW.md` and update:
+
+1. **Rollout Status table** — update the chain's row to link the validation doc and note the final status (PASS/WARN/FAIL)
+2. **Known Gaps** — add any new gaps discovered (enrichment coverage, seed gaps, negative balance patterns)
+3. **Seed Gaps Found** — add any legacy-vs-nextgen contract gaps discovered in Phase 3
+
+Keep the overview thin — one line per chain in the table, not paragraphs.

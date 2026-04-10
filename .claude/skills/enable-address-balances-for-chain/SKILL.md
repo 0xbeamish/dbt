@@ -302,3 +302,16 @@ Based on this chain's performance:
 - [ ] Run `/validate-address-balances-for-chain {chain}`
 - [ ] If validation passes, the chain is production-ready
 ```
+
+---
+
+## Phase 7: Update Rollout Overview
+
+Read `nextgen_dbt/documentation/address_balances_rollout/00_OVERVIEW.md` and update:
+
+1. **Rollout Status table** — add a row for the new chain with date, row count, links to enablement/validation docs, and strategy notes
+2. **Strategy Comparison Summary** — update if this chain provides data at a new scale tier
+3. **Seed Gaps Found** — add any gaps discovered during preflight or validation
+4. **"Not yet enabled" list** — remove the chain from the list
+
+Keep the overview thin — one line per chain in the table, not paragraphs.
