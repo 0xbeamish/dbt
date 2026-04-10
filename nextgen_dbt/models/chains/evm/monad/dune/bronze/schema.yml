@@ -12,6 +12,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_monad_blocks')
+      date_column: block_date
       name: bronze_blocks_rowcount_matches_raw
   - timestamp_range_match:
       upstream_model: ref('raw_monad_blocks')
@@ -122,6 +123,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_monad_transactions')
+      date_column: block_date
       name: bronze_transactions_rowcount_matches_raw
   - timestamp_range_match:
       upstream_model: ref('raw_monad_transactions')
@@ -371,6 +373,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_monad_traces')
+      date_column: block_date
       name: bronze_traces_rowcount_matches_raw
       config:
         snowflake_warehouse: NEXTGEN_MONAD_XL

@@ -1,4 +1,4 @@
-{% test date_bounded_rowcount(model, compare_model, date_column='block_date', lookback_days=7) %}
+{% test date_bounded_rowcount(model, compare_model, date_column='block_timestamp', lookback_days=7) %}
 
 {{ config(fail_calc = 'sum(coalesce(diff_count, 0))') }}
 
