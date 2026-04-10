@@ -1,3 +1,6 @@
 coingecko_token_id,symbol,chain,contract_address,decimals
 midas-hyperithm-btc,mhyperbtc,monad,0xf7cf282ec810fded974f99c0163e792f432892bc,18
 dextf,dextf,zksync,0x9929bcac4417a21d7e6fc86f6dae1cc7f27a2e41,18
+wrappedm-by-m0,m,ethereum,0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b,6
+wrappedm-by-m0,m,arbitrum,0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b,6
+wrappedm-by-m0,m,optimism,0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b,6
