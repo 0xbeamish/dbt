@@ -22,7 +22,7 @@ with aggregated as (
         , SUM(real_volume) AS real_volume
         , SUM(gamed_volume) AS gamed_volume
     from {{ ref('fact_x402_agg_txns') }}
-    where token_symbol ilike 'usdc'  -- Only USDC for now, other tokens to be added later
+    where token_symbol IS NOT NULL
     group by 1, 2, 3
 )
 , qualified_sellers AS (
@@ -36,7 +36,7 @@ with aggregated as (
     FROM {{ ref('fact_x402_all_txns') }}
     WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
         AND fraud_flag = 0  -- Only count real (non-gamed) transactions
-        AND token_symbol ilike 'usdc'  -- Only USDC for now
+        AND token_symbol IS NOT NULL
     GROUP BY 1, 2, 3
     HAVING COUNT(*) > 2  -- More than 2 real transactions
         AND COUNT(DISTINCT buyer_address) >= 2  -- At least 2 unique buyers
@@ -77,7 +77,7 @@ with aggregated as (
     SELECT date, token_address, buyer_address
     FROM {{ ref('fact_x402_all_txns') }}
     WHERE fraud_flag = 0
-        AND token_symbol ilike 'usdc'
+        AND token_symbol IS NOT NULL
 )
 , active_buyers AS (
     SELECT date, token_address, COUNT(DISTINCT buyer_address) AS active_buyers
