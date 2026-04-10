@@ -17,14 +17,6 @@ with thala_volume as (
     order by date desc
 ),
 
-hyperion_volume as (
-    select
-      date,
-      coalesce(lag(hyperion_volume, 1) over (order by date desc), 0) as volume_usd
-    from {{ ref('fact_aptos_extracted_dex_volumes') }}
-    order by date desc
-),
-
 liquidswap_volume as (
     with daily_volume as (
         select
@@ -86,8 +78,6 @@ cellana_volume as (
 all_dates as (
     select date from thala_volume
     union
-    select date from hyperion_volume
-    union
     select date from liquidswap_volume
     union
     select date from sushi_volume
@@ -100,14 +90,12 @@ all_dates as (
 select
     d.date,
     coalesce(tv.volume_usd, 0) +
-    coalesce(hv.volume_usd, 0) +
     coalesce(lv.volume_usd, 0) +
     coalesce(sv.volume_usd, 0) +
     coalesce(pv.volume_usd, 0) +
     coalesce(cv.volume_usd, 0) as volume_usd
 from all_dates d
 left join thala_volume tv on d.date = tv.date
-left join hyperion_volume hv on d.date = hv.date
 left join liquidswap_volume lv on d.date = lv.date
 left join sushi_volume sv on d.date = sv.date
 left join pancake_volume pv on d.date = pv.date

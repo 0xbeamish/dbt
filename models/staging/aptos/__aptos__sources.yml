@@ -7,7 +7,6 @@ sources:
       error_after: { count: 3, period: day }
     tables:
       - name: raw_aptos_thalaswap_v2_daily_volume
-      - name: raw_aptos_hyperion_daily_volume
       - name: raw_aptos_cellana_daily_volume
   - name: MANUAL_STATIC_TABLES
     schema: PROD
