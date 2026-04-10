@@ -118,6 +118,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_arbitrum_blocks')
+      date_column: block_timestamp
       name: bronze_blocks_recent_rowcount_matches_upstream
       config:
         severity: warn
@@ -254,6 +255,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_arbitrum_transactions')
+      date_column: block_timestamp
       name: bronze_transactions_recent_rowcount_matches_upstream
       config:
         severity: warn
@@ -359,6 +361,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_arbitrum_events')
+      date_column: block_timestamp
       name: bronze_events_recent_rowcount_matches_upstream
       config:
         severity: warn
@@ -485,6 +488,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_arbitrum_traces')
+      date_column: block_timestamp
       name: bronze_traces_recent_rowcount_matches_upstream
       config:
         severity: warn

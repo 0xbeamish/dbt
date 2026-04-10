@@ -101,6 +101,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_base_blocks')
+      date_column: block_timestamp
       name: bronze_blocks_recent_rowcount_matches_upstream
       config:
         severity: warn
@@ -239,6 +240,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_base_transactions')
+      date_column: block_timestamp
       name: bronze_transactions_recent_rowcount_matches_upstream
       config:
         severity: warn
@@ -344,6 +346,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_base_events')
+      date_column: block_timestamp
       name: bronze_events_recent_rowcount_matches_upstream
       config:
         severity: warn
@@ -469,6 +472,7 @@ models:
   tests:
   - date_bounded_rowcount:
       compare_model: ref('raw_base_traces')
+      date_column: block_timestamp
       name: bronze_traces_recent_rowcount_matches_upstream
       config:
         severity: warn
