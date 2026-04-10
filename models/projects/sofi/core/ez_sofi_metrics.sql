@@ -61,6 +61,10 @@ with
     )
     , annualized_growth_values as ({{ get_annualized_growth_values('fact_sofi_equities_metrics_all', 'date', 'total_net_revenue') }})
     , equity_data as ({{get_equity_data_with_latest('SOFI')}})
+    , stablecoin_supply_data as (
+        select date, stablecoin_total_supply
+        from {{ ref("fact_sofi_stablecoin_supply") }}
+    )
 select
     date_spine.date
     , file_name
@@ -122,6 +126,9 @@ select
     , mc / latest_net_income_annualized as latest_price_to_earnings
     , pit_metrics.net_income / pit_metrics.outstanding_shares as latest_earnings_per_share
 
+    -- Stablecoin Metrics
+    , stablecoin_supply_data.stablecoin_total_supply
+
     -- Timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -130,4 +137,5 @@ left join equities_metrics using(date)
 cross join pit_metrics
 left join equity_data using(date)
 left join annualized_growth_values using(date)
+left join stablecoin_supply_data using(date)
 where date < to_date(sysdate())
