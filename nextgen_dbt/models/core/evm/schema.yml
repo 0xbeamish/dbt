@@ -1303,3 +1303,69 @@ models:
           numeric_tolerance: 1e-6
           timestamp_columns: [block_timestamp]
 
+  - name: fact_evm_address_balances
+    description: |
+      Unified EVM address token balances across all chains — sparse daily grain.
+
+      Computes running cumulative balances from fact_evm_token_transfers. Each transfer
+      is unpivoted into a credit (to_address) and debit (from_address), aggregated to
+      daily grain, then accumulated via window function. Only rows on dates with transfer
+      activity — no forward-fill at the base layer.
+
+      Stores ONLY raw on-chain state (balance_raw). All enrichment — decimals, pricing,
+      token identity, reserve classification, address labels — is computed in downstream
+      views (vw_evm_address_balances_enriched, vw_evm_address_balances_labeled).
+    columns:
+      - name: artemis_chain_id
+        description: Immutable Artemis chain identifier (partition key)
+      - name: chain
+        description: Human-readable chain name
+      - name: vm_type
+        description: Virtual machine type (evm, movevm, etc.)
+      - name: block_date
+        description: Date of balance change activity (partition key)
+      - name: address
+        description: Account address holding the balance (lowercase)
+      - name: contract_address
+        description: Token contract address (lowercase)
+      - name: daily_credits_raw
+        description: Sum of token inflows on this date (positive, raw units)
+      - name: daily_debits_raw
+        description: Sum of token outflows on this date (negative, raw units)
+      - name: daily_net_flow_raw
+        description: Net change in balance on this date (daily_credits_raw + daily_debits_raw)
+      - name: balance_raw
+        description: Running cumulative balance through end of block_date (raw token units, no decimal scaling)
+      - name: transfer_count
+        description: Number of transfers involving this address on this date
+
+  - name: vw_evm_address_balances_enriched
+    description: |
+      Enriched address balances with decimals, pricing, token identity, and reserve detection (VIEW).
+
+      Joins fact_evm_address_balances to gold_chains_metadata (enforced_token_decimals),
+      coingecko_contract_metadata (per-contract decimals), daily_token_prices_by_chain
+      (balance_usd, price_usd, token_symbol), and gold_protocol_contracts (token identity).
+      Derives balance_native, balance_usd, and daily flow amounts in native/USD.
+
+      This is an address:date:token:amount dataset. Classification of the address holder
+      (reserve, wallet, protocol) is a downstream analytical concern.
+      Stablecoin filter: WHERE token_asset_class = 'stablecoin'.
+
+  - name: vw_evm_address_balances_labeled
+    description: |
+      Labeled address balances with entity/wallet classification (VIEW).
+
+      Reads from vw_evm_address_balances_enriched and adds address labels
+      (name, application_id, category_id) and EOA detection (is_wallet).
+
+  - name: vw_evm_current_balances
+    description: |
+      Current balance per (chain, address, contract) — latest known state (VIEW).
+
+      One row per position from vw_evm_address_balances_enriched, filtered to the
+      most recent block_date. Includes enrichment (decimals, pricing, token identity,
+      reserve detection, circulating supply).
+
+      Use for: wallet portfolio queries, current holder counts, API endpoints.
+      Note: balance_usd uses price from last activity date, not today's price.

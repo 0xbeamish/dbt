@@ -1,0 +1,88 @@
+{{ config(
+    alias="vw_address_balances_enriched",
+    materialized="view",
+    enabled=true,
+    database="GOLD",
+    schema="EVM",
+    group="evm_core"
+) }}
+
+-- Enriched address balances view — decimals + pricing + token identity + address dim flags
+--
+-- Joins fact_evm_address_balances to:
+--   1. gold_chains_metadata → enforced_token_decimals (chain-level override)
+--   2. coingecko_contract_metadata → per-contract decimals
+--   3. daily_token_prices_by_chain → price_usd, token_symbol
+--   4. gold_protocol_contracts on contract_address → token identity (stablecoin, wrapped, etc.)
+--   5. gold_protocol_contracts on address → address dim flags (is_reserve_for_this_token)
+--
+-- This is an address:date:token:amount dataset with dim flags materialized on the view.
+-- The view encodes what we KNOW (this address is a reserve for this token) — consumers
+-- decide how to USE it (e.g., exclude from circulating supply, filter for treasury analysis).
+-- No conditional calculations baked in.
+
+select
+    -- BASE TABLE COLUMNS (pass through)
+    ab.chain,
+    ab.artemis_chain_id,
+    ab.vm_type,
+    ab.block_date,
+    ab.address,
+    ab.contract_address,
+    ab.daily_credits_raw,
+    ab.daily_debits_raw,
+    ab.daily_net_flow_raw,
+    ab.balance_raw,
+    ab.transfer_count,
+
+    -- DECIMALS RESOLUTION: chain-enforced standard takes precedence over CoinGecko.
+    -- enforced_token_decimals is non-NULL only for chains where the token standard
+    -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
+    -- falling through to per-contract decimals from CoinGecko contract metadata.
+    ab.balance_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as balance_native,
+    balance_native * p.price as balance_usd,
+    ab.daily_credits_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_credits_native,
+    ab.daily_debits_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_debits_native,
+    ab.daily_net_flow_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_net_flow_native,
+    daily_credits_native * p.price as daily_credits_usd,
+    daily_debits_native * p.price as daily_debits_usd,
+    daily_net_flow_native * p.price as daily_net_flow_usd,
+
+    -- PRICING
+    p.price as price_usd,
+    p.symbol as token_symbol,
+
+    -- TOKEN IDENTITY (what token is this?)
+    pc_token.protocol_code,
+    pc_token.contract_type as token_contract_type,
+    pc_token.contract_subtype as token_contract_subtype,
+    pc_token.asset_class as token_asset_class,
+
+    -- ADDRESS DIM FLAG (is this address a reserve for this specific token?)
+    -- Materialized as a dim flag — consumers decide how to use it.
+    -- e.g., exclude from circulating supply, filter for treasury analysis
+    (
+        pc_addr.contract_address is not null
+        and pc_addr.parent_contract_address = ab.contract_address
+        and pc_addr.contract_type in ('treasury', 'bridge')
+    ) as is_reserve_for_this_token
+
+from {{ ref("fact_evm_address_balances") }} ab
+left join {{ ref("gold_chains_metadata") }} c
+    on ab.artemis_chain_id = c.artemis_chain_id
+    and c.is_current = true
+left join {{ ref("coingecko_contract_metadata") }} cm
+    on ab.chain = cm.chain
+    and ab.contract_address = cm.contract_address
+left join {{ ref("daily_token_prices_by_chain") }} p
+    on ab.block_date = p.date
+    and ab.chain = p.chain
+    and ab.contract_address = p.contract_address
+left join {{ ref("gold_protocol_contracts") }} pc_token
+    on ab.contract_address = pc_token.contract_address
+    and ab.artemis_chain_id = pc_token.artemis_chain_id
+    and pc_token.is_current = true
+left join {{ ref("gold_protocol_contracts") }} pc_addr
+    on ab.address = pc_addr.contract_address
+    and ab.artemis_chain_id = pc_addr.artemis_chain_id
+    and pc_addr.is_current = true

@@ -26,7 +26,6 @@ Before starting the cutover:
 - **Dagster risk window** (hours): From Step 6 until the PR is merged to main. If Dagster runs old incremental code from main during this window, it detects a type mismatch (VIEW where it expects TABLE), drops the views, and creates new tables with only 3 days of data.
 
 This was learned from the Ethereum batch cutover where 7 chains were affected: views were deployed successfully, but the code wasn't merged yet. Dagster ran the old incremental models from main, detected a type mismatch (VIEW where it expected TABLE), dropped the views, and created new tables with only 3 days of data.
-
 ## Execution Order (Critical)
 
 This skill makes **both code changes and Snowflake changes**. The ordering prevents data loss:

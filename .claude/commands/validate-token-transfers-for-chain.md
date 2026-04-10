@@ -217,6 +217,35 @@ ORDER BY cnt DESC;
 
 ---
 
+## Phase 2b: Seed Gap Check (Stablecoin Contracts)
+
+Compare legacy stablecoin_contracts against nextgen protocol_contracts for this chain. Surfaces missing stablecoin seeds that would cause the enriched view's `token_asset_class` to be NULL.
+
+```sql
+-- Check if legacy stablecoin_contracts table exists and compare against nextgen
+WITH legacy AS (
+    SELECT symbol, contract_address, num_decimals, coingecko_id
+    FROM PC_DBT_DB.PROD.FACT_$ARGUMENTS_STABLECOIN_CONTRACTS
+),
+nextgen AS (
+    SELECT token_symbol, contract_address, decimals, protocol_code, asset_class
+    FROM GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS
+    WHERE chain = '$ARGUMENTS' AND is_current = true
+)
+SELECT l.symbol, l.contract_address, l.num_decimals, l.coingecko_id,
+       CASE WHEN n.contract_address IS NOT NULL THEN 'IN BOTH' ELSE 'LEGACY ONLY' END as status,
+       n.protocol_code, n.asset_class
+FROM legacy l
+LEFT JOIN nextgen n ON LOWER(l.contract_address) = LOWER(n.contract_address)
+ORDER BY status DESC, l.symbol;
+```
+
+If the legacy table does not exist (`Object does not exist`), skip and note in report.
+
+**Any 'LEGACY ONLY' rows** mean stablecoins that downstream enriched views (token_transfers, address_balances) won't classify correctly. Flag as HIGH severity and provide the seed CSV rows to add to `protocol_contracts_seed.csv`.
+
+---
+
 ## Phase 3: Pricing Quality
 
 Pricing columns (`amount_usd`, `price_usd`, `token_symbol`) are NOT on the base table —

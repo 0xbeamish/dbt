@@ -1039,6 +1039,12 @@ vars:
   # Only run chains: When non-empty, restricts unified EVM runs to ONLY these chains.
   # All other enabled chains are excluded entirely. Default [] = all enabled chains.
   only_run_chains: []
+  # Backfill contracts: List of contract addresses to force full reprocessing
+  fully_backfill_contracts: []
+  # Backfill addresses: List of addresses to force full balance reprocessing
+  fully_backfill_addresses: []
+  # Full refresh protection: must be explicitly enabled per model
+  allow_full_refresh_evm_address_balances: false
 
   # Legacy comparison tests - disabled by default
   # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'

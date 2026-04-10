@@ -56,3 +56,13 @@
    in fact_evm_decoded_events with event_category = 'token_transfer' by default.
    Use only_run_chains var to restrict at runtime: --vars '{"only_run_chains": ["tempo"]}'
 #}
+
+
+{# address_balances_enabled_chains() — rollout gate for fact_evm_address_balances.
+   Controls which chains are processed by default (when only_run_chains is not set).
+   Starts restrictive, expands as each chain is validated.
+   Override at runtime: --vars '{"only_run_chains": ["ethereum"]}'
+   Remove this gate once all chains are validated (same lifecycle as token_transfers). #}
+{% macro address_balances_enabled_chains() %}
+  {{ return(['tempo']) }}
+{% endmacro %}
