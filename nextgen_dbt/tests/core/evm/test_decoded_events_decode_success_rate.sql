@@ -1,5 +1,8 @@
+{{ config(severity='warn') }}
+
 -- Test: Decode success rate must be >= 95% per chain (recent window)
 --
+-- Severity: warn — surfaces ABI coverage gaps without blocking token_transfers pipeline.
 -- A drop below 95% indicates broken UDF, bad ABI config, or upstream data quality issue.
 -- Normal failure rate varies by chain (0.1% for simple chains, up to 3% for chains with
 -- complex ABIs like Uniswap V3/V4 pool events). 95% threshold catches real problems

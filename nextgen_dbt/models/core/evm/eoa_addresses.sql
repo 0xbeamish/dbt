@@ -26,7 +26,7 @@ select distinct
     chain,
     artemis_chain_id,
     from_address as address
-from {{ ref("fact_evm_transactions") }}
+from {{ ref("fact_evm_transactions") }} fact_evm_transactions
 {% if is_incremental() %}
     where block_date >= dateadd(day, -{{ get_lookback_days() or 3 }}, sysdate()::date)
       and not exists (
