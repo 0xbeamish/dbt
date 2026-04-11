@@ -14,6 +14,7 @@ models:
   - date_bounded_rowcount:
       compare_model: ref('raw_zksync_blocks')
       date_column: block_date
+      compare_date_column: DATE
       name: bronze_blocks_rowcount_matches_raw
   - timestamp_range_match:
       upstream_model: ref('raw_zksync_blocks')

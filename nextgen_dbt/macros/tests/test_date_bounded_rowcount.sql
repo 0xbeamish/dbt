@@ -1,10 +1,12 @@
-{% test date_bounded_rowcount(model, compare_model, date_column='block_timestamp', lookback_days=7) %}
+{% test date_bounded_rowcount(model, compare_model, date_column='block_timestamp', compare_date_column=none, lookback_days=7) %}
 
 {{ config(fail_calc = 'sum(coalesce(diff_count, 0))') }}
 
 {%- if not execute -%}
     {{ return('') }}
 {% endif %}
+
+{%- set compare_col = compare_date_column or date_column -%}
 
 with a as (
     select count(*) as count_a
@@ -15,8 +17,8 @@ with a as (
 b as (
     select count(*) as count_b
     from {{ compare_model }}
-    where {{ date_column }} >= dateadd(day, -{{ lookback_days }}, current_date())
-      and {{ date_column }} < current_date()
+    where {{ compare_col }} >= dateadd(day, -{{ lookback_days }}, current_date())
+      and {{ compare_col }} < current_date()
 ),
 final as (
     select
