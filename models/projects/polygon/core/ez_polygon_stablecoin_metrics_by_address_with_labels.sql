@@ -8,6 +8,7 @@
         snowflake_warehouse="STABLECOIN_V2_LG_2",
         on_schema_change="append_new_columns",
         cluster_by=["date", "artemis_application_id"],
+        incremental_predicates = ["DBT_INTERNAL_DEST.date >= dateadd(day, -35, sysdate())"],
         tags=["ai_agent_enabled", "production"]
     )
 }}
