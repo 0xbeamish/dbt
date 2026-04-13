@@ -1,0 +1,174 @@
+version: 2
+
+models:
+
+  - name: raw_stable_blocks
+    description: "RAW layer for Stable blocks - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: STABLE
+    columns:
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in Wei (EIP-1559, as hex string)"
+      - name: block_timestamp
+        description: "Timestamp of the block"
+        tests:
+          - not_null:
+              name: raw_blocks_block_timestamp_not_null
+              where: "number != 0"
+      - name: difficulty
+        description: "Block difficulty value (as hex string)"
+      - name: extra_data
+        description: "Arbitrary data included by block producer"
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block (as hex string)"
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block (as hex string)"
+      - name: hash
+        description: "Unique 32-byte Keccak-256 hash of the block header"
+      - name: id
+        description: "Unique record identifier from Goldsky"
+      - name: logs_bloom
+        description: "2048-bit bloom filter containing all log addresses and topics from the block's transactions"
+      - name: miner
+        description: "Address that produced the block"
+      - name: nonce
+        description: "Block nonce value (as hex string)"
+      - name: number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis"
+        tests:
+          - not_null:
+              name: raw_blocks_number_not_null
+      - name: parent_hash
+        description: "Hash of the previous block"
+      - name: sha3_uncles
+        description: "Keccak-256 hash of uncle blocks list"
+      - name: size
+        description: "Block size in bytes (as hex string)"
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+      - name: total_difficulty
+        description: "Cumulative difficulty of the chain up to and including this block (as hex string)"
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+      - name: transaction_count
+        description: "Number of transactions included in the block"
+      - name: filename_snowpipe
+        description: "Snowpipe filename metadata"
+      - name: load_timestamp_utc_snowpipe
+        description: "Snowpipe load timestamp metadata"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+
+  - name: raw_stable_transactions
+    description: "RAW layer for Stable transactions - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: STABLE
+    columns:
+      - name: transaction_hash
+        description: "Unique transaction hash from blockchain"
+        tests:
+          - not_null:
+              name: raw_transactions_tx_hash_not_null
+      - name: nonce
+        description: "Transaction nonce (sender's transaction count)"
+      - name: block_hash
+        description: "Hash of the block containing this transaction"
+      - name: block_number
+        description: "Block number containing this transaction"
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: from_address
+        description: "Address that sent the transaction"
+      - name: to_address
+        description: "Destination address of the transaction"
+      - name: value
+        description: "Amount of native token transferred (in Wei, as hex string)"
+      - name: gas
+        description: "Gas limit set by the transaction sender"
+      - name: gas_price
+        description: "Gas price in Wei (as hex string)"
+      - name: input
+        description: "Transaction input data (hex encoded)"
+      - name: max_fee_per_gas
+        description: "Maximum fee per gas unit (EIP-1559)"
+      - name: max_priority_fee_per_gas
+        description: "Maximum priority fee per gas unit (EIP-1559)"
+      - name: transaction_type
+        description: "Transaction type (0=legacy, 1=access list, 2=dynamic fee)"
+      - name: block_timestamp
+        description: "Timestamp of the block containing this transaction"
+        tests:
+          - not_null:
+              name: raw_transactions_block_timestamp_not_null
+      - name: receipt_cumulative_gas_used
+        description: "Cumulative gas used up to this transaction in the block"
+      - name: receipt_gas_used
+        description: "Gas consumed by this transaction"
+      - name: receipt_contract_address
+        description: "Contract address created if this is a contract creation transaction"
+      - name: receipt_status
+        description: "Transaction execution status (1=success, 0=failure)"
+      - name: receipt_effective_gas_price
+        description: "Actual gas price paid for the transaction"
+      - name: receipt_l1_fee
+        description: "L1 data posting fee (L2 chains only)"
+      - name: receipt_l1_gas_used
+        description: "L1 gas used for data posting (L2 chains only)"
+      - name: receipt_l1_gas_price
+        description: "L1 gas price (L2 chains only)"
+      - name: receipt_l1_fee_scalar
+        description: "L1 fee scalar multiplier (L2 chains only)"
+      - name: receipt_l1_blob_base_fee
+        description: "L1 blob base fee (L2 chains only)"
+      - name: max_fee_per_blob_gas
+        description: "Maximum fee per blob gas (EIP-4844)"
+      - name: id
+        description: "Unique record identifier from Goldsky"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+
+  - name: raw_stable_events
+    description: "RAW layer for Stable events - extracted from Goldsky parquet source"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: STABLE
+    columns:
+      - name: block_hash
+        description: "Hash of the block containing this event"
+      - name: block_number
+        description: "Block number containing this event"
+      - name: block_timestamp
+        description: "Timestamp of the block containing this event"
+        tests:
+          - not_null:
+              name: raw_events_block_timestamp_not_null
+      - name: contract_address
+        description: "Smart contract address that emitted this event"
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+      - name: id
+        description: "Unique record identifier from Goldsky"
+      - name: log_index
+        description: "Position of the event within the block"
+      - name: topics
+        description: "Comma-separated list of indexed event parameters (topic hashes)"
+      - name: transaction_hash
+        description: "Unique transaction hash that emitted this event"
+        tests:
+          - not_null:
+              name: raw_events_tx_hash_not_null
+      - name: transaction_index
+        description: "Position of the transaction within the block"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"

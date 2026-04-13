@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: gold_stable_blocks
+    description: "Gold layer view for Stable blocks — production-grade column projection from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: STABLE
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+
+  - name: gold_stable_transactions
+    description: "Gold layer view for Stable transactions — production-grade column projection from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: STABLE
+    columns:
+      - name: transaction_hash
+
+  - name: gold_stable_events
+    description: "Gold layer view for Stable events — production-grade column projection from Silver"
+    config:
+      materialized: view
+      database: GOLD
+      schema: STABLE
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators"
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (normalized to lowercase)"

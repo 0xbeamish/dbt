@@ -540,6 +540,31 @@ models:
               +database: GOLD
               +schema: STORY
               +materialized: incremental
+        # Stable via Goldsky
+        stable:
+          +group: stable
+          +tags: ["stable"]
+          goldsky:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: STABLE
+              +materialized: incremental
+            bronze:
+              +tags: ["intermediate"]
+              +database: BRONZE
+              +schema: STABLE
+              +materialized: incremental
+            silver:
+              +tags: ["intermediate"]
+              +database: SILVER
+              +schema: STABLE
+              +materialized: incremental
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: STABLE
+              +materialized: incremental
         # Unichain via Goldsky
         unichain:
           +group: unichain

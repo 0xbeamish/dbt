@@ -1,0 +1,76 @@
+{% set lookback_days = get_lookback_days() %}
+
+{{ config(
+    alias="fact_events",
+    materialized="incremental",
+    unique_key="block_date",
+    incremental_strategy="delete+insert",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
+    snowflake_warehouse='NEXTGEN_STABLE_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STABLE_SMALL', 'NEXTGEN_STABLE_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
+    post_hook=["{{ set_clustering_key(['block_date']) }}"],
+    database="SILVER",
+    schema="STABLE",
+    group="stable"
+) }}
+
+with bronze_events as (
+    select * from {{ ref("bronze_stable_events") }}
+    where {{ build_date_cte_filter(
+        date_column='block_date',
+        lookback_days=lookback_days
+    ) }}
+),
+
+bronze_transactions as (
+    select * from {{ ref("bronze_stable_transactions") }}
+    where {{ build_date_cte_filter(
+        date_column='block_date',
+        lookback_days=lookback_days
+    ) }}
+),
+
+events_enriched as (
+    select
+        e.block_number,
+        e.block_timestamp,
+        e.block_date,
+        e.transaction_hash,
+        e.transaction_index,
+        e.event_index,
+        e.contract_address,
+        e.topics,
+        e.topic_0,
+        e.topic_1,
+        e.topic_2,
+        e.topic_3,
+        e.data,
+        e.event_removed,
+        t.origin_function_signature,
+        t.tx_succeeded,
+        e.topic_data,
+        lower(t.from_address) as tx_from_address,
+        lower(t.to_address) as tx_to_address,
+        e.source_unique_id,
+        e.additional_chain_metadata,
+        e.artemis_chain_id,
+        e.chain,
+        e.vm_type,
+        e.source_system,
+        e.ingested_at,
+        md5(concat_ws('|',
+            e.source_row_hash,
+            coalesce(lower(t.to_address), ''),
+            coalesce(lower(t.from_address), ''),
+            coalesce(t.origin_function_signature, ''),
+            coalesce(t.tx_succeeded::varchar, '')
+        )) as source_row_hash,
+        current_timestamp::timestamp_ntz as updated_at
+    from bronze_events e
+    left join bronze_transactions t
+        on e.transaction_hash = t.transaction_hash
+        and e.block_number = t.block_number
+)
+
+select * from events_enriched

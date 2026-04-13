@@ -45,7 +45,8 @@
     {'name': 'tempo',      'model_ref': 'gold_tempo',      'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'tron',       'model_ref': 'gold_tron',       'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'worldchain', 'model_ref': 'gold_worldchain', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
-    {'name': 'zksync',     'model_ref': 'gold_zksync',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']}
+    {'name': 'zksync',     'model_ref': 'gold_zksync',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
+    {'name': 'stable',    'model_ref': 'gold_stable',    'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']}
   ] %}
   {{ return(chains) }}
 {% endmacro %}

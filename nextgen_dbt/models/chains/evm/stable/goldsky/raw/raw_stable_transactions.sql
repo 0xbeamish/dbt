@@ -1,0 +1,56 @@
+{% set lookback_days = get_lookback_days() %}
+
+{{ config(
+    alias="fact_transactions",
+    materialized="incremental",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
+    snowflake_warehouse='NEXTGEN_STABLE_SMALL',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STABLE_SMALL', 'NEXTGEN_STABLE_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
+    database="RAW",
+    schema="STABLE",
+    group="stable"
+) }}
+
+with source_data as (
+    select
+        parquet_raw:transaction_hash::varchar(16777216) as transaction_hash,
+        parquet_raw:nonce::varchar(16777216) as nonce,
+        parquet_raw:block_hash::varchar(16777216) as block_hash,
+        parquet_raw:block_number::number(38,0) as block_number,
+        parquet_raw:transaction_index::number(38,0) as transaction_index,
+        parquet_raw:from_address::varchar(16777216) as from_address,
+        parquet_raw:to_address::varchar(16777216) as to_address,
+        parquet_raw:value::varchar(16777216) as value,
+        parquet_raw:gas::varchar(16777216) as gas,
+        parquet_raw:gas_price::varchar(16777216) as gas_price,
+        parquet_raw:input::varchar(16777216) as input,
+        parquet_raw:max_fee_per_gas::varchar(16777216) as max_fee_per_gas,
+        parquet_raw:max_priority_fee_per_gas::varchar(16777216) as max_priority_fee_per_gas,
+        parquet_raw:transaction_type::varchar(16777216) as transaction_type,
+        parquet_raw:block_timestamp::timestamp_ntz as block_timestamp,
+        parquet_raw:receipt_cumulative_gas_used::varchar(16777216) as receipt_cumulative_gas_used,
+        parquet_raw:receipt_gas_used::varchar(16777216) as receipt_gas_used,
+        parquet_raw:receipt_contract_address::varchar(16777216) as receipt_contract_address,
+        parquet_raw:receipt_status::varchar(16777216) as receipt_status,
+        parquet_raw:receipt_effective_gas_price::varchar(16777216) as receipt_effective_gas_price,
+        parquet_raw:receipt_l1_fee::varchar(16777216) as receipt_l1_fee,
+        parquet_raw:receipt_l1_gas_used::varchar(16777216) as receipt_l1_gas_used,
+        parquet_raw:receipt_l1_gas_price::varchar(16777216) as receipt_l1_gas_price,
+        parquet_raw:receipt_l1_fee_scalar::varchar(16777216) as receipt_l1_fee_scalar,
+        parquet_raw:receipt_l1_blob_base_fee::varchar(16777216) as receipt_l1_blob_base_fee,
+        parquet_raw:max_fee_per_blob_gas::varchar(16777216) as max_fee_per_blob_gas,
+        parquet_raw:id::varchar(16777216) as id,
+        current_timestamp::timestamp_ntz as ingested_at,
+        current_timestamp::timestamp_ntz as updated_at
+    from {{ source("PROD_LANDING", "raw_stable_transactions_parquet") }}
+)
+select *
+from source_data
+where {{ build_date_cte_filter(
+    date_column='block_timestamp',
+    lookback_days=lookback_days
+) }}
+qualify row_number() over (partition by transaction_hash order by block_timestamp desc) = 1

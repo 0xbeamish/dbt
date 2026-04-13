@@ -146,6 +146,10 @@ groups:
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz
+  - name: stable
+    owner:
+      name: Alex Weseley
+      email: alex.weseley@artemisanalytics.xyz
   - name: story
     owner:
       name: Chris
