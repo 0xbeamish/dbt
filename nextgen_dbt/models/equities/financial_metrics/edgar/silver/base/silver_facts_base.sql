@@ -15,8 +15,19 @@
     Silver base layer: SEC EDGAR XBRL Facts
 
     Enriches stg_facts with presentation context, fiscal period classification,
-    currency extraction, derivation_class, and dimension_key. All facts preserved
-    — no filters. Downstream derivation models (YTD, Q4) filter and operate on this base.
+    currency extraction, derivation_class, and dimension_key. Facts are INNER JOINed
+    to dim_fiscal_periods — exotic durations (1mo, 14mo) and facts from companies
+    without dim coverage are dropped. Downstream derivation models (YTD, Q4) filter
+    and operate on this base.
+
+    DURABILITY CAVEAT (incremental runs): the 3-day lookback on stg_facts.ingested_at
+    combined with the INNER JOIN to dim_fiscal_periods means facts whose CIK has no
+    dim coverage at ingest time are permanently dropped — they fall outside the
+    lookback window on subsequent runs and will not be retried. This can happen for
+    new filers or when DEI extraction for a filing is delayed relative to fact
+    extraction. Recovery requires --full-refresh. If dim_fiscal_periods is rebuilt
+    or a CIK's regime coverage is corrected, run with --full-refresh to backfill
+    previously-dropped facts.
 
     Carries preferred_label_role and statement_type from stg_presentation to
     support downstream display_value sign convention logic.
@@ -73,7 +84,7 @@ with_presentation as (
         f.form_type,
         f.filing_date,
         f.report_date,
-        f.fiscal_year_end,
+        f.fiscal_year_end as stg_fiscal_year_end,
         f.primary_document_url,
         f.concept,
         f.concept_name,
@@ -94,6 +105,13 @@ with_presentation as (
             else f.period_end_date
         end as period_end_date,
         f.period_instant,
+        {# -- Adjust day-1 instants back to previous month for fiscal matching.
+             E.g., 2024-01-01 → 2023-12-31 so it lands in the correct fiscal period. -- #}
+        case
+            when f.period_type = 'instant' and day(f.period_instant) = 1
+            then dateadd('day', -1, f.period_instant)
+            else f.period_instant
+        end as fiscal_ref_date,
         f.dimensions,
         f.context_ref,
         f.html_anchor_id,
@@ -120,113 +138,98 @@ with_presentation as (
         and f.concept = a.orphan_concept
 ),
 
-{# -- Fiscal period classification.
-     Derives fiscal_year, fiscal_quarter_number, fiscal_period from
-     period dates + fiscal_year_end. Duration periods use the corrected
-     period_end_date; instant periods use period_instant. -- #}
-with_fiscal as (
+dim as (
     select
-        *,
-
-        try_cast(left(fiscal_year_end, 2) as integer) as fy_end_month,
-
-        {# -- Duration in months for period classification (fuzzy ranges) -- #}
-        case
-            when period_type = 'duration'
-            then datediff('month', period_start_date, period_end_date)
-            else null
-        end as period_months,
-
-        {# -- Reference date for fiscal year assignment.
-              Duration: midpoint avoids exclusive-date and 52/53-week bleed.
-              Instant: day-1 adjustment if period_instant falls on 1st of month. -- #}
-        case
-            when period_type = 'duration'
-            then dateadd('day',
-                datediff('day', period_start_date, period_end_date) / 2,
-                period_start_date)
-            when day(period_instant) = 1
-            then dateadd('day', -1, period_instant)
-            else period_instant
-        end as fiscal_ref_date,
-
-        {# -- Reference month for fiscal quarter assignment.
-              Duration: month of midpoint (duplicated from fiscal_ref_date because
-              Snowflake cannot reference a sibling alias in the same SELECT).
-              Instant: day<=5 snaps to previous month for 52/53-week calendars. -- #}
-        case
-            when period_type = 'duration'
-            then month(dateadd('day',
-                datediff('day', period_start_date, period_end_date) / 2,
-                period_start_date))
-            when day(period_instant) <= 5
-            then month(dateadd('day', -day(period_instant), period_instant))
-            else month(period_instant)
-        end as quarter_ref_month
-
-    from with_presentation
+        cik,
+        period_start_date,
+        period_end_date,
+        fiscal_year,
+        fiscal_period,
+        fiscal_quarter_number,
+        fiscal_year_end,
+        period_months
+    from {{ ref('dim_fiscal_periods') }}
 ),
 
-with_periods as (
+{# -- Duration facts: join to dim on (cik, start year+month, end year+month).
+     The corrected period_end_date (XBRL exclusive → inclusive) is used.
+     Within a single FYE regime, start+end month uniquely identifies a period
+     (FY, Q1-Q4, YTD_Q2, YTD_Q3 all have distinct spans). Across regimes,
+     however, the same calendar months can map to different (fiscal_year,
+     fiscal_period) labels — dim_fiscal_periods keeps one row per regime
+     during FYE transitions. QUALIFY disambiguates by preferring the dim
+     row whose fiscal_year_end matches the filing's declared fiscal_year_end
+     (stg_fiscal_year_end), falling back to the most recent regime.
+     Facts with exotic durations (1mo, 14mo) that don't match any dim
+     period are dropped — they don't appear on financial statements. -- #}
+duration_with_fiscal as (
     select
-        *,
+        wp.*,
+        d.fiscal_year      as dim_fiscal_year,
+        d.fiscal_period     as dim_fiscal_period,
+        d.fiscal_quarter_number as dim_fiscal_quarter_number,
+        d.fiscal_year_end   as dim_fiscal_year_end,
+        d.period_months     as dim_period_months
+    from with_presentation wp
+    inner join dim d
+        on wp.cik = d.cik
+        and year(wp.period_start_date) = year(d.period_start_date)
+        and month(wp.period_start_date) = month(d.period_start_date)
+        and year(wp.period_end_date) = year(d.period_end_date)
+        and month(wp.period_end_date) = month(d.period_end_date)
+    where wp.period_type = 'duration'
+    qualify row_number() over (
+        partition by wp.accession_number, wp.concept, wp.context_ref, wp.role_uri
+        order by case when d.fiscal_year_end = wp.stg_fiscal_year_end then 0 else 1 end,
+                 d.fiscal_year desc
+    ) = 1
+),
 
-        {# -- Period class from duration months or instant date vs fiscal calendar.
-              Duration: classified by month span (form-type-agnostic).
-              Instant: classified by whether the date falls on a fiscal year-end
-              boundary. This is form-type-agnostic — a Dec 31 balance sheet is FY
-              whether it appears in a 10-K, 10-Q comparative, or S-1.
-              NULL fallback: if fy_end_month is NULL (no DEI or metadata FYE),
-              fall back to form_type heuristic to avoid misclassifying all instants as Q.
-              The point_in_time Q4 derivation copies FY → Q4 downstream. -- #}
-        case
-            when period_type = 'duration' then
-                case
-                    when period_months between 11 and 13 then 'FY'
-                    when period_months between 2 and 4 then 'Q'
-                    when period_months between 5 and 7 then 'YTD_Q2'
-                    when period_months between 8 and 10 then 'YTD_Q3'
-                    else 'OTHER'
-                end
-            when period_type = 'instant' then
-                case
-                    when quarter_ref_month = fy_end_month then 'FY'
-                    when fy_end_month is null
-                        and form_type in ('10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A') then 'FY'
-                    else 'Q'
-                end
-            else 'OTHER'
-        end as period_class,
+{# -- Instant facts: join to dim on (cik, year+month of adjusted instant date).
+     fiscal_ref_date adjusts day-1 instants back to previous month.
+     Exclude YTD periods (instants are never YTD).
+     Prefer FY over Q4 when both match (same end date) — Q4 for
+     point_in_time is derived downstream by silver_derived_q4. -- #}
+instant_with_fiscal as (
+    select
+        wp.*,
+        d.fiscal_year      as dim_fiscal_year,
+        d.fiscal_period     as dim_fiscal_period,
+        d.fiscal_quarter_number as dim_fiscal_quarter_number,
+        d.fiscal_year_end   as dim_fiscal_year_end,
+        d.period_months     as dim_period_months
+    from with_presentation wp
+    inner join dim d
+        on wp.cik = d.cik
+        and year(wp.fiscal_ref_date) = year(d.period_end_date)
+        and month(wp.fiscal_ref_date) = month(d.period_end_date)
+    where wp.period_type = 'instant'
+      and d.fiscal_period not like 'YTD%'
+    qualify row_number() over (
+        partition by wp.accession_number, wp.concept, wp.context_ref, wp.role_uri
+        order by case when d.fiscal_period = 'FY' then 0 else 1 end,
+                 case when d.fiscal_year_end = wp.stg_fiscal_year_end then 0 else 1 end,
+                 d.fiscal_year desc
+    ) = 1
+),
 
-        {# -- Fiscal year: if ref date month is past FY-end month, belongs to next FY -- #}
-        case
-            when fy_end_month is null then year(fiscal_ref_date)
-            when month(fiscal_ref_date) <= fy_end_month then year(fiscal_ref_date)
-            else year(fiscal_ref_date) + 1
-        end as fiscal_year,
-
-        {# -- Fiscal quarter number within fiscal year -- #}
-        case
-            when fy_end_month is null then ceil(quarter_ref_month / 3.0)
-            else floor(
-                mod(quarter_ref_month - fy_end_month - 1 + 12, 12) / 3
-            ) + 1
-        end as fiscal_quarter_number
-
-    from with_fiscal
+{# -- Union duration and instant facts with fiscal classification from dim -- #}
+with_fiscal as (
+    select * from duration_with_fiscal
+    union all
+    select * from instant_with_fiscal
 ),
 
 classified as (
     select
         *,
 
-        {# -- Full fiscal period string -- #}
-        case
-            when period_class = 'FY' then 'FY'
-            when period_class = 'Q' then 'Q' || cast(fiscal_quarter_number as varchar)
-            when period_class in ('YTD_Q2', 'YTD_Q3') then period_class
-            else 'OTHER'
-        end as fiscal_period,
+        {# -- Fiscal fields from dim -- #}
+        dim_fiscal_year as fiscal_year,
+        dim_fiscal_quarter_number as fiscal_quarter_number,
+        dim_fiscal_period as fiscal_period,
+        dim_fiscal_year_end as fiscal_year_end,
+        dim_period_months as period_months,
 
         {# -- Currency from unit_ref -- #}
         case
@@ -262,8 +265,7 @@ classified as (
             else null
         end as derivation_class,
 
-        {# -- Dimension key: stable hash of dimensional attributes for cross-filing matching.
-              Computed here so downstream models (dedup, stability, derivation) can use it. -- #}
+        {# -- Dimension key: stable hash of dimensional attributes for cross-filing matching -- #}
         case
             when dimensions is null or array_size(dimensions) = 0
             then 'undimensioned'
@@ -272,7 +274,7 @@ classified as (
             ), '|'))
         end as dimension_key
 
-    from with_periods
+    from with_fiscal
 ),
 
 final as (
