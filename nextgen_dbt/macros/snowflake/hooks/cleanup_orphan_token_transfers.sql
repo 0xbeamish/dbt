@@ -41,6 +41,11 @@
 
 {% macro cleanup_orphan_token_transfers(consumer_model, processed_chains=[]) %}
 
+{#- Orphan cleanup is gated behind enable_event_detection. Orphans arise from dim
+    reclassifications, which are only acted on during detection runs. When detection
+    is off, orphan cleanup is skipped to stay consistent with the frozen watermark. -#}
+{%- if var('enable_event_detection', false) -%}
+
 EXECUTE IMMEDIATE $$
 DECLARE
     recency_ts TIMESTAMP_NTZ;
@@ -84,5 +89,11 @@ BEGIN
     {%- endif %};
 END;
 $$
+
+{%- else -%}
+
+SELECT 'orphan_cleanup_skipped — enable_event_detection is false' as status
+
+{%- endif -%}
 
 {% endmacro %}

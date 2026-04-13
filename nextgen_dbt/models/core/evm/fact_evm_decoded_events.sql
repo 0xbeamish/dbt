@@ -49,17 +49,86 @@
 {% set only_run_chains = var('only_run_chains', []) %}
 
 {# --- Phase 1b: Detection (execute-time only) --- #}
-{# Runs BEFORE config block so detected (topic_zero, itc) pairs flow to both
-   pred filter and CTE filter. Unlike token_transfers, decoded_events detects
-   ALL changed events regardless of category — no event_category filter. #}
+{# Two detection systems, both gated by dbt vars:
+
+   1. CHAIN DETECTION (enable_chain_detection, default: true)
+      Finds chains in upstream that aren't yet in this table, appends them to
+      fully_backfill_chains.
+
+      PARSE vs EXECUTE TIMING — this is critical for understanding filter behavior:
+
+        Source of fully_backfill_chains    | Resolved at | CTE filter? | Pred filter?
+        ----------------------------------|-------------|-------------|-------------
+        --vars '{"fully_backfill_chains":  | PARSE time  | YES         | YES
+          ["ethereum"]}'  (manual)        |             |             |
+        Phase 1b detection (append)        | EXECUTE time| YES         | NO
+
+      WHY: dbt renders the file twice. On the parse pass, config() extracts
+      incremental_predicates (the pred filter). On the run pass, config() is a
+      no-op — the pred filter is already locked. Phase 1b detection runs during
+      the run pass, so its appended chains are invisible to the pred filter.
+
+      Manual --vars resolve at parse time, so they DO reach the pred filter.
+      This is how fully_backfill_chains enables full delete+replace of an existing
+      chain — the pred filter generates OR chain IN ('ethereum'), matching all rows.
+
+      WHY DETECTED CHAINS ARE SAFE WITHOUT PRED FILTER: New chains have zero
+      existing rows in the target table. dbt's DELETE is scoped by
+      WHERE (unique_key) IN (staging) — no matching rows means no deletes.
+      The INSERT adds all new rows unconditionally.
+
+      DO NOT use the Phase 1b append pattern for anything that needs to delete
+      existing rows. If a future use case requires deleting+replacing data for
+      detected chains, it would need a bridge table like events.
+
+   2. EVENT DETECTION (enable_event_detection, default: false)
+      Watermark-based dim-change detection that finds new/changed ABI signatures
+      and backfills historical data. Uses the bridge temp table pattern to reach
+      both CTE filter (source SELECT) and pred filter (target DELETE). The bridge
+      subquery is a static SQL string evaluated by Snowflake at DELETE time,
+      bypassing the parse-time lockout.  #}
 {% set detected_event_topics = [] %}
+{% set detected_new_chains = [] %}
+{% set enable_event_detection = var('enable_event_detection', false) %}
+{% set enable_chain_detection = var('enable_chain_detection', true) %}
 {% if is_incremental() and needs_model_build() %}
+
+  {# Set detection warehouse once for all detection queries #}
+  {% if enable_chain_detection or enable_event_detection %}
+    {{ set_detection_warehouse('NEXTGEN_EVM_XL') }}
+  {% endif %}
+
+  {# --- Chain detection: auto-detect new chains in upstream --- #}
+  {% if enable_chain_detection %}
+    {%- set existing_chains_query -%}
+        SELECT DISTINCT chain FROM {{ this }}
+    {%- endset -%}
+    {%- set existing_chains = run_query(existing_chains_query).columns[0].values() -%}
+
+    {%- set source_chains_query -%}
+        SELECT DISTINCT chain FROM {{ ref('fact_evm_events') }}
+        WHERE block_date >= DATEADD(day, -{{ lookback_days }}, SYSDATE()::date)
+        {%- if only_run_chains | length > 0 %}
+        AND chain IN ({{ "'" ~ (only_run_chains | map('lower') | list | join("', '")) ~ "'" }})
+        {%- endif %}
+    {%- endset -%}
+    {%- set source_chains = run_query(source_chains_query).columns[0].values() -%}
+
+    {%- for chain_name in source_chains -%}
+        {%- if chain_name not in existing_chains -%}
+            {%- do detected_new_chains.append(chain_name) -%}
+            {%- do fully_backfill_chains.append(chain_name) -%}
+        {%- endif -%}
+    {%- endfor -%}
+  {% endif %}
+
+  {# --- Event detection: watermark-based dim-change detection --- #}
+  {% if enable_event_detection %}
     {%- set recency_relation = adapter.get_relation(
         database='CORE', schema='REGISTRY', identifier='metadata_recency'
     ) -%}
 
     {%- if recency_relation is not none -%}
-        {{ set_detection_warehouse('NEXTGEN_EVM_XL') }}
 
         {#- Check for missing recency rows (chains without rows get epoch watermark → detect all events) -#}
         {%- if only_run_chains | length > 0 -%}
@@ -158,38 +227,56 @@
             {%- endif -%}
         {%- endif -%}
     {%- endif -%}
+  {% endif %}
 
-    {# --- Phase 1c: Detection logging --- #}
-    {{ log("", info=true) }}
-    {{ log("============================================================", info=true) }}
-    {{ log("DECODED EVENTS: Model-Level Detection", info=true) }}
-    {{ log("============================================================", info=true) }}
-    {%- if only_run_chains | length > 0 %}
-    {{ log("  ONLY RUN CHAINS: " ~ only_run_chains | join(", "), info=true) }}
-    {%- endif %}
-    {%- if detection_skipped_reason == 'dim_rebuild' %}
-    {{ log("  ⚠ DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " dim rows (" ~ (detected_count * 100 / total_dim_count) | round(0) ~ "%) changed — dim rebuild detected.", info=true) }}
-    {{ log("    Timestamps: " ~ distinct_ts_count ~ " distinct. Proceeding with lookback-only. Post-hook will advance watermarks.", info=true) }}
-    {%- elif detection_skipped_reason == 'too_many' %}
-    {{ log("  ⚠ DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " events detected (safety cap: 10,000). Falling back to lookback-only.", info=true) }}
-    {{ log("    For historical backfill, use fully_backfill_events.", info=true) }}
-    {%- elif detected_event_topics | length > 0 %}
-    {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " (topic_zero, itc) pairs since " ~ synced_through, info=true) }}
-    {%- else %}
-    {{ log("  Detected events: None (synced through: " ~ synced_through ~ ")", info=true) }}
-    {%- endif %}
-    {%- if fully_backfill_chains | length > 0 %}
-    {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
-    {%- endif %}
-    {%- if fully_backfill_events | length > 0 %}
-    {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " event identifier(s)", info=true) }}
-    {%- endif %}
-    {{ log("============================================================", info=true) }}
-    {{ log("", info=true) }}
+  {# --- Phase 1c: Detection logging (unified for both chain and event detection) --- #}
+  {{ log("", info=true) }}
+  {{ log("============================================================", info=true) }}
+  {{ log("DECODED EVENTS: Detection Summary", info=true) }}
+  {{ log("============================================================", info=true) }}
+  {%- if only_run_chains | length > 0 %}
+  {{ log("  ONLY RUN CHAINS: " ~ only_run_chains | join(", "), info=true) }}
+  {%- endif %}
+  {# Chain detection results #}
+  {%- if enable_chain_detection %}
+  {%- if detected_new_chains | length > 0 %}
+  {{ log("  NEW CHAINS DETECTED: " ~ detected_new_chains | join(", "), info=true) }}
+  {%- else %}
+  {{ log("  Chain detection: No new chains", info=true) }}
+  {%- endif %}
+  {%- else %}
+  {{ log("  Chain detection: DISABLED", info=true) }}
+  {%- endif %}
+  {# Event detection results #}
+  {%- if enable_event_detection %}
+  {%- if detection_skipped_reason == 'dim_rebuild' %}
+  {{ log("  ⚠ EVENT DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " dim rows (" ~ (detected_count * 100 / total_dim_count) | round(0) ~ "%) changed — dim rebuild detected.", info=true) }}
+  {{ log("    Timestamps: " ~ distinct_ts_count ~ " distinct. Proceeding with lookback-only. Post-hook will advance watermarks.", info=true) }}
+  {%- elif detection_skipped_reason == 'too_many' %}
+  {{ log("  ⚠ EVENT DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " events detected (safety cap: 10,000). Falling back to lookback-only.", info=true) }}
+  {{ log("    For historical backfill, use fully_backfill_events.", info=true) }}
+  {%- elif detected_event_topics | length > 0 %}
+  {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " (topic_zero, itc) pairs since " ~ synced_through, info=true) }}
+  {%- else %}
+  {{ log("  Event detection: None (synced through: " ~ synced_through ~ ")", info=true) }}
+  {%- endif %}
+  {%- else %}
+  {{ log("  Event detection: DISABLED (watermarks frozen for existing chains)", info=true) }}
+  {%- endif %}
+  {%- if fully_backfill_chains | length > 0 %}
+  {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
+  {%- endif %}
+  {%- if fully_backfill_events | length > 0 %}
+  {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " event identifier(s)", info=true) }}
+  {%- endif %}
+  {{ log("============================================================", info=true) }}
+  {{ log("", info=true) }}
 
     {# Bridge: materialize backfill events into temp table for CTE + pred filter alignment.
        Both filters reference this table via SQL subquery — single source of truth.
-       See create_detected_events_bridge.sql for why this exists. #}
+       See create_detected_events_bridge.sql for why this exists.
+       When detection is disabled, detected_event_topics=[] so only manual
+       fully_backfill_events flow through. #}
     {{ create_detected_events_bridge('_de_detected_events', fully_backfill_events, detected_event_topics) }}
 {% endif %}
 
@@ -252,7 +339,6 @@ with existing_decoded as (
         where
             {{ build_chain_event_date_cte_filter(
                 lookback_days, fully_backfill_chains,
-                detect_new_chains=false, detect_new_events=false,
                 only_run_chains=only_run_chains,
                 detected_events_table='_de_detected_events'
             ) }}
@@ -315,7 +401,6 @@ events_with_dim as (
        for grain-correct event filtering. #}
     where {{ build_chain_event_date_cte_filter(
         lookback_days, fully_backfill_chains,
-        detect_new_chains=true, detect_new_events=false,
         only_run_chains=only_run_chains,
         itc_expression='array_size(topics) - 1',
         detected_events_table='_de_detected_events'

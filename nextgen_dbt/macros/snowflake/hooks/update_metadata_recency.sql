@@ -5,6 +5,11 @@
     Sets synced_through_ts to the current max(effective_start_ts) from the dimension.
     This ensures the next run can detect any dimension entries added after this point.
 
+    Detection gate: When enable_event_detection is false (default), only new/epoch chains
+    (synced_through_ts = '1970-01-01') have their watermarks advanced. Existing chains'
+    watermarks stay frozen so pending dim changes accumulate until a detection run.
+    This prevents silently skipping dim changes that haven't been processed yet.
+
     Chain-level updates: When processed_chains is non-empty, only updates rows for
     those chains. When empty, updates all rows for the (dimension, consumer) pair.
 
@@ -21,6 +26,8 @@
     EXECUTE IMMEDIATE blocks where {{ ref() }} does not resolve.
     These FQNs match the database/schema config in dbt_project.yml.
 -#}
+
+{%- set enable_event_detection = var('enable_event_detection', false) -%}
 
 EXECUTE IMMEDIATE $$
 DECLARE
@@ -43,7 +50,13 @@ BEGIN
           AND consumer_model = '{{ consumer_model }}'
           {%- if processed_chains | length > 0 %}
           AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
-          {%- endif %};
+          {%- endif %}
+          AND (
+            synced_through_ts = '1970-01-01'::TIMESTAMP_NTZ  {# Always advance new/epoch chains #}
+            {%- if enable_event_detection %}
+            OR TRUE  {# Advance all chains when event detection is active #}
+            {%- endif %}
+          );
     END IF;
 END;
 $$

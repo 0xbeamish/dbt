@@ -1059,6 +1059,15 @@ vars:
   # NOTE: lookback_days default is handled by get_lookback_days() macro (default: 3 days)
   # Override with: --vars '{"lookback_days": 5}'
   # Full refresh (all data): --full-refresh (macro returns none, filters become 1=1)
+  # Event detection gate: When false (default), automatic dim-change detection and backfills
+  # are skipped — only the lookback window and manual fully_backfill_* vars are active.
+  # Watermarks for existing chains stay frozen. New/epoch chains always advance.
+  # Enable with: --vars '{"enable_event_detection": true}'
+  enable_event_detection: false
+  # Chain detection gate: When true (default), new chains appearing in the upstream source
+  # but not yet in the target table are auto-detected and added to fully_backfill_chains.
+  # Disable with: --vars '{"enable_chain_detection": false}'
+  enable_chain_detection: true
   # Backfill chains: List of chain names to force full reprocessing (e.g., ["ethereum", "kaia"])
   fully_backfill_chains: []
   # Only run chains: When non-empty, restricts unified EVM runs to ONLY these chains.

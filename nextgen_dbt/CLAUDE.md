@@ -49,9 +49,39 @@ Two levels of chain control:
 
 ## Detection System
 
-Both `decoded_events` and `token_transfers` have self-healing detection that automatically identifies and backfills new/changed dimension entries.
+Both `decoded_events` and `token_transfers` have detection that identifies and backfills new/changed dimension entries.
 
-### How It Works
+### Detection Gates
+
+Two dbt vars control detection in Phase 1b of each model:
+
+| Var | Default | Controls |
+|-----|---------|----------|
+| `enable_chain_detection` | `true` | Auto-detects new chains in upstream source, appends to `fully_backfill_chains` |
+| `enable_event_detection` | `false` | Watermark-based dim-change detection, backfills, watermark advancement, orphan cleanup |
+
+```bash
+# Normal run — chain detection on, event detection off (default)
+dbt run -s fact_evm_decoded_events fact_evm_token_transfers
+
+# Enable event detection for a scheduled backfill run
+dbt run -s fact_evm_decoded_events fact_evm_token_transfers \
+  --vars '{"enable_event_detection": true}'
+```
+
+All detection logic lives in the model's Phase 1b execute block. CTE filter macros are pure SQL generators with no `run_query()` calls.
+
+| Behavior | Default (`chain=true`, `event=false`) | Event detection enabled |
+|----------|---------------------------------------|------------------------|
+| Lookback window (3-day) | Runs normally | Runs normally |
+| `fully_backfill_*` vars | Work normally | Work normally |
+| New chain detection | Runs | Runs |
+| Dim change detection | SKIPPED | Runs |
+| Watermark (existing chains) | FROZEN | Advances |
+| Watermark (new/epoch chains) | Advances (always) | Advances |
+| Orphan cleanup (TT) | SKIPPED | Runs |
+
+### How Detection Works (when enabled)
 
 1. **Metadata recency tracking** (`CORE.REGISTRY.metadata_recency`): Each consumer model has per-chain watermarks (`synced_through_ts`) tracking the latest dim `effective_start_ts` it has processed.
 
@@ -72,10 +102,12 @@ Both `decoded_events` and `token_transfers` have self-healing detection that aut
 
 ### New Chain Handling
 
-New chains (epoch watermark) are handled separately:
+New chains are detected in Phase 1b and appended to `fully_backfill_chains`:
 - **Event detection skipped** for epoch chains (would detect ALL events, hitting Snowflake's 200K IN clause limit)
-- **New-chain detection** (CTE filter's `detect_new_chains=true`) compares source vs target chains via target inspection
+- **Chain detection** (Phase 1b, gated by `enable_chain_detection`) compares source vs target chains
 - The `only_run_chains` AND clause ensures only enabled chains are processed
+
+**Important timing detail:** Detected chains reach the CTE filter (source SELECT) but NOT the pred filter (target DELETE), because `incremental_predicates` is locked at parse time before detection runs. This is safe because new chains have zero existing rows to delete — see `models/core/evm/CLAUDE.md` "Parse-Time vs Execute-Time" for the full analysis.
 
 ### Dim Rebuild Protection
 
@@ -114,6 +146,8 @@ All passed via `--vars '{...}'`:
 
 | Variable | Default | Effect |
 |----------|---------|--------|
+| `enable_chain_detection` | `true` | Auto-detect new chains in upstream and append to fully_backfill_chains. |
+| `enable_event_detection` | `false` | Gate automatic dim-change detection + backfills. When false, only lookback + manual vars. |
 | `only_run_chains` | `[]` (use config macro) | Restrict to specific chains |
 | `fully_backfill_chains` | `[]` | Force full reprocessing for named chains |
 | `fully_backfill_events` | `[]` | Force full reprocessing for specific (topic_zero, itc) pairs: `[{"topic_zero": "0x...", "itc": 2}]` |

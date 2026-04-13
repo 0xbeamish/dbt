@@ -46,15 +46,66 @@
 {% set only_run_chains = var('only_run_chains', []) %}
 
 {# --- Phase 1b: Detection (execute-time only) --- #}
+{# Two detection systems, both gated by dbt vars.
+   See fact_evm_decoded_events.sql Phase 1b for the full parse vs execute timing
+   analysis, including the table showing what reaches the pred filter and why.
+
+   1. CHAIN DETECTION (enable_chain_detection, default: true)
+      Finds chains in upstream fact_evm_decoded_events that aren't yet in this
+      table, appends them to fully_backfill_chains.
+      - Manual --vars fully_backfill_chains → parse time → reaches BOTH filters
+      - Phase 1b detected chains → execute time → CTE filter ONLY (pred locked)
+      Safe because new chains have zero existing rows to delete.
+
+   2. EVENT DETECTION (enable_event_detection, default: false)
+      Watermark-based dim-change detection for token_transfer ABI signatures.
+      Uses bridge temp table to reach both CTE and pred filters (bypasses
+      the parse-time lockout via SQL subquery evaluated by Snowflake).
+      Also handles orphan detection for events reclassified away from
+      token_transfer (cleanup via post-hook DELETE). #}
 {% set detected_event_topics = [] %}
+{% set detected_new_chains = [] %}
 {% set orphan_events = [] %}
+{% set enable_event_detection = var('enable_event_detection', false) %}
+{% set enable_chain_detection = var('enable_chain_detection', true) %}
 {% if is_incremental() and needs_model_build() %}
+
+  {# Set detection warehouse once for all detection queries #}
+  {% if enable_chain_detection or enable_event_detection %}
+    {{ set_detection_warehouse('NEXTGEN_EVM_LARGE') }}
+  {% endif %}
+
+  {# --- Chain detection: auto-detect new chains in upstream --- #}
+  {% if enable_chain_detection %}
+    {%- set existing_chains_query -%}
+        SELECT DISTINCT chain FROM {{ this }}
+    {%- endset -%}
+    {%- set existing_chains = run_query(existing_chains_query).columns[0].values() -%}
+
+    {%- set source_chains_query -%}
+        SELECT DISTINCT chain FROM {{ ref('fact_evm_decoded_events') }}
+        WHERE block_date >= DATEADD(day, -{{ lookback_days }}, SYSDATE()::date)
+        {%- if only_run_chains | length > 0 %}
+        AND chain IN ({{ "'" ~ (only_run_chains | map('lower') | list | join("', '")) ~ "'" }})
+        {%- endif %}
+    {%- endset -%}
+    {%- set source_chains = run_query(source_chains_query).columns[0].values() -%}
+
+    {%- for chain_name in source_chains -%}
+        {%- if chain_name not in existing_chains -%}
+            {%- do detected_new_chains.append(chain_name) -%}
+            {%- do fully_backfill_chains.append(chain_name) -%}
+        {%- endif -%}
+    {%- endfor -%}
+  {% endif %}
+
+  {# --- Event detection: watermark-based dim-change detection --- #}
+  {% if enable_event_detection %}
     {%- set recency_relation = adapter.get_relation(
         database='CORE', schema='REGISTRY', identifier='metadata_recency'
     ) -%}
 
     {%- if recency_relation is not none -%}
-        {{ set_detection_warehouse('NEXTGEN_EVM_LARGE') }}
 
         {%- if only_run_chains | length > 0 -%}
             {%- set missing_check_query -%}
@@ -163,43 +214,62 @@
             {%- set orphan_events = [] -%}
         {%- endif -%}
     {%- endif -%}
+  {% endif %}
 
-    {{ log("", info=true) }}
-    {{ log("============================================================", info=true) }}
-    {{ log("TOKEN TRANSFERS: Model-Level Detection", info=true) }}
-    {{ log("============================================================", info=true) }}
-    {%- if only_run_chains | length > 0 %}
-    {{ log("  ONLY RUN CHAINS: " ~ only_run_chains | join(", "), info=true) }}
-    {%- endif %}
-    {%- if detection_skipped_reason == 'dim_rebuild' %}
-    {{ log("  ⚠ DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " dim rows (" ~ (detected_count * 100 / total_dim_count) | round(0) ~ "%) changed — dim rebuild detected.", info=true) }}
-    {{ log("    Timestamps: " ~ distinct_ts_count ~ " distinct. Proceeding with lookback-only. Post-hook will advance watermarks.", info=true) }}
-    {%- elif detection_skipped_reason == 'too_many' %}
-    {{ log("  ⚠ DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " events detected (safety cap: 10,000). Falling back to lookback-only.", info=true) }}
-    {{ log("    For historical backfill, use fully_backfill_events.", info=true) }}
-    {%- elif detected_event_topics | length > 0 %}
-    {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " (topic_zero, itc) pairs since " ~ synced_through, info=true) }}
-    {%- else %}
-    {{ log("  Detected events: None (synced through: " ~ synced_through ~ ")", info=true) }}
-    {%- endif %}
-    {%- if orphan_events | length > 0 %}
-    {{ log("  ORPHAN CLEANUP: " ~ orphan_events | length ~ " artemis_event_id(s) reclassified away from token_transfer", info=true) }}
-    {%- endif %}
-    {%- if fully_backfill_chains | length > 0 %}
-    {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
-    {%- endif %}
-    {%- if fully_backfill_events | length > 0 %}
-    {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " event identifier(s)", info=true) }}
-    {%- endif %}
-    {%- if fully_backfill_contracts | length > 0 %}
-    {{ log("  BACKFILL CONTRACTS: " ~ fully_backfill_contracts | length ~ " contract_addresses", info=true) }}
-    {%- endif %}
-    {{ log("============================================================", info=true) }}
-    {{ log("", info=true) }}
+  {# --- Phase 1c: Detection logging (unified for both chain and event detection) --- #}
+  {{ log("", info=true) }}
+  {{ log("============================================================", info=true) }}
+  {{ log("TOKEN TRANSFERS: Detection Summary", info=true) }}
+  {{ log("============================================================", info=true) }}
+  {%- if only_run_chains | length > 0 %}
+  {{ log("  ONLY RUN CHAINS: " ~ only_run_chains | join(", "), info=true) }}
+  {%- endif %}
+  {# Chain detection results #}
+  {%- if enable_chain_detection %}
+  {%- if detected_new_chains | length > 0 %}
+  {{ log("  NEW CHAINS DETECTED: " ~ detected_new_chains | join(", "), info=true) }}
+  {%- else %}
+  {{ log("  Chain detection: No new chains", info=true) }}
+  {%- endif %}
+  {%- else %}
+  {{ log("  Chain detection: DISABLED", info=true) }}
+  {%- endif %}
+  {# Event detection results #}
+  {%- if enable_event_detection %}
+  {%- if detection_skipped_reason == 'dim_rebuild' %}
+  {{ log("  ⚠ EVENT DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " dim rows (" ~ (detected_count * 100 / total_dim_count) | round(0) ~ "%) changed — dim rebuild detected.", info=true) }}
+  {{ log("    Timestamps: " ~ distinct_ts_count ~ " distinct. Proceeding with lookback-only. Post-hook will advance watermarks.", info=true) }}
+  {%- elif detection_skipped_reason == 'too_many' %}
+  {{ log("  ⚠ EVENT DETECTION SKIPPED: " ~ detected_count ~ "/" ~ total_dim_count ~ " events detected (safety cap: 10,000). Falling back to lookback-only.", info=true) }}
+  {{ log("    For historical backfill, use fully_backfill_events.", info=true) }}
+  {%- elif detected_event_topics | length > 0 %}
+  {{ log("  DETECTED EVENTS: " ~ detected_event_topics | length ~ " (topic_zero, itc) pairs since " ~ synced_through, info=true) }}
+  {%- else %}
+  {{ log("  Event detection: None (synced through: " ~ synced_through ~ ")", info=true) }}
+  {%- endif %}
+  {%- if orphan_events | length > 0 %}
+  {{ log("  ORPHAN CLEANUP: " ~ orphan_events | length ~ " artemis_event_id(s) reclassified away from token_transfer", info=true) }}
+  {%- endif %}
+  {%- else %}
+  {{ log("  Event detection: DISABLED (watermarks frozen, orphan cleanup skipped)", info=true) }}
+  {%- endif %}
+  {%- if fully_backfill_chains | length > 0 %}
+  {{ log("  BACKFILL CHAINS: " ~ fully_backfill_chains | join(", "), info=true) }}
+  {%- endif %}
+  {%- if fully_backfill_events | length > 0 %}
+  {{ log("  BACKFILL EVENTS: " ~ fully_backfill_events | length ~ " event identifier(s)", info=true) }}
+  {%- endif %}
+  {%- if fully_backfill_contracts | length > 0 %}
+  {{ log("  BACKFILL CONTRACTS: " ~ fully_backfill_contracts | length ~ " contract_addresses", info=true) }}
+  {%- endif %}
+  {{ log("============================================================", info=true) }}
+  {{ log("", info=true) }}
 
     {# Bridge: materialize backfill events into temp table for CTE + pred filter alignment.
        Both filters reference this table via SQL subquery — single source of truth.
-       See create_detected_events_bridge.sql for why this exists. #}
+       See create_detected_events_bridge.sql for why this exists.
+       When detection is disabled, detected_event_topics=[] so only manual
+       fully_backfill_events flow through. #}
     {{ create_detected_events_bridge('_tt_detected_events', fully_backfill_events, detected_event_topics) }}
 {% endif %}
 
@@ -285,7 +355,7 @@ with token_transfers_raw as (
         and ed.is_current = true
     where ed.event_category = 'token_transfer'
         and de.decoded_log_status = true
-        and {{ build_chain_contract_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_contracts=fully_backfill_contracts, detect_new_chains=true, detect_new_events=false, only_run_chains=only_run_chains, detected_events_table='_tt_detected_events', table_alias='de') }}
+        and {{ build_chain_contract_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_contracts=fully_backfill_contracts, only_run_chains=only_run_chains, detected_events_table='_tt_detected_events', table_alias='de') }}
 ),
 
 standardized_transfers as (

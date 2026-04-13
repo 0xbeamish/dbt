@@ -21,6 +21,9 @@ PHASE 1 — JINJA RENDERING (Snowflake queries via run_query)
 │      Set lookback_days, fully_backfill_*, only_run_chains from vars
 │
 ├─ 1b. Detection block (inside {% if is_incremental() and needs_model_build() %})
+│      ├─ GATED by enable_event_detection var (default: false)
+│      │  When false: skips all detection queries, logs "Detection DISABLED",
+│      │  bridge table created empty (only manual fully_backfill_* flow through)
 │      ├─ USE WAREHOUSE (set_detection_warehouse)
 │      ├─ Missing chain check (only if only_run_chains set)
 │      ├─ Watermark lookup: MIN(synced_through_ts) from metadata_recency
@@ -55,6 +58,7 @@ PHASE 3 — MODEL EXECUTION (inside BEGIN/COMMIT transaction)
 PHASE 4 — POST-HOOKS (sequential, outside transaction)
 │
 ├─ 4a. cleanup_orphan_token_transfers (EXECUTE IMMEDIATE)
+│      ├─ GATED by enable_event_detection (skipped when false — emits SELECT no-op)
 │      ├─ Own watermark lookup (cannot read Phase 1b variables)
 │      ├─ DELETE WHERE artemis_event_id IN (reclassified) AND chain IN (...)
 │      └─ No-op when subquery returns empty set (<1s)
@@ -63,8 +67,9 @@ PHASE 4 — POST-HOOKS (sequential, outside transaction)
 │      ALTER TABLE CLUSTER BY (artemis_chain_id, block_date)
 │
 └─ 4c. update_metadata_recency (EXECUTE IMMEDIATE)
-       UPDATE synced_through_ts = MAX(effective_start_ts) from dim
-       Watermark advances — next run detects only newer changes
+       ├─ CONDITIONAL: When enable_event_detection=false, only updates epoch chains
+       │  (synced_through_ts = '1970-01-01'). Existing chains' watermarks frozen.
+       └─ When enable_event_detection=true, updates all chains as before
 ```
 
 ### Warehouse assignment: two mechanisms, two timing windows
@@ -180,9 +185,55 @@ A normal incremental run produces this query chain:
 - In steady state: orphan count = 0, DELETE should not appear as a child query
 - If DELETE fires with `rows_produced = NULL` (0 rows), investigate — likely a `>=` vs `>` boundary issue
 
+## Parse-Time vs Execute-Time: What Is Available Where
+
+**This is the most important timing concept in this codebase.** Getting it wrong causes silent data corruption (duplicates or missed deletes). Every detection pattern must be designed around this constraint.
+
+### dbt's two rendering passes
+
+dbt renders each model file **twice**:
+
+| Pass | `execute` | `config()` | `is_incremental()` | `run_query()` | Jinja vars |
+|------|-----------|------------|---------------------|---------------|------------|
+| **Parse** (1st) | `False` | Extracts config into manifest | `False` | Skipped | Only `var()` defaults + `--vars` |
+| **Run** (2nd) | `True` | **No-op** (returns `""`) | `True` | Fires against Snowflake | `var()` + execute-block mutations |
+
+**Key consequence:** `incremental_predicates` (the pred filter for DELETE) is locked at parse time. Any Jinja variable mutated during the run pass (Phase 1b detection) is **invisible** to the pred filter.
+
+### What reaches the pred filter vs. what doesn't
+
+| Data source | Available at parse? | In CTE filter? | In pred filter? | Why |
+|-------------|--------------------|-----------------|-----------------|----|
+| `--vars '{"fully_backfill_chains": [...]}'` (manual) | YES | YES | **YES** | `var()` resolves at parse time → full delete+replace |
+| `--vars '{"fully_backfill_events": [...]}'` (manual) | YES | YES (via bridge) | **YES** (via bridge) | Bridge subquery is static SQL string |
+| Chains detected in Phase 1b (appended to list) | NO | YES | **NO** | Appended at run time, after config locked |
+| Events detected in Phase 1b (via bridge temp table) | NO (as Jinja) | YES (via bridge) | **YES** (via bridge) | Bridge subquery evaluated by Snowflake at DELETE time |
+
+**The `fully_backfill_chains` distinction is subtle but critical:**
+- `--vars '{"fully_backfill_chains": ["ethereum"]}'` → parse time → pred filter generates `OR chain IN ('ethereum')` → DELETE matches ALL ethereum rows → full replace. **This is how you backfill an existing chain.**
+- Phase 1b detection appends to the same Jinja list at run time → only the CTE filter sees it → DELETE can't match the chain → safe because new chains have zero rows to delete. **This only works for NEW chains.**
+
+### Why chains don't need a bridge but events do
+
+**Chains:** When a new chain is detected, it has **zero existing rows** in the target table. dbt's DELETE is scoped by `WHERE (unique_key) IN (staging)` — if the target has no rows for that chain, the unique_key subquery returns nothing and the DELETE is a no-op. The INSERT adds all new rows unconditionally. The pred filter never needs to match the new chain because there's nothing to delete.
+
+**Events:** When a new event is detected, it has **historical rows across all dates** in the source. These must be inserted into the target. But the target may already have rows for those dates (from other events on the same `(chain, block_date)` partition). Without the event clause in the pred filter, the DELETE would only match the lookback window — historical dates would get duplicates (new rows inserted but old rows not deleted). The bridge table solves this: `OR (topic_0, itc) IN (SELECT ... FROM bridge)` is a static SQL string that Snowflake evaluates at DELETE time, when the temp table exists.
+
+### When to use each pattern
+
+| Scenario | Pattern | Example |
+|----------|---------|---------|
+| Detected item has **no existing rows** in target | Append to Jinja list, CTE filter only | New chain detection |
+| Detected item has **existing rows** that must be replaced | Bridge temp table, both CTE + pred filter | Event backfill |
+| Manual override via `--vars` | `var()` — available at parse time everywhere | `fully_backfill_chains`, `fully_backfill_events` |
+
+**Rule of thumb:** If your detection result needs to participate in the DELETE, you need a bridge. If it only needs to participate in the INSERT (because there's nothing to delete), a Jinja list append is sufficient.
+
+**DO NOT** copy the chain detection pattern (Jinja list append) for anything that requires deleting existing rows. It will silently create duplicates because the pred filter won't include the detected items.
+
 ## Detection Bridge Pattern
 
-Both `decoded_events` and `token_transfers` use a **session temp table** to bridge execute-time detection results into parse-time SQL strings.
+Both `decoded_events` and `token_transfers` use a **session temp table** to bridge execute-time event detection results into parse-time pred filter SQL.
 
 ### Why this exists
 
