@@ -18,6 +18,8 @@
     for annual periods (FY) and latest quarterly filing (10-Q) for quarterly
     periods (Q1-Q4, YTD) — as the canonical presentation scaffold. Cross-joins each reference tree with its applicable
     periods from gold_representative_filings.
+    Supplements representative filing periods with 8-K-only periods that have
+    >= 10 facts, enabling Q4 visibility before the 10-K is filed.
 
     If a company has only one filing type (e.g., only 10-K), that tree is used
     as fallback for both period classes.
@@ -455,7 +457,7 @@ ref_tree_enriched as (
         and t.concept = t2.total_concept
 ),
 
-/* All periods each company has filings for */
+/* All periods each company has filings for, plus 8-K-only periods with sufficient fact density */
 available_periods as (
     select distinct cik, fiscal_year, fiscal_period
     from all_representative_filings f
@@ -467,6 +469,36 @@ available_periods as (
           and e.fiscal_period = f.fiscal_period
     )
     {% endif %}
+
+    union all
+
+    /* Supplemental 8-K-only periods: surfaces periods (e.g. Q4 before 10-K is filed)
+       where no representative filing exists yet. Anti-join guarantees no overlap with
+       the primary branch above. Scans silver_facts_final filtered to form_type='8-K'.
+       When the 10-K eventually arrives, these rows persist until --full-refresh, but
+       the tree scaffold is identical (comes from the reference filing, not this CTE). */
+    select cik, fiscal_year, fiscal_period
+    from {{ ref('silver_facts_final') }} sff
+    where form_type = '8-K'
+      and fiscal_year is not null
+      and fiscal_period is not null
+      and fiscal_period != 'OTHER'
+      and not exists (
+          select 1 from all_representative_filings arf
+          where arf.cik = sff.cik
+            and arf.fiscal_year = sff.fiscal_year
+            and arf.fiscal_period = sff.fiscal_period
+      )
+    {% if is_incremental() %}
+      and not exists (
+          select 1 from {{ this }} e
+          where e.cik = sff.cik
+            and e.fiscal_year = sff.fiscal_year
+            and e.fiscal_period = sff.fiscal_period
+      )
+    {% endif %}
+    group by cik, fiscal_year, fiscal_period
+    having count(*) >= 10
 ),
 
 /* Cross-join: stamp each reference tree onto its applicable periods */
