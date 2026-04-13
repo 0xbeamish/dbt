@@ -54,7 +54,7 @@ models:
               values: [0, 1]
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: ['transaction_hash', 'event_index']
+          combination_of_columns: ['transaction_hash', 'channel_id', 'event_type']
 
   - name: transform_mpp_funded_pairs
     description: "Server-funded-payer detection for fraud flagging. 14-day rolling window, pruned via post_hook."

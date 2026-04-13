@@ -3,7 +3,7 @@
 {{ config(
     alias="fact_mpp_sessions",
     materialized="incremental",
-    unique_key=["transaction_hash", "event_index"],
+    unique_key=["transaction_hash", "channel_id", "event_type"],
     incremental_strategy="merge",
     cluster_by=["block_date"],
     snowflake_warehouse='NEXTGEN_TEMPO_SMALL',
@@ -53,6 +53,12 @@ with escrow_events as (
             '{{ topic_close_requested }}'
         )
         and {{ build_date_cte_filter(date_column='e.block_date', lookback_days=lookback_days) }}
+    {# Goldsky can re-deliver the same logical event with different event_index (re-delivery) #}
+    {# or different block_number (reorg). Dedup by (tx, channel, event_type), keep earliest. #}
+    qualify row_number() over (
+        partition by e.transaction_hash, e.topic_1, e.topic_0
+        order by e.event_index
+    ) = 1
 )
 
 -- WARNING: Scans ALL history (no date filter) — required for correctness.
@@ -84,6 +90,7 @@ with escrow_events as (
     from {{ ref('gold_tempo_events') }} e
     where e.contract_address = '{{ escrow_contract }}'
         and e.topic_0 = '{{ topic_channel_opened }}'
+    qualify row_number() over (partition by e.topic_1 order by e.block_number, e.event_index) = 1
 )
 
 select
