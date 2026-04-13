@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_aster_metrics
   description: "This table stores metrics for the ASTER protocol"
+  config:
+    tags: ["production", "aster", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: fdmc
     description: "The fully diluted market cap of a token in USD"
@@ -57,6 +62,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_aster_metrics_by_product
+  config:
+    tags: ["production", "aster", "daily", "by-product"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date
@@ -73,6 +82,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_aster_metrics_by_category
+  config:
+    tags: ["production", "aster", "daily", "by-category"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date
@@ -89,6 +102,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_aster_metrics_by_symbol
+  config:
+    tags: ["production", "aster", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

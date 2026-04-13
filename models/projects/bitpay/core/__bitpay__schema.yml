@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_bitpay_metrics
   description: "This table stores metrics for the BITPAY protocol"
+  config:
+    tags: ["production", "equities", "bitpay", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"
@@ -23,6 +28,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_bitpay_metrics_by_token
+  config:
+    tags: ["production", "equities", "bitpay", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date
@@ -43,6 +52,10 @@ models:
       description: "Ensures that the token column is not null for by_token tables"
       severity: error
 - name: ez_bitpay_metrics_by_chain
+  config:
+    tags: ["production", "equities", "bitpay", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

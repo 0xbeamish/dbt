@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_biswap_metrics_by_chain
   description: "This table stores metrics for the BISWAP protocol"
+  config:
+    tags: ["production", "biswap", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"
@@ -30,6 +34,10 @@ models:
       severity: error
 - name: ez_biswap_metrics
   description: "This table stores metrics for the BISWAP protocol"
+  config:
+    tags: ["production", "biswap", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

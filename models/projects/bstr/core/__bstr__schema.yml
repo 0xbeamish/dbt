@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bstr_metrics
   description: "This table stores metrics for the BSTR protocol"
+  config:
+    tags: ["production", "equities", "bstr", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

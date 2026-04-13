@@ -1,8 +1,13 @@
 version: 2
+
 models:
 - name: ez_bitget_card_metrics
   description: "Daily metrics for Bitget Card on Arbitrum. Volume is ~1.9x higher than the original Dune reference query due\
     \ to a less restrictive mint-holder filter — verified correct against raw Flipside data."
+  config:
+    tags: ["production", "equities", "bitget_card", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"
@@ -30,6 +35,10 @@ models:
 - name: ez_bitget_card_metrics_by_token
   description: "This table stores daily metrics for the Bitget Card on Arbitrum broken down by fiat currency (USD, EUR, CHF,\
     \ CNY)"
+  config:
+    tags: ["production", "equities", "bitget_card", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

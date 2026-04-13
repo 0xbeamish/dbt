@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_dflow_metrics
   description: "This table stores metrics for the DFLOW protocol"
+  config:
+    tags: ["production", "dflow", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: aggregator_dau
     description: "The number of daily active traders on an aggregator"
@@ -25,6 +30,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_dflow_metrics_by_category
+  config:
+    tags: ["production", "dflow", "daily", "by-category"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

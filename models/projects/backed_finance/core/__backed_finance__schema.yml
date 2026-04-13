@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_backed_finance_metrics
   description: "This table stores metrics for the BACKED_FINANCE protocol"
+  config:
+    tags: ["production", "backed_finance", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tokenized_market_cap
     description: "The market cap of a tokenized asset in USD."
@@ -24,6 +29,10 @@ models:
       severity: error
 - name: ez_backed_finance_metrics_by_token
   description: "This table stores metrics for the BACKED_FINANCE protocol"
+  config:
+    tags: ["production", "backed_finance", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tokenized_market_cap
     description: "The market cap of a tokenized asset in USD."
@@ -49,6 +58,10 @@ models:
       description: "Ensures that the token column is not null for by_token tables"
       severity: error
 - name: ez_backed_finance_metrics_by_bucket
+  config:
+    tags: ["production", "backed_finance", "daily", "by-bucket"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

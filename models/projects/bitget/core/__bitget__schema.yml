@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bitget_metrics
   description: "This table stores metrics for the BITGET protocol"
+  config:
+    tags: ["production", "bitget", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"
@@ -68,6 +72,10 @@ models:
       severity: warn
 - name: ez_bitget_metrics_by_chain
   description: "This table stores metrics for the BITGET protocol"
+  config:
+    tags: ["production", "bitget", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

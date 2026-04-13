@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_dydx_v4_metrics_by_chain
   description: "This table stores metrics for the DYDX_V4 protocol"
+  config:
+    tags: ["production", "dydx_v4", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: buybacks
     description: "The amount tokens actually bought back by the protocol (USD)."
@@ -32,6 +36,10 @@ models:
       severity: error
 - name: ez_dydx_v4_metrics
   description: "This table stores metrics for the DYDX_V4 protocol"
+  config:
+    tags: ["production", "dydx_v4", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: buybacks
     description: "The amount tokens actually bought back by the protocol (USD)."

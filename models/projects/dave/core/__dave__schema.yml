@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_dave_metrics
   description: "This table stores metrics for the DAVE protocol"
+  config:
+    tags: ["production", "dave", "daily", "aggregate"]
+  meta:
+    domain: "equities"
   columns:
   - name: price
     description: "The price of a token in USD"

@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_coinbase_metrics_by_chain
   description: "This table stores metrics for the COINBASE protocol"
+  config:
+    tags: ["production", "equities", "coinbase", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: lst_tvl
     description: "The total value locked in a liquid staking protocol"
@@ -26,6 +31,10 @@ models:
       severity: error
 - name: ez_coinbase_metrics
   description: "This table stores metrics for the COINBASE protocol"
+  config:
+    tags: ["production", "equities", "coinbase", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_adjusted_ebitda
     description: "The adjusted EBITDA of an equity"
@@ -73,6 +82,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_coinbase_metrics_by_token
+  config:
+    tags: ["production", "equities", "coinbase", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

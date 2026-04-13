@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bitstamp_metrics
   description: "This table stores metrics for the BITSTAMP protocol"
+  config:
+    tags: ["production", "equities", "bitstamp", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

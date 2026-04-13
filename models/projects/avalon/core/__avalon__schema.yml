@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_avalon_metrics
   description: "This table stores metrics for the AVALON protocol"
+  config:
+    tags: ["production", "avalon", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"
@@ -43,6 +47,10 @@ models:
       severity: error
 - name: ez_avalon_metrics_by_chain
   description: "This table stores metrics for the AVALON protocol"
+  config:
+    tags: ["production", "avalon", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

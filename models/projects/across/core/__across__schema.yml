@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_across_metrics_by_chain
   description: "This table stores metrics for the ACROSS protocol"
+  config:
+    tags: ["production", "across", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: inflow
     description: "The amount (in USD) flowing into a chain"
@@ -9,6 +13,10 @@ models:
     description: "The amount (in USD) flowing out of a chain"
 - name: ez_across_metrics
   description: "This table stores metrics for the ACROSS protocol"
+  config:
+    tags: ["production", "across", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: bridge_dau
     description: "The number of daily active addresses on a bridge"

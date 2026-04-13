@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_avantis_metrics_by_chain
   description: "This table stores metrics for the AVANTIS protocol"
+  config:
+    tags: ["production", "avantis", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: perp_dau
     description: "The number of unique traders on a perpetuals exchange"
@@ -30,6 +34,10 @@ models:
       severity: error
 - name: ez_avantis_metrics
   description: "This table stores metrics for the AVANTIS protocol"
+  config:
+    tags: ["production", "avantis", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

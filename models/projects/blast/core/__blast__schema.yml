@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_blast_metrics
   description: "This table stores metrics for the BLAST protocol"
+  config:
+    tags: ["production", "blast", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

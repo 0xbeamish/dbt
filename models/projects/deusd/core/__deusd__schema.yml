@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_deusd_metrics
   description: "This table stores metrics for the DEUSD protocol"
+  config:
+    tags: ["production", "deusd", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

@@ -2,11 +2,19 @@ version: 2
 models:
 - name: ez_alphafi_metrics_by_chain
   description: "This table stores metrics for the ALPHAFI protocol"
+  config:
+    tags: ["production", "alphafi", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"
 - name: ez_alphafi_metrics
   description: "This table stores metrics for the ALPHAFI protocol"
+  config:
+    tags: ["production", "alphafi", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

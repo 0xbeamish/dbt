@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_dreamcash_metrics
   description: "This table stores metrics for the DREAMCASH protocol"
+  config:
+    tags: ["production", "dreamcash", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bnc_metrics
   description: "This table stores metrics for the BNC protocol"
+  config:
+    tags: ["production", "equities", "bnc", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

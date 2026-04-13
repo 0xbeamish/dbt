@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_deepbook_metrics
   description: "This table stores metrics for the DEEPBOOK protocol"
+  config:
+    tags: ["production", "deepbook", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: fdmc
     description: "The fully diluted market cap of a token in USD"
@@ -44,6 +48,10 @@ models:
       severity: warn
 - name: ez_deepbook_metrics_by_chain
   description: "This table stores metrics for the DEEPBOOK protocol"
+  config:
+    tags: ["production", "deepbook", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

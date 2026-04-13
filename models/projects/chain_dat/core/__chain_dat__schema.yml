@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_chain_dat_metrics_by_token
   description: "This table stores metrics for the CHAIN_DAT protocol"
+  config:
+    tags: ["production", "chain_dat", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_historical_volatility
     description: "Market-cap weighted average historical volatility of DAT companies for this token"

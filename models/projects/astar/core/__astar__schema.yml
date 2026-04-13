@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_astar_metrics
   description: "This table stores metrics for the ASTAR protocol"
+  config:
+    tags: ["production", "astar", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"
@@ -47,6 +51,10 @@ models:
       severity: warn
 - name: ez_astar_metrics_by_chain
   description: "This table stores metrics for the ASTAR protocol"
+  config:
+    tags: ["production", "astar", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_cosmoshub_metrics
   description: "This table stores metrics for the COSMOSHUB protocol"
+  config:
+    tags: ["production", "cosmoshub", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

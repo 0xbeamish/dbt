@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_aries_metrics_by_chain
   description: "This table stores metrics for the ARIES protocol"
+  config:
+    tags: ["production", "aries", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"
@@ -26,6 +30,10 @@ models:
       severity: error
 - name: ez_aries_metrics
   description: "This table stores metrics for the ARIES protocol"
+  config:
+    tags: ["production", "aries", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

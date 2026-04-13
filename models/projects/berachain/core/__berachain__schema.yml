@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_berachain_metrics
   description: "This table stores metrics for the BERACHAIN protocol"
+  config:
+    tags: ["production", "berachain", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: burned_fee_allocation_native
     description: "The amount of native tokens burned"

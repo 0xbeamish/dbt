@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_asst_metrics
   description: "This table stores metrics for the ASST protocol"
+  config:
+    tags: ["production", "equities", "asst", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_amplification_ratio
     description: "The ratio of total debt plus preferred stock notional to NAV, expressed as a percentage"

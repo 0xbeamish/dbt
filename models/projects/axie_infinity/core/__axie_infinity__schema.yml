@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_axie_infinity_metrics
   description: "This table stores metrics for the AXIE_INFINITY protocol"
+  config:
+    tags: ["production", "axie_infinity", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."
@@ -72,6 +76,10 @@ models:
       severity: error
 - name: ez_axie_infinity_metrics_by_chain
   description: "This table stores metrics for the AXIE_INFINITY protocol"
+  config:
+    tags: ["production", "axie_infinity", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

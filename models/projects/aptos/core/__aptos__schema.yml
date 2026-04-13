@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_aptos_metrics
   description: "This table stores metrics for the APTOS protocol"
+  config:
+    tags: ["production", "aptos", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"
@@ -150,6 +154,10 @@ models:
       severity: warn
 - name: ez_aptos_stablecoin_metrics_by_address_with_labels
   description: "This table stores metrics for the APTOS protocol"
+  config:
+    tags: ["production", "aptos", "daily", "by-address"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"

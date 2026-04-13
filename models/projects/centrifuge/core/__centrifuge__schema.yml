@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_centrifuge_metrics
   description: "This table stores metrics for the CENTRIFUGE protocol"
+  config:
+    tags: ["production", "centrifuge", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on Centrifuge calculated as the total fees divided by the number of transactions"
@@ -86,6 +91,10 @@ models:
         \ values"
       severity: warn
 - name: ez_centrifuge_metrics_by_chain
+  config:
+    tags: ["production", "centrifuge", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

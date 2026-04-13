@@ -2,11 +2,19 @@ version: 2
 models:
 - name: ez_boba_metrics_by_chain
   description: "This table stores metrics for the BOBA protocol"
+  config:
+    tags: ["production", "boba", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_spot_volume
     description: "Total spot dex volume on a chain"
 - name: ez_boba_metrics
   description: "This table stores metrics for the BOBA protocol"
+  config:
+    tags: ["production", "boba", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_spot_volume
     description: "Total spot dex volume on a chain"

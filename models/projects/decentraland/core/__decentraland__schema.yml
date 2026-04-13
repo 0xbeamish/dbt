@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_decentraland_metrics
   description: "This table stores metrics for the DECENTRALAND protocol"
+  config:
+    tags: ["production", "decentraland", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

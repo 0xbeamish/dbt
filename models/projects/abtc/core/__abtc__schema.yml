@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_abtc_metrics
   description: "This table stores metrics for the ABTC protocol"
+  config:
+    tags: ["production", "equities", "abtc", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

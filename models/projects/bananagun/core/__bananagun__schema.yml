@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bananagun_metrics
   description: "This table stores metrics for the BANANAGUN protocol"
+  config:
+    tags: ["production", "bananagun", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
@@ -136,6 +140,10 @@ models:
       severity: warn
 - name: ez_bananagun_metrics_by_chain
   description: "This table stores metrics for the BANANAGUN protocol"
+  config:
+    tags: ["production", "bananagun", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: aggregator_dau
     description: "The number of daily active traders using the BananaGun bot"

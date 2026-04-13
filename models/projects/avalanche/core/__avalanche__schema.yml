@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_avalanche_stablecoin_metrics_by_address_with_labels
   description: "This table stores metrics for the AVALANCHE protocol"
+  config:
+    tags: ["production", "avalanche", "daily", "by-address"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"
@@ -35,6 +40,10 @@ models:
       severity: error
 - name: ez_avalanche_metrics_by_subcategory
   description: "This table stores metrics for the AVALANCHE protocol"
+  config:
+    tags: ["production", "avalanche", "daily", "by-subcategory"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -65,6 +74,10 @@ models:
       severity: error
 - name: ez_avalanche_metrics_by_application_v2
   description: "This table stores metrics for the AVALANCHE protocol"
+  config:
+    tags: ["production", "avalanche", "daily", "by-application"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -95,6 +108,10 @@ models:
       severity: error
 - name: ez_avalanche_metrics_by_category_v2
   description: "This table stores metrics for the AVALANCHE protocol"
+  config:
+    tags: ["production", "avalanche", "daily", "by-category"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -125,6 +142,10 @@ models:
       severity: error
 - name: ez_avalanche_metrics_by_chain
   description: "This table stores metrics for the AVALANCHE protocol"
+  config:
+    tags: ["production", "avalanche", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: inflow
     description: "The amount (in USD) flowing into a chain"
@@ -151,6 +172,10 @@ models:
       severity: error
 - name: ez_avalanche_metrics
   description: "This table stores metrics for the AVALANCHE protocol"
+  config:
+    tags: ["production", "avalanche", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"
@@ -377,6 +402,10 @@ models:
       severity: warn
 - name: fact_avalanche_staking_metrics_by_type
   description: "This table stores metrics for the AVALANCHE protocol"
+  config:
+    tags: ["production", "avalanche", "observation", "by-type"]
+  meta:
+    domain: "crypto"
   columns:
   - name: total_staked_native
     description: "The total amount of native tokens staked on a chain"
@@ -396,6 +425,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_avalanche_metrics_by_contract_v2
+  config:
+    tags: ["production", "avalanche", "daily", "by-contract"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

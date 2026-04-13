@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_arbitrum_metrics
   description: "This table stores metrics for the ARBITRUM protocol"
+  config:
+    tags: ["production", "arbitrum", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: adjusted_dau
     description: "The number of adjusted daily active users on a chain"
@@ -256,6 +261,10 @@ models:
       severity: warn
 - name: ez_arbitrum_metrics_by_subcategory
   description: "This table stores metrics for the ARBITRUM protocol"
+  config:
+    tags: ["production", "arbitrum", "daily", "by-subcategory"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -286,6 +295,10 @@ models:
       severity: error
 - name: ez_arbitrum_metrics_by_category_v2
   description: "This table stores metrics for the ARBITRUM protocol"
+  config:
+    tags: ["production", "arbitrum", "daily", "by-category"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -316,6 +329,10 @@ models:
       severity: error
 - name: ez_arbitrum_metrics_by_chain
   description: "This table stores metrics for the ARBITRUM protocol"
+  config:
+    tags: ["production", "arbitrum", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: inflow
     description: "The amount (in USD) flowing into a chain"
@@ -342,6 +359,10 @@ models:
       severity: error
 - name: ez_arbitrum_stablecoin_metrics_by_address_with_labels
   description: "This table stores metrics for the ARBITRUM protocol"
+  config:
+    tags: ["production", "arbitrum", "daily", "by-address"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"
@@ -375,6 +396,10 @@ models:
       severity: error
 - name: ez_arbitrum_metrics_by_application_v2
   description: "This table stores metrics for the ARBITRUM protocol"
+  config:
+    tags: ["production", "arbitrum", "daily", "by-application"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -404,6 +429,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_arbitrum_metrics_by_contract_v2
+  config:
+    tags: ["production", "arbitrum", "daily", "by-contract"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date
@@ -420,6 +449,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_arbitrum_circulating_supply_metrics
+  config:
+    tags: ["production", "arbitrum", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

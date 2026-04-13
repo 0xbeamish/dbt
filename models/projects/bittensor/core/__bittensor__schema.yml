@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bittensor_metrics
   description: "This table stores metrics for the BITTENSOR protocol"
+  config:
+    tags: ["production", "bittensor", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

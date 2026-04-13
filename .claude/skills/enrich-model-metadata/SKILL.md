@@ -105,6 +105,8 @@ Entity tags improve search relevance — searching "ethereum" matches models tag
 | Protocol names | `aave`, `uniswap`, `lido` | From model/directory names |
 | Asset class | `equities`, `stablecoins` | Manual assignment |
 
+**Domain vs. tag rule:** Never duplicate a model's `meta.domain` as a tag — the domain already handles routing. Only add a domain name as a tag when the model is a **crossover** that belongs to multiple domains (e.g., a crypto company with equity data gets domain `crypto` + tag `equities`).
+
 ### Granularity Tags (Search Matching)
 
 Granularity tags tell Huntress the grain of each model. Two orthogonal dimensions:
@@ -125,7 +127,8 @@ Granularity tags tell Huntress the grain of each model. Two orthogonal dimension
 | `by-chain` | Broken down by chain |
 | `by-token` | Broken down by individual token/asset |
 | `by-token-type` | Broken down by token category (ETH, BTC, Stablecoins) — NOT individual tokens |
-| `by-pool` / `by-version` / `by-address` | As named |
+| `by-pool` / `by-pool-type` / `by-version` / `by-address` | As named |
+| `by-product` / `by-category` / `by-bucket` / `by-protocol` | As named — derived from model suffix |
 
 **Derivation:** Most `ez_*_metrics` are `daily`. Fact tables (blocks, events, transactions, traces) are `observation`. Parse `_by_*` suffix for dimension tags (match longest first: `_by_token_type` → `by-token-type`, not `by-token`).
 
@@ -409,7 +412,23 @@ Single-domain assignments (`[crypto]` only or `[equities]` only) do not need exp
 | `models/staging/*/` | `[crypto]` | Usually |
 | `models/metrics/` | `[crypto]` | |
 
-## Bulk Config via dbt_project.yml
+### Equities & Fintech Domain Rules
+
+Some `models/projects/` protocols are TradFi or fintech companies, not crypto-native. Apply these rules:
+
+| Company Type | Domain | Tags | Examples |
+|-------------|--------|------|----------|
+| **Pure TradFi** (no crypto business) | `equities` | no `equities` tag needed (domain is sufficient) | charles_schwab, chime, dave |
+| **Crypto/fintech crossover** (crypto company with equity exposure) | `crypto` | add `equities` tag so it surfaces in both contexts | block, coinbase, bitpay, bitget_card, bitstamp, bybit, cryptocom |
+
+**How to tell:** If the company is primarily a traditional financial institution with no crypto business line, it's pure TradFi → domain `equities`, no extra tag needed. If it's a crypto-native company that also has equity data (publicly traded, has `eq_*` columns), or a fintech with crypto features, it's crossover → keep domain `crypto` but add the `equities` tag.
+
+For crossover models, place the `equities` tag immediately after `production` in the tags list:
+```yaml
+tags: ["production", "equities", "coinbase", "daily", "aggregate"]
+```
+
+## Bulk Tagging via dbt_project.yml
 
 For directory-wide metadata, edit `dbt_project.yml` directly using `+meta:`, `+tags:`, and `+group:`. This is the most efficient bulk approach — one line covers all models in a subtree. **No schema.yml needed** — dbt_project.yml config applies to all models in the directory tree regardless.
 

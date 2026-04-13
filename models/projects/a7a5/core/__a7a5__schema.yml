@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_a7a5_metrics
   description: "This table stores metrics for the A7A5 protocol"
+  config:
+    tags: ["production", "a7a5", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_beam_metrics
   description: "This table stores metrics for the BEAM protocol"
+  config:
+    tags: ["production", "beam", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: burned_fee_allocation
     description: "The USD value of tokens burned"

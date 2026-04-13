@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_compound_metrics_by_chain
   description: "This table stores metrics for the COMPOUND protocol"
+  config:
+    tags: ["production", "compound", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -74,6 +78,10 @@ models:
       severity: error
 - name: ez_compound_metrics
   description: "This table stores metrics for the COMPOUND protocol"
+  config:
+    tags: ["production", "compound", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_convex_metrics_by_chain
   description: "This table stores metrics for the CONVEX protocol"
+  config:
+    tags: ["production", "convex", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -95,6 +99,10 @@ models:
       severity: error
 - name: ez_convex_metrics_by_token
   description: "This table stores metrics for the CONVEX protocol"
+  config:
+    tags: ["production", "convex", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"
@@ -188,6 +196,10 @@ models:
       severity: error
 - name: ez_convex_metrics
   description: "This table stores metrics for the CONVEX protocol"
+  config:
+    tags: ["production", "convex", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

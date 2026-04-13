@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_blackrock_metrics_by_chain
   description: "This table stores metrics for the BLACKROCK protocol"
+  config:
+    tags: ["production", "blackrock", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: price
     description: "The price of a token in USD"
@@ -31,6 +35,10 @@ models:
       - override
 - name: ez_blackrock_metrics_by_product
   description: "This table stores metrics for the BLACKROCK protocol"
+  config:
+    tags: ["production", "blackrock", "daily", "by-product"]
+  meta:
+    domain: "crypto"
   columns:
   - name: price
     description: "The price of a token in USD"

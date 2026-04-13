@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_ach_metrics
   description: "This table stores metrics for the ACH protocol"
+  config:
+    tags: ["production", "ach", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_cryptocom_metrics
   description: "This table stores metrics for the CRYPTOCOM protocol"
+  config:
+    tags: ["production", "equities", "cryptocom", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

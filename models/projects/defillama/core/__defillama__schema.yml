@@ -2,11 +2,19 @@ version: 2
 models:
 - name: ez_defillama_metrics_by_chains
   description: "This table stores metrics for the DEFILLAMA protocol"
+  config:
+    tags: ["production", "defillama", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"
 - name: ez_defillama_metrics_by_protocols
   description: "This table stores metrics for the DEFILLAMA protocol"
+  config:
+    tags: ["production", "defillama", "daily", "by-protocol"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

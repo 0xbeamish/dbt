@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_aleo_metrics
   description: "This table stores metrics for the ALEO protocol"
+  config:
+    tags: ["production", "aleo", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

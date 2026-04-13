@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_dolomite_metrics
   description: "This table stores metrics for the DOLOMITE protocol"
+  config:
+    tags: ["production", "dolomite", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

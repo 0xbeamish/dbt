@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_coredao_metrics
   description: "This table stores metrics for the COREDAO protocol"
+  config:
+    tags: ["production", "coredao", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

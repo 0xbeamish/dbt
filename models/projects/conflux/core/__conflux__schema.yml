@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_conflux_metrics
   description: "This table stores metrics for the CONFLUX protocol"
+  config:
+    tags: ["production", "conflux", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

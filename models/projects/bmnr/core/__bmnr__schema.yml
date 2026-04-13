@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bmnr_metrics
   description: "This table stores metrics for the BMNR protocol"
+  config:
+    tags: ["production", "equities", "bmnr", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

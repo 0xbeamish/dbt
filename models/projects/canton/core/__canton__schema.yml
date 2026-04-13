@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_canton_metrics
   description: "This table stores metrics for the CANTON protocol"
+  config:
+    tags: ["production", "canton", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

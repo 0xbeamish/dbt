@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_coindesk20_metrics
   description: "This table stores metrics for the COINDESK20 protocol"
+  config:
+    tags: ["production", "coindesk20", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: price
     description: "The price of a token in USD"

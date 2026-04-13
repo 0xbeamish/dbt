@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_audc_metrics
   description: "This table stores metrics for the AUDC protocol"
+  config:
+    tags: ["production", "audc", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

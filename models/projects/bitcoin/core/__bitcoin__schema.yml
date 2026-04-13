@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bitcoin_metrics
   description: "This table stores metrics for the BITCOIN protocol"
+  config:
+    tags: ["production", "bitcoin", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_avg_block_time
     description: "The average time it takes to produce a block on a chain"
@@ -123,6 +127,10 @@ models:
       severity: error
 - name: ez_bitcoin_etf_metrics
   description: "This table stores metrics for the BITCOIN protocol"
+  config:
+    tags: ["production", "bitcoin", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: cumulative_etf_flow
     description: "The cumulative flow of ETFs on a chain"

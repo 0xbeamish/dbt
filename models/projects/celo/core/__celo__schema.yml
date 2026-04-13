@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_celo_metrics_by_application_v2
   description: "This table stores metrics for the CELO protocol"
+  config:
+    tags: ["production", "celo", "daily", "by-application"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -32,6 +37,10 @@ models:
       severity: error
 - name: ez_celo_metrics_by_category_v2
   description: "This table stores metrics for the CELO protocol"
+  config:
+    tags: ["production", "celo", "daily", "by-category"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -62,6 +71,10 @@ models:
       severity: error
 - name: ez_celo_metrics
   description: "This table stores metrics for the CELO protocol"
+  config:
+    tags: ["production", "celo", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"
@@ -208,6 +221,10 @@ models:
       severity: warn
 - name: ez_celo_metrics_by_subcategory
   description: "This table stores metrics for the CELO protocol"
+  config:
+    tags: ["production", "celo", "daily", "by-subcategory"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -238,6 +255,10 @@ models:
       severity: error
 - name: ez_celo_stablecoin_metrics_by_address_with_labels
   description: "This table stores metrics for the CELO protocol"
+  config:
+    tags: ["production", "celo", "daily", "by-address"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"
@@ -270,6 +291,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_celo_metrics_by_contract_v2
+  config:
+    tags: ["production", "celo", "daily", "by-contract"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

@@ -12,6 +12,10 @@ models:
         - ez_ethereum_metrics (Ethereum ETF flows)
         - ez_solana_metrics (Solana ETF flows)
         - ez_ripple_metrics (Ripple ETF flows)
+    config:
+      tags: ["production", "bridge_flows", "daily", "aggregate"]
+    meta:
+      domain: "crypto"
     columns:
       - name: date
         description: "The date of the aggregated bridge flows"

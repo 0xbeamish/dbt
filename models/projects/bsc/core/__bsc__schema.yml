@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_bsc_metrics
   description: "This table stores metrics for the BSC protocol"
+  config:
+    tags: ["production", "bsc", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"
@@ -233,6 +238,10 @@ models:
       severity: warn
 - name: ez_bsc_stablecoin_metrics_by_address_with_labels
   description: "This table stores metrics for the BSC protocol"
+  config:
+    tags: ["production", "bsc", "daily", "by-address"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"
@@ -266,6 +275,10 @@ models:
       severity: error
 - name: ez_bsc_metrics_by_category_v2
   description: "This table stores metrics for the BSC protocol"
+  config:
+    tags: ["production", "bsc", "daily", "by-category"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -296,6 +309,10 @@ models:
       severity: error
 - name: ez_bsc_metrics_by_chain
   description: "This table stores metrics for the BSC protocol"
+  config:
+    tags: ["production", "bsc", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: lst_tvl
     description: "The total value locked in a liquid staking protocol"
@@ -324,6 +341,10 @@ models:
       severity: error
 - name: ez_bsc_metrics_by_application_v2
   description: "This table stores metrics for the BSC protocol"
+  config:
+    tags: ["production", "bsc", "daily", "by-application"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -354,6 +375,10 @@ models:
       severity: error
 - name: ez_bsc_metrics_by_subcategory
   description: "This table stores metrics for the BSC protocol"
+  config:
+    tags: ["production", "bsc", "daily", "by-subcategory"]
+  meta:
+    domain: "crypto"
   columns:
   - name: high_sleep_users
     description: "The number of high sleep users on a chain"
@@ -383,6 +408,10 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_bsc_metrics_by_contract_v2
+  config:
+    tags: ["production", "bsc", "daily", "by-contract"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_block_metrics
   description: "This table stores metrics for the BLOCK protocol"
+  config:
+    tags: ["production", "equities", "block", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: price
     description: "The price of a token in USD"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_acala_metrics
   description: "This table stores metrics for the ACALA protocol"
+  config:
+    tags: ["production", "acala", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"

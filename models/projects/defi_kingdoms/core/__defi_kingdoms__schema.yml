@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_defi_kingdoms_metrics
   description: "This table stores metrics for the DEFI_KINGDOMS protocol"
+  config:
+    tags: ["production", "defi_kingdoms", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_charles_schwab_metrics
   description: "This table stores metrics for the CHARLES_SCHWAB protocol"
+  config:
+    tags: ["production", "charles_schwab", "daily", "aggregate"]
+  meta:
+    domain: "equities"
   columns:
   - name: price
     description: "The price of a token in USD"

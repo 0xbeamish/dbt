@@ -1,7 +1,12 @@
 version: 2
+
 models:
 - name: ez_cypher_metrics
   description: "This table stores metrics for the Cypher card protocol"
+  config:
+    tags: ["production", "cypher", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"
@@ -24,6 +29,10 @@ models:
       severity: error
 - name: ez_cypher_metrics_by_chain
   description: "This table stores metrics for the Cypher card protocol broken down by chain"
+  config:
+    tags: ["production", "cypher", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date
@@ -45,6 +54,10 @@ models:
       severity: error
 - name: ez_cypher_metrics_by_token
   description: "This table stores metrics for the Cypher card protocol broken down by token"
+  config:
+    tags: ["production", "cypher", "daily", "by-token"]
+  meta:
+    domain: "crypto"
   tests:
   - not_null:
       column_name: date

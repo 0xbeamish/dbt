@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_bonkbot_metrics
   description: "This table stores metrics for the BONKBOT protocol"
+  config:
+    tags: ["production", "bonkbot", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_aptin_metrics_by_chain
   description: "This table stores metrics for the APTIN protocol"
+  config:
+    tags: ["production", "aptin", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"
@@ -26,6 +30,10 @@ models:
       severity: error
 - name: ez_aptin_metrics
   description: "This table stores metrics for the APTIN protocol"
+  config:
+    tags: ["production", "aptin", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

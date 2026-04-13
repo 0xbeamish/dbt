@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_babylon_metrics_by_chain
   description: "This table stores metrics for the BABYLON protocol"
+  config:
+    tags: ["production", "babylon", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"
@@ -28,6 +32,10 @@ models:
       severity: error
 - name: ez_babylon_metrics
   description: "This table stores metrics for the BABYLON protocol"
+  config:
+    tags: ["production", "babylon", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: fdmc
     description: "The fully diluted market cap of a token in USD"

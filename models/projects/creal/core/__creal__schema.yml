@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_creal_metrics
   description: "This table stores metrics for the CREAL protocol"
+  config:
+    tags: ["production", "creal", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

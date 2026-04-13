@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_axelar_metrics
   description: "This table stores metrics for the AXELAR protocol"
+  config:
+    tags: ["production", "axelar", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: bridge_dau
     description: "The number of daily active addresses on a bridge"

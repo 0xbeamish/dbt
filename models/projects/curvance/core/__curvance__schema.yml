@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_curvance_metrics
   description: "This table stores metrics for the CURVANCE protocol"
+  config:
+    tags: ["production", "curvance", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"
@@ -22,6 +26,10 @@ models:
       severity: error
 - name: ez_curvance_metrics_by_chain
   description: "This table stores metrics for the CURVANCE protocol"
+  config:
+    tags: ["production", "curvance", "daily", "by-chain"]
+  meta:
+    domain: "crypto"
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

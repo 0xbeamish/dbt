@@ -2,6 +2,10 @@ version: 2
 models:
 - name: ez_btbt_metrics
   description: "This table stores metrics for the BTBT protocol"
+  config:
+    tags: ["production", "equities", "btbt", "daily", "aggregate"]
+  meta:
+    domain: "crypto"
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"
