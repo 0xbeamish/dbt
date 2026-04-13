@@ -9,3 +9,4 @@ chmod +x dbt_scripts/run_sqlfluff_on_changed_files.sh
 source .env.local
 
 dbt deps
+dbt deps --project-dir dbt_postgres

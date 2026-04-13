@@ -38,6 +38,7 @@ snowflake-dagster:
       query_tag: DEV
 
     analyticsxl:
+
       type: snowflake
       account: IYTNLTJ-MWB17343
 
@@ -53,3 +54,16 @@ snowflake-dagster:
       threads: 4
       client_session_keep_alive: False
       query_tag: ANALYTICS_XL
+
+dbt-postgres:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('DBT_POSTGRES_HOST') }}"
+      user: dbt
+      password: "{{ env_var('DBT_POSTGRES_PASSWORD') }}"
+      port: 5432
+      dbname: "{{ env_var('DBT_POSTGRES_DBNAME') }}"
+      schema: dbt
+      threads: 4

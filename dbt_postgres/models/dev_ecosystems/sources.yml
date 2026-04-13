@@ -1,0 +1,6 @@
+version: 2
+
+groups:
+  - name: dev_ecosystems
+    owner:
+      email: alex@artemis.xyz
