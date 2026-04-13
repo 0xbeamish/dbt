@@ -23,3 +23,7 @@ inner join {{ ref('dim_equity_ticker_metadata') }} d
     on s.ticker = d.ticker
     and s.date >= d.valid_from
     and (s.date <= d.valid_to or d.valid_to is null)
+qualify row_number() over (
+    partition by s.date || '_' || d.current_ticker
+    order by s.date desc
+) = 1
