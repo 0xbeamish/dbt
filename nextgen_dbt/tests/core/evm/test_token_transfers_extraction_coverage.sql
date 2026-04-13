@@ -37,7 +37,7 @@ select
     round(100.0 * count_if(tt.amount_raw is null) / count(*), 2) as null_pct,
     count(distinct tt.chain) as affected_chains
 from {{ ref('fact_evm_token_transfers') }} tt
-inner join {{ ref('gold_events_metadata') }} ed
+left join {{ ref('gold_events_metadata') }} ed
     on tt.artemis_event_id = ed.artemis_event_id
     and ed.is_current = true
 where tt.block_date >= current_date - 3
