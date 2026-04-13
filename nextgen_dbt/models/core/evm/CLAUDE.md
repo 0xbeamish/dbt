@@ -399,6 +399,100 @@ DROP TABLE GOLD.EVM.TOKEN_TRANSFERS_DAMAGED;
 
 Views (`vw_evm_token_transfers_enriched`) re-join to the dim at query time for all classification columns. Dim-only changes (event_type renames, category changes that don't add/remove from the universe) are reflected instantly via views without base table rebuilds.
 
+## Decoded Events Dedup Runbook
+
+Duplicates in `GOLD.EVM.DECODED_EVENTS` are **self-reinforcing**: the `existing_decoded` CTE reads from `{{ this }}` via LEFT JOIN, and duplicate rows fan out through the join, propagating into staging on every incremental run. A GROUP BY guard was added in PR #3622 to prevent new dupes from forming, but existing dupes persist until manually cleaned.
+
+**Background:** Ethereum had 291M duplicate pairs (cleaned 2026-04-06). Other chains may still have dupes — run the audit below per-chain.
+
+### Step 1: Dupe Check (per chain)
+
+```sql
+USE WAREHOUSE NEXTGEN_EVM_2XL;
+
+SELECT COUNT(*) as total_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
+```
+
+If 0, the chain is clean. Move to the next chain.
+
+### Step 2: Assess Extent
+
+```sql
+WITH dupes AS (
+    SELECT block_date, transaction_hash, event_index, artemis_chain_id, COUNT(*) as cnt
+    FROM GOLD.EVM.DECODED_EVENTS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3, 4
+    HAVING COUNT(*) > 1
+)
+SELECT
+    MIN(block_date) as earliest_dupe,
+    MAX(block_date) as latest_dupe,
+    COUNT(*) as total_dupe_pairs,
+    COUNT(DISTINCT block_date) as dates_affected,
+    SUM(cnt - 1) as excess_rows
+FROM dupes;
+```
+
+### Step 3: Dedup (CTAS → DELETE → INSERT)
+
+Use a 2XL+ warehouse. This is a three-step atomic replacement per chain:
+
+```sql
+USE WAREHOUSE NEXTGEN_EVM_3XL;
+
+-- 1. Create clean deduped copy
+CREATE OR REPLACE TEMPORARY TABLE _chain_decoded_deduped AS
+SELECT *
+FROM GOLD.EVM.DECODED_EVENTS
+WHERE chain = '<chain>'
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY transaction_hash, event_index, artemis_chain_id
+    ORDER BY processed_at DESC
+) = 1;
+
+-- 2. Delete all chain rows (run immediately — temp table is session-scoped)
+DELETE FROM GOLD.EVM.DECODED_EVENTS WHERE chain = '<chain>';
+
+-- 3. Insert clean rows back
+INSERT INTO GOLD.EVM.DECODED_EVENTS SELECT * FROM _chain_decoded_deduped;
+```
+
+### Step 4: Verify
+
+Re-run the Step 1 dupe check. Expected: 0.
+
+### Step 5: Check Token Transfers Downstream
+
+Dupes cascade downstream. After cleaning decoded_events for a chain, run the same audit on `GOLD.EVM.TOKEN_TRANSFERS`:
+
+```sql
+SELECT COUNT(*) as total_dupe_pairs
+FROM (
+    SELECT transaction_hash, event_index, artemis_chain_id
+    FROM GOLD.EVM.TOKEN_TRANSFERS
+    WHERE chain = '<chain>'
+    GROUP BY 1, 2, 3
+    HAVING COUNT(*) > 1
+);
+```
+
+If dupes found, apply the same CTAS → DELETE → INSERT pattern.
+
+### Notes
+
+- **GROUP BY guard (PR #3622)** prevents new dupes from forming on clean data. The `existing_decoded` CTE now uses `GROUP BY transaction_hash, event_index, artemis_chain_id` instead of a bare SELECT, collapsing any existing dupes before the LEFT JOIN.
+- **Ethereum** was cleaned on 2026-04-06. A full audit (PR #3627) found 9 other chains with dupes totaling 9,663 pairs.
+- **Priority order:** base, arbitrum, polygon, optimism, bsc, then remaining chains.
+- **Related issues:** #3623 (audit tracker), #3566 (root cause — pred filter parity bug, fixed by PR #3622).
+
 ## Scale Reference
 
 From production validation (last updated 2026-04-03):
