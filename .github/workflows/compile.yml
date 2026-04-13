@@ -9,6 +9,7 @@ env:
   SYSTEM_SNOWFLAKE_USER: ${{ secrets.SYSTEM_SNOWFLAKE_USER }}
   SYSTEM_SNOWFLAKE_PASSWORD: ${{ secrets.SYSTEM_SNOWFLAKE_PASSWORD }}
   SYSTEM_SNOWFLAKE_ROLE: ${{ secrets.SYSTEM_SNOWFLAKE_ROLE }}
+  BIGQUERY_DEPRECATED_JSON: ${{ secrets.BIGQUERY_DEPRECATED_JSON }}
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -25,6 +26,9 @@ jobs:
           - project: nextgen_dbt
             project-path: "nextgen_dbt"
             cache-path: "nextgen_dbt"
+          - project: bigquery_eu
+            project-path: "bigquery_eu"
+            cache-path: "bigquery_eu"
     steps:
       - name: Check out PR
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -43,11 +47,13 @@ jobs:
         run: |
           if [ "${{ matrix.project-path }}" = "." ]; then
             . ./venv-artemis/bin/activate
+            dbt deps
+            dbt compile --threads 16 --target prod --exclude package:elementary
           else
             . ../venv-artemis/bin/activate
+            dbt deps
+            dbt compile --threads 16 --target prod --exclude package:elementary --profiles-dir ..
           fi
-          dbt deps
-          dbt compile --threads 16 --target prod --exclude package:elementary
 
       - name: Upload manifest artifact
         if: success() && github.ref == 'refs/heads/main'
@@ -109,6 +115,78 @@ jobs:
                   type: "mrkdwn"
                   text: "- <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Failed Run>\n - <${{ github.event.pull_request.html_url || github.event.head_commit.url }}|PR>\n - This PR was opened by ${{ steps.resolveSlackUser.outputs.mention }}"
 
+  # This job intentionally does NOT use a matrix. Both projects push to
+  # the same GitHub Pages repo (artemis-xyz.github.io), and matrix jobs
+  # run in parallel. The cpina action does clone → commit → push, so
+  # parallel pushes race each other — the second push is rejected because
+  # the remote already has the first push's commit.
+  #
+  # Instead we use sequential steps within a single job:
+  # 1. Download both artifacts at once
+  # 2. Push root manifest (target-directory: dbt)
+  # 3. Push nextgen manifest (target-directory: nextgen_dbt)
+  #
+  # Using target-directory is critical — without it, cpina replaces the
+  # entire repo content, wiping unrelated files like docs/ and index.html.
+  push-manifest-to-pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Generate a Github App token
+        id: generate_token
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+        with:
+          app-id: ${{ secrets.ARTEMIS_CI_APP_ID }}
+          private-key: ${{ secrets.ARTEMIS_CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: "artemis-xyz.github.io"
+
+      - name: Download manifest artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: manifest-*
+          path: artifacts/
+
+      - name: Push root manifest to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: artifacts/manifest-root
+          target-directory: 'dbt'
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifests (root)'
+
+      - name: Push nextgen manifest to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: artifacts/manifest-nextgen_dbt
+          target-directory: 'nextgen_dbt'
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifests (nextgen)'
+
+      - name: Push bigquery_eu manifest to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: artifacts/manifest-bigquery_eu
+          target-directory: 'bigquery_eu'
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifests (bigquery_eu)'
+
+
   push-manifest-to-s3:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -136,6 +214,11 @@ jobs:
         run: |
           aws s3 cp artifacts/manifest-nextgen_dbt/manifest.json s3://artemis-internal/dbt-artifacts/nextgen_dbt/manifest.json
           aws s3 cp artifacts/manifest-nextgen_dbt/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/nextgen_dbt/partial_parse.msgpack
+
+      - name: Upload bigquery_eu manifest to S3
+        run: |
+          aws s3 cp artifacts/manifest-bigquery_eu/manifest.json s3://artemis-internal/dbt-artifacts/bigquery_eu/manifest.json
+          aws s3 cp artifacts/manifest-bigquery_eu/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/bigquery_eu/partial_parse.msgpack
 
   trigger-gokustats:
     needs: [push-manifest-to-s3]

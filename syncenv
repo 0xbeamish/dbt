@@ -6,7 +6,38 @@ uv pip sync requirements.txt
 
 chmod +x dbt_scripts/run_sqlfluff_on_changed_files.sh
 
-source .env.local
+# Load local env overrides if present
+if [ -f .env.local ]; then
+  set -a
+  source .env.local
+  set +a
+fi
+
+# 1Password CLI integration (optional — not all users have access)
+if [ -f .env.1pass ]; then
+  if command -v op >/dev/null 2>&1; then
+    op whoami >/dev/null 2>&1
+    if [ $? -ne 0 ]; then
+      echo "1Password CLI installed but not authenticated. Run 'eval \$(op signin)' to authenticate."
+      echo "Skipping 1Password secret injection."
+    else
+      echo "Injecting secrets from 1Password..."
+      onepass_env="$(op inject -i .env.1pass)"
+      eval "${onepass_env}"
+    fi
+  else
+    echo "1Password CLI not installed. Skipping secret injection."
+    echo "See https://developer.1password.com/docs/cli/get-started/ to install."
+  fi
+fi
+
+# Re-apply local env overrides (takes precedence over 1Password)
+if [ -f .env.local ]; then
+  set -a
+  source .env.local
+  set +a
+fi
 
 dbt deps
 dbt deps --project-dir dbt_postgres
+dbt deps --project-dir bigquery_eu

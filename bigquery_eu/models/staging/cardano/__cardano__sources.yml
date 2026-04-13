@@ -1,0 +1,9 @@
+sources:
+  - name: CARDANO_MAINNET
+    database: blockchain-analytics-392322
+    schema: cardano_mainnet
+    tables:
+      - name: block
+      - name: tx
+      - name: epoch_stake
+      - name: tx_in_out

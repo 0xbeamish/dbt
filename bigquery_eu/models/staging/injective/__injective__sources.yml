@@ -1,0 +1,37 @@
+sources:
+  - name: INJECTIVE
+    database: bitcoin-data-374615
+    schema: PROD_INTERNAL_EU
+    tables:
+      - name: coingecko_daily_prices
+      - name: injective_contracts_v2
+      - name: injective_flows
+      - name: ethereum_tokens
+      - name: osmosis_asset_denoms
+  - name: INJECTIVE_NUMIA
+    database: numia-data
+    schema: injective
+    tables:
+      - name: injective_tx_messages
+      - name: injective_message_events
+      - name: injective_transactions
+      - name: injective_blocks
+  - name: NUMIA_OSMOSIS
+    database: numia-data
+    schema: osmosis
+    tables:
+      - name: osmosis_asset_denoms
+  - name: STRIDE_NUMIA
+    database: numia-data
+    schema: stride
+    tables:
+      - name: stride_message_events
+      - name: stride_transactions
+      - name: stride_blocks
+      - name: stride_yield
+  
+  - name: STRIDE_NUMIA_ARTEMIS
+    database: numia-data
+    schema: artemis
+    tables:
+      - name: artemis_stride_tvl

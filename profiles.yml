@@ -67,3 +67,25 @@ dbt-postgres:
       dbname: "{{ env_var('DBT_POSTGRES_DBNAME') }}"
       schema: dbt
       threads: 4
+
+bigquery-eu-dagster:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: service-account-json
+      project: bitcoin-data-374615
+      dataset: PROD_INTERNAL_EU
+      threads: 4
+      location: EU
+      keyfile_json:
+        type: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['type'] }}"
+        project_id: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['project_id'] }}"
+        private_key_id: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['private_key_id'] }}"
+        private_key: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['private_key'] }}"
+        client_email: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['client_email'] }}"
+        client_id: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['client_id'] }}"
+        auth_uri: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['auth_uri'] }}"
+        token_uri: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['token_uri'] }}"
+        auth_provider_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['auth_provider_x509_cert_url'] }}"
+        client_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['client_x509_cert_url'] }}"
