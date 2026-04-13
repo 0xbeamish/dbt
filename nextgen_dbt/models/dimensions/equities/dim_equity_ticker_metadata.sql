@@ -33,3 +33,7 @@ select
     valid_from,
     valid_to
 from ticker_changes
+qualify row_number() over (
+    partition by cik, current_ticker, ticker, valid_from, valid_to
+    order by case when composite_figi is not null and composite_figi <> '' then 0 else 1 end
+) = 1
