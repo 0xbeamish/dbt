@@ -156,11 +156,6 @@ sources:
         description: "Legacy Codex transactions table"
       - name: fact_codex_events
         description: "Legacy Codex events table"
-      # Story
-      - name: fact_story_blocks
-        description: "Legacy Story blocks table"
-      - name: fact_story_transactions
-        description: "Legacy Story transactions table"
       # Gnosis
       - name: fact_gnosis_blocks
         description: "Legacy Gnosis blocks table"

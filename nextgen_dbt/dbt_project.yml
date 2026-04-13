@@ -514,32 +514,6 @@ models:
               +database: GOLD
               +schema: SEI
               +materialized: incremental
-        # Story via Goldsky (disabled — upstream Goldsky pipeline turned off)
-        story:
-          +enabled: false
-          +group: story
-          +tags: ["story"]
-          goldsky:
-            raw:
-              +tags: ["staging"]
-              +database: RAW
-              +schema: STORY
-              +materialized: incremental
-            bronze:
-              +tags: ["intermediate"]
-              +database: BRONZE
-              +schema: STORY
-              +materialized: incremental
-            silver:
-              +tags: ["intermediate"]
-              +database: SILVER
-              +schema: STORY
-              +materialized: incremental
-            gold:
-              +tags: ["production", "observation"]
-              +database: GOLD
-              +schema: STORY
-              +materialized: incremental
         # Stable via Goldsky
         stable:
           +group: stable

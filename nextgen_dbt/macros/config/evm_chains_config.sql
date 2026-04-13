@@ -25,7 +25,6 @@
     {'name': 'ink',        'model_ref': 'gold_ink',        'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'plume',      'model_ref': 'gold_plume',      'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'soneium',    'model_ref': 'gold_soneium',    'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
-    {'name': 'story',      'model_ref': 'gold_story',      'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': []},
     {'name': 'unichain',   'model_ref': 'gold_unichain',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'arbitrum',   'model_ref': 'gold_arbitrum',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'avalanche',  'model_ref': 'gold_avalanche',  'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
