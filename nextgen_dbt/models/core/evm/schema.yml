@@ -158,10 +158,11 @@ models:
               config:
                 where: "block_date >= current_date - 3 and block_date < current_date"
       - name: amount_raw
-        description: "Raw token amount in smallest unit (wei, satoshi, etc.)"
+        description: "Raw token amount in smallest unit (wei, satoshi, etc.). NULL when try_to_number overflows (e.g. scientific notation from UDF). Monitored by extraction_coverage test."
         tests:
           - not_null:
               config:
+                severity: warn
                 where: "block_date >= current_date - 3 and block_date < current_date"
       - name: event_name
         description: "ABI event name (e.g., Transfer, Issue, Redeem). Immutable on-chain fact from gold_events_metadata."

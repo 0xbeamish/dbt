@@ -284,6 +284,7 @@ with token_transfers_raw as (
         and de.indexed_topic_count = ed.indexed_topic_count
         and ed.is_current = true
     where ed.event_category = 'token_transfer'
+        and de.decoded_log_status != 'False'
         and {{ build_chain_contract_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_contracts=fully_backfill_contracts, detect_new_chains=true, detect_new_events=false, only_run_chains=only_run_chains, detected_events_table='_tt_detected_events', table_alias='de') }}
 ),
 
