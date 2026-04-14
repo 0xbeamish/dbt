@@ -1,0 +1,16 @@
+"metric_standardized","metric_key","tier"
+"Net income/(loss)","net_income_loss",1
+"Net income/(loss), GAAP","net_income_loss",2
+"Net income/(loss) attributable to stockholders","net_income_loss",3
+"EPS - Diluted","diluted_eps",1
+"EPS Diluted","diluted_eps",2
+"EPS - Diluted (Analyst published)","diluted_eps",3
+"EPS - Basic","basic_eps",1
+"EPS Basic","basic_eps",2
+"Basic EPS","basic_eps",3
+"EBITDA","ebitda",1
+"EBITDA, GAAP","ebitda",2
+"EBITDA, Primary","ebitda",3
+"Total revenue","total_revenue",1
+"Total revenue, GAAP","total_revenue",2
+"Revenue","total_revenue",3
