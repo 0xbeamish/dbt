@@ -9,3 +9,15 @@ sources:
       - name: CORE_CATALOGMETRICS
       - name: CORE_ASSET
       - name: CORE_CATALOGCACHE
+
+  - name: COMMON_CORE
+    schema: PROD_CORE
+    database: COMMON
+    tables:
+      - name: EZ_STABLECOIN_METRICS
+
+  - name: GOLD_EQUITIES
+    schema: EQUITIES
+    database: GOLD
+    tables:
+      - name: FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS
