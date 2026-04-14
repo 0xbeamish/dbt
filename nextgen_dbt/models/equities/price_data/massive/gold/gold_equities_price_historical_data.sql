@@ -25,5 +25,5 @@ inner join {{ ref('dim_equity_ticker_metadata') }} d
     and (s.date <= d.valid_to or d.valid_to is null)
 qualify row_number() over (
     partition by s.date || '_' || d.current_ticker
-    order by s.date desc
+    order by case when s.ticker = d.current_ticker then 0 else 1 end, s.date desc
 ) = 1
