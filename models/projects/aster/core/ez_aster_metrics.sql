@@ -15,6 +15,11 @@
     )
 }}
 
+{# TODO: Aster launched AsterChain (L1) in March 2026 — need to source chain-level
+   metrics (txns, active addresses, fees, TVL, etc.) once data is available.
+   Buybacks moved from BSC to AsterChain after Mar 27, so fact_aster_buybacks
+   (currently BSC-only) needs an AsterChain data source to continue tracking. #}
+
 {% set backfill_date = var("backfill_date", None) %}
 
 with
@@ -40,8 +45,17 @@ with
   fees as (
     select
       cast(date as date) as date,
-      fee_24h as fees
+      fee_24h as fees,
+      revenue_24h as revenue
     from {{ ref("fact_aster_fees") }}
+  ),
+  buybacks as (
+    select
+      date,
+      buyback as buybacks,
+      buyback_native as buybacks_native,
+      cumulative_buyback_native
+    from {{ ref("fact_aster_buybacks") }}
   ),
   price_data as ({{ get_coingecko_metrics("aster-2") }}),
   defillama_tvl as (
@@ -80,6 +94,10 @@ select
 
   -- Financial Data
   coalesce(f.fees, 0) as fees,
+  coalesce(f.revenue, 0) as revenue,
+  coalesce(b.buybacks, 0) as buybacks,
+  coalesce(b.buybacks_native, 0) as buybacks_native,
+  coalesce(b.cumulative_buyback_native, 0) as cumulative_buyback_native,
 
   -- Turnover Data
   p.token_turnover_circulating,
@@ -91,6 +109,7 @@ from date_spine d
 left join price_data p using(date)
 left join metrics_daily m using(date)
 left join fees f using(date)
+left join buybacks b using(date)
 left join defillama_tvl using(date)
 where true
 {{ ez_metrics_incremental("d.date", backfill_date) }}
