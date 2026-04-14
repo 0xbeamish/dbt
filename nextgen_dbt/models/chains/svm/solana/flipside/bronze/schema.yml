@@ -1,0 +1,292 @@
+version: 2
+
+models:
+  - name: bronze_solana_token_transfers
+    description: >
+      Bronze layer for Solana stablecoin token transfers. UNION of three sources:
+      SPL transfers (fact_transfers), mint actions (fact_token_mint_actions), and
+      burn actions (fact_token_burn_actions). Filtered to stablecoin mints only.
+      Transfer type classified as mint/burn/transfer using premint address lookup.
+    config:
+      materialized: incremental
+      unique_key: block_date
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the slot was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_hash
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: transfer_index
+        description: "Position of the transfer/action within the transaction"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Sender address. For mints from mint_actions: incinerator address"
+        data_type: varchar
+      - name: to_address
+        description: "Receiver address. For burns from burn_actions: incinerator address"
+        data_type: varchar
+      - name: amount
+        description: "Transfer amount in human-readable units (decimal-adjusted)"
+        data_type: float
+      - name: contract_address
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: transfer_type
+        description: "Classification: 'mint', 'burn', or 'transfer'"
+        data_type: varchar
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+      - name: chain
+        description: "Chain name — always 'solana'"
+        data_type: varchar
+      - name: vm_type
+        description: "VM type — always 'svm'"
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'flipside'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Source system unique identifier"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was written to this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: bronze_solana_native_transfers
+    description: >
+      Bronze layer for native SOL transfers. Filtered from fact_transfers
+      to SOL mint address, excluding self-transfers and incinerator.
+    config:
+      materialized: incremental
+      unique_key: block_date
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the slot was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_hash
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: transfer_index
+        description: "Position of the transfer within the transaction"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Sender account address"
+        data_type: varchar
+      - name: to_address
+        description: "Receiver account address"
+        data_type: varchar
+      - name: amount
+        description: "SOL amount transferred (decimal-adjusted)"
+        data_type: float
+      - name: contract_address
+        description: "Always So11111111111111111111111111111111111111112 (native SOL mint)"
+        data_type: varchar
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+      - name: chain
+        description: "Chain name — always 'solana'"
+        data_type: varchar
+      - name: vm_type
+        description: "VM type — always 'svm'"
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'flipside'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Source system unique identifier"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was written to this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: bronze_solana_address_balances
+    description: >
+      Bronze layer for daily stablecoin token balances. Filtered to stablecoin
+      mints with balance_changed_on_date = true for storage efficiency.
+    config:
+      materialized: incremental
+      unique_key: block_date
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: SOLANA
+    columns:
+      - name: block_date
+        description: "Balance snapshot date"
+        data_type: date
+      - name: address
+        description: "Token account address"
+        data_type: varchar
+      - name: contract_address
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: balance_raw
+        description: "Token balance (decimal-adjusted)"
+        data_type: float
+      - name: owner_address
+        description: "Owner of the token account"
+        data_type: varchar
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+      - name: chain
+        description: "Chain name — always 'solana'"
+        data_type: varchar
+      - name: vm_type
+        description: "VM type — always 'svm'"
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'flipside'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Source system unique identifier"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was written to this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: bronze_solana_transactions
+    description: >
+      Bronze layer for all Solana transactions — no filtering. Needed for
+      fundamentals (tx count, fees). Largest table (~100M rows/day).
+    config:
+      materialized: incremental
+      unique_key: block_date
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the slot was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_hash
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: signers
+        description: "Array of transaction signers"
+        data_type: variant
+      - name: fee
+        description: "Transaction fee in SOL"
+        data_type: float
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: units_consumed
+        description: "Compute units consumed"
+        data_type: number(38,0)
+      - name: units_limit
+        description: "Compute unit limit"
+        data_type: number(38,0)
+      - name: tx_size
+        description: "Transaction size in bytes"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Position within the slot"
+        data_type: number(38,0)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+      - name: chain
+        description: "Chain name — always 'solana'"
+        data_type: varchar
+      - name: vm_type
+        description: "VM type — always 'svm'"
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'flipside'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Source system unique identifier"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was written to this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: bronze_solana_blocks
+    description: >
+      Bronze layer for all Solana blocks/slots — no filtering. Small table.
+      Uses SMALL warehouse even for full refresh.
+    config:
+      materialized: incremental
+      unique_key: block_date
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the slot was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "Hash of the block"
+        data_type: varchar
+      - name: parent_block_hash
+        description: "Hash of the parent block"
+        data_type: varchar
+      - name: network_fee
+        description: "Total network fees collected in the block"
+        data_type: float
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+      - name: chain
+        description: "Chain name — always 'solana'"
+        data_type: varchar
+      - name: vm_type
+        description: "VM type — always 'svm'"
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'flipside'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Source system unique identifier"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was written to this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz

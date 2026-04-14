@@ -913,11 +913,23 @@ models:
               +database: RAW
               +schema: SOLANA
               +materialized: view
+            bronze:
+              +tags: ["production"]
+              +database: BRONZE
+              +schema: SOLANA
+              +materialized: incremental
             gold:
               +tags: ["production", "observation"]
               +database: GOLD
               +schema: SOLANA
               +materialized: view
+        # Unified SVM fact tables (UNION ALL across SVM chains)
+        all:
+          +group: svm_all
+          +tags: ["production", "svm", "unified"]
+          +database: GOLD
+          +schema: SVM
+          +materialized: view
 
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
