@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: gold_solana_token_transfers
+    description: "Gold layer view for Solana stablecoin token transfers — pass-through from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+
+  - name: gold_solana_native_transfers
+    description: "Gold layer view for Solana native SOL transfers — pass-through from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+
+  - name: gold_solana_address_balances
+    description: "Gold layer view for Solana stablecoin address balances — pass-through from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+
+  - name: gold_solana_transactions
+    description: "Gold layer view for Solana transactions — pass-through from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+
+  - name: gold_solana_blocks
+    description: "Gold layer view for Solana blocks/slots — pass-through from Bronze"
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA

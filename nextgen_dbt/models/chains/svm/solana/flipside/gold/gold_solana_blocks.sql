@@ -1,0 +1,11 @@
+{{ config(
+    alias="fact_blocks",
+    materialized="view",
+    database="GOLD",
+    schema="SOLANA",
+    group="solana"
+) }}
+
+{# Gold layer: Simple view pass-through from Bronze (no Silver layer for SVM). #}
+
+select * from {{ ref("bronze_solana_blocks") }}
