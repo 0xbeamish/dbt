@@ -65,6 +65,50 @@ For running on snowflake, create a `.env.local` file in the root of this repo by
 
 Run `source syncenv` to load these environment variables into your shell and install the necessary Python dependencies.
 
+## dbt Projects
+
+This repo contains multiple dbt projects, each targeting a different warehouse or use case. `source syncenv` installs dependencies for all of them.
+
+| Project | Directory | Profile | Warehouse | Description |
+|---------|-----------|---------|-----------|-------------|
+| Root (legacy + open source) | `/` | `snowflake-dagster` | Snowflake | Primary open-source models (facts, metrics, seeds) |
+| Nextgen | `nextgen_dbt/` | `snowflake-dagster` | Snowflake | Next-generation EVM chain models |
+| Iceberg | `iceberg/` | `snowflake-dagster` | Snowflake | Iceberg table models |
+| Snowflake Closed Source | `snowflake_closed_source/` | `snowflake-dagster` | Snowflake | Internal/closed-source Snowflake models |
+| BigQuery EU | `bigquery_eu/` | `bigquery-eu-dagster` | BigQuery (EU) | EU-region BigQuery models |
+| BigQuery US | `bigquery_us/` | `bigquery-us-dagster` | BigQuery (US) | US-region BigQuery models |
+| Postgres | `dbt_postgres/` | `dbt-postgres` | PostgreSQL | Dev ecosystems metrics for the application database |
+
+### Running dbt Commands Per Project
+
+Each project is a standalone dbt project with its own `dbt_project.yml`. Run dbt commands from the repo root, specifying the project directory:
+
+```bash
+# Root project (run from repo root)
+dbt compile -s <model>
+
+# Sub-projects (use --project-dir)
+dbt compile --project-dir nextgen_dbt -s <model>
+dbt compile --project-dir snowflake_closed_source -s <model>
+dbt compile --project-dir bigquery_eu -s <model>
+dbt compile --project-dir bigquery_us -s <model>
+dbt compile --project-dir dbt_postgres -s <model>
+```
+
+All projects share the same `profiles.yml` in the repo root. The profile used is determined by the `profile:` field in each project's `dbt_project.yml`.
+
+### Required Environment Variables
+
+| Variable | Used by | Description |
+|----------|---------|-------------|
+| `SYSTEM_SNOWFLAKE_USER` | Root, Nextgen, Iceberg, Snowflake Closed Source | Snowflake service account |
+| `SYSTEM_SNOWFLAKE_PASSWORD` | Root, Nextgen, Iceberg, Snowflake Closed Source | Snowflake password |
+| `SYSTEM_SNOWFLAKE_ROLE` | Root, Nextgen, Iceberg, Snowflake Closed Source | Snowflake role (defaults to `PC_DBT_ROLE`) |
+| `BIGQUERY_DEPRECATED_JSON` | BigQuery EU, BigQuery US | BigQuery service account JSON |
+| `DBT_POSTGRES_HOST` | Postgres | PostgreSQL host |
+| `DBT_POSTGRES_PASSWORD` | Postgres | PostgreSQL password |
+| `DBT_POSTGRES_DBNAME` | Postgres | PostgreSQL database name |
+
 ## System Design
 
 In terms of system design, Artemis manages a data pipeline that pipes raw data from a series of vendors, including [Flipside](https://flipsidecrypto.xyz/), [Goldsky](https://goldsky.com/), and [QuickNode](https://www.quicknode.com/chains) into our Snowflake data warehouse. This repository contains the business logic for turning raw data into `fact` tables that describe an individual protocol or collection of protocols.

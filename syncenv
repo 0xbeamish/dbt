@@ -42,3 +42,4 @@ dbt deps
 dbt deps --project-dir dbt_postgres
 dbt deps --project-dir bigquery_eu
 dbt deps --project-dir bigquery_us
+dbt deps --project-dir snowflake_closed_source

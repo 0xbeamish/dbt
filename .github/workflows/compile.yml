@@ -32,6 +32,9 @@ jobs:
           - project: bigquery_us
             project-path: "bigquery_us"
             cache-path: "bigquery_us"
+          - project: snowflake_closed_source
+            project-path: "snowflake_closed_source"
+            cache-path: "snowflake_closed_source"
     steps:
       - name: Check out PR
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -201,6 +204,18 @@ jobs:
           user-name: 'Artemis CI'
           commit-message: 'update DBT manifests (bigquery_us)'
 
+      - name: Push snowflake_closed_source manifest to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: artifacts/manifest-snowflake_closed_source
+          target-directory: 'snowflake_closed_source'
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifests (snowflake_closed_source)'
+
 
   push-manifest-to-s3:
     needs: build
@@ -239,6 +254,11 @@ jobs:
         run: |
           aws s3 cp artifacts/manifest-bigquery_us/manifest.json s3://artemis-internal/dbt-artifacts/bigquery_us/manifest.json
           aws s3 cp artifacts/manifest-bigquery_us/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/bigquery_us/partial_parse.msgpack
+
+      - name: Upload snowflake_closed_source manifest to S3
+        run: |
+          aws s3 cp artifacts/manifest-snowflake_closed_source/manifest.json s3://artemis-internal/dbt-artifacts/snowflake_closed_source/manifest.json
+          aws s3 cp artifacts/manifest-snowflake_closed_source/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/snowflake_closed_source/partial_parse.msgpack
 
 
   trigger-gokustats:

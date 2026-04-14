@@ -1,0 +1,9 @@
+models:
+  - name: dim_quicknode_model
+    columns:
+      - name: REGION
+        tests:
+          - not_null
+      - name: COUNTRY
+        tests:
+          - not_null

@@ -1,0 +1,16 @@
+  sources:
+    - name: SNOWPIPE_DB
+      schema: PUBLIC
+      database: SNOWPIPE_DB
+      tables:
+        - name: FACT_HYPERLIQUID_ASXN_NODE_FILLS_HOURLY
+        - name: FACT_HYPERLIQUID_ASXN_NODE_ORDER_STATUSES_HOURLY
+        - name: FACT_HYPERLIQUID_ASXN_NODE_TWAP_STATUSES_HOURLY
+        - name: FACT_HYPERLIQUID_ASXN_PERP_AND_SPOT_BALANCES_HOURLY
+
+    - name: HYPERLIQUID_INFO
+      schema: HYPERLIQUID_INFO
+      database: DLT_LANDING
+      tables:
+        - name: tokens
+        - name: universe

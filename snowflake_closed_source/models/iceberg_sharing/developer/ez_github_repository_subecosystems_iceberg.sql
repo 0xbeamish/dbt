@@ -1,0 +1,15 @@
+{{
+    config(
+        materialized="table",
+        table_format="iceberg",
+        database="ARTEMIS_ICEBERG",
+        schema="DEVELOPER",
+        external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
+        alias="EZ_GITHUB_REPOSITORY_SUBECOSYSTEMS",
+    )
+}}
+
+-- Making this model a table because there is no timestamp to key upon
+SELECT
+    *
+FROM DEVELOPER.PROD_RAW.EZ_GITHUB_REPOSITORY_SUBECOSYSTEMS

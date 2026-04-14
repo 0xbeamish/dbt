@@ -1,0 +1,208 @@
+NAME,SYMBOL,PEGTYPE,PEGMECHANISM
+Tether,USDT,USD,fiat-backed
+USD Coin,USDC,USD,fiat-backed
+Dai,DAI,USD,crypto-backed
+First Digital USD,FDUSD,USD,fiat-backed
+Ethena USDe,USDE,USD,crypto-backed
+Sky Dollar,USDS,USD,crypto-backed
+USDD,USDD,USD,algorithmic
+PayPal USD,PYUSD,USD,fiat-backed
+BlackRock USD,BUIDL,USD,fiat-backed
+TrueUSD,TUSD,USD,fiat-backed
+Ondo US Dollar Yield,USDY,USD,fiat-backed
+Neutrino USD,USDN,USD,algorithmic
+Frax,FRAX,USD,algorithmic
+Binance Peg BUSD,BUSD,USD,crypto-backed
+Usual USD,USD0,USD,fiat-backed
+USDB Blast,USDB,USD,crypto-backed
+HUSD,HUSD,USD,fiat-backed
+Dola,DOLA,USD,crypto-backed
+flexUSD,FLEXUSD,USD,crypto-backed
+Elixir deUSD,DEUSD,USD,crypto-backed
+GHO,GHO,USD,crypto-backed
+Pax Dollar,USDP,USD,fiat-backed
+Gemini Dollar,GUSD,USD,fiat-backed
+Liquity USD,LUSD,USD,crypto-backed
+Binance USD,BUSD,USD,fiat-backed
+Agora Dollar,AUSD,USD,fiat-backed
+Anzen USDz,USDZ,USD,fiat-backed
+USP Stablecoin,USP,USD,crypto-backed
+USDJ,USDJ,USD,crypto-backed
+crvUSD,CRVUSD,USD,crypto-backed
+USDM,USDM,USD,fiat-backed
+USD+,USD+,USD,crypto-backed
+Magic Internet Money,MIM,USD,crypto-backed
+Real USD,USDR,USD,algorithmic
+sUSD,SUSD,USD,crypto-backed
+Web 3 Dollar,USD3,USD,crypto-backed
+USN,USN,USD,algorithmic
+Lista USD,LISUSD,USD,crypto-backed
+Alchemix USD,ALUSD,USD,algorithmic
+Bean,BEAN,USD,algorithmic
+Celo Dollar,CUSD,USD,algorithmic
+Cygnus Finance Global USD,CGUSD,USD,fiat-backed
+USDA,USDA,USD,crypto-backed
+fxUSD,FXUSD,USD,crypto-backed
+Electronic USD,EUSD,USD,crypto-backed
+Gyroscope GYD,GYD,USD,crypto-backed
+USDX,USDX,USD,crypto-backed
+Fantom USD,FUSD,USD,crypto-backed
+ZUSD,ZUSD,USD,fiat-backed
+Orby USC,USC,USD,crypto-backed
+Bucket Protocol BUCK Stablecoin,BUCK,USD,crypto-backed
+SpiceUSD,USDS,USD,algorithmic
+TOR,TOR,USD,crypto-backed
+Move Dollar,MOD,USD,crypto-backed
+dForce USD,USX,USD,crypto-backed
+Dyad,DYAD,USD,crypto-backed
+YUSD Stablecoin,YUSD,USD,crypto-backed
+Youves uUSD,UUSD,USD,crypto-backed
+R,R,USD,crypto-backed
+Resolv USD,USR,USD,crypto-backed
+High Yield USD,HYUSD,USD,algorithmic
+Liquid Loans USDL,USDL,USD,crypto-backed
+iUSD,IUSD,USD,crypto-backed
+Nexus USD,NUSD,USD,crypto-backed
+NXUSD,NXUSD,USD,crypto-backed
+Fei USD,FEI,USD,algorithmic
+bitSmiley USD,BITUSD,USD,crypto-backed
+HomeCoin,HOME,USD,crypto-backed
+Origin Dollar,OUSD,USD,crypto-backed
+UXD Stablecoin,UXD,USD,algorithmic
+Digital Standard Unit,DSU,USD,crypto-backed
+eUSD (V2),EUSD(V2),USD,crypto-backed
+Balanced Dollars,BNUSD,USD,crypto-backed
+USDT+,USDT+,USD,crypto-backed
+Parrot USD,PAI,USD,crypto-backed
+mkUSD,MKUSD,USD,crypto-backed
+GRAI,GRAI,USD,crypto-backed
+mStable USD,MUSD,USD,crypto-backed
+Note,NOTE,USD,crypto-backed
+Vai,VAI,USD,crypto-backed
+XAI,XAI,USD,crypto-backed
+btcUSD,BTCUSD,USD,crypto-backed
+Glo Dollar,USDGLO,USD,fiat-backed
+Threshold USD,THUSD,USD,crypto-backed
+DigitalDollar,DUSD,USD,fiat-backed
+Sovryn Dollar,DLLR,USD,crypto-backed
+peg-eUSD,PEUSD,USD,crypto-backed
+aUSD Seed,ASEED,USD,crypto-backed
+Fathom Dollar,FXD,USD,crypto-backed
+USK,USK,USD,crypto-backed
+USDH,USDH,USD,crypto-backed
+USDP Stablecoin,USDP,USD,crypto-backed
+BaoUSD,BAOUSD,USD,crypto-backed
+Mynth MyUSD,MYUSD,USD,algorithmic
+rUSD,RUSD,USD,crypto-backed
+Stable Jack aUSD,AUSD,USD,crypto-backed
+Zunami USD,ZUNUSD,USD,crypto-backed
+Djed StableCoin,DJED,USD,algorithmic
+PUSd,PUSD,USD,crypto-backed
+Dollar on Chain,DOC,USD,crypto-backed
+XUSD,XUSD,USD,crypto-backed
+USDW,USDW,USD,crypto-backed
+Verified USD,USDV,USD,fiat-backed
+Inter Stable Token,IST,USD,crypto-backed
+PXDC Stablecoin,PXDC,USD,crypto-backed
+Lets Get HAI,HAI,USD,crypto-backed
+zkUSD Dollar,ZKUSD,USD,crypto-backed
+STAR,STAR,USD,crypto-backed
+Magma Wen,WEN,USD,crypto-backed
+Kolibri USD,KUSD,USD,crypto-backed
+BAI Stablecoin,BAI,USD,crypto-backed
+Meme Dollar,PINA,USD,algorithmic
+RIF US Dollar,USDRIF,USD,crypto-backed
+Sperax USD,USDS,USD,crypto-backed
+HEX Dollar Coin,HEXDC,USD,crypto-backed
+Vesta Stable,VST,USD,crypto-backed
+Czodiac USD,CZUSD,USD,crypto-backed
+3USD,3USD,USD,crypto-backed
+USDK,USDK,USD,fiat-backed
+eUSD,EUSD,USD,crypto-backed
+Ethos Reserve Note,ERN,USD,crypto-backed
+Revenue Generating USD,RGUSD,USD,crypto-backed
+Savvy USD,SVUSD,USD,fiat-backed
+Bread,BREAD,USD,crypto-backed
+SigmaUSD,SIGUSD,USD,algorithmic
+USDtez,USDTZ,USD,fiat-backed
+Chi USC,USC,USD,crypto-backed
+Opus CASH,CASH,USD,crypto-backed
+USDCB,USDCB,USD,fiat-backed
+Reserve,RSV,USD,crypto-backed
+PrismaLRT Ultra,ULTRA,USD,crypto-backed
+USDLemma,USDL,USD,algorithmic
+STBL,STBL,USD,crypto-backed
+KNOX Dollar,KNOX,USD,crypto-backed
+Stabl.fi Cash,CASH,USD,crypto-backed
+USD Balance,USDB,USD,algorithmic
+Davos Protocol,DUSD,USD,crypto-backed
+DAI+,DAI+,USD,crypto-backed
+Sable Coin,USDS,USD,crypto-backed
+CLever USD,CLEVUSD,USD,crypto-backed
+HYDT,HYDT,USD,algorithmic
+arUSD,ARUSD,USD,crypto-backed
+UNO,UNO,USD,fiat-backed
+Classic USD,USC,USD,fiat-backed
+Hedge USD,USH,USD,crypto-backed
+Dackie USD,DCKUSD,USD,algorithmic
+Coin98 Dollar,CUSD,USD,crypto-backed
+BOB,BOB,USD,crypto-backed
+GAI Stablecoin,GAI,USD,crypto-backed
+Redeemable USD,RUSD,USD,fiat-backed
+Interest Protocol,USDI,USD,crypto-backed
+Moremoney USD,MONEY,USD,crypto-backed
+USD Stable Colb,SCB,USD,fiat-backed
+ARYZE eUSD,EUSD,USD,fiat-backed
+Deuterium,D2O,USD,crypto-backed
+Offshift anonUSD,ANONUSD,USD,algorithmic
+Fixed Income Asset Token,FIAT,USD,crypto-backed
+Nexus,NEX,USD,algorithmic
+USDi,USDI,USD,crypto-backed
+Phase Dollar,CASH,USD,fiat-backed
+Chad USD,CUSD,USD,crypto-backed
+PSY,SLSD,USD,crypto-backed
+TerraClassicUSD,USTC,USD,algorithmic
+VOLT Protocol,VOLT,VAR,algorithmic
+Rai Reflex Index,RAI,VAR,crypto-backed
+Float Protocol Float,FLOAT,VAR,algorithmic
+Euro Tether,EURT,EUR,fiat-backed
+EURC,EURC,EUR,fiat-backed
+Stasis Euro,EURS,EUR,fiat-backed
+Celo Euro,cEUR,EUR,algorithmic
+sEUR,SEUR,EUR,crypto-backed
+EURA,EURA,EUR,crypto-backed
+Parallel,PAR,EUR,crypto-backed
+Frax Price Index,FPI,VAR,algorithmic
+LUGH,EURL,EUR,fiat-backed
+Iron Bank EURO,IBEUR,EUR,crypto-backed
+EUROe Stablecoin,EUROE,EUR,fiat-backed
+Monerium EUR emoney,EURE,EUR,fiat-backed
+DeFi Franc,DCHF,VAR,crypto-backed
+SILK,SILK,VAR,crypto-backed
+GYEN,GYEN,JPY,fiat-backed
+Alternity CNY,LCNY,CNY,crypto-backed
+UAHT,UAHT,UAH,fiat-backed
+NARS,NARS,ARS,fiat-backed
+Collateralized Debt Token,CDT,VAR,crypto-backed
+ARYZE eEUR,EEUR,EUR,fiat-backed
+ARYZE eGBP,EGBP,GBP,fiat-backed
+CAD Coin,CADC,CAD,fiat-backed
+Anchored Coins AEUR,AEUR,EUR,fiat-backed
+VNX Swiss Franc,VCHF,CHF,fiat-backed
+VNX EURO,VEUR,EUR,fiat-backed
+Quantoz EURD,EURD,EUR,fiat-backed
+AUDD,AUDD,AUD,fiat-backed
+Fractional ETH,FETH,VAR,crypto-backed
+EURO3,EURO3,EUR,crypto-backed
+CJPY,CJPY,JPY,crypto-backed
+Zunami ETH,ZUNETH,VAR,crypto-backed
+Bitcoin USD,BTCUSD,VAR,crypto-backed
+International Stable Currency,ISC,VAR,fiat-backed
+Celo Real,CREAL,REAL,crypto-backed
+Hedera Swiss Franc,HCHF,CHF,crypto-backed
+Pax Gold,PAXG,GOLD,gold-backed
+XAUT,XAUT,GOLD,gold-backed
+Frax,FXS,USD,algorithmic
+eurcv,EURCV,EUR,fiat-backed
+tryb,TRYB,TLIRA,fiat-backed
+idrt,IDRT,RUPIAH,fiat-backed

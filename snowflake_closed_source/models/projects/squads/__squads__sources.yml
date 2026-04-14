@@ -1,0 +1,38 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_squads_addresses_json
+        loaded_at_field: LAST_MODIFIED
+        config:
+          freshness:
+            warn_after: {count: 48, period: hour}
+            error_after: {count: 72, period: hour}
+      - name: raw_squads_drift_balances
+        loaded_at_field: LAST_MODIFIED
+        config:
+          freshness:
+            warn_after: {count: 48, period: hour}
+            error_after: {count: 72, period: hour}
+  - name: PROD
+    schema: PROD
+    database: PC_DBT_DB
+    tables:
+      - name: fact_solana_stablecoin_balances
+        loaded_at_field: date
+        config:
+          freshness:
+            warn_after: {count: 36, period: hour}
+            error_after: {count: 48, period: hour}
+      - name: fact_jupiter_swap_txs
+      - name: fact_solana_address_balances_by_token
+      - name: fact_kamino_usdc_main_pool_loans_deposits
+      - name: fact_drift_deposit_records_decoded
+        loaded_at_field: block_timestamp
+        config:
+          freshness:
+            warn_after: {count: 36, period: hour}
+            error_after: {count: 48, period: hour}
+      - name: fact_drift_usdc_deposit_borrow
+      - name: fact_solana_stablecoin_transfers

@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: amplitude
+    database: AMPLITUDE
+    schema: AMPLITUDE
+    tables:
+      - name: events_466200
+        description: "Amplitude events table for sheets analytics"
+
+  - name: posthog
+    database: POSTHOG
+    schema: POSTHOG
+    tables:
+      - name: artemis_frontend_events
+      - name: artemis_frontend_persons 
+
+  - name: datadog
+    database: SNOWPIPE_DB
+    schema: PUBLIC
+    tables:
+      - name: fact_datadog_archive
+        description: "Datadog archive table containing API event logs"
+
+  - name: artemis_replicated
+    database: ARTEMIS_REPLICATED
+    schema: POSTGRES_PUBLIC
+    tables:
+      - name: core_stytchuser
+        description: "Stytch user data replicated from PostgreSQL"

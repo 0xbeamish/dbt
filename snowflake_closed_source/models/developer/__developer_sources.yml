@@ -1,0 +1,23 @@
+  sources:
+    # Tables Replicated from Postgres to Snowflake
+    - name: ARTEMIS_REPLICATED_DEVELOPER
+      schema: PROD
+      database: PC_DBT_DB
+      tables:
+        - name: CORE_ECOSYSTEMS
+        - name: CORE_SUBECOSYSTEMS
+        - name: CORE_ECOSYSTEMREPOSITORIES
+
+    # Github Events data maintained by Cybersyn
+    - name: CYBERSYN_GITHUB_ARCHIVE
+      schema: CYBERSYN
+      database: CYBERSYN_GITHUB_ARCHIVE
+      tables:
+        - name: GITHUB_EVENTS
+
+    # Metadata for dev ecosystems that's refreshed weekly from Electric Capital's data
+    - name: DEV_ECOSYSTEMS_METADATA
+      schema: PROD_LANDING
+      database: LANDING_DATABASE
+      tables:
+        - name: DEV_ECOSYSTEMS_METADATA

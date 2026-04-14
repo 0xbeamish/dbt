@@ -1,0 +1,4 @@
+groups:
+  - name: snowflake_to_bigquery_share_dbt
+    owner:
+      email: alex@artemis.xyz

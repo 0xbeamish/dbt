@@ -1,0 +1,85 @@
+  # Excluding flow
+  sources:
+    - name: ETHEREUM_FLIPSIDE
+      schema: core
+      database: ethereum_flipside
+      tables:
+        - name: dim_contracts
+        - name: dim_contract_abis
+        - name: fact_transactions
+        - name: ez_native_transfers
+        - name: ez_token_transfers
+
+    - name: ARBITRUM_FLIPSIDE
+      schema: core
+      database: arbitrum_flipside
+      tables: &tables
+        - name: dim_contracts
+        - name: dim_contract_abis
+        - name: fact_transactions
+        - name: ez_native_transfers
+        - name: ez_token_transfers
+
+    - name: AVALANCHE_FLIPSIDE
+      schema: core
+      database: avalanche_flipside
+      tables: *tables
+
+    - name: BASE_FLIPSIDE
+      schema: core
+      database: base_flipside
+      tables: *tables
+
+    - name: BLAST_FLIPSIDE
+      schema: core
+      database: blast_flipside
+      tables:
+        - name: dim_contracts
+        - name: dim_contract_abis
+
+    - name: BSC_FLIPSIDE
+      schema: core
+      database: bsc_flipside
+      tables: *tables
+
+    - name: GNOSIS_FLIPSIDE
+      schema: core
+      database: gnosis_flipside
+      tables:
+        - name: dim_contracts
+        - name: dim_contract_abis
+
+    - name: OPTIMISM_FLIPSIDE
+      schema: core
+      database: optimism_flipside
+      tables: *tables
+
+    - name: POLYGON_FLIPSIDE
+      schema: core
+      database: polygon_flipside
+      tables: *tables
+
+    - name: SOLANA_FLIPSIDE
+      schema: core
+      database: solana_flipside
+      tables:
+        - name: fact_token_account_owners
+        - name: fact_events_inner
+        - name: fact_events
+        - name: fact_decoded_instructions
+        - name: fact_transactions
+        - name: fact_transfers
+
+    - name: SOLANA_FLIPSIDE_DEFI
+      schema: defi
+      database: solana_flipside
+      tables:
+        - name: fact_swaps_jupiter_summary
+
+    - name: SOLANA_FLIPSIDE_PRICE
+      schema: price
+      database: solana_flipside
+      tables:
+        - name: ez_prices_hourly
+      
+      

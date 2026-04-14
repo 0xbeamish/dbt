@@ -1,0 +1,11 @@
+# Excluding flow
+sources:
+  - name: ARTEMIS_REPLICATED
+    schema: POSTGRES_PUBLIC
+    database: ARTEMIS_REPLICATED
+    tables:
+      - name: CORE_CATALOGASSETMETRICSCHANGELOG
+      - name: CORE_CATALOGASSETMETRICS
+      - name: CORE_CATALOGMETRICS
+      - name: CORE_ASSET
+      - name: CORE_CATALOGCACHE

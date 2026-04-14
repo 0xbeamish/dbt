@@ -22,21 +22,32 @@ This file provides guidance to Claude Code when working with the Artemis dbt rep
 
 ## Repository Structure
 
-### Legacy vs Nextgen
+### dbt Projects
 
-| Location | Type | Run dbt from |
-|----------|------|--------------|
-| `models/`, `macros/` | **Legacy** | `~/dbt/` (project root) |
-| `nextgen_dbt/` | **Nextgen** | `~/dbt/nextgen_dbt/` |
+This repo contains multiple standalone dbt projects:
 
-**Working directory matters.** Always `cd` to the correct directory before running dbt commands.
+| Directory | Profile | Warehouse | Description |
+|-----------|---------|-----------|-------------|
+| `/` (root) | `snowflake-dagster` | Snowflake | Legacy open-source models |
+| `nextgen_dbt/` | `snowflake-dagster` | Snowflake | Nextgen EVM chain models |
+| `iceberg/` | `snowflake-dagster` | Snowflake | Iceberg table models |
+| `snowflake_closed_source/` | `snowflake-dagster` | Snowflake | Internal closed-source models |
+| `bigquery_eu/` | `bigquery-eu-dagster` | BigQuery (EU) | EU-region BigQuery models |
+| `bigquery_us/` | `bigquery-us-dagster` | BigQuery (US) | US-region BigQuery models |
+| `dbt_postgres/` | `dbt-postgres` | PostgreSQL | Dev ecosystems metrics |
+
+Run dbt commands from the repo root using `--project-dir` for sub-projects:
 
 ```bash
-# Legacy models
-cd ~/dbt && source syncenv && dbt compile -s <model>
+# Root project (legacy)
+dbt compile -s <model>
 
-# Nextgen models
-cd ~/dbt/nextgen_dbt && source syncenv && dbt compile -s <model>
+# Sub-projects
+dbt compile --project-dir nextgen_dbt -s <model>
+dbt compile --project-dir snowflake_closed_source -s <model>
+dbt compile --project-dir bigquery_eu -s <model>
+dbt compile --project-dir bigquery_us -s <model>
+dbt compile --project-dir dbt_postgres -s <model>
 ```
 
 ## Environment Setup

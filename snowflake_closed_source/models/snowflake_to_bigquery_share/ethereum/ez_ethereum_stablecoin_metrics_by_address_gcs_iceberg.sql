@@ -1,0 +1,31 @@
+{{
+    config(
+        materialized="incremental",
+        table_format="iceberg",
+        database="ARTEMIS_ICEBERG",
+        schema="ETHEREUM",
+        external_volume="GCS_ICEBERG_EXTERNAL_VOLUME",
+        alias="EZ_ETHEREUM_STABLECOIN_METRICS_BY_ADDRESS_GCS",
+        snowflake_warehouse="MEDIUM",
+        post_hook="{{
+            add_snowflake_object_tag({
+                'bigquery_to_snowflake_share': '[paypal, lightspark]'
+            })
+        }}",
+        incremental_predicates=["DBT_INTERNAL_DEST.DATE >= dateadd('day', -5, sysdate())"],
+        partition_by=["DATE"],
+        unique_key=["unique_id"],
+        group="snowflake_to_bigquery_share_dbt"
+    )
+}}
+
+SELECT
+    * EXCLUDE(created_on, modified_on)
+    , created_on::TIMESTAMP_NTZ(6) as created_on
+    , modified_on::TIMESTAMP_NTZ(6) as modified_on
+FROM ETHEREUM.PROD_CORE.EZ_STABLECOIN_METRICS_BY_ADDRESS_WITH_LABELS
+WHERE
+    1=1
+{% if is_incremental() %}
+    AND DATE >= (SELECT dateadd('day', -3, MAX(DATE)) FROM {{ this }})
+{% endif %}
