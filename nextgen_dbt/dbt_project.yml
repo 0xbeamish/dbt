@@ -897,6 +897,28 @@ models:
           +schema: EVM
           +materialized: incremental
 
+      # -----------------------------------------------------------------------
+      # SVM chains
+      # -----------------------------------------------------------------------
+      svm:
+        +meta:
+          domain: "crypto"
+        # Solana via Flipside
+        solana:
+          +group: solana
+          +tags: ["solana"]
+          flipside:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: SOLANA
+              +materialized: view
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: SOLANA
+              +materialized: view
+
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
     # =============================================================================
@@ -909,6 +931,12 @@ models:
         +database: GOLD
         +schema: OUTPUTS_EVM
         +materialized: incremental
+      svm:
+        +enabled: false
+        +tags: ["svm"]
+        +database: GOLD
+        +schema: OUTPUTS_SVM
+        +materialized: incremental
 
     # =============================================================================
     # METRICS - Aggregated metric tables
@@ -920,6 +948,17 @@ models:
         +enabled: false
         +database: CORE
         +schema: METRICS
+        +materialized: incremental
+
+    # =============================================================================
+    # OUTPUTS - Cross-chain output tables
+    # =============================================================================
+    outputs:
+      +group: outputs
+      +tags: ["production"]
+      stablecoins:
+        +database: GOLD
+        +schema: STABLECOINS
         +materialized: incremental
 
     # =============================================================================
@@ -1094,6 +1133,14 @@ seeds:
       +database: RAW
       +schema: CHAINS_METADATA
     dim_chain_contract_addresses_seed: {}
+
+    # SVM stablecoin contracts and premint addresses
+    svm_stablecoin_contracts_seed:
+      +database: RAW
+      +schema: SVM_METADATA
+    svm_premint_addresses_seed:
+      +database: RAW
+      +schema: SVM_METADATA
 
     # Other seeds
     ethereum_builder_tags:
