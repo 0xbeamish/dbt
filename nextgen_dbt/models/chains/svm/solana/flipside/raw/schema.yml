@@ -1,0 +1,259 @@
+version: 2
+
+models:
+  - name: raw_solana_transfers
+    description: "RAW view over Flipside CORE.fact_transfers — SPL token and native SOL transfers with provider-abstracted column names"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_number
+        description: "Solana slot number (mapped from block_id)"
+        data_type: number(38,0)
+      - name: tx_hash
+        description: "Solana transaction signature (mapped from tx_id)"
+        data_type: varchar
+      - name: transfer_index
+        description: "Sequential index of the transfer within the transaction"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Sender token account address (mapped from tx_from)"
+        data_type: varchar
+      - name: to_address
+        description: "Receiver token account address (mapped from tx_to)"
+        data_type: varchar
+      - name: amount
+        description: "Transfer amount in human-readable units (already decimal-adjusted by Flipside)"
+        data_type: float
+      - name: contract_address
+        description: "SPL token mint address (mapped from mint). For native SOL: So11111111111111111111111111111111111111112"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Flipside fact_transfers_id"
+        data_type: varchar
+      - name: source_system
+        description: "Always 'flipside'"
+        data_type: varchar
+
+  - name: raw_solana_token_mint_actions
+    description: "RAW view over Flipside DEFI.fact_token_mint_actions — SPL token minting events"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_number
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_hash
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: action_index
+        description: "Sequential index of the mint action within the transaction"
+        data_type: number(38,0)
+      - name: token_account
+        description: "Token account that received the minted tokens"
+        data_type: varchar
+      - name: amount
+        description: "Amount minted in human-readable units (mapped from mint_amount)"
+        data_type: float
+      - name: contract_address
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: authority
+        description: "Mint authority that authorized the mint (mapped from mint_authority)"
+        data_type: varchar
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: decimals
+        description: "Token decimal places (mapped from decimal)"
+        data_type: number(38,0)
+      - name: source_unique_id
+        description: "Flipside fact_token_mint_actions_id"
+        data_type: varchar
+      - name: source_system
+        description: "Always 'flipside'"
+        data_type: varchar
+
+  - name: raw_solana_token_burn_actions
+    description: "RAW view over Flipside DEFI.fact_token_burn_actions — SPL token burning events"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_number
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_hash
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: action_index
+        description: "Sequential index of the burn action within the transaction"
+        data_type: number(38,0)
+      - name: token_account
+        description: "Token account from which tokens were burned"
+        data_type: varchar
+      - name: amount
+        description: "Amount burned in human-readable units (mapped from burn_amount)"
+        data_type: float
+      - name: contract_address
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: authority
+        description: "Burn authority that authorized the burn (mapped from burn_authority)"
+        data_type: varchar
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: decimals
+        description: "Token decimal places (mapped from decimal)"
+        data_type: number(38,0)
+      - name: source_unique_id
+        description: "Flipside fact_token_burn_actions_id"
+        data_type: varchar
+      - name: source_system
+        description: "Always 'flipside'"
+        data_type: varchar
+
+  - name: raw_solana_token_daily_balances
+    description: "RAW view over Flipside CORE.fact_token_daily_balances — daily SPL token balance snapshots"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_date
+        description: "Balance snapshot date (mapped from balance_date)"
+        data_type: date
+      - name: address
+        description: "Token account address (mapped from account)"
+        data_type: varchar
+      - name: contract_address
+        description: "SPL token mint address (mapped from mint)"
+        data_type: varchar
+      - name: balance_raw
+        description: "Token balance in human-readable units (mapped from amount)"
+        data_type: float
+      - name: owner_address
+        description: "Owner of the token account (mapped from owner)"
+        data_type: varchar
+      - name: balance_changed_on_date
+        description: "Whether the balance changed on this date"
+        data_type: boolean
+      - name: source_unique_id
+        description: "Flipside fact_token_daily_balances_id"
+        data_type: varchar
+      - name: source_system
+        description: "Always 'flipside'"
+        data_type: varchar
+
+  - name: raw_solana_transactions
+    description: "RAW view over Flipside CORE.fact_transactions — all Solana transactions"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_number
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_hash
+        description: "Solana transaction signature (mapped from tx_id)"
+        data_type: varchar
+      - name: signers
+        description: "Array of transaction signers"
+        data_type: variant
+      - name: fee
+        description: "Transaction fee in SOL"
+        data_type: float
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: units_consumed
+        description: "Compute units consumed by the transaction"
+        data_type: number(38,0)
+      - name: units_limit
+        description: "Compute unit limit for the transaction"
+        data_type: number(38,0)
+      - name: tx_size
+        description: "Transaction size in bytes"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Position of transaction within the slot (mapped from tx_index)"
+        data_type: number(38,0)
+      - name: source_unique_id
+        description: "Flipside fact_transactions_id"
+        data_type: varchar
+      - name: source_system
+        description: "Always 'flipside'"
+        data_type: varchar
+
+  - name: raw_solana_blocks
+    description: "RAW view over Flipside CORE.fact_blocks — Solana slot/block data"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the slot was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_number
+        description: "Solana slot number (mapped from block_id)"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "Hash of the block"
+        data_type: varchar
+      - name: parent_block_hash
+        description: "Hash of the parent block (mapped from previous_block_hash)"
+        data_type: varchar
+      - name: network_fee
+        description: "Total network fees collected in the block"
+        data_type: float
+      - name: source_unique_id
+        description: "Flipside fact_blocks_id"
+        data_type: varchar
+      - name: source_system
+        description: "Always 'flipside'"
+        data_type: varchar
+
+  - name: raw_solana_sol_daily_balances
+    description: "RAW view over Flipside CORE.fact_sol_daily_balances — daily native SOL balance snapshots (future use)"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_date
+        description: "Balance snapshot date (mapped from balance_date)"
+        data_type: date
+      - name: address
+        description: "Account address (mapped from account)"
+        data_type: varchar
+      - name: balance_raw
+        description: "SOL balance in lamports (mapped from amount)"
+        data_type: float
+      - name: balance_changed_on_date
+        description: "Whether the balance changed on this date"
+        data_type: boolean
+      - name: source_unique_id
+        description: "Flipside fact_sol_daily_balances_id"
+        data_type: varchar
+      - name: source_system
+        description: "Always 'flipside'"
+        data_type: varchar
