@@ -80,6 +80,8 @@ swap_events AS (
         ON e.TX_HASH = tf.tx_hash
         AND LOWER(e.CONTRACT_ADDRESS) = tf.pool_address
     WHERE e.EVENT_NAME ILIKE 'Swap'
+        AND TRY_CAST(DECODED_LOG:amount0::string AS DECIMAL(38,0)) != 0
+        AND TRY_CAST(DECODED_LOG:amount1::string AS DECIMAL(38,0)) != 0
         {% if is_incremental() %}
             AND e.BLOCK_TIMESTAMP >= (SELECT DATEADD('day', -3, MAX(BLOCK_TIMESTAMP)) FROM {{ this }})
         {% endif %}
