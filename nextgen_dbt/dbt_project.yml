@@ -944,11 +944,11 @@ models:
         +schema: OUTPUTS_EVM
         +materialized: incremental
       svm:
-        +enabled: false
+        +enabled: true
         +tags: ["svm"]
-        +database: GOLD
-        +schema: OUTPUTS_SVM
-        +materialized: incremental
+        +database: CORE
+        +schema: SVM
+        +materialized: view
 
     # =============================================================================
     # METRICS - Aggregated metric tables

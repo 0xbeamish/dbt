@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: fact_svm_transfers
+    description: |
+      Unified SVM transfers (token + native) as a single view.
+      Token transfers include contract_address and transfer_type;
+      native transfers use NULL for contract_address and transfer_type.
+      Adds transfer_class ('token' or 'native') to distinguish.
+
+  - name: fact_svm_fundamentals
+    description: |
+      Daily SVM fundamentals aggregated from fact_svm_transactions.
+      Grain: (block_date, artemis_chain_id).
+      Metrics: txn_count, successful_txn_count, dau (distinct first signer),
+      total_fees_native, avg_fee_native, total_units_consumed, block_count.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        tests:
+          - not_null
+      - name: txn_count
+        tests:
+          - not_null
+
+  - name: vw_svm_token_transfers_enriched
+    description: |
+      Enriched SVM token transfers view. Joins to dim_svm_stablecoin_contracts
+      for symbol/decimals and daily_token_prices_by_chain for pricing.
+      Computes amount_native, amount_usd, price_usd.
+      Adds token_asset_class = 'stablecoin' for stablecoin mint addresses.
+
+  - name: vw_svm_address_balances_enriched
+    description: |
+      Enriched SVM address balances view. Same enrichment pattern as transfers:
+      joins to stablecoin contracts dim + pricing.
+      Computes balance_native, balance_usd, price_usd.
+      Adds token_asset_class = 'stablecoin' for stablecoin mint addresses.
+
+  - name: vw_svm_address_balances_labeled
+    description: |
+      Labeled SVM address balances view. Reads from enriched balances and
+      joins to legacy address labels (PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD).
+      When nextgen dim_address_labels is built for SVM, update the join to use ref().
+      SVM has no EOA concept -- all accounts can sign transactions.

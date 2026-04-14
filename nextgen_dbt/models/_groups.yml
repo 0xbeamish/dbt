@@ -182,6 +182,18 @@ groups:
     owner:
       name: Akhil
       email: akhil@artemisanalytics.xyz
+  - name: svm_core
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  # =========================================================================
+  # OUTPUTS
+  # =========================================================================
+  - name: outputs
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
 
   # =========================================================================
   # EQUITIES
