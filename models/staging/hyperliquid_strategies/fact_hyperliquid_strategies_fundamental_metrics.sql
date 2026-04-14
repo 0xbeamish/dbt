@@ -16,7 +16,9 @@ with source_data as (
         num_of_shares,
         num_of_tokens,
         latest_cash,
-        eq_token_acquisition_price
+        eq_token_acquisition_price,
+        deferred_tax_liability,
+        other_adjustments
     from {{ ref('purr_datadump') }}
 )
 -- Historical prices under old ticker (sonn), up to day before rename (SONN → PURR on 2025-12-03)
@@ -77,7 +79,9 @@ with source_data as (
         num_of_shares,
         num_of_tokens,
         latest_cash,
-        eq_token_acquisition_price
+        eq_token_acquisition_price,
+        deferred_tax_liability,
+        other_adjustments
     from data_spine ds
     left join source_data sd on ds.date = sd.report_date
 )
@@ -124,7 +128,15 @@ with source_data as (
         case
             when eq_token_acquisition_price = 0 then 0
             else coalesce(eq_token_acquisition_price, lag(eq_token_acquisition_price) ignore nulls over (order by date))
-        end as eq_token_acquisition_price
+        end as eq_token_acquisition_price,
+        case
+            when deferred_tax_liability = 0 then 0
+            else coalesce(deferred_tax_liability, lag(deferred_tax_liability) ignore nulls over (order by date))
+        end as deferred_tax_liability,
+        case
+            when other_adjustments = 0 then 0
+            else coalesce(other_adjustments, lag(other_adjustments) ignore nulls over (order by date))
+        end as other_adjustments
     from data_with_date_spine
     left join share_price_volume using (date)
     left join token_price using (date)
@@ -145,6 +157,8 @@ with source_data as (
         historical_volatility,
         token_price,
         eq_token_acquisition_price,
+        deferred_tax_liability,
+        other_adjustments,
         lag(num_of_tokens) over (order by date) as prev_num_of_tokens,
         num_of_tokens - coalesce(lag(num_of_tokens) over (order by date), 0) as tokens_purchased
     from forward_fill_data
@@ -181,4 +195,10 @@ select
     , coalesce(eq_market_cap / nullif(eq_nav, 0), 0) as eq_m_nav
     , coalesce(eq_fully_diluted_market_cap / nullif(eq_nav, 0), 0) as eq_fdm_nav
     , coalesce(eq_nav / nullif(eq_num_of_shares, 0), 0) as eq_nav_per_share
+    -- adjusted NAV (matches hypestrat.xyz dashboard methodology)
+    , coalesce(deferred_tax_liability, 0) as eq_deferred_tax_liability
+    , coalesce(other_adjustments, 0) as eq_other_adjustments
+    , coalesce(eq_nav, 0) + coalesce(latest_cash, 0) - coalesce(deferred_tax_liability, 0) + coalesce(other_adjustments, 0) as eq_adjusted_nav
+    , coalesce(eq_adjusted_nav / nullif(eq_fully_diluted_shares, 0), 0) as eq_adjusted_nav_per_share
+    , coalesce(eq_fully_diluted_market_cap / nullif(eq_adjusted_nav, 0), 0) as eq_adjusted_m_nav
 from cost_basis_calc

@@ -49,6 +49,12 @@ select
     , eq_avg_cost_basis
     , eq_unrealized_pnl
     , eq_unrealized_pnl_pct
+    -- adjusted NAV metrics
+    , eq_deferred_tax_liability
+    , eq_other_adjustments
+    , eq_adjusted_nav
+    , eq_adjusted_nav_per_share
+    , eq_adjusted_m_nav
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on

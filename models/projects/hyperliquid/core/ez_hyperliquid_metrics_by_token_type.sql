@@ -76,24 +76,9 @@ distinct_tokens AS (
     SELECT
         date
         , open_interest
-        , CASE
-            WHEN
-                upper(token) IN (
-                    'USOL'
-                    , 'UPUMP'
-                    , 'UXPL'
-                    , 'UFART'
-                    , 'UBTC'
-                    , 'UETH'
-                    , 'UBONK'
-                    , 'UMON'
-                    , 'UENA'
-                )
-                THEN substr(upper(token), 2)
-            ELSE upper(token)
-        END AS token
-    FROM {{ ref('fact_hyperliquid_open_interest') }}
-    WHERE token NOT ILIKE '%:%'
+        , upper(symbol) AS token
+    FROM {{ ref('fact_hyperliquid_oi_and_funding') }}
+    WHERE symbol NOT LIKE '%:%'
 )
 
 , daily_transactions_data AS (
