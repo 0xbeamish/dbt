@@ -42,7 +42,19 @@ SELECT
     case when borrow_native < 0 then 0 else borrow_native end as borrow_native,
     case when borrow < 0 then 0 else borrow end as borrow,
     case when tvl < 0 then 0 else tvl end as tvl,
-    case when interest_fees_native < 0 then 0 else interest_fees_native end as interest_fees_native,
-    case when interest_fees < 0 then 0 else interest_fees end as interest_fees
+    -- Cap daily interest fees: if fees exceed 1% of borrow balance in a single day (~3,650% APR),
+    -- treat as anomalous (bogus AccrueInterest from non-standard IRMs on permissionless markets)
+    case
+        when interest_fees_native < 0 then 0
+        when borrow > 0 and interest_fees / borrow > 0.01 then 0
+        when borrow = 0 and interest_fees_native > 0 then 0
+        else interest_fees_native
+    end as interest_fees_native,
+    case
+        when interest_fees < 0 then 0
+        when borrow > 0 and interest_fees / borrow > 0.01 then 0
+        when borrow = 0 and interest_fees > 0 then 0
+        else interest_fees
+    end as interest_fees
 FROM unioned
 where (supply - borrow) >=0  -- Some unlisted markets also cause DQ issues specifically where there are more borrows than there is supply so we filter these out
