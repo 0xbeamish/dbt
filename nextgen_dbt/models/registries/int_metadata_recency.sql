@@ -65,3 +65,9 @@ select
     '1970-01-01'::timestamp_ntz as last_synced_at
 {% if not loop.last %}union all{% endif %}
 {% endfor %}
+
+union all
+
+select 'stablecoin_contracts' as dimension_name, 'solana_token_transfers' as consumer_model, 'solana' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, null::timestamp_ntz as last_synced_at
+union all
+select 'stablecoin_contracts' as dimension_name, 'solana_address_balances' as consumer_model, 'solana' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, null::timestamp_ntz as last_synced_at

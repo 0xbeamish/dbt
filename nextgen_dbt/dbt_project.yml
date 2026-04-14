@@ -1102,6 +1102,12 @@ vars:
   fully_backfill_contracts: []
   # Backfill addresses: List of addresses to force full balance reprocessing
   fully_backfill_addresses: []
+  # Backfill mints: List of SVM mint addresses to force full stablecoin reprocessing
+  fully_backfill_mints: []
+  # Stablecoin detection gate: When true (default), new stablecoin mints added to
+  # dim_svm_stablecoin_contracts are auto-detected and backfilled in bronze models.
+  # Disable with: --vars '{"enable_stablecoin_detection": false}'
+  enable_stablecoin_detection: true
   # Full refresh protection: must be explicitly enabled per model
   allow_full_refresh_evm_address_balances: false
 
