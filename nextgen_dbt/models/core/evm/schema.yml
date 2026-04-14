@@ -1370,3 +1370,40 @@ models:
 
       Use for: wallet portfolio queries, current holder counts, API endpoints.
       Note: balance_usd uses price from last activity date, not today's price.
+
+  - name: vw_evm_transactions_enriched
+    description: |
+      Enriched transactions with gas pricing and protocol contracts classification (VIEW).
+
+      Joins fact_evm_transactions to gold_chains_metadata (gas_token_coingecko_id),
+      daily_token_prices_by_id (native token price for gas_usd), and
+      gold_protocol_contracts (to_address and from_address contract classification).
+      Derives gas_usd, native_token_price_usd, and per-address contract classification.
+
+      Native token pricing uses gas_token_coingecko_id (not coingecko_id) to handle
+      L2s where the gas token differs from the chain identity (e.g., Abstract pays in ETH).
+
+      All enrichment always fresh — no materialization staleness.
+      4 LEFT JOINs at this layer; the labeled view adds 4 more (8 total).
+      Always filter on chain + block_date for partition pruning.
+
+      Use for: gas fee analytics, per-contract metrics, any query needing gas_usd.
+
+  - name: vw_evm_transactions_labeled
+    description: |
+      Labeled transactions with entity/wallet classification + EOA detection (VIEW).
+
+      Reads from vw_evm_transactions_enriched and adds address labels from
+      PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD (app, category, sub_category,
+      friendly_name) and EOA detection from eoa_addresses (is_from_wallet, is_to_wallet).
+
+      Category fallback: unlabeled simple transfers (input_data = '0x', value > 0)
+      get category = 'EOA', matching legacy fact_{chain}_transactions_v2 behavior.
+      Note: the EOA fallback applies only to to_address (category column), not
+      from_address (from_category_id). This is intentional legacy parity.
+
+      Replaces the legacy per-chain fact_{chain}_transactions_v2 materialized tables.
+      8 LEFT JOINs total (4 enriched + 4 labeled). Always filter on chain + block_date.
+
+      Use for: application-level metrics (by_application, by_category, by_subcategory),
+      BAM analytics, any query needing app/category breakdowns on transactions.
