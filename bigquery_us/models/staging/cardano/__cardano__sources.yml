@@ -1,0 +1,10 @@
+sources:
+  - name: CARDANO_TRANSFER
+    database: artemis-bigquery
+    schema: internal_us
+    tables:
+      - name: ez_cardano_fundamental_data
+        config:
+          meta:
+            dagster:
+              asset_key: ["PROD_LANDING", "cardano_fundamental_data_eu_to_us"]

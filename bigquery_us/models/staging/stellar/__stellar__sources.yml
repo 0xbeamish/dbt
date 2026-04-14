@@ -1,0 +1,34 @@
+sources:
+  - name: CRYPTO_STELLAR
+    database: crypto-stellar
+    schema: crypto_stellar
+    tables:
+      - name: account_signers
+      - name: accounts
+      - name: enriched_history_operations
+      - name: history_assets
+      - name: history_assets_staging
+      - name: history_contract_events
+      - name: history_effects
+      - name: history_ledgers
+      - name: history_operations
+      - name: history_trades
+      - name: history_transactions
+      - name: token_transfers_raw
+  - name: CRYPTO_STELLAR_DBT
+    database: crypto-stellar
+    schema: crypto_stellar_dbt
+    tables:
+      - name: trade_agg
+      - name: enriched_history_operations_soroban
+      - name: asset_balances__daily_agg
+  - name: ARTEMIS_STELLAR_CONTRACTS
+    database: bitcoin-data-374615
+    schema: PROD_INTERNAL_US
+    tables:
+      - name: stellar_contracts_v2
+  - name: STELLAR_TOKEN_TRANSFERS
+    database: hubble-261722
+    schema: sdf_marts
+    tables:
+      - name: token_transfers

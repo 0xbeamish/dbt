@@ -29,6 +29,9 @@ jobs:
           - project: bigquery_eu
             project-path: "bigquery_eu"
             cache-path: "bigquery_eu"
+          - project: bigquery_us
+            project-path: "bigquery_us"
+            cache-path: "bigquery_us"
     steps:
       - name: Check out PR
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -186,6 +189,18 @@ jobs:
           user-name: 'Artemis CI'
           commit-message: 'update DBT manifests (bigquery_eu)'
 
+      - name: Push bigquery_us manifest to Github Pages repo
+        uses: cpina/github-action-push-to-another-repository@v1.7.2
+        env:
+          API_TOKEN_GITHUB: ${{ steps.generate_token.outputs.token }}
+        with:
+          source-directory: artifacts/manifest-bigquery_us
+          target-directory: 'bigquery_us'
+          destination-github-username: 'artemis-xyz'
+          destination-repository-name: 'artemis-xyz.github.io'
+          user-name: 'Artemis CI'
+          commit-message: 'update DBT manifests (bigquery_us)'
+
 
   push-manifest-to-s3:
     needs: build
@@ -219,6 +234,12 @@ jobs:
         run: |
           aws s3 cp artifacts/manifest-bigquery_eu/manifest.json s3://artemis-internal/dbt-artifacts/bigquery_eu/manifest.json
           aws s3 cp artifacts/manifest-bigquery_eu/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/bigquery_eu/partial_parse.msgpack
+
+      - name: Upload bigquery_us manifest to S3
+        run: |
+          aws s3 cp artifacts/manifest-bigquery_us/manifest.json s3://artemis-internal/dbt-artifacts/bigquery_us/manifest.json
+          aws s3 cp artifacts/manifest-bigquery_us/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/bigquery_us/partial_parse.msgpack
+
 
   trigger-gokustats:
     needs: [push-manifest-to-s3]

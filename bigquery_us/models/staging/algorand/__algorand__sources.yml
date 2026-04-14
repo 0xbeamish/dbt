@@ -1,0 +1,19 @@
+sources:
+  - name: nodely_algorand
+    database: nodely-data
+    schema: algorand_artemis
+    tables:
+      - name: accounts
+      - name: blocks
+      - name: contracts
+      - name: token_holdings
+      - name: token_prices_current
+      - name: tokens
+      - name: transactions
+      - name: v_flows_simple
+      - name: v_genesis_transactions
+  - name: nodely_public
+    database: nodely-data-pub
+    schema: algorand_mainnet_daily
+    tables: 
+      - name: transactions_by_addr

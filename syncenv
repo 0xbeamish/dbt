@@ -41,3 +41,4 @@ fi
 dbt deps
 dbt deps --project-dir dbt_postgres
 dbt deps --project-dir bigquery_eu
+dbt deps --project-dir bigquery_us

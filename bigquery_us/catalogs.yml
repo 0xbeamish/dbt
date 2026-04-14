@@ -1,0 +1,9 @@
+catalogs:
+  - name: artemis-biglake-us-iceberg-catalog
+    active_write_integration: biglake_metastore
+    write_integrations:
+      - name: biglake_metastore
+        external_volume: 'gs://artemis-biglake-us'
+        table_format: iceberg
+        file_format: parquet
+        catalog_type: biglake_metastore

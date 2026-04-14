@@ -1,0 +1,10 @@
+sources:
+  - name: ALEO_BIGQUERY
+    database: artemis-bigquery
+    schema: aleo_blockchain
+    tables:
+      - name: TRANSACTION
+      - name: BLOCK
+      - name: TRANSITION
+      - name: INPUT
+      - name: PROGRAM

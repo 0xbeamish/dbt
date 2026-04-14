@@ -1,0 +1,18 @@
+sources:
+  - name: SUI_BIGQUERY
+    database: bigquery-public-data
+    schema: crypto_sui_mainnet_us
+    tables:
+      - name: TRANSACTION
+      - name: OBJECT
+      - name: EVENT
+  - name: PRICES
+    database: bitcoin-data-374615
+    schema: PROD_INTERNAL_US
+    tables:
+      - name: coingecko_daily_prices
+  - name: SUI_SNOWFLAKE
+    database: bitcoin-data-374615
+    schema: PROD_INTERNAL_US
+    tables:
+      - name: sui_contracts_v2
