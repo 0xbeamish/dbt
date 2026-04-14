@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: fact_stablecoin_transfers
+    description: |
+      Cross-VM stablecoin transfers. UNION of EVM and SVM enriched token transfers
+      filtered to token_asset_class = 'stablecoin'. Aligned columns across VMs.
+      Incremental delete+insert on (block_date, vm_type, artemis_chain_id).
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: tx_hash
+        tests:
+          - not_null
+      - name: symbol
+        tests:
+          - not_null
+
+  - name: fact_stablecoin_supply
+    description: |
+      Cross-VM stablecoin balances (supply). UNION of EVM and SVM enriched address
+      balances filtered to token_asset_class = 'stablecoin'. Aligned columns across VMs.
+      Incremental delete+insert on (block_date, vm_type, artemis_chain_id).
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: address
+        tests:
+          - not_null
+
+  - name: agg_stablecoin_metrics_by_chain_symbol
+    description: |
+      Daily stablecoin metrics by (chain, symbol). Most granular standard breakdown.
+      Metrics: stablecoin_dau, stablecoin_transfer_volume, stablecoin_daily_txns,
+      stablecoin_avg_txn_value. Joined to gold_chains_metadata for chain display name.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: symbol
+        tests:
+          - not_null
+
+  - name: agg_stablecoin_metrics_by_chain
+    description: |
+      Daily stablecoin metrics by chain. Rolls up all symbols within each chain.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+
+  - name: agg_stablecoin_metrics_by_symbol
+    description: |
+      Daily stablecoin metrics by symbol. Cross-chain totals per stablecoin.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: symbol
+        tests:
+          - not_null
+
+  - name: agg_stablecoin_datahub
+    description: |
+      DataHub union of all stablecoin breakdowns (by_chain_symbol, by_chain, by_symbol).
+      Dimensions not present in a breakdown are NULL. Single table for DataHub consumers.
+      breakdown_type column identifies the source breakdown.
+
+  - name: ez_stablecoin_metrics
+    description: |
+      Simple view on agg_stablecoin_metrics_by_chain_symbol for analyst consumption.
+      Most granular standard breakdown without datahub overhead.
