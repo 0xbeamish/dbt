@@ -1,3 +1,8 @@
+---
+name: validate-token-transfers-for-chain
+description: Use when validating fact_evm_token_transfers output for a chain — checks coverage vs decoded_events, transfer category breakdown, pricing coverage, data integrity, duplicates, legacy comparison, and labeled view quality.
+---
+
 # Validate Token Transfers for Chain
 
 Validates `fact_evm_token_transfers` output for a specific chain after onboarding or full refresh. Run this after enabling a chain in `token_transfers_enabled_chains()` and running the model.

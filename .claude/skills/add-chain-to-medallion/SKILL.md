@@ -1,11 +1,14 @@
 ---
-name: add-chain-to-nextgen
-description: Use when onboarding a new EVM blockchain to the nextgen dbt project, or when migrating a legacy chain from models/staging/ to the medallion architecture
+name: add-chain-to-medallion
+description: Use when creating RAW, Bronze, Silver, and Gold dbt model files for a new EVM chain, or migrating a legacy chain from models/staging/ to the medallion architecture. Assumes prerequisites (seeds, config, warehouses) are already set up.
 ---
 
-# Add Chain to NextGen
+# Add Chain to Medallion Architecture
 
-Add an EVM chain to the nextgen medallion architecture at `nextgen_dbt/models/chains/evm/<chain>/<provider>/`.
+Create RAW, Bronze, Silver, and Gold dbt model files for an EVM chain at `nextgen_dbt/models/chains/evm/<chain>/<provider>/`.
+
+**Prerequisites:** Run `/setup-chain-prerequisites` first to set up seeds, config, dbt_project.yml, groups, and warehouses.
+
 
 ## Arguments
 
@@ -24,21 +27,25 @@ digraph add_chain {
     node [fontname="Helvetica" fontsize=10];
     edge [fontname="Helvetica" fontsize=9];
 
-    scope [label="Step 1: Scope\nCollect inputs via menus" shape=box];
-    detect [label="Auto-detect\nlegacy models?" shape=diamond];
-    legacy [label="Step 3: Legacy Analysis\nTrace old models" shape=box];
-    new_chain [label="Skip to Step 4" shape=box];
-    prereqs [label="Step 2: Prerequisites\nSeeds, config, warehouses" shape=box];
-    implement [label="Step 4: Implement Layers\nRAW → Bronze → Silver → Gold" shape=box];
-    validate [label="Step 5: Validate\nCompile + UNION ALL" shape=box];
-    done [label="Step 6: Done\nReport + follow-up skills" shape=box style=filled fillcolor=lightgreen];
+    scope [label="Step 1: Scope
+Detect legacy, pick reference" shape=box];
+    detect [label="Auto-detect
+legacy models?" shape=diamond];
+    legacy [label="Step 2: Legacy Analysis
+Trace old models" shape=box];
+    new_chain [label="Skip to Step 3" shape=box];
+    implement [label="Step 3: Implement Layers
+RAW → Bronze → Silver → Gold" shape=box];
+    validate [label="Step 4: Validate
+Compile + UNION ALL" shape=box];
+    done [label="Step 5: Done
+Report" shape=box style=filled fillcolor=lightgreen];
 
     scope -> detect;
     detect -> legacy [label="yes"];
     detect -> new_chain [label="no"];
-    legacy -> prereqs;
-    new_chain -> prereqs;
-    prereqs -> implement;
+    legacy -> implement;
+    new_chain -> implement;
     implement -> validate;
     validate -> done;
 }
@@ -48,40 +55,7 @@ digraph add_chain {
 
 ## Step 1: Scope & Detection
 
-### 1.1 Collect Inputs
-
-If provider was not passed as an argument, use AskUserQuestion to collect it:
-
-```
-AskUserQuestion:
-  question: "Which data provider does this chain use?"
-  header: "Provider"
-  options:
-    - label: "Flipside"
-      description: "External tables in {CHAIN}_FLIPSIDE database. Gas prices in Gwei."
-    - label: "Dune"
-      description: "Tables in ZKSYNC_DUNE.{CHAIN} schema. LA timezone, hex value fields."
-    - label: "Goldsky"
-      description: "Parquet files in LANDING_DATABASE.PROD_LANDING. JSON extraction pattern."
-```
-
-Then collect asset types:
-
-```
-AskUserQuestion:
-  question: "Which asset types should be onboarded?"
-  header: "Assets"
-  multiSelect: true
-  options:
-    - label: "Blocks"
-      description: "Block headers and metadata (26 Gold columns)"
-    - label: "Transactions"
-      description: "Transaction records (24 Gold columns)"
-    - label: "Events"
-      description: "Log events (27 Gold columns)"
-    - label: "Traces"
-      description: "Internal call traces (34 Gold columns) — not all providers have these"
-```
+If provider was not passed as an argument, ask the user which provider (Flipside, Dune, or Goldsky) and which asset types.
 
 ### 1.2 Auto-Detect Legacy
 
@@ -147,104 +121,7 @@ AskUserQuestion:
 Read the reference chain's RAW, Bronze, Silver, and Gold models before writing any code.
 
 ---
-
-## Step 2: Prerequisites
-
-All paths require these. Complete each before proceeding.
-
-### 2.1 Chain Seed
-
-Add a row to `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv`.
-
-See `nextgen_dbt/documentation/agents/DIM_CHAINS_SETUP.md` for the 26-field reference. Key fields:
-
-**Identity:** `chain`, `vm_type` (evm), `chain_id_format` (eip155), `chain_id_number`, `legacy_chain_agnostic_id` (eip155:N)
-**Token:** `native_token_symbol`, `native_token_decimals` (18), `gas_token_symbol`, `gas_token_decimals`, `coingecko_id`, `gas_token_coingecko_id`
-**Architecture:** `chain_type` (layer-1 / layer-2), `chain_category` (smart-contracts), `tech_stack` (op-stack / zk-stack / arbitrum-nitro), `da_layer`, `settlement_chain_id`
-**Flags:** `is_stablecoin_supported`, `is_bam_supported`, `is_expensive`, `is_testnet`, `is_active`
-**Display:** `display_name`, `block_explorer_url`, `added_by`
-
-### 2.2 evm_chains_config
-
-Add entry to `nextgen_dbt/macros/config/evm_chains_config.sql`:
-
-```python
-{'name': '{chain}', 'model_ref': 'gold_{chain}', 'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': []}
-```
-
-Start with `enabled_facts: []`. Central enablement is a separate step (see Follow-Up Skills).
-
-### 2.3 dbt_project.yml
-
-Add directory config under `models.artemis_nextgen.chains.evm` in `nextgen_dbt/dbt_project.yml`:
-
-```yaml
-{chain}:
-  +group: {chain}
-  +tags: ["{chain}"]
-  {provider}:
-    raw:
-      +tags: ["staging"]
-      +database: RAW
-      +schema: {CHAIN_UPPER}
-      +materialized: incremental
-    bronze:
-      +tags: ["intermediate"]
-      +database: BRONZE
-      +schema: {CHAIN_UPPER}
-      +materialized: incremental
-    silver:
-      +tags: ["intermediate"]
-      +database: SILVER
-      +schema: {CHAIN_UPPER}
-      +materialized: incremental
-    gold:
-      +tags: ["production", "observation"]
-      +database: GOLD
-      +schema: {CHAIN_UPPER}
-      +materialized: incremental
-```
-
-### 2.4 Group Definition
-
-Add to `nextgen_dbt/models/_groups.yml`:
-
-```yaml
-- name: {chain}
-  owner:
-    name: {author}
-    email: {email}
-```
-
-### 2.5 Snowflake Warehouses
-
-Tell the user to create warehouses (Claude cannot run DDL):
-
-```sql
-CREATE WAREHOUSE IF NOT EXISTS NEXTGEN_{CHAIN_UPPER}_XL
-    WITH WAREHOUSE_SIZE='XLARGE' AUTO_SUSPEND=60 AUTO_RESUME=TRUE INITIALLY_SUSPENDED=TRUE;
-CREATE WAREHOUSE IF NOT EXISTS NEXTGEN_{CHAIN_UPPER}_SMALL
-    WITH WAREHOUSE_SIZE='SMALL' AUTO_SUSPEND=60 AUTO_RESUME=TRUE INITIALLY_SUSPENDED=TRUE;
-```
-
-**Gate — do not proceed until warehouses exist:**
-
-```
-AskUserQuestion:
-  question: "Have the Snowflake warehouses been created?"
-  header: "Warehouses"
-  options:
-    - label: "Yes, warehouses are ready"
-      description: "NEXTGEN_{CHAIN}_SMALL and NEXTGEN_{CHAIN}_XL both exist"
-    - label: "Not yet — I'll create them now"
-      description: "Pause here while I run the CREATE WAREHOUSE statements"
-```
-
-If the user selects "Not yet", wait for them to confirm before proceeding to Step 3/4.
-
----
-
-## Step 3: Legacy Analysis (legacy migration only)
+## Step 2: Legacy Analysis (legacy migration only)
 
 Skip entirely for new chains.
 
@@ -266,7 +143,7 @@ Key questions to resolve:
 
 ---
 
-## Step 4: Implement Layers
+## Step 3: Implement Layers
 
 Build each layer in order: RAW → Bronze → Silver → Gold. Mirror the reference implementation exactly, adapting only for chain-specific differences.
 
@@ -514,7 +391,7 @@ Column order, data types, and names MUST match the reference chain (Ethereum) ex
 
 ---
 
-## Step 5: Validate
+## Step 4: Validate
 
 ### 5.1 Compile Check
 
@@ -548,7 +425,7 @@ dbt test --select group:{chain} --vars '{"run_legacy_comparison": true}'
 
 ---
 
-## Step 6: Done
+## Step 5: Done
 
 Report what was created:
 
@@ -557,21 +434,8 @@ Chain: {chain}
 Provider: {provider}
 Path: nextgen_dbt/models/chains/evm/{chain}/{provider}/
 Models created: {count} (RAW: N, Bronze: N, Silver: N, Gold: N)
-Config: evm_chains_config.sql (enabled_facts: [])
-Seeds: chains_seed.csv updated
 Compilation: PASSED
 ```
-
-### Follow-Up Skills
-
-After this skill completes and the PR merges, use these in order:
-
-1. `/enable-chain-centrally` — move fact types from `available_facts` to `enabled_facts` in `evm_chains_config.sql`
-2. `/validate-chain-migration` — run full validation suite
-3. `/validate-decoded-events-for-chain {chain}` — validate decoded events
-4. `/validate-token-transfers-for-chain {chain}` — validate token transfers
-5. `/enable-address-balances-for-chain {chain}` — turn on address balances
-6. `/validate-address-balances-for-chain {chain}` — validate address balances
 
 ---
 

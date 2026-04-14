@@ -1,12 +1,11 @@
 ---
-name: enable-address-balances-for-chain
-description: Enable a chain for address_balances — expands the gate macro, runs both strategy variants with --threads 1, analyzes Snowflake query chains, compares merge vs delete+insert performance
-argument-hint: "<chain_name> (e.g., plasma, codex, ink, ethereum)"
+name: materialize-address-balances-for-chain
+description: Use when running fact_evm_address_balances for a newly configured chain — runs both strategy variants with --threads 1, analyzes Snowflake query chains, compares merge vs delete+insert performance, writes enablement report.
 ---
 
-# Enable Address Balances for Chain
+# Materialize Address Balances for Chain
 
-Operationalizes the chain-by-chain rollout of `fact_evm_address_balances`. Expands the gate macro, runs both strategy variants, monitors execution via Snowflake query history, and compares results.
+Run `fact_evm_address_balances` and `fact_evm_address_balances_merge` for a chain after it has been configured via `/configure-address-balances-for-chain`.
 
 **After this skill completes, run:** `/validate-address-balances-for-chain <chain>` for data quality validation.
 
@@ -14,84 +13,7 @@ Operationalizes the chain-by-chain rollout of `fact_evm_address_balances`. Expan
 
 ---
 
-## Phase 1: Preflight
-
-### 1a. Read current gate
-
-Read `nextgen_dbt/macros/config/evm_chains_config.sql` and find the `address_balances_enabled_chains()` macro. List currently enabled chains.
-
-### 1b. Validate chain exists and has data
-
-```sql
--- Check chain is in evm_chains_config with events enabled
--- (read the macro file — no query needed)
-
--- Verify chain has data in token_transfers
-SELECT COUNT(*) as transfer_count,
-       MIN(block_date) as earliest,
-       MAX(block_date) as latest,
-       COUNT(DISTINCT block_date) as active_dates
-FROM GOLD.EVM.TOKEN_TRANSFERS
-WHERE chain = '{chain}'
-LIMIT 1;
-```
-
-If 0 rows: STOP. Chain needs token_transfers data first.
-
-### 1c. Estimate size
-
-```sql
--- Position count and transfer volume
-SELECT
-    COUNT(*) as transfers,
-    APPROX_COUNT_DISTINCT(from_address || '|' || contract_address) as approx_from_positions,
-    APPROX_COUNT_DISTINCT(to_address || '|' || contract_address) as approx_to_positions,
-    DATEDIFF(day, MIN(block_date), MAX(block_date)) as date_span_days
-FROM GOLD.EVM.TOKEN_TRANSFERS
-WHERE chain = '{chain}';
-```
-
-### 1d. Check if already enabled
-
-If chain is already in the gate, inform the user and ask if they want to re-run (incremental) or skip to validation.
-
-### 1e. Display preflight report
-
-```
-=== Preflight: {chain} ===
-Token transfers: {N} rows ({earliest} to {latest}, {days} days)
-Estimated positions: ~{N} (from) + ~{N} (to)
-Currently enabled chains: {list}
-Status: Ready to enable / Already enabled / No data
-```
-
-Wait for user confirmation before proceeding.
-
----
-
-## Phase 2: Expand Gate
-
-Edit `nextgen_dbt/macros/config/evm_chains_config.sql`:
-
-Find the `address_balances_enabled_chains()` macro and add the chain to the return list. Maintain alphabetical order within the list.
-
-```python
-# Before:
-{% macro address_balances_enabled_chains() %}
-  {{ return(['tempo']) }}
-{% endmacro %}
-
-# After (adding plasma):
-{% macro address_balances_enabled_chains() %}
-  {{ return(['plasma', 'tempo']) }}
-{% endmacro %}
-```
-
-Show git diff to the user for confirmation.
-
----
-
-## Phase 3: Run Both Models
+## Phase 1: Run Both Models
 
 Run with `--threads 1` for clean query chain analysis (sequential execution, no interleaved queries):
 
@@ -117,9 +39,9 @@ Capture the full dbt output. Note:
 
 ---
 
-## Phase 4: Query Chain Analysis
+## Phase 2: Query Chain Analysis
 
-After the run completes, pull the query chain from Snowflake. The dbt output shows timing, but the query chain reveals the full execution detail.
+After the run completes, pull the query chain from Snowflake.
 
 ```sql
 -- Find all queries from the run (adjust time window to match run start)
@@ -149,7 +71,7 @@ LIMIT 50;
 | Phase | Identifying Pattern | Expected |
 |-------|-------------------|----------|
 | Detection warehouse | `USE WAREHOUSE NEXTGEN_EVM` | < 1s |
-| New chain detection (existing) | `SELECT DISTINCT chain FROM ... address_balances` | < 1s (tempo-only table) |
+| New chain detection (existing) | `SELECT DISTINCT chain FROM ... address_balances` | < 1s (small table) |
 | New chain detection (source) | `SELECT DISTINCT chain FROM ... token_transfers` | 1-5s |
 | Bridge table creation | `CREATE OR REPLACE TEMPORARY TABLE _ab_` | < 1s |
 | Pre-hook warehouse | `USE WAREHOUSE NEXTGEN_EVM` | < 1s |
@@ -161,23 +83,16 @@ LIMIT 50;
 | COMMIT | `COMMIT` | < 1s |
 | Post-hook clustering | `ALTER TABLE ... CLUSTER BY` | < 1s |
 
-**For each model, report:**
-- CTAS timing, rows produced, GB scanned
-- DELETE/MERGE timing, rows affected
-- INSERT timing, rows inserted
-- Total wall time
-- Any failed queries
-
 **Flag anomalies:**
-- CTAS scanned >> expected (check CTE filter, may not be pruning to the chain correctly)
-- DELETE/MERGE affected 0 rows on a new chain (expected for first run — the table was just created)
+- CTAS scanned >> expected (check CTE filter)
+- DELETE/MERGE affected 0 rows on a new chain (expected for first run)
 - Any FAILED_WITH_ERROR queries
 
 ---
 
-## Phase 5: Strategy Comparison
+## Phase 3: Strategy Comparison
 
-### 5a. Row count parity
+### 3a. Row count parity
 
 ```sql
 SELECT 'delete+insert' as strategy, COUNT(*) as row_count
@@ -187,7 +102,7 @@ SELECT 'merge', COUNT(*)
 FROM GOLD.EVM.ADDRESS_BALANCES_MERGE WHERE chain = '{chain}';
 ```
 
-### 5b. Data parity (full comparison)
+### 3b. Data parity (full comparison)
 
 ```sql
 SELECT COUNT(*) as total_rows,
@@ -202,9 +117,9 @@ FULL OUTER JOIN GOLD.EVM.ADDRESS_BALANCES_MERGE b
 WHERE a.chain = '{chain}' OR b.chain = '{chain}';
 ```
 
-### 5c. Performance comparison
+### 3c. Performance comparison
 
-From the query chain analysis in Phase 4, extract timing for each model:
+From the query chain analysis, extract timing for each model:
 
 | Metric | delete+insert | merge |
 |--------|---------------|-------|
@@ -219,7 +134,7 @@ From the query chain analysis in Phase 4, extract timing for each model:
 
 Note: On the first run (full refresh), both strategies behave identically (pure INSERT). The real comparison happens on **incremental runs** (second run onward).
 
-### 5d. Run incremental to compare strategies
+### 3d. Run incremental to compare strategies
 
 If this was the first run, trigger a second run to test incremental behavior:
 
@@ -231,7 +146,7 @@ Then repeat the query chain analysis and performance comparison for the incremen
 
 ---
 
-## Phase 6: Enablement Report
+## Phase 4: Enablement Report
 
 Write the report to `nextgen_dbt/documentation/address_balances_rollout/{chain}_enablement.md`.
 
@@ -285,18 +200,6 @@ Based on this chain's performance:
 - [ ] merge is faster
 - [ ] No meaningful difference
 
-## Query Chain
-
-### delete+insert
-| Phase | Query ID | Duration | Rows | GB Scanned |
-|-------|----------|----------|------|------------|
-| ... | | | | |
-
-### merge
-| Phase | Query ID | Duration | Rows | GB Scanned |
-|-------|----------|----------|------|------------|
-| ... | | | | |
-
 ## Next Steps
 
 - [ ] Run `/validate-address-balances-for-chain {chain}`
@@ -305,7 +208,7 @@ Based on this chain's performance:
 
 ---
 
-## Phase 7: Update Rollout Overview
+## Phase 5: Update Rollout Overview
 
 Read `nextgen_dbt/documentation/address_balances_rollout/00_OVERVIEW.md` and update:
 

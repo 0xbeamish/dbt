@@ -1,3 +1,8 @@
+---
+name: update-schema-files
+description: Use when schema.yml files need to be created or updated to match actual model columns for a chain. Triggers on new chain onboarding, schema changes, column drift between models and documentation.
+---
+
 # Update Schema Files
 
 Update or create schema.yml files to match actual model columns for a specified chain.
