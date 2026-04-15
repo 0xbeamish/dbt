@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="JANUS_HENDERSON",
-        database="janus_henderson",
-        schema="core",
-        alias="ez_metrics_by_symbol",
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         tags=["ai_agent_enabled", "production"]
     )
 }}

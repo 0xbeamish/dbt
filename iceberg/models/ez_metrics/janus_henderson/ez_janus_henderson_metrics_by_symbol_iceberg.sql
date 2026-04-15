@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM janus_henderson.prod_core.ez_metrics_by_symbol
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_janus_henderson_metrics_by_symbol

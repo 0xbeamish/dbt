@@ -16,5 +16,5 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM hip3.prod_core.ez_metrics_by_token
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_hip3_metrics_by_token
 

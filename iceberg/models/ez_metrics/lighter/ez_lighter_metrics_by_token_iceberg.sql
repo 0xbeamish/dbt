@@ -16,4 +16,4 @@
 select
   * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-from lighter.prod_core.ez_metrics_by_token
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_lighter_metrics_by_token
