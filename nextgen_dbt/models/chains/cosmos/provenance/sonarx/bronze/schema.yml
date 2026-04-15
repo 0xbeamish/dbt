@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: bronze_provenance_blocks
+    description: "Normalized Provenance blocks with Cosmos gold schema alignment. Tendermint-specific fields packed into additional_chain_metadata."
+    tests:
+      - timestamp_range_match:
+          upstream_model: ref('raw_provenance_blocks')
+          upstream_timestamp_column: datetime
+          name: bronze_provenance_blocks_timestamp_range_matches_raw
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null, unique]
+      - name: block_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: additional_chain_metadata
+        description: "VARIANT containing tendermint domain: block_version, chain_id, next_validators_hash, evidence_hash, last_results_hash, last_commit_hash, block_parts, is_reorg"
+
+  - name: bronze_provenance_transactions
+    description: "Normalized Provenance transactions. Cosmos fee model (gas_used/gas_wanted, fixed fee). No from/to addresses (message containers)."
+    tests:
+      - timestamp_range_match:
+          upstream_model: ref('raw_provenance_transactions')
+          upstream_timestamp_column: datetime
+          name: bronze_provenance_transactions_timestamp_range_matches_raw
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null, unique]
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: tx_succeeded
+        data_type: boolean
+        tests: [not_null]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: additional_chain_metadata
+        description: "VARIANT containing encoded_transaction, data, info, codespace, fee_token_name, block_hash, is_from_block_results, proof fields"
+
+  - name: bronze_provenance_events
+    description: "Normalized Provenance events. Cosmos event_type (string) + attributes (JSON array). Some events have NULL transaction_hash (begin/end block)."
+    tests:
+      - timestamp_range_match:
+          upstream_model: ref('raw_provenance_events')
+          upstream_timestamp_column: datetime
+          name: bronze_provenance_events_timestamp_range_matches_raw
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number, transaction_index, event_index]
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: transaction_hash
+        description: "NULL for begin_block/end_block events — these are block-level events with no associated transaction."
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Transaction position within the block. -1 for begin_block/end_block events (sentinel for NULL, avoids merge key issues)."
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_type
+        data_type: varchar
+        tests: [not_null]
+      - name: attributes
+        data_type: variant
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: additional_chain_metadata
+        description: "VARIANT containing block_hash"
+
+  - name: bronze_provenance_transfers
+    description: "Intermediate: normalized priced_transfers with decoded_event_data packed into additional_chain_metadata. Consumed by silver_provenance_events via COALESCE (Tempo TIP-20 pattern)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, event_index]
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: additional_chain_metadata
+        description: "VARIANT containing decoded_event_data.decoded_log with from, to, token_address, token_name, token_symbol, amount_raw, amount, usd_value"

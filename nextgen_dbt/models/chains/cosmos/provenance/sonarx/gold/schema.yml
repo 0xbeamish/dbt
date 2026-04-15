@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: gold_provenance_blocks
+    description: "Production Provenance blocks. 21 columns via gold_columns('cosmos', 'blocks'). Direct from Bronze (Silver disabled)."
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null, unique]
+      - name: block_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: gold_provenance_transactions
+    description: "Production Provenance transactions. 23 columns via gold_columns('cosmos', 'transactions'). Direct from Bronze (Silver disabled)."
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null, unique]
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: tx_succeeded
+        data_type: boolean
+        tests: [not_null]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: gold_provenance_events
+    description: "Production Provenance events. 22 columns via gold_columns('cosmos', 'events'). From Silver (enriched with tx context + transfer data + extracted attributes)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number, transaction_index, event_index]
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: transaction_hash
+        description: "NULL for begin_block/end_block events — these are block-level events with no associated transaction."
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Transaction position within the block. -1 for begin_block/end_block events (sentinel for NULL)."
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_type
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]

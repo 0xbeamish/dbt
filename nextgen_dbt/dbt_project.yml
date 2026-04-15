@@ -896,6 +896,37 @@ models:
           +database: GOLD
           +schema: EVM
           +materialized: incremental
+      # =========================================================================
+      # COSMOS CHAINS
+      # =========================================================================
+      cosmos:
+        # Provenance via SonarX
+        provenance:
+          +group: provenance
+          sonarx:
+            raw:
+              +database: RAW
+              +schema: PROVENANCE
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: PROVENANCE
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: PROVENANCE
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: PROVENANCE
+              +materialized: incremental
+        # Unified Cosmos fact tables (UNION ALL across chains)
+        _all:
+          +enabled: true
+          +group: cosmos_all
+          +database: GOLD
+          +schema: COSMOS
+          +materialized: incremental
 
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
@@ -1051,6 +1082,7 @@ vars:
   # Only run chains: When non-empty, restricts unified EVM runs to ONLY these chains.
   # All other enabled chains are excluded entirely. Default [] = all enabled chains.
   only_run_chains: []
+  allow_full_refresh_cosmos_unified: false
   # Backfill contracts: List of contract addresses to force full reprocessing
   fully_backfill_contracts: []
   # Backfill addresses: List of addresses to force full balance reprocessing
@@ -1097,6 +1129,8 @@ seeds:
     chains_seed:
       +database: RAW
       +schema: CHAINS_METADATA
+      +column_types:
+        chain_id_number: varchar  # Cosmos chains use string IDs (e.g., 'pio-mainnet-1')
     dim_chain_contract_addresses_seed: {}
 
     # Other seeds

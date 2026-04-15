@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: fact_cosmos_blocks
+    description: "Unified Cosmos blocks across all chains. Delete+insert on [artemis_chain_id, block_date]. Clustered by artemis_chain_id, block_date."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, block_number]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: _dbt_load_type
+        description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"
+
+  - name: fact_cosmos_transactions
+    description: "Unified Cosmos transactions across all chains. Delete+insert on [artemis_chain_id, block_date]."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, transaction_hash]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: _dbt_load_type
+        description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"
+
+  - name: fact_cosmos_events
+    description: "Unified Cosmos events across all chains. Delete+insert on [artemis_chain_id, block_date]. Includes Silver-extracted attributes and folded transfer data."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, block_number, transaction_index, event_index]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Transaction position within the block. -1 for begin_block/end_block events (sentinel for NULL)."
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: transaction_hash
+        description: "NULL for begin_block/end_block events — these are block-level events with no associated transaction."
+      - name: _dbt_load_type
+        description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"

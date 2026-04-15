@@ -16,10 +16,10 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['evm']
+              values: ['evm', 'cosmos']
       
       - name: chain_id_number
-        description: "Chain ID number (VARCHAR for consistency with settlement_chain_id)"
+        description: "CAIP-2 reference portion of the chain identifier. For EVM chains: numeric string (e.g., '1', '8453'). For Cosmos chains: string ID (e.g., 'pio-mainnet-1'). Column name is a misnomer tracked in #3751."
         tests:
           - not_null
       

@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: raw_provenance_blocks
+    description: "RAW extraction from SONARX_PROVENANCE.PROVENANCE_SHARE.BLOCKS. Type casting only, no transforms."
+    columns:
+      - name: block_height
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: datetime
+        data_type: timestamp_ntz
+        tests: [not_null]
+      - name: block_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: raw_provenance_transactions
+    description: "RAW extraction from SONARX_PROVENANCE.PROVENANCE_SHARE.TRANSACTIONS. Type casting only."
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: block_height
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: datetime
+        data_type: timestamp_ntz
+        tests: [not_null]
+
+  - name: raw_provenance_events
+    description: "RAW extraction from SONARX_PROVENANCE.PROVENANCE_SHARE.EVENTS. 699M rows. Type casting only."
+    columns:
+      - name: block_height
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: type
+        data_type: varchar
+        tests: [not_null]
+
+  - name: raw_provenance_transfers
+    description: "RAW extraction from SONARX_PROVENANCE.PROVENANCE_SHARE.PRICED_TRANSFERS. Sparse (22K rows, from Dec 2025)."
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]

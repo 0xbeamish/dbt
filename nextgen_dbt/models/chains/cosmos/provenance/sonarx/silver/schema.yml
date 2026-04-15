@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: silver_provenance_blocks
+    description: "DEPRECATED — Gold reads directly from Bronze. No enrichment needed for blocks."
+    config:
+      enabled: false
+
+  - name: silver_provenance_transactions
+    description: "DEPRECATED — Gold reads directly from Bronze. No enrichment needed for transactions."
+    config:
+      enabled: false
+
+  - name: silver_provenance_events
+    description: >
+      ACTIVE Silver: Enriches Bronze events with (1) transaction context via LEFT JOIN to
+      bronze_provenance_transactions, (2) transfer data folded via COALESCE from
+      bronze_provenance_transfers, and (3) extracted attribute fields (event_sender,
+      event_recipient, event_amount_raw, event_action, event_validator).
+    tests:
+      # Row-level uniqueness — distinct from config unique_key=["block_date"] which is the delete+insert partition key
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number, transaction_index, event_index]
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 24
+          config:
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests: [not_null]
+      - name: transaction_hash
+        description: "NULL for begin_block/end_block events — these are block-level events with no associated transaction."
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Transaction position within the block. -1 for begin_block/end_block events (sentinel for NULL)."
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_type
+        data_type: varchar
+        tests: [not_null]
+      - name: event_sender
+        description: "Extracted from attributes: sender or spender key. Lowercased Bech32 address."
+      - name: event_recipient
+        description: "Extracted from attributes: recipient or receiver key. Lowercased Bech32 address."
+      - name: event_amount_raw
+        description: "Extracted from attributes: amount key. Raw string like '10000000000nhash' or '2181850000uxrp.figure.se'."
+      - name: event_action
+        description: "Extracted from attributes: action key. Cosmos message type like '/cosmos.bank.v1beta1.MsgSend'."
+      - name: event_validator
+        description: "Extracted from attributes: validator or validator_address key. For delegate/unbond events."
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: vm_type
+        data_type: varchar
+        tests: [not_null]
+      - name: source_system
+        data_type: varchar
+        tests: [not_null]
+      - name: additional_chain_metadata
+        description: "For transfer events: merged object with both decoded_event_data and block_hash via object_insert. For non-transfer events: base event metadata (block_hash only)."
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
