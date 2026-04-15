@@ -1,5 +1,10 @@
 {% macro filter_p2p_token_transfers(chain, limit_number=1000, blacklist=('')) %}
     {% if chain == "tron" %}
+        with coingecko_tokens as (
+            select lower(contract_address) as token
+            from {{ ref("dim_coingecko_token_map") }}
+            where chain = 'tron'
+        )
         select
             block_timestamp,
             block_number,
@@ -12,6 +17,7 @@
             amount_usd
         from {{ ref("fact_"~ chain ~"_p2p_token_transfers_silver")}}
         where amount_usd is not null
+            and (amount_usd < 5e8 or lower(token_address) in (select token from coingecko_tokens)) -- $500M cap unless CoinGecko-listed
             {% if blacklist is string %} and token_address != '{{ blacklist }}'
             {% elif blacklist | length > 1 %} and token_address not in {{ blacklist }}
             {% endif %}
@@ -51,6 +57,11 @@
                     from {{ source('NEAR_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
                     where lower(token_out_contract) not in (select lower(contract_address) from {{ref("fact_" ~ chain ~ "_stablecoin_contracts") }})
                         and lower(token_out_contract) in (select lower(token_out) from dex_swap_liquidity_pairs)
+                ),
+                coingecko_tokens as (
+                    select lower(contract_address) as token
+                    from {{ ref("dim_coingecko_token_map") }}
+                    where chain = 'near-protocol' -- CoinGecko uses 'near-protocol', not 'near'
                 )
             {% elif chain == "solana" %}
                 dex_swap_liquidity_pairs as (
@@ -80,6 +91,11 @@
                     from {{ source('SOLANA_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
                     where lower(swap_to_mint) not in (select lower(contract_address) from {{ref("fact_" ~ chain ~ "_stablecoin_contracts") }})
                         and lower(swap_to_mint) in (select lower(token_out) from dex_swap_liquidity_pairs)
+                ),
+                coingecko_tokens as (
+                    select lower(contract_address) as token
+                    from {{ ref("dim_coingecko_token_map") }}
+                    where chain = 'solana'
                 )
             {% else %}
                 dex_swap_liquidity_pairs as (-- all pairs with non-zero liquidity
@@ -87,7 +103,7 @@
                         token_in,
                         token_out,
                         sum(amount_in_usd) as amount_in_usd
-                    from 
+                    from
                         {% if chain == "arbitrum" %}
                             {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
                         {% elif chain == "avalanche" %}
@@ -114,7 +130,7 @@
                 ),
                 tokens as (
                     select distinct token_in as token
-                    from 
+                    from
                         {% if chain == "arbitrum" %}
                             {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
                         {% elif chain == "avalanche" %}
@@ -132,7 +148,7 @@
                         and lower(token_in) in (select lower(token_in) from dex_swap_liquidity_pairs)
                     union
                     select distinct token_out as token
-                    from 
+                    from
                         {% if chain == "arbitrum" %}
                             {{ source('ARBITRUM_FLIPSIDE_DEFI', 'ez_dex_swaps') }}
                         {% elif chain == "avalanche" %}
@@ -148,6 +164,11 @@
                         {% endif %}
                     where lower(token_out) not in (select lower(contract_address) from {{ref("fact_" ~ chain ~ "_stablecoin_contracts") }})
                         and lower(token_out) in (select lower(token_out) from dex_swap_liquidity_pairs)
+                ),
+                coingecko_tokens as (
+                    select lower(contract_address) as token
+                    from {{ ref("dim_coingecko_token_map") }}
+                    where chain = '{{ chain }}'
                 )
             {% endif %}
         select
@@ -163,6 +184,7 @@
         from {{ ref("fact_"~ chain ~"_p2p_token_transfers_silver")}}
         where amount_usd is not null
             and token_address in (select token from tokens)
+            and (amount_usd < 5e8 or lower(token_address) in (select token from coingecko_tokens)) -- $500M cap unless CoinGecko-listed
             {% if blacklist is string %} and lower(token_address) != lower('{{ blacklist }}')
             {% elif blacklist | length > 1 %} and token_address not in {{ blacklist }} --make sure you pass in lower
             {% endif %}
