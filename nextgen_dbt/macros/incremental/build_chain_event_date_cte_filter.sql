@@ -59,7 +59,7 @@
 
         {#- Generate WHERE clause -#}
         {%- set has_or_clauses = (fully_backfill_chains | length > 0) or (detected_events_table is not none) -%}
-        {%- if only_run_chains | length > 0 and has_or_clauses %}
+        {%- if has_or_clauses %}
     (
         {%- endif %}
     (
@@ -73,7 +73,7 @@
         SELECT topic_zero, indexed_topic_count FROM {{ detected_events_table }}
     )
         {%- endif %}
-        {%- if only_run_chains | length > 0 and has_or_clauses %}
+        {%- if has_or_clauses %}
     )
         {%- endif %}
         {%- if only_run_chains | length > 0 %}

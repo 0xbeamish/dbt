@@ -50,7 +50,7 @@
     {%- else -%}
 
         {%- set has_or_clauses = (fully_backfill_chains | length > 0) or (detected_events_table is not none) or (fully_backfill_contracts | length > 0) -%}
-        {%- if only_run_chains | length > 0 and has_or_clauses %}
+        {%- if has_or_clauses %}
     (
         {%- endif %}
     (
@@ -67,7 +67,7 @@
         {%- if fully_backfill_contracts | length > 0 %}
     OR {{ prefix }}contract_address IN ({{ "'" ~ (fully_backfill_contracts | map('lower') | list | join("', '")) ~ "'" }})
         {%- endif %}
-        {%- if only_run_chains | length > 0 and has_or_clauses %}
+        {%- if has_or_clauses %}
     )
         {%- endif %}
         {%- if only_run_chains | length > 0 %}
