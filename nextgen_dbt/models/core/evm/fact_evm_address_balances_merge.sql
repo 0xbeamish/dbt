@@ -104,7 +104,7 @@
     tmp_relation_type="table",
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
-    enabled=true,
+    enabled=false,
     full_refresh=var("allow_full_refresh_evm_address_balances", false),
     tags=["evm_core", "protect_from_full_refresh"],
     database="GOLD",
@@ -132,6 +132,7 @@ with source_transfers as (
         from_address, to_address, contract_address, amount_raw
     from {{ ref('fact_evm_token_transfers') }}
     where {{ cte_filter_sql }}
+      and amount_raw < 1e30
 ),
 
 transfer_flows as (

@@ -64,5 +64,5 @@
    Override at runtime: --vars '{"only_run_chains": ["ethereum"]}'
    Remove this gate once all chains are validated (same lifecycle as token_transfers). #}
 {% macro address_balances_enabled_chains() %}
-  {{ return(['plasma', 'tempo']) }}
+  {{ return(['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'hyperevm', 'kaia', 'linea', 'monad', 'optimism', 'plasma', 'plume', 'polygon', 'sei', 'sonic', 'tempo', 'tron']) }}
 {% endmacro %}

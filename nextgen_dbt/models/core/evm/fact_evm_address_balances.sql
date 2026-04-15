@@ -145,6 +145,7 @@ with source_transfers as (
         from_address, to_address, contract_address, amount_raw
     from {{ ref('fact_evm_token_transfers') }}
     where {{ cte_filter_sql }}
+      and amount_raw < 1e30
 ),
 
 transfer_flows as (

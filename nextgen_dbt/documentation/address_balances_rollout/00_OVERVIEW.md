@@ -28,22 +28,48 @@ vw_evm_current_balances (latest balance per position)
 |-------|---------|------|------------|------------|----------------|
 | tempo | 2026-04-09 | 183K | [tempo_enablement.md](tempo_enablement.md) | [tempo_validation.md](tempo_validation.md) | Both identical at small scale |
 | plasma | 2026-04-10 | 760M | [plasma_enablement.md](plasma_enablement.md) | [plasma_validation.md](plasma_validation.md) | Merge 31% faster incremental, d+i 10% faster full backfill |
+| plume | 2026-04-14 | 10.3M | [group1](group1_small_chains_enablement.md) | [PASS](plume_validation.md) | 83% decimals, 79% pricing, 5 stablecoins |
+| monad | 2026-04-14 | 8.0M | [group1](group1_small_chains_enablement.md) | [PASS](monad_validation.md) | 56% decimals, 52% pricing, 5 stablecoins |
+| linea | 2026-04-14 | 64.2M | [group1](group1_small_chains_enablement.md) | [PASS](linea_validation.md) | 76% decimals, 75% pricing, 6.3x compression |
+| hyperevm | 2026-04-14 | 13.0M | [group1](group1_small_chains_enablement.md) | [PASS](hyperevm_validation.md) | 78% decimals (95.5% transfer-weighted), 76% pricing, 7 stablecoins |
+| sei | 2026-04-14 | 24.5M | [group1](group1_small_chains_enablement.md) | [PASS (1 WARN)](sei_validation.md) | 75% decimals, 8.57% neg bal (junk tokens) |
+| sonic | 2026-04-14 | 15.8M | [group1](group1_small_chains_enablement.md) | [PASS](sonic_validation.md) | 70% decimals, 70% pricing, supply matches |
+| kaia | 2026-04-15 | 173.8M | [kaia_enablement.md](kaia_enablement.md) | [PASS](kaia_validation.md) | 48% transfer-weighted, 0.36% neg bal |
+| celo | 2026-04-15 | 1.47B | [celo_enablement.md](celo_enablement.md) | [PASS](celo_validation.md) | 99.6% enrichment, 0.30% neg bal |
+| tron | 2026-04-15 | 1.74B | [tron_enablement.md](tron_enablement.md) | [PASS (core)](tron_validation.md) | 0% enrichment (hex/base58 #3753) |
+| avalanche | 2026-04-15 | 185.7M | [avalanche_enablement.md](avalanche_enablement.md) | [PASS](avalanche_validation.md) | 95.9% transfer-weighted, 2.84% neg bal |
+| optimism | 2026-04-15 | 479.3M | [optimism_enablement.md](optimism_enablement.md) | [PASS (warn)](optimism_validation.md) | DAI neg supply (bridge burns), 95.6% transfer-weighted |
+| arbitrum | 2026-04-15 | 497.2M | [arbitrum_enablement.md](arbitrum_enablement.md) | [PASS](arbitrum_validation.md) | 89% transfer-weighted, 4.15% neg bal |
+| polygon | 2026-04-15 | 2.63B | [polygon_enablement.md](polygon_enablement.md) | [PASS (warn)](polygon_validation.md) | 5.5% neg bal, 90% transfer-weighted enrichment, merge not run |
 
-**Not yet enabled:** arbitrum, avalanche, base, berachain, bsc, celo, codex, ethereum, gnosis, hyperevm, ink, kaia, linea, monad, optimism, plume, polygon, sei, soneium, sonic, story, tron, unichain, worldchain, zksync
+**Not yet enabled:** berachain, codex, gnosis, ink, soneium, story, unichain, worldchain, zksync
+
+**Gate expanded (pending run):** base, bsc, ethereum
 
 ## Strategy Comparison Summary
 
-| Scale | Full Backfill | Incremental | Recommendation |
-|-------|--------------|-------------|----------------|
-| Small (<1M rows) | No difference | No difference | Either |
-| Medium (~760M rows) | delete+insert ~10% faster | merge ~31% faster | TBD — test at larger scale |
-| Large (>5B rows) | Not yet tested | Not yet tested | Need ethereum or bsc data |
+**A/B test concluded 2026-04-15: delete+insert wins at all scales. Merge model disabled (`enabled=false`).**
+
+| Scale | Balance Rows | d+i | merge | Verdict |
+|-------|-------------|-----|-------|---------|
+| Small (tempo) | 250K | ~equal | ~equal | Tie |
+| Medium (kaia) | 173.8M | 90s | 163s | d+i 1.8x faster |
+| Large (celo) | 1.47B | 540s | 781s | d+i 1.45x faster |
+| Incremental (kaia, 3-day) | 35K | 16.8s | 11.9s | merge 1.4x faster (marginal) |
+
+Cross-chain parity: 8/10 chains MATCH exactly. Plasma/tempo have minor date divergence (2 extra dates in d+i from incremental timing).
+
+## Bug Fixes
+
+| Issue | Fix | PR |
+|-------|-----|-----|
+| SUM overflow on junk token `amount_raw` > 10^38 | `AND amount_raw < 1e30` filter in source_transfers CTE (tightened from 1e36) | Applied 2026-04-15 |
 
 ## Known Gaps
 
-- **Enrichment coverage is low by row count** (~0.9% on plasma) — expected because CoinGecko metadata covers ~35-45 tokens out of 20K+ contracts per chain. Economically meaningful tokens (stablecoins, major DeFi) are covered.
+- **Enrichment coverage appears low by row count** (67-89%) but is **85-99% by transfer-weighted coverage** — the gap is junk/spam tokens with no CoinGecko listing. See Artemis-xyz/dbt#3746 for methodology improvement proposal.
 - **No reserve addresses configured** for most chains — `is_reserve_for_this_token` flag requires `parent_contract_address` entries in protocol_contracts for treasury/bridge contracts.
-- **Negative balances** (~0.02%) — expected EVM pattern from constructor-minted tokens sent without Transfer event from 0x0.
+- **Negative balances** (~0.02-5.5%) — expected EVM pattern from constructor-minted tokens sent without Transfer event from 0x0. Higher on chains with large DeFi/rebase ecosystems (Polygon: 5.5%, Sei: 8.6%).
 
 ## Seed Gaps Found During Rollout
 
