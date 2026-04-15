@@ -50,7 +50,18 @@ select
 
     -- EOA DETECTION (is_wallet)
     eoa_from.address is not null as is_from_wallet,
-    eoa_to.address is not null as is_to_wallet
+    eoa_to.address is not null as is_to_wallet,
+
+    -- P2P CLASSIFICATION
+    -- Classifies each transfer as p2p, cex_deposit, cex_withdrawal, defi_deposit, etc.
+    -- Uses EOA detection (eoa_addresses) for is_wallet and enriched view supply flags for mint/burn.
+    {{ classify_labeled_transfer_type(
+        'fl', 'tl',
+        is_from_wallet_expr='eoa_from.address is not null',
+        is_to_wallet_expr='eoa_to.address is not null',
+        is_mint_expr='tt.is_supply_increase_mint',
+        is_burn_expr='tt.is_supply_decrease_burn'
+    ) }} as labeled_transfer_type
 
 from {{ ref("vw_evm_token_transfers_enriched") }} tt
 {# TODO: Replace with ref("dim_address_labels") when nextgen address labels dimension is built #}

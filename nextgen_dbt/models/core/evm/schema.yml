@@ -1407,3 +1407,40 @@ models:
 
       Use for: application-level metrics (by_application, by_category, by_subcategory),
       BAM analytics, any query needing app/category breakdowns on transactions.
+
+  - name: vw_evm_token_transfers_labeled
+    description: |
+      Labeled token transfers with entity/wallet classification, EOA detection,
+      and P2P transfer type classification (VIEW).
+
+      Reads from vw_evm_token_transfers_enriched and adds address labels from
+      PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD and EOA detection from
+      eoa_addresses (is_from_wallet, is_to_wallet).
+
+      labeled_transfer_type classifies each transfer as p2p, cex_deposit,
+      cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint,
+      burn, contract_to_contract, wallet_to_contract, or contract_to_wallet.
+
+      Use for: P2P metrics, stablecoin breakdown by transfer type, any query
+      needing address entity classification on token transfers.
+
+  - name: vw_evm_native_transfers_labeled
+    description: |
+      Labeled native transfers with entity/wallet classification, EOA detection,
+      and P2P transfer type classification (VIEW).
+
+      Reads from fact_evm_native_transfers (pricing already materialized) and adds
+      chain column from gold_chains_metadata, address labels from
+      PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD, and EOA detection from
+      eoa_addresses (is_from_wallet, is_to_wallet).
+
+      Exposes native_transfer_source ('trace', 'gas_fee', 'tx_value') for
+      downstream filtering — gas fees should be excluded from P2P metrics.
+
+      labeled_transfer_type classifies each transfer as p2p, cex_deposit,
+      cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer,
+      contract_to_contract, wallet_to_contract, or contract_to_wallet.
+      Note: mint/burn are always false for native transfers.
+
+      Use for: P2P native transfer metrics, settlement volume, any query
+      needing address entity classification on native transfers.

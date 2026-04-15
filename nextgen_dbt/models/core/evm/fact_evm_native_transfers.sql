@@ -16,7 +16,8 @@
     snowflake_warehouse=warehouse_size,
     database="CORE",
     schema="EVM",
-group="core"
+    group="core",
+    enabled=true
 ) }}
 
 -- GOLD.UNIFIED: EVM native token transfers
@@ -138,7 +139,8 @@ native_transfers_from_traces as (
         t.source_row_hash,  -- Upstream hash from fact_evm_traces
         -- Native token contract_address: Synthetic address for native tokens (no actual contract exists)
         c.native_token_contract_address as contract_address,
-        c.native_token_symbol  -- Native token symbol (e.g., 'ETH' for Ethereum)
+        c.native_token_symbol,  -- Native token symbol (e.g., 'ETH' for Ethereum)
+        'trace' as native_transfer_source  -- Distinguishes trace transfers from gas fees and tx-value transfers
     -- Reference: chains/evm/all/fact_evm_traces.sql
     -- Stage 1: Filter using upstream hash (chain-aware, efficient)
     from {{ ref("fact_evm_traces") }} t
@@ -179,7 +181,8 @@ gas_fees as (
         t.source_row_hash,  -- Upstream hash from fact_evm_transactions
         -- Synthetic address created by Artemis for native token reporting - managed on `dim_chains` table
         t.native_token_contract_address as contract_address,
-        t.native_token_symbol  -- Native token symbol (e.g., 'ETH' for Ethereum)
+        t.native_token_symbol,  -- Native token symbol (e.g., 'ETH' for Ethereum)
+        'gas_fee' as native_transfer_source  -- Distinguishes gas fees from trace and tx-value transfers
     -- OPTIMIZATION: Uses shared transactions_filtered CTE (no duplicate scan, chain_metadata join already done)
     from transactions_filtered t
     where t.is_gas_fee = true  -- For clarity/safety (already filtered in transactions_filtered OR condition)
@@ -211,7 +214,8 @@ native_transfers_from_transactions as (
         t.source_row_hash,  -- Upstream hash from fact_evm_transactions
         -- Native token contract_address: Synthetic address (see native_transfers_from_traces CTE for details)
         t.native_token_contract_address as contract_address,
-        t.native_token_symbol  -- Native token symbol (e.g., 'ETH' for Ethereum)
+        t.native_token_symbol,  -- Native token symbol (e.g., 'ETH' for Ethereum)
+        'tx_value' as native_transfer_source  -- Distinguishes tx-value transfers from trace and gas fee transfers
     -- OPTIMIZATION: Uses shared transactions_filtered CTE (no duplicate scan, chain_metadata join already done)
     from transactions_filtered t
     where t.is_native_transfer_from_tx = true  -- For clarity/safety (already filtered in transactions_filtered OR condition)
@@ -296,6 +300,7 @@ native_transfers_with_pricing as (
         'native' as transfer_type,  -- Standardized transfer type for union compatibility
         false as is_mint,  -- Native transfers are not mints (mints only apply to token transfers)
         false as is_burn,  -- Native transfers are not burns (burns only apply to token transfers)
+        nt.native_transfer_source,  -- Source of the native transfer: 'trace', 'gas_fee', or 'tx_value'
         nt.artemis_chain_id,  -- Immutable Artemis chain ID for PK/FK relationships
         nt.vm_type,
         nt.source_system,
@@ -351,6 +356,7 @@ select
     transfer_type,
     is_mint,
     is_burn,
+    native_transfer_source,  -- Source: 'trace', 'gas_fee', or 'tx_value' — used downstream for P2P filtering
     -- Classification columns (NULL for native transfers - only apply to token transfers)
     -- These are included for UNION compatibility with fact_evm_enriched_token_transfers
     false as is_from_reserve_address,

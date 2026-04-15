@@ -1,6 +1,6 @@
 ---
 name: onboard-nextgen-chain
-description: Use when onboarding a new EVM chain end-to-end — orchestrates 17 stages from metadata research through address balances, with auto-detection of current state and exit points between stages.
+description: Use when onboarding a new EVM chain end-to-end — orchestrates 18 stages from metadata research through P2P validation, with auto-detection of current state and exit points between stages.
 ---
 
 # Onboard NextGen Chain
@@ -41,6 +41,7 @@ End-to-end orchestrator for EVM chain onboarding. Detects current state, present
 | 15 | `/configure-address-balances-for-chain`  | Update gate macro in config                        |
 | 16 | `/materialize-address-balances-for-chain`| Run `fact_evm_address_balances`                    |
 | 17 | `/validate-address-balances-for-chain`   | Validate address balances output                   |
+| 18 | `/validate-p2p-native-transfers-for-chain` | Validate P2P classification on labeled views    |
 
 ## Workflow
 
@@ -122,6 +123,11 @@ Then check if the chain appears inside the `address_balances_enabled_chains()` m
 SELECT COUNT(*) as cnt FROM GOLD.EVM.ADDRESS_BALANCES WHERE chain = '<chain>' LIMIT 1;
 ```
 
+**Stage 18 (P2P validation):** Labeled native transfers view returns rows for the chain
+```sql
+SELECT COUNT(*) as cnt FROM GOLD.EVM.VW_NATIVE_TRANSFERS_LABELED WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 7 LIMIT 1;
+```
+
 ### Step 2: Present Dashboard
 
 ```
@@ -147,6 +153,7 @@ SELECT COUNT(*) as cnt FROM GOLD.EVM.ADDRESS_BALANCES WHERE chain = '<chain>' LI
 | 15 | Configure address balances          | <status>|
 | 16 | Materialize address balances        | <status>|
 | 17 | Validate address balances           | <status>|
+| 18 | Validate P2P classification         | <status>|
 ```
 
 Status values:

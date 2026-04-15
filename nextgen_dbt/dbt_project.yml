@@ -921,6 +921,10 @@ models:
         +database: CORE
         +schema: METRICS
         +materialized: incremental
+      p2p:
+        +database: CORE
+        +schema: METRICS
+        +materialized: view
 
     # =============================================================================
     # REGISTRY - Lightweight lookup tables for incremental logic
