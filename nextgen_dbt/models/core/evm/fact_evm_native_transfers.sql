@@ -7,7 +7,7 @@
 {{ config(
     alias="native_transfers",
     materialized="incremental",
-    unique_key=["transaction_hash", "trace_index", "artemis_chain_id"],
+    unique_key=["transaction_hash", "trace_index", "native_transfer_source", "artemis_chain_id"],
     incremental_strategy="merge",
     incremental_predicates=[
         build_date_pred_filter(lookback_days, 'block_date')
@@ -331,8 +331,8 @@ filtered_native_transfers_with_pricing as (
     -- For new chains: All data from stage 1 passes (already filtered, full load)
     -- For existing chains: Check if enrichment hash changed (catches pricing updates)
     -- Uses chain_aware_incremental_filter with the new hash that includes pricing
-    -- Note: For native transfers, unique_key uses trace_index (which is -1 for gas fees and tx transfers)
-    -- We need to handle this appropriately - use transaction_hash as the key for gas_fees and tx transfers
+    -- Note: native_transfer_source is part of the unique_key to prevent merge collisions
+    -- between gas_fee and tx_value rows (both have trace_index = -1 for the same transaction)
     select * from native_transfers_with_pricing ntwp
     where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
 )
