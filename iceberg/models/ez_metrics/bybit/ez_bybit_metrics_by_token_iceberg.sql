@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM bybit.prod_core.ez_metrics_by_token
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_bybit_metrics_by_token

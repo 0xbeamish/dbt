@@ -16,4 +16,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from bonk.prod_core.ez_metrics_by_category
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_bonk_metrics_by_category

@@ -15,4 +15,4 @@
 
 select
   * 
-from bonk.prod_core.ez_metrics_by_bucket
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_bonk_metrics_by_bucket

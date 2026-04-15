@@ -16,5 +16,5 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from edgex.prod_core.ez_metrics_by_token_type
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_edgex_metrics_by_token_type
 
