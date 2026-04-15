@@ -45,8 +45,7 @@ with
   fees as (
     select
       cast(date as date) as date,
-      fee_24h as fees,
-      revenue_24h as revenue
+      fee_24h as fees
     from {{ ref("fact_aster_fees") }}
   ),
   buybacks as (
@@ -94,7 +93,7 @@ select
 
   -- Financial Data
   coalesce(f.fees, 0) as fees,
-  coalesce(f.revenue, 0) as revenue,
+  coalesce(b.buybacks, 0) as revenue,
   coalesce(b.buybacks, 0) as buybacks,
   coalesce(b.buybacks_native, 0) as buybacks_native,
   coalesce(b.cumulative_buyback_native, 0) as cumulative_buyback_native,
