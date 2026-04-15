@@ -43,6 +43,10 @@ metrics_by_category as (
     FROM {{ ref("fact_kalshi_metrics_by_category") }}
     GROUP BY 1
 ),
+gross_fees as (
+    SELECT date, fees
+    FROM {{ ref("fact_kalshi_gross_fees") }}
+),
 
 date_spine AS (
         SELECT date
@@ -68,6 +72,9 @@ SELECT
     , metrics_by_category.spot_volume_politics
     , metrics_by_category.spot_volume_crypto
 
+    -- Fees
+    , coalesce(gross_fees.fees, 0) as fees
+
     -- timestamp columns
     , sysdate() as created_on
     , sysdate() as modified_on
@@ -75,5 +82,6 @@ FROM date_spine
 left join metrics using (date)
 left join metrics_without_sports using (date)
 left join metrics_by_category using (date)
+left join gross_fees using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}
