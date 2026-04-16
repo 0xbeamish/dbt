@@ -208,6 +208,92 @@ enriched as (
         and s.concept = a.orphan_concept
 ),
 
+{# -- Short-term quarantine for 8-K share-count scale errors.
+     The LLM 8-K parser does not preserve the XBRL `decimals` attribute and
+     has been observed to apply table-header scale hints (e.g. "Shares in
+     thousands") inconsistently, producing values off by 1000x in either
+     direction. See insights/reports/2026-04-15-8k-share-count-scale-errors/
+     for root-cause and the 93 ticker-concept combos originally observed.
+
+     Scope: 8-K facts only. The companion XBRL model (stg_facts.sql) is not
+     affected — XBRL-parsed 10-K/10-Q share counts pass through as reported.
+
+     Approach: CIK-level blocklist. If any share concept for a given CIK was
+     observed scale-broken, we assume all that CIK's 8-K share-count facts
+     are suspect (same prompt + same filing format produces the same bug
+     across concepts and periods). We drop ALL share-count rows for listed
+     CIKs rather than try to cherry-pick bad periods.
+
+     List derived from insights/reports/2026-04-15-8k-share-count-scale-errors/
+     data/affected_tickers.csv. MSTR (0001050446) is excluded — its flag was a
+     false positive caused by pre-split vs post-split data, not a scale bug.
+
+     Remove this CTE once the LLM parser emits a proper `decimals` attribute
+     and dbt applies the scale (same path the XBRL parser already uses for
+     10-K/10-Q). -- #}
+share_count_quarantine as (
+    select *
+    from enriched
+    where not (
+        concept in (
+            'us-gaap:WeightedAverageNumberOfSharesOutstandingBasic',
+            'us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding',
+            'us-gaap:CommonStockSharesOutstanding',
+            'dei:EntityCommonStockSharesOutstanding'
+        )
+        and cik in (
+            '0001691421',  {# LMND -- #}
+            '0001381197',  {# IBKR -- #}
+            '0000004281',  {# HWM -- #}
+            '0001650164',  {# TOST -- #}
+            '0001397911',  {# LPLA -- #}
+            '0001664703',  {# BE -- #}
+            '0001824502',  {# ACHR -- #}
+            '0001841408',  {# DAVE -- #}
+            '0001996810',  {# GEV -- #}
+            '0001859392',  {# GLXY -- #}
+            '0001823945',  {# OWL -- #}
+            '0001579091',  {# CART -- #}
+            '0001690820',  {# CVNA -- #}
+            '0001782170',  {# RELY -- #}
+            '0001795586',  {# CHYM -- #}
+            '0001751008',  {# APP -- #}
+            '0001713445',  {# RDDT -- #}
+            '0001529274',  {# ALKT -- #}
+            '0001792789',  {# DASH -- #}
+            '0001626115',  {# PJT -- #}
+            '0001756262',  {# TMDX -- #}
+            '0001585521',  {# ZM -- #}
+            '0001101239',  {# EQIX -- #}
+            '0001370637',  {# ETSY -- #}
+            '0001841156',  {# PAY -- #}
+            '0001163165',  {# COP -- #}
+            '0001622536',  {# TLN -- #}
+            '0001837240',  {# SYM -- #}
+            '0001156375',  {# CME -- #}
+            '0001327811',  {# WDAY -- #}
+            '0000895419',  {# WOLF -- #}
+            '0001717115',  {# TEM -- #}
+            '0001614178',  {# YEXT -- #}
+            '0001902733',  {# NCNO -- #}
+            '0001083301',  {# WULF -- #}
+            '0001651562',  {# COUR -- #}
+            '0000085535',  {# RGLD -- #}
+            '0001816581',  {# OUST -- #}
+            '0001596967',  {# MC -- #}
+            '0001075531',  {# BKNG -- #}
+            '0001413447',  {# NXPI -- #}
+            '0001321655',  {# PLTR -- #}
+            '0001858681',  {# APO -- #}
+            '0001375365',  {# SMCI -- #}
+            '0001805284',  {# RKT -- #}
+            '0001840856',  {# SOUN -- #}
+            '0001806201',  {# LPRO -- #}
+            '0001876042'   {# CRCL -- #}
+        )
+    )
+),
+
 {# -- Final select: conform to silver_facts_base column shape + source column.
      Column order matches silver_facts_base exactly. -- #}
 final as (
@@ -274,7 +360,7 @@ final as (
 
         '8k_parsed' as source
 
-    from enriched
+    from share_count_quarantine
 )
 
 select * from final
