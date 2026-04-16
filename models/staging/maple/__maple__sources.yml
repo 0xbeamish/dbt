@@ -8,6 +8,7 @@ sources:
       - name: raw_maple_dim_pools
       - name: raw_maple_tvl_dune
       - name: raw_maple_pool_ratios
+      - name: raw_maple_open_term_loans
   - name: MANUAL_STATIC_TABLES
     schema: prod
     database: PC_DBT_DB

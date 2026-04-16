@@ -182,6 +182,8 @@ SELECT
     , supply_data.total_supply_native AS total_supply_native
     , supply_data.issued_supply_native AS outstanding_supply_native
     , supply_data.circulating_supply_native AS circulating_supply_native
+    , emissions.emissions_native AS gross_emissions_native
+    , COALESCE(emissions.emissions_native, 0) * COALESCE(market_data.price, 0) AS gross_emissions
 
     --Turnover Data
     , market_data.token_turnover_circulating
