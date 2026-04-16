@@ -10,18 +10,19 @@
     )
 }}
 
-WITH 
+WITH
     mints_burns AS (
         SELECT
             date
             , token
+            , category
             , SUM(net_shares_tokenized) AS net_shares_tokenized
             , SUM(tokenized_market_cap) AS tokenized_market_cap
             , SUM(tokenized_market_cap_net_change) AS tokenized_market_cap_net_change
             , SUM(mints_native - burns_native) AS net_shares_added
-            , SUM((mints_native - burns_native) * price) AS net_tokenization  
+            , SUM((mints_native - burns_native) * price) AS net_tokenization
         FROM {{ ref("fact_robinhood_mints_burns") }}
-        GROUP BY 1, 2
+        GROUP BY 1, 2, 3
     )
     , number_of_tokens AS (
         SELECT
@@ -44,6 +45,7 @@ WITH
 SELECT
     date_spine.date
     , date_spine.token
+    , mints_burns.category
     , mints_burns.tokenized_market_cap
     , mints_burns.tokenized_market_cap_net_change
     , mints_burns.net_shares_tokenized
