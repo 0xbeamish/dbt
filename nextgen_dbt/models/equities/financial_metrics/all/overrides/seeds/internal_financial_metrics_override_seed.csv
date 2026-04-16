@@ -207,4 +207,13 @@ STNE,2025,Q1,total_revenue,573586649,currency
 STNE,2025,Q2,total_revenue,617743454,currency
 STNE,2025,Q3,total_revenue,654565728,currency
 STNE,2025,Q4,total_revenue,690030313,currency
-
+SOFI,2025,Q4,deposits,37505395000,currency
+SOFI,2025,Q2,deposits,29540674000,currency
+SOFI,2024,Q4,deposits,25978204000,currency
+SOFI,2024,Q2,deposits,22996963000,currency
+SOFI,2024,Q1,deposits,21604594000,currency
+SOFI,2023,Q4,deposits,18620663000,currency
+SOFI,2023,Q3,deposits,15671973000,currency
+SOFI,2022,Q4,deposits,7342296000,currency
+SOFI,2022,Q3,deposits,5031630000,currency
+SOFI,2022,Q1,deposits,1155922000,currency
