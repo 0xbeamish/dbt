@@ -43,6 +43,14 @@ metrics_by_category as (
     FROM {{ ref("fact_polymarket_metrics_by_category") }}
     GROUP BY 1
 ),
+us_by_category as (
+    SELECT
+        date,
+        SUM(CASE WHEN category = 'Sports' THEN spot_volume ELSE 0 END) as us_spot_volume_sports,
+        SUM(CASE WHEN category = 'Politics' THEN spot_volume ELSE 0 END) as us_spot_volume_politics
+    FROM {{ ref("fact_polymarket_us_metrics_by_category") }}
+    GROUP BY 1
+),
 oi_data as (
     SELECT
         day as date,
@@ -52,6 +60,10 @@ oi_data as (
 fees_revenue_data as (
     SELECT date, fees, revenue
     FROM {{ ref("fact_polymarket_fees_revenue") }}
+),
+us_data as (
+    SELECT date, volume as us_volume, txns as us_txns, fees as us_fees, open_interest as us_open_interest
+    FROM {{ ref("fact_polymarket_us_metrics") }}
 ),
 
 date_spine AS (
@@ -65,22 +77,22 @@ SELECT
     date_spine.date
     , 'polymarket' as artemis_id
 
-    -- Standardized Metrics
+    -- Standardized Metrics (global + US combined)
     , metrics.dau as spot_dau
-    , metrics.volume as spot_volume
-    , metrics.txns as spot_txns
-    , metrics.open_interest
+    , coalesce(metrics.volume, 0) + coalesce(us_data.us_volume, 0) as spot_volume
+    , coalesce(metrics.txns, 0) + coalesce(us_data.us_txns, 0) as spot_txns
+    , coalesce(metrics.open_interest, 0) + coalesce(us_data.us_open_interest, 0) as open_interest
     , oi_data.tvl
 
     -- Bespoke Metrics
     , metrics_without_sports.spot_volume_without_sports as spot_volume_without_sports
     , metrics_without_sports.open_interest_without_sports as open_interest_without_sports
-    , metrics_by_category.spot_volume_sports
-    , metrics_by_category.spot_volume_politics
+    , coalesce(metrics_by_category.spot_volume_sports, 0) + coalesce(us_by_category.us_spot_volume_sports, 0) as spot_volume_sports
+    , coalesce(metrics_by_category.spot_volume_politics, 0) + coalesce(us_by_category.us_spot_volume_politics, 0) as spot_volume_politics
     , metrics_by_category.spot_volume_crypto
 
-    -- Fee Data
-    , coalesce(fees_revenue_data.fees, 0) as fees
+    -- Fee Data (global on-chain + US exchange)
+    , coalesce(fees_revenue_data.fees, 0) + coalesce(us_data.us_fees, 0) as fees
 
     -- timestamp columns
     , sysdate() as created_on
@@ -91,5 +103,7 @@ left join metrics_without_sports using (date)
 left join metrics_by_category using (date)
 left join oi_data using (date)
 left join fees_revenue_data using (date)
+left join us_data using (date)
+left join us_by_category using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}

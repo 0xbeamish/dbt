@@ -9,6 +9,13 @@ sources:
       - name: raw_polymarket_volume
       - name: raw_polymarket_oi_by_category
       - name: raw_polymarket_gamma_events
+      - name: raw_polymarket_us_time_and_sales
+        identifier: RAW_POLYMARKET_US_TIME_AND_SALES
+  - name: POLYMARKET_US_EOD
+    database: DLT_LANDING
+    schema: POLYMARKET_US_EOD_REPORT
+    tables:
+      - name: raw_polymarket_us_daily_market_report
 
   - name: POLYMARKET_STREAM
     database: SNOWPIPE_DB

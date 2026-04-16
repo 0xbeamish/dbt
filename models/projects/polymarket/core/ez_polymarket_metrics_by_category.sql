@@ -32,24 +32,46 @@ arr_oi AS (
        LATERAL FLATTEN(input => TRY_PARSE_JSON(t.source_json)) f
   WHERE t.extraction_date = (SELECT extraction_date FROM max_date_oi)
 ),
-polymarket_data AS (
+defi_data AS (
   SELECT
-    TO_DATE(arr.item:"date"::string)          AS date,
-    arr.item:"category"::string               AS category,
-    arr.item:"volume_notional"::float         AS spot_volume,
-    oi.item:"open_interest"::float           AS open_interest
+    TO_DATE(arr.item:"date"::string)   AS date,
+    arr.item:"category"::string        AS category,
+    arr.item:"volume_notional"::float  AS spot_volume,
+    oi.item:"open_interest"::float     AS open_interest
   FROM arr
   LEFT JOIN arr_oi oi ON TO_DATE(oi.item:"day"::string) = TO_DATE(arr.item:"date"::string)
     AND oi.item:"category"::string = arr.item:"category"::string
 ),
+us_data AS (
+  SELECT
+    date,
+    category,
+    spot_volume,
+    open_interest
+  FROM {{ ref("fact_polymarket_us_metrics_by_category") }}
+),
+combined AS (
+  SELECT date, category, spot_volume, open_interest FROM defi_data
+  UNION ALL
+  SELECT date, category, spot_volume, open_interest FROM us_data
+),
+agg AS (
+  SELECT
+    date,
+    category,
+    SUM(spot_volume) AS spot_volume,
+    SUM(open_interest) AS open_interest
+  FROM combined
+  GROUP BY 1, 2
+),
 date_spine AS (
-  {{ custom_date_spine(ctes_list=['polymarket_data'], column_name='category') }}
+  {{ custom_date_spine(ctes_list=['agg'], column_name='category') }}
 )
 
 SELECT
   date_spine.date,
   date_spine.category,
-  polymarket_data.spot_volume,
-  polymarket_data.open_interest
+  agg.spot_volume,
+  agg.open_interest
 FROM date_spine
-LEFT JOIN polymarket_data USING (date, category)
+LEFT JOIN agg USING (date, category)
