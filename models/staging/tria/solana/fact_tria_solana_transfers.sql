@@ -13,7 +13,7 @@
         materialized="incremental",
         snowflake_warehouse="TRIA",
         incremental_strategy="merge",
-        unique_key=["tx_hash", "index"],
+        unique_key=["tx_hash", "index", "token"],
     )
 }}
 
