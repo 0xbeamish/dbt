@@ -7,6 +7,14 @@ models:
       Joins silver price data with dim_equity_ticker_metadata to resolve historical
       ticker changes — prices are mapped to the current ticker symbol using composite FIGI
       and valid_from/valid_to date ranges.
+    meta:
+      query_guidance: >
+        The canonical table for historical daily equity prices. Filter by TICKER
+        and DATE range. Tickers are resolved to current symbols (e.g., FB -> META)
+        via FIGI-based dedup in dim_equity_ticker_metadata. One row per (date, ticker).
+        For intraday/realtime snapshots, use gold_equities_price_snapshot_data instead.
+    config:
+      tags: ['canonical', 'production', 'pricing']
     columns:
       - name: daily_price_id
         description: "Surrogate key: date || '_' || current_ticker"
@@ -31,6 +39,14 @@ models:
       (ticker, snapshot_timestamp) providing the latest market data including current
       day OHLCV, previous close, and price changes. Timestamps are in UTC with
       an additional date column converted to Eastern Time for trading day alignment.
+    meta:
+      query_guidance: >
+        The canonical table for intraday/realtime price snapshots. Filter by TICKER.
+        The date column is Eastern Time (for trading day alignment), while
+        snapshot_timestamp is UTC. For daily OHLCV use gold_equities_price_historical_data
+        instead. Use change_from_prev_day_close_pct for daily return calculations.
+    config:
+      tags: ['canonical', 'production', 'pricing']
     columns:
       - name: snapshot_id
         description: "Surrogate key: ticker || '_' || snapshot_timestamp"

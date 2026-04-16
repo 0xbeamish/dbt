@@ -11,6 +11,15 @@ models:
       (which answers "what to measure?") to define a complete comp table.
 
       Deduped per (ticker, segment_label, comp_ticker) keeping the most recent run.
+    meta:
+      query_guidance: >
+        The canonical table for comparable company selection. Always filter by TICKER
+        and use latest RUN_ID: WHERE RUN_ID = (SELECT MAX(RUN_ID) ... WHERE TICKER = :ticker).
+        Comps are organized by business segment — ORDER BY segment_label, rank_position.
+        Pair with fact_equities_comps_aligned_metrics to get the measurement concepts
+        for each segment. Small table (~50K rows) — no LIMIT required.
+    config:
+      tags: ['canonical', 'production', 'comparable-companies']
     columns:
       - name: id
         description: "Source row identifier"
@@ -46,6 +55,15 @@ models:
       (which answers "who are the comps?") to define a complete comp table.
 
       Deduped per (ticker, segment_label, concept_name) keeping the most recent run.
+    meta:
+      query_guidance: >
+        Aligned operating KPIs per comp segment. Filter by TICKER and latest RUN_ID.
+        metric_mappings is a VARIANT/JSON field mapping {comp_ticker: {capiq_metric_name,
+        capiq_data_item_id}} — parse with Snowflake LATERAL FLATTEN to extract per-comp
+        metric IDs for joining to gold_capiq_financial_metrics. ORDER BY segment_label,
+        sort_order for display.
+    config:
+      tags: ['production', 'comparable-companies']
     columns:
       - name: id
         description: "Source row identifier"
@@ -79,6 +97,15 @@ models:
       Includes the match method (how the mapping was found) and confidence score.
 
       Deduped per (ticker, segment_label, metric_key) keeping the most recent run.
+    meta:
+      query_guidance: >
+        Lookup table mapping LLM-selected metric keys to CapIQ metric names and
+        data_item_ids. Join to gold_capiq_financial_metrics on capiq_data_item_id
+        to pull actual values. match_method indicates how the mapping was found
+        (exact, fuzzy, semantic) and match_confidence scores reliability. Filter
+        by TICKER and latest RUN_ID.
+    config:
+      tags: ['production', 'comparable-companies']
     columns:
       - name: id
         description: "Source row identifier"
@@ -106,3 +133,17 @@ models:
         description: "Confidence score (0-1) of the metric mapping"
       - name: created_at
         description: "Timestamp when this record was created"
+
+  - name: fact_equities_key_metrics
+    description: >
+      Per-ticker list of key operating metrics derived from comps-aligned metrics.
+      Manual seed overrides take priority over derived values. One row per ticker
+      with an ordered array of key metric identifiers.
+    meta:
+      query_guidance: >
+        Per-ticker key metrics list for UI/API consumption. Returns an ordered array
+        of artemis_metric identifiers per ticker, derived from comps metric_mappings
+        (overall segment only). Manual seed overrides take priority. Small table — no
+        mandatory filters required. Used by the API to populate metric selectors.
+    config:
+      tags: ['production', 'comparable-companies']

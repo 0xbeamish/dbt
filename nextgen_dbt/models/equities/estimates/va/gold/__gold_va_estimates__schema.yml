@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: gold_va_estimates
+    description: >
+      Visible Alpha consensus estimates combining standardized (SD) and company-defined (CD)
+      metrics. Provides revision-date tracking and supports multiple period types
+      (ANNUAL, QUARTERLY, LTM, NTM, STM).
+    meta:
+      query_guidance: >
+        Visible Alpha consensus estimates with both standardized and company-defined
+        segment metrics. Supports period types beyond FY/Q (LTM, NTM, STM). Filter
+        by CIK and period_type. For the unified deduplicated view, use
+        fact_equities_estimates. This table is useful for VA-specific data like
+        company-defined KPIs and revision history not in the canonical table.
+    config:
+      tags: ['production', 'consensus-estimates']

@@ -14,6 +14,16 @@ models:
       Data sources:
       - Capital IQ (source_system='spglobal_capiq') — GAAP financial statement data
       - Visible Alpha (source_system='visible_alpha') — Non-GAAP/Adjusted metrics
+    meta:
+      query_guidance: >
+        Complete unmapped superset of CapIQ + Visible Alpha metrics (~2.95B rows).
+        ALWAYS filter by CIK and FISCAL_PERIOD — this is a Large safety tier table.
+        For standardized metrics mapped to Artemis canonical keys, prefer
+        fact_equities_financial_metrics. Use this table when you need vendor-specific
+        metrics not yet mapped or need capiq_data_item_id for comps metric lookups.
+        source_system distinguishes 'spglobal_capiq' vs 'visible_alpha'.
+    config:
+      tags: ['production', 'fundamentals']
     columns:
       - name: unique_id
         description: "Unique identifier for this metric observation"

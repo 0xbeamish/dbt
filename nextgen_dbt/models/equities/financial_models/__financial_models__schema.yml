@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: fact_equities_financial_models
+    description: >
+      Financial model data with ticker-level metric forecasts. Currently disabled
+      (enabled=false) — not materialized in production.
+    meta:
+      query_guidance: >
+        Financial model forecasts by ticker, metric, and fiscal period. Currently
+        disabled and not materialized — do not query this table. When enabled,
+        will contain forecasted and actual values with hierarchy information.
+    config:
+      tags: ['development']

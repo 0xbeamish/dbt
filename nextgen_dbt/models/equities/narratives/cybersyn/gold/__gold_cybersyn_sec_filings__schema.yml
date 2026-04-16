@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: gold_cybersyn_sec_filings
+    description: >
+      Cybersyn SEC filing sections (10-K, 10-Q, 8-K) formatted for the unified RAG
+      narratives schema. Includes form_type, item_number, item_title, and fiscal_year
+      alongside text chunks with embedding vectors.
+    meta:
+      query_guidance: >
+        SEC filing text sections (10-K, 10-Q, 8-K) chunked for RAG retrieval.
+        Filter by CIK and fiscal_year. context_tag maps to SEC items: RISK_FACTORS,
+        MDA (management discussion), etc. For the unified view combining filings +
+        transcripts, use fact_equities_narratives. Text quality varies by filing
+        format — older filings may have poor HTML-to-text extraction.
+    config:
+      tags: ['production', 'sec-filings']

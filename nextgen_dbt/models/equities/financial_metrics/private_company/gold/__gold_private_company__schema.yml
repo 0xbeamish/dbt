@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: gold_private_company_financial_metrics
+    description: >
+      Gold layer passthrough view over private (pre-IPO) company financial metrics.
+      Provides a gold-layer ref point so fact_equities_internal_financial_metrics can
+      uniformly reference gold models from all source pipelines.
+    meta:
+      query_guidance: >
+        Passthrough view over silver_private_company_financial_metrics. Contains
+        financial data for ~24 pre-IPO companies. Coverage is sparse compared to
+        public companies. Feeds fact_equities_internal_financial_metrics_prestandardized.
+        For analyst queries, use fact_equities_internal_financial_metrics which
+        includes this data after standardization and dedup.
+    config:
+      tags: ['production', 'fundamentals']

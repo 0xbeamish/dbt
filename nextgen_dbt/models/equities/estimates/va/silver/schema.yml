@@ -6,6 +6,14 @@ models:
       Silver layer: Visible Alpha consensus estimates.
       Combines standardized (SD) and company-specific (CD) consensus data
       from Visible Alpha into a unified schema compatible with Capital IQ estimates.
+    meta:
+      query_guidance: >
+        Silver layer combining VA standardized (SD) and company-defined (CD) consensus
+        data. Unified schema compatible with CapIQ estimates. Feeds gold_va_estimates.
+        For analyst queries, use fact_equities_estimates which deduplicates across
+        all estimate sources.
+    config:
+      tags: ['intermediate', 'consensus-estimates']
     columns:
       - name: unique_id
         description: "MD5 hash of va_sd/va_cd prefix + vacompanyid + parameterid + period"

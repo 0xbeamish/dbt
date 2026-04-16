@@ -11,6 +11,15 @@ models:
       - WHERE statement_type = 'IS' for Income Statement
       - WHERE statement_type = 'BS' for Balance Sheet
       - WHERE statement_type = 'CF' for Cash Flow Statement
+    meta:
+      query_guidance: >
+        CapIQ-sourced financial statements with standardized line_item_keys. Filter by CIK,
+        fiscal_period, and statement_type (IS, BS, CF). For SEC XBRL-rendered statements
+        with filing-level detail and sort_path ordering, prefer fact_equities_financial_statements
+        instead. This table uses dim_equity_financial_statements for hierarchy rather than
+        XBRL presentation trees.
+    config:
+      tags: ['production', 'financial-statements']
     columns:
       - name: unique_id
         description: "Unique identifier for this line item observation"
@@ -79,6 +88,14 @@ models:
       accession_number whose presentation tree is used for statement rendering.
       Picks the original 10-K/10-Q filing (earliest filing_date) that has
       a classified presentation tree.
+    meta:
+      query_guidance: >
+        Intermediate reference table mapping (cik, fiscal_year, fiscal_period) to the
+        representative accession_number used for statement rendering. Prefers original
+        10-K/10-Q filings (earliest filing_date) with classified presentation trees.
+        Consumed by gold_statement_tree — analysts rarely query this directly.
+    config:
+      tags: ['intermediate', 'financial-statements']
     columns:
       - name: cik
         description: SEC Central Index Key
@@ -116,6 +133,16 @@ models:
 
       Incremental runs only add new periods. Reference tree changes require
       --full-refresh.
+    meta:
+      query_guidance: >
+        Intermediate rendering scaffold — defines the line item structure for
+        fact_equities_financial_statements. Uses dual reference trees (10-K for FY,
+        10-Q for quarterly). tree_class distinguishes 'annual' vs 'quarterly' trees.
+        Analysts should query fact_equities_financial_statements which joins this
+        scaffold to actual fact values. Directly useful only for debugging statement
+        rendering issues.
+    config:
+      tags: ['intermediate', 'financial-statements']
     columns:
       - name: tree_row_id
         description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, xbrl_sort_path)"
@@ -153,6 +180,17 @@ models:
       line item on a financial statement (IS, BS, CF) with fact values
       attached. Query by (cik, fiscal_year, fiscal_period, statement_type)
       and ORDER BY sort_path for rendering.
+    meta:
+      query_guidance: >
+        The canonical table for rendered financial statements from SEC XBRL filings.
+        Query by (cik, fiscal_year, fiscal_period, statement_type) and ORDER BY
+        sort_path for display rendering. statement_type values: income_statement,
+        balance_sheet, cash_flow. numeric_value is sign-adjusted per XBRL label roles.
+        row_type indicates header, line_item, line_item_missing, or derived_metric.
+        For individual financial metrics rather than full statements, use
+        fact_equities_financial_metrics instead.
+    config:
+      tags: ['canonical', 'production', 'financial-statements']
     columns:
       - name: statement_row_id
         description: "MD5 unique key: (cik, fiscal_year, fiscal_period, statement_type, concept, xbrl_sort_path)"
@@ -238,6 +276,16 @@ models:
       AND axis_category = 'segment'). Note: the same fact value may
       appear in multiple rows if it belongs to multiple disclosure
       roles — filter by role_uri or use DISTINCT to collapse.
+    meta:
+      query_guidance: >
+        Segment and dimensional breakdowns from SEC XBRL filings. Filter by CIK
+        and fiscal_period. Use axis_category ('segment', 'geography', 'product',
+        'customer') and metric_category ('revenue', 'operating_income', etc.) for
+        headline breakdowns. Same fact may appear in multiple disclosure roles —
+        use DISTINCT on (cik, concept, dimension_axis, dimension_member, fiscal_year,
+        fiscal_period) or filter by role_uri to deduplicate.
+    config:
+      tags: ['production', 'financial-statements']
     columns:
       - name: breakdown_id
         description: "MD5 unique key: (cik, fiscal_year, fiscal_period, concept, dimension_axis, dimension_member, role_uri)"
@@ -317,6 +365,15 @@ models:
       One row per company per period per ratio metric. Query by
       (cik, fiscal_year, fiscal_period) for all ratios, or filter by
       concept for a specific ratio.
+    meta:
+      query_guidance: >
+        Financial ratios derived from SEC XBRL data. Five ratios: artemis:GrossMargin,
+        OperatingMargin, NetMargin, EBITDAMargin, FCFMargin. Values are decimal
+        (0.46 = 46%). Query by (cik, fiscal_year, fiscal_period) for all ratios,
+        or filter by concept for a specific one. Source is always 'derived_calc'
+        (computed from silver_artemis_calculations).
+    config:
+      tags: ['production', 'financial-statements']
     columns:
       - name: ratio_id
         description: "MD5 unique key: (cik, fiscal_year, fiscal_period, concept)"

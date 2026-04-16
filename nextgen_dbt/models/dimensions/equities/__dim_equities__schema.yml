@@ -6,6 +6,16 @@ models:
       Company master dimension for the equities pipeline. One row per company (keyed by ticker).
       Merges three data sources with coalesce priority: seed > S&P CapIQ > DLT AI-generated profiles.
       The seed file (artemis_equity_companies_seed) is the source of truth for which companies are included.
+    meta:
+      domains:
+        - equities
+      query_guidance: >
+        The company master dimension — one row per ticker. Primary join key is CIK
+        (to all fact_equities_* tables) or ticker (to pricing tables). Filter
+        is_active = true for current companies. Coalesce priority: seed > CapIQ > DLT.
+        Small table (~500 rows) — no LIMIT required.
+    config:
+      tags: ['production', 'identity-resolution']
     columns:
       - name: artemis_company_id
         description: "Deterministic surrogate key: md5(cik || '|' || ticker)"
@@ -67,6 +77,15 @@ models:
       Canonical line items dimension for financial statements. Single source of truth for all
       Income Statement (IS), Balance Sheet (BS), and Cash Flow Statement (CF) line item definitions.
       Sourced from the artemis_equity_financial_statements_seed.
+    meta:
+      domains:
+        - equities
+      query_guidance: >
+        Line item definitions for IS/BS/CF statements. Join to fact_equities_financial_statements
+        on line_item_key. Use sort_order for display ordering and depth for indentation.
+        Small seed-sourced table — no LIMIT required.
+    config:
+      tags: ['production', 'financial-statements']
     columns:
       - name: line_item_key
         description: "Unique identifier for the financial line item (snake_case metric key)"
@@ -89,6 +108,15 @@ models:
     description: >
       Canonical equity metrics dimension. Single source of truth for all metric definitions
       including friendly names, units, and descriptions. Sourced from the artemis_equity_metrics_seed.
+    meta:
+      domains:
+        - equities
+      query_guidance: >
+        Canonical metric definitions with friendly names, units, and descriptions.
+        Join to fact_equities_financial_metrics on metric_key. Small seed-sourced
+        table — no LIMIT required.
+    config:
+      tags: ['production', 'financial-metrics']
     columns:
       - name: metric_key
         description: "Artemis canonical metric identifier (snake_case)"
@@ -104,6 +132,16 @@ models:
       Consolidated metric name mappings from all sources. Maps original vendor/extraction
       metric names to canonical Artemis metric keys with friendly names and units.
       Unions vendor_metric_mapping_seed, comps_metric_mappings, and metric_reconciliation_results.
+    meta:
+      domains:
+        - equities
+      query_guidance: >
+        Maps vendor-specific metric names to canonical Artemis metric_keys. Filter by
+        mapping_source (spglobal_capiq, visible_alpha, ir_extract, comps_pipeline) to
+        see how each vendor's metrics are translated. ticker column is non-null for
+        company-specific overrides. Small table — no LIMIT required.
+    config:
+      tags: ['production', 'financial-metrics']
     columns:
       - name: original_metric_name
         description: "Metric name as reported by the vendor or extraction pipeline"
@@ -124,6 +162,16 @@ models:
       (from S&P CapIQ, Cybersyn, etc.) to Artemis canonical metric keys. Combines two matching
       strategies: ID-range based matches (primary) and string-based matches (fallback), enriched
       with metadata from dim_equity_metrics and the financial statements seed.
+    meta:
+      domains:
+        - equities
+      query_guidance: >
+        Translates vendor financial data IDs to Artemis metric_keys via two strategies:
+        id_range (primary, for CapIQ data_item_id ranges) and string (fallback, for
+        metric name matching). Used internally by fact_equities_financial_metrics —
+        query directly only when debugging metric mapping issues.
+    config:
+      tags: ['production', 'financial-metrics']
     columns:
       - name: metric_key
         description: "Artemis canonical metric identifier"
@@ -167,6 +215,16 @@ models:
       Ticker history dimension tracking ticker symbol changes over time. Maps historical tickers
       to current tickers via composite FIGI, enabling accurate joins to price data across
       ticker renames and IPOs. Sourced from Massive pipeline ticker events.
+    meta:
+      domains:
+        - equities
+      query_guidance: >
+        Tracks ticker symbol changes over time via composite FIGI. Use current_ticker
+        for display and ticker + valid_from/valid_to for historical price joins.
+        Essential for companies that changed tickers (e.g., FB → META). Join to
+        pricing tables on ticker within the valid date range. Small table — no LIMIT required.
+    config:
+      tags: ['production', 'identity-resolution']
     columns:
       - name: composite_figi
         description: "Bloomberg composite FIGI — stable identifier across ticker changes"

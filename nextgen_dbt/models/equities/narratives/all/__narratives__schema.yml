@@ -15,6 +15,16 @@ models:
 
       Deduped by (source_system, text_chunk hash) keeping the most recent event_date.
       Incremental with a configurable lookback window (default 30 days).
+    meta:
+      query_guidance: >
+        The canonical table for qualitative text data (transcripts + SEC filings).
+        Filter by CIK and use context_tag to scope: PRESENTATION and QA_SESSION
+        for earnings calls, RISK_FACTORS and MDA for 10-K/10-Q sections. source_type
+        distinguishes TRANSCRIPT vs FILING. For per-source metadata (e.g., CapIQ
+        speaker IDs), query gold_capiq_transcripts or gold_cybersyn_sec_filings
+        directly. Text is pre-chunked for RAG retrieval — use chunk_sequence for ordering.
+    config:
+      tags: ['canonical', 'production', 'earnings-transcripts', 'sec-filings']
     columns:
       - name: unique_id
         description: "Unique hash for this text chunk"

@@ -6,9 +6,14 @@ models:
       Staging layer: deduplicated XBRL facts joined with filing metadata.
       One row per (accession_number, concept, context_ref).
       Base for all downstream EDGAR models.
-
+    meta:
+      query_guidance: >
+        Bronze staging layer — raw XBRL facts joined with filing metadata. Not for
+        analyst queries. Feeds silver_facts_base. One row per (accession_number,
+        concept, context_ref). For querying financial data, use
+        fact_equities_financial_metrics or fact_equities_financial_statements.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'staging', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -24,9 +29,13 @@ models:
       statement role metadata. One row per
       (accession_number, child_concept, role_uri, parent_concept).
       Standalone building block — not joined to facts.
-
+    meta:
+      query_guidance: >
+        Bronze staging layer — XBRL presentation linkbase defining report layout.
+        Not for analyst queries. Feeds silver_presentation_tree which walks the
+        hierarchy recursively. Standalone — not joined to facts at this layer.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'staging', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -41,9 +50,13 @@ models:
       Staging layer: definition linkbase relationships.
       One row per (accession_number, role_uri, from_concept, to_concept, relationship_type).
       Standalone building block — not joined to facts or presentation.
-
+    meta:
+      query_guidance: >
+        Bronze staging layer — XBRL definition linkbase (concept hierarchy,
+        hypercube structure). Not for analyst queries. Feeds silver_definitions_tree.
+        Contains dimensional relationships (all → hypercube → dimension → domain → member).
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'staging', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -61,9 +74,15 @@ models:
       One row per (accession_number, concept, context_ref, role_uri).
       Cross-filing dedup (restatements) handled by downstream models.
       Period end_date corrected from XBRL exclusive to inclusive for duration periods.
-
+    meta:
+      query_guidance: >
+        Silver base layer enriching raw XBRL facts with fiscal period classification
+        and derivation_class (flow, point_in_time, waso). One row per (accession_number,
+        concept, context_ref, role_uri) — not yet cross-filing deduped. Feeds
+        silver_facts_deduped. Analysts should use fact_equities_financial_metrics
+        or fact_equities_financial_statements for querying.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -95,9 +114,16 @@ models:
       display signs on different statements (e.g., negated on CF, positive on IS).
       display_value is computed here from preferred_label_role.
       One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type).
-
+    meta:
+      query_guidance: >
+        One authoritative XBRL value per business fact after cross-filing dedup
+        (latest filing wins for restatements). Key dedup grain: (cik, concept,
+        fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end,
+        statement_type). display_value is sign-adjusted via preferred_label_role.
+        is_unstable=TRUE flags facts that changed between latest two filings.
+        Feeds derived models (YTD, Q4, EPS). Analysts should query canonical tables.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -138,9 +164,15 @@ models:
       flow derivation class facts. Only produces rows where the standalone
       quarter is not already reported in silver_facts_deduped.
       One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
-
+    meta:
+      query_guidance: >
+        Derives standalone quarterly values from cumulative YTD reports
+        (Q2 = YTD_Q2 - Q1, Q3 = YTD_Q3 - YTD_Q2). Only for flow-class facts
+        (income statement, cash flow). Only produces rows when the standalone
+        quarter isn't already reported. source is always 'derived_ytd'. Analysts
+        should query fact_equities_financial_metrics — this is pipeline intermediate.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -165,9 +197,15 @@ models:
       Only produces rows where Q4 is not already reported.
       Sources from silver_facts_deduped and silver_derived_ytd.
       One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
-
+    meta:
+      query_guidance: >
+        Derives Q4 values: flow-class uses FY - (Q1+Q2+Q3), WASO uses
+        4*FY - (Q1+Q2+Q3), point_in_time copies FY value. If any required
+        quarter is missing, Q4 cannot be derived. source is always 'derived_q4'.
+        Analysts should query fact_equities_financial_metrics — this is
+        pipeline intermediate.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -190,9 +228,15 @@ models:
       Derives EarningsPerShareBasic and EarningsPerShareDiluted where not reported.
       Only produces Q4 rows. Sources from silver_facts_q4_ytd.
       One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
-
+    meta:
+      query_guidance: >
+        Derives Q4 EPS (basic and diluted) from net income divided by weighted
+        average shares. Only produces Q4 rows where EPS isn't already reported.
+        source is always 'derived_eps'. Analysts should query canonical tables —
+        this is pipeline intermediate. Critical for companies that don't report
+        standalone Q4 EPS in XBRL.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -215,9 +259,14 @@ models:
       Derives GrossMargin, OperatingMargin, and NetMargin as ratios.
       Sources from silver_facts_q4_ytd. Undimensioned only.
       One row per (cik, concept, fiscal_year, fiscal_period).
-
+    meta:
+      query_guidance: >
+        Derives Artemis custom margin ratios (GrossMargin, OperatingMargin,
+        NetMargin) from XBRL facts. Undimensioned only — no segment breakdowns.
+        source is always 'derived_calc'. For margin ratios, analysts can also
+        query fact_equities_ratios which provides the API-facing version.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -240,9 +289,14 @@ models:
       Pure union of silver_facts_deduped, silver_derived_ytd, and silver_derived_q4.
       Consumed by silver_facts_final which adds cross-concept derivations (EPS).
       One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, statement_type).
-
+    meta:
+      query_guidance: >
+        Intermediate union of reported facts + YTD derivations + Q4 derivations.
+        A VIEW consumed by silver_facts_final. source column indicates origin:
+        'reported', 'derived_ytd', or 'derived_q4'. Not for analyst queries —
+        use canonical fact tables.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -266,9 +320,15 @@ models:
       Single entry point for gold layer consumption.
       display_value is the canonical sign-adjusted value for presentation.
       One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key, statement_type).
-
+    meta:
+      query_guidance: >
+        Final silver layer — single entry point for all gold models. Unions reported
+        facts, period derivations (YTD, Q4), cross-concept derivations (EPS), and
+        Artemis calculations (margins). display_value is the canonical sign-adjusted
+        value. source column tracks origin. Analysts should use canonical fact tables,
+        not this intermediate. Useful for debugging when a metric is missing from gold.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -297,9 +357,15 @@ models:
       depth-annotated nodes for each financial statement in each filing.
       One row per (accession_number, role_uri, concept, parent_concept).
       Backbone for gold-layer financial statement reconstruction.
-
+    meta:
+      query_guidance: >
+        Recursive walk of the XBRL presentation linkbase producing globally-sorted,
+        depth-annotated tree nodes. statement_type classified into income_statement,
+        balance_sheet, cash_flow. Backbone for gold_statement_tree and ultimately
+        fact_equities_financial_statements. sort_path and depth drive rendering order.
+        Analysts should query fact_equities_financial_statements.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -330,9 +396,14 @@ models:
       hypercube chain (all → hypercube-dimension → dimension-domain →
       domain-member) with recursive member resolution. Structural only —
       no labels or role descriptions.
-
+    meta:
+      query_guidance: >
+        Structural XBRL definition tree — hypercube → axis → domain → member
+        hierarchy with recursive member resolution. No labels (see gold_definitions_tree
+        for labeled version). Used by fact_equities_dimensional_breakdowns to scope
+        facts to their proper dimensional context. member_depth indicates nesting.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'intermediate', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -369,9 +440,15 @@ models:
       Gold layer: enriched definition linkbase tree. Adds human-readable
       labels (axis, member, hypercube) and role descriptions on top of
       silver_definitions_tree. Join target for dimensional fact models.
-
+    meta:
+      query_guidance: >
+        Enriched XBRL definition tree with human-readable labels for axes, members,
+        hypercubes, and role descriptions. Join target for fact_equities_dimensional_breakdowns.
+        Filter by accession_number and role_uri. Use axis_label and member_label for
+        display. For structural-only queries without labels, silver_definitions_tree
+        is lighter.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'production', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -432,9 +509,16 @@ models:
       falling back to synthetic calendar month-end boundaries for unfiled future periods.
       The dates_source column indicates provenance.
       Both old and new calendar rows coexist during FYE transitions.
-
+    meta:
+      query_guidance: >
+        Fiscal calendar dimension — one row per (cik, fiscal_year, fiscal_period,
+        fiscal_year_end). Seven periods per company per year: FY, Q1-Q4, YTD_Q2,
+        YTD_Q3. fiscal_year_end is a 2-digit month ('09' for September). dates_source
+        indicates 'actual' (from DEI filings) vs 'synthetic' (estimated). Join to
+        fact tables on (cik, fiscal_year, fiscal_period) for period date resolution.
+        During FYE transitions, both old and new calendar rows coexist.
     config:
-      tags: ['nextgen_equities']
+      tags: ['nextgen_equities', 'production', 'sec-filings']
       group: nextgen_equities
 
     columns:
@@ -488,3 +572,18 @@ models:
             - fiscal_year_end
       - dbt_utils.expression_is_true:
           expression: "period_end_date >= period_start_date"
+
+  - name: stg_crcl_s1_manual
+    description: |
+      Manual S-1 filing data for Circle (CRCL). Converts seed values from
+      thousands to actual values and maps to standard XBRL schema for
+      consistency with the EDGAR pipeline.
+    meta:
+      query_guidance: >
+        Manual S-1 data for Circle (CRCL) only — Q1 2024 and Q1 2025. Values
+        converted from thousands to actuals. Maps to XBRL schema so it flows
+        through the standard EDGAR pipeline. Not for general analyst queries —
+        data appears in canonical fact tables via the normal pipeline.
+    config:
+      tags: ['nextgen_equities', 'staging', 'sec-filings']
+      group: nextgen_equities

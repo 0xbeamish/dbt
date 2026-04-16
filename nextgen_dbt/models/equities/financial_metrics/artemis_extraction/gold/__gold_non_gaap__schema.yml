@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: gold_non_gaap_financial_metrics
+    description: >
+      Gold layer passthrough view over Artemis IR-extracted non-GAAP financial metrics.
+      Provides a gold-layer ref point so fact_equities_internal_financial_metrics can
+      uniformly reference gold models from all source pipelines.
+    meta:
+      query_guidance: >
+        Passthrough view over silver_non_gaap_financial_metrics (IR-extracted non-GAAP
+        data). Feeds fact_equities_internal_financial_metrics_prestandardized. For
+        analyst queries, use fact_equities_internal_financial_metrics or
+        fact_equities_financial_metrics which include this data after standardization.
+        Non-GAAP values may not exactly match company-reported figures due to
+        extraction methodology.
+    config:
+      tags: ['production', 'fundamentals']

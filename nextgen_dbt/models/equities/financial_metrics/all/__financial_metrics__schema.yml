@@ -18,6 +18,16 @@ models:
 
       Deduped per (cik, fiscal_year, fiscal_period, metric_key) keeping the most recent report_date.
       Supports metric value overrides via metric_override_seed for known data corrections.
+    meta:
+      query_guidance: >
+        The canonical table for standardized financial metrics across all vendors.
+        Always filter by CIK and fiscal_period (Q1-Q4, FY) — queries without a company
+        filter scan billions of rows. Uses 3-tier matching (ID-range, string, metric-mapping)
+        from dim_equity_vendor_translations. For the full unmapped CapIQ superset, use
+        gold_capiq_financial_metrics instead. Deduped per (cik, fiscal_year, fiscal_period,
+        metric_key) keeping most recent report_date.
+    config:
+      tags: ['canonical', 'production', 'fundamentals']
     columns:
       - name: unique_id
         description: "Unique identifier for this metric observation"
@@ -81,6 +91,16 @@ models:
       Unified internal financial data combining SEC XBRL filings and Artemis IR extractions.
       IR extract rows inherit period dates from matching XBRL filings.
       Deduped per (ticker, normalized concept name, fiscal_year, fiscal_period) — EDGAR wins over IR extract.
+    meta:
+      query_guidance: >
+        SEC XBRL + Artemis IR extractions unified with QA corrections and manual overrides.
+        Filter by CIK and fiscal_period. Includes value_type classification: 'pre-ipo'
+        (before IPO), 'actual' (within reported range), 'outlook' (after latest period).
+        For standardized vendor metrics (CapIQ + Visible Alpha), use
+        fact_equities_financial_metrics instead — this table focuses on SEC-filed and
+        IR-extracted data. source_system indicates 'sec_edgar' vs 'ir_extract'.
+    config:
+      tags: ['production', 'fundamentals']
     columns:
       - name: unique_id
         description: "Unique identifier for this metric observation"
@@ -144,3 +164,67 @@ models:
         description: "Data source: sec_edgar or ir_extract"
       - name: ingested_at
         description: "Timestamp when the data was ingested"
+
+  - name: fact_equities_internal_financial_metrics_prestandardized
+    description: >
+      Intermediate staging table that unions EDGAR XBRL facts, IR extract metrics, and private
+      company data before standardization. Handles IR value scaling and Q4 date interpolation.
+    meta:
+      query_guidance: >
+        Intermediate pipeline stage — unions EDGAR XBRL, IR extracts, and private company
+        data before standardization. Handles IR value scaling (1K, 1M, 1B) and Q4 date
+        interpolation. Not for analyst queries — use fact_equities_internal_financial_metrics
+        or fact_equities_financial_metrics instead.
+    config:
+      tags: ['intermediate', 'fundamentals']
+
+  - name: fact_equities_internal_financial_metrics_standardized
+    description: >
+      Intermediate table after deduplication and metric mapping. Applies label-based
+      artemis_metric mapping, unit standardization, and junk data filtering.
+    meta:
+      query_guidance: >
+        Intermediate pipeline stage after dedup and metric mapping. Applies label-based
+        artemis_metric mapping, unit standardization via heuristics (dim_equity_metrics >
+        EDGAR majority > overall majority), and junk data filtering. Not for analyst
+        queries — feeds downstream into post_temporal and final internal metrics.
+    config:
+      tags: ['intermediate', 'fundamentals']
+
+  - name: fact_equities_internal_financial_metrics_post_temporal
+    description: >
+      Intermediate table that gap-fills standardized metrics with external sources
+      (CapIQ, web search). Fill results take priority over existing data.
+    meta:
+      query_guidance: >
+        Intermediate pipeline stage that gap-fills standardized metrics with external
+        sources (CapIQ, web search). Fill results override existing data for the same
+        (ticker, fiscal_year, fiscal_period, artemis_metric). Source priority:
+        websearch > capiq > sec_edgar > ir_extract. Not for analyst queries — feeds
+        into fact_equities_internal_financial_metrics.
+    config:
+      tags: ['intermediate', 'fundamentals']
+
+  - name: fact_equities_derived_metrics
+    description: >
+      Derived financial metrics including LTM rolling sums, annualized quarterly metrics,
+      YoY growth rates, and margins. Keeps only the latest quarter per ticker.
+    meta:
+      query_guidance: >
+        Pre-computed derived metrics: LTM (last 12 months) rolling sums, annualized
+        quarterly values, YoY growth rates, and margins. One row per (ticker, metric_key)
+        for the latest quarter only. Useful for screening and comps analysis where
+        pre-computed ratios save query complexity. Join to dim_equity_companies on ticker.
+    config:
+      tags: ['production', 'fundamentals']
+
+  - name: fact_equities_financial_metrics_override
+    description: >
+      Manually curated metric overrides from the comps_metric_override seed for comps analysis.
+    meta:
+      query_guidance: >
+        Manually curated metric overrides from comps_metric_override seed. Used for comps
+        analysis when automated pipeline values need correction. Contains both public equity
+        and crypto protocol overrides. Small table — no mandatory filters required.
+    config:
+      tags: ['production', 'fundamentals']

@@ -989,6 +989,9 @@ models:
     # =============================================================================
     equities:
       +tags: ["equities"]
+      +meta:
+        domains:
+          - equities
       financial_metrics:
         capiq:
           silver:

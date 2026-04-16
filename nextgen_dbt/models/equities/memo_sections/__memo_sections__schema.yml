@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: fact_equities_investment_memos
+    description: >
+      Investment memo sections sourced from DLT_LANDING. Cleans up JSON-wrapped content,
+      escaped newlines, and surrounding quotes to produce plain text memo sections for
+      RAG consumption.
+    meta:
+      query_guidance: >
+        Investment memo text sections for RAG retrieval. Filter by ticker or CIK.
+        Content has been cleaned from raw JSON wrapping — ready for direct text
+        processing. This is a VIEW over DLT_LANDING data. For earnings transcripts
+        and SEC filing text, use fact_equities_narratives instead.
+    config:
+      tags: ['production', 'investment-research']

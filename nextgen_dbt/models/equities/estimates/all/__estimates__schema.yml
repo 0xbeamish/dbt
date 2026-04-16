@@ -10,6 +10,17 @@ models:
 
       Each row represents a consensus estimate snapshot for a given company, metric, fiscal
       period, and estimate date. Includes mean/median/high/low values and analyst count.
+    meta:
+      query_guidance: >
+        The canonical table for consensus analyst estimates. Filter by CIK and
+        fiscal_period. Uses tier-based deduplication when CapIQ and Visible Alpha
+        both cover the same metric — lower tier wins, then higher num_analysts.
+        Key metrics: REVENUE, EPS_NORMALIZED, EBITDA. For beat/miss analysis,
+        join to actuals via fact_equities_financial_metrics on (cik, fiscal_year,
+        fiscal_period). For company-defined segment estimates, query the raw VA
+        tables via VACOMPANYID.
+    config:
+      tags: ['canonical', 'production', 'consensus-estimates']
     columns:
       - name: unique_id
         description: "Unique identifier for this estimate observation"
@@ -53,3 +64,16 @@ models:
         description: "Whether this is the most current estimate for this period"
       - name: data_source
         description: "Source of the data (e.g., capiq)"
+
+  - name: fact_equities_prestandardized_estimates
+    description: >
+      Intermediate estimates table that unions CapIQ and Visible Alpha consensus data
+      before tier-based deduplication. Filtered to active companies from dim_equity_companies.
+    meta:
+      query_guidance: >
+        Intermediate pipeline stage that unions CapIQ and Visible Alpha estimates
+        before deduplication. Not for analyst queries — use fact_equities_estimates
+        for the deduplicated canonical view. Useful for debugging when estimates
+        appear missing from the canonical table.
+    config:
+      tags: ['intermediate', 'consensus-estimates']

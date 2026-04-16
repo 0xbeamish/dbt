@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: gold_capiq_transcripts
+    description: >
+      Capital IQ earnings call transcripts formatted for the unified RAG narratives schema.
+      Includes speaker attribution (CEO, CFO, ANALYST), context tags (PRESENTATION, QA_SESSION),
+      text chunks with embedding vectors, and CapIQ-specific metadata.
+    meta:
+      query_guidance: >
+        CapIQ earnings call transcript chunks for RAG. Filter by CIK and event_date.
+        attribution_role (CEO, CFO, ANALYST) and context_tag (PRESENTATION, QA_SESSION)
+        enable targeted retrieval. For the unified view combining transcripts + SEC
+        filings, use fact_equities_narratives. This table has CapIQ-specific fields
+        (company_id, transcript_id, speaker_type_id, audio_length_sec) not in canonical.
+    config:
+      tags: ['production', 'earnings-transcripts']
