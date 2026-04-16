@@ -41,10 +41,12 @@ vw_evm_current_balances (latest balance per position)
 | optimism | 2026-04-15 | 479.3M | [optimism_enablement.md](optimism_enablement.md) | [PASS (warn)](optimism_validation.md) | DAI neg supply (bridge burns), 95.6% transfer-weighted |
 | arbitrum | 2026-04-15 | 497.2M | [arbitrum_enablement.md](arbitrum_enablement.md) | [PASS](arbitrum_validation.md) | 89% transfer-weighted, 4.15% neg bal |
 | polygon | 2026-04-15 | 2.63B | [polygon_enablement.md](polygon_enablement.md) | [PASS (warn)](polygon_validation.md) | 5.5% neg bal, 90% transfer-weighted enrichment, merge not run |
+| base | 2026-04-14 | 1.99B | -- | [PASS](base_validation.md) | 75% transfer-weighted, 1.72% neg bal (legacy 4.78%), 5 seed gaps |
+| bsc | 2026-04-14 | 5.59B | -- | [PASS](bsc_validation.md) | 68% transfer-weighted, 7.85% neg bal (legacy 13.84%), 8 seed gaps |
 
 **Not yet enabled:** berachain, codex, gnosis, ink, soneium, story, unichain, worldchain, zksync
 
-**Gate expanded (pending run):** base, bsc, ethereum
+**Gate expanded (pending run):** ethereum
 
 ## Strategy Comparison Summary
 
@@ -69,13 +71,16 @@ Cross-chain parity: 8/10 chains MATCH exactly. Plasma/tempo have minor date dive
 
 - **Enrichment coverage appears low by row count** (67-89%) but is **85-99% by transfer-weighted coverage** — the gap is junk/spam tokens with no CoinGecko listing. See Artemis-xyz/dbt#3746 for methodology improvement proposal.
 - **No reserve addresses configured** for most chains — `is_reserve_for_this_token` flag requires `parent_contract_address` entries in protocol_contracts for treasury/bridge contracts.
-- **Negative balances** (~0.02-5.5%) — expected EVM pattern from constructor-minted tokens sent without Transfer event from 0x0. Higher on chains with large DeFi/rebase ecosystems (Polygon: 5.5%, Sei: 8.6%).
+- **Negative balances** (~0.02-7.85%) — expected EVM pattern from constructor-minted tokens sent without Transfer event from 0x0. Higher on chains with large DeFi/rebase ecosystems (BSC: 7.85%, Sei: 8.6%, Polygon: 5.5%). BSC nextgen (7.85%) is still 6pp better than legacy (13.84%).
+- **BSC enrichment overflow** — `VW_ADDRESS_BALANCES_ENRICHED` queries on BSC overflow Snowflake FIXED type on extreme junk token `balance_raw` values (>1e33). Filtering `ABS(balance_raw) < 1e30` is needed for aggregate queries.
 
 ## Seed Gaps Found During Rollout
 
 | Chain | Token | Status | PR |
 |-------|-------|--------|-----|
 | plasma (+ 8 chains) | XAUT/XAUT0 (Tether Gold) | Added | #3678 |
+| base | SBC, USD0, USD3, USDGLO, reUSD (5 stablecoins, <$1.4M combined) | Pending | -- |
+| bsc | FDUSD, USYC, LISUSD, USDF, USDFALCON, TRYB, AEUR, XAUt (8 stablecoins, USYC $2.3B + $400M others) | Pending | -- |
 
 ## Suggested Rollout Order
 
