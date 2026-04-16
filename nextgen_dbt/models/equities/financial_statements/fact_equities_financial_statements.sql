@@ -176,6 +176,11 @@ facts_deduped as (
    llm_universe_match (already snake) and label_normalization (mixed-case)
    entries produce a key matching our CamelCase-to-snake concept join.
    Qualify ensures 1:1 mapping per concept_snake to prevent row fan-out. */
+unit_overrides as (
+    select original_unit_ref, final_unit_ref
+    from {{ ref('metric_unit_override_mapping_seed') }}
+),
+
 metric_labels as (
     select
         {{ to_snake_case('original_metric_name') }} as concept_snake,
@@ -226,7 +231,13 @@ joined as (
         coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value) as numeric_value,
         coalesce(f.display_value, fi.display_value, f_alias.display_value, fi_alias.display_value) as display_value,
         coalesce(f.value, fi.value, f_alias.value, fi_alias.value) as value,
-        coalesce(f.unit_ref, fi.unit_ref, f_alias.unit_ref, fi_alias.unit_ref) as unit_ref,
+        /* unit_ref resolution: seed override > raw unit_ref > 'nominal' default.
+           Null unit_ref (e.g., text-only facts with no XBRL unit) defaults to nominal. */
+        coalesce(
+            uo.final_unit_ref,
+            coalesce(f.unit_ref, fi.unit_ref, f_alias.unit_ref, fi_alias.unit_ref),
+            'nominal'
+        ) as unit_ref,
         coalesce(f.currency, fi.currency, f_alias.currency, fi_alias.currency) as currency,
         coalesce(f.decimals, fi.decimals, f_alias.decimals, fi_alias.decimals) as decimals,
         coalesce(f.period_start_date, fi.period_start_date, f_alias.period_start_date, fi_alias.period_start_date) as period_start_date,
@@ -305,6 +316,9 @@ joined as (
             else pb.period_end_instant
         end
         and t.statement_type = fi_alias.statement_type
+
+    left join unit_overrides uo
+        on coalesce(f.unit_ref, fi.unit_ref, f_alias.unit_ref, fi_alias.unit_ref) = uo.original_unit_ref
 
     left join metric_labels ml
         on lower(regexp_replace(
