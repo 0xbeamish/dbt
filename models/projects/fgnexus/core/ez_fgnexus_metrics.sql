@@ -2,9 +2,9 @@
     config(
         materialized="incremental",
         snowflake_warehouse="FGNX",
-        database="FGNX",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
+        alias='ez_fgnx_metrics',
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",
