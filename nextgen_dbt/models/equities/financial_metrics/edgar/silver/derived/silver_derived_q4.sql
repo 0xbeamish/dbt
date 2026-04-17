@@ -14,14 +14,19 @@
 {#
     Silver derivation layer: Q4 derivation from annual and quarterly data
 
-    Derives standalone Q4 values where not directly reported. Three derivation
+    Derives standalone Q4 values where not directly reported. Two derivation
     classes with distinct formulas:
       - flow:          Q4 = FY - Q1 - Q2 - Q3
-      - waso:          Q4 = 4*FY - Q1 - Q2 - Q3
       - point_in_time: Q4 = copy FY value (balance sheet items)
 
+    waso (weighted average shares outstanding) is intentionally excluded from
+    Q4 derivation. A weighted average is a time-weighted aggregate, not an
+    additive flow, so 4*FY - Q1 - Q2 - Q3 is mathematically invalid. Q4 WASO
+    must come from reported values only; when a company does not separately
+    report it, we emit no row rather than a derived approximation.
+
     Filters:
-      - derivation_class in ('flow', 'waso', 'point_in_time')
+      - derivation_class in ('flow', 'point_in_time')
       - currency = 'USD' (excludes counts, rates, and non-monetary units)
       - Statement category only (excludes disclosure/footnote items)
       - EPS excluded — handled in silver_derived_ratios
@@ -37,8 +42,8 @@
 with deduped as (
     select *
     from {{ ref('silver_facts_deduped') }}
-    where derivation_class in ('flow', 'waso', 'point_in_time')
-      and (currency = 'USD' or derivation_class = 'waso')
+    where derivation_class in ('flow', 'point_in_time')
+      and currency = 'USD'
 ),
 
 ytd_derived as (
@@ -197,30 +202,6 @@ derive_flow as (
       )
 ),
 
-{# -- Derive Q4 for waso class: 4*FY - Q1 - Q2 - Q3 -- #}
-derive_waso as (
-    select *,
-        4 * fy_value - q1_value - q2_value - q3_value as derived_value,
-        4 * fy_display - q1_display - q2_display - q3_display as derived_display_value,
-        'DERIVED:FY-Q1-Q2-Q3' as derived_accession_number,
-        'waso' as derived_class
-    from pivoted
-    where fy_derivation_class = 'waso'
-      and fy_value is not null
-      and q1_value is not null
-      and q2_value is not null
-      and q3_value is not null
-      and q4_exists is null
-      {# -- Stability gate: block when inputs have mixed instability.
-           All-unstable (=4) is allowed because if all inputs changed together,
-           the new values likely reflect the same restated scope (e.g., post-spinoff),
-           so the subtraction remains coherent. -- #}
-      and (
-          coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0) = 0
-          or coalesce(q1_unstable, 0) + coalesce(q2_unstable, 0) + coalesce(q3_unstable, 0) + coalesce(fy_unstable, 0) = 4
-      )
-),
-
 {# -- Derive Q4 for point_in_time class: copy FY value -- #}
 derive_point_in_time as (
     select *,
@@ -236,11 +217,9 @@ derive_point_in_time as (
       and coalesce(fy_unstable, 0) = 0
 ),
 
-{# -- Union all three derivation classes -- #}
+{# -- Union both derivation classes -- #}
 unioned as (
     select * from derive_flow
-    union all
-    select * from derive_waso
     union all
     select * from derive_point_in_time
 ),
@@ -282,23 +261,20 @@ final as (
         false as is_nil,
 
         case
-            when derived_class in ('flow', 'waso') then 'duration'
+            when derived_class = 'flow' then 'duration'
             else fy_period_type
         end as period_type,
         case
-            when derived_class in ('flow', 'waso') then dateadd('day', 1, q3_period_end_date)
+            when derived_class = 'flow' then dateadd('day', 1, q3_period_end_date)
             else fy_period_start_date
         end as period_start_date,
+        fy_period_end_date as period_end_date,
         case
-            when derived_class in ('flow', 'waso') then fy_period_end_date
-            else fy_period_end_date
-        end as period_end_date,
-        case
-            when derived_class in ('flow', 'waso') then null::date
+            when derived_class = 'flow' then null::date
             else fy_period_instant
         end as period_instant,
         case
-            when derived_class in ('flow', 'waso') then 3
+            when derived_class = 'flow' then 3
             else fy_period_months
         end as period_months,
         fiscal_year,
@@ -318,7 +294,7 @@ final as (
 
         {# -- Derived rows inherit worst-case instability from inputs.
              point_in_time: gate already filtered fy_unstable > 0, so always false here.
-             flow/waso: gate ensures either all stable (=0) or all unstable (=4),
+             flow: gate ensures either all stable (=0) or all unstable (=4),
              so this flags rows where all inputs were coherently restated. -- #}
         case
             when derived_class = 'point_in_time' then false

@@ -192,16 +192,22 @@ models:
   - name: silver_derived_q4
     description: |
       Silver derivation layer: Q4 derivation from annual and quarterly data.
-      Derives Q4 for three classes: flow (FY - Q1 - Q2 - Q3),
-      waso (4*FY - Q1 - Q2 - Q3), point_in_time (copy FY value).
+      Derives Q4 for two classes: flow (FY - Q1 - Q2 - Q3) and
+      point_in_time (copy FY value).
+      WASO (weighted average shares outstanding) is intentionally excluded:
+      a time-weighted average cannot be derived by subtracting quarterly
+      averages from an annual average. Q4 WASO must come from reported
+      values only; if absent, no row is emitted.
       Only produces rows where Q4 is not already reported.
       Sources from silver_facts_deduped and silver_derived_ytd.
       One row per (cik, concept, fiscal_year, fiscal_period, currency, dimension_key).
     meta:
       query_guidance: >
-        Derives Q4 values: flow-class uses FY - (Q1+Q2+Q3), WASO uses
-        4*FY - (Q1+Q2+Q3), point_in_time copies FY value. If any required
-        quarter is missing, Q4 cannot be derived. source is always 'derived_q4'.
+        Derives Q4 values: flow-class uses FY - (Q1+Q2+Q3), point_in_time
+        copies FY value. WASO is excluded from derivation (mathematically
+        invalid for time-weighted averages) — Q4 WASO comes only from
+        reported facts. If any required quarter is missing, Q4 cannot be
+        derived. source is always 'derived_q4'.
         Analysts should query fact_equities_financial_metrics — this is
         pipeline intermediate.
     config:
