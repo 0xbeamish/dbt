@@ -58,3 +58,8 @@ SELECT
     end as interest_fees
 FROM unioned
 where (supply - borrow) >=0  -- Some unlisted markets also cause DQ issues specifically where there are more borrows than there is supply so we filter these out
+  -- Exclude a specific Plume wash-lending market whose collateral token has no USD price
+  -- in any of our sources. The market sat at 100% utilization with supply == borrow to the
+  -- penny, inflating outstanding borrows by ~$1B overnight on 2026-04-02. See Morpho Plume
+  -- market id below.
+  and id <> '0x82e7ab8ccabaac59b5f397507ed031ebf19a9a5b2657c00c93bc2423cd0a890d'
