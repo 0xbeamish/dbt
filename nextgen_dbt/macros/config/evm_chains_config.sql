@@ -58,11 +58,8 @@
 #}
 
 
-{# address_balances_enabled_chains() — rollout gate for fact_evm_address_balances.
-   Controls which chains are processed by default (when only_run_chains is not set).
-   Starts restrictive, expands as each chain is validated.
-   Override at runtime: --vars '{"only_run_chains": ["ethereum"]}'
-   Remove this gate once all chains are validated (same lifecycle as token_transfers). #}
-{% macro address_balances_enabled_chains() %}
-  {{ return(['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'hyperevm', 'kaia', 'linea', 'monad', 'optimism', 'plasma', 'plume', 'polygon', 'sei', 'sonic', 'tempo', 'tron']) }}
-{% endmacro %}
+{# address_balances_enabled_chains() — REMOVED
+   All 27 active chains enabled as of 2026-04-16 (PR #3795). Address balances now
+   processes all chains in fact_evm_token_transfers by default.
+   Use only_run_chains var to restrict at runtime: --vars '{"only_run_chains": ["tempo"]}'
+#}

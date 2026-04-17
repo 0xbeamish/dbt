@@ -29,9 +29,6 @@
 {% set fully_backfill_contracts = var('fully_backfill_contracts', []) %}
 {% set fully_backfill_addresses = var('fully_backfill_addresses', []) %}
 {%- set only_run_chains = var('only_run_chains', []) -%}
-{%- if only_run_chains | length == 0 -%}
-    {%- set only_run_chains = address_balances_enabled_chains() -%}
-{%- endif -%}
 
 {# --- Phase 1b: New chain detection (execute-time only) --- #}
 {% set detected_new_chains = [] %}

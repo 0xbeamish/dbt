@@ -101,35 +101,22 @@ All backfill targets are consolidated into a single bridge temp table (`_ab_back
 
 ## 4. Rollout Control
 
-### Gate macros
+### Chain registry
 
 | Macro | Controls | Location |
 |-------|----------|----------|
 | `evm_chains_config()` | Master chain registry (blocks, events, txns, traces) | `macros/config/evm_chains_config.sql` |
-| `address_balances_enabled_chains()` | Which chains address_balances processes by default | `macros/config/evm_chains_config.sql` |
 
-### How the gate works
+### Default behavior
 
 ```python
 {% set only_run_chains = var('only_run_chains', []) %}
-{% if only_run_chains | length == 0 %}
-    {% set only_run_chains = address_balances_enabled_chains() %}
-{% endif %}
 ```
 
-- **No var set**: processes only gate-enabled chains (e.g., `['tempo']`)
-- **Var set**: overrides the gate entirely
-- **Lifecycle**: start restrictive → add chains as validated → remove gate when all chains pass
+- **No var set**: processes all chains present in upstream `fact_evm_token_transfers`
+- **Var set**: restricts to named chains
 
-### Rollout sequence
-
-| Phase | Chains | Purpose |
-|-------|--------|---------|
-| 1 | tempo | Correctness validation, strategy comparison (merge vs delete+insert) |
-| 2 | + plasma, codex, ink | Multi-chain incremental, new chain detection |
-| 3 | + celo, kaia, sonic, hyperevm | Scale testing, warehouse sizing |
-| 4 | + ethereum, arbitrum, polygon, base, bsc | Carry-forward performance at scale |
-| 5 | All 26 chains | Remove gate macro |
+Rollout gate (`address_balances_enabled_chains()`) was removed 2026-04-16 (PR #3795) after all 27 active chains were validated — same lifecycle that `token_transfers_enabled_chains()` followed.
 
 ---
 
