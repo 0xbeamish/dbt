@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: PROD_LANDING_DUNE
+    database: LANDING_DATABASE
+    schema: PROD_LANDING
+    description: "Dune contracts data landed as JSON/parquet"
+    tables:
+      - name: raw_dune_contracts
+        description: "Dune contracts dataset with address, namespace, name, chain packed in source_json VARIANT"
+        config:
+          freshness:
+            warn_after: {count: 48, period: hour}
+            error_after: {count: 168, period: hour}
+          loaded_at_field: extraction_date

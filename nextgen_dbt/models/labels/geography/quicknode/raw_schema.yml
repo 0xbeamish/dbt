@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: raw_quicknode_geography_base
+    description: >
+      RAW layer: Append-only audit log of PROD_LANDING_QUICKNODE.raw_quicknode_base_geo_mapping.
+      Source rows are content-hashed; identical re-loads are filtered via
+      capture_upstream_changes, but any genuine content change is preserved as
+      a new row with a fresh ingested_at. BRONZE handles dedup to the latest version.
+    columns:
+      - name: chain
+        tests:
+          - chain_coverage
+      - name: source_row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_quicknode_geography_celo
+    description: >
+      RAW layer: Append-only audit log of PROD_LANDING_QUICKNODE.raw_quicknode_celo_geo_mapping.
+      Source rows are content-hashed; identical re-loads are filtered via
+      capture_upstream_changes, but any genuine content change is preserved as
+      a new row with a fresh ingested_at. BRONZE handles dedup to the latest version.
+    columns:
+      - name: chain
+        tests:
+          - chain_coverage
+      - name: source_row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_quicknode_geography_ethereum
+    description: >
+      RAW layer: Append-only audit log of PROD_LANDING_QUICKNODE.raw_quicknode_ethereum_geo_mapping.
+      Source rows are content-hashed; identical re-loads are filtered via
+      capture_upstream_changes, but any genuine content change is preserved as
+      a new row with a fresh ingested_at. BRONZE handles dedup to the latest version.
+    columns:
+      - name: chain
+        tests:
+          - chain_coverage
+      - name: source_row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_quicknode_geography_solana
+    description: >
+      RAW layer: Append-only audit log of PROD_LANDING_QUICKNODE.raw_quicknode_solana_geo_mapping (242M rows).
+      Source rows are content-hashed; identical re-loads are filtered via
+      capture_upstream_changes, but any genuine content change is preserved as
+      a new row with a fresh ingested_at. BRONZE handles dedup to the latest version.
+    columns:
+      - name: chain
+        tests:
+          - chain_coverage
+      - name: source_row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_quicknode_geography_tron
+    description: >
+      RAW layer: Append-only audit log of PROD_LANDING_QUICKNODE.raw_quicknode_tron_geo_mapping.
+      Source rows are content-hashed; identical re-loads are filtered via
+      capture_upstream_changes, but any genuine content change is preserved as
+      a new row with a fresh ingested_at. BRONZE handles dedup to the latest version.
+    columns:
+      - name: chain
+        tests:
+          - chain_coverage
+      - name: source_row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null

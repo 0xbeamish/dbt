@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: bronze_dune_application
+    description: "BRONZE layer: Normalized Dune contracts — lowercased, chain FK resolved, evidence schema applied, additional_label_metadata constructed."
+    columns:
+      - name: address
+        description: "Lowercased contract address"
+        tests: [not_null]
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+        tests: [not_null]
+      - name: chain
+        description: "Normalized chain name"
+        tests: [not_null]
+      - name: evidence_label
+        description: "Lowercased protocol namespace"
+        tests: [not_null]
+      - name: discovered_at
+        description: "Extraction date from Dune"
+      - name: additional_label_metadata
+        description: "VARIANT with contract name and source_url"
+      - name: source_row_hash
+        description: "MD5 hash for change detection"
+      - name: ingested_at
+        description: "RAW ingestion timestamp"
+      - name: updated_at
+        description: "BRONZE processing timestamp"

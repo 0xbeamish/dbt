@@ -1,0 +1,91 @@
+version: 2
+
+models:
+  - name: bronze_flipside_application_ethereum
+    description: "BRONZE layer: Normalized Flipside Ethereum labels — lowercased, chain FK resolved."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_flipside_application_arbitrum
+    description: "BRONZE layer: Normalized Flipside Arbitrum labels."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_flipside_application_avalanche
+    description: "BRONZE layer: Normalized Flipside Avalanche labels."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_flipside_application_base
+    description: "BRONZE layer: Normalized Flipside Base labels."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_flipside_application_bsc
+    description: "BRONZE layer: Normalized Flipside BSC labels."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_flipside_application_optimism
+    description: "BRONZE layer: Normalized Flipside Optimism labels."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_flipside_application_polygon
+    description: "BRONZE layer: Normalized Flipside Polygon labels."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_flipside_application_solana
+    description: "BRONZE layer: Normalized Flipside Solana labels."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]

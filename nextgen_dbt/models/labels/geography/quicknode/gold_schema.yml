@@ -1,0 +1,213 @@
+version: 2
+
+models:
+  - name: gold_quicknode_geography_base
+    description: "GOLD: Current Quicknode geography labels for Base. Collapsed across stablecoin observations."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['quicknode']
+      - name: additional_label_metadata
+        description: "VARIANT with stablecoins array, geo_region, isp_name, network"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_quicknode_geography_celo
+    description: "GOLD: Current Quicknode geography labels for Celo. Collapsed across stablecoin observations."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['quicknode']
+      - name: additional_label_metadata
+        description: "VARIANT with stablecoins array, geo_region, isp_name, network"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_quicknode_geography_ethereum
+    description: "GOLD: Current Quicknode geography labels for Ethereum. Collapsed across stablecoin observations."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['quicknode']
+      - name: additional_label_metadata
+        description: "VARIANT with stablecoins array, geo_region, isp_name, network"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_quicknode_geography_solana
+    description: "GOLD: Current Quicknode geography labels for Solana. Collapsed across stablecoin observations."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['quicknode']
+      - name: additional_label_metadata
+        description: "VARIANT with stablecoins array, geo_region, isp_name, network"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_quicknode_geography_tron
+    description: "GOLD: Current Quicknode geography labels for Tron. Collapsed across stablecoin observations."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['quicknode']
+      - name: additional_label_metadata
+        description: "VARIANT with stablecoins array, geo_region, isp_name, network"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_quicknode_geography
+    description: "GOLD: Unified Quicknode geography labels across all chains"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+      # Solana is disabled in dbt_project.yml, so it is intentionally omitted here.
+      # If/when Solana is re-enabled, add ref('gold_quicknode_geography_solana') below.
+      - aggregator_chain_parity:
+          children:
+            - ref('gold_quicknode_geography_base')
+            - ref('gold_quicknode_geography_celo')
+            - ref('gold_quicknode_geography_ethereum')
+            - ref('gold_quicknode_geography_tron')
+    columns:
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]

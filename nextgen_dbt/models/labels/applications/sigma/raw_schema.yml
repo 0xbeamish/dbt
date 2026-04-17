@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: raw_sigma_application_contracts_to_apps
+    description: "RAW layer: Append-only audit log of SIGMA.PROD.sigma_contracts_to_apps. Human-curated contract-to-app mappings."
+    columns:
+      - name: address
+        description: "Contract address"
+      - name: name
+        description: "Human-readable contract name"
+      - name: app
+        description: "Application namespace assigned by Sigma"
+      - name: chain
+        description: "Blockchain name"
+        tests:
+          # expected_unmapped: chains Sigma ingests that are not yet in gold_chains_metadata
+          - chain_coverage:
+              expected_unmapped: ['mantle', 'near', 'sui', 'ton', 'stellar', 'injective', 'polygon_zk', 'blast', 'solana']
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "Timestamp when row was first appended to RAW"
+
+  - name: raw_sigma_application_tagged_scanner
+    description: "RAW layer: Append-only audit log of SIGMA.PROD.sigma_tagged_scanner_contracts. Block explorer scrapes partially tagged with namespaces."
+    columns:
+      - name: address
+        description: "Contract address"
+      - name: name
+        description: "Contract name from block explorer"
+      - name: namespace
+        description: "Original namespace tag (often NULL)"
+      - name: chain
+        description: "Blockchain name"
+        tests:
+          # expected_unmapped: chains Sigma ingests that are not yet in gold_chains_metadata
+          - chain_coverage:
+              expected_unmapped: ['mantle', 'near', 'sui', 'ton', 'stellar', 'injective', 'polygon_zk', 'blast', 'solana']
+      - name: new_namespace
+        description: "Sigma-overridden namespace (takes precedence over namespace)"
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "Timestamp when row was first appended to RAW"

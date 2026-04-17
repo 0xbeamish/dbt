@@ -1,0 +1,554 @@
+version: 2
+
+models:
+  - name: silver_flipside_application_arbitrum
+    description: "SILVER SCD2: Flipside application labels for Arbitrum. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_flipside_application_avalanche
+    description: "SILVER SCD2: Flipside application labels for Avalanche. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_flipside_application_base
+    description: "SILVER SCD2: Flipside application labels for Base. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_flipside_application_bsc
+    description: "SILVER SCD2: Flipside application labels for BSC. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_flipside_application_ethereum
+    description: "SILVER SCD2: Flipside application labels for Ethereum. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_flipside_application_optimism
+    description: "SILVER SCD2: Flipside application labels for Optimism. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_flipside_application_polygon
+    description: "SILVER SCD2: Flipside application labels for Polygon. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_flipside_application_solana
+    description: "SILVER SCD2: Flipside application labels for Solana. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - label_type
+            - label_subtype
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol/entity label"
+      - name: source
+        description: "Always 'flipside'"
+      - name: label_type
+        description: "Flipside label_type (e.g. 'cex', 'dex', 'defi'). Part of SCD2 partition key."
+      - name: label_subtype
+        description: "Flipside label_subtype (e.g. 'token_contract', 'pool'). Part of SCD2 partition key."
+      - name: address_name
+        description: "Flipside address_name (original case for display)."
+      - name: creator
+        description: "Flipside label creator."
+      - name: discovered_at
+        description: "Flipside inserted_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with label_type, label_subtype, address_name, creator"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"

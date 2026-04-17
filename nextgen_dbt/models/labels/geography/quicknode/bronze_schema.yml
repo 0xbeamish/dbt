@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: bronze_quicknode_geography_base
+    description: "BRONZE layer: Normalized Quicknode Base geo data — signers unpivoted, lowercased, chain FK resolved."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_quicknode_geography_celo
+    description: "BRONZE layer: Normalized Quicknode Celo geo data."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_quicknode_geography_ethereum
+    description: "BRONZE layer: Normalized Quicknode Ethereum geo data."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_quicknode_geography_solana
+    description: "BRONZE layer: Normalized Quicknode Solana geo data."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]
+  - name: bronze_quicknode_geography_tron
+    description: "BRONZE layer: Normalized Quicknode Tron geo data."
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: evidence_label
+        tests: [not_null]

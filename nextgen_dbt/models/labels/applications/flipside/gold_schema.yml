@@ -1,0 +1,311 @@
+version: 2
+
+models:
+  - name: gold_flipside_application_arbitrum
+    description: "GOLD: Current Flipside application labels for Arbitrum. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application_avalanche
+    description: "GOLD: Current Flipside application labels for Avalanche. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application_base
+    description: "GOLD: Current Flipside application labels for Base. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application_bsc
+    description: "GOLD: Current Flipside application labels for BSC. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application_ethereum
+    description: "GOLD: Current Flipside application labels for Ethereum. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application_optimism
+    description: "GOLD: Current Flipside application labels for Optimism. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application_polygon
+    description: "GOLD: Current Flipside application labels for Polygon. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application_solana
+    description: "GOLD: Current Flipside application labels for Solana. Aggregates label_type/subtype variants into metadata arrays."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        tests: [not_null]
+      - name: source
+        tests:
+          - accepted_values:
+              values: ['flipside']
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_flipside_application
+    description: "GOLD: Unified Flipside application labels across all chains. additional_label_metadata contains arrays (label_types, label_subtypes, address_names, creators) aggregated from silver variants."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+      # Solana is disabled in dbt_project.yml, so it is intentionally omitted here.
+      # If/when Solana is re-enabled, add ref('gold_flipside_application_solana') below.
+      - aggregator_chain_parity:
+          children:
+            - ref('gold_flipside_application_arbitrum')
+            - ref('gold_flipside_application_avalanche')
+            - ref('gold_flipside_application_base')
+            - ref('gold_flipside_application_bsc')
+            - ref('gold_flipside_application_ethereum')
+            - ref('gold_flipside_application_optimism')
+            - ref('gold_flipside_application_polygon')
+    columns:
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]

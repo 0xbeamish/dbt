@@ -1,0 +1,336 @@
+version: 2
+
+models:
+  - name: silver_quicknode_geography_base
+    description: "SILVER SCD2: Quicknode geography labels for Base. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - stablecoin
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased signer address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'geography')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        description: "Lowercased country name"
+      - name: source
+        description: "Always 'quicknode'"
+      - name: stablecoin
+        description: "Stablecoin symbol (e.g. 'USDC', 'USDT'). Part of natural key to preserve per-stablecoin observations."
+      - name: geo_region
+        description: "Geographic region from Quicknode source"
+      - name: isp_name
+        description: "ISP name from Quicknode source"
+      - name: network
+        description: "Network identifier from Quicknode source"
+      - name: discovered_at
+        description: "Quicknode last_loaded_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with geo_region, isp_name, stablecoin, network"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_quicknode_geography_celo
+    description: "SILVER SCD2: Quicknode geography labels for Celo. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - stablecoin
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased signer address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'geography')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        description: "Lowercased country name"
+      - name: source
+        description: "Always 'quicknode'"
+      - name: stablecoin
+        description: "Stablecoin symbol (e.g. 'USDC', 'USDT'). Part of natural key to preserve per-stablecoin observations."
+      - name: geo_region
+        description: "Geographic region from Quicknode source"
+      - name: isp_name
+        description: "ISP name from Quicknode source"
+      - name: network
+        description: "Network identifier from Quicknode source"
+      - name: discovered_at
+        description: "Quicknode last_loaded_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with geo_region, isp_name, stablecoin, network"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_quicknode_geography_ethereum
+    description: "SILVER SCD2: Quicknode geography labels for Ethereum. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - stablecoin
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased signer address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'geography')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        description: "Lowercased country name"
+      - name: source
+        description: "Always 'quicknode'"
+      - name: stablecoin
+        description: "Stablecoin symbol (e.g. 'USDC', 'USDT'). Part of natural key to preserve per-stablecoin observations."
+      - name: geo_region
+        description: "Geographic region from Quicknode source"
+      - name: isp_name
+        description: "ISP name from Quicknode source"
+      - name: network
+        description: "Network identifier from Quicknode source"
+      - name: discovered_at
+        description: "Quicknode last_loaded_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with geo_region, isp_name, stablecoin, network"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_quicknode_geography_solana
+    description: "SILVER SCD2: Quicknode geography labels for Solana. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - stablecoin
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased signer address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'geography')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        description: "Lowercased country name"
+      - name: source
+        description: "Always 'quicknode'"
+      - name: stablecoin
+        description: "Stablecoin symbol (e.g. 'USDC', 'USDT'). Part of natural key to preserve per-stablecoin observations."
+      - name: discovered_at
+        description: "Quicknode last_loaded_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with geo_region, isp_name, stablecoin, network"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"
+
+  - name: silver_quicknode_geography_tron
+    description: "SILVER SCD2: Quicknode geography labels for Tron. Tracks historical changes via attribute_hash."
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - stablecoin
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased signer address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'geography')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['geography']
+      - name: evidence_label
+        description: "Lowercased country name"
+      - name: source
+        description: "Always 'quicknode'"
+      - name: stablecoin
+        description: "Stablecoin symbol (e.g. 'USDC', 'USDT'). Part of natural key to preserve per-stablecoin observations."
+      - name: geo_region
+        description: "Geographic region from Quicknode source"
+      - name: isp_name
+        description: "ISP name from Quicknode source"
+      - name: network
+        description: "Network identifier from Quicknode source"
+      - name: discovered_at
+        description: "Quicknode last_loaded_timestamp"
+      - name: additional_label_metadata
+        description: "VARIANT with geo_region, isp_name, stablecoin, network"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if latest version"
+      - name: change_id
+        description: "Surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint for change detection"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"

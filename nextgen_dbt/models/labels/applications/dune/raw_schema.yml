@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: raw_dune_application
+    description: >
+      RAW layer: Append-only audit log of PROD_LANDING_DUNE.raw_dune_contracts.
+      Source rows are content-hashed; identical re-extractions are filtered via
+      capture_upstream_changes, but any genuine content change (e.g., Dune
+      reclassifies an address from uniswap_v2 to uniswap_v3) is preserved as a
+      new row with a fresh ingested_at. BRONZE handles dedup to the latest version.
+    columns:
+      - name: address
+        description: "Contract address"
+      - name: namespace
+        description: "Protocol namespace (e.g. 'uniswap_v2')"
+      - name: name
+        description: "Contract name (e.g. 'Pair', 'Router')"
+      - name: chain
+        description: "Blockchain name"
+        tests:
+          # Solana exists in Dune source (102 rows) but is not in gold_chains_metadata
+          - chain_coverage:
+              expected_unmapped: ['solana']
+      - name: extraction_date
+        description: "Date the data was extracted from Dune"
+      - name: source_url
+        description: "URL of the Dune data source"
+      - name: source_row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "Timestamp when row was first appended to RAW"

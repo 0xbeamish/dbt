@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: unified_evidence_labels
+    description: >
+      Unified view of all data provider evidence in CORE.DISCOVERY.
+      UNION ALL of Flipside, Dune, Sigma, and Quicknode GOLD evidence tables.
+      This is the primary interface for Foxxed to read provider-sourced evidence.
+
+      NOTE: a single (address, chain, evidence_label) can appear up to 4 times,
+      once per provider that produced that evidence. Downstream consumers should
+      dedupe or aggregate by source if a single label per address is required.
+
+      `discovered_at` semantics vary by provider: Dune sets it to the real
+      source extraction_date; Flipside uses inserted_timestamp; Sigma and
+      Quicknode fall back to ingestion time because their upstream sources
+      expose no observation timestamp. Do not compare discovered_at across
+      providers as if it were the same quantity.
+    config:
+      contract:
+        enforced: true
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+            - source
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        data_type: varchar
+        description: "Lowercased address"
+        constraints:
+          - type: not_null
+      - name: artemis_chain_id
+        data_type: varchar
+        description: "Artemis internal chain ID for FK joins"
+        constraints:
+          - type: not_null
+      - name: chain
+        data_type: varchar
+        description: "Normalized chain name"
+        constraints:
+          - type: not_null
+      - name: domain
+        data_type: varchar
+        description: "Evidence domain (application, geography)"
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['application', 'geography']
+      - name: evidence_label
+        data_type: varchar
+        description: "Domain-specific label value"
+        constraints:
+          - type: not_null
+      - name: source
+        data_type: varchar
+        description: "Provider source identifier"
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['flipside', 'dune', 'sigma', 'quicknode']
+      - name: artemis_evidence_id
+        data_type: varchar
+        description: "Immutable evidence identity; stable across SCD2 versions. FK-ready."
+        constraints:
+          - type: not_null
+      - name: evidence_sk
+        data_type: varchar
+        description: "Version-specific surrogate key (unique at the unified grain)."
+        constraints:
+          - type: not_null
+      - name: discovered_at
+        data_type: timestamp_ntz
+        description: "When evidence was produced"
+      - name: additional_label_metadata
+        data_type: variant
+        description: "VARIANT with provider-specific context"

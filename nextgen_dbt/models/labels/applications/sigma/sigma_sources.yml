@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: SIGMA
+    database: SIGMA
+    schema: PROD
+    description: "Sigma contract labeling pipeline outputs"
+    tables:
+      - name: sigma_contracts_to_apps
+        description: "Human-curated contract-to-app mapping from Sigma UI (1.9K rows)"
+      - name: sigma_tagged_scanner_contracts
+        description: "Block explorer scrapes tagged by Sigma pipeline with namespace (2.6K rows)"

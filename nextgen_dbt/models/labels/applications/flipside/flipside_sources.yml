@@ -1,0 +1,106 @@
+version: 2
+
+sources:
+  - name: ETHEREUM_FLIPSIDE_LABELS
+    database: ethereum_flipside
+    schema: core
+    description: "Flipside Ethereum label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for Ethereum"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp
+
+  - name: ARBITRUM_FLIPSIDE_LABELS
+    database: arbitrum_flipside
+    schema: core
+    description: "Flipside Arbitrum label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for Arbitrum"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp
+
+  - name: AVALANCHE_FLIPSIDE_LABELS
+    database: avalanche_flipside
+    schema: core
+    description: "Flipside Avalanche label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for Avalanche"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp
+
+  - name: BASE_FLIPSIDE_LABELS
+    database: base_flipside
+    schema: core
+    description: "Flipside Base label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for Base"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp
+
+  - name: BSC_FLIPSIDE_LABELS
+    database: bsc_flipside
+    schema: core
+    description: "Flipside BSC label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for BSC"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp
+
+  - name: OPTIMISM_FLIPSIDE_LABELS
+    database: optimism_flipside
+    schema: core
+    description: "Flipside Optimism label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for Optimism"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp
+
+  - name: POLYGON_FLIPSIDE_LABELS
+    database: polygon_flipside
+    schema: core
+    description: "Flipside Polygon label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for Polygon"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp
+
+  - name: SOLANA_FLIPSIDE_LABELS
+    database: solana_flipside
+    schema: core
+    description: "Flipside Solana label data"
+    tables:
+      - name: dim_labels
+        description: "Address labels from Flipside for Solana"
+        config:
+          freshness:
+            warn_after: {count: 24, period: hour}
+            error_after: {count: 72, period: hour}
+          loaded_at_field: modified_timestamp

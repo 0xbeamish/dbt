@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: bronze_sigma_application_contracts_to_apps
+    description: "BRONZE layer: Normalized sigma_contracts_to_apps — lowercased addresses, chain FK resolved."
+    columns:
+      - name: address
+        description: "Lowercased contract address"
+        tests: [not_null]
+      - name: name
+        description: "Contract name"
+      - name: evidence_label
+        description: "Lowercased app namespace (mapped from raw 'app' column)"
+        tests: [not_null]
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+        tests: [not_null]
+      - name: chain
+        description: "Normalized chain name"
+        tests: [not_null]
+      - name: sigma_source
+        description: "Source identifier"
+      - name: source_row_hash
+        description: "MD5 hash for change detection"
+      - name: ingested_at
+        description: "RAW ingestion timestamp"
+      - name: updated_at
+        description: "BRONZE processing timestamp"
+
+  - name: bronze_sigma_application_tagged_scanner
+    description: "BRONZE layer: Normalized sigma_tagged_scanner_contracts — lowercased addresses, namespace coalesced, chain FK resolved."
+    columns:
+      - name: address
+        description: "Lowercased contract address"
+        tests: [not_null]
+      - name: name
+        description: "Contract name from block explorer"
+      - name: evidence_label
+        description: "Lowercased coalesce(new_namespace, namespace)"
+        tests: [not_null]
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+        tests: [not_null]
+      - name: chain
+        description: "Normalized chain name"
+        tests: [not_null]
+      - name: sigma_source
+        description: "Source identifier"
+      - name: source_row_hash
+        description: "MD5 hash for change detection"
+      - name: ingested_at
+        description: "RAW ingestion timestamp"
+      - name: updated_at
+        description: "BRONZE processing timestamp"

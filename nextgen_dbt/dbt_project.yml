@@ -181,6 +181,33 @@ models:
           +materialized: view
 
     # =============================================================================
+    # LABELS - Evidence labeling pipeline
+    # =============================================================================
+    # -------------------------------------------------------------------------
+    # Labels: per-model {{ config() }} blocks define database + materialized.
+    # Only provider-wide group, schema overrides, and per-chain enabled flags here.
+    # -------------------------------------------------------------------------
+    labels:
+      +schema: PROVIDER_LABELS
+      applications:
+        flipside:
+          +group: address_label_sources
+          solana:
+            +enabled: false
+        dune:
+          +group: address_label_sources
+        sigma:
+          +group: address_label_sources
+      geography:
+        quicknode:
+          +group: address_label_sources
+          solana:
+            +enabled: false
+      core:
+        +group: address_label_sources
+        +schema: DISCOVERY
+
+    # =============================================================================
     # CHAINS - Per-chain raw blockchain data (organized by VM type and vendor)
     # =============================================================================
     chains:
@@ -1092,6 +1119,14 @@ vars:
   fully_backfill_addresses: []
   # Full refresh protection: must be explicitly enabled per model
   allow_full_refresh_evm_address_balances: false
+
+
+  # Silver incremental lookback buffer (hours) to prevent cross-column watermark race
+  # Override with: --vars '{"silver_lookback_hours": 24}'
+  silver_lookback_hours: 6
+  # Silver max lookback cap (days) — bounds worst-case bronze scans after long pauses
+  # Override with: --vars '{"silver_max_lookback_days": 14}'
+  silver_max_lookback_days: 7
 
   # Legacy comparison tests - disabled by default
   # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'

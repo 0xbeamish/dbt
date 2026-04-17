@@ -1,0 +1,67 @@
+version: 2
+
+models:
+  - name: silver_dune_application
+    description: >
+      SILVER SCD2 layer: Dune application labels. Tracks metadata changes
+      (display name, source URL) over time within each (address, chain,
+      namespace) partition. Namespace reclassifications (e.g., uniswap_v2 ->
+      uniswap_v3 for the same address) produce separate SCD2 timelines —
+      additive-evidence semantic is preserved at gold.
+    tests:
+      - unique:
+          column_name: change_id
+      - unique:
+          column_name: evidence_sk
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - domain
+            - evidence_label
+            - effective_start_ts
+      - dbt_utils.expression_is_true:
+          expression: "effective_end_ts >= effective_start_ts"
+    columns:
+      - name: address
+        description: "Lowercased contract address"
+      - name: artemis_chain_id
+        description: "FK to gold_chains_metadata"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain (always 'application')"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Namespace (protocol identifier)"
+      - name: source
+        description: "Always 'dune'"
+      - name: discovered_at
+        description: "Dune's extraction_date — when the source observed this content"
+      - name: additional_label_metadata
+        description: "VARIANT with name, source_url"
+      - name: effective_start_ts
+        description: "When this version became active"
+      - name: effective_end_ts
+        description: "When this version was superseded (9999-12-31 if current)"
+      - name: is_current
+        description: "True if this is the latest version"
+      - name: change_id
+        description: "Deterministic surrogate key per entity-version (merge key)"
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 fingerprint of (address, chain, evidence_label, name, source_url)"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity (MD5 of partition keys + source). Stable across SCD2 versions."
+        tests:
+          - not_null
+      - name: evidence_sk
+        description: "Version-specific surrogate key (MD5 of artemis_evidence_id, change_ts, attribute_hash)."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "SILVER ingestion timestamp"

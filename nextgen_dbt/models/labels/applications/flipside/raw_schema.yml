@@ -1,0 +1,108 @@
+version: 2
+
+models:
+  - name: raw_flipside_application_ethereum
+    description: "RAW layer: Append-only audit log of ETHEREUM_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        description: "Flipside unique row ID (stable MD5). Used as incremental key."
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_flipside_application_arbitrum
+    description: "RAW layer: Append-only audit log of ARBITRUM_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_flipside_application_avalanche
+    description: "RAW layer: Append-only audit log of AVALANCHE_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_flipside_application_base
+    description: "RAW layer: Append-only audit log of BASE_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_flipside_application_bsc
+    description: "RAW layer: Append-only audit log of BSC_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_flipside_application_optimism
+    description: "RAW layer: Append-only audit log of OPTIMISM_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_flipside_application_polygon
+    description: "RAW layer: Append-only audit log of POLYGON_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null
+  - name: raw_flipside_application_solana
+    description: "RAW layer: Append-only audit log of SOLANA_FLIPSIDE.CORE.DIM_LABELS"
+    columns:
+      - name: dim_labels_id
+        tests:
+          - not_null
+      - name: blockchain
+        tests:
+          - chain_coverage
+      - name: row_hash
+        description: "MD5 content hash (audit only; uniqueness enforced at bronze/silver)"
+        tests:
+          - not_null

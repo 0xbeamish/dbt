@@ -1,0 +1,139 @@
+version: 2
+
+models:
+  - name: gold_sigma_application_contracts_to_apps
+    description: "GOLD layer: Sigma contracts_to_apps labels as evidence rows in the canonical evidence schema."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests:
+          - not_null
+        description: "Lowercased contract address"
+      - name: artemis_chain_id
+        description: "Artemis internal chain ID for FK joins"
+        tests:
+          - not_null
+      - name: chain
+        description: "Normalized chain name"
+        tests:
+          - not_null
+      - name: domain
+        description: "Evidence domain"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol namespace"
+        tests:
+          - not_null
+      - name: source
+        description: "Provider source identifier"
+        tests:
+          - accepted_values:
+              values: ['sigma']
+      - name: discovered_at
+        description: "When evidence was produced"
+      - name: additional_label_metadata
+        description: "VARIANT with additional context"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_sigma_application_tagged_scanner
+    description: "GOLD layer: Sigma tagged_scanner labels as evidence rows in the canonical evidence schema."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        tests:
+          - not_null
+        description: "Lowercased contract address"
+      - name: artemis_chain_id
+        description: "Artemis internal chain ID for FK joins"
+        tests:
+          - not_null
+      - name: chain
+        description: "Normalized chain name"
+        tests:
+          - not_null
+      - name: domain
+        description: "Evidence domain"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['application']
+      - name: evidence_label
+        description: "Protocol namespace"
+        tests:
+          - not_null
+      - name: source
+        description: "Provider source identifier"
+        tests:
+          - accepted_values:
+              values: ['sigma']
+      - name: discovered_at
+        description: "When evidence was produced"
+      - name: additional_label_metadata
+        description: "VARIANT with additional context"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
+
+  - name: gold_sigma_application
+    description: >
+      GOLD layer: Union of all Sigma source golds, deduped on (address, chain,
+      evidence_label). Both contracts_to_apps and tagged_scanner can record the
+      same (address, chain, evidence_label) tuple; the aggregator keeps one.
+      aggregator_chain_parity is intentionally omitted here because the dedup
+      makes the aggregator row count less than the sum of children row counts.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - evidence_label
+      - unique:
+          column_name: evidence_sk
+    columns:
+      - name: address
+        description: "Lowercased contract address"
+      - name: artemis_chain_id
+        description: "Artemis internal chain ID for FK joins"
+      - name: chain
+        description: "Normalized chain name"
+      - name: domain
+        description: "Evidence domain"
+      - name: evidence_label
+        description: "Protocol namespace"
+      - name: source
+        description: "Provider source identifier"
+      - name: discovered_at
+        description: "When evidence was produced"
+      - name: additional_label_metadata
+        description: "VARIANT with additional context"
+      - name: artemis_evidence_id
+        description: "Immutable evidence identity hash (stable across SCD2 versions)."
+        tests: [not_null]
+      - name: evidence_sk
+        description: "Deterministic surrogate key for this gold row. Unique at (address, chain, evidence_label) grain."
+        tests: [not_null]
