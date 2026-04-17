@@ -21,9 +21,14 @@ liquidator_events as (
     {% endif %}
     where event_name = 'LiquidationCall'
         and contract_address = lower('{{contract_address}}')
+        and coalesce(decoded_log:collateralAsset::string, decoded_log:collateral::string) is not null
     {% if is_incremental() %}
         and block_timestamp >= (select dateadd(day, -3, max(block_timestamp)) from {{ this }})
     {% endif %}
+    qualify row_number() over (
+        partition by {% if chain == "gnosis" %}tx_hash{% else %}transaction_hash{% endif %}, event_index
+        order by block_timestamp
+    ) = 1
 )
 , configuration as (
     select
