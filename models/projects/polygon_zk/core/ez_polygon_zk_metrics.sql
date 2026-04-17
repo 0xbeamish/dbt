@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="POLYGON_ZK",
-        database="polygon_zk",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         enabled=false,
         incremental_strategy="merge",
         unique_key="date",

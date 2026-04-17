@@ -8,9 +8,8 @@
         on_schema_change="append_new_columns",
         full_refresh=var("full_refresh", false),
         snowflake_warehouse="X_SMALL",
-        database="mdex",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         group="ez_metrics",
         tags=["ez_metrics", "dex", "ai_agent_enabled", "production"],
     )
