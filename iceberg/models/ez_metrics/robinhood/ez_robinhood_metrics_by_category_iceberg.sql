@@ -16,4 +16,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from robinhood.prod_core.ez_metrics_by_category
+from results.ez_metrics_by_dimension.ez_robinhood_metrics_by_category

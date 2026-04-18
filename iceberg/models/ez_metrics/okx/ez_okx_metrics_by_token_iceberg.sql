@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM okx.prod_core.ez_metrics_by_token
+FROM results.ez_metrics_by_dimension.ez_okx_metrics_by_token

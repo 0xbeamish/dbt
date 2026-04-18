@@ -16,4 +16,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM ousg.prod_core.ez_metrics_by_chain
+FROM results.ez_metrics_by_dimension.ez_ousg_metrics_by_chain
