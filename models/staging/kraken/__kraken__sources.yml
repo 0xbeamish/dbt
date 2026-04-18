@@ -1,0 +1,11 @@
+sources:
+  - name: PROD_LANDING
+    schema: PROD_LANDING
+    database: LANDING_DATABASE
+    tables:
+      - name: raw_dune_kraken_vault_tvl
+        description: >
+          Raw Kraken vault TVL from Dune query 6778907. Populated by the
+          gokustats Dagster asset raw_dune_kraken_vault_tvl. Source JSON
+          contains an array of daily TVL rows; flatten to produce one row
+          per day.

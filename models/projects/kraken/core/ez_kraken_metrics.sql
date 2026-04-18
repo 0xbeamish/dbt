@@ -38,6 +38,12 @@ cex_metrics as (
     where label = 'Kraken'
     group by 1
 )
+, vault_tvl as (
+    select
+        date
+        , vault_tvl
+    from {{ ref("fact_kraken_vault_tvl") }}
+)
 , date_spine as (
     {{ custom_date_spine(
         ctes_list=[
@@ -45,7 +51,8 @@ cex_metrics as (
             'spot_txns',
             'perp_metrics',
             'oi_metrics',
-            'xstocks_aum'
+            'xstocks_aum',
+            'vault_tvl'
         ]
     ) }}
 )
@@ -57,6 +64,7 @@ select
     , perp_metrics.perp_volume
     , oi_metrics.open_interest
     , xstocks_aum.xstocks_tokenized_aum
+    , vault_tvl.vault_tvl
 
     -- timestamp columns
     , sysdate() as created_on
@@ -67,6 +75,7 @@ left join spot_txns using (date)
 left join perp_metrics using (date)
 left join oi_metrics using (date)
 left join xstocks_aum using (date)
+left join vault_tvl using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
