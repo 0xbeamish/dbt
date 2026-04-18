@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="BITPAY",
-        database="bitpay",
-        schema="core",
-        alias="ez_monthly_retention",
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
     )
 }}
 
