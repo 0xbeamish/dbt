@@ -75,6 +75,7 @@ Cross-chain parity: 8/10 chains MATCH exactly. Plasma/tempo have minor date dive
 | Issue | Fix | PR |
 |-------|-----|-----|
 | SUM overflow on junk token `amount_raw` > 10^38 | `AND amount_raw < 1e30` filter in source_transfers CTE (tightened from 1e36) | Applied 2026-04-15 |
+| SUM overflow recurred after 27-chain universe filled (cumulative, not per-row — prior_balance creep on partitions already at 5-7e37) | Cast `flow_raw::float` at `transfer_flows` boundary; drop the `< 1e30` row filter; migrate `balance_raw`, `daily_*_raw` columns to FLOAT via manual CTAS swap of `GOLD.EVM.ADDRESS_BALANCES`. Per-row `amount_raw` in `fact_evm_token_transfers` stays `NUMBER(38,0)` — the cast is purely at the derived-aggregate layer. | Applied 2026-04-19 |
 
 ## Known Gaps
 

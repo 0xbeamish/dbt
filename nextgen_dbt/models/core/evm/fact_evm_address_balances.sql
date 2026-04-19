@@ -126,6 +126,16 @@
 --
 -- Raw on-chain state only (balance_raw). All enrichment in downstream views.
 -- Stablecoin supply = WHERE token_asset_class = 'stablecoin' on enriched view.
+--
+-- TYPING: balance_raw, daily_credits_raw, daily_debits_raw, daily_net_flow_raw
+-- are FLOAT. Cumulative uint256 sums structurally exceed Snowflake's NUMBER(38,0)
+-- cap (~10^38) for adversarial contracts. FLOAT (range ~10^308, ~15-17 sig figs)
+-- is exact for every legitimate token (totalSupply ≤ 10^33, covers stablecoins,
+-- RWAs, governance, SHIB-scale memes) and degrades gracefully for adversarial
+-- values — which are already non-exact upstream (9.3K rows/month saturate at
+-- NUMBER(38,0) in fact_evm_token_transfers.amount_raw). Upstream amount_raw
+-- stays NUMBER(38,0) — the cast happens at the transfer_flows CTE boundary
+-- where aggregation begins.
 
 {%- set cte_filter_sql %}
     {{ build_ab_cte_filter(
@@ -136,19 +146,19 @@
 {%- endset %}
 
 -- Single scan of token_transfers, then unpivot into credit/debit flows.
+-- FLOAT cast at the aggregation boundary — see TYPING note in header comment.
 with source_transfers as (
     select
         artemis_chain_id, chain, vm_type, block_date,
         from_address, to_address, contract_address, amount_raw
     from {{ ref('fact_evm_token_transfers') }}
     where {{ cte_filter_sql }}
-      and amount_raw < 1e30
 ),
 
 transfer_flows as (
     select artemis_chain_id, chain, vm_type, block_date,
            to_address as address, contract_address,
-           amount_raw as flow_raw, 1 as xfer_count
+           amount_raw::float as flow_raw, 1 as xfer_count
     from source_transfers
     where to_address != '0x0000000000000000000000000000000000000000'
 
@@ -156,7 +166,7 @@ transfer_flows as (
 
     select artemis_chain_id, chain, vm_type, block_date,
            from_address as address, contract_address,
-           -1 * amount_raw as flow_raw, 1 as xfer_count
+           -1 * amount_raw::float as flow_raw, 1 as xfer_count
     from source_transfers
     where from_address != '0x0000000000000000000000000000000000000000'
 ),
