@@ -34,7 +34,8 @@ coalesce(
             when {{token_data_name}}.coingecko_id = 'celo-australian-dollar' then ({{ avg_l7d_coingecko_price('celo-australian-dollar') }})
             when {{token_data_name}}.coingecko_id = 'celo-canadian-dollar' then ({{ avg_l7d_coingecko_price('celo-canadian-dollar') }})
             when {{token_data_name}}.coingecko_id = 'celo-south-african-rand' then ({{ avg_l7d_coingecko_price('celo-south-african-rand') }})
-            
+            when {{token_data_name}}.coingecko_id = 'usdx-money-usdx' and {{price_feed_name}}.date > '2025-11-01' then 0.01
+
             else 1
         end
     )
