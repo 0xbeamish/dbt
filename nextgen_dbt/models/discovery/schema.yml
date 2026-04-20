@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: fact_evm_discovered_addresses
+    description: >
+      Pure address registry for all EVM chains. One row per (address, chain).
+      Sources: GOLD.EVM.FACT_EVENTS, FACT_TRACES, FACT_TRANSACTIONS.
+      No classification booleans — classification is produced by evidence models
+      in discovery/evm/ and resolved by Foxxed onto dim_addresses.
+      Source provenance (seen_in_events/txs/traces) tracks which data sources
+      contributed each address.
+    columns:
+      - name: artemis_address_id
+        description: "Surrogate PK: artemis_chain_id || ':' || address"
+        tests:
+          - unique
+          - not_null
+      - name: address
+        description: "Lowercased hex address"
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Artemis internal chain identifier"
+        tests:
+          - not_null
+      - name: chain
+        description: "Human-readable chain name (e.g. ethereum, base)"
+        tests:
+          - not_null
+      - name: vm_type
+        description: "Virtual machine type (e.g. evm)"
+      - name: seen_in_events
+        description: "TRUE if address appeared in FACT_EVENTS (as contract_address, tx_from, or tx_to)"
+        tests:
+          - not_null
+      - name: seen_in_txs
+        description: "TRUE if address appeared in FACT_TRANSACTIONS (as from_address or to_address)"
+        tests:
+          - not_null
+      - name: seen_in_traces
+        description: "TRUE if address appeared in FACT_TRACES (as from_address or to_address)"
+        tests:
+          - not_null
+      - name: first_seen_at
+        description: "Earliest block_timestamp across all sources"
+        tests:
+          - not_null
+      - name: last_seen_at
+        description: "Latest block_timestamp across all sources (protected by GREATEST in incremental)"
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "Timestamp when the row was first inserted (protected by merge_exclude_columns)"
+        tests:
+          - not_null
+      - name: updated_at
+        description: "Timestamp of the most recent merge/update"
+        tests:
+          - not_null

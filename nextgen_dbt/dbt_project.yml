@@ -969,6 +969,16 @@ models:
         +materialized: incremental
 
     # =============================================================================
+    # DISCOVERY - Address universe and evidence-producing models
+    # =============================================================================
+    discovery:
+      +enabled: false
+      +group: core
+      +database: CORE
+      +schema: DISCOVERY
+      +materialized: incremental
+
+    # =============================================================================
     # METRICS - Aggregated metric tables
     # =============================================================================
     metrics:
@@ -1157,6 +1167,11 @@ seeds:
     protocol_contracts_seed:
       +database: RAW
       +schema: PROTOCOLS_METADATA
+
+    # Discovery seeds (future: factory_registry_seed, bridge_event_signatures_seed)
+    discovery:
+      +database: RAW
+      +schema: DISCOVERY
 
     # Address labels seed
     address_labels_seed:

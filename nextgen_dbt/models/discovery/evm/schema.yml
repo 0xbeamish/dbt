@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: fact_discovery_address_types
+    description: >
+      Evidence rows for address classification from on-chain data.
+      Detects: contracts (event emitters + CREATE traces), token contracts
+      (Transfer emitters — ERC-20 or ERC-721), swap venues (Swap emitters).
+      EOA is NOT produced as explicit evidence — Foxxed derives it from
+      the registry's seen_in_txs + absence of contract evidence.
+    columns:
+      - name: address
+        description: "Lowercased hex address"
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name"
+        tests:
+          - not_null
+      - name: domain
+        description: "Evidence domain: address_type or contract_type"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['address_type', 'contract_type']
+      - name: evidence_label
+        description: "Classification within domain"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['contract', 'token_contract', 'swap_venue']
+      - name: source
+        description: "Discovery strategy that produced this evidence"
+        tests:
+          - not_null
+      - name: discovered_at
+        description: "Earliest block_timestamp for this evidence signal"
+        tests:
+          - not_null
+      - name: metadata
+        description: "Optional JSON metadata"
+      - name: ingested_at
+        description: "Timestamp when the row was first inserted (protected by merge_exclude_columns)"
+        tests:
+          - not_null
+      - name: updated_at
+        description: "Timestamp of the most recent merge/update"
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - domain
+            - evidence_label
+
+  - name: fact_discovery_deployment_info
+    description: >
+      Evidence rows for deployment metadata and contract behavior from traces.
+      Detects: deployed contracts (with deployer, date, creation_type),
+      factories (>=10 deploys, tunable), DELEGATECALL initiators (proxies,
+      diamonds, multisig modules), self-destructed contracts.
+      NULL on chains without trace data.
+    columns:
+      - name: address
+        description: "Lowercased hex address"
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name"
+        tests:
+          - not_null
+      - name: domain
+        description: "Evidence domain: deployment or contract_type"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['deployment', 'contract_type']
+      - name: evidence_label
+        description: "Classification within deployment domain"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['deployed', 'factory', 'delegatecall_initiator', 'self_destructed']
+      - name: source
+        description: "Discovery strategy that produced this evidence"
+        tests:
+          - not_null
+      - name: discovered_at
+        description: "Earliest block_timestamp for this evidence signal (protected by merge_exclude_columns)"
+        tests:
+          - not_null
+      - name: metadata
+        description: "JSON: deployer_address, deployment_date, creation_type, contracts_deployed_at_discovery. Frozen at first detection (merge_exclude_columns)."
+      - name: ingested_at
+        description: "Timestamp when the row was first inserted (protected by merge_exclude_columns)"
+        tests:
+          - not_null
+      - name: updated_at
+        description: "Timestamp of the most recent merge/update"
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - address
+            - chain
+            - domain
+            - evidence_label
