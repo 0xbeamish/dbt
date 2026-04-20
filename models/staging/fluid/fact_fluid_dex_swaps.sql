@@ -223,3 +223,15 @@ left join prices p_t1
             else s.token1
         end
     ) = lower(p_t1.contract_address)
+{# Guarantee one row per (chain, tx_hash, event_index) — the merge unique_key.
+   Upstream joins (fee_history SCD, prices) can occasionally fan out (e.g. mixed-case
+   address in the prices view, fee-update event tied to a swap timestamp). The MERGE
+   strategy crashes with Snowflake 100090 / 42P18 if the source has dup keys, so we
+   collapse defensively here. Tie-break prefers the richer row: highest fee_rate,
+   then non-null prices. #}
+qualify row_number() over (
+    partition by s.chain, s.transaction_hash, s.event_index
+    order by s.fee_rate desc nulls last,
+             coalesce(p_in.price, 0) desc nulls last,
+             coalesce(p_out.price, 0) desc nulls last
+) = 1
