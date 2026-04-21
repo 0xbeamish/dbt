@@ -1,27 +1,19 @@
--- Test: native_transfer_source = 'tx_value' ONLY fires for chains NOT in evm_chains_config()'s
--- trace-enabled list.
---
--- The capability gate in fact_evm_native_transfers.sql routes each chain to exactly one primary
--- source: traces for trace-enabled chains, tx.value for the rest. A tx_value row for a
--- trace-enabled chain means the gate regressed — expect 2× overcount (tx_value and trace rows
--- for the same transfer).
---
--- The expected trace-enabled chain list is rendered from evm_chains_config() at parse time —
--- same source of truth the gate itself reads.
---
--- Scoped to the 3-day lookback window to stay cheap in CI.
+{# Test: native_transfer_source = 'tx_value' ONLY fires for chains NOT in
+   evm_chains_config()'s trace-enabled list. A tx_value row for a trace-enabled
+   chain means the gate regressed — expect 2× overcount. The trace-enabled
+   chain list is rendered at parse time from the same macro the gate reads.
+   Scoped to a 3-day lookback to stay cheap in CI. #}
 
-{%- set trace_enabled_chain_names = [] -%}
-{%- for c in evm_chains_config() -%}
-    {%- if 'traces' in c.enabled_facts -%}
-        {%- do trace_enabled_chain_names.append(c.name) -%}
-    {%- endif -%}
-{%- endfor -%}
+{% set trace_enabled_chain_names = [] %}
+{% for c in evm_chains_config() %}
+    {% if 'traces' in c.enabled_facts %}
+        {% do trace_enabled_chain_names.append(c.name) %}
+    {% endif %}
+{% endfor %}
 
-{%- if trace_enabled_chain_names | length == 0 -%}
--- No trace-enabled chains in config; nothing can regress. Return zero rows.
+{% if trace_enabled_chain_names | length == 0 %}
 select 1 as bad_row_count where false
-{%- else -%}
+{% else %}
 select
     c.chain,
     nt.artemis_chain_id,
@@ -38,4 +30,4 @@ where nt.native_transfer_source = 'tx_value'
     and nt.block_date >= current_date - 3
     and nt.block_date < current_date
 group by 1, 2, 3
-{%- endif -%}
+{% endif %}

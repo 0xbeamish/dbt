@@ -171,7 +171,9 @@ gas_fees as (
         -1 as event_index,
         -1 as trace_index,
         t.from_address,
-        t.to_address,
+        -- Gas fees have no natural recipient (accrue to validator, not tx.to_address); upstream
+        -- is NULL on contract-creation txs. Zero-address sentinel matches legacy Goldsky convention.
+        '0x0000000000000000000000000000000000000000' as to_address,
         (t.gas_used * t.gas_price::float) as amount_raw,
         (t.gas_used * t.gas_price::float) / pow(10, c.native_token_decimals) as amount_native,
         t.artemis_chain_id,

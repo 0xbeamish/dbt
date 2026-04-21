@@ -152,7 +152,7 @@ models:
               config:
                 where: "block_date >= current_date - 3 and block_date < current_date"
       - name: to_address
-        description: "Receiver address (lowercased)"
+        description: "Receiver address (lowercased). For gas_fee rows this is the zero-address sentinel — gas fees have no natural recipient."
         tests:
           - not_null:
               config:

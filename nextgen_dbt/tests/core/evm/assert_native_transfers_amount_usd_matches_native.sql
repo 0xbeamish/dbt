@@ -19,7 +19,7 @@ with sampled as (
         and block_date < current_date
         and price_usd > 0
         and amount_native > 0
-    qualify uniform(0, 100, random()) < 1  -- ~1% sample
+        and uniform(0, 100, random()) < 1  -- ~1% sample; Snowflake QUALIFY requires a window fn
 )
 
 select *
