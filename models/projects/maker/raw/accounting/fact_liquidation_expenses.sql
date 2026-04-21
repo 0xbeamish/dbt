@@ -9,8 +9,8 @@
 }}
 
 SELECT block_timestamp
-     , tx_hash
+     , transaction_hash
      , SUM(tab) AS value
 FROM {{ref('fact_vow_fess')}}
 GROUP BY block_timestamp
-    , tx_hash
+    , transaction_hash

@@ -22,7 +22,7 @@ UNION ALL
 SELECT 
     ilk,
     block_timestamp AS ts,
-    tx_hash AS hash,
+    transaction_hash AS hash,
     dart/1e18,
     0 AS rate
 FROM {{ ref('fact_vat_grab')}}

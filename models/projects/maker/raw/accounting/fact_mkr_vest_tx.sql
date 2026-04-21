@@ -8,7 +8,7 @@
     )
 }}
 
-SELECT 
-    tx_hash AS hash,
+SELECT
+    transaction_hash AS hash,
     1 AS vested
 FROM {{ ref('fact_dssvesttransferrable_vest') }}

@@ -1,6 +1,7 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key="unique_id",
         snowflake_warehouse="MAKER",
         database="maker",
         schema="raw",
@@ -17,9 +18,11 @@ SELECT
     , contract_address
     , symbol
     , address
-    , balance
-    , price
+    , balance_raw
     , balance_native
+    , price
+    , balance
+    , unique_id
 FROM all_address_balances
 WHERE contract_address not in (
     lower('0xdC035D45d973E3EC169d2276DDab16f1e407384F') -- USDS

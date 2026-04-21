@@ -29,7 +29,7 @@ WITH d3m_revenues_preunion AS (
 
     SELECT 
         block_timestamp AS ts,
-        tx_hash AS hash,
+        transaction_hash AS hash,
         ilk,
         SUM(dart) / 1e18 AS value
     FROM {{ ref('fact_vat_grab')}}

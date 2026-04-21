@@ -1,11 +1,11 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["hash", "event_index", "code"],
         snowflake_warehouse="MAKER",
         database="maker",
         schema="raw",
         alias="fact_maker_ssr_deposits_withdraws",
-        unique_key=["transaction_hash", "event_index", "code"]
     )
 }}
 
@@ -19,6 +19,9 @@ WITH ssr_deposits AS (
     WHERE contract_address = lower('0xa3931d71877C0E7a3148CB7Eb4463524FEc27fbD') -- sUSDS contract
     AND event_name = 'Deposit'
     AND decoded_log:assets::number != 0
+    {% if is_incremental() %}
+    AND block_timestamp >= (SELECT dateadd('day', -3, MAX(ts)) FROM {{ this }})
+    {% endif %}
 ),
 
 ssr_withdraws AS (
@@ -31,6 +34,9 @@ ssr_withdraws AS (
     WHERE contract_address = lower('0xa3931d71877C0E7a3148CB7Eb4463524FEc27fbD') -- sUSDS contract
     AND event_name = 'Withdraw'
     AND decoded_log:assets::number != 0
+    {% if is_incremental() %}
+    AND block_timestamp >= (SELECT dateadd('day', -3, MAX(ts)) FROM {{ this }})
+    {% endif %}
 ),
 
 ssr_flows_combined AS (

@@ -1,11 +1,11 @@
 {{
     config(
-        materialized="table",
+        materialized="incremental",
+        unique_key=["transaction_hash", "event_index"],
         snowflake_warehouse="MAKER",
         database="maker",
         schema="raw",
         alias="fact_usdsjoin_exit",
-        unique_key=["transaction_hash", "event_index"],
     )
 }}
 

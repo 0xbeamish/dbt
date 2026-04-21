@@ -12,7 +12,7 @@ with logs as (
     SELECT
         *
     FROM
-        {{ source('ETHEREUM_FLIPSIDE', 'fact_event_logs') }}
+        {{ ref('fact_ethereum_events') }}
     WHERE
         topics [0] in (
             '0x85258d09e1e4ef299ff3fc11e74af99563f022d21f3f940db982229dc2a3358c',
@@ -24,7 +24,7 @@ with logs as (
 bark as(
     SELECT
         block_timestamp,
-        tx_hash,
+        transaction_hash,
         CASE
             WHEN topics [1] LIKE '%4449524543542%' THEN -- Direct modules
             pc_dbt_db.prod.HEX_TO_INT(SUBSTR(data, 67, 64))
@@ -39,7 +39,7 @@ bark as(
 grab as(
     SELECT
         block_timestamp,
-        tx_hash,
+        transaction_hash,
         pc_dbt_db.prod.HEX_TO_UTF8(rtrim(topics [1], 0)) as ilk,
         PC_DBT_DB.PROD.HEX_TO_SIGNED_INT(SUBSTR(data, 459, 64))::number as dart
     FROM
@@ -50,7 +50,7 @@ grab as(
 bite as (
     SELECT
         block_timestamp,
-        tx_hash,
+        transaction_hash,
         CASE
             WHEN topics [1] LIKE '%4449524543542%' THEN -- Direct modules
             pc_dbt_db.prod.HEX_TO_INT(SUBSTR(data, 67, 64))
@@ -65,7 +65,7 @@ bite as (
 slip_raw as (
     SELECT
         block_timestamp,
-        tx_hash,
+        transaction_hash,
         CASE
             WHEN topics [1] LIKE '%4449524543542%'
             AND length(pc_dbt_db.prod.HEX_TO_INT(topics [3])) < 50 THEN -- Direct modules
@@ -81,7 +81,7 @@ slip_raw as (
 slip as(
     SELECT
         block_timestamp,
-        tx_hash,
+        transaction_hash,
         min(dart) as dart,
         -- collision on certain tx where there are two calls to slip()
         ilk
@@ -95,14 +95,14 @@ slip as(
 agg as(
     SELECT
         distinct g.block_timestamp,
-        g.tx_hash as tx_hash,
+        g.transaction_hash,
         coalesce(b.dart, t.dart, g.dart, s.dart) as dart,
         g.ilk as ilk
     FROM
         grab g
-        LEFT JOIN bark b using(tx_hash, ilk)
-        LEFT JOIN bite t using(tx_hash, ilk)
-        LEFT JOIN slip s using(tx_hash, ilk)
+        LEFT JOIN bark b using(transaction_hash, ilk)
+        LEFT JOIN bite t using(transaction_hash, ilk)
+        LEFT JOIN slip s using(transaction_hash, ilk)
 )
 select
     *
