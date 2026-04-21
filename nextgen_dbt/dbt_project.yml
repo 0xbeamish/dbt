@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/coingecko_token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -962,10 +962,9 @@ models:
       +group: core
       +tags: ["production"]
       evm:
-        +enabled: false
         +tags: ["evm"]
         +database: GOLD
-        +schema: OUTPUTS_EVM
+        +schema: EVM
         +materialized: incremental
 
     # =============================================================================
@@ -1129,6 +1128,7 @@ vars:
   fully_backfill_addresses: []
   # Full refresh protection: must be explicitly enabled per model
   allow_full_refresh_evm_address_balances: false
+  allow_full_refresh_evm_native_transfers: false
 
 
   # Silver incremental lookback buffer (hours) to prevent cross-column watermark race
@@ -1185,6 +1185,14 @@ seeds:
       +column_types:
         chain_id_number: varchar  # Cosmos chains use string IDs (e.g., 'pio-mainnet-1')
     dim_chain_contract_addresses_seed: {}
+
+    # Pricing overrides (pre-CoinGecko-feed dates, e.g., Ethereum genesis 2015-07-29)
+    coingecko_price_overrides_seed:
+      +database: RAW
+      +schema: COINGECKO_TOKEN_PRICES
+      +column_types:
+        date: date
+        price: float
 
     # Other seeds
     ethereum_builder_tags:

@@ -58,8 +58,18 @@
 #}
 
 
+{# native_transfers_enabled_chains() — rollout gate for fact_evm_native_transfers.
+   Controls which chains are processed by default (when only_run_chains is not set).
+   Starts restrictive (ethereum only to validate PR #3769), expands as each chain is validated.
+   Override at runtime: --vars '{"only_run_chains": ["arbitrum"]}'
+   Remove this gate once all chains are validated (same lifecycle as token_transfers). #}
+{% macro native_transfers_enabled_chains() %}
+  {{ return(['ethereum']) }}
+{% endmacro %}
+
 {# address_balances_enabled_chains() — REMOVED
    All 27 active chains enabled as of 2026-04-16 (PR #3795). Address balances now
    processes all chains in fact_evm_token_transfers by default.
    Use only_run_chains var to restrict at runtime: --vars '{"only_run_chains": ["tempo"]}'
 #}
+

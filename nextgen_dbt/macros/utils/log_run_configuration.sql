@@ -20,6 +20,7 @@
             - allow_full_refresh_*: Protection overrides for critical tables
             - allow_full_refresh_evm_decoded_events: Dedicated lock for decoded_events (replaces evm_core)
             - allow_full_refresh_evm_token_transfers: Dedicated lock for token_transfers (replaces evm_core)
+            - allow_full_refresh_evm_native_transfers: Dedicated lock for native_transfers
 
         Usage:
             # In dbt_project.yml:
@@ -44,6 +45,7 @@
     {%- set allow_fr_evm_unified = var('allow_full_refresh_evm_unified', false) -%}
     {%- set allow_fr_evm_decoded_events = var('allow_full_refresh_evm_decoded_events', false) -%}
     {%- set allow_fr_evm_token_transfers = var('allow_full_refresh_evm_token_transfers', false) -%}
+    {%- set allow_fr_evm_native_transfers = var('allow_full_refresh_evm_native_transfers', false) -%}
 
     {#- Determine effective lookback for display -#}
     {%- if explicit_lookback is not none -%}
@@ -129,6 +131,7 @@
         {{ log("    allow_full_refresh_evm_unified:   " ~ allow_fr_evm_unified ~ (" (UNLOCKED)" if allow_fr_evm_unified else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_evm_decoded_events:   " ~ allow_fr_evm_decoded_events ~ (" (UNLOCKED)" if allow_fr_evm_decoded_events else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_evm_token_transfers: " ~ allow_fr_evm_token_transfers ~ (" (UNLOCKED)" if allow_fr_evm_token_transfers else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_evm_native_transfers: " ~ allow_fr_evm_native_transfers ~ (" (UNLOCKED)" if allow_fr_evm_native_transfers else " (protected)"), info=true) }}
     {%- endif -%}
 
     {{ log("============================================================", info=true) }}

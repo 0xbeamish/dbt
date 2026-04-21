@@ -1436,6 +1436,71 @@ models:
       Use for: P2P metrics, stablecoin breakdown by transfer type, any query
       needing address entity classification on token transfers.
 
+  - name: fact_evm_native_transfers
+    description: |
+      Unified EVM native-token transfers (ETH/BNB/AVAX/TRX/…). Capability-driven per-chain
+      source selection, rendered from evm_chains_config().enabled_facts at parse time:
+        - chains with 'traces' in enabled_facts  → fact_evm_traces (trace branch)
+        - chains without 'traces'                → fact_evm_transactions.value (tx branch)
+      Gas fees unioned in as a separate native_transfer_source for all chains.
+
+      Ethereum genesis is covered via bronze_ethereum_genesis_traces (synthetic traces for
+      block 0). Pre-CoinGecko pricing comes from coingecko_price_overrides_seed (UNION'd
+      at silver_coingecko_token_unified). Single source of truth for native-transfer
+      reporting — downstream consumers (vw_evm_native_transfers_labeled, settlement/P2P
+      metrics) filter by native_transfer_source as needed.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - transaction_hash
+            - trace_index
+            - native_transfer_source
+            - artemis_chain_id
+          config:
+            where: "block_date >= current_date - 3 and block_date < current_date"
+    columns:
+      - name: artemis_chain_id
+        description: Immutable chain identifier (matches gold_chains_metadata.artemis_chain_id)
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: block_date
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: from_address
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: to_address
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount_raw
+        description: Source-of-truth amount in chain base units (Wei for 18-decimal chains, sun for TRX, etc.).
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount_native
+        description: Amount in whole native tokens (amount_raw / 10^decimals).
+      - name: amount_usd
+        description: amount_native × price_usd. Multiplying amount_raw here would inflate 10^decimals.
+      - name: native_transfer_source
+        description: "'trace', 'tx_value', or 'gas_fee' — capability-driven per chain (see model header)."
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+          - accepted_values:
+              values: ['trace', 'tx_value', 'gas_fee']
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
   - name: vw_evm_native_transfers_labeled
     description: |
       Labeled native transfers with entity/wallet classification, EOA detection,

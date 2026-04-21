@@ -110,7 +110,6 @@
     ],
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
-    enabled=true,
     full_refresh=var("allow_full_refresh_evm_address_balances", false),
     tags=["evm_core", "protect_from_full_refresh"],
     database="GOLD",

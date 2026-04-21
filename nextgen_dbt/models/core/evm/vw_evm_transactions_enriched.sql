@@ -1,7 +1,6 @@
 {{ config(
     alias="vw_transactions_enriched",
     materialized="view",
-    enabled=true,
     database="GOLD",
     schema="EVM",
     group="evm_core"

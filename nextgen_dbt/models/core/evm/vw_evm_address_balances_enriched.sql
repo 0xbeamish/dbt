@@ -1,7 +1,6 @@
 {{ config(
     alias="vw_address_balances_enriched",
     materialized="view",
-    enabled=true,
     database="GOLD",
     schema="EVM",
     group="evm_core"

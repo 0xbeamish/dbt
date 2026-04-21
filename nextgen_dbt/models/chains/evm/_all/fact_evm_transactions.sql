@@ -60,11 +60,11 @@ with unified_transactions as (
 
 select
     {{ gold_columns('evm', 'transactions') }},
-    -- Computed: native transfer and gas fee flags
-    (value > 0
-        and to_address is not null
-        and lower(to_address) not in (lower('0x0000000000000000000000000000000000000000'))
-        and lower(from_address) != lower(to_address)) as is_native_transfer_from_tx,
+    -- Gas-fee flag: semantics are chain-agnostic (every successful tx pays gas).
+    -- "Is this tx a native transfer?" is NOT computed here — that's a consumer concern,
+    -- because the canonical native-transfer source varies per chain (traces for trace-enabled
+    -- chains, tx.value for the rest). fact_evm_native_transfers joins gold_chains_metadata
+    -- and gates on has_traces_enabled to pick the right source without per-chain branches.
     {# TODO(P2-4): Tron uses Energy/Bandwidth instead of gas — gas_used and gas_price are NULL
        for all Tron transactions, so this expression is always FALSE for Tron. When Tron is
        enabled in the unified layer, update to: COALESCE(gas_used > 0 AND gas_price IS NOT NULL, tx_fee > 0) #}

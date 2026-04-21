@@ -1,0 +1,2 @@
+coingecko_id,date,price,source,notes
+ethereum,2015-07-29,0.31,genesis_presale,Ethereum presale price on launch day 2015-07-29. CoinGecko historical begins 2015-08-07 so this row fills the pre-feed gap for block 0.

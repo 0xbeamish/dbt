@@ -25,8 +25,18 @@
 
 
 with raw_genesis as (
+    -- Genesis is immutable (8,893 rows from block 0, one-time event).
+    -- Incremental runs are a no-op — the target already has the rows; re-reading raw and
+    -- appending would only create duplicates (the delete+insert pred filter on
+    -- block_date=2015-07-29 doesn't match the lookback window, so DELETE deletes nothing
+    -- and INSERT appends another 8,893 rows). This is the root cause of the pre-existing
+    -- 12× duplication bug we fixed via Phase C cleanup — do NOT remove this gate.
+    -- On first materialization or --full-refresh (allow_full_refresh_chains=true), all
+    -- 8,893 rows flow through normally.
     select * from {{ ref("raw_ethereum_genesis_transactions") }}
-    where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
+    {% if is_incremental() %}
+    where 1=0
+    {% endif %}
 ),
 
 chain_assignment as (
@@ -42,8 +52,13 @@ chain_assignment as (
 select
     -- Core transaction fields (from RAW source)
     rt.block_number::number(38,0) as block_number,
-    rt.block_timestamp::timestamp_ntz as block_timestamp,
-    rt.block_timestamp::date as block_date,
+    -- Genesis timestamp: hardcoded to 2015-07-29 UTC (synthetic, deliberately distinct from
+    -- block 1's real mined timestamp of 2015-07-30 03:26:13 UTC — avoids collision with real
+    -- CoinGecko pricing data for 2015-07-30 and keeps genesis rows visually identifiable).
+    -- Block 0 has no meaningful protocol timestamp (literal 0 / Unix epoch); the raw parquet
+    -- stores a garbage value that casts to year 44M.
+    '2015-07-29 00:00:00'::timestamp_ntz as block_timestamp,
+    '2015-07-29'::date as block_date,
     lower(rt.tx_hash)::varchar(16777216) as transaction_hash,
     lower(rt.from_address)::varchar(16777216) as from_address,
     lower(rt.to_address)::varchar(16777216) as to_address,

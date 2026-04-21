@@ -3,8 +3,7 @@
     materialized="view",
     database="GOLD",
     schema="EVM",
-    group="evm_core",
-    enabled=true
+    group="evm_core"
 ) }}
 
 -- Current balance per (chain, address, contract) — latest known state

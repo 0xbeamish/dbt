@@ -1,7 +1,6 @@
 {{ config(
     alias="vw_decoded_events_current",
     materialized="view",
-    enabled=true,
     database="GOLD",
     schema="EVM",
     group="evm_core"

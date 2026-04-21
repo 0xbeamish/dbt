@@ -70,7 +70,7 @@ latest_snapshot_prices as (
     -- Latest snapshot prices (yesterday + today)
     -- Note: Date assignment is handled in Bronze layer (bronze_coingecko_prices_yesterday/today)
     -- Silver just combines the two tables - light logic per layer rules
-    select 
+    select
         date,
         coingecko_id,
         price,
@@ -82,10 +82,10 @@ latest_snapshot_prices as (
         row_created_at,
         row_updated_at
     from {{ ref("bronze_coingecko_prices_yesterday") }}
-    
+
     union all
-    
-    select 
+
+    select
         date,
         coingecko_id,
         price,
@@ -99,14 +99,35 @@ latest_snapshot_prices as (
     from {{ ref("bronze_coingecko_prices_today") }}
 ),
 
+override_prices as (
+    -- Manual price overrides for (coingecko_id, date) pairs CoinGecko doesn't cover
+    -- (e.g., Ethereum 2015-07-29 genesis, before the CoinGecko feed existed).
+    -- See: coingecko_price_overrides_seed.csv
+    -- Dedup via max(price) in the final SELECT handles any future overlap with CoinGecko.
+    select
+        date,
+        coingecko_id,
+        price,
+        current_date as extraction_date,
+        null::number(38,0) as coingecko_timestamp_ms,
+        'override_seed' as source_system,
+        source as source_table,
+        current_timestamp::timestamp_ntz as row_created_at,
+        current_timestamp::timestamp_ntz as row_updated_at
+    from {{ ref("coingecko_price_overrides_seed") }}
+),
+
 all_prices as (
     -- Legacy: get_coingecko_price_with_latest.sql line 7 - UNION of historical + latest
     -- Legacy: get_coingecko_price_with_current_day.sql line 20 - UNION of historical + yesterday + today
     -- Legacy uses UNION (not UNION ALL) which automatically deduplicates
     -- EXACT REPLICATION: Use UNION to match legacy behavior
+    -- Override rows UNION'd in alongside so they flow to both by_id and by_chain gold tables.
     select * from historical_prices
     union
     select * from latest_snapshot_prices
+    union
+    select * from override_prices
 )
 
 -- Legacy: get_multiple_coingecko_price_with_latest.sql lines 83-90 - deduplication with max()

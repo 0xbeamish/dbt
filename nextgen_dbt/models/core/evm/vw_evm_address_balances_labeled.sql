@@ -3,8 +3,7 @@
     materialized="view",
     database="GOLD",
     schema="EVM",
-    group="evm_core",
-    enabled=true
+    group="evm_core"
 ) }}
 
 -- Labeled address balances view — entity/wallet classification

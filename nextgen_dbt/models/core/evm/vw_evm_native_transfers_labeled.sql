@@ -3,8 +3,7 @@
     materialized="view",
     database="GOLD",
     schema="EVM",
-    group="evm_core",
-    enabled=true
+    group="evm_core"
 ) }}
 
 -- Labeled native transfers view — entity/wallet classification + EOA detection + P2P classification

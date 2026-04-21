@@ -152,7 +152,11 @@ models:
       enabled: false
 
   - name: silver_ethereum_traces
-    description: "DEPRECATED (disabled) - Silver layer eliminated. Gold reads Bronze directly. See: documentation/analyses/MEDALLION_ARCHITECTURE_OPTIMIZATION.md"
+    description: "ACTIVE - Silver layer for Ethereum traces. Exception to optimization pattern: unions bronze_ethereum_traces with bronze_ethereum_genesis_traces (8,893 synthetic trace rows for block 0, 2015-07-29). Genesis is immutable and only UNION'd on full-refresh; incremental runs pass through bronze unchanged."
     config:
-      enabled: false
+      materialized: incremental
+      unique_key: block_date
+      incremental_strategy: delete+insert
+      database: SILVER
+      schema: ETHEREUM
 

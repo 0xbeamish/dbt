@@ -295,7 +295,6 @@
         update_metadata_recency('events_metadata', 'decoded_events', 'GOLD.EVENTS_METADATA.events', only_run_chains)
     ],
     snowflake_warehouse='NEXTGEN_EVM_XL',
-    enabled=true,
     full_refresh=var("allow_full_refresh_evm_decoded_events", false),
     tags=["evm_core", "protect_from_full_refresh"],
     database="GOLD",

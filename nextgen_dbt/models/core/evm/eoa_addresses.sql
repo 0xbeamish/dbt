@@ -6,7 +6,6 @@
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_XL')],
     post_hook=["{{ set_clustering_key(['chain', 'address']) }}"],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
-    enabled=true,
     database="GOLD",
     schema="EVM",
     group="evm_core"
