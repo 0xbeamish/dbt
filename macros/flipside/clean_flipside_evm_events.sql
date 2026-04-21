@@ -21,6 +21,7 @@
         {% elif is_incremental() and not realtime %}
             and CONVERT_TIMEZONE('America/Los_Angeles', 'UTC', logs.block_time) >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
+        qualify row_number() over (partition by logs.tx_hash_hex, logs.index order by logs.block_time desc) = 1
     {% else %}
         select
             block_number
@@ -71,5 +72,6 @@
         {% elif is_incremental() and not realtime %}
             where block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
         {% endif %}
+        qualify row_number() over (partition by tx_hash, event_index order by block_timestamp desc) = 1
     {% endif %}
 {% endmacro %}

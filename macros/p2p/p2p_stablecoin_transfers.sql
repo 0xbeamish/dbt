@@ -120,7 +120,7 @@ with
     {% if chain == "solana" %}
         and block_timestamp::date > '2022-12-31' -- Prior to 2023, volumes data not high fidelity enough to report. Continuing to do analysis on this data. 
     {% endif %}
-    {% if is_incremental() and new_stablecoin_address == '' %} 
+    {% if is_incremental() and new_stablecoin_address == '' %}
         and block_timestamp >= (
             select dateadd('day', -{{ backfill_days }}, max(block_timestamp))
             from {{ this }}
@@ -128,5 +128,12 @@ with
     {% endif %}
     {% if new_stablecoin_address != '' %}
         and lower(token_address) = lower('{{ new_stablecoin_address }}')
+    {% endif %}
+    {# Stellar's fact_stellar_p2p_stablecoin_transfers declares a 6-column unique_key
+       (tx_hash, index, token_address, from_address, to_address, amount) — a 2-column
+       QUALIFY would silently drop legitimate multi-row (tx_hash, index) groups there.
+       DESC ordering keeps the latest Flipside re-delivery (corrections) over earlier writes. #}
+    {% if chain != 'stellar' %}
+    qualify row_number() over (partition by tx_hash, index order by block_timestamp desc) = 1
     {% endif %}
 {% endmacro %}
