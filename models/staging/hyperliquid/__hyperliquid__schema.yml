@@ -1,0 +1,23 @@
+version: 2
+models:
+- name: fact_hyperliquid_usdc_balance
+  description: "Daily running cumulative USDC balance on Hyperliquid by rail (bridge2 vs CCTP). All balance columns are running cumulative sums."
+  columns:
+  - name: date
+    description: "The date of the flow"
+  - name: bridge_net
+    description: "Daily net USDC flow via Arbitrum bridge (deposits minus withdrawals)"
+  - name: cctp_net
+    description: "Daily net USDC flow via CCTP (mints minus burns)"
+  - name: total_net_flow
+    description: "Daily total net USDC flow (bridge_net + cctp_net)"
+  - name: bridged_usdc_balance
+    description: "Running cumulative USDC balance from bridge2 rail"
+  - name: native_cctp_usdc_balance
+    description: "Running cumulative USDC balance from CCTP rail"
+  - name: total_hyperliquid_usdc_balance
+    description: "Running cumulative total USDC on Hyperliquid (bridge + CCTP)"
+  tests:
+  - not_null:
+      column_name: date
+      severity: error

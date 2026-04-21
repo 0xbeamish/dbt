@@ -1,0 +1,51 @@
+version: 2
+models:
+- name: fact_tradexyz_metrics
+  description: "Daily per-symbol metrics for TradeXYZ (HIP-3 provider XYZ on Hyperliquid)"
+  columns:
+  - name: date
+    description: "The date of the metrics"
+  - name: symbol
+    description: "The trading symbol (e.g., AAPL, TSLA, NVDA)"
+  tests:
+  - not_null:
+      column_name: date
+      severity: error
+
+- name: fact_tradexyz_weekly_cohorts
+  description: "Weekly cohort retention analysis for TradeXYZ traders (week 0 through week 12)"
+  columns:
+  - name: cohort_week
+    description: "The ISO week when the cohort first traded on TradeXYZ"
+  - name: week_number
+    description: "Weeks since first trade (0 = first week, up to 12)"
+  - name: cohort_size
+    description: "Number of unique wallets in the cohort"
+  - name: retained_users
+    description: "Number of cohort wallets that traded in this week"
+  - name: retention_rate
+    description: "Fraction of cohort wallets retained (retained_users / cohort_size)"
+  tests:
+  - not_null:
+      column_name: cohort_week
+      severity: error
+
+- name: fact_tradexyz_market_share
+  description: "TradeXYZ market share relative to total Hyperliquid perp volume with cumulative totals"
+  columns:
+  - name: date
+    description: "The date of the metrics"
+  - name: xyz_perp_volume
+    description: "Daily TradeXYZ perp volume in USD"
+  - name: hl_perp_volume
+    description: "Daily total Hyperliquid perp volume in USD"
+  - name: volume_market_share
+    description: "TradeXYZ daily perp volume as a fraction of total Hyperliquid perp volume"
+  - name: cumulative_xyz_volume
+    description: "Running total of TradeXYZ perp volume since inception"
+  - name: cumulative_hl_volume
+    description: "Running total of Hyperliquid perp volume since TradeXYZ inception"
+  tests:
+  - not_null:
+      column_name: date
+      severity: error

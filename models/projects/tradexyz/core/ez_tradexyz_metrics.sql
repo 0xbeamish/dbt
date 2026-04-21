@@ -21,7 +21,7 @@ WITH
     date_spine AS (
         SELECT date_spine.date
         FROM {{ ref('dim_date_spine') }} date_spine
-        WHERE date_spine.date >= '2025-10-13' 
+        WHERE date_spine.date >= '2025-10-13'
             AND date_spine.date < TO_DATE(SYSDATE())
     )
     , aggregated AS (
@@ -33,6 +33,32 @@ WITH
             , SUM(perp_volume) AS perp_volume
             , SUM(open_interest) AS open_interest
         FROM {{ ref('fact_tradexyz_metrics') }}
+        GROUP BY 1
+    )
+    , market_share_data AS (
+        SELECT
+            date
+            , volume_market_share
+            , cumulative_xyz_volume
+        FROM {{ ref('fact_tradexyz_market_share') }}
+    )
+    -- Weekend = Friday after 4pm ET through Sunday before 6pm ET (TradFi closed hours)
+    , weekend_volume_data AS (
+        SELECT
+            trade_timestamp::date AS date
+            , SUM(CASE
+                WHEN DAYOFWEEK(CONVERT_TIMEZONE('UTC', 'America/New_York', trade_timestamp)) = 5
+                    AND HOUR(CONVERT_TIMEZONE('UTC', 'America/New_York', trade_timestamp)) >= 16
+                    THEN price * size / 2
+                WHEN DAYOFWEEK(CONVERT_TIMEZONE('UTC', 'America/New_York', trade_timestamp)) = 6
+                    THEN price * size / 2
+                WHEN DAYOFWEEK(CONVERT_TIMEZONE('UTC', 'America/New_York', trade_timestamp)) = 0
+                    AND HOUR(CONVERT_TIMEZONE('UTC', 'America/New_York', trade_timestamp)) < 18
+                    THEN price * size / 2
+                ELSE 0
+            END) AS weekend_perp_volume
+        FROM {{ ref('fact_hyperliquid_perp_trades') }}
+        WHERE base_asset ILIKE 'xyz:%'
         GROUP BY 1
     )
 
@@ -47,13 +73,22 @@ SELECT
     , aggregated.perp_fees * 0.5 AS revenue
     , aggregated.perp_volume AS perp_volume
     , aggregated.open_interest AS open_interest
-    
+    , weekend_volume_data.weekend_perp_volume
+
+    -- market share metrics
+    , market_share_data.volume_market_share
+    , market_share_data.cumulative_xyz_volume
+
     -- timestamp columns
     , sysdate() AS created_on
     , sysdate() AS modified_on
 FROM date_spine
 LEFT JOIN aggregated
     ON date_spine.date = aggregated.date
+LEFT JOIN market_share_data
+    ON date_spine.date = market_share_data.date
+LEFT JOIN weekend_volume_data
+    ON date_spine.date = weekend_volume_data.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
