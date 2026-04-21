@@ -2,6 +2,13 @@
 """
 Extract special stablecoin addresses from legacy SQL files.
 
+⚠️ DORMANT — one-off migration script. Last used 2026-01-10 to seed
+protocol_contracts_seed.csv from legacy stablecoin pipeline. No live callers:
+not invoked by any Dagster job, dbt model, macro, CI step, or schedule.
+Preserved for reference only. Do not update internal mappings (e.g.,
+get_vm_type) in response to changes elsewhere in the codebase — they affect
+nothing.
+
 This script extracts bridge and premint/treasury addresses from legacy stablecoin pipeline
 and formats them as CSV rows ready to append to protocol_contracts_seed.csv.
 

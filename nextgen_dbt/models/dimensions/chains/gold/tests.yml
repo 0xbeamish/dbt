@@ -16,13 +16,14 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['evm', 'cosmos']
-      
+              values: ['evm', 'cosmos', 'utxo', 'substrate', 'svm', 'movevm', 'xrpl', 'stellar', 'cardano', 'cryptonote', 'tezos', 'algorand', 'hedera', 'filecoin', 'near', 'ton', 'icp']
+
       - name: chain_id_number
-        description: "CAIP-2 reference portion of the chain identifier. For EVM chains: numeric string (e.g., '1', '8453'). For Cosmos chains: string ID (e.g., 'pio-mainnet-1'). Column name is a misnomer tracked in #3751."
+        description: "CAIP-2 reference portion of the chain identifier. For EVM chains: numeric string (e.g., '1', '8453'). For Cosmos chains: string ID (e.g., 'pio-mainnet-1'). Empty for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP). Column name is a misnomer tracked in #3751."
         tests:
-          - not_null
-      
+          - not_null:
+              where: "chain_id_format IS NOT NULL AND chain_id_format != ''"
+
       - name: settlement_chain_id
         description: "Chain ID (VARCHAR) of the network this chain settles to (NULL for L1s, chain_id_number for L2s/L3s)"
         # TODO: Fix this test - expression_is_true doesn't support nested {{ this }} references
@@ -34,36 +35,43 @@ models:
         #         where: "is_current = true AND settlement_chain_id IS NOT NULL"
         #       meta:
         #         description: "Ensures settlement_chain_id references a valid chain. Warns if invalid reference found."
-      
+
       - name: chain_id_format
-        description: "Chain ID format prefix (e.g., 'eip155' for EVM chains)"
-        tests:
-          - not_null
-      
+        description: "Chain ID format prefix (e.g., 'eip155' for EVM chains). Legitimately nullable for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP); the conditional not_null tests on chain_id_number / legacy_chain_agnostic_id / native_token_contract_address gate on this column being populated."
+
       - name: legacy_chain_agnostic_id
-        description: "Legacy chain agnostic ID (e.g., 'eip155:1'). Controlled in seed file, not computed."
+        description: "Legacy chain agnostic ID (e.g., 'eip155:1'). Controlled in seed file, not computed. Empty for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP)."
         tests:
-          - not_null
-      
+          - not_null:
+              where: "chain_id_format IS NOT NULL AND chain_id_format != ''"
+
       - name: native_token_contract_address
-        description: "Synthetic native token contract address: {legacy_chain_agnostic_id}:native (e.g., 'eip155:1:native')"
+        description: "Synthetic native token contract address: {legacy_chain_agnostic_id}:native (e.g., 'eip155:1:native'). NULL when legacy_chain_agnostic_id is empty (price-only coins without a registered CAIP-2 namespace)."
         tests:
-          - not_null
-      
+          - not_null:
+              where: "chain_id_format IS NOT NULL AND chain_id_format != ''"
+
       - name: native_token_symbol
         description: "Native token symbol (e.g., 'ETH', 'AVAX', 'BNB')"
         tests:
           - not_null
-      
+
       - name: native_token_decimals
-        description: "Native token decimals (typically 18 for EVM chains)"
+        description: "Native token decimals (e.g., 18 for most EVM chains, 24 for NEAR)"
         tests:
           - not_null
           - relationships:
               to: ref('gold_chains_metadata')
               field: native_token_decimals
               config:
-                where: "native_token_decimals between 0 and 18"
+                where: "native_token_decimals between 0 and 24"
+
+      - name: chain_category
+        description: "Chain capability category: 'smart-contracts' for chains with full contract support, 'non-programmable' for pure-payment chains (BTC/LTC/BCH/DOGE/DASH/ZEC/XRP/XMR)."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['smart-contracts', 'non-programmable']
       
       - name: is_stablecoin_supported
         description: "Whether stablecoin pipeline is supported for this chain"
