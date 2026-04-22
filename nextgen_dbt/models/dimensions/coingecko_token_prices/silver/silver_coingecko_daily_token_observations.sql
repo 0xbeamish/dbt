@@ -255,47 +255,15 @@ forward_filled as (
         j.total_supply,
         j.market_cap_rank,
         j.fully_diluted_valuation_usd,
-        {# Ratcheting: forward-fill within the CTE; COALESCE with the pre-window seed on incremental runs. #}
-        coalesce(
-            last_value(j.raw_ath_usd ignore nulls) over (
-                partition by j.coingecko_token_id
-                order by j.price_date
-                rows between unbounded preceding and current row
-            )
-            {% if is_incremental() %}
-            , lk.last_known_ath_usd
-            {% endif %}
-        )                                                as ath_usd,
-        coalesce(
-            last_value(j.raw_ath_observed_at ignore nulls) over (
-                partition by j.coingecko_token_id
-                order by j.price_date
-                rows between unbounded preceding and current row
-            )
-            {% if is_incremental() %}
-            , lk.last_known_ath_observed_at
-            {% endif %}
-        )                                                as ath_observed_at,
-        coalesce(
-            last_value(j.raw_atl_usd ignore nulls) over (
-                partition by j.coingecko_token_id
-                order by j.price_date
-                rows between unbounded preceding and current row
-            )
-            {% if is_incremental() %}
-            , lk.last_known_atl_usd
-            {% endif %}
-        )                                                as atl_usd,
-        coalesce(
-            last_value(j.raw_atl_observed_at ignore nulls) over (
-                partition by j.coingecko_token_id
-                order by j.price_date
-                rows between unbounded preceding and current row
-            )
-            {% if is_incremental() %}
-            , lk.last_known_atl_observed_at
-            {% endif %}
-        )                                                as atl_observed_at,
+        {# Ratcheting: forward-fill within the CTE; COALESCE with the pre-window seed on incremental runs. On full-refresh the seed CTE doesn't exist, so the outer coalesce is skipped — single-arg coalesce is a SQL error. #}
+        {% set ath_usd_window %}last_value(j.raw_ath_usd ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
+        {% set ath_observed_window %}last_value(j.raw_ath_observed_at ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
+        {% set atl_usd_window %}last_value(j.raw_atl_usd ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
+        {% set atl_observed_window %}last_value(j.raw_atl_observed_at ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
+        {% if is_incremental() %}coalesce({{ ath_usd_window }}, lk.last_known_ath_usd){% else %}{{ ath_usd_window }}{% endif %}                                                as ath_usd,
+        {% if is_incremental() %}coalesce({{ ath_observed_window }}, lk.last_known_ath_observed_at){% else %}{{ ath_observed_window }}{% endif %}                                                as ath_observed_at,
+        {% if is_incremental() %}coalesce({{ atl_usd_window }}, lk.last_known_atl_usd){% else %}{{ atl_usd_window }}{% endif %}                                                as atl_usd,
+        {% if is_incremental() %}coalesce({{ atl_observed_window }}, lk.last_known_atl_observed_at){% else %}{{ atl_observed_window }}{% endif %}                                                as atl_observed_at,
         {# Point-in-time: pass through as-is. NULL on gap days is correct. #}
         j.price_change_24h_usd,
         j.price_change_24h_ratio,

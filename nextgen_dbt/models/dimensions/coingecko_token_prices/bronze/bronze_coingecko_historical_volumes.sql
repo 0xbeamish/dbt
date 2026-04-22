@@ -8,7 +8,7 @@
     database="BRONZE",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false)
+    full_refresh=var("allow_full_refresh_coingecko", false)
 ) }}
 
 -- Bronze layer: Process total_volumes data from raw

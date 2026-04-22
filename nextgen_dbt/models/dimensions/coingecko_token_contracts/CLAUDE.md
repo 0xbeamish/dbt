@@ -4,7 +4,7 @@
 
 The RAW model (`raw_chain_contract_addresses_coingecko`) parses 2.8M+ rows of CoinGecko JSON metadata. A full refresh drops and recreates this table, requiring a complete re-parse that takes a very long time.
 
-**NEVER pass `--vars '{"allow_full_refresh_dimensions": true}'` when running `+daily_token_prices_by_chain` or any upstream model.** The `+` selector pulls in the RAW layer, and the var unlocks full refresh protection on it.
+**NEVER pass `--vars '{"allow_full_refresh_coingecko": true}'` when running `+daily_token_prices_by_chain` or any upstream model.** The `+` selector pulls in the RAW layer, and the var unlocks full refresh protection on it.
 
 ## Safe patterns for pricing pipeline updates
 
@@ -35,7 +35,7 @@ Only needed if the RAW table is corrupted or schema changed:
 
 ```bash
 # Explicit and intentional — never do this casually
-dbt run -s raw_chain_contract_addresses_coingecko --full-refresh --vars '{"allow_full_refresh_dimensions": true}'
+dbt run -s raw_chain_contract_addresses_coingecko --full-refresh --vars '{"allow_full_refresh_coingecko": true}'
 ```
 
 ## Pipeline structure

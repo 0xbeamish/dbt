@@ -6,7 +6,7 @@
     database="BRONZE",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh_dimensions"],
-    full_refresh=var("allow_full_refresh_dimensions", false),
+    full_refresh=var("allow_full_refresh_coingecko", false),
     enabled=false
 ) }}
 

@@ -103,7 +103,7 @@ GOLD Layer (View)
   - Extracts: `coingecko_token_id`, `symbol`, `chain_raw`, `contract_address`, `decimals`
   - Filters invalid rows (missing chain, address, or decimals)
   - No transformations - just JSON parsing and flattening
-  - **⚠️ Protected from full refresh**: Uses `full_refresh=var("allow_full_refresh_dimensions", false)` in config to prevent accidental full refresh during testing. The CoinGecko upstream would be the rate-limiting step. To allow full refresh, use `--vars '{"allow_full_refresh_dimensions": true}'` or exclude with `--exclude "tag:protect_from_full_refresh"`.
+  - **⚠️ Protected from full refresh**: Uses `full_refresh=var("allow_full_refresh_coingecko", false)` in config to prevent accidental full refresh during testing. The CoinGecko upstream would be the rate-limiting step. To allow full refresh, use `--vars '{"allow_full_refresh_coingecko": true}'` or exclude with `--exclude "tag:protect_from_full_refresh"`.
 
 - **`raw_chain_contract_addresses_seed`**
   - Pass-through view over `dim_chain_contract_addresses_seed` CSV
@@ -248,8 +248,8 @@ ingested_at       -- NEW: timestamp for lineage
 cd nextgen_dbt
 source ../venv/bin/activate
 DBT_PROFILES_DIR=.. dbt seed --select dim_chain_contract_addresses_seed
-# Note: RAW layer is protected from full refresh - use allow_full_refresh_dimensions variable
-DBT_PROFILES_DIR=.. dbt run --full-refresh --select dim_chain_contract_addresses --vars '{"allow_full_refresh_dimensions": true}'
+# Note: RAW layer is protected from full refresh - use allow_full_refresh_coingecko variable
+DBT_PROFILES_DIR=.. dbt run --full-refresh --select dim_chain_contract_addresses --vars '{"allow_full_refresh_coingecko": true}'
 DBT_PROFILES_DIR=.. dbt test --select dim_chain_contract_addresses
 ```
 
@@ -257,12 +257,12 @@ DBT_PROFILES_DIR=.. dbt test --select dim_chain_contract_addresses
 The RAW layer model (`raw_chain_contract_addresses_coingecko`) is protected from accidental full refresh to prevent expensive JSON parsing operations (14GB of JSON). The CoinGecko upstream would be the rate-limiting step.
 
 **How Protection Works:**
-The protected RAW model uses `full_refresh=var("allow_full_refresh_dimensions", false)` in its config. This prevents dbt from dropping the table when `--full-refresh` is used, unless you explicitly set the variable to `true`. The `incremental_strategy="merge"` and `unique_key` handle data deduplication correctly.
+The protected RAW model uses `full_refresh=var("allow_full_refresh_coingecko", false)` in its config. This prevents dbt from dropping the table when `--full-refresh` is used, unless you explicitly set the variable to `true`. The `incremental_strategy="merge"` and `unique_key` handle data deduplication correctly.
 
 **To allow full refresh of RAW model (explicit override):**
 ```bash
 # Explicitly allow full refresh with variable
-dbt run --select "dimensions.coingecko_token_contracts.raw.*" --full-refresh --vars '{"allow_full_refresh_dimensions": true}'
+dbt run --select "dimensions.coingecko_token_contracts.raw.*" --full-refresh --vars '{"allow_full_refresh_coingecko": true}'
 ```
 
 **To exclude RAW model from full refresh (recommended for testing):**
@@ -277,7 +277,7 @@ dbt run --select "core.*+" --exclude "tag:protect_from_full_refresh" --full-refr
 dbt run --select "dimensions.coingecko_token_contracts.*"
 ```
 
-**Note:** When `--full-refresh` is used without `allow_full_refresh_dimensions=true`, the protected model will run incrementally (table is not dropped). This prevents expensive JSON parsing while still allowing the pipeline to run successfully.
+**Note:** When `--full-refresh` is used without `allow_full_refresh_coingecko=true`, the protected model will run incrementally (table is not dropped). This prevents expensive JSON parsing while still allowing the pipeline to run successfully.
 
 ### Selecting Specific Layers
 
