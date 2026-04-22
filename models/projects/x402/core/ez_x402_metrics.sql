@@ -28,14 +28,14 @@ WITH
     , aggregated AS (
         SELECT
             date
-            , SUM(txns) as txns
-            , SUM(volume) as volume
-            , SUM(real_txns) AS real_txns
-            , SUM(gamed_txns) AS gamed_txns
-            , SUM(real_volume) AS real_volume
-            , SUM(gamed_volume) AS gamed_volume
-        FROM {{ ref('fact_x402_agg_txns') }}
-        GROUP BY 1
+            , COUNT(DISTINCT tx_hash) AS txns
+            , SUM(amount_usd) AS volume
+            , COUNT(DISTINCT CASE WHEN fraud_flag = 0 THEN tx_hash END) AS real_txns
+            , COUNT(DISTINCT CASE WHEN fraud_flag = 1 THEN tx_hash END) AS gamed_txns
+            , SUM(CASE WHEN fraud_flag = 0 THEN amount_usd ELSE 0 END) AS real_volume
+            , SUM(CASE WHEN fraud_flag = 1 THEN amount_usd ELSE 0 END) AS gamed_volume
+        FROM {{ ref('fact_x402_filtered_txns') }}
+        GROUP BY date
     )
     , qualified_sellers AS (
         -- Base CTE for sellers meeting qualification criteria:
@@ -44,15 +44,14 @@ WITH
         SELECT
             date
             , ARRAY_TO_STRING(seller_address, ',') AS seller_key
-        FROM {{ ref('fact_x402_all_txns') }}
-        WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
-            AND fraud_flag = 0  -- Only count real (non-gamed) transactions
+        FROM {{ ref('fact_x402_filtered_txns') }}
+        WHERE facilitator_name != 'other'
+            AND fraud_flag = 0
         GROUP BY 1, 2
-        HAVING COUNT(*) > 2  -- More than 2 real transactions
-            AND COUNT(DISTINCT buyer_address) >= 2  -- At least 2 unique buyers
+        HAVING COUNT(*) > 2
+            AND COUNT(DISTINCT buyer_address) >= 2
     )
     , active_sellers AS (
-        -- Count unique sellers active on each day
         SELECT
             date
             , COUNT(DISTINCT seller_key) AS active_sellers
@@ -60,7 +59,6 @@ WITH
         GROUP BY 1
     )
     , cumulative_sellers AS (
-        -- Running total of unique sellers over time (one row per date)
         SELECT
             date
             , SUM(new_sellers) OVER (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sellers
@@ -75,14 +73,13 @@ WITH
                     , ROW_NUMBER() OVER (PARTITION BY seller_key ORDER BY date) AS rn
                 FROM qualified_sellers
             )
-            WHERE rn = 1  -- First appearance of each seller
-            GROUP BY date  -- Aggregate to one row per date
+            WHERE rn = 1
+            GROUP BY date
         )
     )
     , buyer_rows AS (
-        -- Single scan of fact_x402_all_txns for buyer data (real txns only)
         SELECT date, buyer_address
-        FROM {{ ref('fact_x402_all_txns') }}
+        FROM {{ ref('fact_x402_filtered_txns') }}
         WHERE fraud_flag = 0
     )
     , active_buyers AS (
@@ -117,9 +114,9 @@ SELECT
     , COALESCE(aggregated.gamed_volume, 0) AS gamed_volume
     , CASE WHEN COALESCE(aggregated.txns, 0) > 0 THEN COALESCE(aggregated.gamed_txns, 0)::FLOAT / aggregated.txns::FLOAT ELSE 0 END AS percent_gamed_txns
     , CASE WHEN COALESCE(aggregated.volume, 0) > 0 THEN COALESCE(aggregated.gamed_volume, 0)::FLOAT / aggregated.volume::FLOAT ELSE 0 END AS percent_gamed_volume
-    , COALESCE(active_sellers.active_sellers, 0) AS sellers  -- Unique sellers active on a given day (>2 real txns, >=2 unique buyers)
+    , COALESCE(active_sellers.active_sellers, 0) AS sellers
     , COALESCE(cumulative_sellers.cumulative_sellers, LAG(cumulative_sellers.cumulative_sellers) IGNORE NULLS OVER (ORDER BY date_spine.date), 0) AS cumulative_sellers
-    , COALESCE(active_buyers.active_buyers, 0) AS buyers  -- Unique buyers active on a given day (real txns only)
+    , COALESCE(active_buyers.active_buyers, 0) AS buyers
     , COALESCE(cumulative_buyers.cumulative_buyers, LAG(cumulative_buyers.cumulative_buyers) IGNORE NULLS OVER (ORDER BY date_spine.date), 0) AS cumulative_buyers
 
     -- timestamp columns

@@ -1,0 +1,13 @@
+version: 2
+models:
+- name: fact_x402_filtered_txns
+  description: "Filtered copy of fact_x402_all_txns with per-transaction $100 cap. Used by all ez_x402_* models. Raw data is preserved in fact_x402_all_txns for auditing."
+  columns:
+  - name: tx_hash
+    tests:
+    - not_null
+  tests:
+  - dbt_utils.expression_is_true:
+      expression: amount_usd <= 100
+      description: "Ensures the $100 per-transaction cap is enforced"
+      severity: error

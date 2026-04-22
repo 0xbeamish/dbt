@@ -14,9 +14,9 @@ with aggregated as (
     select
         date
         , fraud_flag
-        , SUM(txns) as txns
-        , SUM(volume) as volume
-    from {{ ref('fact_x402_agg_txns') }}
+        , COUNT(DISTINCT tx_hash) as txns
+        , SUM(amount_usd) as volume
+    from {{ ref('fact_x402_filtered_txns') }}
     group by 1, 2
 )
 , qualified_sellers as (
@@ -28,7 +28,7 @@ with aggregated as (
         date
         , fraud_flag
         , ARRAY_TO_STRING(seller_address, ',') AS seller_key
-    from {{ ref('fact_x402_all_txns') }}
+    from {{ ref('fact_x402_filtered_txns') }}
     WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
     group by 1, 2, 3
     having COUNT(*) > 2  -- More than 2 transactions
@@ -69,7 +69,7 @@ with aggregated as (
 {# by_version: buyers partitioned by fraud_flag — a buyer in both states is counted in each partition independently #}
 , buyer_rows as (
     select date, fraud_flag, buyer_address
-    from {{ ref('fact_x402_all_txns') }}
+    from {{ ref('fact_x402_filtered_txns') }}
 )
 , active_buyers as (
     select date, fraud_flag, COUNT(DISTINCT buyer_address) AS active_buyers

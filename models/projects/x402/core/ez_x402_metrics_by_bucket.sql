@@ -13,15 +13,15 @@
 with aggregated as (
     select
         date
-        , category_chain
-        , SUM(txns) as txns
-        , SUM(volume) as volume
-        , SUM(real_txns) AS real_txns
-        , SUM(gamed_txns) AS gamed_txns
-        , SUM(real_volume) AS real_volume
-        , SUM(gamed_volume) AS gamed_volume
-    from {{ ref('fact_x402_agg_txns') }}
-    group by 1, 2
+        , category || ' (' || INITCAP(chain) || ')' as category_chain
+        , COUNT(DISTINCT tx_hash) as txns
+        , SUM(amount_usd) as volume
+        , COUNT(DISTINCT CASE WHEN fraud_flag = 0 THEN tx_hash END) AS real_txns
+        , COUNT(DISTINCT CASE WHEN fraud_flag = 1 THEN tx_hash END) AS gamed_txns
+        , SUM(CASE WHEN fraud_flag = 0 THEN amount_usd ELSE 0 END) AS real_volume
+        , SUM(CASE WHEN fraud_flag = 1 THEN amount_usd ELSE 0 END) AS gamed_volume
+    from {{ ref('fact_x402_filtered_txns') }}
+    group by date, category, chain
 )
 , qualified_sellers AS (
     -- Base CTE for sellers meeting qualification criteria within each bucket (category + chain):
@@ -31,7 +31,7 @@ with aggregated as (
         date
         , category || ' (' || INITCAP(chain) || ')' AS category_chain
         , ARRAY_TO_STRING(seller_address, ',') AS seller_key
-    FROM {{ ref('fact_x402_all_txns') }}
+    FROM {{ ref('fact_x402_filtered_txns') }}
     WHERE facilitator_name != 'other'  -- Exclude unlabeled facilitators
         AND fraud_flag = 0  -- Only count real (non-gamed) transactions
     GROUP BY date, category, chain, seller_address
@@ -72,7 +72,7 @@ with aggregated as (
 )
 , buyer_rows AS (
     SELECT date, category || ' (' || INITCAP(chain) || ')' AS category_chain, buyer_address
-    FROM {{ ref('fact_x402_all_txns') }}
+    FROM {{ ref('fact_x402_filtered_txns') }}
     WHERE fraud_flag = 0
 )
 , active_buyers AS (
