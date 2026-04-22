@@ -1,0 +1,192 @@
+version: 2
+
+models:
+  - name: stg_trend_period_data
+    description: "Staging view that aggregates protocol and stablecoin metrics into weekly, monthly, and quarterly periods for trend detection."
+    columns:
+      - name: domain
+        description: "Source domain: 'protocol' or 'stablecoin_per_chain'."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain"]
+      - name: entity_id
+        description: "Unique entity identifier — artemis_id for protocols, SYMBOL:CHAIN for stablecoins."
+        tests:
+          - not_null
+      - name: METRIC_NAME
+        tests:
+          - not_null
+      - name: metric_type
+        description: "Classification of the metric: 'flow', 'snapshot', 'weekly_native', or 'monthly_native'."
+        tests:
+          - not_null
+      - name: period_start
+        tests:
+          - not_null
+      - name: period_value
+        tests:
+          - not_null
+      - name: horizon
+        description: "Time horizon for the period: weekly, monthly, or quarterly."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["weekly", "monthly", "quarterly"]
+
+  - name: agg_trend_streaks
+    description: "Detects consecutive growth streaks across weekly, monthly, and quarterly horizons for protocol and stablecoin metrics."
+    columns:
+      - name: domain
+        tests:
+          - not_null
+      - name: entity_id
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: flag
+        description: "Streak flag type: streak_weekly, streak_monthly, or streak_quarterly."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["streak_weekly", "streak_monthly", "streak_quarterly"]
+      - name: start_value
+        tests:
+          - not_null
+      - name: end_value
+        tests:
+          - not_null
+      - name: duration
+        tests:
+          - not_null
+      - name: date_range
+        tests:
+          - not_null
+
+  - name: agg_trend_accel
+    description: "Detects acceleration trends (increasing positive growth rates) across weekly, monthly, and quarterly horizons for protocol and stablecoin metrics."
+    columns:
+      - name: domain
+        tests:
+          - not_null
+      - name: entity_id
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: flag
+        description: "Acceleration flag type: accel_weekly, accel_monthly, or accel_quarterly."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["accel_weekly", "accel_monthly", "accel_quarterly"]
+      - name: start_value
+        tests:
+          - not_null
+      - name: end_value
+        tests:
+          - not_null
+      - name: duration
+        tests:
+          - not_null
+      - name: date_range
+        tests:
+          - not_null
+
+  - name: agg_trend_streaks_datapoints
+    description: "Daily raw data points for each streak flag in agg_trend_streaks. One row per data point per flag, full history."
+    columns:
+      - name: domain
+        tests:
+          - not_null
+      - name: entity_id
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: flag
+        tests:
+          - not_null
+      - name: datapoint_date
+        tests:
+          - not_null
+      - name: datapoint_value
+        tests:
+          - not_null
+
+  - name: agg_trend_accel_datapoints
+    description: "Daily raw data points for each acceleration flag in agg_trend_accel. One row per data point per flag, full history."
+    columns:
+      - name: domain
+        tests:
+          - not_null
+      - name: entity_id
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: flag
+        tests:
+          - not_null
+      - name: datapoint_date
+        tests:
+          - not_null
+      - name: datapoint_value
+        tests:
+          - not_null
+
+  - name: agg_all_time_high_datapoints
+    description: "Daily raw data points for each ATH flag in agg_all_time_high (protocols + stablecoins only). One row per data point per flag, full history."
+    columns:
+      - name: domain
+        description: "Source domain: 'protocol' or 'stablecoin_per_chain'."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain"]
+      - name: entity_id
+        tests:
+          - not_null
+      - name: METRIC_NAME
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: horizon
+        description: "ATH horizon that triggered this flag: daily, weekly, monthly, quarterly, or yearly."
+        tests:
+          - not_null
+      - name: new_value
+        description: "The new ATH value from the parent flag."
+        tests:
+          - not_null
+      - name: new_date
+        description: "The date the new ATH was set."
+        tests:
+          - not_null
+      - name: datapoint_date
+        description: "Date of the individual metric data point."
+        tests:
+          - not_null
+      - name: datapoint_value
+        description: "Metric value on this date."
+        tests:
+          - not_null
