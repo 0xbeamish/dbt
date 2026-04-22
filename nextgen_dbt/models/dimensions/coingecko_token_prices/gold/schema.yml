@@ -144,3 +144,272 @@ models:
           config:
             severity: error
 
+  # ===========================================================================
+  # REBUILD (2026-04 — CoinGecko rebuild PR C) — new dim surface starts here.
+  # See `nextgen_dbt/models/dimensions/coingecko_token_prices/CLAUDE.md`.
+  # ===========================================================================
+
+  - name: gold_coingecko_daily_token_observations
+    description: |
+      Daily CoinGecko observations fact, grain (coingecko_token_id, price_date).
+      T+1 shifted price semantics are preserved (F6 — CoinGecko publishes an observation
+      for a UTC day; users conceptualize it as end-of-prior-day, so the T+1 date shift
+      applied upstream in `bronze_coingecko_historical_metrics_date_adjusted` carries
+      through).
+
+      Replaces the legacy `fact_coingecko_token_date_adjusted_gold` +
+      `daily_token_prices_by_id` surface. Contract-enforced because 857 downstream
+      consumers pin to this shape.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: coingecko_token_id
+        description: "Immutable CoinGecko token identifier (e.g., bitcoin, ethereum)."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        tests:
+          - not_null:
+              config: {severity: error}
+      - name: price_date
+        description: "Business date the observation applies to. T+1 shifted per legacy (F6)."
+        data_type: date
+        constraints:
+          - type: not_null
+        tests:
+          - not_null:
+              config: {severity: error}
+      - name: price_usd
+        description: "Daily USD price (FLOAT). NOT NULL in Gold output — gap-day rows are filtered in Silver (WHERE price_usd IS NOT NULL, shape 'b' ratified 2026-04-21). Only 'coingecko_api' and 'override_seed' rows reach this model."
+        data_type: float
+        constraints:
+          - type: not_null
+        tests:
+          - not_null:
+              config: {severity: error}
+      - name: market_cap_usd
+        description: "Daily USD market cap (FLOAT). NULL when CoinGecko didn't report market cap on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: float
+      - name: total_volume_usd
+        description: "Daily USD trading volume (FLOAT). NULL when CoinGecko didn't report volume on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: float
+      - name: circulating_supply
+        description: "Daily circulating supply observation (FLOAT, native-denominated). NULL when CoinGecko didn't report circulating supply on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: float
+      - name: total_supply
+        description: "Daily total supply observation (FLOAT, native-denominated). NULL when CoinGecko didn't report total_supply on that (token, price_date). Point-in-time semantic — not forward-filled. Sourced from the realtime-JSON attribute bronze at daily grain via `bronze_coingecko_daily_attributes_rollup`."
+        data_type: float
+      - name: market_cap_rank
+        description: "CoinGecko's market-cap rank as of this observation (NUMBER). NULL when CoinGecko didn't report rank on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: number
+      - name: fully_diluted_valuation_usd
+        description: "CoinGecko's reported fully-diluted valuation for the day (FLOAT USD). NULL when CoinGecko didn't report FDV on that (token, price_date). Point-in-time semantic — not forward-filled. FDV is price-derivative (price × max_supply) and inherits price's point-in-time nature, so forward-fill would bake in stale pricing."
+        data_type: float
+      - name: ath_usd
+        description: "All-time-high USD price as observed by CoinGecko. RATCHETING — forward-filled via LAST_VALUE IGNORE NULLS over (coingecko_token_id, price_date); yesterday's ATH remains true today unless a new observation updates it. The SCD2 dim `gold_coingecko_token_extremes` captures the when-ATH-changed history; this column captures the ATH-as-of-each-day snapshot."
+        data_type: float
+      - name: ath_observed_at
+        description: "Timestamp CoinGecko reports for the ATH observation (TIMESTAMP_NTZ). Ratcheting — forward-filled alongside ath_usd."
+        data_type: timestamp_ntz
+      - name: atl_usd
+        description: "All-time-low USD price as observed by CoinGecko. RATCHETING — forward-filled via LAST_VALUE IGNORE NULLS alongside ath_usd."
+        data_type: float
+      - name: atl_observed_at
+        description: "Timestamp CoinGecko reports for the ATL observation (TIMESTAMP_NTZ). Ratcheting — forward-filled alongside atl_usd."
+        data_type: timestamp_ntz
+      - name: price_change_24h_usd
+        description: "Absolute USD price change over the trailing 24 hours (FLOAT). NULL when CoinGecko didn't report price_change_24h on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: float
+      - name: price_change_24h_ratio
+        description: "Price change over the trailing 24 hours expressed as a ratio (FLOAT). 0.05 = 5% gain. Derived from CoinGecko's price_change_percentage_24h by dividing by 100. NULL when CoinGecko didn't report the percentage on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: float
+      - name: high_24h_usd
+        description: "Highest USD price observed in the trailing 24 hours (FLOAT). NULL when CoinGecko didn't report high_24h on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: float
+      - name: low_24h_usd
+        description: "Lowest USD price observed in the trailing 24 hours (FLOAT). NULL when CoinGecko didn't report low_24h on that (token, price_date). Point-in-time semantic — not forward-filled."
+        data_type: float
+      - name: price_observation_hash
+        description: "md5 over all 15 measure columns post-rules (point-in-time NULLs where CG didn't report + forward-filled ATH/ATL). Computed in silver; exposed via Gold for consumer-side change detection."
+        data_type: varchar
+      - name: source_system
+        description: "'coingecko_api' for normal rows; 'override_seed' for curated pre-feed rows."
+        data_type: varchar
+        constraints:
+          - type: not_null
+      - name: source_table
+        description: "Upstream source table (lineage)."
+        data_type: varchar
+      - name: coingecko_observed_at
+        description: "CoinGecko observation timestamp (TIMESTAMP_NTZ). Replaces the legacy _ms BIGINT antipattern per F2."
+        data_type: timestamp_ntz
+      - name: extraction_at
+        description: "Timestamp of our extraction from CoinGecko (TIMESTAMP_NTZ)."
+        data_type: timestamp_ntz
+      - name: row_created_at
+        description: "When this row was first written to GOLD."
+        data_type: timestamp_ntz
+        constraints:
+          - type: not_null
+      - name: row_updated_at
+        description: "When this row was last updated (incremental re-write)."
+        data_type: timestamp_ntz
+        constraints:
+          - type: not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [coingecko_token_id, price_date]
+          config: {severity: error}
+      - dbt_utils.recency:
+          datepart: day
+          field: price_date
+          interval: 2
+          config:
+            severity: warn
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            severity: warn
+          legacy_table: fact_coingecko_token_date_adjusted_gold
+          unique_key: [coingecko_token_id, price_date]
+          include_columns:
+            - price_usd
+            - market_cap_usd
+            - total_volume_usd
+            - circulating_supply
+          column_mappings:
+            coingecko_token_id: coingecko_id
+            price_date: date
+            price_usd: shifted_token_price_usd
+            market_cap_usd: shifted_token_market_cap
+            total_volume_usd: shifted_token_h24_volume_usd
+            circulating_supply: shifted_token_circulating_supply
+          numeric_columns: [price_usd, market_cap_usd, total_volume_usd, circulating_supply]
+          numeric_tolerance: 0.001
+          aggregate_columns: [price_usd, market_cap_usd, total_volume_usd, circulating_supply]
+          lookback_days: 30
+
+  - name: gold_coingecko_token_profile
+    description: |
+      SCD2 dim for rare-change CoinGecko token profile attributes: token_name,
+      token_symbol, image_url, max_supply. One row per (coingecko_token_id,
+      effective_start_ts). Use `vw_coingecko_daily_token_observations_enriched`
+      for current-state lookups; `_as_of` for historical.
+    columns:
+      - name: coingecko_token_id
+        description: "Immutable CoinGecko token identifier — used directly as the natural key (F2 addendum §3c)."
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: token_name
+        description: "Human-readable token name (e.g., 'Bitcoin')."
+      - name: token_symbol
+        description: "Token symbol (e.g., 'BTC')."
+      - name: image_url
+        description: "CoinGecko-hosted logo URL."
+      - name: max_supply
+        description: "Maximum token supply (tokenomics cap)."
+      - name: effective_start_ts
+        description: "SCD2 boundary: start of this version's validity."
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: effective_end_ts
+        description: "SCD2 boundary: end of this version's validity (9999-12-31 for current)."
+      - name: is_current
+        description: "True iff this is the current version."
+      - name: change_id
+        description: "Unique SCD2 row identifier."
+        tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: coingecko_token_sk
+        description: "Version-specific surrogate key."
+      - name: attribute_hash
+        description: "md5 of mutable attributes — suppresses no-op SCD2 versions."
+
+  - name: gold_coingecko_token_extremes
+    description: |
+      SCD2 dim for ATH/ATL ratchet. One row per (coingecko_token_id,
+      effective_start_ts). New version opens when ATH/ATL value or observed_at
+      changes (CoinGecko resets these occasionally).
+    columns:
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: ath_usd
+        description: "All-time high USD price."
+      - name: ath_observed_at
+        description: "Timestamp CoinGecko reported for the ATH."
+      - name: atl_usd
+        description: "All-time low USD price."
+      - name: atl_observed_at
+        description: "Timestamp CoinGecko reported for the ATL."
+      - name: effective_start_ts
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: is_current
+      - name: change_id
+        tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: coingecko_extremes_sk
+      - name: attribute_hash
+
+  # ---------------------------------------------------------------------------
+  # Views — chain expansion + enrichment + as-of joins over the new dim surface.
+  # ---------------------------------------------------------------------------
+
+  - name: vw_coingecko_daily_token_observations_by_chain
+    description: |
+      Chain-expanded view: (price_date, chain, contract_address). Inner-joins
+      the daily fact to `gold_coingecko_token_contracts` current slice. Native
+      coins fall out of this view — query the base fact directly for them (F3).
+    columns:
+      - name: price_date
+      - name: chain
+      - name: contract_address
+      - name: coingecko_token_id
+      - name: price_usd
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [price_date, chain, contract_address]
+          config:
+            severity: warn
+            # Fails during token rebrands where two coingecko_token_ids temporarily
+            # share a (chain, contract_address) in the contracts dim. Investigate and
+            # remediate in gold_coingecko_token_contracts; do not suppress.
+
+  - name: vw_coingecko_daily_token_observations_enriched
+    description: |
+      Daily fact + current-slice profile + extremes. Convenience one-stop for
+      queries that want price + symbol + FDV without re-joining. Computes
+      `fully_diluted_valuation_usd = price_usd * max_supply` from the current
+      profile row.
+    columns:
+      - name: coingecko_token_id
+      - name: price_date
+      - name: price_usd
+      - name: token_symbol
+      - name: fully_diluted_valuation_usd
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [coingecko_token_id, price_date]
+          config: {severity: warn}
+
+  - name: vw_coingecko_daily_token_observations_as_of
+    description: |
+      Daily fact + POINT-IN-TIME profile + extremes. Joins the SCD2 row whose
+      effective window contains each price_date. Use for historical analysis
+      where "what we knew at the time" matters (e.g., regulatory reconstructions,
+      historical FDV audits).
+    columns:
+      - name: coingecko_token_id
+      - name: price_date
+      - name: price_usd
+      - name: token_symbol
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [coingecko_token_id, price_date]
+          config: {severity: warn}
+

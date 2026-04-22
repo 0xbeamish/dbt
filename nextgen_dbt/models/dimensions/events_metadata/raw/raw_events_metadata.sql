@@ -2,8 +2,7 @@
     alias="events_metadata",
     materialized="view",
     database="RAW",
-    schema="EVENTS_METADATA",
-    group="dimensions"
+    schema="EVENTS_METADATA"
 ) }}
 
 -- Raw passthrough from legacy dim_events_silver

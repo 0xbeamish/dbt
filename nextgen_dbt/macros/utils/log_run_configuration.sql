@@ -21,6 +21,9 @@
             - allow_full_refresh_evm_decoded_events: Dedicated lock for decoded_events (replaces evm_core)
             - allow_full_refresh_evm_token_transfers: Dedicated lock for token_transfers (replaces evm_core)
             - allow_full_refresh_evm_native_transfers: Dedicated lock for native_transfers
+            - allow_full_refresh_coingecko: Dedicated lock for the rebuilt CoinGecko gold models
+            - enable_coingecko_correction_detection: Gate for the CoinGecko correction-detection bridge
+            - fully_backfill_coingecko_ids: Force full history reload for specific coingecko_token_ids
 
         Usage:
             # In dbt_project.yml:
@@ -46,6 +49,11 @@
     {%- set allow_fr_evm_decoded_events = var('allow_full_refresh_evm_decoded_events', false) -%}
     {%- set allow_fr_evm_token_transfers = var('allow_full_refresh_evm_token_transfers', false) -%}
     {%- set allow_fr_evm_native_transfers = var('allow_full_refresh_evm_native_transfers', false) -%}
+    {%- set allow_fr_coingecko = var('allow_full_refresh_coingecko', false) -%}
+
+    {#- CoinGecko rebuild vars -#}
+    {%- set enable_cg_correction_detection = var('enable_coingecko_correction_detection', false) -%}
+    {%- set backfill_coingecko_ids = var('fully_backfill_coingecko_ids', []) -%}
 
     {#- Determine effective lookback for display -#}
     {%- if explicit_lookback is not none -%}
@@ -79,6 +87,8 @@
     {{ log("  fully_backfill_chains: " ~ (backfill_chains|join(", ") if backfill_chains|length > 0 else "not set"), info=true) }}
     {{ log("  fully_backfill_events: " ~ (backfill_events|join(", ") if backfill_events|length > 0 else "not set"), info=true) }}
     {{ log("  only_run_chains:       " ~ (only_chains|join(", ") if only_chains|length > 0 else "not set (all enabled chains)"), info=true) }}
+    {{ log("  fully_backfill_coingecko_ids:        " ~ (backfill_coingecko_ids|join(", ") if backfill_coingecko_ids|length > 0 else "not set"), info=true) }}
+    {{ log("  enable_coingecko_correction_detection: " ~ enable_cg_correction_detection, info=true) }}
 
     {#- EVM chain summary: compute active chains per fact type from config -#}
     {%- set evm_chains = evm_chains_config() -%}
@@ -132,6 +142,7 @@
         {{ log("    allow_full_refresh_evm_decoded_events:   " ~ allow_fr_evm_decoded_events ~ (" (UNLOCKED)" if allow_fr_evm_decoded_events else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_evm_token_transfers: " ~ allow_fr_evm_token_transfers ~ (" (UNLOCKED)" if allow_fr_evm_token_transfers else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_evm_native_transfers: " ~ allow_fr_evm_native_transfers ~ (" (UNLOCKED)" if allow_fr_evm_native_transfers else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_coingecko:           " ~ allow_fr_coingecko ~ (" (UNLOCKED)" if allow_fr_coingecko else " (protected)"), info=true) }}
     {%- endif -%}
 
     {{ log("============================================================", info=true) }}

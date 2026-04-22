@@ -10,8 +10,7 @@
     database="BRONZE",
     schema="COINGECKO_TOKEN_PRICES",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false),
-    group="dimensions"
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
 
 -- Bronze layer: Combine all bronze tables (prices, market_caps, volumes, circulating_supply)

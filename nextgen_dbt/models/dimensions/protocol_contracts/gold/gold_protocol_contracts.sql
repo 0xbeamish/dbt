@@ -8,8 +8,7 @@
     database="GOLD",
     schema="PROTOCOLS_METADATA",
     snowflake_warehouse="NEXT_GEN_XL",
-    tags=["full_refresh_protected"],
-    group="dimensions"
+    tags=["full_refresh_protected"]
 ) }}
 
 -- Gold layer: Published view of protocol_contracts dimension

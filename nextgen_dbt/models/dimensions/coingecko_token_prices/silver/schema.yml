@@ -120,3 +120,78 @@ models:
           config:
             severity: error
 
+
+  # ===========================================================================
+  # REBUILD (2026-04 — CoinGecko rebuild PR C) — new silver models.
+  # ===========================================================================
+
+  - name: silver_coingecko_daily_token_observations
+    description: |
+      Silver fact feeding `gold_coingecko_daily_token_observations`. One row per
+      (coingecko_token_id, price_date) within a token's active window
+      (first_observed to current_date). Rows with no CoinGecko observation or
+      override are dropped by the terminal `WHERE price_usd IS NOT NULL` filter
+      (shape 'b' ratified 2026-04-21).
+
+      Composition: LEFT JOIN `bronze_coingecko_daily_observations` (price feed)
+      + `bronze_coingecko_daily_attributes_rollup` (within-day attribute rollup)
+      + `coingecko_price_overrides_seed` onto a per-token date spine.
+
+      Chris-ratified per-attribute across-day rules:
+      - RATCHETING (forward-fill via LAST_VALUE IGNORE NULLS): ath_usd,
+        ath_observed_at, atl_usd, atl_observed_at.
+      - POINT-IN-TIME (NULL where CoinGecko didn't report the measure on that
+        token-date): fully_diluted_valuation_usd, total_supply, market_cap_rank,
+        price_change_24h_usd, price_change_24h_ratio, high_24h_usd, low_24h_usd.
+
+      Delete+insert with 3-day lookback + `_cg_correction_bridge` OR-clause for
+      out-of-lookback drift. Incremental runs seed forward-fill with the last
+      known ATH/ATL per token from pre-window silver history.
+
+      `source_system = 'gap_fill'` previously existed as a default for spine
+      rows without price; after the shape-b ratification those rows never
+      materialize (NULL source_system → NULL price → filtered). Legacy-parity
+      shape tracks `fact_coingecko_token_date_adjusted_gold` at ~11.6M rows.
+    columns:
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: price_date
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: price_usd
+        description: "NOT NULL in output — the final `WHERE price_usd IS NOT NULL` filter drops any date-spine row with no CoinGecko observation or override. NULL appears in intermediate CTEs (joined / forward_filled) but not in the materialized silver table."
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: price_feed_hash
+        description: "Passthrough of bronze_coingecko_daily_observations.price_feed_hash (4 price columns). Used by create_coingecko_correction_bridge for price-drift detection."
+      - name: rollup_hash
+        description: "Passthrough of bronze_coingecko_daily_attributes_rollup.rollup_hash (11 attribute columns). Used by create_coingecko_correction_bridge for attribute-drift detection."
+      - name: price_observation_hash
+        description: "md5 over all 15 measure columns post-rules (including forward-filled ATH/ATL). Canonical consumer-facing hash; exposed via Gold."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [coingecko_token_id, price_date]
+          config: {severity: error}
+
+  - name: silver_coingecko_token_profile
+    description: "SCD2 source for gold_coingecko_token_profile. See gold schema.yml."
+    columns:
+      - name: change_id
+        tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}
+
+  - name: silver_coingecko_token_extremes
+    description: "SCD2 source for gold_coingecko_token_extremes."
+    columns:
+      - name: change_id
+        tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}

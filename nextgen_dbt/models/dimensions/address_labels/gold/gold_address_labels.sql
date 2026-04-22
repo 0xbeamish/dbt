@@ -9,8 +9,7 @@
     database="GOLD",
     schema="ADDRESS_LABELS",
     snowflake_warehouse="NEXT_GEN_XL",
-    tags=["full_refresh_protected"],
-    group="dimensions"
+    tags=["full_refresh_protected"]
 ) }}
 
 -- Gold layer: Published view of address_labels dimension

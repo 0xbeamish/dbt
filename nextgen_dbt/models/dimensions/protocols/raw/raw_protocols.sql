@@ -3,8 +3,7 @@
     materialized="view",
     database="RAW",
     schema="PROTOCOLS_METADATA",
-    snowflake_warehouse="NEXT_GEN_XL",
-    group="dimensions"
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 select

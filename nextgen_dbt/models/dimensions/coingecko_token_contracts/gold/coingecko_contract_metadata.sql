@@ -2,8 +2,7 @@
     alias="contract_metadata",
     materialized="view",
     database="GOLD",
-    schema="COINGECKO_TOKEN_CONTRACTS",
-    group="dimensions"
+    schema="COINGECKO_TOKEN_CONTRACTS"
 ) }}
 
 -- GOLD.DIMENSIONS: Unified chain contract address mapping

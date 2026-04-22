@@ -2,8 +2,7 @@
     alias="chains",
     materialized="view",
     database="RAW",
-    schema="CHAINS_METADATA",
-    group="dimensions"
+    schema="CHAINS_METADATA"
 ) }}
 
 select

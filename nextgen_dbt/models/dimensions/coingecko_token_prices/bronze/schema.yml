@@ -636,3 +636,66 @@ models:
           config:
             severity: error
 
+
+  # ===========================================================================
+  # REBUILD (2026-04 — CoinGecko rebuild PR C) — new bronze models.
+  # ===========================================================================
+
+  - name: bronze_coingecko_daily_observations
+    description: |
+      Renamed/rebuilt version of the historical-daily consolidated Bronze. One row per
+      (coingecko_token_id, price_date) with the T+1 shift preserved. Bolton-strict column
+      names (F2): coingecko_token_id, price_usd, total_volume_usd, price_date, coingecko_observed_at, extraction_at.
+    columns:
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: price_date
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: price_usd
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [coingecko_token_id, price_date]
+          config: {severity: error}
+
+  - name: bronze_coingecko_token_attributes_observed
+    description: |
+      Daily attribute observations sourced from the realtime JSON at daily grain.
+      Feeds silver_coingecko_token_profile and silver_coingecko_token_extremes.
+      One row per (coingecko_token_id, observed_at); dedup keeps the latest snapshot per day.
+    columns:
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: observed_at
+        tests:
+          - not_null: {config: {severity: error}}
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [coingecko_token_id, observed_at]
+          config: {severity: error}
+
+  - name: bronze_coingecko_daily_attributes_rollup
+    description: |
+      Within-day rollup of `bronze_coingecko_token_attributes_observed` to exactly
+      one row per (coingecko_token_id, observation_date). Last-observation-of-day
+      rule — `QUALIFY row_number() OVER (partition by token, date(observed_at)
+      ORDER BY observed_at DESC) = 1`. Materialized as a view (cheap). Downstream
+      silver composes this with the daily price feed + date spine + per-attribute
+      across-day rules.
+
+      `rollup_hash` is md5 over the 11 attribute columns; silver passes it through
+      so `create_coingecko_correction_bridge` can detect upstream attribute drift.
+    columns:
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: observation_date
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: rollup_hash
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [coingecko_token_id, observation_date]
+          config: {severity: error}

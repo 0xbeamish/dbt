@@ -2,8 +2,7 @@
     alias="events",
     materialized="view",
     database="GOLD",
-    schema="EVENTS_METADATA",
-    group="dimensions"
+    schema="EVENTS_METADATA"
 ) }}
 
 -- Gold layer: Published view of events metadata dimension

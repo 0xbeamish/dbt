@@ -70,3 +70,30 @@ models:
           config:
             severity: error
 
+
+  # ===========================================================================
+  # REBUILD (2026-04 — CoinGecko rebuild PR C) — SCD2 silver contracts.
+  # ===========================================================================
+
+  - name: silver_coingecko_token_contracts
+    description: |
+      SCD2 silver for token contracts. UNION of bronze_chain_contract_addresses_coingecko
+      and bronze_chain_contract_addresses_seed; dedup by source_rank; emit SCD2
+      rows on (coingecko_token_id, chain, contract_address). No native pseudo-addresses (F3).
+    columns:
+      - name: change_id
+        tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: artemis_coingecko_contract_id
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: coingecko_token_id
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: chain
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: contract_address
+        tests:
+          - not_null: {config: {severity: error}}

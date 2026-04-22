@@ -6,8 +6,7 @@
     unique_key=["chain", "vm_type", "observed_at"],
     incremental_strategy="merge",
     database="BRONZE",
-    schema="CHAINS_METADATA",
-    group="dimensions"
+    schema="CHAINS_METADATA"
 ) }}
 
 with source_seed as (

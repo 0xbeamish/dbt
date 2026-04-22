@@ -9,8 +9,7 @@
     schema="PROTOCOLS_METADATA",
     snowflake_warehouse="NEXT_GEN_XL",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false),
-    group="dimensions"
+    full_refresh=var("allow_full_refresh_dimensions", false)
 ) }}
 
 -- Type 2 Slowly Changing Dimension (SCD) for protocol contracts from seed source

@@ -47,6 +47,9 @@ sources:
       # Protocol Datahub
       - name: fact_protocol_datahub_gold
         description: "Legacy protocol datahub gold table with daily protocol metrics"
+      # CoinGecko
+      - name: fact_coingecko_token_date_adjusted_gold
+        description: "Legacy CoinGecko T+1 date-adjusted daily price feed (PR C Layer B drift comparison target)"
       # Equities
       - name: fact_equities_price
         description: "Legacy equity price table"

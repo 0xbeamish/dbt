@@ -9,8 +9,7 @@
     schema="EVENTS_METADATA",
     tags=["protect_from_full_refresh"],
     full_refresh=var("allow_full_refresh_dimensions", false),
-    snowflake_warehouse="NEXT_GEN_XL",
-    group="dimensions"
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 -- SCD Type 2 for event metadata (event signatures from ABIs)

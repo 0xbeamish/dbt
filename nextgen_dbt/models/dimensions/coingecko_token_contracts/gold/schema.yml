@@ -68,3 +68,122 @@ models:
           config:
             severity: error
 
+  # ===========================================================================
+  # REBUILD (2026-04 — CoinGecko rebuild PR C) — SCD2 contracts dim.
+  # ===========================================================================
+
+  - name: gold_coingecko_token_contracts
+    description: |
+      SCD2 dim: (coingecko_token_id, chain, contract_address) → (token_symbol,
+      decimals). Only ERC-20-style hex contract addresses (F3 — no ':native' or
+      ':gas' synthetic strings). For native-coin price enrichment, go through
+      `gold_chains_metadata.gas_token_coingecko_id`.
+
+      Replaces the legacy `dim_coingecko_token_map` target for 369 downstream
+      consumers. Contract-enforced.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: artemis_coingecko_contract_id
+        description: "Immutable composite SK: surrogate_key(coingecko_token_id, chain, contract_address). Stable across SCD2 versions."
+        data_type: varchar
+        constraints:
+          - type: not_null
+      - name: coingecko_token_id
+        description: "CoinGecko token identifier."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: chain
+        description: "Blockchain network identifier (lowercased, normalized — e.g., 'ethereum', 'bsc')."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: contract_address
+        description: "Hex contract address (lowercased). NEVER a ':native' or ':gas' synthetic string — those don't belong here (F3)."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        tests:
+          - not_null: {config: {severity: error}}
+      - name: token_symbol
+        description: "Token symbol on this chain (can differ from profile.token_symbol for bridged variants)."
+        data_type: varchar
+      - name: decimals
+        description: "Token decimals on this chain."
+        data_type: number
+      - name: effective_start_ts
+        data_type: timestamp_ntz
+        constraints:
+          - type: not_null
+      - name: effective_end_ts
+        data_type: timestamp_ntz
+        constraints:
+          - type: not_null
+      - name: is_current
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: change_ts
+        data_type: timestamp_ntz
+        constraints:
+          - type: not_null
+      - name: source_system
+        data_type: varchar
+        constraints:
+          - type: not_null
+      - name: source_rank
+        data_type: number
+        constraints:
+          - type: not_null
+      - name: ingested_at
+        data_type: timestamp_ntz
+        constraints:
+          - type: not_null
+      - name: change_id
+        data_type: varchar
+        constraints:
+          - type: not_null
+        tests:
+          - unique: {config: {severity: error}}
+          - not_null: {config: {severity: error}}
+      - name: coingecko_contract_sk
+        data_type: varchar
+        constraints:
+          - type: not_null
+      - name: attribute_hash
+        data_type: varchar
+        constraints:
+          - type: not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_current_chain_contract_address
+          combination_of_columns: [chain, contract_address]
+          config:
+            where: "is_current = true"
+            severity: error
+
+  - name: vw_coingecko_token_contracts_current
+    description: |
+      Current slice of `gold_coingecko_token_contracts`. Identical to
+      `WHERE is_current = true`, exposed as a named view for stability.
+    columns:
+      - name: artemis_coingecko_contract_id
+      - name: coingecko_token_id
+      - name: chain
+      - name: contract_address
+      - name: token_symbol
+      - name: decimals
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - coingecko_token_id
+            - chain
+            - contract_address
+          config: {severity: error}
+

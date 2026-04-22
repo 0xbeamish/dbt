@@ -24,9 +24,11 @@ models:
     # DIMENSIONS - Reference/lookup tables
     # =============================================================================
     dimensions:
-      +group: dimensions
       +tags: ["dimension"]
+      # Per-subdomain +group overrides align each dim subtree with its Dagster job group.
+      # Asymmetry: chains dir → group chains_metadata (matches daily_nextgen_chains_metadata_job).
       chains:
+        +group: chains_metadata
         raw:
           +tags: ["staging"]
           +database: RAW
@@ -48,6 +50,7 @@ models:
           +schema: CHAINS_METADATA
           +materialized: view
       protocols:
+        +group: protocols
         raw:
           +tags: ["staging"]
           +database: RAW
@@ -69,6 +72,7 @@ models:
           +schema: PROTOCOLS_METADATA
           +materialized: view
       protocol_contracts:
+        +group: protocol_contracts
         raw:
           +tags: ["staging"]
           +database: RAW
@@ -90,6 +94,7 @@ models:
           +schema: PROTOCOLS_METADATA
           +materialized: view
       coingecko_token_contracts:
+        +group: coingecko_token_contracts
         raw:
           +tags: ["staging"]
           +database: RAW
@@ -111,6 +116,7 @@ models:
           +schema: COINGECKO
           +materialized: view
       coingecko_token_prices:
+        +group: coingecko_token_prices
         raw:
           +tags: ["staging"]
           +database: RAW
@@ -132,11 +138,13 @@ models:
           +schema: COINGECKO
           +materialized: view
       equities:
+        +group: equities
         +database: GOLD
         +tags: ["production"]
         +schema: EQUITIES
         +materialized: table
       address_labels:
+        +group: address_labels
         +enabled: false
         raw:
           +tags: ["staging"]
@@ -159,6 +167,7 @@ models:
           +schema: ADDRESS_LABELS
           +materialized: incremental
       events_metadata:
+        +group: events_metadata
         raw:
           +tags: ["staging"]
           +database: RAW
@@ -1141,6 +1150,19 @@ vars:
   # Legacy comparison tests - disabled by default
   # Run with: dbt test --select tag:legacy_comparison --vars '{"run_legacy_comparison": true}'
   run_legacy_comparison: false
+
+  # CoinGecko correction detection: bridge-table pre-hook that catches historical
+  # price corrections (from CoinGecko API) beyond the 3-day lookback. Off in steady state
+  # so dbt builds stay cheap; enable for scheduled catch-up runs.
+  # Enable with: --vars '{"enable_coingecko_correction_detection": true}'
+  enable_coingecko_correction_detection: false
+  # Force full reprocessing for specific coingecko_token_ids
+  # (e.g., a newly listed token whose full history backfilled late)
+  # Use: --vars '{"fully_backfill_coingecko_ids": ["bitcoin", "ethereum"]}'
+  fully_backfill_coingecko_ids: []
+  # Full refresh protection on the new CoinGecko rebuild models
+  # Required to pair with --full-refresh to actually drop+rebuild
+  allow_full_refresh_coingecko: false
 
   # Test mode: Set to true to enable date filtering for testing with limited data
   test_mode: false

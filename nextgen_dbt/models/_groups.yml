@@ -17,7 +17,47 @@ groups:
   # =========================================================================
   # DIMENSIONS
   # =========================================================================
+  # Kept while legacy dim models still declare `group="dimensions"` via the
+  # project-level default; can be dropped once the subdomain groups below own
+  # every dim model outright.
   - name: dimensions
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
+  # Per-subdomain dimension groups — each aligns with the daily_nextgen_*_job
+  # Dagster selection from gokustats-back-end#5404. "chains_metadata" is the
+  # asymmetric one — directory is `dimensions/chains/` but the job selects
+  # `chains_metadata` to match its name.
+  - name: chains_metadata
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: coingecko_token_prices
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: coingecko_token_contracts
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: events_metadata
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: protocols
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: protocol_contracts
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: equities
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+  - name: address_labels
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz

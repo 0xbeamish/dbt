@@ -3,8 +3,7 @@
     materialized="view",
     database="RAW",
     schema="ADDRESS_LABELS",
-    snowflake_warehouse="NEXT_GEN_XL",
-    group="dimensions"
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 -- Raw layer: Union all label sources with type casting and source identification

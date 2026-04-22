@@ -2,8 +2,7 @@
     alias="chain_contract_addresses_seed",
     materialized="view",
     database="RAW",
-    schema="COINGECKO_TOKEN_CONTRACTS",
-    group="dimensions"
+    schema="COINGECKO_TOKEN_CONTRACTS"
 ) }}
 
 -- RAW layer: Pass-through view over dim_chain_contract_addresses seed

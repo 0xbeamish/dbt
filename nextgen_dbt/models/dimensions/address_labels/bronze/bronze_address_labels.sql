@@ -7,8 +7,7 @@
     incremental_strategy="merge",
     database="BRONZE",
     schema="ADDRESS_LABELS",
-    snowflake_warehouse="NEXT_GEN_XL",
-    group="dimensions"
+    snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 
 -- Bronze layer: FK resolution (chains lookup), priority dedup, standardization
