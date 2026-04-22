@@ -7,7 +7,7 @@
     database="BRONZE",
     schema="EVENTS_METADATA",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false),
+    full_refresh=var("allow_full_refresh_events_metadata", false),
     snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 

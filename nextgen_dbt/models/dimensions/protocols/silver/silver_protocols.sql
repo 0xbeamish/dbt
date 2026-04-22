@@ -8,7 +8,7 @@
     database="SILVER",
     schema="PROTOCOLS_METADATA",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false),
+    full_refresh=var("allow_full_refresh_protocols", false),
     snowflake_warehouse="NEXT_GEN_XL"
 ) }}
 

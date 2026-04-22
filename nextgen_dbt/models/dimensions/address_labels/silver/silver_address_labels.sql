@@ -9,7 +9,7 @@
     schema="ADDRESS_LABELS",
     snowflake_warehouse="NEXT_GEN_XL",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_dimensions", false)
+    full_refresh=var("allow_full_refresh_address_labels", false)
 ) }}
 
 -- Type 2 Slowly Changing Dimension (SCD) for address labels
