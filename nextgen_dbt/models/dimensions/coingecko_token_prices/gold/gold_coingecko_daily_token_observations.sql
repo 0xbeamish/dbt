@@ -15,9 +15,9 @@
     on_schema_change="append_new_columns",
     pre_hook="CREATE TEMPORARY TABLE IF NOT EXISTS _cg_correction_bridge (coingecko_token_id VARCHAR, price_date DATE)",
     incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'price_date') ~
+        "(" ~ build_date_pred_filter(lookback_days, 'price_date') ~
         " OR (dbt_internal_dest.coingecko_token_id, dbt_internal_dest.price_date) "
-        "IN (SELECT coingecko_token_id, price_date FROM _cg_correction_bridge)"
+        "IN (SELECT coingecko_token_id, price_date FROM _cg_correction_bridge))"
     ]
 ) }}
 

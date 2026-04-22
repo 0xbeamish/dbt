@@ -13,9 +13,9 @@
     full_refresh=var("allow_full_refresh_coingecko", false),
     pre_hook="{{ create_coingecko_correction_bridge('_cg_correction_bridge') }}",
     incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'price_date') ~
+        "(" ~ build_date_pred_filter(lookback_days, 'price_date') ~
         " OR (dbt_internal_dest.coingecko_token_id, dbt_internal_dest.price_date) "
-        "IN (SELECT coingecko_token_id, price_date FROM _cg_correction_bridge)"
+        "IN (SELECT coingecko_token_id, price_date FROM _cg_correction_bridge))"
     ]
 ) }}
 
