@@ -114,8 +114,12 @@ models:
         description: "Company name (from dim_equity_companies)"
       - name: fiscal_year
         description: "Fiscal year of the reported metric"
+        tests:
+          - not_null
       - name: fiscal_period
-        description: "Fiscal period (Q1-Q4)"
+        description: "Fiscal period (Q1-Q4, FY, YTD)"
+        tests:
+          - not_null
       - name: period_start_date
         description: "Start date of the fiscal period (from XBRL for IR extracts)"
       - name: period_end_date
@@ -128,10 +132,14 @@ models:
         description: "XBRL concept identifier (null for IR extracts)"
       - name: artemis_metric
         description: "Canonical Artemis metric key, mapped from label via metric registry with snake_case fallback"
+        tests:
+          - not_null
       - name: label
         description: "Human-readable metric label"
       - name: value
         description: "Metric value (precision-upgraded from EDGAR when IR value matches within 5%)"
+        tests:
+          - not_null
       - name: unit
         description: "Unit of measurement (e.g., USD, EUR, shares)"
       - name: statement_type
@@ -164,6 +172,8 @@ models:
         description: "Data source: sec_edgar or ir_extract"
       - name: ingested_at
         description: "Timestamp when the data was ingested"
+      - name: value_type
+        description: "Classification: pre-ipo, actual, or outlook"
 
   - name: fact_equities_internal_financial_metrics_prestandardized
     description: >
@@ -177,6 +187,16 @@ models:
         or fact_equities_financial_metrics instead.
     config:
       tags: ['intermediate', 'fundamentals']
+    columns:
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: fiscal_period
+        tests:
+          - not_null
+      - name: value
+        tests:
+          - not_null
 
   - name: fact_equities_internal_financial_metrics_standardized
     description: >
@@ -190,6 +210,19 @@ models:
         queries — feeds downstream into post_temporal and final internal metrics.
     config:
       tags: ['intermediate', 'fundamentals']
+    columns:
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: fiscal_period
+        tests:
+          - not_null
+      - name: artemis_metric
+        tests:
+          - not_null
+      - name: value
+        tests:
+          - not_null
 
   - name: fact_equities_internal_financial_metrics_post_temporal
     description: >
@@ -204,6 +237,19 @@ models:
         into fact_equities_internal_financial_metrics.
     config:
       tags: ['intermediate', 'fundamentals']
+    columns:
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: fiscal_period
+        tests:
+          - not_null
+      - name: artemis_metric
+        tests:
+          - not_null
+      - name: value
+        tests:
+          - not_null
 
   - name: fact_equities_derived_metrics
     description: >

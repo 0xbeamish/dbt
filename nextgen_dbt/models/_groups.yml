@@ -227,6 +227,11 @@ groups:
       name: Horace Liu
       email: horace@artemisanalytics.xyz
 
+  - name: nextgen_equities_weekly
+    owner:
+      name: Shreyaas Sureshbabu
+      email: shreyaas@artemisanalytics.xyz
+
   - name: nextgen_equities_historical_pricing
     owner:
       name: Crystal

@@ -30,7 +30,7 @@ models:
       - name: segment_label
         description: "Business segment label (e.g., crypto_trading_institutional)"
       - name: comp_ticker
-        description: "Comparable company's ticker symbol"
+        description: "Comparable company's ticker symbol (null for private comps)"
       - name: comp_name
         description: "Comparable company's name"
       - name: is_public

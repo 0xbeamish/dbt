@@ -52,33 +52,51 @@ sources:
     schema: EQUITIES_ESTIMATE_METRIC_MAPPING
     tables:
       - name: EQUITIES_ESTIMATE_METRIC_MAPPING
+        meta:
+          dagster:
+            asset_key: ["equities_estimates_enricher"]
   - name: DLT_FILL_RESULTS
     description: "Gap-fill results from CapIQ/web search for missing financial data points"
     database: DLT_LANDING
     schema: EQUITIES_FINANCIAL_DATA_FILL_RESULTS
     tables:
       - name: EQUITIES_FINANCIAL_DATA_FILL_RESULTS
+        meta:
+          dagster:
+            asset_key: ["equities_financial_data_fill"]
   - name: DLT_QA_CORRECTIONS
     description: "QA-reviewed value corrections for financial metrics"
     database: DLT_LANDING
     schema: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
     tables:
       - name: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
+        meta:
+          dagster:
+            asset_key: ["equities_financial_data_qa"]
   - name: DLT_TICKER_FISCAL_BOUNDS
     description: "Canonical fiscal period date boundaries per ticker"
     database: DLT_LANDING
     schema: EQUITIES_TICKER_FISCAL_BOUNDS
     tables:
       - name: EQUITIES_TICKER_FISCAL_BOUNDS
+        meta:
+          dagster:
+            asset_key: ["equities_fiscal_bounds"]
   - name: DLT_METRIC_PRIORITIES
     description: "Per-ticker metric display priorities from the Modal pipeline"
     database: DLT_LANDING
     schema: EQUITIES_METRIC_PRIORITIES
     tables:
       - name: EQUITIES_METRIC_PRIORITIES
+        meta:
+          dagster:
+            asset_key: ["equities_metric_priorities"]
   - name: DLT_METRIC_UNITS
     description: "Canonical metric units from the Modal pipeline"
     database: DLT_LANDING
     schema: EQUITIES_METRIC_UNITS
     tables:
       - name: EQUITIES_METRIC_UNITS
+        meta:
+          dagster:
+            asset_key: ["equities_metric_unit_classifier"]
