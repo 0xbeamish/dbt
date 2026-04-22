@@ -1,6 +1,6 @@
 ---
 name: onboard-nextgen-chain
-description: Use when onboarding a new EVM chain end-to-end — orchestrates 18 stages from metadata research through P2P validation, with auto-detection of current state and exit points between stages.
+description: Use when onboarding a new EVM chain end-to-end — orchestrates 20 stages from metadata research through native-transfers validation, with auto-detection of current state and exit points between stages.
 ---
 
 # Onboard NextGen Chain
@@ -15,8 +15,9 @@ End-to-end orchestrator for EVM chain onboarding. Detects current state, present
   - `--from "combined evm"` → Stage 8 (configure-chain-for-combined-evm)
   - `--from validate-token` → Stage 14 (validate-token-transfers-for-chain)
   - `--from "address balances"` → Stage 15 (configure-address-balances-for-chain)
+  - `--from "native transfers"` → Stage 18 (configure-native-transfers-for-chain)
   - `--from 11` → Stage 11 (numeric still works)
-  
+
   When matching, confirm with the user: "Starting from Stage 11: Materialize decoded events. Correct?"
 
 ## Stage Map
@@ -41,7 +42,9 @@ End-to-end orchestrator for EVM chain onboarding. Detects current state, present
 | 15 | `/configure-address-balances-for-chain`  | Update gate macro in config                        |
 | 16 | `/materialize-address-balances-for-chain`| Run `fact_evm_address_balances`                    |
 | 17 | `/validate-address-balances-for-chain`   | Validate address balances output                   |
-| 18 | `/validate-p2p-native-transfers-for-chain` | Validate P2P classification on labeled views    |
+| 18 | `/configure-native-transfers-for-chain`  | Update `native_transfers_enabled_chains()` gate     |
+| 19 | `/materialize-native-transfers-for-chain`| Run `fact_evm_native_transfers`                    |
+| 20 | `/validate-native-transfers-for-chain`   | Base + P2P validation (pricing, sources, EOA, legacy) |
 
 ## Workflow
 
@@ -123,8 +126,14 @@ Then check if the chain appears inside the `address_balances_enabled_chains()` m
 SELECT COUNT(*) as cnt FROM GOLD.EVM.ADDRESS_BALANCES WHERE chain = '<chain>' LIMIT 1;
 ```
 
-**Stage 18 (P2P validation):** Labeled native transfers view returns rows for the chain
+**Stage 18 (Configured for native transfers):** Chain in native_transfers gate macro
+```bash
+grep -A 2 "native_transfers_enabled_chains" nextgen_dbt/macros/config/evm_chains_config.sql | grep "'<chain>'"
+```
+
+**Stage 19-20 (Native transfers materialized + validated):** Base + labeled view have rows
 ```sql
+SELECT COUNT(*) as cnt FROM CORE.EVM.NATIVE_TRANSFERS WHERE chain = '<chain>' LIMIT 1;
 SELECT COUNT(*) as cnt FROM GOLD.EVM.VW_NATIVE_TRANSFERS_LABELED WHERE chain = '<chain>' AND block_date >= CURRENT_DATE - 7 LIMIT 1;
 ```
 
@@ -153,7 +162,9 @@ SELECT COUNT(*) as cnt FROM GOLD.EVM.VW_NATIVE_TRANSFERS_LABELED WHERE chain = '
 | 15 | Configure address balances          | <status>|
 | 16 | Materialize address balances        | <status>|
 | 17 | Validate address balances           | <status>|
-| 18 | Validate P2P classification         | <status>|
+| 18 | Configure native transfers          | <status>|
+| 19 | Materialize native transfers        | <status>|
+| 20 | Validate native transfers (base+P2P)| <status>|
 ```
 
 Status values:
