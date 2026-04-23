@@ -1,0 +1,332 @@
+version: 2
+
+models:
+  - name: gold_solana_stablecoin_token_transfers
+    description: "Gold layer view for Solana stablecoin token transfers — schema-enforced projection from Bronze via gold_columns('svm', 'token_transfers'). Scoped to contracts with asset_class='stablecoin' in gold_protocol_contracts."
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Timestamp of the block containing the transfer"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date of the block (block_timestamp cast to date)"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number (block_id from source)"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Transaction signature (tx_id from source)"
+        data_type: varchar(16777216)
+      - name: event_index
+        description: "Index of the transfer within the transaction"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Sender address (Base58, case-sensitive)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Recipient address (Base58, case-sensitive)"
+        data_type: varchar(16777216)
+      - name: amount
+        description: "Transfer amount in token units"
+        data_type: float
+      - name: contract_address
+        description: "SPL token mint address"
+        data_type: varchar(16777216)
+      - name: transfer_category
+        description: "Classification: 'transfer', 'mint', or 'burn'"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name ('solana')"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Virtual machine type ('svm')"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Data provider ('flipside')"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique row ID from source system"
+        data_type: varchar(32)
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — gold is a view, so this is re-evaluated on every SELECT, not a write timestamp"
+        data_type: timestamp_ntz(9)
+
+  - name: gold_solana_native_transfers
+    description: "Gold layer view for Solana native SOL transfers — schema-enforced projection from Bronze via gold_columns('svm', 'native_transfers')"
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Timestamp of the block containing the transfer"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date of the block (block_timestamp cast to date)"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number (block_id from source)"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Transaction signature (tx_id from source)"
+        data_type: varchar(16777216)
+      - name: event_index
+        description: "Index of the transfer within the transaction"
+        data_type: number(38,0)
+      - name: from_address
+        description: "Sender address (System Program source)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Recipient address (System Program destination)"
+        data_type: varchar(16777216)
+      - name: amount
+        description: "Transfer amount in SOL (lamports / 1e9)"
+        data_type: float
+      - name: additional_chain_metadata
+        description: "Reserved VARIANT column for chain-specific metadata (currently empty object)"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name ('solana')"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Virtual machine type ('svm')"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Data provider ('flipside')"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique row ID from source system (fact_events_id)"
+        data_type: varchar(32)
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — gold is a view, so this is re-evaluated on every SELECT, not a write timestamp"
+        data_type: timestamp_ntz(9)
+
+  - name: gold_solana_stablecoin_address_balances
+    description: "Gold layer view for Solana stablecoin address balances — schema-enforced projection from Bronze via gold_columns('svm', 'address_balances'). Scoped to contracts with asset_class='stablecoin' in gold_protocol_contracts."
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+      contract: {enforced: true}
+    columns:
+      - name: block_date
+        description: "Date of the latest balance-changing tx for this (address, mint)"
+        data_type: date
+      - name: address
+        description: "Token account address holding the balance"
+        data_type: varchar(16777216)
+      - name: contract_address
+        description: "SPL token mint address"
+        data_type: varchar(16777216)
+      - name: balance
+        description: "Post-tx end-of-day balance (decimal-adjusted by Flipside)"
+        data_type: float
+      - name: daily_credits_native
+        description: "Sum of inflows (credits) to this address from SPL transfers + mints on this day (decimal-adjusted)"
+        data_type: float
+      - name: daily_debits_native
+        description: "Sum of outflows (debits; negative-signed) from this address from SPL transfers + burns on this day (decimal-adjusted)"
+        data_type: float
+      - name: daily_net_flow_native
+        description: "daily_credits_native + daily_debits_native"
+        data_type: float
+      - name: transfer_count
+        description: "Count of SPL transfer/mint/burn events touching this (address, mint) on this day"
+        data_type: number(38,0)
+      - name: owner_address
+        description: "Owner wallet of the token account (Flipside FACT_TOKEN_BALANCES.owner)"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name ('solana')"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Virtual machine type ('svm')"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Data provider ('flipside')"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique row ID from source system (Flipside fact_token_balances_id of the last-tx-of-day row)"
+        data_type: varchar(16777216)
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — gold is a view, so this is re-evaluated on every SELECT, not a write timestamp"
+        data_type: timestamp_ntz(9)
+
+  - name: gold_solana_transactions
+    description: |
+      Gold layer view for Solana transactions — schema-enforced projection from
+      Bronze via gold_columns('svm', 'transactions').
+
+      LEGACY COMPARISON NOTE: legacy fact_solana_transactions_v2 truncates
+      tx_fee to NUMBER(_,6) (nearest 1000 lamports) — ours preserves exact
+      lamport precision from Flipside. Legacy loses ~100-500 lamports per tx
+      in the rounding. fee is intentionally excluded from the compare_to_legacy
+      config below; it would fail on ~100% of rows purely from legacy's
+      precision loss. Row presence + succeeded + block_timestamp are the
+      meaningful correctness signals.
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+      contract: {enforced: true}
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_svm', 'solana']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_SOLANA_2XL
+          chain_filter: solana
+          legacy_table: fact_solana_transactions_v2
+          unique_key: [transaction_hash]
+          lookback_days: 10
+          column_mappings:
+            transaction_hash: tx_hash
+          include_columns:
+            - transaction_hash
+            - succeeded
+          timestamp_columns:
+            - block_timestamp
+    columns:
+      - name: block_timestamp
+        description: "Timestamp of the block containing the transaction"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date of the block (block_timestamp cast to date)"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number (block_id from source)"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Transaction signature (tx_id from source)"
+        data_type: varchar(16777216)
+      - name: signers
+        description: "Array of transaction signer public keys"
+        data_type: variant
+      - name: fee
+        description: "Transaction fee in SOL"
+        data_type: float
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: units_consumed
+        description: "Compute units consumed by the transaction"
+        data_type: number(38,0)
+      - name: units_limit
+        description: "Compute unit limit set for the transaction"
+        data_type: number(38,0)
+      - name: tx_size
+        description: "Transaction size in bytes"
+        data_type: number(38,0)
+      - name: transaction_index
+        description: "Position of the transaction within the slot"
+        data_type: number(38,0)
+      - name: additional_chain_metadata
+        description: "VARIANT column with chain-specific metadata (contains transaction_index)"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name ('solana')"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Virtual machine type ('svm')"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Data provider ('flipside')"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique row ID from source system (fact_transactions_id)"
+        data_type: varchar(32)
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — gold is a view, so this is re-evaluated on every SELECT, not a write timestamp"
+        data_type: timestamp_ntz(9)
+
+  - name: gold_solana_blocks
+    description: "Gold layer view for Solana blocks/slots — schema-enforced projection from Bronze via gold_columns('svm', 'blocks')"
+    config:
+      materialized: view
+      database: GOLD
+      schema: SOLANA
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Timestamp of the block/slot"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date of the block (block_timestamp cast to date)"
+        data_type: date
+      - name: block_number
+        description: "Solana slot number (block_id from source)"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "Hash of the block"
+        data_type: varchar(16777216)
+      - name: parent_block_hash
+        description: "Hash of the previous block (previous_block_hash from source)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "Reserved VARIANT column for chain-specific metadata (currently empty object)"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name ('solana')"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Virtual machine type ('svm')"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Data provider ('flipside')"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Unique row ID from source system (fact_blocks_id)"
+        data_type: varchar(32)
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — gold is a view, so this is re-evaluated on every SELECT, not a write timestamp"
+        data_type: timestamp_ntz(9)

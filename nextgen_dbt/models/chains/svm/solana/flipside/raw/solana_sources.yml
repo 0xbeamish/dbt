@@ -1,0 +1,32 @@
+version: 2
+
+sources:
+  - name: SOLANA_FLIPSIDE
+    database: solana_flipside
+    schema: core
+    description: "Flipside Solana core tables"
+    tables:
+      - name: fact_transfers
+        description: "SPL token and native SOL transfers on Solana"
+      - name: fact_transactions
+        description: "Raw transaction data from Solana"
+      - name: fact_blocks
+        description: "Raw block (slot) data from Solana"
+      - name: fact_token_daily_balances
+        description: "Daily token balance snapshots for Solana accounts. DEPRECATED — systematically incomplete; prefer fact_token_balances + per-tx forward-fill."
+      - name: fact_token_balances
+        description: "Per-tx post-balance snapshots for Solana token accounts. Source of truth for address balance computation (authoritative SPL program state)."
+      - name: fact_sol_daily_balances
+        description: "Daily native SOL balance snapshots for Solana accounts"
+      - name: fact_events
+        description: "Solana program events/instructions (~375M rows/day). Contains System Program native SOL transfers."
+
+  - name: SOLANA_FLIPSIDE_DEFI
+    database: solana_flipside
+    schema: defi
+    description: "Flipside Solana DeFi tables"
+    tables:
+      - name: fact_token_mint_actions
+        description: "SPL token mint actions on Solana"
+      - name: fact_token_burn_actions
+        description: "SPL token burn actions on Solana"

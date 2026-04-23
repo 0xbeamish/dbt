@@ -1,0 +1,107 @@
+version: 2
+
+models:
+  - name: fact_svm_stablecoin_transfers
+    description: |
+      Unified SVM stablecoin-scoped transfers (token + native) as a single view.
+
+      COMPOSITION (asymmetric by design):
+        - token arm:  fact_svm_stablecoin_token_transfers (stablecoin-filtered)
+        - native arm: fact_svm_native_transfers (ALL native SOL, unfiltered)
+
+      Native SOL is the gas token — there is no stablecoin scoping to apply.
+      Consumers computing stablecoin-only flow should filter
+      transfer_class = 'token'.
+
+      Token transfers carry contract_address and transfer_category; native
+      transfers NULL both. transfer_class ('token' | 'native') disambiguates.
+
+  - name: vw_svm_stablecoin_token_transfers_enriched
+    description: |
+      Enriched SVM stablecoin token transfers view. Joins
+      fact_svm_stablecoin_token_transfers to gold_protocol_contracts for
+      symbol/decimals and daily_token_prices_by_chain for pricing.
+      Computes amount_native, amount_usd, price_usd.
+      Adds token_asset_class = 'stablecoin' for stablecoin mint addresses.
+
+      LEGACY COMPARISON: not wired as a dbt compare_to_legacy test. Legacy
+      fact_solana_stablecoin_transfers uses unique_key=(tx_hash, index) and
+      relies on MERGE to collapse the instruction-index collisions we get
+      from Flipside fact_transfers. Ours preserves every SPL transfer (N
+      rows at the same (tx_hash, index) when a DEX aggregator routes through
+      N accounts — see #3899), so a row-level join against legacy 17-to-1s
+      on heavy transactions. Validated via ad-hoc aggregate queries: daily
+      SUM(amount) per (block_date, contract_address) must match legacy
+      within float tolerance. See bringup runbook.
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: contract_address
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: transfer_category
+        tests:
+          - accepted_values:
+              values: ['mint', 'burn', 'transfer']
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_svm_stablecoin_address_balances_enriched
+    description: |
+      Enriched SVM stablecoin address balances view. Reads
+      fact_svm_stablecoin_address_balances and applies the same enrichment
+      pattern as transfers: joins gold_protocol_contracts + pricing.
+      Computes balance_native, balance_usd, and _usd variants of the flow
+      columns (daily_credits/debits/net_flow). Column shape mirrors
+      vw_evm_address_balances_enriched.
+    columns:
+      - name: balance
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: daily_credits_native
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: daily_debits_native
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: daily_net_flow_native
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: transfer_count
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_svm_stablecoin_address_balances_labeled
+    description: |
+      Labeled SVM stablecoin address balances view. Reads from
+      vw_svm_stablecoin_address_balances_enriched and joins to legacy address
+      labels (PC_DBT_DB.PROD.DIM_ALL_ADDRESSES_LABELED_GOLD). When nextgen
+      dim_address_labels is built for SVM, update the join to use ref().
+      SVM has no EOA concept -- all accounts can sign transactions.
+
+  - name: vw_svm_stablecoin_token_transfers_labeled
+    description: >
+      Stablecoin token transfers enriched with from/to address labels and P2P
+      classification. Uses legacy DIM_ALL_ADDRESSES_LABELED_GOLD (swap when
+      nextgen labels ship). No EOA detection — SVM has no EOA concept;
+      is_from_wallet and is_to_wallet are NULL.

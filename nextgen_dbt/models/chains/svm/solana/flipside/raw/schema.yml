@@ -1,0 +1,386 @@
+version: 2
+
+models:
+  - name: raw_solana_transfers
+    description: "RAW view over Flipside CORE.fact_transfers — 1:1 mirror of source schema with type casting only"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_id
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_id
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: index
+        description: "Sequential index of the transfer within the transaction"
+        data_type: number(38,0)
+      - name: tx_from
+        description: "Sender token account address"
+        data_type: varchar
+      - name: tx_to
+        description: "Receiver token account address"
+        data_type: varchar
+      - name: amount
+        description: "Transfer amount in human-readable units (already decimal-adjusted by Flipside)"
+        data_type: float
+      - name: mint
+        description: "SPL token mint address. For native SOL: So11111111111111111111111111111111111111112"
+        data_type: varchar
+      - name: fact_transfers_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_token_mint_actions
+    description: "RAW view over Flipside DEFI.fact_token_mint_actions — 1:1 mirror of source schema"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_id
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_id
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: index
+        description: "Sequential index of the mint action within the transaction"
+        data_type: number(38,0)
+      - name: token_account
+        description: "Token account that received the minted tokens"
+        data_type: varchar
+      - name: mint_amount
+        description: "Amount minted in human-readable units (decimal-adjusted by Flipside)"
+        data_type: float
+      - name: mint
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: mint_authority
+        description: "Mint authority that authorized the mint"
+        data_type: varchar
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: decimal
+        description: "Token decimal places"
+        data_type: number(38,0)
+      - name: fact_token_mint_actions_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_token_burn_actions
+    description: "RAW view over Flipside DEFI.fact_token_burn_actions — 1:1 mirror of source schema"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_id
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_id
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: index
+        description: "Sequential index of the burn action within the transaction"
+        data_type: number(38,0)
+      - name: token_account
+        description: "Token account from which tokens were burned"
+        data_type: varchar
+      - name: burn_amount
+        description: "Amount burned in human-readable units (decimal-adjusted by Flipside)"
+        data_type: float
+      - name: mint
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: burn_authority
+        description: "Burn authority that authorized the burn"
+        data_type: varchar
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: decimal
+        description: "Token decimal places"
+        data_type: number(38,0)
+      - name: fact_token_burn_actions_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_token_balances
+    description: "RAW view over Flipside CORE.fact_token_balances (per-tx post-balance snapshots) — 1:1 mirror of source schema. Authoritative SPL program state; primary source for address-balance computation."
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the slot was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp"
+        data_type: date
+      - name: block_id
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_id
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: tx_index
+        description: "Position of the transaction within the slot"
+        data_type: number(38,0)
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: account_address
+        description: "Token account address whose balance this row represents"
+        data_type: varchar
+      - name: mint
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: owner
+        description: "Owner wallet of the token account"
+        data_type: varchar
+      - name: pre_balance
+        description: "Pre-tx balance in human-readable units (decimal-adjusted by Flipside)"
+        data_type: float
+      - name: balance
+        description: "Post-tx balance in human-readable units (decimal-adjusted by Flipside) — the authoritative state after this tx"
+        data_type: float
+      - name: fact_token_balances_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_token_daily_balances
+    description: "RAW view over Flipside CORE.fact_token_daily_balances — 1:1 mirror of source schema. DEPRECATED: systematically incomplete. Tagged svm_disabled_raw; replaced by raw_solana_token_balances + per-tx forward-fill in bronze_solana_stablecoin_address_balances."
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: balance_date
+        description: "Balance snapshot date"
+        data_type: date
+      - name: account
+        description: "Token account address"
+        data_type: varchar
+      - name: mint
+        description: "SPL token mint address"
+        data_type: varchar
+      - name: amount
+        description: "Token balance in human-readable units (decimal-adjusted by Flipside)"
+        data_type: float
+      - name: owner
+        description: "Owner wallet of the token account"
+        data_type: varchar
+      - name: last_balance_change
+        description: "Date of the last balance change"
+        data_type: date
+      - name: balance_changed_on_date
+        description: "Whether the balance changed on this date"
+        data_type: boolean
+      - name: token_daily_balances_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_transactions
+    description: "RAW view over Flipside CORE.fact_transactions — 1:1 mirror of source schema"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the block (slot) was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_id
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: tx_id
+        description: "Solana transaction signature"
+        data_type: varchar
+      - name: signers
+        description: "Array of transaction signers"
+        data_type: variant
+      - name: fee
+        description: "Transaction fee in SOL"
+        data_type: float
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: account_keys
+        description: "Array of account keys involved in the transaction"
+        data_type: variant
+      - name: units_consumed
+        description: "Compute units consumed by the transaction"
+        data_type: number(38,0)
+      - name: units_limit
+        description: "Compute unit limit for the transaction"
+        data_type: number(38,0)
+      - name: tx_size
+        description: "Transaction size in bytes"
+        data_type: number(38,0)
+      - name: tx_index
+        description: "Position of transaction within the slot"
+        data_type: number(38,0)
+      - name: fact_transactions_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_blocks
+    description: "RAW view over Flipside CORE.fact_blocks — 1:1 mirror of source schema"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the slot was produced"
+        data_type: timestamp_ntz(9)
+      - name: block_id
+        description: "Solana slot number"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "Hash of the block"
+        data_type: varchar
+      - name: previous_block_hash
+        description: "Hash of the parent block"
+        data_type: varchar
+      - name: network_fee
+        description: "Total network fees collected in the block"
+        data_type: float
+      - name: fact_blocks_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_events
+    description: "RAW view over Flipside CORE.fact_events — 1:1 mirror of source schema (~375M rows/day)"
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: block_timestamp
+        description: "Block timestamp"
+        data_type: timestamp_ntz
+      - name: block_id
+        description: "Block slot number"
+        data_type: number
+      - name: tx_id
+        description: "Transaction signature"
+        data_type: varchar
+      - name: signers
+        description: "Transaction signers array"
+        data_type: variant
+      - name: succeeded
+        description: "Whether the transaction succeeded"
+        data_type: boolean
+      - name: index
+        description: "Instruction index within the transaction"
+        data_type: number
+      - name: event_type
+        description: "Instruction event type"
+        data_type: varchar
+      - name: program_id
+        description: "Program address that emitted the event"
+        data_type: varchar
+      - name: instruction
+        description: "Parsed instruction data (VARIANT JSON)"
+        data_type: variant
+      - name: inner_instruction
+        description: "Inner instruction data (VARIANT JSON)"
+        data_type: variant
+      - name: fact_events_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_solana_native_balances
+    description: "RAW view over Flipside CORE.fact_sol_daily_balances (native SOL daily balances) — 1:1 mirror of source schema. Not consumed in Phase 1."
+    config:
+      materialized: view
+      database: RAW
+      schema: SOLANA
+    columns:
+      - name: balance_date
+        description: "Balance snapshot date"
+        data_type: date
+      - name: account
+        description: "Account address"
+        data_type: varchar
+      - name: amount
+        description: "SOL balance in lamports"
+        data_type: float
+      - name: last_balance_change
+        description: "Date of the last balance change"
+        data_type: date
+      - name: balance_changed_on_date
+        description: "Whether the balance changed on this date"
+        data_type: boolean
+      - name: sol_daily_balances_id
+        description: "Flipside surrogate key"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz

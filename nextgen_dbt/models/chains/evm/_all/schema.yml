@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: fact_evm_blocks
+    description: "Unified EVM blocks — UNION ALL across all enabled EVM chains via evm_chains_config(). Incremental delete+insert by (artemis_chain_id, block_date)."
+
+  - name: fact_evm_events
+    description: "Unified EVM events — UNION ALL across all enabled EVM chains via evm_chains_config(). Incremental delete+insert by (artemis_chain_id, block_date)."
+
+  - name: fact_evm_traces
+    description: "Unified EVM traces — UNION ALL across enabled trace chains via evm_chains_config(). Incremental delete+insert by (artemis_chain_id, block_date)."
+
+  - name: fact_evm_transactions
+    description: "Unified EVM transactions — UNION ALL across all enabled EVM chains via evm_chains_config(). Incremental delete+insert by (artemis_chain_id, block_date)."

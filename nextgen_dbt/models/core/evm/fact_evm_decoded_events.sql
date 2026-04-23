@@ -292,7 +292,7 @@
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_XL', 'NEXTGEN_EVM_2XL')],
     post_hook=[
         "{{ set_clustering_key(['artemis_chain_id', 'block_date']) }}",
-        update_metadata_recency('events_metadata', 'decoded_events', 'GOLD.EVENTS_METADATA.events', only_run_chains)
+        update_metadata_recency('events_metadata', 'decoded_events', 'GOLD.EVENTS_METADATA.events', only_run_chains, enable_var='enable_event_detection')
     ],
     snowflake_warehouse='NEXTGEN_EVM_XL',
     full_refresh=var("allow_full_refresh_evm_decoded_events", false),

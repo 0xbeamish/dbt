@@ -220,6 +220,22 @@ groups:
       email: chris@artemisanalytics.xyz
 
   # =========================================================================
+  # SVM CHAINS
+  # =========================================================================
+  - name: solana
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: svm_all
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: svm_core
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  # =========================================================================
   # EQUITIES
   # =========================================================================
   - name: nextgen_equities

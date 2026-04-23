@@ -39,7 +39,7 @@ polkadot,substrate,polkadot,91b171bb158e2d3848fa23a9f1c25182,polkadot:91b171bb15
 kusama,substrate,polkadot,b0a8d493285c2df73290dfb7e61f870f,polkadot:b0a8d493285c2df73290dfb7e61f870f,KSM,12,layer-1,smart-contracts,kusama,,KSM,12,kusama,,,,Kusama,https://kusama.subscan.io,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 aptos,movevm,aip,1,aip:1,APT,8,layer-1,smart-contracts,aptos,22,APT,8,aptos,,,,Aptos,https://explorer.aptoslabs.com,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 sui,movevm,sui,35834a8a,sui:35834a8a,SUI,9,layer-1,smart-contracts,sui,21,SUI,9,sui,,,,Sui,https://suivision.xyz,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
-solana,svm,solana,5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp,solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp,SOL,9,layer-1,smart-contracts,solana,1,SOL,9,solana,,,,Solana,https://explorer.solana.com,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
+solana,svm,solana,mainnet-beta,solana:mainnet,SOL,9,layer-1,smart-contracts,solana,1,SOL,9,solana,,,solana,Solana,https://solscan.io,TRUE,TRUE,TRUE,FALSE,TRUE,akhilvajjhala,
 ripple,xrpl,xrpl,0,xrpl:0,XRP,6,layer-1,non-programmable,ripple,,XRP,6,ripple,,,,XRP Ledger,https://livenet.xrpl.org,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 stellar,stellar,stellar,pubnet,stellar:pubnet,XLM,7,layer-1,smart-contracts,stellar,,XLM,7,stellar,,,,Stellar,https://stellar.expert/explorer/public,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 cardano,cardano,cardano,764824073,cardano:764824073,ADA,6,layer-1,smart-contracts,cardano,,ADA,6,cardano,,,,Cardano,https://cardanoscan.io,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,

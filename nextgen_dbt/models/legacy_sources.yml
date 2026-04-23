@@ -298,6 +298,13 @@ sources:
       # Unichain
       - name: fact_unichain_token_transfers
         description: "Legacy Unichain token transfers table"
+      # Solana (SVM)
+      - name: fact_solana_transactions_v2
+        description: "Legacy Solana transactions table (keyed on tx_hash)"
+      - name: fact_solana_stablecoin_transfers
+        description: "Legacy Solana stablecoin-scoped transfers (keyed on tx_hash, index with MERGE collapse)"
+      - name: fact_solana_stablecoin_balances
+        description: "Legacy Solana stablecoin supply per contract per day (aggregate, not per-address)"
       # CoinGecko dim (companion to fact_coingecko_token_date_adjusted_gold above; used by by-chain Layer B compare)
       - name: dim_coingecko_token_map
         description: "Legacy mapping of (chain, contract_address) → coingecko_id — used by get_coingecko_prices_on_chains / get_multiple_coingecko_price_with_latest"

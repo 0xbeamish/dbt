@@ -152,7 +152,7 @@ GOLD.OUTPUTS (fact_* - cross-VM unified)
   union all
   select * from {{ ref("fact_movevm_transfers") }}
   union all
-  select * from {{ ref("fact_svm_transfers") }}
+  select * from {{ ref("fact_svm_stablecoin_transfers") }}
   ```
 - **Benefits:**
   - ✅ Leverages existing VM-specific processing

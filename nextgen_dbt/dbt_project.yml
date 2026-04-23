@@ -964,6 +964,40 @@ models:
           +schema: COSMOS
           +materialized: incremental
 
+      # -----------------------------------------------------------------------
+      # SVM chains
+      # -----------------------------------------------------------------------
+      svm:
+        +meta:
+          domain: "crypto"
+        # Solana via Flipside
+        solana:
+          +group: solana
+          +tags: ["solana"]
+          flipside:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: SOLANA
+              +materialized: view
+            bronze:
+              +tags: ["intermediate"]
+              +database: BRONZE
+              +schema: SOLANA
+              +materialized: incremental
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: SOLANA
+              +materialized: view
+        # Unified SVM fact tables (UNION ALL across SVM chains)
+        _all:
+          +group: svm_all
+          +tags: ["svm_facts"]
+          +database: GOLD
+          +schema: SVM
+          +materialized: view
+
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
     # =============================================================================
@@ -975,6 +1009,12 @@ models:
         +database: GOLD
         +schema: EVM
         +materialized: incremental
+      svm:
+        +enabled: true
+        +tags: ["svm"]
+        +database: GOLD
+        +schema: SVM
+        +materialized: view
 
     # =============================================================================
     # DISCOVERY - Address universe and evidence-producing models
@@ -1135,9 +1175,26 @@ vars:
   fully_backfill_contracts: []
   # Backfill addresses: List of addresses to force full balance reprocessing
   fully_backfill_addresses: []
+  # Stablecoin detection gate: When false (default), automatic dim-change detection
+  # and historical backfills are skipped — only the lookback window and manual
+  # `fully_backfill_contracts` var are active. Matches EVM's enable_event_detection=false
+  # posture: a new stablecoin entering gold_protocol_contracts should trigger a
+  # deliberate operator-initiated catch-up, not a silent full-history backfill
+  # (USDC alone = ~1,300 days of Solana data). The 10K-contract cap and
+  # >50% dim-rebuild guards protect against extreme cases but not the
+  # single-new-stablecoin case. Detection queries themselves are cheap (the dim
+  # is ~44 rows) — the cost is the downstream backfill, not the detection.
+  # Enable with: --vars '{"enable_stablecoin_detection": true}'
+  enable_stablecoin_detection: false
   # Full refresh protection: must be explicitly enabled per model
   allow_full_refresh_evm_address_balances: false
   allow_full_refresh_evm_native_transfers: false
+  # SVM full refresh protection — per-model granularity
+  allow_full_refresh_solana_token_transfers: false
+  allow_full_refresh_solana_address_balances: false
+  allow_full_refresh_solana_native_transfers: false
+  allow_full_refresh_solana_transactions: false
+  allow_full_refresh_solana_blocks: false
 
 
   # Silver incremental lookback buffer (hours) to prevent cross-column watermark race

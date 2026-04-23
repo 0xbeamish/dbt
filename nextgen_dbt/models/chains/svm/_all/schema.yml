@@ -1,0 +1,91 @@
+version: 2
+
+models:
+  - name: fact_svm_stablecoin_token_transfers
+    description: >
+      Unified SVM stablecoin token transfers — single-chain pass-through today,
+      will become a UNION ALL across SVM chains as they onboard. Currently
+      contains Solana only: SPL transfers, mint actions, and burn actions
+      classified by transfer_category, scoped to contracts with
+      asset_class='stablecoin' in gold_protocol_contracts. The unprefixed
+      fact_svm_token_transfers slot is reserved for a future universal
+      (unfiltered) SVM token transfer model.
+    config:
+      materialized: view
+      database: GOLD
+      schema: SVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
+
+  - name: fact_svm_native_transfers
+    description: >
+      Unified SVM native transfers — single-chain pass-through today, will
+      become a UNION ALL across SVM chains as they onboard. Currently contains
+      Solana native SOL transfers (System Program). All accounts — NOT
+      stablecoin-scoped, since native SOL is the gas token.
+    config:
+      materialized: view
+      database: GOLD
+      schema: SVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - event_index
+            - artemis_chain_id
+
+  - name: fact_svm_stablecoin_address_balances
+    description: >
+      Unified SVM daily stablecoin address balances — single-chain pass-through
+      today, will become a UNION ALL across SVM chains as they onboard.
+      Currently contains Solana token account balances scoped to contracts with
+      asset_class='stablecoin' in gold_protocol_contracts. The unprefixed
+      fact_svm_address_balances slot is reserved for a future universal
+      (unfiltered) SVM address balance model.
+    config:
+      materialized: view
+      database: GOLD
+      schema: SVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - address
+            - contract_address
+            - artemis_chain_id
+
+  - name: fact_svm_transactions
+    description: >
+      Unified SVM transactions — single-chain pass-through today, will become
+      a UNION ALL across SVM chains as they onboard. Currently contains all
+      Solana transactions (no filtering).
+    config:
+      materialized: view
+      database: GOLD
+      schema: SVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - artemis_chain_id
+
+  - name: fact_svm_blocks
+    description: >
+      Unified SVM blocks — single-chain pass-through today, will become a
+      UNION ALL across SVM chains as they onboard. Currently contains all
+      Solana blocks/slots.
+    config:
+      materialized: view
+      database: GOLD
+      schema: SVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - block_number
+            - artemis_chain_id

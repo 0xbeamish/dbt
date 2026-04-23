@@ -285,7 +285,7 @@
     post_hook=[
         cleanup_orphan_token_transfers('token_transfers', only_run_chains),
         "{{ set_clustering_key(['artemis_chain_id', 'block_date']) }}",
-        update_metadata_recency('events_metadata', 'token_transfers', 'GOLD.EVENTS_METADATA.events', only_run_chains)
+        update_metadata_recency('events_metadata', 'token_transfers', 'GOLD.EVENTS_METADATA.events', only_run_chains, enable_var='enable_event_detection')
     ],
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',

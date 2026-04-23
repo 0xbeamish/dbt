@@ -207,6 +207,25 @@ dbt run -s fact_evm_decoded_events --vars '{"fully_backfill_events": [{"topic_ze
 dbt run -s fact_evm_decoded_events --vars '{"fully_backfill_chains": ["ethereum"]}'
 ```
 
+## Warehouse Tiers
+
+Nextgen dbt uses per-VM warehouse pools so a single runaway chain can't starve others. Sizes follow the standard Snowflake T-shirt scale.
+
+### SVM (Solana)
+
+Provisioned 2026-04-15 under `PC_DBT_ROLE`. All auto-suspend 60s, auto-resume enabled. Confirm with `SHOW WAREHOUSES LIKE 'NEXTGEN_SOLANA_%'`.
+
+| Warehouse | Size | Use |
+|-----------|------|-----|
+| `NEXTGEN_SOLANA_SMALL` | Small | Default for incremental runs on Solana bronze models. Used via `snowflake_warehouse='NEXTGEN_SOLANA_SMALL'` and the lower arg of `dynamic_warehouse_prehook`. |
+| `NEXTGEN_SOLANA_LARGE` | Large | Mid-tier; currently unused in model configs — available for ad-hoc backfills or `override_warehouse` overrides. |
+| `NEXTGEN_SOLANA_XL` | X-Large | Upper arg of `dynamic_warehouse_prehook('NEXTGEN_SOLANA_SMALL', 'NEXTGEN_SOLANA_XL')` — activated automatically on full-refresh runs via `flags.FULL_REFRESH`. Also used by legacy-comparison tests (`snowflake_warehouse: NEXTGEN_SOLANA_XL`). |
+| `NEXTGEN_SOLANA_2XL` | 2X-Large | Reserved for large manual catch-up runs (e.g., enabling detection with a large backlog). Use via `--vars '{"override_warehouse": "NEXTGEN_SOLANA_2XL"}'`. |
+
+### EVM
+
+Per-chain warehouses (`NEXTGEN_<CHAIN>_<SIZE>`) plus chain-agnostic pool (`NEXTGEN_EVM_<SIZE>`). Used via `dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')` by default. Chain-specific warehouses are used by per-chain models where the compute needs diverge from the EVM default. See `SHOW WAREHOUSES LIKE 'NEXTGEN_%'` for the current fleet.
+
 ## Long-Running Prod Runs
 
 Snowflake external browser auth sessions can timeout during multi-hour runs. For runs expected to take >1 hour:

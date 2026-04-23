@@ -65,3 +65,18 @@ select
     '1970-01-01'::timestamp_ntz as last_synced_at
 {% if not loop.last %}union all{% endif %}
 {% endfor %}
+
+{#- SVM stablecoin detection recency rows — generated from svm_chains_config().
+    consumer_model matches the bronze model's logical identity
+    ({chain}_{fact_type}) so operators grepping metadata_recency can trace back
+    to a specific bronze model. -#}
+{%- for chain in svm_chains_config() -%}
+  {%- if 'stablecoin_token_transfers' in chain.enabled_facts %}
+union all
+select 'stablecoin_contracts' as dimension_name, '{{ chain.name }}_stablecoin_token_transfers' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+  {%- endif %}
+  {%- if 'stablecoin_address_balances' in chain.enabled_facts %}
+union all
+select 'stablecoin_contracts' as dimension_name, '{{ chain.name }}_stablecoin_address_balances' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+  {%- endif %}
+{%- endfor %}
