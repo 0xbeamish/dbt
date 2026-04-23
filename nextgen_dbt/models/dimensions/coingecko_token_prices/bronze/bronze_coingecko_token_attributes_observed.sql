@@ -57,9 +57,18 @@ flattened as (
         lateral flatten(input => data) f
     where value:"id"::string is not null
       and value:"last_updated"::timestamp_ntz is not null
+    {#
+        Dedup on (coingecko_token_id, observed_at) to match the MERGE unique_key.
+        With a 3-day lookback, consecutive extraction_dates routinely surface the
+        same CoinGecko `last_updated` for slow-moving tokens — partitioning by
+        extraction_date would pass all three rows through and collide at MERGE
+        (Snowflake error 100090 — "Duplicate row detected during DML action").
+        Tiebreaker picks the most recent extraction_date so downstream sees the
+        freshest ingest metadata.
+    #}
     qualify row_number() over (
-        partition by extraction_date, lower(value:"id"::string)
-        order by value:"last_updated"::timestamp_ntz desc nulls last
+        partition by lower(value:"id"::string), value:"last_updated"::timestamp_ntz
+        order by extraction_date desc
     ) = 1
 )
 
