@@ -1,0 +1,99 @@
+version: 2
+
+models:
+  - name: dim_metric_catalog
+    description: |
+      CORE.METRICS.DIM_METRIC_CATALOG — analyst-facing discoverability catalog for
+      every metric exposed by the nextgen metrics mart.
+
+      Each row documents a metric's canonical compute path (canonical_view +
+      canonical_filter + canonical_group_by) and where it's materialized
+      (owning_cube). parity_status signals where each metric sits on the
+      legacy-to-nextgen migration path; has_freshness_columns rides as a boolean
+      on the cube-side, not here. Tags include 'analyst_entry_point' on every
+      row per Joanna §6 for Huntress discovery.
+
+      Seeded in v1 (~20 rows); future iterations generate from semantic_models: yml
+      per plan §2.4. Artemis-branch rows (4) point canonical_view at the labeled
+      view directly per A1 ratification 2026-04-23 — the cube cannot serve those
+      reads because the 10-to-5-dim grain collapse dropped the required label dims.
+
+      See documentation/plans/2026-04-22-metrics-mart-v1.md §1.5 + §A1.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: metric_name
+        description: "Canonical metric name. Unique identifier used by consumers in Huntress / Slack / Notion references."
+        data_type: varchar
+        tests:
+          - unique
+          - not_null
+      - name: definition
+        description: "1-3 sentence business definition. What the metric represents; how consumers should interpret it."
+        data_type: varchar
+      - name: canonical_view
+        description: "Fully-qualified Snowflake path (DATABASE.SCHEMA.OBJECT) where the metric is computable. For agnostic-family metrics this is the cube; for artemis-branch metrics this is GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED (per A1). For pending_phase_2 rows the path is the future cube — populated now so analyst discovery works pre-Phase-2; parity_status signals the lifecycle state."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: canonical_filter
+        description: "WHERE clause to compute the metric from canonical_view. SQL predicate text; consumers paste-inline."
+        data_type: varchar
+      - name: canonical_group_by
+        description: "Grain tuple expressible from canonical_view. Comma-separated column list for GROUP BY."
+        data_type: varchar
+      - name: owning_cube
+        description: "Fully-qualified path of the cube materializing this metric, if any. NULL for artemis-branch metrics (labeled-view-direct reads) and pre-materialization metrics (pending_phase_2)."
+        data_type: varchar
+      - name: shape
+        description: "Metric shape: scalar_time_series (one value per grain), multi_dimensional (fan-out breakdown), or derived_ratio (computed from two additive metrics)."
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['scalar_time_series', 'multi_dimensional', 'derived_ratio']
+      - name: parity_status
+        description: "Parity signal: parity_verified (passes §1.7 parity test), parity_drift_known (drift expected; artemis family per A1), parity_warn (drift flagged, under review), nextgen_only (no legacy equivalent), pending_phase_2 (metric not yet materialized)."
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['parity_verified', 'parity_drift_known', 'parity_warn', 'nextgen_only', 'pending_phase_2']
+      - name: legacy_source
+        description: "Path to the legacy macro / model this metric replaces, relative to the Artemis-xyz/dbt repository root. NULL for nextgen_only metrics."
+        data_type: varchar
+      - name: last_changed_at
+        description: "Timestamp of the last change to this catalog row's canonical_view / canonical_filter / canonical_group_by. Used by consumers to detect definition drift."
+        data_type: timestamp_ntz
+      - name: tags
+        description: "Semi-structured array of metadata tags stored as Snowflake VARIANT. Every row carries 'analyst_entry_point' per Joanna §6. pending_phase_2 and nextgen_only metrics carry additional tags matching their parity_status."
+        data_type: variant
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp when this catalog row was last written / updated by the cube refresh. Populated via SELECT, not column DEFAULT (plan §1.6)."
+        data_type: timestamp_ntz
+      - name: data_through_date
+        description: "For dim_metric_catalog (static snapshot), equals CURRENT_DATE() at refresh time. Enables the same freshness-check pattern consumers use on daily cubes: WHERE data_through_date >= CURRENT_DATE - 1."
+        data_type: date
+      - name: last_loaded_at
+        description: "Timestamp of the most recent refresh of this catalog. Populated via SELECT per plan §1.6."
+        data_type: timestamp_ntz
+      - name: is_backfill_in_progress
+        description: "TRUE when this row was written during a --full-refresh run. FALSE on incremental or normal table refresh. Per plan §1.6 — parse-time Jinja-resolved boolean."
+        data_type: boolean
+
+seeds:
+  - name: metric_catalog_seed
+    description: |
+      CSV seed feeding CORE.METRICS.DIM_METRIC_CATALOG. 20 rows covering the
+      stablecoin transfer family (all / artemis / p2p branches), pending Phase 2
+      supply + fees metrics, and nextgen-only release + deposit volume metrics.
+
+      Column types coerced via seeds.artemis_nextgen.metric_catalog_seed.+column_types
+      in dbt_project.yml; the 'tags' column is a JSON-string representation parsed
+      to ARRAY in the dim_metric_catalog model's SELECT.
+
+      See documentation/plans/2026-04-22-metrics-mart-v1.md §1.5 for the seed
+      specification.

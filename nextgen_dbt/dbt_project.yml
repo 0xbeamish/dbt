@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/coingecko_token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/coingecko_token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds", "models/metrics/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -1215,6 +1215,23 @@ seeds:
       +column_types:
         date: date
         price: float
+
+    # Metric catalog seed — Phase 1.5 analyst-facing discoverability catalog
+    metric_catalog_seed:
+      +database: RAW
+      +schema: METRICS
+      +column_types:
+        metric_name: varchar(80)
+        definition: varchar(4000)
+        canonical_view: varchar(200)
+        canonical_filter: varchar(4000)
+        canonical_group_by: varchar(2000)
+        owning_cube: varchar(200)
+        shape: varchar(40)
+        parity_status: varchar(40)
+        legacy_source: varchar(400)
+        last_changed_at: timestamp_ntz
+        tags: varchar(1000)
 
     # Other seeds
     ethereum_builder_tags:
