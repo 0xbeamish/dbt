@@ -38,7 +38,7 @@ models:
         tests:
           - not_null
       - name: canonical_filter
-        description: "WHERE clause to compute the metric from canonical_view. SQL predicate text; consumers paste-inline."
+        description: "WHERE clause to compute the metric from canonical_view. SQL predicate text; consumers paste-inline. NULL means no per-metric filter required beyond the canonical_view's native filter (e.g., the fees cube is pre-filtered to stablecoin-containing transactions at build time, so per-metric rows need no additional filter)."
         data_type: varchar
       - name: canonical_group_by
         description: "Grain tuple expressible from canonical_view. Comma-separated column list for GROUP BY."
@@ -71,18 +71,9 @@ models:
         data_type: variant
         tests:
           - not_null
-      - name: computed_at
-        description: "Timestamp when this catalog row was last written / updated by the cube refresh. Populated via SELECT, not column DEFAULT (plan §1.6)."
-        data_type: timestamp_ntz
       - name: data_through_date
         description: "For dim_metric_catalog (static snapshot), equals CURRENT_DATE() at refresh time. Enables the same freshness-check pattern consumers use on daily cubes: WHERE data_through_date >= CURRENT_DATE - 1."
         data_type: date
-      - name: last_loaded_at
-        description: "Timestamp of the most recent refresh of this catalog. Populated via SELECT per plan §1.6."
-        data_type: timestamp_ntz
-      - name: is_backfill_in_progress
-        description: "TRUE when this row was written during a --full-refresh run. FALSE on incremental or normal table refresh. Per plan §1.6 — parse-time Jinja-resolved boolean."
-        data_type: boolean
 
 seeds:
   - name: metric_catalog_seed
