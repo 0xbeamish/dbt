@@ -22,10 +22,11 @@
 -- in the historical partition.
 --
 -- Why this model exists:
--- fact_evm_native_transfers is capability-driven — chains with has_traces_enabled=true pull
--- from fact_evm_traces as the canonical native-transfer source. Ethereum's genesis block has
--- no real trace rows anywhere (Flipside's raw traces start at block 46147). Synthesizing them
--- here keeps the downstream core/evm model free of per-chain special cases.
+-- fact_evm_native_transfers is capability-driven — chains with 'traces' in their
+-- evm_chains_config().enabled_facts pull from fact_evm_traces as the canonical native-transfer
+-- source. Ethereum's genesis block has no real trace rows anywhere (Flipside's raw traces start
+-- at block 46147). Synthesizing them here keeps the downstream core/evm model free of per-chain
+-- special cases.
 --
 -- Schema alignment:
 -- bronze_ethereum_traces and bronze_ethereum_genesis_traces both output the same 38-column

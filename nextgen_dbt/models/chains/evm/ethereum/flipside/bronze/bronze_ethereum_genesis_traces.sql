@@ -20,11 +20,11 @@
 -- unified fact_evm_traces layer sees genesis as just another historical trace.
 --
 -- Why synthesize traces for a one-time event? fact_evm_native_transfers is capability-driven:
--- chains with has_traces_enabled=true consume fact_evm_traces as their canonical native-transfer
--- source. Without this model, block 0 (genesis) would disappear from native-transfer output for
--- Ethereum — Flipside's ez_native_transfers starts at block 46147, and genesis has no real
--- trace rows anywhere. This layer generates trace-shaped rows from the genesis Parquet so
--- downstream code stays uniform (no per-chain genesis branch).
+-- chains with 'traces' in their evm_chains_config().enabled_facts consume fact_evm_traces as
+-- their canonical native-transfer source. Without this model, block 0 (genesis) would disappear
+-- from native-transfer output for Ethereum — Flipside's ez_native_transfers starts at block
+-- 46147, and genesis has no real trace rows anywhere. This layer generates trace-shaped rows
+-- from the genesis Parquet so downstream code stays uniform (no per-chain genesis branch).
 --
 -- Synthesis rules (deterministic, immutable):
 --   type='CALL', trace_index=0, tx_succeeded=true, trace_succeeded=true

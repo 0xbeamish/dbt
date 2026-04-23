@@ -63,8 +63,8 @@ select
     -- Gas-fee flag: semantics are chain-agnostic (every successful tx pays gas).
     -- "Is this tx a native transfer?" is NOT computed here — that's a consumer concern,
     -- because the canonical native-transfer source varies per chain (traces for trace-enabled
-    -- chains, tx.value for the rest). fact_evm_native_transfers joins gold_chains_metadata
-    -- and gates on has_traces_enabled to pick the right source without per-chain branches.
+    -- chains, tx.value for the rest). fact_evm_native_transfers picks the right source per
+    -- chain by reading evm_chains_config().enabled_facts at parse time.
     {# TODO(P2-4): Tron uses Energy/Bandwidth instead of gas — gas_used and gas_price are NULL
        for all Tron transactions, so this expression is always FALSE for Tron. When Tron is
        enabled in the unified layer, update to: COALESCE(gas_used > 0 AND gas_price IS NOT NULL, tx_fee > 0) #}
