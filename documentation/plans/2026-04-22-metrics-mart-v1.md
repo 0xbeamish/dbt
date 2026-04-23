@@ -558,7 +558,13 @@ tags                 ARRAY
 
 **Owner:** Peter. Rolled into PRs 1.1 + 1.2 + 1.3 (not a separate PR unless stragglers appear).
 
-Every mart model adds four columns, populated via the model SELECT clause (NOT via Snowflake column `DEFAULT <expr>` — dbt MERGE always provides all columns from staging, so `DEFAULT` never fires):
+**Scope — cube tables only.** This freshness contract applies to ALL Phase 1 / 1.9 / 1.10 / Phase 2 CUBE tables (materialized=incremental with transformation state). It explicitly EXCLUDES:
+- `dim_metric_catalog` (discoverability lookup, materialized=table, no per-row transformation state — `last_changed_at` is the only signal-bearing temporal column; `computed_at` / `last_loaded_at` / `is_backfill_in_progress` would be redundant or always-false noise).
+- Future seed-backed static tables in the metrics family that follow the same shape.
+
+Per Chris 2026-04-23 post-PR-#3922-merge: transformation-state columns belong on transformed artifacts, not on discoverability lookups.
+
+Every mart CUBE model adds four columns, populated via the model SELECT clause (NOT via Snowflake column `DEFAULT <expr>` — dbt MERGE always provides all columns from staging, so `DEFAULT` never fires):
 - `computed_at TIMESTAMP_NTZ` — populated as `current_timestamp::timestamp_ntz as computed_at` in the model SELECT. When this row was written/updated.
 - `data_through_date DATE` — populated as `block_date as data_through_date` (at daily grain this equals the grain's `block_date`; diverges during multi-day backfill). The max block_date whose data is reflected in this row.
 - `last_loaded_at TIMESTAMP_NTZ` — populated as `current_timestamp::timestamp_ntz as last_loaded_at` in the SELECT. Last mart run timestamp captured at write time.
@@ -581,7 +587,7 @@ Every mart model adds four columns, populated via the model SELECT clause (NOT v
 
 **Consumer impact:** analysts can `WHERE data_through_date >= CURRENT_DATE - 1` to guarantee 24h freshness without a dbt source freshness alert.
 
-**Acceptance criterion:** all Phase 1 mart tables (7 daily cubes + 12 rollup cubes + 1 entity cube + dim_metric_catalog = 21 tables) expose the four freshness columns; contract-enforced via schema.yml.
+**Acceptance criterion:** all Phase 1 CUBE TABLES (7 daily cubes + 12 rollup cubes + 1 entity cube = 20 cube tables; `dim_metric_catalog` is explicitly excluded per §Scope above) expose the four freshness columns; contract-enforced via schema.yml.
 
 ### 1.7 Parity test expansion (26 chains × 3 branches)
 

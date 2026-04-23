@@ -23,7 +23,7 @@ select
     parity_status,
     legacy_source,
     last_changed_at,
-    parse_json(tags) as tags,  -- PARSE_JSON returns VARIANT natively; array access (tags[0], array_size(tags)) works on VARIANT-wrapped arrays
+    parse_json(tags) as tags,  -- Snowflake CSV seeds store arrays as strings; parse_json recovers VARIANT.
     current_date() as data_through_date
 
 from {{ ref('metric_catalog_seed') }}
