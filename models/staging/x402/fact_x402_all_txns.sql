@@ -174,7 +174,7 @@ SELECT
         , t.token_address
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
-        , COALESCE(t.category, 'Other') AS category
+        , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -314,7 +314,7 @@ SELECT
         , t.token_address
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
-        , COALESCE(t.category, 'Other') AS category
+        , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -457,7 +457,7 @@ SELECT
         , t.token_address
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
-        , COALESCE(t.category, 'Other') AS category
+        , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -597,7 +597,7 @@ SELECT
         , t.token_address
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
-        , COALESCE(t.category, 'Other') AS category
+        , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -736,7 +736,7 @@ SELECT
         , t.token_address
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
-        , COALESCE(t.category, 'Other') AS category
+        , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -875,7 +875,7 @@ SELECT
         , t.token_address
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
-        , COALESCE(t.category, 'Other') AS category
+        , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -1014,7 +1014,7 @@ SELECT
         , t.token_address
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
-        , COALESCE(t.category, 'Other') AS category
+        , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
         , t.server_url
         , t.full_server_url
         , t.amount_usd
