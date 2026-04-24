@@ -35,20 +35,14 @@
       3. LEFT JOIN `bronze_coingecko_daily_attributes_rollup` (within-day
          attribute rollup — already one row per (token, day)).
       4. Overrides UNIONed as curated pre-feed prices (e.g. Ethereum 2015-07-29).
-      5. Per-attribute across-day rules (Chris-ratified buckets):
-
-         RATCHETING / PERSISTENCE — forward-fill via LAST_VALUE IGNORE NULLS:
-           ath_usd, ath_observed_at, atl_usd, atl_observed_at
-           (yesterday's ATH is still true today unless a new observation
-           updates it — forward-fill IS the native semantic).
-
-         POINT-IN-TIME — NULL where CoinGecko didn't report the measure
-         on that (token, price_date); no forward-fill:
-           fully_diluted_valuation_usd, total_supply, market_cap_rank,
+      5. All attribute columns are POINT-IN-TIME: whatever CoinGecko reported
+         on that (token, price_date), NULL otherwise. No forward-fill. A
+         consumer who wants a ratcheting ATH/ATL view can compute it in the
+         query layer with a single LAST_VALUE IGNORE NULLS window.
+           Attributes: total_supply, market_cap_rank, fully_diluted_valuation_usd,
+           ath_usd, ath_observed_at, atl_usd, atl_observed_at,
            price_change_24h_usd, price_change_24h_ratio, high_24h_usd,
-           low_24h_usd
-           (FDV is price-derivative; total_supply changes cadence per token;
-           rank + 24h fields are moment-in-time by definition.)
+           low_24h_usd.
 
     Hashes:
       - `price_feed_hash` passed through from bronze price — used by bridge.
@@ -57,16 +51,10 @@
         15 measure columns POST-rules. Exposed via Gold.
 
     Terminal filter + gap days: `source_system = 'gap_fill'` exists only in the
-    intermediate `joined` / `forward_filled` CTEs — the final output filters
-    `WHERE price_usd IS NOT NULL`, so no gap_fill rows ever materialize in the
-    silver table. Legacy-parity shape (~11.6M rows matching
+    intermediate `joined` CTE — the final output filters `WHERE price_usd IS
+    NOT NULL`, so no gap_fill rows ever materialize in the silver table.
+    Legacy-parity shape (~11.6M rows matching
     `fact_coingecko_token_date_adjusted_gold`).
-
-    Incremental forward-fill caveat: on incremental runs, forward-fill is
-    scoped to the lookback window. To keep the seed correct, the last
-    non-null ATH/ATL per token is pulled from existing silver as a seed
-    (coalesced into the forward-filled output). Full-refresh computes
-    forward-fill over the complete history natively.
 #}
 
 with bronze_price as (
@@ -180,10 +168,10 @@ joined as (
         ar.total_supply,
         ar.market_cap_rank,
         ar.fully_diluted_valuation_usd,
-        ar.ath_usd                                     as raw_ath_usd,
-        ar.ath_observed_at                             as raw_ath_observed_at,
-        ar.atl_usd                                     as raw_atl_usd,
-        ar.atl_observed_at                             as raw_atl_observed_at,
+        ar.ath_usd,
+        ar.ath_observed_at,
+        ar.atl_usd,
+        ar.atl_observed_at,
         ar.price_change_24h_usd,
         ar.price_change_24h_ratio,
         ar.high_24h_usd,
@@ -214,72 +202,6 @@ joined as (
     left join override_rows o
         on s.coingecko_token_id = o.coingecko_token_id
         and s.price_date         = o.price_date
-),
-
-{% if is_incremental() %}
-{#
-    Seed forward-fill with the last known non-null ATH/ATL per token from the
-    pre-window silver history. Without this seed, tokens whose lookback window
-    contains no new ATH observation would forward-fill to NULL and regress.
-#}
-last_known_per_token as (
-    select
-        coingecko_token_id,
-        ath_usd         as last_known_ath_usd,
-        ath_observed_at as last_known_ath_observed_at,
-        atl_usd         as last_known_atl_usd,
-        atl_observed_at as last_known_atl_observed_at
-    from (
-        select
-            *,
-            row_number() over (
-                partition by coingecko_token_id
-                order by price_date desc
-            ) as rn
-        from {{ this }}
-        where price_date < dateadd(day, -{{ lookback_days }}, sysdate()::date)
-          and (ath_usd is not null or atl_usd is not null)
-    )
-    where rn = 1
-),
-{% endif %}
-
-forward_filled as (
-    select
-        j.coingecko_token_id,
-        j.price_date,
-        j.price_usd,
-        j.market_cap_usd,
-        j.total_volume_usd,
-        j.circulating_supply,
-        j.total_supply,
-        j.market_cap_rank,
-        j.fully_diluted_valuation_usd,
-        {# Ratcheting: forward-fill within the CTE; COALESCE with the pre-window seed on incremental runs. On full-refresh the seed CTE doesn't exist, so the outer coalesce is skipped — single-arg coalesce is a SQL error. #}
-        {% set ath_usd_window %}last_value(j.raw_ath_usd ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
-        {% set ath_observed_window %}last_value(j.raw_ath_observed_at ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
-        {% set atl_usd_window %}last_value(j.raw_atl_usd ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
-        {% set atl_observed_window %}last_value(j.raw_atl_observed_at ignore nulls) over (partition by j.coingecko_token_id order by j.price_date rows between unbounded preceding and current row){% endset %}
-        {% if is_incremental() %}coalesce({{ ath_usd_window }}, lk.last_known_ath_usd){% else %}{{ ath_usd_window }}{% endif %}                                                as ath_usd,
-        {% if is_incremental() %}coalesce({{ ath_observed_window }}, lk.last_known_ath_observed_at){% else %}{{ ath_observed_window }}{% endif %}                                                as ath_observed_at,
-        {% if is_incremental() %}coalesce({{ atl_usd_window }}, lk.last_known_atl_usd){% else %}{{ atl_usd_window }}{% endif %}                                                as atl_usd,
-        {% if is_incremental() %}coalesce({{ atl_observed_window }}, lk.last_known_atl_observed_at){% else %}{{ atl_observed_window }}{% endif %}                                                as atl_observed_at,
-        {# Point-in-time: pass through as-is. NULL on gap days is correct. #}
-        j.price_change_24h_usd,
-        j.price_change_24h_ratio,
-        j.high_24h_usd,
-        j.low_24h_usd,
-        j.price_feed_hash,
-        j.rollup_hash,
-        j.extraction_at,
-        j.coingecko_observed_at,
-        j.source_system,
-        j.source_table
-    from joined j
-    {% if is_incremental() %}
-    left join last_known_per_token lk
-        on j.coingecko_token_id = lk.coingecko_token_id
-    {% endif %}
 )
 
 select
@@ -325,7 +247,7 @@ select
     extraction_at,
     current_timestamp::timestamp_ntz                     as row_created_at,
     current_timestamp::timestamp_ntz                     as row_updated_at
-from forward_filled
+from joined
 {#
     Legacy-parity filter (Chris-ratified shape b): drop any within-window row
     whose price never landed. The per-token bounded spine already eliminates

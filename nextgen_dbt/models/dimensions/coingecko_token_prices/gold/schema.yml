@@ -207,16 +207,16 @@ models:
         description: "CoinGecko's reported fully-diluted valuation for the day (FLOAT USD). NULL when CoinGecko didn't report FDV on that (token, price_date). Point-in-time semantic — not forward-filled. FDV is price-derivative (price × max_supply) and inherits price's point-in-time nature, so forward-fill would bake in stale pricing."
         data_type: float
       - name: ath_usd
-        description: "All-time-high USD price as observed by CoinGecko. RATCHETING — forward-filled via LAST_VALUE IGNORE NULLS over (coingecko_token_id, price_date); yesterday's ATH remains true today unless a new observation updates it. The SCD2 dim `gold_coingecko_token_extremes` captures the when-ATH-changed history; this column captures the ATH-as-of-each-day snapshot."
+        description: "All-time-high USD price as reported by CoinGecko on that (token, price_date). Point-in-time semantic — NULL when CoinGecko didn't report it on that date; no forward-fill. Consumers who want a ratcheting view can apply `LAST_VALUE(ath_usd) IGNORE NULLS` at query time."
         data_type: float
       - name: ath_observed_at
-        description: "Timestamp CoinGecko reports for the ATH observation (TIMESTAMP_NTZ). Ratcheting — forward-filled alongside ath_usd."
+        description: "Timestamp CoinGecko reports for the ATH observation (TIMESTAMP_NTZ). Point-in-time alongside ath_usd."
         data_type: timestamp_ntz
       - name: atl_usd
-        description: "All-time-low USD price as observed by CoinGecko. RATCHETING — forward-filled via LAST_VALUE IGNORE NULLS alongside ath_usd."
+        description: "All-time-low USD price as reported by CoinGecko on that (token, price_date). Point-in-time semantic — NULL when CoinGecko didn't report it on that date; no forward-fill."
         data_type: float
       - name: atl_observed_at
-        description: "Timestamp CoinGecko reports for the ATL observation (TIMESTAMP_NTZ). Ratcheting — forward-filled alongside atl_usd."
+        description: "Timestamp CoinGecko reports for the ATL observation (TIMESTAMP_NTZ). Point-in-time alongside atl_usd."
         data_type: timestamp_ntz
       - name: price_change_24h_usd
         description: "Absolute USD price change over the trailing 24 hours (FLOAT). NULL when CoinGecko didn't report price_change_24h on that (token, price_date). Point-in-time semantic — not forward-filled."
