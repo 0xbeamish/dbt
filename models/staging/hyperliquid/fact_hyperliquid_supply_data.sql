@@ -7,6 +7,14 @@
 
 -- Important Note: We only start indexing from '2025-06-16', hence data before '2025-06-16' is backfilled.
 
+-- Foundation wallet methodology (cutover 2026-04-25):
+-- From 2026-04-25 onward, foundation_owned is sourced from live spot +
+-- delegated balances via fact_hyperliquid_foundation_balances
+-- (Hyperliquid /info: spotClearinghouseState + delegatorSummary).
+-- Dates prior fall back to genesis.userBalances snapshots, which miss
+-- accrued staking rewards and HIP-2 drawdowns (off by ~60-200K HYPE).
+-- COALESCE(live, genesis) in the foundation_owned CTE handles the cutover.
+
 with hyperliquid_genesis as (
     select
         date(extraction_date) as date
@@ -55,7 +63,10 @@ with hyperliquid_genesis as (
     group by date(extraction_date)
 )
 
-, foundation_owned as (
+, foundation_owned_genesis as (
+    -- Fallback: genesis allocations. Used only for dates before the live
+    -- balances extractor began landing. Undercounts staking rewards and
+    -- misses HIP-2 drawdowns.
     select
         date
         , sum(balance) as foundation_owned
@@ -74,6 +85,29 @@ with hyperliquid_genesis as (
         group by 1, 2
     ) tmp
     group by date
+)
+
+, foundation_owned_live as (
+    select
+        date
+        , sum(total_hype) as foundation_owned
+    from {{ ref('fact_hyperliquid_foundation_balances') }}
+    where address in (
+        '0xd57ecca444a9acb7208d286be439de12dd09de5d',
+        '0xa20fcfa0507fe762011962cc581b95bbbc3bbdba',
+        '0xffffffffffffffffffffffffffffffffffffffff'
+    )
+    group by date
+)
+
+, foundation_owned as (
+    -- Prefer live spot + delegated balances; fall back to genesis when
+    -- the live extractor has no row for a given date.
+    select
+        coalesce(live.date, genesis.date) as date
+        , coalesce(live.foundation_owned, genesis.foundation_owned) as foundation_owned
+    from foundation_owned_live live
+    full outer join foundation_owned_genesis genesis using (date)
 )
 
 , assistance_fund as (

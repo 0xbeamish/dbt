@@ -21,3 +21,25 @@ models:
   - not_null:
       column_name: date
       severity: error
+- name: fact_hyperliquid_foundation_balances
+  description: "Daily live HYPE holdings (spot + delegated stake) for protocol-owned wallets excluded from outstanding supply. Sourced from Hyperliquid /info endpoints (spotClearinghouseState + delegatorSummary). From 2026-04-25 onward this is the source of truth for foundation wallet balances; earlier dates fall back to the genesis.userBalances snapshot inside fact_hyperliquid_supply_data."
+  columns:
+  - name: date
+    description: "Snapshot date (UTC) of the balance read"
+  - name: address
+    description: "Wallet address (lowercased)"
+  - name: label
+    description: "Human-readable label: 'Hyper Foundation', 'Community Grants', or 'HIP-2'"
+  - name: spot_hype
+    description: "HYPE held in spot balance"
+  - name: staked_hype
+    description: "HYPE delegated (+ undelegated + pending withdrawals) to validators"
+  - name: total_hype
+    description: "spot_hype + staked_hype"
+  tests:
+  - not_null:
+      column_name: date
+      severity: error
+  - not_null:
+      column_name: address
+      severity: error
