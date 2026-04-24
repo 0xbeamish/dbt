@@ -111,6 +111,10 @@ with_currency as (
             else null
         end as derivation_class
     from with_fiscal
+    qualify row_number() over (
+        partition by cik, concept, period, statement_type, currency, fiscal_year_end
+        order by _parsed_at desc
+    ) = 1
 ),
 
 {# -- Period date lookup from XBRL data.
