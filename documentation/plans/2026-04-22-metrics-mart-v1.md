@@ -17,6 +17,8 @@ Downstream of `vw_evm_token_transfers_labeled` / `vw_evm_address_balances_labele
 
 **Consumer impact at v1 ship: ZERO.** v1 ships in parallel with the legacy `AGG_DAILY_STABLECOIN_BREAKDOWN_*` family and 122 protocol `EZ_*_METRICS` tables. There is no backwards-compat aliasing in scope (per Q4 ratification) AND no legacy decommission in scope. Cutover is a separate post-v1 initiative requiring (a) Chris countersign on the §1.7 cutover-gate snapshot, (b) downstream migration plan for the 167 models coupled to `AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS_SILVER`, (c) data-svc adapter cutover for the 122 EZ_* protocol tables. None of these are in v1 scope. Andrew's bi-weeklies, Tether-team support queries, and the customer datashare path all keep working unchanged.
 
+**Known v1 gaps — what's explicitly NOT covered.** See §Known v1 gaps at the bottom of this doc for the full enumeration (receiver-grain address metrics, balances at address grain, AS-OF labels, sybil-filtered DAA, application-grain supply, chain-level DAA, per-token fees, non-EVM, customer datashare path, etc.) with workarounds and phase-dependency where applicable. Consumers reading this plan should treat v1 as stablecoin-family transfer + supply + fees cubes — not a comprehensive metrics surface.
+
 ## Background + north star
 
 See `/Users/artemis/farm-artemis-data/lumbergh/planning/2026-04-22-metrics-mart-synthesis.md` for the full synthesis. Short version:
@@ -1635,6 +1637,8 @@ v1 ships with explicit coverage holes. Flagging here so customer-facing decks do
 10. **Three overlapping transfer-type columns on the labeled view** (`transfer_category`, `transfer_classification`, `labeled_transfer_type`). Metric filters use `labeled_transfer_type`; legacy parity tests use `transfer_category`. Disambiguation is Phase 2.4 docs work (Bolton N1).
 11. **Per-token fee attribution.** `agg_daily_token_fees` is chain-grain only. "What did USDT-on-Ethereum cost in gas?" requires a new cube with attribution policy (Joanna N4).
 12. **Customer datashare path.** Legacy `AGG_DAILY_STABLECOIN_BREAKDOWN_SYMBOL_CHAIN` is exposed via `ART_SHARE` to Tether-team + Cumberland. v1 doesn't extend the share to new cubes; cutover plan must address (Joanna N5).
+13. **Receiver-grain (per-address) transfer metrics.** Surfaced by PR 1.2 (`agg_daily_token_address_metrics`): the cube is sender-grain-only by design (per plan §1.2 — receiver-side stats would roughly double row count). Questions like "top 20 USDC recipients this week" are not answerable from this cube alone. Workaround: thick-slice aggregation on `vw_evm_token_transfers_labeled` grouped by `to_address`. No inverse receiver-grain cube is in scope for v1; Phase 2+ candidate if demand surfaces.
+14. **Balances / holdings at address grain.** Surfaced by PR 1.2: zero balance data in any Phase 1 cube. "Top 100 USDC holders today" = thick-slice on `vw_evm_address_balances_labeled` until a dedicated balance cube lands. Tied to #6 (application-grain supply) — both resolve when supply is cubed post-v1.
 
 ---
 
