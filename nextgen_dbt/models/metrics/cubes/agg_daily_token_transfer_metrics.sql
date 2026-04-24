@@ -8,9 +8,9 @@
    When gold_protocol_contracts classifies a contract as stablecoin after the last
    successful run (SCD2 effective_start_ts > synced_through_ts), the v1 cheat filter
    (WHERE token_asset_class='stablecoin') picks it up via the labeled view join, but the
-   MERGE on metric_hash can only reach rows inside the lookback window. The bridge temp
-   table extends BOTH the CTE filter (widens staging) and the MERGE predicate (widens
-   MATCH scope) so historical dates for newly-in-scope contracts get surgically rewritten
+   DELETE predicate on metric_hash can only reach rows inside the lookback window. The bridge
+   temp table extends BOTH the CTE filter (widens staging) and the DELETE predicate (widens
+   replacement scope) so historical dates for newly-in-scope contracts get surgically rewritten
    instead of duplicated.
 
    Plan §1.4 + reference pattern: nextgen_dbt/models/core/evm/fact_evm_token_transfers.sql

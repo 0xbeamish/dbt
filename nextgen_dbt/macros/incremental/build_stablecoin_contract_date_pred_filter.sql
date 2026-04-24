@@ -77,6 +77,16 @@
              OR dbt_internal_dest.contract_address IN
                 (SELECT contract_address FROM _sc_detected_contracts))
 
+        Mode C chain-scope caveat (Porter N3, PR #3942): SQL precedence parses Mode C's
+        bridge OR as ((date_range AND chain_filter) OR bridge), so the bridge OR is NOT
+        chain-scoped. Bridge contracts get deleted and re-inserted on ALL chains, not just
+        the Mode C chain shard. Re-insert is safe (the CTE filter + labeled view cover all
+        chains), but the DELETE scope is wider than an operator expects in a chain-scoped
+        Mode C backfill. Rare enough that parenthesizing to force (date_range AND chain_filter)
+        AND (date_range OR bridge) would be over-engineering — Mode C + detection-enabled
+        runs are an unusual combination. Documented so a future Mode C operator isn't
+        surprised by bridge-wide DELETE activity.
+
         Example Output (full-refresh): 1=1
     -#}
 

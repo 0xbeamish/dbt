@@ -90,3 +90,12 @@ select 'stablecoin_contracts' as dimension_name, '{{ chain.name }}_stablecoin_ad
 union all
 select 'stablecoin_contracts' as dimension_name, 'token_transfer_metrics' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
+
+{#- Metrics-mart Phase 1.2 — token_address_metrics consumer rows for stablecoin_contracts.
+    Sibling watermark to token_transfer_metrics; advances independently so enabling detection
+    on one cube doesn't force the other's backfill. Same EVM-active-chains generation + dim-level
+    semantics (processed_chains=[] in the post-hook). -#}
+{%- for chain in active_chains %}
+union all
+select 'stablecoin_contracts' as dimension_name, 'token_address_metrics' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}

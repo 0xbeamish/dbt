@@ -314,13 +314,18 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
 
 ### 1.2 Address-grain stablecoin mart
 
+**Status:** implemented in PR 1.2. Inherits the Phase 1.4 detection bridge pattern from PR #3942.
+
 **Owner:** Peter (dbt modeling). **Joanna consulted** on consumer access patterns (cohort, churn, whale tracking).
 
 **Files created:**
 - `nextgen_dbt/models/metrics/cubes/agg_daily_token_address_metrics.sql`
 - Entry in `nextgen_dbt/models/metrics/cubes/schema.yml` (with explicit `data_type:` per column matching the §1.1 spec, plus `from_address: varchar`).
+- Per-chain watermarks appended to `nextgen_dbt/models/registries/int_metadata_recency.sql` under `(dimension_name='stablecoin_contracts', consumer_model='token_address_metrics')` — sibling to the §1.4 token_transfer_metrics rows.
 
 **COMPANION PR — `gokustats-back-end`:** `allow_full_refresh_token_address_metrics` Dagster wiring (same pattern as §1.1's companion).
+
+**Strategy amendment (matches §1.1 as amended by PR #3942):** ships with `incremental_strategy='delete+insert'` + `build_stablecoin_contract_date_pred_filter` rather than the original plan's `merge` + `build_date_pred_filter`. Required for bridge compatibility — `merge`'s `CREATE OR REPLACE TEMPORARY VIEW <target_schema>.<target>__dbt_tmp` staging resolves unqualified bridge refs against the target schema, not the session schema where the bridge temp table lives; `delete+insert`'s `CREATE OR REPLACE TEMPORARY TABLE` resolves at execution time against the session schema. Semantic unchanged: both strategies delete-by-unique-key-match + insert under `unique_key=metric_hash`.
 
 **Config:**
 ```python
@@ -328,11 +333,28 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
     alias="daily_token_address_metrics",
     materialized="incremental",
     unique_key="metric_hash",
-    incremental_strategy="merge",
-    incremental_predicates=[build_date_pred_filter(get_lookback_days(), 'block_date')],
+    incremental_strategy="delete+insert",
+    incremental_predicates=[
+        build_stablecoin_contract_date_pred_filter(
+            lookback_days,
+            '_sc_detected_contracts',
+            chains=backfill_chains,
+            start_date=backfill_start_date,
+            end_date=backfill_end_date
+        )
+    ],
     cluster_by=["block_date", "artemis_chain_id", "from_address"],
-    snowflake_warehouse=warehouse_size,
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    post_hook=[
+        update_metadata_recency(
+            'stablecoin_contracts',
+            'token_address_metrics',
+            'GOLD.PROTOCOLS_METADATA.protocol_contracts',
+            processed_chains=[],
+            enable_var='enable_stablecoin_detection'
+        )
+    ],
+    snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_address_metrics", false),
     on_schema_change="append_new_columns",
     database="CORE", schema="METRICS", group="metrics",
@@ -350,7 +372,7 @@ Note `token_symbol` is NOT in the grain (Bolton I6, same rationale as §1.1). `t
 
 **V1 cheat filter (same as §1.1):** build-time SQL applies `WHERE token_asset_class = 'stablecoin'` to the labeled view read. Remove in Phase 3+; detection bridge handles retroactive backfill.
 
-**`metric_hash` formula:** same convention as §1.1 — `md5(concat_ws('|', coalesce(to_char(block_date,'YYYY-MM-DD'),''), coalesce(artemis_chain_id,''), coalesce(lower(from_address),''), coalesce(lower(contract_address),''), coalesce(labeled_transfer_type,'')))`. Freshness columns (`computed_at`, `data_through_date`, `last_loaded_at`, `is_backfill_in_progress`) populated via SELECT clause per §1.1.
+**`metric_hash` formula:** same convention as §1.1 — `md5(concat_ws('|', coalesce(to_char(block_date,'YYYY-MM-DD'),''), coalesce(artemis_chain_id,''), coalesce(lower(from_address),''), coalesce(lower(contract_address),''), coalesce(token_asset_class,''), coalesce(labeled_transfer_type,'')))`. Includes `token_asset_class` to match §1.1's precedent (the grain carries it; a non-hashed dim column would risk hash collisions post-cheat-filter-drop). Freshness columns (`computed_at`, `data_through_date`, `last_loaded_at`, `is_backfill_in_progress`) populated via SELECT clause per §1.1.
 
 **Metric columns (one-sided, sender-only):**
 - `transfer_volume_usd/native`
@@ -460,7 +482,7 @@ All five follow the same config-block shape as `agg_daily_token_metrics_chain_to
 
 ### 1.4 Detection bridge for asset_class reclassification
 
-**Status:** implemented for `agg_daily_token_transfer_metrics` in PR 1.4 (see PR list at top). `agg_daily_token_address_metrics` inherits the same pattern when its PR (1.2) lands.
+**Status:** implemented for `agg_daily_token_transfer_metrics` in PR 1.4 (see PR list at top) and for `agg_daily_token_address_metrics` in PR 1.2 (sibling watermark `consumer_model='token_address_metrics'`).
 
 **Owner:** Peter (dbt). **Porter reviews** pattern + execute-block correctness. **Samir reviews** registry mechanics + Dagster companion.
 
@@ -977,7 +999,7 @@ ALL must be TRUE:
 - [ ] **13 rollup cubes shipped + enabled (Phase 1.9 + 1.10 complete)**: 12 `agg_{weekly,monthly}_token_{transfer_metrics,metrics_*}` time-rollup siblings for each non-address daily cube (§1.9) + 1 `agg_daily_token_metrics_by_entity` spatial-rollup cube (§1.10, source for §2.5 generator). Bolton rollup-SQL discipline (additive SUM, distinct-count fresh) validated on each; rollup-discipline invariant test green.
 - [ ] `dim_metric_catalog` live with 18 seed rows.
 - [ ] Freshness columns present on every mart, contract-enforced.
-- [x] Detection bridge live on `agg_daily_token_transfer_metrics` (§1.4; PR 1.4 merged). `agg_daily_token_address_metrics` inherits the pattern when PR 1.2 lands. Bridge-coverage test (`test_asset_class_reclassification_bridge_coverage`) ships at severity=error; flips from "green with zero recently-classified contracts" to "exercised coverage" once the first prod reclassification lands after PR #3932.
+- [x] Detection bridge live on `agg_daily_token_transfer_metrics` (§1.4; PR 1.4 merged) + `agg_daily_token_address_metrics` (§1.2; PR 1.2). Sibling watermarks `consumer_model='token_transfer_metrics'` and `consumer_model='token_address_metrics'` advance independently. Bridge-coverage test (`test_asset_class_reclassification_bridge_coverage`) covers the §1.1 cube at severity=error; flips from "green with zero recently-classified contracts" to "exercised coverage" once the first prod reclassification lands after PR #3932.
 - [ ] 26-chain × 3-branch parity tests in place at `severity='warn'`; ≥20 chains green.
 - [ ] Weekly Dagster parity run scheduled + producing Slack summary for ≥2 consecutive weeks.
 - [ ] 7-day lookback incremental on LARGE measured at <90s for every daily cube; rollup cubes measured at <60s on LARGE.

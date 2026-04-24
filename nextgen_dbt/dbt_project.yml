@@ -1206,6 +1206,11 @@ vars:
   # Pair with --full-refresh to actually drop+rebuild; otherwise the protect_from_full_refresh
   # tag + this var together fall back to a normal incremental even when --full-refresh is passed.
   allow_full_refresh_token_transfer_metrics: false
+  # Metrics-mart Phase 1.2: full-refresh gate for agg_daily_token_address_metrics.
+  # Largest Phase 1 cube by row count (10–30B rows / 2–6 TB over 5 years on stablecoin subset);
+  # full-refresh estimated ~15–25 credits on 2XL. Flag Slydell for empirical validation before
+  # the first FR run.
+  allow_full_refresh_token_address_metrics: false
 
   # Metrics-mart Phase 1.0 backfill controls (consumed by build_chain_date_range_pred_filter).
   # Defaults: all three none/[] → Mode A lookback passthrough. Set start/end to invoke Mode C
