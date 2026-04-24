@@ -1032,11 +1032,18 @@ models:
     metrics:
       +group: metrics
       +tags: ["production", "metrics"]
-      stablecoins:
-        +enabled: false
+      # Per Chris 2026-04-23 end-state structure:
+      # cubes/ — agnostic token_* cubes (incremental materialization)
+      # breakdowns/ — consumer-facing slice views (view materialization)
+      # <asset_class>/ — asset-class-specific semantic docs (stablecoin/, future governance/, rwa/)
+      cubes:
         +database: CORE
         +schema: METRICS
         +materialized: incremental
+      breakdowns:
+        +database: CORE
+        +schema: METRICS
+        +materialized: view
       p2p:
         +database: CORE
         +schema: METRICS
@@ -1195,6 +1202,18 @@ vars:
   allow_full_refresh_solana_native_transfers: false
   allow_full_refresh_solana_transactions: false
   allow_full_refresh_solana_blocks: false
+  # Metrics-mart Phase 1.1: full-refresh gate for agg_daily_token_transfer_metrics.
+  # Pair with --full-refresh to actually drop+rebuild; otherwise the protect_from_full_refresh
+  # tag + this var together fall back to a normal incremental even when --full-refresh is passed.
+  allow_full_refresh_token_transfer_metrics: false
+
+  # Metrics-mart Phase 1.0 backfill controls (consumed by build_chain_date_range_pred_filter).
+  # Defaults: all three none/[] → Mode A lookback passthrough. Set start/end to invoke Mode C
+  # bounded absolute-range backfill; set backfill_chains for partition-pruning chain shard.
+  # Example: --vars '{"backfill_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'
+  backfill_chains: []
+  backfill_start_date: null
+  backfill_end_date: null
 
 
   # Silver incremental lookback buffer (hours) to prevent cross-column watermark race

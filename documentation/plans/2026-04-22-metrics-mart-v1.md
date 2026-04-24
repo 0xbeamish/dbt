@@ -6,10 +6,12 @@ Target repo: Artemis-xyz/dbt → `documentation/plans/2026-04-22-metrics-mart-v1
 
 ## TL;DR
 
-Build the nextgen metrics mart as a **thin mart on fat views** in two cube families, with a **DIRECT-EVERYWHERE** read path (every cube that needs dim-labeled transfer data reads `vw_evm_token_transfers_labeled` directly — single-hop mental model + single-hop detection). A derivation-optimization lane is deferred to a follow-up issue ([#3916](https://github.com/Artemis-xyz/dbt/issues/3916)) so Phase 1 can ship with the cleanest possible architecture + we optimize empirically from observed cost.
+Build the nextgen metrics mart as a **thin mart on fat views** with a **DIRECT-EVERYWHERE** read path (every cube that needs dim-labeled transfer data reads `vw_evm_token_transfers_labeled` directly — single-hop mental model + single-hop detection). A derivation-optimization lane is deferred to a follow-up issue ([#3916](https://github.com/Artemis-xyz/dbt/issues/3916)) so Phase 1 can ship with the cleanest possible architecture + we optimize empirically from observed cost.
 
-- **Asset-class-AGNOSTIC transfer-metrics family** (`agg_daily_token_transfer_metrics`, `_address_metrics`, grain-gap siblings, weekly/monthly rollups, entity-grain cube). Schemas are generic; every cube carries `token_asset_class` as a dim column resolved from `gold_protocol_contracts`. **v1 ships with a cheat filter `WHERE token_asset_class = 'stablecoin'` applied at build time** to scope delivery to the legacy-parity target. Phase 3+ drops the cheat filter to expand asset-class coverage (governance tokens, RWA, yield-bearing, etc.); detection bridges handle retroactive backfill at that time.
-- **Asset-class-SPECIFIC semantic family** (`agg_daily_stablecoin_supply`, `agg_daily_stablecoin_fees`). These encode stablecoin-specific semantics (holder counts keyed on stablecoin-denominated balances, gas fees filtered to stablecoin-transferring txs) and stay scoped for v1. Future asset-class variants (e.g. `agg_daily_governance_supply`) land as their own cubes — not forced into the agnostic family.
+**ONE cube family + semantic layer on top** (per Chris 2026-04-23 agnostic-naming extension — supersedes the prior "two families" framing):
+
+- **Agnostic `token_*` cube family** (`agg_daily_token_transfer_metrics`, `_address_metrics`, grain-gap siblings, weekly/monthly rollups, entity-grain cube, `agg_daily_token_supply`, `agg_daily_token_fees`). Schemas are generic; every cube carries `token_asset_class` as a dim column resolved from `gold_protocol_contracts`. **v1 ships with a cheat filter `WHERE token_asset_class = 'stablecoin'` applied at build time** to scope delivery to the legacy-parity target. Phase 3+ drops the cheat filter to expand asset-class coverage (governance tokens, RWA, yield-bearing, etc.); detection bridges handle retroactive backfill at that time. Supply + fees cubes follow the same cheat-filter + agnostic-schema pattern — stablecoin semantic is carried at the CONSUMER layer (dim_metric_catalog rows like `stablecoin_supply`, `artemis_stablecoin_transfer_volume`), not baked into cube names.
+- **Semantic layer on top** (`dim_metric_catalog` + eventual `semantic_models:` yml). This is where stablecoin-scoped metrics (`stablecoin_supply`, `p2p_stablecoin_supply`, `artemis_stablecoin_transfer_volume`, etc.) get defined with their canonical_view + canonical_filter pointing at the generic cube (or the labeled view for artemis branches per §A1). Asset-class-specific semantics never require a new cube — a new catalog row suffices.
 
 Downstream of `vw_evm_token_transfers_labeled` / `vw_evm_address_balances_labeled` / `vw_evm_transactions_labeled`, replacing ~230 legacy per-chain fact files + 13 macros + 25 breakdown tables for stablecoins. Phase 1 (~7 PRs) ships the agnostic transfer + address-grain + grain-gap cubes + `dim_metric_catalog` + 26-chain × 3-branch parity tests + detection bridge. Phase 1.9/1.10 (rollup tail) ships 12 weekly/monthly rollup siblings + 1 entity-grain cube. Phase 2 (~3 PRs) ships the stablecoin-specific supply + fees cubes after the VW_ADDRESS_BALANCES_LABELED schema fix lands. Phase 3 (AS_OF + sybil + cheat-filter drop) is dependency-gated. Steady-state cost: **~$3,800/yr Phase 1+2 total** (DIRECT-EVERYWHERE: A4 revised + A5 ratified 2026-04-23 11:17 UTC; Slydell EXPLAIN-based measurement 2026-04-22). Chris's explicit tradeoff: "OK with cost starting higher and optimizing later" — derivation-optimization follow-up at [#3916](https://github.com/Artemis-xyz/dbt/issues/3916). Ratified by Chris on the 7-question register (2026-04-22) + A1–A5 architectural locks (2026-04-23); phase sequence locked.
 
@@ -22,7 +24,7 @@ See `/Users/artemis/farm-artemis-data/lumbergh/planning/2026-04-22-metrics-mart-
 - **Thin mart on fat views** is the ratified thesis. `vw_evm_token_transfers_labeled` already carries `labeled_transfer_type` + `token_asset_class` + entity labels from the SCD2 dim layer — at query time, not at materialization time. The legacy ~230-file pipeline is the pre-`vw_*_labeled` workaround. This initiative retires that workaround.
 - **Four lenses converged** on the same shape: Peter (one mart per family, 5-dim grain), Bolton (one cube + semantic yml), Slydell (WIDE mart on LARGE warehouse at $212/yr), Joanna (dim_metric_catalog + 2–3 thin summaries + generated wide views). The synthesis reconciles their naming collisions ("LONG" vs "WIDE" means different things in Peter §3 vs Slydell §3) — resolution: **thin grain + WIDE metric columns** for the cube, with entity-fan-out dims read directly from the labeled view via downstream breakdown views.
 - **Legacy has three cube families**, not one: transfers (event-grain), supply (balance-grain), fees (transaction-grain). APY is a fourth out-of-scope family. Do not fold them together.
-- **Existing scaffold is architecturally sound, wrong-grained.** `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_transfer_metrics.sql` has the right config shape (incremental + MERGE + `metric_hash` + `value_hash` + `cluster_by(block_date, artemis_chain_id)`); its defect is a 10-dim grain that pre-aggregates finer than any breakdown view needs. Disabled in PR #3200 (merged 2026-03-11) pending labeled-views completion — which is now done. Unblock + collapse grain.
+- **Existing scaffold is architecturally sound, wrong-grained.** `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql` has the right config shape (incremental + MERGE + `metric_hash` + `value_hash` + `cluster_by(block_date, artemis_chain_id)`); its defect is a 10-dim grain that pre-aggregates finer than any breakdown view needs. Disabled in PR #3200 (merged 2026-03-11) pending labeled-views completion — which is now done. Unblock + collapse grain.
 
 Source lens docs:
 - Peter — `/Users/artemis/farm-artemis-data/peter/planning/2026-04-22-metrics-mart-dbt-design.md`
@@ -32,9 +34,9 @@ Source lens docs:
 
 ## Architecture (ratified)
 
-### Two cube families
+### One agnostic cube family + semantic layer
 
-**A) Asset-class-AGNOSTIC transfer-metrics family.** Generic schemas, `token_asset_class` carried as a dim column resolved at build time from `gold_protocol_contracts`. Every cube in this family applies a cheat filter `WHERE token_asset_class = 'stablecoin'` for v1; Phase 3+ drops the filter to expand coverage. Detection bridges (§1.4) handle retroactive backfill when the filter is dropped. Cubes in this family:
+**Single `token_*` cube family.** Generic schemas across transfer / supply / fees; `token_asset_class` carried as a dim column on every cube, resolved at build time from `gold_protocol_contracts`. Every cube applies the v1 cheat filter `WHERE token_asset_class = 'stablecoin'` at build time. Phase 3+ drops the filter to expand coverage; detection bridges (§1.4) handle retroactive backfill when the filter is dropped. Asset-class-specific semantics (stablecoin_supply, artemis_stablecoin_transfer_volume, etc.) live ONLY at the semantic layer — they're catalog rows defined against these generic cubes, not separate cube families. Cubes:
 
 ```
 CORE.METRICS.AGG_DAILY_TOKEN_TRANSFER_METRICS                   (Phase 1.1)
@@ -47,19 +49,21 @@ CORE.METRICS.AGG_DAILY_TOKEN_METRICS_SYMBOL                    (Phase 1.3, A2)
 CORE.METRICS.AGG_WEEKLY_TOKEN_TRANSFER_METRICS + 5 siblings    (Phase 1.9, A2)
 CORE.METRICS.AGG_MONTHLY_TOKEN_TRANSFER_METRICS + 5 siblings   (Phase 1.9, A2)
 CORE.METRICS.AGG_DAILY_TOKEN_METRICS_BY_ENTITY                 (Phase 1.10, A3)
+CORE.METRICS.AGG_DAILY_TOKEN_SUPPLY                             (Phase 2.2, blocked on 2.1)
+CORE.METRICS.AGG_DAILY_TOKEN_FEES                               (Phase 2.3)
 ```
 
-**B) Asset-class-SPECIFIC semantic family.** Cubes whose metric definitions bake in stablecoin semantics (holder counts over stablecoin balances, gas fees filtered to stablecoin-transferring txs). These stay scoped to stablecoin for v1; future asset-class variants (e.g. `agg_daily_governance_supply`) land as their own cubes with their own semantics — not forced into the agnostic family. Cubes:
+**Semantic layer** (`dim_metric_catalog` + eventual `semantic_models:` yml). Where asset-class-specific metrics are DEFINED against generic cubes — stablecoin_supply, p2p_stablecoin_supply, stablecoin_tokenholder_count, artemis_stablecoin_transfer_volume, mint_volume_usd, etc. canonical_view points at the relevant cube (or labeled view for artemis-branch per §A1); canonical_filter carries the asset-class + semantic predicate. Adding a new asset-class flavor of an existing metric family (e.g., governance_supply) = add a catalog row, NOT a new cube.
 
-```
-CORE.METRICS.AGG_DAILY_STABLECOIN_SUPPLY                       (Phase 2.2, blocked on 2.1)
-CORE.METRICS.AGG_DAILY_STABLECOIN_FEES                         (Phase 2.3)
-```
-
-**Dimension registry** (shared across both families):
+**Dimension registry:**
 ```
 CORE.METRICS.DIM_METRIC_CATALOG                                (Phase 1.5)
 ```
+
+**Folder structure (ratified 2026-04-23, end-state):**
+- `nextgen_dbt/models/metrics/cubes/` — agnostic `token_*` cubes (incremental materialization) + shared contract (`schema.yml`) + agnostic + asset-class-specific semantic docs. Asset-class-specific semantic docs live here with filename prefix (`__stablecoin_metric_branches.md`, and future `__governance_metric_branches.md`, `__rwa_metric_branches.md`, etc.). Dedicated asset-class subfolders created only when multiple docs per asset class justify one.
+- `nextgen_dbt/models/metrics/breakdowns/` — consumer-facing slice views (view materialization) + their schema.yml.
+- `nextgen_dbt/models/metrics/dim_metric_catalog.sql` + `seeds/metric_catalog_seed.csv` stay at the metrics root (cross-family discoverability entry point).
 
 ### View layer (no new materialization)
 
@@ -81,10 +85,10 @@ AGG_DAILY_TOKEN_TRANSFER_METRICS
 AGG_DAILY_TOKEN_ADDRESS_METRICS
   (block_date, artemis_chain_id, from_address, contract_address, token_symbol, labeled_transfer_type)
 
-AGG_DAILY_STABLECOIN_SUPPLY
+AGG_DAILY_TOKEN_SUPPLY
   (block_date, artemis_chain_id, contract_address, token_symbol)
 
-AGG_DAILY_STABLECOIN_FEES
+AGG_DAILY_TOKEN_FEES
   (block_date, artemis_chain_id)
 ```
 
@@ -104,8 +108,8 @@ AGG_DAILY_STABLECOIN_FEES
 | AGG_WEEKLY_TOKEN_TRANSFER_METRICS + AGG_WEEKLY_TOKEN_METRICS_* (×6 siblings) ² | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
 | AGG_MONTHLY_TOKEN_TRANSFER_METRICS + AGG_MONTHLY_TOKEN_METRICS_* (×6 siblings) ² | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
 | AGG_DAILY_TOKEN_METRICS_BY_ENTITY ³ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_STABLECOIN_SUPPLY | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_STABLECOIN_FEES | `NEXTGEN_EVM_MEDIUM` | `NEXTGEN_EVM_LARGE` |
+| AGG_DAILY_TOKEN_SUPPLY | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
+| AGG_DAILY_TOKEN_FEES | `NEXTGEN_EVM_MEDIUM` | `NEXTGEN_EVM_LARGE` |
 
 ¹ All five chain-grain / symbol-grain cubes read `vw_evm_token_transfers_labeled` DIRECTLY per §A4 revision 2026-04-23 11:17 UTC — NOT derived from `agg_daily_token_address_metrics`. Chris ratified DIRECT over DERIVE for single-hop mental model + single-hop detection semantics. LARGE warehouse required because every labeled-view scan pays the EOA double-join cost (77.9 GB build-side per Slydell §EXPLAIN 2026-04-22). Derivation optimization deferred to [#3916](https://github.com/Artemis-xyz/dbt/issues/3916) pending observed-cost-driven prioritization.
 
@@ -143,10 +147,10 @@ PR 1.7 parity-test expansion to 26 chains × 3 branches  (last — gates Phase 1
 **Owner:** Peter (dbt modeling). **Bolton reviews** for semantic contract + column docs.
 
 **Files modified / renamed:**
-- **RENAME** (git mv): `nextgen_dbt/models/metrics/stablecoins/agg_daily_stablecoin_metrics.sql` → `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_transfer_metrics.sql`. The existing scaffold (disabled per PR #3200) lives at the old path; the agnostic-family rename is part of this PR. Update any stale `ref()` targets in breakdown views + tests in the same commit. Enable, collapse grain, add freshness columns, bump warehouse, rewrite SQL per the skeleton below.
-- `nextgen_dbt/models/metrics/stablecoins/schema.yml` — update column contract for collapsed grain (with explicit `data_type:` per column — required by `contract={"enforced": true}`; pattern in `nextgen_dbt/models/dimensions/coingecko_token_prices/gold/schema.yml`).
-- `nextgen_dbt/models/metrics/stablecoins/__metric_branches.md` — NEW doc block file for `stablecoin_branch_all` / `stablecoin_branch_p2p` / `stablecoin_branch_artemis` definitions (Bolton §2e).
-- `nextgen_dbt/models/metrics/stablecoins/__supply_impact_metrics.md` — NEW doc block file with `mint_volume_doc`, `burn_volume_doc`, `release_volume_doc`, `deposit_volume_doc` (referenced from this cube's schema.yml — see "Doc blocks for nextgen-only columns" below).
+- **RENAME** (git mv): `nextgen_dbt/models/metrics/cubes/agg_daily_stablecoin_metrics.sql` → `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql`. The existing scaffold (disabled per PR #3200) lives at the old path; the agnostic-family rename is part of this PR. Update any stale `ref()` targets in breakdown views + tests in the same commit. Enable, collapse grain, add freshness columns, bump warehouse, rewrite SQL per the skeleton below.
+- `nextgen_dbt/models/metrics/cubes/schema.yml` — update column contract for collapsed grain (with explicit `data_type:` per column — required by `contract={"enforced": true}`; pattern in `nextgen_dbt/models/dimensions/coingecko_token_prices/gold/schema.yml`).
+- `nextgen_dbt/models/metrics/cubes/__stablecoin_metric_branches.md` — NEW doc block file for `stablecoin_branch_all` / `stablecoin_branch_p2p` / `stablecoin_branch_artemis` definitions (Bolton §2e). Lives in `cubes/` with an asset-class-prefixed filename so future `__governance_metric_branches.md`, `__rwa_metric_branches.md`, etc. can slot in as siblings without per-asset-class folders.
+- `nextgen_dbt/models/metrics/cubes/__supply_impact_metrics.md` — NEW doc block file with `mint_volume_doc`, `burn_volume_doc`, `release_volume_doc`, `deposit_volume_doc` (referenced from this cube's schema.yml — see "Doc blocks for nextgen-only columns" below).
 - `nextgen_dbt/dbt_project.yml` — add `vars: allow_full_refresh_token_transfer_metrics: false`.
 - `nextgen_dbt/macros/utils/log_run_configuration.sql` — add log line for new `allow_full_refresh_token_transfer_metrics` var (Porter I4).
 
@@ -233,7 +237,7 @@ Dropped: `from_application_id`, `from_category_id`, `from_sub_category_id`, `to_
   Captures whether the current invocation is a full-refresh; single-pass, no post-hook UPDATE needed.
 
 **Doc blocks for nextgen-only columns (lands in Phase 1.1, not Phase 2.2 — Bolton I3):**
-File `nextgen_dbt/models/metrics/stablecoins/__supply_impact_metrics.md` ships in this PR with four doc blocks, referenced from this cube's schema.yml column entries and reused by the supply cube in §2.2:
+File `nextgen_dbt/models/metrics/cubes/__supply_impact_metrics.md` ships in this PR with four doc blocks, referenced from this cube's schema.yml column entries and reused by the supply cube in §2.2:
 - `mint_volume_doc` — "USD sum of transfers where `is_supply_increase_mint = TRUE`. New supply created via protocol mint (not bridge)."
 - `burn_volume_doc` — "USD sum of transfers where `is_supply_decrease_burn = TRUE`. Supply destroyed via protocol burn."
 - `release_volume_doc` — "USD sum of transfers where `is_supply_increase_release = TRUE`. Supply entering circulation via treasury / bridge outflow."
@@ -311,8 +315,8 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
 **Owner:** Peter (dbt modeling). **Joanna consulted** on consumer access patterns (cohort, churn, whale tracking).
 
 **Files created:**
-- `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_address_metrics.sql`
-- Entry in `nextgen_dbt/models/metrics/stablecoins/schema.yml` (with explicit `data_type:` per column matching the §1.1 spec, plus `from_address: varchar`).
+- `nextgen_dbt/models/metrics/cubes/agg_daily_token_address_metrics.sql`
+- Entry in `nextgen_dbt/models/metrics/cubes/schema.yml` (with explicit `data_type:` per column matching the §1.1 spec, plus `from_address: varchar`).
 
 **COMPANION PR — `gokustats-back-end`:** `allow_full_refresh_token_address_metrics` Dagster wiring (same pattern as §1.1's companion).
 
@@ -386,15 +390,15 @@ Per ratified Q6c: "if this is the grain people care about this number, lets calc
 Chris ratified preemptive materialization of these grain gaps for legacy-parity coverage (A2 = Option B, 2026-04-23). Each cube is correct-at-its-own-grain by construction. No cross-grain DAU composition.
 
 - `agg_daily_token_metrics_chain_token` at grain `(block_date, artemis_chain_id, contract_address, token_asset_class)` — re-computes `unique_senders` fresh at this grain. `token_symbol` is output as a display column from the current SCD2 dim row, not in the grain (per Bolton I6). Row count ~3k/day.
-  - **File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_metrics_chain_token.sql`.
+  - **File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain_token.sql`.
 - `agg_daily_token_metrics_chain` at grain `(block_date, artemis_chain_id, token_asset_class)` — chain-level totals per asset class; `unique_senders` across all in-scope transfers on that chain that day. Row count ~30/day (v1 stablecoin only; expands post-cheat-filter-drop).
-  - **File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_metrics_chain.sql`.
+  - **File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain.sql`.
 - `agg_daily_token_metrics_chain_transfer_type` at grain `(block_date, artemis_chain_id, token_asset_class, labeled_transfer_type)` — "Ethereum cex-deposit DAU across all in-scope asset classes" shape. Row count ~300/day.
-  - **File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_metrics_chain_transfer_type.sql`.
+  - **File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain_transfer_type.sql`.
 - `agg_daily_token_metrics_symbol_transfer_type` at grain `(block_date, contract_address, token_symbol, token_asset_class, labeled_transfer_type)` — "USDC p2p DAU per chain" shape. `contract_address` included in the grain to disambiguate same-symbol-across-chains. Row count ~500/day.
-  - **File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_metrics_symbol_transfer_type.sql`.
+  - **File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_symbol_transfer_type.sql`.
 - `agg_daily_token_metrics_symbol` at grain `(block_date, contract_address, token_symbol, token_asset_class)` — per-contract daily totals across all transfer types. Row count ~50/day.
-  - **File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_metrics_symbol.sql`.
+  - **File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_symbol.sql`.
 
 All five cubes carry `token_asset_class` as a dim column and apply the v1 cheat filter `WHERE token_asset_class = 'stablecoin'` at build time (same pattern as §1.1). The grain-gap cube SQL reads `vw_evm_token_transfers_labeled` DIRECTLY per §A4 revision 2026-04-23 11:17 UTC — single-hop, LARGE warehouse (see §Warehouse policy table).
 
@@ -485,8 +489,8 @@ Per ratified Q2: "we're already building the bridges, lets do it." Pattern mirro
 **Files created/modified:**
 - `nextgen_dbt/macros/incremental/create_detected_stablecoin_bridge.sql` — NEW macro (lives in `macros/incremental/`, not `macros/metrics/` — this is incremental infrastructure, Porter I1). Pattern-matches `create_detected_events_bridge`.
 - `nextgen_dbt/macros/incremental/build_stablecoin_contract_date_pred_filter.sql` — NEW macro building the combined `(date OR bridge_subquery)` predicate (same pattern as `build_chain_event_date_pred_filter`).
-- `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_transfer_metrics.sql` — add execute-block + swap `incremental_predicates` to the bridge-aware variant + add `update_metadata_recency` post-hook.
-- `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_address_metrics.sql` — same.
+- `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql` — add execute-block + swap `incremental_predicates` to the bridge-aware variant + add `update_metadata_recency` post-hook.
+- `nextgen_dbt/models/metrics/cubes/agg_daily_token_address_metrics.sql` — same.
 - `nextgen_dbt/models/registries/int_metadata_recency.sql` — add `token_transfer_metrics` + `token_address_metrics` consumer rows for `stablecoin_contracts` dim.
 - `nextgen_dbt/dbt_project.yml` — add `vars: enable_stablecoin_detection: true` (mart-layer detection defaults on; bridge is cheap per Slydell Q5 = <1s against the 2-partition PROTOCOL_CONTRACTS dim).
 - (Phase 2: supply + fees cubes inherit the same bridge pattern.)
@@ -651,7 +655,7 @@ Twelve rollup cubes total — weekly + monthly siblings for each daily grain-gap
 
 **Source path per A5 ratification:** each rollup cube reads the labeled view DIRECTLY for distinct-count recompute; additive metrics continue to SUM from the daily sibling cube (cheap, avoids re-scanning the labeled view for columns that roll trivially). Derivation from the address mart is deferred to the follow-up optimization lane at [#3916](https://github.com/Artemis-xyz/dbt/issues/3916) — Chris accepts the higher starting cost (~$260/yr per rollup cube) for the cleaner single-hop mental model + single-hop detection semantics.
 
-**Files created (12 sibling files under `nextgen_dbt/models/metrics/stablecoins/`):**
+**Files created (12 sibling files under `nextgen_dbt/models/metrics/cubes/`):**
 
 Weekly:
 - `agg_weekly_token_transfer_metrics.sql` at `(week_start_date, artemis_chain_id, contract_address, token_symbol, labeled_transfer_type)` — sibling of §1.1.
@@ -824,7 +828,7 @@ All 12 rollup cubes pay the EOA double-join cost for fresh DAU. Cubes that ship 
 
 A daily rollup from the contract-grain `agg_daily_token_transfer_metrics` to protocol-entity grain. Consumes `gold_protocol_contracts.artemis_protocol_id` directly (no new seed required — the mapping is native to the SCD2 dim, verified via Huntress against `(artemis_chain_id, contract_address) → artemis_protocol_id`).
 
-**File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_metrics_by_entity.sql`.
+**File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_by_entity.sql`.
 
 **Grain:**
 ```
@@ -981,7 +985,7 @@ ALL must be TRUE:
 
 ### Expansion path — dropping the cheat filter
 
-The asset-class-agnostic family is designed to expand beyond stablecoins post-v1. Dropping the `WHERE token_asset_class = 'stablecoin'` cheat filter is the mechanism. This is a production event — not a routine operation. Sequence:
+The agnostic `token_*` cube family (transfer + supply + fees) is designed to expand beyond stablecoins post-v1. Dropping the `WHERE token_asset_class = 'stablecoin'` cheat filter is the mechanism — it applies uniformly across the full family including `agg_daily_token_supply` and `agg_daily_token_fees` per the Chris 2026-04-23 agnostic-naming extension. This is a production event — not a routine operation. Sequence:
 
 1. **Identify the new asset_class(es) to include.** Example: `governance_token` to cover UNI/AAVE/CRV transfers. Confirm `gold_protocol_contracts.asset_class` enum already has the value + at least one contract tagged.
 2. **Scope the expansion per cube.** Often starts with the main cube (`agg_daily_token_transfer_metrics`) + the entity cube; grain-gap cubes and rollup cubes follow in a second wave. Each cube is independently expandable — the cheat filter lives in each cube's own SQL.
@@ -1175,8 +1179,8 @@ PR sequence:
 
 ```
 PR 2.1 VW_ADDRESS_BALANCES_LABELED column-dup schema fix (BLOCKING 2.2; gokustats)
-PR 2.3 agg_daily_stablecoin_fees                          (independent of 2.1, can land in parallel)
-PR 2.2 agg_daily_stablecoin_supply                         (gated on 2.1)
+PR 2.3 agg_daily_token_fees                          (independent of 2.1, can land in parallel)
+PR 2.2 agg_daily_token_supply                         (gated on 2.1)
 PR 2.4 nextgen_dbt/models/metrics/CLAUDE.md                (docs, can land any time in phase)
 PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-surface work)
 ```
@@ -1191,13 +1195,13 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 **Acceptance criterion:** `DESCRIBE VIEW SNOWFLAKE.GOLD.EVM.VW_ADDRESS_BALANCES_LABELED` returns each column exactly once, with a single type. Bolton signs off on the REAL-vs-FIXED resolution — either drop to REAL throughout, or cast explicitly at view boundary.
 
-### 2.2 `agg_daily_stablecoin_supply` cube
+### 2.2 `agg_daily_token_supply` cube
 
 **Owner:** Peter (dbt) + **Bolton** (column semantics, doc blocks for `release` vs `deposit` definitions).
 
 **Blocked on:** 2.1.
 
-**File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_stablecoin_supply.sql`
+**File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_supply.sql`
 
 **Grain:** `(block_date, artemis_chain_id, contract_address, token_symbol)`
 
@@ -1207,9 +1211,9 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 **Warehouse:** `NEXTGEN_EVM_LARGE` incremental / `NEXTGEN_EVM_2XL` full-refresh (balances labeled has same EOA double-join cliff).
 
-**Config inherits the §1.1 ratified shape** — `contract={"enforced": true}`, `on_schema_change="append_new_columns"`, `full_refresh=var("allow_full_refresh_stablecoin_supply", false)`, freshness columns populated via SELECT, `metric_hash` formula per §1.1 convention, schema.yml entries include explicit `data_type:` per column.
+**Config inherits the §1.1 ratified shape** — `contract={"enforced": true}`, `on_schema_change="append_new_columns"`, `full_refresh=var("allow_full_refresh_token_supply", false)`, freshness columns populated via SELECT, `metric_hash` formula per §1.1 convention, schema.yml entries include explicit `data_type:` per column.
 
-**COMPANION PR — `gokustats-back-end`:** `allow_full_refresh_stablecoin_supply` Dagster wiring (same pattern as §1.1's companion).
+**COMPANION PR — `gokustats-back-end`:** `allow_full_refresh_token_supply` Dagster wiring (same pattern as §1.1's companion).
 
 **Cost estimate:** ~0.03 credits/day = ~$22/year. Full-refresh ~0.5–0.8 credits. Slydell validates before shipping.
 
@@ -1217,13 +1221,13 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 **Acceptance criterion:** supply cube matches legacy within 0.1% on the 10 baseline chains; `holder_count` matches within 0 (both source the same balances table).
 
-### 2.3 `agg_daily_stablecoin_fees` cube
+### 2.3 `agg_daily_token_fees` cube
 
 **Owner:** Peter (dbt) + **Bolton** (definition review).
 
 **Independent of 2.1** — reads from `vw_evm_transactions_labeled`, which is unaffected by the balances schema anomaly.
 
-**File:** `nextgen_dbt/models/metrics/stablecoins/agg_daily_stablecoin_fees.sql`
+**File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_fees.sql`
 
 **Grain:** `(block_date, artemis_chain_id)`
 
@@ -1231,9 +1235,9 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 **Warehouse:** `NEXTGEN_EVM_MEDIUM` incremental (no distinct-address counts, no EOA spill). 2XL full-refresh (13.8 TB FACT_TRANSACTIONS source).
 
-**Config inherits the §1.1 ratified shape** — `contract={"enforced": true}`, `on_schema_change="append_new_columns"`, `full_refresh=var("allow_full_refresh_stablecoin_fees", false)`, freshness columns populated via SELECT, `metric_hash` formula per §1.1 convention, schema.yml entries include explicit `data_type:` per column.
+**Config inherits the §1.1 ratified shape** — `contract={"enforced": true}`, `on_schema_change="append_new_columns"`, `full_refresh=var("allow_full_refresh_token_fees", false)`, freshness columns populated via SELECT, `metric_hash` formula per §1.1 convention, schema.yml entries include explicit `data_type:` per column.
 
-**COMPANION PR — `gokustats-back-end`:** `allow_full_refresh_stablecoin_fees` Dagster wiring (same pattern as §1.1's companion).
+**COMPANION PR — `gokustats-back-end`:** `allow_full_refresh_token_fees` Dagster wiring (same pattern as §1.1's companion).
 
 **Cost:** ~0.05 credits/day = $37/year. Full-refresh ~1.7–2.0 credits.
 
@@ -1408,8 +1412,8 @@ Subtotal rounded to **~$3,120/yr** for rollup cubes (approximation — exact ari
 
 | Cube | Warehouse | Daily credits | Yearly |
 |---|---|---|---|
-| agg_daily_stablecoin_supply (7d) | LARGE | 0.03 | $22 |
-| agg_daily_stablecoin_fees (7d) | MEDIUM | 0.05 | $37 |
+| agg_daily_token_supply (7d) | LARGE | 0.03 | $22 |
+| agg_daily_token_fees (7d) | MEDIUM | 0.05 | $37 |
 | EZ_* generator (materialized views) | MEDIUM | trivial | <$5 |
 | **Phase 2 incremental** | | | **~$64/year** |
 
@@ -1437,8 +1441,8 @@ Subtotal rounded to **~$3,120/yr** for rollup cubes (approximation — exact ari
 |---|---|---|
 | agg_daily_token_transfer_metrics | 0.8–1.0 | $1.60–2.00 |
 | agg_daily_token_address_metrics | 15–25 (upper est.) | $30–50 |
-| agg_daily_stablecoin_supply | 0.5–0.8 | $1.00–1.60 |
-| agg_daily_stablecoin_fees | 1.7–2.0 | $3.40–4.00 |
+| agg_daily_token_supply | 0.5–0.8 | $1.00–1.60 |
+| agg_daily_token_fees | 1.7–2.0 | $3.40–4.00 |
 
 Address-grain full-refresh is the single biggest one-off cost. Slydell measures before first full-refresh; if >50 credits the policy becomes "incremental-only rebuilds, no FR without engineering approval."
 
@@ -1593,7 +1597,7 @@ Concurrent with A4 rev 2. Applies the same DIRECT-from-labeled-view principle to
 v1 ships with explicit coverage holes. Flagging here so customer-facing decks don't surface these as bugs.
 
 1. **Agnostic schema is v1; cheat filter is v1 scope.** The agnostic transfer-metrics family schemas carry `token_asset_class` as a dim column, but every cube is cheat-filtered to `'stablecoin'` at build time. Expanding to governance tokens / RWA / yield-bearing / etc. is a Phase 3+ operation documented in §"Expansion path." The cheat-filter-removal bridge macro does not exist yet — implemented when the first expansion lands. **Cap warning (per Porter Stress Test 8):** dropping the cheat filter detects ALL non-stablecoin contracts as "newly in-scope" — if `gold_protocol_contracts` has >10K non-stablecoin contracts with `asset_class IN (<newly in-scope list>)` (likely once governance + RWA + yield-bearing are added), detection hits the 10K safety cap and skips. The filter-drop rollout is therefore gated on a coordinated `--full-refresh --vars '{"allow_full_refresh_<cube>_metrics": true}'` on every affected cube with Chris sign-off, not just a bridge-driven incremental fold-in. Budget the Snowflake cost accordingly — a full Phase 1 mart refresh on 2XL is the baseline (cube full-refresh credits enumerated in §Cost envelope full-refresh budget).
-2. **Asset-class-specific semantic cubes beyond stablecoin.** Supply + fees cubes (§2.2, §2.3) are stablecoin-scoped. Future semantic cubes for other asset classes (e.g. `agg_daily_governance_supply`) land as their own cubes with their own semantics — not Phase 1/2.
+2. **Supply + fees cubes are cheat-filtered to stablecoin for v1.** Per the agnostic-naming extension (Chris 2026-04-23), `agg_daily_token_supply` + `agg_daily_token_fees` follow the same cheat-filter + agnostic-schema pattern as the transfer family. Stablecoin-scoped semantics live at the catalog layer (`stablecoin_supply`, `stablecoin_tokenholder_count`, `stablecoin_fees`, etc.). Future asset-class expansion = drop the cheat filter + add new catalog rows; no new cubes required.
 3. **APY cube.** Out of v1 scope. Bolton §6c tracks as a future follow-up. Not gating anything.
 4. **AS_OF labeled views (Phase 3 dependency-gated on SCD2 `dim_addresses`).** Historical metrics read with today's labels — a rename of "AAVE" or "Polymarket" silently rewrites historical Ripple bi-weeklies. Workaround: caveat all historical numbers as "labels-as-of-today." Plan §3.1.
 5. **Sybil-filtered DAA (Phase 3 dependency-gated on `dim_evm_sybil_addresses`).** DAA figures include bots. Workaround: raw DAA with docstring flag in catalog. Plan §3.2.
@@ -1602,7 +1606,7 @@ v1 ships with explicit coverage holes. Flagging here so customer-facing decks do
 8. **Non-EVM stablecoin taxonomy.** Solana / Aptos / Sui stablecoin coverage depends on SVM-sibling marts (PR #3725). Phase 1.7 parity tests will skip non-EVM chains with `enabled=false` where no nextgen target exists.
 9. **`labeled_transfer_type` open-enum governance risk (Bolton I7).** The 11-value enum can grow without mart awareness. Phase 1.1 ships `accepted_values` test on the column enumerating all 11 known values; adding a 12th requires updating (a) metric filter lists, (b) `__metric_branches.md` doc blocks, (c) the `accepted_values` test, (d) parity-test baselines. Metrics CLAUDE.md (Phase 2.4) documents the review checklist.
 10. **Three overlapping transfer-type columns on the labeled view** (`transfer_category`, `transfer_classification`, `labeled_transfer_type`). Metric filters use `labeled_transfer_type`; legacy parity tests use `transfer_category`. Disambiguation is Phase 2.4 docs work (Bolton N1).
-11. **Per-token fee attribution.** `agg_daily_stablecoin_fees` is chain-grain only. "What did USDT-on-Ethereum cost in gas?" requires a new cube with attribution policy (Joanna N4).
+11. **Per-token fee attribution.** `agg_daily_token_fees` is chain-grain only. "What did USDT-on-Ethereum cost in gas?" requires a new cube with attribution policy (Joanna N4).
 12. **Customer datashare path.** Legacy `AGG_DAILY_STABLECOIN_BREAKDOWN_SYMBOL_CHAIN` is exposed via `ART_SHARE` to Tether-team + Cumberland. v1 doesn't extend the share to new cubes; cutover plan must address (Joanna N5).
 
 ---
@@ -1621,8 +1625,8 @@ v1 ships with explicit coverage holes. Flagging here so customer-facing decks do
 - `nextgen_dbt/models/core/evm/vw_evm_token_transfers_labeled.sql` — the "fat view" the thin mart reads from
 - `nextgen_dbt/models/core/evm/vw_evm_address_balances_labeled.sql` — source for supply cube
 - `nextgen_dbt/models/core/evm/vw_evm_transactions_labeled.sql` — source for fees cube
-- `nextgen_dbt/models/metrics/stablecoins/agg_daily_token_transfer_metrics.sql` — existing scaffold (enabled=false) to be corrected in Phase 1.1
-- `nextgen_dbt/models/metrics/stablecoins/vw_stablecoin_breakdown_{chain,symbol,category,application,transfer_type}.sql` — existing breakdown views
+- `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql` — existing scaffold (enabled=false) to be corrected in Phase 1.1
+- `nextgen_dbt/models/metrics/breakdowns/vw_token_breakdown_{chain,symbol,category,application,transfer_type}.sql` — consumer-facing slice views (renamed stablecoin → token per Chris 2026-04-23)
 - `nextgen_dbt/models/metrics/p2p/vw_p2p_transfer_metrics.sql` — p2p view, reference pattern
 - `nextgen_dbt/models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql` — SCD2 dim source
 - `nextgen_dbt/tests/core/evm/compare_{chain}_stablecoin_volume.sql` × 10 — parity test baseline to extend
