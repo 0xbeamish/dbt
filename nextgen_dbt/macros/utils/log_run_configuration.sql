@@ -30,6 +30,8 @@
             - allow_full_refresh_dimensions: Legacy catch-all — still gates legacy coingecko silver/gold headed for PR D/E deprecation. Do not add new models to this gate; use the per-subdomain var above.
             - enable_coingecko_correction_detection: Gate for the CoinGecko correction-detection bridge
             - fully_backfill_coingecko_ids: Force full history reload for specific coingecko_token_ids
+            - enable_stablecoin_detection: Gate for the asset_class reclassification detection bridge (SVM stablecoin consumers + metrics-mart Phase 1.4 token_transfer_metrics cube)
+            - fully_backfill_contracts: Force full history reload for specific contract_addresses (shared with token_transfers + stablecoin-detection consumers)
 
         Usage:
             # In dbt_project.yml:
@@ -65,6 +67,10 @@
     {%- set enable_cg_correction_detection = var('enable_coingecko_correction_detection', false) -%}
     {%- set backfill_coingecko_ids = var('fully_backfill_coingecko_ids', []) -%}
 
+    {#- Stablecoin detection vars (SVM consumers + metrics-mart Phase 1.4 token_transfer_metrics cube) -#}
+    {%- set enable_stablecoin_detection = var('enable_stablecoin_detection', false) -%}
+    {%- set backfill_contracts = var('fully_backfill_contracts', []) -%}
+
     {#- Determine effective lookback for display -#}
     {%- if explicit_lookback is not none -%}
         {%- set effective_lookback = explicit_lookback ~ " days (explicit)" -%}
@@ -99,6 +105,8 @@
     {{ log("  only_run_chains:       " ~ (only_chains|join(", ") if only_chains|length > 0 else "not set (all enabled chains)"), info=true) }}
     {{ log("  fully_backfill_coingecko_ids:        " ~ (backfill_coingecko_ids|join(", ") if backfill_coingecko_ids|length > 0 else "not set"), info=true) }}
     {{ log("  enable_coingecko_correction_detection: " ~ enable_cg_correction_detection, info=true) }}
+    {{ log("  enable_stablecoin_detection:         " ~ enable_stablecoin_detection, info=true) }}
+    {{ log("  fully_backfill_contracts:            " ~ (backfill_contracts|join(", ") if backfill_contracts|length > 0 else "not set"), info=true) }}
 
     {#- EVM chain summary: compute active chains per fact type from config -#}
     {%- set evm_chains = evm_chains_config() -%}

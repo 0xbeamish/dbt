@@ -1,0 +1,80 @@
+{{ config(
+    severity='error',
+    snowflake_warehouse='NEXTGEN_EVM_MEDIUM'
+) }}
+
+-- §1.4 detection bridge coverage
+--
+-- Asserts that every contract newly-classified as stablecoin in the prior 30 days
+-- (gold_protocol_contracts.asset_class='stablecoin' AND is_current=TRUE AND
+-- effective_start_ts > current_date - 30) has agg_daily_token_transfer_metrics
+-- coverage at every (block_date, artemis_chain_id, contract_address) where
+-- vw_evm_token_transfers_labeled shows stablecoin transfers since the contract's
+-- effective_start_ts — scoped to dates the cube is expected to cover.
+--
+-- Scope bound (per Porter C1 refinement):
+--   block_date >= greatest(rc.classified_from_date, cube_min_date) and block_date < current_date
+--
+--   - rc.classified_from_date (=effective_start_ts) guarantees we only check dates the
+--     contract was actually in-scope as a stablecoin.
+--   - cube_min_date (=MIN(block_date) in cube) guarantees we only check dates the cube
+--     was built to cover. A fresh `--full-refresh --vars lookback_days=1` dev build has
+--     cube_min_date = yesterday; the test doesn't flag pre-yesterday gaps in that case.
+--     In steady-state prod the cube spans years; the 30-day window is a subset, so the
+--     bound is effectively the classified_from_date.
+--
+-- Failure mode: returns offending (chain, contract, date) rows — each one a transfer
+-- present in the labeled view but missing from the cube within the expected window.
+-- Signals the bridge failed to pick up the contract — either enable_stablecoin_detection
+-- was off, watermark didn't advance, or the bridge temp table didn't materialize.
+
+with cube_window as (
+    select min(block_date) as earliest_cube_date
+    from {{ ref('agg_daily_token_transfer_metrics') }}
+),
+
+recently_classified as (
+    select distinct
+        artemis_chain_id,
+        contract_address,
+        effective_start_ts::date as classified_from_date
+    from {{ ref('gold_protocol_contracts') }}
+    where asset_class = 'stablecoin'
+      and is_current = true
+      and effective_start_ts > dateadd(day, -30, current_date)
+),
+
+labeled_transfers as (
+    select distinct
+        lv.artemis_chain_id,
+        lv.contract_address,
+        lv.block_date
+    from {{ ref('vw_evm_token_transfers_labeled') }} lv
+    inner join recently_classified rc
+        on lv.artemis_chain_id = rc.artemis_chain_id
+        and lv.contract_address = rc.contract_address
+    cross join cube_window cw
+    where lv.block_date >= greatest(rc.classified_from_date, cw.earliest_cube_date)
+      and lv.block_date < current_date
+      and lv.token_asset_class = 'stablecoin'
+),
+
+cube_coverage as (
+    select distinct
+        artemis_chain_id,
+        contract_address,
+        block_date
+    from {{ ref('agg_daily_token_transfer_metrics') }}
+    where block_date > dateadd(day, -31, current_date)
+)
+
+select
+    lt.artemis_chain_id,
+    lt.contract_address,
+    lt.block_date
+from labeled_transfers lt
+left join cube_coverage cc
+    on lt.artemis_chain_id = cc.artemis_chain_id
+    and lt.contract_address = cc.contract_address
+    and lt.block_date = cc.block_date
+where cc.contract_address is null

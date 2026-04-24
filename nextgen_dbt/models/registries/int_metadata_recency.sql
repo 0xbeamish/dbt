@@ -80,3 +80,13 @@ union all
 select 'stablecoin_contracts' as dimension_name, '{{ chain.name }}_stablecoin_address_balances' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
   {%- endif %}
 {%- endfor %}
+
+{#- Metrics-mart Phase 1.4 — token_transfer_metrics consumer rows for stablecoin_contracts.
+    The mart-level cube detection is dim-level (not chain-level) — processed_chains=[] in
+    the post-hook advances every chain's watermark on successful runs. Per-chain rows are
+    still emitted (matches dimension/consumer/chain registry shape); they advance together.
+    Generated over the EVM active chains since the cube reads vw_evm_token_transfers_labeled. -#}
+{%- for chain in active_chains %}
+union all
+select 'stablecoin_contracts' as dimension_name, 'token_transfer_metrics' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}

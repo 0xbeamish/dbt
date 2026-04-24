@@ -4,14 +4,44 @@
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
+{# --- Phase 1.4 detection bridge: asset_class reclassification ---
+   When gold_protocol_contracts classifies a contract as stablecoin after the last
+   successful run (SCD2 effective_start_ts > synced_through_ts), the v1 cheat filter
+   (WHERE token_asset_class='stablecoin') picks it up via the labeled view join, but the
+   MERGE on metric_hash can only reach rows inside the lookback window. The bridge temp
+   table extends BOTH the CTE filter (widens staging) and the MERGE predicate (widens
+   MATCH scope) so historical dates for newly-in-scope contracts get surgically rewritten
+   instead of duplicated.
+
+   Plan §1.4 + reference pattern: nextgen_dbt/models/core/evm/fact_evm_token_transfers.sql
+   Phase 1b (execute-block in model body BEFORE {{ config() }}, needs_model_build() gate,
+   session temp table single-source-of-truth, post-hook watermark update).
+
+   run_svm_stablecoin_detection is vm-agnostic despite the name — its detection queries
+   read gold_protocol_contracts with asset_class='stablecoin' AND is_current=TRUE, which
+   spans all VMs under one canonical dim. The svm_ prefix reflects its first caller; a
+   rename to run_stablecoin_detection is tracked as follow-up hygiene so EVM callers don't
+   read like an SVM cross-reference.
+
+   Gated by enable_stablecoin_detection (default false — flip to true after int_metadata_recency
+   is initialized for the token_transfer_metrics consumer, per plan §1.4 Rollout runbook). #}
+{% if is_incremental() and needs_model_build() %}
+  {{ run_svm_stablecoin_detection(
+      consumer_model='token_transfer_metrics',
+      bridge_table_name='_sc_detected_contracts',
+      log_header='TOKEN TRANSFER METRICS'
+  ) }}
+{% endif %}
+
 {{ config(
     alias="daily_token_transfer_metrics",
     materialized="incremental",
     unique_key="metric_hash",
-    incremental_strategy="merge",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
-        build_chain_date_range_pred_filter(
+        build_stablecoin_contract_date_pred_filter(
             lookback_days,
+            '_sc_detected_contracts',
             chains=backfill_chains,
             start_date=backfill_start_date,
             end_date=backfill_end_date
@@ -19,6 +49,15 @@
     ],
     cluster_by=["block_date", "artemis_chain_id", "token_asset_class"],
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    post_hook=[
+        update_metadata_recency(
+            'stablecoin_contracts',
+            'token_transfer_metrics',
+            'GOLD.PROTOCOLS_METADATA.protocol_contracts',
+            processed_chains=[],
+            enable_var='enable_stablecoin_detection'
+        )
+    ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_transfer_metrics", false),
     on_schema_change="append_new_columns",
@@ -31,12 +70,23 @@
 
 -- Phase 1.1 of metrics-mart v1 per documentation/plans/2026-04-22-metrics-mart-v1.md §1.1.
 -- Agnostic-family transfer-metrics cube with v1 cheat filter scoping to stablecoins.
--- Detection bridge (§1.4) layers on top in a subsequent PR.
+-- Phase 1.4 detection bridge layered on above — retroactively backfills contracts
+-- newly-classified as stablecoin since the last successful run.
 
 with stablecoin_transfers as (
     select *
     from {{ ref("vw_evm_token_transfers_labeled") }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {% if is_incremental() -%}
+        -- Bridge OR clause: pulls historical rows for contracts newly classified as stablecoin
+        -- since last run. Guarded by is_incremental() so the bridge temp table is only
+        -- referenced when the execute block above has created it. Bronze guarantees lowercase
+        -- addresses on the labeled view; bridge addresses are lowercased on insert
+        -- (create_stablecoin_detection_bridge) so a bare IN match is sufficient.
+        or contract_address in (select contract_address from _sc_detected_contracts)
+        {%- endif %}
+    )
       and token_asset_class = 'stablecoin'  -- v1 cheat filter; Phase 3+ expansion drops this via §1.4 detection bridge + §Expansion path
 ),
 

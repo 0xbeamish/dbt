@@ -167,7 +167,7 @@ The new `allow_full_refresh_token_transfer_metrics` var requires Dagster wiring 
     alias="daily_token_transfer_metrics",
     materialized="incremental",
     unique_key="metric_hash",
-    incremental_strategy="merge",
+    incremental_strategy="delete+insert",
     incremental_predicates=[
         build_date_pred_filter(get_lookback_days(), 'block_date')    # 7-day default per Slydell §6 Cliff #2; get_lookback_days() preserves --vars lookback_days override per nextgen convention
     ],
@@ -189,6 +189,8 @@ The new `allow_full_refresh_token_transfer_metrics` var requires Dagster wiring 
     contract={"enforced": true}
 ) }}
 ```
+
+**Strategy note (PR 1.4 amendment, 2026-04-23):** `incremental_strategy="delete+insert"` (was `merge` in PR 1.1). Reason: the §1.4 bridge creates a session TEMP TABLE via `run_query` and references it unqualified in the CTE filter. dbt-snowflake's `merge` staging emits `CREATE OR REPLACE TEMPORARY VIEW <target_schema>.<target>__dbt_tmp` (fully-qualified to the target schema) — Snowflake resolves the unqualified bridge ref inside the view body against `<target_schema>` rather than the session's default schema where the bridge lives, producing `Object does not exist` errors. `delete+insert` emits a `CREATE OR REPLACE TEMPORARY TABLE` that resolves unqualified refs at execution time against the session schema — the pattern `fact_evm_token_transfers` and the SVM bronze stablecoin consumers already use. The semantic is identical under `unique_key=metric_hash`: DELETE matching rows, then INSERT. Pred filter scope ("expand MATCH scope to include historical dates for detected contracts") is preserved — delete+insert's `<pred_filter>` rides on the DELETE WHERE clause.
 
 **Grain (collapsed from 10 dims → 5 dims per Peter §8 revision):**
 
@@ -458,50 +460,53 @@ All five follow the same config-block shape as `agg_daily_token_metrics_chain_to
 
 ### 1.4 Detection bridge for asset_class reclassification
 
-**Owner:** Peter (dbt). **Samir reviews** mirror against core/evm bridge pattern.
+**Status:** implemented for `agg_daily_token_transfer_metrics` in PR 1.4 (see PR list at top). `agg_daily_token_address_metrics` inherits the same pattern when its PR (1.2) lands.
 
-Per ratified Q2: "we're already building the bridges, lets do it." Pattern mirrors `nextgen_dbt/models/core/evm/fact_evm_token_transfers.sql:71-170` — specifically the execute-block Phase 1b detection that feeds `create_detected_events_bridge`. NOT a Snowflake `pre_hook=[...]` — pre-hooks are SQL strings rendered at parse time and cannot call `run_query` to populate a dynamic temp table (Peter B2, Porter B1).
+**Owner:** Peter (dbt). **Porter reviews** pattern + execute-block correctness. **Samir reviews** registry mechanics + Dagster companion.
 
-**Mechanism (corrected from initial draft):**
+Per ratified Q2: "we're already building the bridges, lets do it." Pattern mirrors `nextgen_dbt/models/core/evm/fact_evm_token_transfers.sql:71-170` — specifically the execute-block Phase 1b detection that feeds a session temp table. NOT a Snowflake `pre_hook=[...]` — pre-hooks are SQL strings rendered at parse time and cannot call `run_query` to populate a dynamic temp table (Peter B2, Porter B1).
 
-1. **Execute-block in model body, BEFORE `{{ config() }}`:** at run time with `execute=True` AND `flags.WHICH IN ('run','build')` (the `needs_model_build()` guard), the block (a) reads the mart's watermark from the registry, (b) queries `gold_protocol_contracts` for contracts whose `asset_class = 'stablecoin'` became effective AFTER the watermark, (c) calls `create_detected_stablecoin_bridge('_sc_detected_contracts', ...)` via `run_query` to materialize a session temp table. Pattern (per Peter compile-trace G1.2 fix — use `needs_model_build()` not bare `execute` to prevent detection queries firing during `dbt test` / `dbt compile`):
+**Macro reuse note:** the SVM PR #3725 shipped three vm-agnostic helpers under svm-biased names: `create_stablecoin_detection_bridge` (the bridge emitter), `run_svm_stablecoin_detection` (watermark lookup + dim scan + rebuild/cap protection + logging + bridge creation), and `build_svm_stablecoin_pred_filter` (pred filter with bridge OR clause). The EVM cube reuses the first two verbatim; the third is insufficient because it doesn't support chain/date-range backfill — PR 1.4 adds a new `build_stablecoin_contract_date_pred_filter` macro that wraps Phase 1.0's `build_chain_date_range_pred_filter` with the bridge OR clause. A follow-up hygiene PR renames `run_svm_stablecoin_detection` → `run_stablecoin_detection` (and `build_svm_stablecoin_pred_filter` → `build_stablecoin_pred_filter`) to match cross-VM usage.
+
+**Mechanism (as implemented):**
+
+1. **Execute-block in model body, BEFORE `{{ config() }}`:** at run time with `is_incremental()=TRUE` AND `flags.WHICH IN ('run','build')` (the `needs_model_build()` guard), the block delegates to `run_svm_stablecoin_detection(consumer_model='token_transfer_metrics', bridge_table_name='_sc_detected_contracts', log_header='TOKEN TRANSFER METRICS')` which (a) reads the mart's watermark from `CORE.REGISTRY.metadata_recency`, (b) queries `{{ ref('gold_protocol_contracts') }}` for contracts whose `asset_class='stablecoin' AND is_current=TRUE` became effective AFTER the watermark (with `>50% dim-rebuild` + `>10K cap` safeguards), (c) calls `create_stablecoin_detection_bridge('_sc_detected_contracts', fully_backfill_contracts, detected_contracts)` via `run_query` to materialize a session temp table. Gated outer-to-inner by `is_incremental()` → `needs_model_build()` → `enable_stablecoin_detection` (per Peter compile-trace G1.2 fix — use `needs_model_build()` not bare `execute` to prevent detection queries firing during `dbt test`).
    ```jinja
    {% if is_incremental() and needs_model_build() %}
-     {% if enable_stablecoin_detection %}
-       -- watermark lookup from CORE.REGISTRY.metadata_recency
-       -- dim scan with >50%-rebuild protection + 10K cap (same safeguards as fact_evm_token_transfers)
-       -- populate detected_contracts list
-     {% endif %}
-     {{ create_detected_stablecoin_bridge('_sc_detected_contracts', fully_backfill_contracts, detected_contracts) }}
+     {{ run_svm_stablecoin_detection(
+         consumer_model='token_transfer_metrics',
+         bridge_table_name='_sc_detected_contracts',
+         log_header='TOKEN TRANSFER METRICS'
+     ) }}
    {% endif %}
    ```
-   **Bridge macro SQL shape (per Porter Stress Test 2 requirement):** `create_detected_stablecoin_bridge` emits a `CREATE OR REPLACE TEMPORARY TABLE <name> AS SELECT column1::VARCHAR AS contract_address FROM VALUES (...)` statement fired via `run_query()`, NOT a bare SELECT. The session temp table is the SINGLE source of truth the pred filter and CTE filter both reference via SQL subquery (see point 2). Mirror `nextgen_dbt/macros/incremental/create_detected_events_bridge.sql:32-50` shape verbatim; diverging on this is the footgun Porter flagged (a Jinja IN-clause in the CTE filter sees `[]` at parse time, silently breaking detected-contract coverage outside the 7-day lookback window).
-2. **`incremental_predicates` references the bridge via SQL subquery** (locked at parse time as a static string; Snowflake evaluates it at MERGE time when the session temp table exists):
+   **Bridge macro SQL shape (per Porter Stress Test 2 requirement):** `create_stablecoin_detection_bridge` emits `CREATE OR REPLACE TEMPORARY TABLE <name> AS SELECT column1::VARCHAR AS contract_address FROM VALUES (...)` fired via `run_query()`, NOT a bare SELECT. The session temp table is the SINGLE source of truth the pred filter and CTE filter both reference via SQL subquery (see point 2). Mirrors `nextgen_dbt/macros/incremental/create_detected_events_bridge.sql:32-50`.
+2. **`incremental_predicates` references the bridge via SQL subquery** (locked at parse time as a static string; Snowflake evaluates it at MERGE time when the session temp table exists). New macro `build_stablecoin_contract_date_pred_filter` wraps Phase 1.0's `build_chain_date_range_pred_filter` with the bridge OR clause:
    ```sql
-   OR dbt_internal_dest.contract_address IN (SELECT contract_address FROM _sc_detected_contracts)
+   ((date_expr OR chain_backfill_OR_clause) OR dbt_internal_dest.contract_address IN (SELECT contract_address FROM _sc_detected_contracts))
    ```
-   **Note:** no `lower()` on `dbt_internal_dest.contract_address` — Bronze layer guarantees lowercase (`fact_evm_token_transfers.sql:319-321`). Applying `lower()` defeats Snowflake's hash-join optimization for zero correctness benefit. Same rule applies to the CTE filter's equivalent subquery.
-3. **Watermark registry — add a row to `CORE.REGISTRY.metadata_recency`** with `dimension_name='stablecoin_contracts', consumer_model='token_transfer_metrics'` (and a sibling row for `token_address_metrics`). Mirror the existing initialization pattern in `nextgen_dbt/models/registries/int_metadata_recency.sql` by EXTENDING that model to also emit rows for `consumer_model IN ('token_transfer_metrics', 'token_address_metrics')` when the stablecoin mart is enabled. **First-build handling (per Porter Stress Test 5):** `update_metadata_recency` post-hook silently no-ops if the registry row doesn't exist — an uninitialized registry row causes the bridge's watermark lookup to fall back to epoch `'1970-01-01'`, which detects ALL stablecoin contracts as "new" and triggers full historical backfill on every subsequent run (infinite-backfill loop). The operational prerequisite for the first incremental run is: `dbt run -s int_metadata_recency --target <env>` BEFORE the first mart incremental. Document in §1.4 operator runbook + in metrics CLAUDE.md (Phase 2.4) + in the stablecoin mart's schema.yml model-level docstring.
-4. **Post-hook `update_metadata_recency`** advances the watermark after a successful run — same mechanism as EVM consumers, gated by `enable_var='enable_stablecoin_detection'` (the refactored macro signature from PR #3725). On full-refresh, the bridge is a no-op because the pred filter scans everything. **Canonical invocation** (per Peter compile-trace G1.4): `update_metadata_recency('stablecoin_contracts', 'token_transfer_metrics', 'GOLD.PROTOCOL_CONTRACTS.protocol_contracts', processed_chains=[])` — empty `processed_chains` because stablecoin-contract detection is dim-level not chain-level. Second invocation in the sibling post-hook for `consumer_model='token_address_metrics'`. The third positional arg (`dimension_fqn`) MUST be the fully-qualified Snowflake view path — `{{ ref() }}` does not resolve inside the macro's `EXECUTE IMMEDIATE` block.
-5. **Rebuild protection:** if `detected_count / total_stablecoin_count > 0.5`, skip detection (a dim rebuild is in progress; a 50% ratio flags it). If `detected_count > 10000`, skip with a manual-intervention log line. Same guardrails as `fact_evm_token_transfers`.
-6. **Orphan cleanup (per Bolton SA2) — v1 policy: accept stale rows.** Contracts reclassified AWAY from `stablecoin` (e.g. `asset_class='stablecoin'` → `asset_class='wrapped_token'`) leave historical rows in the cube until the next full-refresh. v1 semantic: the cube is "as-of-last-full-refresh's stablecoin classification." Consumers who need "exactly today's stablecoin universe" should JOIN to `gold_protocol_contracts WHERE is_current=TRUE AND asset_class='stablecoin'`. Reclassification-AWAY is rare in practice (SCD2 stablecoin lists are additive most of the time) — upgrading to a post-hook `cleanup_orphan_stablecoin_contracts` mirror of `cleanup_orphan_token_transfers` is tracked as future work if consumers surface a need. Documented in metrics CLAUDE.md §2.4.
+   When the base resolves to `1=1` (full-refresh / unbounded), the macro short-circuits and returns `1=1` verbatim (bridge OR is redundant). **Note:** no `lower()` on `dbt_internal_dest.contract_address` — Bronze layer guarantees lowercase; the bridge lowercases addresses on insert. Applying `lower()` defeats Snowflake's hash-join optimization for zero correctness benefit. The CTE filter in the model body follows the same rule, guarded by `{% if is_incremental() %}` so the bridge subquery only appears when the temp table has been created.
+3. **Watermark registry — rows in `CORE.REGISTRY.metadata_recency`** with `dimension_name='stablecoin_contracts', consumer_model='token_transfer_metrics'` (sibling rows for `token_address_metrics` land with PR 1.2). Emitted by `int_metadata_recency.sql` per-chain (over EVM active chains from `evm_chains_config()`). **First-build handling (per Porter Stress Test 5):** `update_metadata_recency` post-hook silently no-ops if the registry table doesn't exist — uninitialized registry rows cause the bridge's watermark lookup to fall back to epoch `'1970-01-01'`, which detects ALL stablecoin contracts as "new" on every run (infinite-backfill loop). The operational prerequisite before the first incremental run is: `dbt run -s int_metadata_recency --target <env>` BEFORE enabling `enable_stablecoin_detection`. Documented here + in metrics CLAUDE.md (Phase 2.4) + in `agg_daily_token_transfer_metrics` schema.yml.
+4. **Post-hook `update_metadata_recency`** advances the watermark after a successful run — same mechanism as EVM consumers, gated by `enable_var='enable_stablecoin_detection'` (the refactored macro signature from PR #3725). On full-refresh, the bridge is a no-op because the pred filter resolves to `1=1`. **Canonical invocation:** `update_metadata_recency('stablecoin_contracts', 'token_transfer_metrics', 'GOLD.PROTOCOLS_METADATA.protocol_contracts', processed_chains=[], enable_var='enable_stablecoin_detection')` — empty `processed_chains` because stablecoin-contract detection is dim-level not chain-level. The third positional arg (`dimension_fqn`) MUST be the fully-qualified Snowflake view path (`GOLD.PROTOCOLS_METADATA.protocol_contracts`, correcting a prior plan typo) — `{{ ref() }}` does not resolve inside the macro's `EXECUTE IMMEDIATE` block.
+5. **Rebuild protection:** if `detected_count / total_stablecoin_count > 0.5`, skip detection (dim rebuild in progress). If `detected_count > 10000`, skip with a manual-intervention log line. Safeguards inherited from `run_svm_stablecoin_detection` / `fact_evm_token_transfers`.
+6. **Orphan cleanup (per Bolton SA2) — v1 policy: accept stale rows.** Contracts reclassified AWAY from `stablecoin` (e.g. `stablecoin` → `wrapped_token`) leave historical rows in the cube until the next full-refresh. v1 semantic: the cube is "as-of-last-full-refresh's stablecoin classification." Consumers who need "exactly today's stablecoin universe" should JOIN to `gold_protocol_contracts WHERE is_current=TRUE AND asset_class='stablecoin'`. Reclassification-AWAY is rare in practice (SCD2 stablecoin lists are additive most of the time); a `cleanup_orphan_stablecoin_contracts` post-hook mirror is tracked as future work if consumers surface a need.
 
-**Files created/modified:**
-- `nextgen_dbt/macros/incremental/create_detected_stablecoin_bridge.sql` — NEW macro (lives in `macros/incremental/`, not `macros/metrics/` — this is incremental infrastructure, Porter I1). Pattern-matches `create_detected_events_bridge`.
-- `nextgen_dbt/macros/incremental/build_stablecoin_contract_date_pred_filter.sql` — NEW macro building the combined `(date OR bridge_subquery)` predicate (same pattern as `build_chain_event_date_pred_filter`).
-- `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql` — add execute-block + swap `incremental_predicates` to the bridge-aware variant + add `update_metadata_recency` post-hook.
-- `nextgen_dbt/models/metrics/cubes/agg_daily_token_address_metrics.sql` — same.
-- `nextgen_dbt/models/registries/int_metadata_recency.sql` — add `token_transfer_metrics` + `token_address_metrics` consumer rows for `stablecoin_contracts` dim.
-- `nextgen_dbt/dbt_project.yml` — add `vars: enable_stablecoin_detection: true` (mart-layer detection defaults on; bridge is cheap per Slydell Q5 = <1s against the 2-partition PROTOCOL_CONTRACTS dim).
-- (Phase 2: supply + fees cubes inherit the same bridge pattern.)
+**Files created/modified (PR 1.4):**
+- `nextgen_dbt/macros/incremental/build_stablecoin_contract_date_pred_filter.sql` — NEW macro wrapping `build_chain_date_range_pred_filter` with the bridge OR clause. Supports Mode A (lookback) + Mode C (bounded range) + chains + bridge.
+- `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql` — execute-block before `{{ config() }}`, CTE filter widened with bridge OR (guarded by `is_incremental()`), pred filter swapped to bridge-aware variant, post-hook `update_metadata_recency` added.
+- `nextgen_dbt/models/registries/int_metadata_recency.sql` — per-chain `(stablecoin_contracts, token_transfer_metrics)` epoch rows for EVM active chains.
+- `nextgen_dbt/macros/utils/log_run_configuration.sql` — `enable_stablecoin_detection` + `fully_backfill_contracts` log entries + docstring.
+- `nextgen_dbt/tests/metrics/test_asset_class_reclassification_bridge_coverage.sql` — NEW severity=error test: contracts newly-classified as stablecoin in prior 30 days have coverage at every (chain, contract, block_date) where the labeled view shows stablecoin transfers.
+- Reused from PR #3725 (SVM): `create_stablecoin_detection_bridge`, `run_svm_stablecoin_detection`, `update_metadata_recency` (vm-agnostic despite naming; follow-up rename PR deferred).
+- (Phase 2: supply + fees cubes inherit the same bridge pattern. `agg_daily_token_address_metrics` inherits when PR 1.2 lands.)
 
-**COMPANION PR — `gokustats-back-end`:** `enable_stablecoin_detection: Optional[bool] = None` on `NextgenDbtConfig` + `vars_dict` passthrough. Same shape as EVM's `enable_event_detection`.
+**Default var stance:** `enable_stablecoin_detection: false` (set by PR #3725 for SVM; unchanged by PR 1.4). Plan initially specified `true`; pinned to `false` because the var is shared with SVM consumer models — flipping it to `true` would change SVM behavior as a side effect of a mart PR. Operators flip to `true` per-run (`--vars`) after the §1.4 operator runbook completes (registry init + first incremental).
 
-**Test:** `nextgen_dbt/tests/metrics/stablecoin_bridge_coverage.sql` — asserts that contracts newly-classified as stablecoin in the prior 30 days have block_date coverage back to their `effective_start_ts` (not just 7-day lookback window).
+**COMPANION PR — `gokustats-back-end`:** `enable_stablecoin_detection: Optional[bool] = None` on `NextgenDbtConfig` + `vars_dict` passthrough. Same shape as EVM's `enable_event_detection`. Not shipped by PR #3725 (no Dagster wiring for the SVM side); lands alongside PR 1.4.
 
-**Cost:** bridge pre-hook query is <1s (Slydell Q5 measured PROTOCOL_CONTRACTS at 2 partitions / 83 KB). Full-refresh blast is the same as §1.1 full-refresh; bridge scoping applies to incremental only. Negligible overhead.
+**Cost:** detection queries are <1s (Slydell Q5 measured PROTOCOL_CONTRACTS at 2 partitions / 83 KB). Full-refresh blast is the same as §1.1 full-refresh; bridge scoping applies to incremental only. Negligible overhead.
 
-**Acceptance criterion:** simulate a reclassification via a manual `UPDATE gold_protocol_contracts` in dev; the next incremental `dbt run` on the mart should backfill that contract's historical block_dates. Second run sees watermark advanced, no re-trigger. Verified via row-count delta + watermark-delta test.
+**Acceptance criterion:** simulate a reclassification via a manual `UPDATE gold_protocol_contracts` in dev; the next incremental `dbt run` on the mart should backfill that contract's historical block_dates. Second run sees watermark advanced, no re-trigger. Verified via row-count delta + watermark-delta test + `test_asset_class_reclassification_bridge_coverage` passing.
 
 **Second bridge pattern (Phase 3+) — cheat-filter-removal bridge:**
 
@@ -972,7 +977,7 @@ ALL must be TRUE:
 - [ ] **13 rollup cubes shipped + enabled (Phase 1.9 + 1.10 complete)**: 12 `agg_{weekly,monthly}_token_{transfer_metrics,metrics_*}` time-rollup siblings for each non-address daily cube (§1.9) + 1 `agg_daily_token_metrics_by_entity` spatial-rollup cube (§1.10, source for §2.5 generator). Bolton rollup-SQL discipline (additive SUM, distinct-count fresh) validated on each; rollup-discipline invariant test green.
 - [ ] `dim_metric_catalog` live with 18 seed rows.
 - [ ] Freshness columns present on every mart, contract-enforced.
-- [ ] Detection bridge live (§1.4) + bridge-coverage test green.
+- [x] Detection bridge live on `agg_daily_token_transfer_metrics` (§1.4; PR 1.4 merged). `agg_daily_token_address_metrics` inherits the pattern when PR 1.2 lands. Bridge-coverage test (`test_asset_class_reclassification_bridge_coverage`) ships at severity=error; flips from "green with zero recently-classified contracts" to "exercised coverage" once the first prod reclassification lands after PR #3932.
 - [ ] 26-chain × 3-branch parity tests in place at `severity='warn'`; ≥20 chains green.
 - [ ] Weekly Dagster parity run scheduled + producing Slack summary for ≥2 consecutive weeks.
 - [ ] 7-day lookback incremental on LARGE measured at <90s for every daily cube; rollup cubes measured at <60s on LARGE.
@@ -1604,7 +1609,7 @@ v1 ships with explicit coverage holes. Flagging here so customer-facing decks do
 6. **Application-grain stablecoin supply.** Andrew's bi-weekly Ripple deck ("USDS used by Spark, Syrup, Justin Sun but not elsewhere") needs `(date, chain, application_id, contract, symbol)` grain. v1 serves this via thick-slice query on `vw_evm_address_balances_labeled` — works but slow. Cube candidate for post-v1 follow-up (Joanna I1).
 7. **Chain-level DAA (all-txn, not stablecoin-only).** The "is chain X working" sector-page metric. v1 stablecoin-first scope excludes this; legacy `EZ_<chain>_METRICS` continues to serve it (Joanna I2).
 8. **Non-EVM stablecoin taxonomy.** Solana / Aptos / Sui stablecoin coverage depends on SVM-sibling marts (PR #3725). Phase 1.7 parity tests will skip non-EVM chains with `enabled=false` where no nextgen target exists.
-9. **`labeled_transfer_type` open-enum governance risk (Bolton I7).** The 11-value enum can grow without mart awareness. Phase 1.1 ships `accepted_values` test on the column enumerating all 11 known values; adding a 12th requires updating (a) metric filter lists, (b) `__metric_branches.md` doc blocks, (c) the `accepted_values` test, (d) parity-test baselines. Metrics CLAUDE.md (Phase 2.4) documents the review checklist.
+9. **`labeled_transfer_type` open-enum governance risk (Bolton I7).** The 11-value enum can grow without mart awareness. Phase 1.1 ships `accepted_values` test on the column enumerating all 11 known values; adding a 12th requires updating (a) metric filter lists, (b) `__stablecoin_metric_branches.md` doc blocks (lives under `nextgen_dbt/models/metrics/cubes/` — renamed during PR #3932 folder reorg from the earlier placeholder `__metric_branches.md` when the single-file stablecoin/ folder was flattened with asset-class filename prefixes), (c) the `accepted_values` test, (d) parity-test baselines. Metrics CLAUDE.md (Phase 2.4) documents the review checklist.
 10. **Three overlapping transfer-type columns on the labeled view** (`transfer_category`, `transfer_classification`, `labeled_transfer_type`). Metric filters use `labeled_transfer_type`; legacy parity tests use `transfer_category`. Disambiguation is Phase 2.4 docs work (Bolton N1).
 11. **Per-token fee attribution.** `agg_daily_token_fees` is chain-grain only. "What did USDT-on-Ethereum cost in gas?" requires a new cube with attribution policy (Joanna N4).
 12. **Customer datashare path.** Legacy `AGG_DAILY_STABLECOIN_BREAKDOWN_SYMBOL_CHAIN` is exposed via `ART_SHARE` to Tether-team + Cumberland. v1 doesn't extend the share to new cubes; cutover plan must address (Joanna N5).
